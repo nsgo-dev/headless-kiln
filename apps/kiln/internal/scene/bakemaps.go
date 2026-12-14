@@ -20,9 +20,14 @@ import (
 type BakeMapSet struct {
 	Normal       bool
 	ObjectNormal bool
+	BentNormal   bool
 	AO           bool
+	Cavity       bool
 	Curvature    bool
+	Thickness    bool
 	Height       bool
+	Position     bool
+	MaterialID   bool
 	BaseColor    bool
 	ORM          bool
 	Emissive     bool
@@ -41,16 +46,21 @@ var DefaultBakeMaps = BakeMapSet{
 var AllBakeMaps = BakeMapSet{
 	Normal:       true,
 	ObjectNormal: true,
+	BentNormal:   true,
 	AO:           true,
+	Cavity:       true,
 	Curvature:    true,
+	Thickness:    true,
 	Height:       true,
+	Position:     true,
+	MaterialID:   true,
 	BaseColor:    true,
 	ORM:          true,
 	Emissive:     true,
 	Opacity:      true,
 }
 
-// ParseBakeMaps parses a comma-separated list of map names (normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all).
+// ParseBakeMaps parses a comma-separated list of map names (normal, object-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id/id, basecolor, orm, emissive, opacity, or all).
 // An empty specification returns DefaultBakeMaps.
 func ParseBakeMaps(spec string) (BakeMapSet, error) {
 	spec = strings.TrimSpace(spec)
@@ -72,12 +82,22 @@ func ParseBakeMaps(spec string) (BakeMapSet, error) {
 			set.Normal = true
 		case "object-normal", "object_normal":
 			set.ObjectNormal = true
+		case "bent-normal", "bent_normal", "bentnormal":
+			set.BentNormal = true
 		case "ao":
 			set.AO = true
-		case "curvature", "cavity":
+		case "cavity":
+			set.Cavity = true
+		case "curvature":
 			set.Curvature = true
+		case "thickness":
+			set.Thickness = true
 		case "height", "displacement":
 			set.Height = true
+		case "position", "pos":
+			set.Position = true
+		case "material-id", "material_id", "id":
+			set.MaterialID = true
 		case "basecolor", "base-color", "albedo", "color":
 			set.BaseColor = true
 		case "orm":
@@ -87,7 +107,7 @@ func ParseBakeMaps(spec string) (BakeMapSet, error) {
 		case "opacity", "alpha":
 			set.Opacity = true
 		default:
-			return BakeMapSet{}, fmt.Errorf("unknown bake map %q (valid: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, all)", raw)
+			return BakeMapSet{}, fmt.Errorf("unknown bake map %q (valid: normal, object-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id, id, basecolor, orm, emissive, opacity, all)", raw)
 		}
 	}
 	if !anySet {
@@ -105,14 +125,29 @@ func (s BakeMapSet) Names() []string {
 	if s.ObjectNormal {
 		out = append(out, "object-normal")
 	}
+	if s.BentNormal {
+		out = append(out, "bent-normal")
+	}
 	if s.AO {
 		out = append(out, "ao")
+	}
+	if s.Cavity {
+		out = append(out, "cavity")
 	}
 	if s.Curvature {
 		out = append(out, "curvature")
 	}
+	if s.Thickness {
+		out = append(out, "thickness")
+	}
 	if s.Height {
 		out = append(out, "height")
+	}
+	if s.Position {
+		out = append(out, "position")
+	}
+	if s.MaterialID {
+		out = append(out, "material-id")
 	}
 	if s.BaseColor {
 		out = append(out, "basecolor")
@@ -131,7 +166,7 @@ func (s BakeMapSet) Names() []string {
 
 // Any reports whether at least one map is enabled.
 func (s BakeMapSet) Any() bool {
-	return s.Normal || s.ObjectNormal || s.AO || s.Curvature || s.Height || s.BaseColor || s.ORM || s.Emissive || s.Opacity
+	return s.Normal || s.ObjectNormal || s.BentNormal || s.AO || s.Cavity || s.Curvature || s.Thickness || s.Height || s.Position || s.MaterialID || s.BaseColor || s.ORM || s.Emissive || s.Opacity
 }
 
 // BakeMapsOptions configures BakeMaps.
@@ -154,24 +189,37 @@ type BakeMapsOptions struct {
 	AODistance float64
 	// AOStrength is the glTF occlusionTexture.strength in [0, 1] (<= 0 defaults to 1.0).
 	AOStrength float64
+	// ThicknessDistance is the maximum inward ray length in metres for thickness maps (<= 0 auto-computes 50% of diagonal).
+	ThicknessDistance float64
+	// MatchByName matches low-poly parts to high-poly parts by base name (stripping _low/_high/_lp/_hp suffixes) to prevent cross-part ray bleeding.
+	MatchByName bool
+	// Margin is the UV island dilation bleed radius in texels (0 defaults to 4 unless MarginSet is true; valid 0..64).
+	Margin int
+	// MarginSet distinguishes an explicit Margin of 0 (no dilation) from the default.
+	MarginSet bool
+	// BitDepth selects output bit depth: 8 (default, or 0) or 16 (populates Images16 with NRGBA64).
+	BitDepth int
 	// Name is the base texture name prefix (default "baked").
 	Name string
 }
 
-// BakeMapsResult reports baking metrics and holds the baked 8-bit images.
+// BakeMapsResult reports baking metrics and holds the baked 8-bit (and optionally 16-bit) images.
 type BakeMapsResult struct {
-	HighTriangles int                     `json:"highTriangles"`
-	LowTriangles  int                     `json:"lowTriangles"`
-	Size          int                     `json:"size"`
-	Maps          []string                `json:"maps"`
-	UVCoverage    float64                 `json:"uvCoverage"`
-	RayHitRate    float64                 `json:"rayHitRate"`
-	Misses        int                     `json:"misses"`
-	Covered       int                     `json:"-"`
-	CageOffset    float64                 `json:"cageOffset"`
-	MaxRayDist    float64                 `json:"maxRayDist"`
-	MeanAO        float64                 `json:"meanAO,omitempty"`
-	Images        map[string]*image.NRGBA `json:"-"`
+	HighTriangles int                       `json:"highTriangles"`
+	LowTriangles  int                       `json:"lowTriangles"`
+	Size          int                       `json:"size"`
+	Maps          []string                  `json:"maps"`
+	UVCoverage    float64                   `json:"uvCoverage"`
+	RayHitRate    float64                   `json:"rayHitRate"`
+	Misses        int                       `json:"misses"`
+	Covered       int                       `json:"-"`
+	CageOffset    float64                   `json:"cageOffset"`
+	MaxRayDist    float64                   `json:"maxRayDist"`
+	MeanAO        float64                   `json:"meanAO,omitempty"`
+	Margin        int                       `json:"margin,omitempty"`
+	BitDepth      int                       `json:"bitDepth,omitempty"`
+	Images        map[string]*image.NRGBA   `json:"-"`
+	Images16      map[string]*image.NRGBA64 `json:"-"`
 	// Diagnostics lists the high-poly inputs the baked maps and the low-poly material cannot carry.
 	Diagnostics []diag.Diagnostic `json:"-"`
 }
@@ -435,6 +483,21 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		opts.AOStrength = 1.0
 	}
 	opts.AOStrength = clampF64(opts.AOStrength, 0, 1)
+	margin := opts.Margin
+	if margin == 0 && !opts.MarginSet {
+		margin = colorTextureDilation
+	}
+	if margin < 0 || margin > 64 {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: margin must be between 0 and 64, got %d", margin)
+	}
+	bitDepth := opts.BitDepth
+	if bitDepth == 0 {
+		bitDepth = 8
+	}
+	if bitDepth != 8 && bitDepth != 16 {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: bit depth must be 8 or 16, got %d", bitDepth)
+	}
+	want16 := bitDepth == 16
 	if opts.Name == "" {
 		opts.Name = "baked"
 	}
@@ -442,6 +505,10 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	bvh := buildHighPolyBVH(high)
 	if len(bvh.tris) == 0 {
 		return BakeMapsResult{}, errors.New("bakemaps: high-poly scene has no visible triangles")
+	}
+	var partBVHs map[string]*bakeBVH
+	if opts.MatchByName {
+		partBVHs = buildPartBVHs(bvh)
 	}
 	diags := bvh.diags
 	lowMat := bakeLowMaterial(bvh.mats)
@@ -474,6 +541,7 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	// Collect all visible low-poly parts and prepare normals + glTF tangents.
 	type lowPartRef struct {
 		part   *scenemodel.Part
+		bvh    *bakeBVH
 		world  math3d.Mat4
 		nMat   [9]float64
 		hasNM  bool
@@ -483,11 +551,18 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	var lowMeshes []render3d.Mesh
 	var lowWorlds []math3d.Mat4
 	lowTris := 0
+	needTangents := opts.Maps.Normal || opts.Maps.BentNormal
 
 	lowJMs := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range low.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
+		}
+		targetBVH := bvh
+		if opts.MatchByName && partBVHs != nil {
+			if matched := partBVHs[bakePartBaseName(bakeDrawableName(d))]; matched != nil && len(matched.triIndices) > 0 {
+				targetBVH = matched
+			}
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
@@ -501,7 +576,7 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 			if len(p.Mesh.Normals) != n {
 				ensureFlatNormals(&p.Mesh)
 			}
-			if opts.Maps.Normal {
+			if needTangents {
 				if err := gltfTangents(&p.Mesh); err != nil {
 					return BakeMapsResult{}, fmt.Errorf("bakemaps: low-poly %s part %d tangents: %w", d.Object, pi, err)
 				}
@@ -517,6 +592,7 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 			nMat, hasNM := worldNormalMatrix(world)
 			lowParts = append(lowParts, lowPartRef{
 				part:   p,
+				bvh:    targetBVH,
 				world:  world,
 				nMat:   nMat,
 				hasNM:  hasNM,
@@ -550,6 +626,13 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	}
 	aoEps := max(1e-5*diagLen, 1e-6)
 	heightRange := max(cageOffset, maxRayDist)
+	thicknessDist := opts.ThicknessDistance
+	if thicknessDist <= 0 {
+		thicknessDist = 0.5 * diagLen
+	}
+	cavityDist := max(min(0.025*diagLen, 0.25*aoDist), 4*aoEps)
+	bboxMin := bvh.minB
+	bboxSize := sub3(bvh.maxB, bvh.minB)
 
 	cageNormals := computeSmoothedCageNormals(lowMeshes, lowWorlds, diagLen)
 	size := opts.Size
@@ -560,27 +643,47 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	needORM := opts.Maps.ORM
 	needNormal := opts.Maps.Normal
 	needObjNormal := opts.Maps.ObjectNormal
+	needBentNormal := opts.Maps.BentNormal
+	needCavity := opts.Maps.Cavity
 	needCurv := opts.Maps.Curvature
+	needThickness := opts.Maps.Thickness
 	needHeight := opts.Maps.Height
+	needPos := opts.Maps.Position
+	needMatID := opts.Maps.MaterialID
 	needEmissive := opts.Maps.Emissive
 	needOpacity := opts.Maps.Opacity
 	needShade := needBaseColor || needORM || needAO || needNormal || needObjNormal || needEmissive || needOpacity
 
-	var normalBuf, objNormalBuf, aoBuf, curvBuf, heightBuf, baseBuf, ormBuf, emissiveBuf, opacityBuf []float32
+	var normalBuf, objNormalBuf, bentNormalBuf, aoBuf, cavityBuf, curvBuf, thicknessBuf, heightBuf, posBuf, matIDBuf, baseBuf, ormBuf, emissiveBuf, opacityBuf []float32
 	if needNormal {
 		normalBuf = make([]float32, size*size*3)
 	}
 	if needObjNormal {
 		objNormalBuf = make([]float32, size*size*3)
 	}
+	if needBentNormal {
+		bentNormalBuf = make([]float32, size*size*3)
+	}
 	if opts.Maps.AO {
 		aoBuf = make([]float32, size*size*3)
+	}
+	if needCavity {
+		cavityBuf = make([]float32, size*size*3)
 	}
 	if needCurv {
 		curvBuf = make([]float32, size*size*3)
 	}
+	if needThickness {
+		thicknessBuf = make([]float32, size*size*3)
+	}
 	if needHeight {
 		heightBuf = make([]float32, size*size*3)
+	}
+	if needPos {
+		posBuf = make([]float32, size*size*3)
+	}
+	if needMatID {
+		matIDBuf = make([]float32, size*size*3)
 	}
 	if needBaseColor {
 		baseBuf = make([]float32, size*size*3)
@@ -625,10 +728,12 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				px, py, area = atlasTriUV(fs, m, t)
 			}
 
-			var tsNrmSum, osNrmSum, baseSum, emissiveSum [3]float64
-			var aoSum, roughSum, metalSum, curvSum, heightSum, opacitySum float64
+			var tsNrmSum, osNrmSum, bentSum, posSum, baseSum, emissiveSum, idColor [3]float64
+			var aoSum, roughSum, metalSum, cavitySum, curvSum, thicknessSum, heightSum, opacitySum float64
+			hasID := false
 			sampleCount := 0
 			texelMissed := true
+			activeBVH := lp.bvh
 
 			for si, off := range aaOffsets {
 				var bw [3]float64
@@ -658,7 +763,7 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					cageDir[0] += w * c[0]
 					cageDir[1] += w * c[1]
 					cageDir[2] += w * c[2]
-					if needNormal && vi < len(m.Tangents) {
+					if needTangents && vi < len(m.Tangents) {
 						tg := m.Tangents[vi]
 						tanL[0] += w * float64(tg.X)
 						tanL[1] += w * float64(tg.Y)
@@ -690,23 +795,23 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				rayDir := scale3(cageDir, -1)
 				tMax := cageOffset + maxRayDist
 
-				hit, ok := bvh.intersectRay(rayOrig, rayDir, 0, tMax, true, cageDir)
+				hit, ok := activeBVH.intersectRay(rayOrig, rayDir, 0, tMax, true, cageDir)
 				if !ok {
-					hit, ok = bvh.intersectRay(rayOrig, rayDir, 0, tMax, false, cageDir)
+					hit, ok = activeBVH.intersectRay(rayOrig, rayDir, 0, tMax, false, cageDir)
 				}
 				var signedDist float64
 				if ok {
 					signedDist = cageOffset - hit.t
 					texelMissed = false
 				} else {
-					hit, ok = bvh.closestPoint(posW)
+					hit, ok = activeBVH.closestPoint(posW)
 					if !ok {
 						continue
 					}
 					signedDist = dot3(sub3(hit.pos, posW), cageDir)
 				}
 
-				tri := &bvh.tris[hit.triIdx]
+				tri := &activeBVH.tris[hit.triIdx]
 				w0 := 1.0 - hit.u - hit.v
 				nh := unit3([3]float64{
 					w0*tri.n0[0] + hit.u*tri.n1[0] + hit.v*tri.n2[0],
@@ -719,12 +824,13 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 
 				var hs bakeHitSample
 				if needShade {
-					hs = bvh.shade(tri, w0, hit.u, hit.v, nh)
+					hs = activeBVH.shade(tri, w0, hit.u, hit.v, nh)
 				}
-				if needNormal {
+				var tt, bt [3]float64
+				if needTangents {
 					tanW := mulLinearMat4Vec(lp.world, tanL)
-					tt := unit3(sub3(tanW, scale3(nrmW, dot3(nrmW, tanW))))
-					bt := cross3(nrmW, tt)
+					tt = unit3(sub3(tanW, scale3(nrmW, dot3(nrmW, tanW))))
+					bt = cross3(nrmW, tt)
 					signW := tw
 					if lp.detNeg {
 						signW = -signW
@@ -732,6 +838,8 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					if signW < 0 {
 						bt = scale3(bt, -1)
 					}
+				}
+				if needNormal {
 					tsNrmSum[0] += dot3(hs.normal, tt)
 					tsNrmSum[1] += dot3(hs.normal, bt)
 					tsNrmSum[2] += dot3(hs.normal, nrmW)
@@ -741,16 +849,46 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					osNrmSum[1] += hs.normal[1]
 					osNrmSum[2] += hs.normal[2]
 				}
-				if needAO {
-					aoSum += traceHitAO(bvh, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si) * hs.occl
+				if needBentNormal {
+					aoVal, bentW := traceHitAOAndBent(activeBVH, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si)
+					if needAO {
+						aoSum += aoVal * hs.occl
+					}
+					bentSum[0] += dot3(bentW, tt)
+					bentSum[1] += dot3(bentW, bt)
+					bentSum[2] += dot3(bentW, nrmW)
+				} else if needAO {
+					aoSum += traceHitAO(activeBVH, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si) * hs.occl
+				}
+				var interpCurv float64
+				if needCurv || needCavity {
+					interpCurv = w0*tri.curv[0] + hit.u*tri.curv[1] + hit.v*tri.curv[2]
+				}
+				if needCavity {
+					cavitySum += traceHitCavity(activeBVH, hit.pos, nh, tri.fn, interpCurv, cavityDist, aoEps, opts.AOSamples, x, y, si)
 				}
 				if needCurv {
-					c := w0*tri.curv[0] + hit.u*tri.curv[1] + hit.v*tri.curv[2]
-					curvSum += clampF64(0.5+0.5*c, 0, 1)
+					curvSum += clampF64(0.5+0.5*interpCurv, 0, 1)
+				}
+				if needThickness {
+					thicknessSum += traceHitThickness(activeBVH, hit.pos, nh, tri.fn, thicknessDist, aoEps, opts.AOSamples, x, y, si)
 				}
 				if needHeight {
 					h := clampF64(0.5+0.5*(signedDist/heightRange), 0, 1)
 					heightSum += h
+				}
+				if needPos {
+					for k := range 3 {
+						if bboxSize[k] > 1e-12 {
+							posSum[k] += clampF64((hit.pos[k]-bboxMin[k])/bboxSize[k], 0, 1)
+						} else {
+							posSum[k] += 0.5
+						}
+					}
+				}
+				if needMatID && !hasID {
+					idColor = materialIDColor(tri.matIdx)
+					hasID = true
 				}
 				if needBaseColor {
 					baseSum[0] += hs.base[0]
@@ -795,17 +933,42 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				}
 				objNormalBuf[3*o], objNormalBuf[3*o+1], objNormalBuf[3*o+2] = float32(on[0]), float32(on[1]), float32(on[2])
 			}
+			if needBentNormal {
+				bn := unit3(bentSum)
+				if dot3(bn, bn) < 1e-12 {
+					bn = [3]float64{0, 0, 1}
+				}
+				bentNormalBuf[3*o], bentNormalBuf[3*o+1], bentNormalBuf[3*o+2] = float32(bn[0]), float32(bn[1]), float32(bn[2])
+			}
 			if opts.Maps.AO {
 				a := float32(aoSum * invS)
 				aoBuf[3*o], aoBuf[3*o+1], aoBuf[3*o+2] = a, a, a
+			}
+			if needCavity {
+				cv := float32(cavitySum * invS)
+				cavityBuf[3*o], cavityBuf[3*o+1], cavityBuf[3*o+2] = cv, cv, cv
 			}
 			if needCurv {
 				c := float32(curvSum * invS)
 				curvBuf[3*o], curvBuf[3*o+1], curvBuf[3*o+2] = c, c, c
 			}
+			if needThickness {
+				th := float32(thicknessSum * invS)
+				thicknessBuf[3*o], thicknessBuf[3*o+1], thicknessBuf[3*o+2] = th, th, th
+			}
 			if needHeight {
 				h := float32(heightSum * invS)
 				heightBuf[3*o], heightBuf[3*o+1], heightBuf[3*o+2] = h, h, h
+			}
+			if needPos {
+				posBuf[3*o] = float32(posSum[0] * invS)
+				posBuf[3*o+1] = float32(posSum[1] * invS)
+				posBuf[3*o+2] = float32(posSum[2] * invS)
+			}
+			if needMatID && hasID {
+				matIDBuf[3*o] = float32(idColor[0])
+				matIDBuf[3*o+1] = float32(idColor[1])
+				matIDBuf[3*o+2] = float32(idColor[2])
 			}
 			if needBaseColor {
 				baseBuf[3*o] = float32(baseSum[0] * invS)
@@ -855,10 +1018,20 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	}
 
 	images := make(map[string]*image.NRGBA)
+	var images16 map[string]*image.NRGBA64
+	if want16 {
+		images16 = make(map[string]*image.NRGBA64)
+	}
+	store := func(name string, img8 *image.NRGBA, img16 *image.NRGBA64) {
+		images[name] = img8
+		if want16 && img16 != nil {
+			images16[name] = img16
+		}
+	}
 
 	if needNormal {
-		img := finishNormalAtlas(size, normalBuf, owner)
-		images["normal"] = img
+		img, img16 := finishNormalAtlasPair(size, normalBuf, owner, margin, want16)
+		store("normal", img, img16)
 		tex := &scenemodel.Texture{
 			Name:    opts.Name + "_normal",
 			Image:   img,
@@ -871,11 +1044,16 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		}
 	}
 	if needObjNormal {
-		images["object-normal"] = finishNormalAtlas(size, objNormalBuf, owner)
+		img, img16 := finishNormalAtlasPair(size, objNormalBuf, owner, margin, want16)
+		store("object-normal", img, img16)
+	}
+	if needBentNormal {
+		img, img16 := finishNormalAtlasPair(size, bentNormalBuf, owner, margin, want16)
+		store("bent-normal", img, img16)
 	}
 	if opts.Maps.AO {
-		aoImg := finishLinearAtlas(size, aoBuf, owner, [3]float64{1, 1, 1})
-		images["ao"] = aoImg
+		aoImg, aoImg16 := finishLinearAtlasPair(size, aoBuf, owner, [3]float64{1, 1, 1}, margin, want16)
+		store("ao", aoImg, aoImg16)
 		if !needORM {
 			aoTex := &scenemodel.Texture{
 				Name:    opts.Name + "_ao",
@@ -889,26 +1067,51 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 			}
 		}
 	}
+	if needCavity {
+		img, img16 := finishLinearAtlasPair(size, cavityBuf, owner, [3]float64{1, 1, 1}, margin, want16)
+		store("cavity", img, img16)
+	}
 	if needCurv {
-		images["curvature"] = finishLinearAtlas(size, curvBuf, owner, [3]float64{0.5, 0.5, 0.5})
+		img, img16 := finishLinearAtlasPair(size, curvBuf, owner, [3]float64{0.5, 0.5, 0.5}, margin, want16)
+		store("curvature", img, img16)
+	}
+	if needThickness {
+		img, img16 := finishLinearAtlasPair(size, thicknessBuf, owner, [3]float64{1, 1, 1}, margin, want16)
+		store("thickness", img, img16)
 	}
 	if needHeight {
-		images["height"] = finishLinearAtlas(size, heightBuf, owner, [3]float64{0.5, 0.5, 0.5})
+		img, img16 := finishLinearAtlasPair(size, heightBuf, owner, [3]float64{0.5, 0.5, 0.5}, margin, want16)
+		store("height", img, img16)
+	}
+	if needPos {
+		img, img16 := finishLinearAtlasPair(size, posBuf, owner, [3]float64{0.5, 0.5, 0.5}, margin, want16)
+		store("position", img, img16)
+	}
+	if needMatID {
+		img, img16 := finishIDAtlasPair(size, matIDBuf, owner, margin, want16)
+		store("material-id", img, img16)
 	}
 	var opacityImg *image.NRGBA
+	var opacityImg16 *image.NRGBA64
 	if needOpacity {
-		opacityImg = finishLinearAtlas(size, opacityBuf, owner, [3]float64{1, 1, 1})
-		images["opacity"] = opacityImg
+		opacityImg, opacityImg16 = finishLinearAtlasPair(size, opacityBuf, owner, [3]float64{1, 1, 1}, margin, want16)
+		store("opacity", opacityImg, opacityImg16)
 	}
 	if needBaseColor {
-		baseImg, _ := finishAtlas(size, baseBuf, owner)
+		baseImg, baseImg16 := finishSRGBAtlasPair(size, baseBuf, owner, margin, want16)
 		if opacityImg != nil {
 			// glTF reads alpha from the base color map's alpha channel.
 			for o := range size * size {
 				baseImg.Pix[4*o+3] = opacityImg.Pix[4*o]
 			}
+			if want16 && baseImg16 != nil && opacityImg16 != nil {
+				for o := range size * size {
+					baseImg16.Pix[8*o+6] = opacityImg16.Pix[8*o]
+					baseImg16.Pix[8*o+7] = opacityImg16.Pix[8*o+1]
+				}
+			}
 		}
-		images["basecolor"] = baseImg
+		store("basecolor", baseImg, baseImg16)
 		baseTex := &scenemodel.Texture{
 			Name:    opts.Name + "_baseColor",
 			Image:   baseImg,
@@ -933,8 +1136,8 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		}
 	}
 	if needORM {
-		ormImg := finishLinearAtlas(size, ormBuf, owner, [3]float64{1, 0.55, 0})
-		images["orm"] = ormImg
+		ormImg, ormImg16 := finishLinearAtlasPair(size, ormBuf, owner, [3]float64{1, 0.55, 0}, margin, want16)
+		store("orm", ormImg, ormImg16)
 		ormTex := &scenemodel.Texture{
 			Name:    opts.Name + "_orm",
 			Image:   ormImg,
@@ -952,8 +1155,8 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	}
 
 	if needEmissive {
-		emissiveImg, factor := finishEmissiveAtlas(size, emissiveBuf, owner)
-		images["emissive"] = emissiveImg
+		emissiveImg, emissiveImg16, factor := finishEmissiveAtlasPair(size, emissiveBuf, owner, margin, want16)
+		store("emissive", emissiveImg, emissiveImg16)
 		if factor > 0 {
 			emTex := &scenemodel.Texture{
 				Name:    opts.Name + "_emissive",
@@ -979,7 +1182,10 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		Covered:       covered,
 		CageOffset:    math.Round(cageOffset*1e6) / 1e6,
 		MaxRayDist:    math.Round(maxRayDist*1e6) / 1e6,
+		Margin:        margin,
+		BitDepth:      bitDepth,
 		Images:        images,
+		Images16:      images16,
 		Diagnostics:   diags,
 	}
 	if needAO && covered > 0 {
