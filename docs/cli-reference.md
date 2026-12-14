@@ -10529,6 +10529,30 @@ kiln meshcolorbake [flags] <input.glb>
 | `-radius distance` |  | AO max ray distance in meters (0 = auto 0.5 \* bbox diagonal) |
 | `-samples count` | `32` | hemisphere ray count for ao and ao-height (8..128) |
 
+## kiln meshmatassign
+
+Override PBR material properties on all or name-matched materials in a GLB, or assign a new material if none exists.
+
+```sh
+kiln meshmatassign [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha [0, 1]` | `1` | base color alpha override in \[0, 1\] |
+| `-alpha-cutoff [0, 1]` | `0.5` | alpha mask cutoff threshold in \[0, 1\] |
+| `-alpha-mode mode` |  | glTF alpha mode: opaque, mask or blend |
+| `-color #RRGGBB` |  | base color override as sRGB hex #RRGGBB or \`#RRGGBBAA\` |
+| `-double-sided true` |  | override double-sided rendering (true or \`-double-sided=false\`) |
+| `-emissive #RRGGBB` |  | emissive color override as sRGB hex #RRGGBB |
+| `-emissive-strength scale` | `1` | emissive intensity scale (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-match filter` |  | case-insensitive substring filter on material names (empty updates all materials) |
+| `-metallic [0, 1]` |  | metallic factor override in \[0, 1\] |
+| `-o file` |  | output GLB file (required) |
+| `-rename name` |  | new name for matched material(s) or a created material |
+| `-roughness [0, 1]` | `0.5` | roughness factor override in \[0, 1\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
