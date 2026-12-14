@@ -34,6 +34,9 @@ type PoseBakeOptions struct {
 	// CenterXZ translates the baked static mesh horizontally so its XZ bounding
 	// box center lies at (0, 0).
 	CenterXZ bool
+	// RecalcNormals recomputes smooth area-weighted vertex normals from the baked
+	// triangle positions instead of transforming the original normals.
+	RecalcNormals bool
 	// RecalcTangents recomputes vertex tangents for triangle primitives that have
 	// normals and UV0 coordinates (default true).
 	RecalcTangents bool
@@ -65,8 +68,10 @@ type PoseBakeReport struct {
 	SampleTime        float64        `json:"sampleTime"`
 	VerticesBaked     int            `json:"verticesBaked"`
 	TrianglesBaked    int            `json:"trianglesBaked"`
+	Primitives        int            `json:"primitives"`
 	SkinnedPrimitives int            `json:"skinnedPrimitives"`
 	RigidPrimitives   int            `json:"rigidPrimitives"`
+	MorphedPrimitives int            `json:"morphedPrimitives"`
 	Bounds            PoseBakeBounds `json:"bounds"`
 }
 
@@ -192,6 +197,7 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 		bakedMeshes       []pbakeBakedMesh
 		skinnedPrims      int
 		rigidPrims        int
+		morphedPrims      int
 		totalVerts        int
 		totalTris         int
 		hasBounds         bool
@@ -259,6 +265,7 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 			}
 
 			// Apply morph target deltas in local/bind space.
+			primMorphed := false
 			for ti, target := range prim.Targets {
 				if ti >= len(morphWeights) {
 					break
@@ -267,6 +274,7 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 				if w == 0 {
 					continue
 				}
+				primMorphed = true
 				for v := 0; v < nVerts && v < len(target.Positions); v++ {
 					pos[v].X += w * target.Positions[v].X
 					pos[v].Y += w * target.Positions[v].Y
@@ -286,6 +294,9 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 						tang[v].Z += w * target.Tangents[v].Z
 					}
 				}
+			}
+			if primMorphed {
+				morphedPrims++
 			}
 
 			// Apply LBS skinning or rigid node world transform.
@@ -333,6 +344,11 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 						outTang[v] = math3d.Vec4{X: tv.X, Y: tv.Y, Z: tv.Z, W: tang[v].W}
 					}
 				}
+			}
+
+			// Recompute smooth area-weighted normals from baked triangle positions when requested.
+			if opts.RecalcNormals && prim.Mode == gltf.ModeTriangles {
+				outNorm = pbakComputeSmoothNormals(outPos, prim.Indices)
 			}
 
 			// Recompute tangents when requested and the primitive has triangles, normals, and UV0.
@@ -455,8 +471,10 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 		SampleTime:        sampleTime,
 		VerticesBaked:     totalVerts,
 		TrianglesBaked:    totalTris,
+		Primitives:        skinnedPrims + rigidPrims,
 		SkinnedPrimitives: skinnedPrims,
 		RigidPrimitives:   rigidPrims,
+		MorphedPrimitives: morphedPrims,
 		Bounds: PoseBakeBounds{
 			Min: minB,
 			Max: maxB,
@@ -567,6 +585,65 @@ func pbakeNormalizeVec3(v math3d.Vec3) math3d.Vec3 {
 		Y: float32(float64(v.Y) * inv),
 		Z: float32(float64(v.Z) * inv),
 	}
+}
+
+func pbakComputeSmoothNormals(pos []math3d.Vec3, indices []uint32) []math3d.Vec3 {
+	n := len(pos)
+	acc := make([][3]float64, n)
+
+	indexed := len(indices) > 0
+	triCount := n / 3
+	if indexed {
+		triCount = len(indices) / 3
+	}
+
+	for t := 0; t < triCount; t++ {
+		var i0, i1, i2 int
+		if indexed {
+			i0 = int(indices[t*3])
+			i1 = int(indices[t*3+1])
+			i2 = int(indices[t*3+2])
+		} else {
+			i0, i1, i2 = t*3, t*3+1, t*3+2
+		}
+		if i0 < 0 || i1 < 0 || i2 < 0 || i0 >= n || i1 >= n || i2 >= n {
+			continue
+		}
+		p0, p1, p2 := pos[i0], pos[i1], pos[i2]
+		e1x := float64(p1.X) - float64(p0.X)
+		e1y := float64(p1.Y) - float64(p0.Y)
+		e1z := float64(p1.Z) - float64(p0.Z)
+		e2x := float64(p2.X) - float64(p0.X)
+		e2y := float64(p2.Y) - float64(p0.Y)
+		e2z := float64(p2.Z) - float64(p0.Z)
+
+		// Unnormalized cross product has magnitude 2 * triangle area, giving area-weighted normals.
+		cx := e1y*e2z - e1z*e2y
+		cy := e1z*e2x - e1x*e2z
+		cz := e1x*e2y - e1y*e2x
+
+		for _, idx := range [3]int{i0, i1, i2} {
+			acc[idx][0] += cx
+			acc[idx][1] += cy
+			acc[idx][2] += cz
+		}
+	}
+
+	out := make([]math3d.Vec3, n)
+	for i := 0; i < n; i++ {
+		l := math.Sqrt(acc[i][0]*acc[i][0] + acc[i][1]*acc[i][1] + acc[i][2]*acc[i][2])
+		if l <= 1e-12 || math.IsNaN(l) || math.IsInf(l, 0) {
+			out[i] = math3d.Vec3{X: 0, Y: 1, Z: 0}
+			continue
+		}
+		inv := 1.0 / l
+		out[i] = math3d.Vec3{
+			X: float32(acc[i][0] * inv),
+			Y: float32(acc[i][1] * inv),
+			Z: float32(acc[i][2] * inv),
+		}
+	}
+	return out
 }
 
 func pbakeComputeTangents(pos, norm []math3d.Vec3, uv []math3d.Vec2, indices []uint32) []math3d.Vec4 {

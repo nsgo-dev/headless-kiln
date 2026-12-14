@@ -607,3 +607,407 @@ func TestPoseBakeErrors(t *testing.T) {
 		t.Error("expected error for invalid GLB")
 	}
 }
+
+// pbakTestRigidTransRotGLB builds a single CCW triangle on the XY plane whose
+// node translates (0,0,0)->(4,0,0) and rotates 0->180 deg around +Y over [0,1]s.
+// Its source normals are intentionally inverted (0,0,-1) to exercise RecalcNormals.
+func pbakTestRigidTransRotGLB(t *testing.T) []byte {
+	t.Helper()
+
+	var bin []byte
+	var views []map[string]any
+	var accs []map[string]any
+
+	addBuf := func(raw []byte) int {
+		for len(bin)%4 != 0 {
+			bin = append(bin, 0)
+		}
+		off := len(bin)
+		bin = append(bin, raw...)
+		idx := len(views)
+		views = append(views, map[string]any{
+			"buffer":     0,
+			"byteOffset": off,
+			"byteLength": len(raw),
+		})
+		return idx
+	}
+	addFloats := func(vals []float32, accType string, minV, maxV []float32) int {
+		raw := make([]byte, len(vals)*4)
+		for i, v := range vals {
+			binary.LittleEndian.PutUint32(raw[i*4:], math.Float32bits(v))
+		}
+		bv := addBuf(raw)
+		count := len(vals)
+		switch accType {
+		case "VEC3":
+			count /= 3
+		case "VEC4":
+			count /= 4
+		}
+		acc := map[string]any{
+			"bufferView":    bv,
+			"componentType": 5126,
+			"count":         count,
+			"type":          accType,
+		}
+		if len(minV) > 0 {
+			acc["min"] = minV
+			acc["max"] = maxV
+		}
+		idx := len(accs)
+		accs = append(accs, acc)
+		return idx
+	}
+
+	// CCW triangle in XY plane: geometric normal is (0, 0, +1).
+	posAcc := addFloats([]float32{
+		0, 0, 0,
+		1, 0, 0,
+		0, 1, 0,
+	}, "VEC3", []float32{0, 0, 0}, []float32{1, 1, 0})
+	// Deliberately flipped source normals (0, 0, -1).
+	normAcc := addFloats([]float32{
+		0, 0, -1,
+		0, 0, -1,
+		0, 0, -1,
+	}, "VEC3", nil, nil)
+
+	idxRaw := make([]byte, 6)
+	binary.LittleEndian.PutUint16(idxRaw[0:], 0)
+	binary.LittleEndian.PutUint16(idxRaw[2:], 1)
+	binary.LittleEndian.PutUint16(idxRaw[4:], 2)
+	idxBV := addBuf(idxRaw)
+	idxAcc := len(accs)
+	accs = append(accs, map[string]any{
+		"bufferView":    idxBV,
+		"componentType": 5123,
+		"count":         3,
+		"type":          "SCALAR",
+	})
+
+	timeAcc := addFloats([]float32{0, 1}, "SCALAR", []float32{0}, []float32{1})
+	transAcc := addFloats([]float32{
+		0, 0, 0,
+		4, 0, 0,
+	}, "VEC3", nil, nil)
+	// Rotate around +Y: 0 deg at t=0 -> 180 deg at t=1 (at t=0.5 SLERP gives 90 deg around +Y).
+	// Use 0 -> 120 deg? Note: 180 deg has q=(0,1,0,0), dot(q0,q1)=0 which is well-defined shortest arc;
+	// at t=0.5, SLERP((0,0,0,1), (0,1,0,0), 0.5) = (0, sin(45), 0, cos(45)) = +90 deg around +Y.
+	rotAcc := addFloats([]float32{
+		0, 0, 0, 1,
+		0, 1, 0, 0,
+	}, "VEC4", nil, nil)
+
+	gltfDoc := map[string]any{
+		"asset":  map[string]any{"version": "2.0"},
+		"scene":  0,
+		"scenes": []any{map[string]any{"nodes": []int{0}}},
+		"nodes": []any{
+			map[string]any{
+				"name": "SpinTri",
+				"mesh": 0,
+			},
+		},
+		"meshes": []any{
+			map[string]any{
+				"name": "SpinTriMesh",
+				"primitives": []any{
+					map[string]any{
+						"attributes": map[string]int{
+							"POSITION": posAcc,
+							"NORMAL":   normAcc,
+						},
+						"indices": idxAcc,
+					},
+				},
+			},
+		},
+		"animations": []any{
+			map[string]any{
+				"name": "MoveSpin",
+				"samplers": []any{
+					map[string]any{"input": timeAcc, "output": transAcc, "interpolation": "LINEAR"},
+					map[string]any{"input": timeAcc, "output": rotAcc, "interpolation": "LINEAR"},
+				},
+				"channels": []any{
+					map[string]any{"sampler": 0, "target": map[string]any{"node": 0, "path": "translation"}},
+					map[string]any{"sampler": 1, "target": map[string]any{"node": 0, "path": "rotation"}},
+				},
+			},
+		},
+		"accessors":   accs,
+		"bufferViews": views,
+		"buffers":     []any{map[string]any{"byteLength": len(bin)}},
+	}
+	jBytes, err := json.Marshal(gltfDoc)
+	if err != nil {
+		t.Fatalf("marshal rigid trans+rot glb: %v", err)
+	}
+	return packGLBBytes(jBytes, bin)
+}
+
+// pbakTestMorphedGLB builds a single triangle with 1 morph target that lifts
+// vertex 2 by (0, 2, 0), driven by an animated "weights" channel 0.0 -> 1.0 over [0, 1]s.
+func pbakTestMorphedGLB(t *testing.T) []byte {
+	t.Helper()
+
+	var bin []byte
+	var views []map[string]any
+	var accs []map[string]any
+
+	addBuf := func(raw []byte) int {
+		for len(bin)%4 != 0 {
+			bin = append(bin, 0)
+		}
+		off := len(bin)
+		bin = append(bin, raw...)
+		idx := len(views)
+		views = append(views, map[string]any{
+			"buffer":     0,
+			"byteOffset": off,
+			"byteLength": len(raw),
+		})
+		return idx
+	}
+	addFloats := func(vals []float32, accType string, minV, maxV []float32) int {
+		raw := make([]byte, len(vals)*4)
+		for i, v := range vals {
+			binary.LittleEndian.PutUint32(raw[i*4:], math.Float32bits(v))
+		}
+		bv := addBuf(raw)
+		count := len(vals)
+		if accType == "VEC3" {
+			count /= 3
+		}
+		acc := map[string]any{
+			"bufferView":    bv,
+			"componentType": 5126,
+			"count":         count,
+			"type":          accType,
+		}
+		if len(minV) > 0 {
+			acc["min"] = minV
+			acc["max"] = maxV
+		}
+		idx := len(accs)
+		accs = append(accs, acc)
+		return idx
+	}
+
+	posAcc := addFloats([]float32{
+		0, 0, 0,
+		1, 0, 0,
+		0, 1, 0,
+	}, "VEC3", []float32{0, 0, 0}, []float32{1, 1, 0})
+	normAcc := addFloats([]float32{
+		0, 0, 1,
+		0, 0, 1,
+		0, 0, 1,
+	}, "VEC3", nil, nil)
+	targetPosAcc := addFloats([]float32{
+		0, 0, 0,
+		0, 0, 0,
+		0, 2, 0,
+	}, "VEC3", []float32{0, 0, 0}, []float32{0, 2, 0})
+
+	idxRaw := make([]byte, 6)
+	binary.LittleEndian.PutUint16(idxRaw[0:], 0)
+	binary.LittleEndian.PutUint16(idxRaw[2:], 1)
+	binary.LittleEndian.PutUint16(idxRaw[4:], 2)
+	idxBV := addBuf(idxRaw)
+	idxAcc := len(accs)
+	accs = append(accs, map[string]any{
+		"bufferView":    idxBV,
+		"componentType": 5123,
+		"count":         3,
+		"type":          "SCALAR",
+	})
+
+	timeAcc := addFloats([]float32{0, 1}, "SCALAR", []float32{0}, []float32{1})
+	weightAcc := addFloats([]float32{0, 1}, "SCALAR", nil, nil)
+
+	gltfDoc := map[string]any{
+		"asset":  map[string]any{"version": "2.0"},
+		"scene":  0,
+		"scenes": []any{map[string]any{"nodes": []int{0}}},
+		"nodes": []any{
+			map[string]any{
+				"name": "MorphNode",
+				"mesh": 0,
+			},
+		},
+		"meshes": []any{
+			map[string]any{
+				"name":    "MorphMesh",
+				"weights": []float32{0},
+				"primitives": []any{
+					map[string]any{
+						"attributes": map[string]int{
+							"POSITION": posAcc,
+							"NORMAL":   normAcc,
+						},
+						"indices": idxAcc,
+						"targets": []any{
+							map[string]int{
+								"POSITION": targetPosAcc,
+							},
+						},
+					},
+				},
+			},
+		},
+		"animations": []any{
+			map[string]any{
+				"name": "Stretch",
+				"samplers": []any{
+					map[string]any{"input": timeAcc, "output": weightAcc, "interpolation": "LINEAR"},
+				},
+				"channels": []any{
+					map[string]any{"sampler": 0, "target": map[string]any{"node": 0, "path": "weights"}},
+				},
+			},
+		},
+		"accessors":   accs,
+		"bufferViews": views,
+		"buffers":     []any{map[string]any{"byteLength": len(bin)}},
+	}
+	jBytes, err := json.Marshal(gltfDoc)
+	if err != nil {
+		t.Fatalf("marshal morphed glb: %v", err)
+	}
+	return packGLBBytes(jBytes, bin)
+}
+
+func TestPoseBakeRigidTranslationAndRotation(t *testing.T) {
+	inGLB := pbakTestRigidTransRotGLB(t)
+
+	// At t=0.5: translation=(2,0,0), rotation=+90 deg around +Y.
+	// Local (0,0,0) -> (2,0,0)
+	// Local (1,0,0) -> (0,0,-1) + (2,0,0) = (2,0,-1)
+	// Local (0,1,0) -> (0,1,0)  + (2,0,0) = (2,1,0)
+	opts := DefaultPoseBakeOptions()
+	opts.Clip = "MoveSpin"
+	opts.Time = 0.5
+	out, rep, err := BakePoseGLB(inGLB, opts)
+	if err != nil {
+		t.Fatalf("BakePoseGLB(MoveSpin, t=0.5): %v", err)
+	}
+	if rep.Primitives != 1 || rep.RigidPrimitives != 1 || rep.SkinnedPrimitives != 0 || rep.MorphedPrimitives != 0 {
+		t.Fatalf("unexpected primitive counts: %+v", rep)
+	}
+
+	doc, err := gltf.Load(out, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load: %v", err)
+	}
+	if len(doc.Animations) != 0 || len(doc.Skins) != 0 {
+		t.Fatalf("expected 0 animations and 0 skins, got %d / %d", len(doc.Animations), len(doc.Skins))
+	}
+	got := doc.Meshes[0].Primitives[0].Positions
+	want := []math3d.Vec3{
+		{X: 2, Y: 0, Z: 0},
+		{X: 2, Y: 0, Z: -1},
+		{X: 2, Y: 1, Z: 0},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d positions, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if math.Abs(float64(got[i].X-want[i].X)) > 1e-4 ||
+			math.Abs(float64(got[i].Y-want[i].Y)) > 1e-4 ||
+			math.Abs(float64(got[i].Z-want[i].Z)) > 1e-4 {
+			t.Errorf("pos[%d] = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestPoseBakeMorphedMesh(t *testing.T) {
+	inGLB := pbakTestMorphedGLB(t)
+
+	// At t=0.5: weight=0.5, vertex 2 moves from (0,1,0) to (0, 1 + 0.5*2, 0) = (0,2,0).
+	opts := DefaultPoseBakeOptions()
+	opts.Clip = "Stretch"
+	opts.Time = 0.5
+	out, rep, err := BakePoseGLB(inGLB, opts)
+	if err != nil {
+		t.Fatalf("BakePoseGLB(Stretch, t=0.5): %v", err)
+	}
+	if rep.MorphedPrimitives != 1 || rep.Primitives != 1 {
+		t.Fatalf("expected 1 morphed primitive, got %+v", rep)
+	}
+	if math.Abs(rep.Bounds.Max[1]-2.0) > 1e-4 {
+		t.Fatalf("expected maxY=2.0 at t=0.5, got %v", rep.Bounds.Max[1])
+	}
+
+	doc, err := gltf.Load(out, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load: %v", err)
+	}
+	if len(doc.Animations) != 0 || len(doc.Skins) != 0 {
+		t.Fatalf("expected 0 animations and 0 skins")
+	}
+	prim := doc.Meshes[0].Primitives[0]
+	if len(prim.Targets) != 0 {
+		t.Fatalf("expected 0 morph targets in baked static GLB, got %d", len(prim.Targets))
+	}
+	if math.Abs(float64(prim.Positions[2].Y-2.0)) > 1e-4 {
+		t.Errorf("vertex 2 Y = %v, want 2.0", prim.Positions[2].Y)
+	}
+}
+
+func TestPoseBakeFrameEquivalenceAndRecalcNormals(t *testing.T) {
+	inGLB := pbakTestRigidTransRotGLB(t)
+
+	// 1. -frame 15 -fps 30 is byte-identical to -time 0.5.
+	optsTime := DefaultPoseBakeOptions()
+	optsTime.Time = 0.5
+	outTime, _, err := BakePoseGLB(inGLB, optsTime)
+	if err != nil {
+		t.Fatalf("BakePoseGLB(time=0.5): %v", err)
+	}
+
+	optsFrame := DefaultPoseBakeOptions()
+	optsFrame.Frame = 15
+	optsFrame.FPS = 30
+	outFrame, repFrame, err := BakePoseGLB(inGLB, optsFrame)
+	if err != nil {
+		t.Fatalf("BakePoseGLB(frame=15, fps=30): %v", err)
+	}
+	if !bytes.Equal(outTime, outFrame) {
+		t.Errorf("frame=15 fps=30 output differs from time=0.5 output")
+	}
+	if math.Abs(repFrame.SampleTime-0.5) > 1e-5 {
+		t.Errorf("sampleTime = %v, want 0.5", repFrame.SampleTime)
+	}
+
+	// 2. RecalcNormals recomputes smooth area-weighted normals from baked geometry.
+	// At t=0.5 (+90 deg around +Y), local CCW geometric normal (0,0,+1) maps to (+1,0,0),
+	// whereas the deliberately inverted source normal (0,0,-1) maps to (-1,0,0).
+	docOrig, err := gltf.Load(outTime, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load(outTime): %v", err)
+	}
+	for i, n := range docOrig.Meshes[0].Primitives[0].Normals {
+		if math.Abs(float64(n.X-(-1))) > 1e-4 || math.Abs(float64(n.Y)) > 1e-4 || math.Abs(float64(n.Z)) > 1e-4 {
+			t.Errorf("transformed original normal[%d] = %+v, want (-1,0,0)", i, n)
+		}
+	}
+
+	optsRecalc := DefaultPoseBakeOptions()
+	optsRecalc.Time = 0.5
+	optsRecalc.RecalcNormals = true
+	outRecalc, _, err := BakePoseGLB(inGLB, optsRecalc)
+	if err != nil {
+		t.Fatalf("BakePoseGLB(RecalcNormals): %v", err)
+	}
+	docRecalc, err := gltf.Load(outRecalc, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load(outRecalc): %v", err)
+	}
+	for i, n := range docRecalc.Meshes[0].Primitives[0].Normals {
+		if math.Abs(float64(n.X-1)) > 1e-4 || math.Abs(float64(n.Y)) > 1e-4 || math.Abs(float64(n.Z)) > 1e-4 {
+			t.Errorf("recalculated normal[%d] = %+v, want (+1,0,0)", i, n)
+		}
+	}
+}
