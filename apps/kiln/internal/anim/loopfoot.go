@@ -13,9 +13,10 @@ import (
 
 // Track each sole sample in the frame of its dominant foot or toe joint.
 type loopFoot struct {
-	side   string
-	leg    gaitLeg
-	points map[int][]math3d.Vec3
+	side        string
+	heldAtBlend bool
+	leg         gaitLeg
+	points      map[int][]math3d.Vec3
 }
 
 func (foot *loopFoot) low(g []math3d.Transform) float32 {
@@ -81,7 +82,10 @@ func (p *rigPose) loopFeet(doc *gltf.Document, m *anim3d.BoneMap, c sampledClip,
 	if floor == math.MaxFloat32 {
 		return nil
 	}
+	before, after := p.globals(c.frames[start-1]), p.globals(c.frames[start])
+	limit := floor + .005*(after[hips].Pos.Y-floor)
 	for i := range feet {
+		feet[i].heldAtBlend = max(feet[i].low(before), feet[i].low(after)) <= limit
 		feet[i].leg.soleY = floor
 	}
 	return feet
@@ -256,8 +260,20 @@ func (p *rigPose) anchorLoop(c sampledClip, start int, feet []loopFoot, hips int
 	offsets := make([]math3d.Vec3, n+1)
 	for k := n - 1; k > 0; k-- {
 		g := p.globals(c.frames[k])
-		if support.low(g) > floor+contact {
-			break
+		threshold := floor + contact
+		if low := support.low(g); low > threshold {
+			// Bring touchdown forward by one key only if the blend lifted the previously planted leg early. Leave authored flight and high swings alone.
+			if k < 3 || landing != start || len(feet) != 2 || low > floor+3*contact {
+				break
+			}
+			old := &feet[0]
+			if old == support {
+				old = &feet[1]
+			}
+			if !old.heldAtBlend || old.low(next) <= threshold {
+				break
+			}
+			threshold = low + contact
 		}
 		// Match the same patch of sole on both frames. The patch can change as contact rolls from heel to toe.
 		var delta math3d.Vec3
@@ -267,7 +283,7 @@ func (p *rigPose) anchorLoop(c sampledClip, start int, feet []loopFoot, hips int
 			a, b := g[joint].ToMat4(), next[joint].ToMat4()
 			for _, pt := range pts {
 				x, y := a.TransformPoint(pt), b.TransformPoint(pt)
-				if max(x.Y, y.Y) <= floor+contact {
+				if x.Y <= threshold && y.Y <= floor+contact {
 					delta = delta.Add(y.Sub(x))
 					count++
 				}
