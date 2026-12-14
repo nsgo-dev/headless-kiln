@@ -8793,6 +8793,27 @@ kiln animstagger [flags] <input.glb>
 | `-step seconds` | `0.05` | time delay increment per depth/order step in seconds (positive or negative) |
 | `-wrap mode` | `loop` | boundary wrap mode: loop (cyclic within duration) or shift (extend duration) |
 
+## kiln meshshear
+
+Shear or slant GLB meshes along any axis pair with Blender-style deform limits.
+
+```sh
+kiln meshshear [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` |  | shear angle in degrees within (-85, 85); when non-zero, overrides -factor |
+| `-axis axis` | `y` | driving coordinate axis: x, y or z |
+| `-factor factor` | `0.5` | shear slope factor tan(angle) (1.0 = 45 deg miter) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-limit-max limit` | `1` | upper deform limit along -axis in (0, 1\] |
+| `-limit-min limit` |  | lower deform limit along -axis in \[0, 1) |
+| `-o file` |  | output GLB file (required) |
+| `-pivot plane` | `min` | zero-displacement reference plane: min, center or origin |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after shearing |
+| `-shear-axis axis` |  | displacement axis: x, y or z (default: auto perpendicular axis) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
