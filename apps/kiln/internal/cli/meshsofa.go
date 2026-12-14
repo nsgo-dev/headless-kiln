@@ -1,0 +1,113 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshsofaCommand = &command{
+	name:    "meshsofa",
+	summary: "Generate procedural modern, chesterfield, sectional, loveseat, and daybed sofa GLBs",
+	define:  msfaDefine,
+}
+
+type msfaResult struct {
+	result
+	author.MeshSofaReport
+}
+
+func msfaDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshSofaOptions()
+	var (
+		outPath     string
+		style       string
+		length      float64
+		depth       float64
+		height      float64
+		seats       int
+		pillows     int
+		fabricColor string
+		pillowColor string
+		legColor    string
+		seed        int64
+		asJSON      bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "sofa `style`: modern, chesterfield, sectional, loveseat, or daybed")
+	fs.Float64Var(&length, "length", defaults.Length, "overall sofa `length` in meters (1.0..5.0)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "overall sofa `depth` in meters (0.6..2.5)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall sofa `height` in meters (0.55..1.4)")
+	fs.IntVar(&seats, "seats", defaults.Seats, "number of cushion `seats` divisions (2..4)")
+	fs.IntVar(&pillows, "pillows", defaults.Pillows, "number of angled accent throw `pillows` (0..4)")
+	fs.StringVar(&fabricColor, "fabric-color", "", "upholstery base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&pillowColor, "pillow-color", "", "throw pillow accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&legColor, "leg-color", "", "leg/trim base `color` in #RRGGBB hex (empty uses style default)")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle cushion and pillow angle variation")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshsofa takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshsofa needs -o <output.glb>")
+		}
+
+		style = strings.ToLower(strings.TrimSpace(style))
+		switch style {
+		case "modern", "chesterfield", "sectional", "loveseat", "daybed":
+		default:
+			return usagef("-style must be modern, chesterfield, sectional, loveseat, or daybed, got %q", style)
+		}
+
+		if math.IsNaN(length) || math.IsInf(length, 0) || length < 1.0 || length > 5.0 {
+			return usagef("-length must be in [1.0, 5.0], got %v", length)
+		}
+		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0.6 || depth > 2.5 {
+			return usagef("-depth must be in [0.6, 2.5], got %v", depth)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0.55 || height > 1.4 {
+			return usagef("-height must be in [0.55, 1.4], got %v", height)
+		}
+		if seats < 2 || seats > 4 {
+			return usagef("-seats must be in [2, 4], got %d", seats)
+		}
+		if pillows < 0 || pillows > 4 {
+			return usagef("-pillows must be in [0, 4], got %d", pillows)
+		}
+
+		opts := author.MeshSofaOptions{
+			Style:       style,
+			Length:      length,
+			Depth:       depth,
+			Height:      height,
+			Seats:       seats,
+			Pillows:     pillows,
+			FabricColor: fabricColor,
+			PillowColor: pillowColor,
+			LegColor:    legColor,
+			Seed:        seed,
+		}
+
+		rep, err := author.WriteMeshSofaGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := msfaResult{
+			result:         result{Version: jsonVersion, Command: "meshsofa"},
+			MeshSofaReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (style=%s, length=%.2fm, depth=%.2fm, height=%.2fm, seats=%d, pillows=%d, verts=%d, tris=%d)\n",
+				rep.Output, rep.Style, rep.Length, rep.Depth, rep.Height, rep.Seats, rep.Pillows, rep.Vertices, rep.Triangles)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
