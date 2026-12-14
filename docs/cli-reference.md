@@ -11415,6 +11415,33 @@ kiln animcrop [flags] <input.glb>
 | `-rename name` |  | new name for the cropped clip (valid when targeting a single clip) |
 | `-start seconds` |  | crop window start time in seconds (>= 0) |
 
+## kiln meshbillboard
+
+Generate crossed-card, star-card, and clumped foliage billboard GLBs.
+
+```sh
+kiln meshbillboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-backfaces` |  | duplicate back-facing triangles with inverted normals |
+| `-bend bend` |  | quadratic bend along card forward axis (-1..1) |
+| `-cards cards` |  | number of cards (0 uses layout default: 1 single, 2 cross, 3 star, 5 clump; star 2..12, clump 2..16) |
+| `-color color` | `#ffffff` | material base color in #RRGGBB hex |
+| `-double-sided` | `true` | set glTF material doubleSided flag |
+| `-height height` | `1` | card height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `cross` | card layout: single, cross, star, or clump |
+| `-material name` | `billboard` | glTF material name |
+| `-normal-mode mode` | `up` | vertex normal mode: up, radial, or face |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for clump layout |
+| `-spread radius` | `0.35` | scatter radius in meters for clump layout (>= 0) |
+| `-subdiv-y subdivisions` | `1` | vertical quad subdivisions (1..8) |
+| `-width width` | `1` | card width in meters (> 0) |
+| `-wind-colors` | `true` | write COLOR\_0 root-to-tip wind-sway gradient (0 at root to 1 at tips) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
