@@ -4899,6 +4899,30 @@ kiln texel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-tex-size pixels` | `1024` | reference texture pixels per side (e.g. 512, 1024, 2048, 4096) |
 | `-tolerance tolerance` | `0.2` | relative tolerance in \[0, 1) around -target (default 0.2 = ±20%) |
 
+## kiln meshclean
+
+Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials.
+
+```sh
+kiln meshclean [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-drop-empty` | `true` | remove primitives with zero remaining triangles after cleanup |
+| `-fix-winding` | `true` | flip closed inside-out mesh shells (negative signed volume) and recompute their normals and tangents |
+| `-ignore-seams` |  | weld vertices within -weld distance even across hard edges and UV seams |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-area m^2` | `1e-10` | minimum triangle area in m^2 kept by -remove-degenerate |
+| `-normal-angle degrees` | `30` | normal angle threshold in degrees (0-180) preserving hard edges during -weld |
+| `-o file` |  | output GLB file (default out/\<name>-cleaned.glb) |
+| `-recalc-normals` |  | recompute unit vertex normals and glTF tangents on all primitives |
+| `-remove-degenerate` | `true` | remove repeated-index, near-zero-area, and exact duplicate triangles |
+| `-remove-loose` | `true` | remove unreferenced loose vertices and compact vertex buffers |
+| `-strip-unused-materials` | `true` | drop materials not referenced by any remaining primitive and compact material indices |
+| `-uv-eps float` | `0.0001` | UV seam threshold for -weld |
+| `-weld metres` | `1e-05` | spatial vertex weld distance in metres (0 disables) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
