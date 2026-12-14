@@ -9391,6 +9391,24 @@ kiln meshmirror [flags] <input.glb>
 | `-plane offset` |  | mirror plane offset along the mirrored axis in metres |
 | `-recompute-normals` |  | recompute smooth normals across the center seam after mirroring |
 
+## kiln meshsolidify
+
+Add wall thickness, reversed inner shell, and stitched perimeter rims to GLB meshes (Blender Solidify).
+
+```sh
+kiln meshsolidify [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-even` | `true` | enable even-thickness miter compensation so sharp corners keep uniform wall thickness |
+| `-fill-rim` | `true` | stitch open boundary edges between outer and inner shells with rim quads |
+| `-flip-normals` |  | invert the resulting shell winding and vertex normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-offset offset` | `-1` | shell placement offset in \[-1, 1\] (-1 inward, 0 centered, +1 outward) |
+| `-thickness metres` | `0.05` | shell wall thickness in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
