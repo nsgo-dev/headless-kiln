@@ -3978,6 +3978,27 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-uv-offset-u offset` |  | add offset to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts) |
 | `-weld-eps eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
 
+## kiln dock
+
+Generate procedural waterline-aligned piers, docks, lighthouses, harbor cranes, buoys and seawall bollards.
+
+```sh
+kiln dock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-deck-height metres` | `1.2` | deck elevation above waterline Y=0 in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `8` | structure length along Z (or tower/boom reference) in metres |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor applied to the generated asset |
+| `-seed seed` | `1` | deterministic RNG seed for plank and prop variations |
+| `-theme theme` | `wooden` | material theme: wooden, industrial, medieval, coastal |
+| `-type type` | `pier` | waterfront asset type: pier, dock-l, boathouse, lighthouse, crane, buoy, bollard-row |
+| `-water-depth metres` | `2.5` | piling/foundation submersion depth below waterline Y=0 in metres |
+| `-width metres` | `3.2` | structure width along X (or base diameter reference) in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
