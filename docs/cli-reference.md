@@ -5742,63 +5742,84 @@ kiln texblur [flags] <input-image>
 | `-threshold threshold` |  | luma threshold for unsharp mode (0..1) |
 | `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
-## kiln symmetrize
+## kiln posebake
 
-Clip a GLB mesh along a symmetry plane, mirror the kept half with reversed winding and reflected normals, and weld seam vertices into a watertight symmetrical mesh.
+Bake an animated, skinned, or morphed .glb at a target pose time or frame into a static .glb mesh.
 
 ```sh
-kiln symmetrize [flags] <input.glb>
+kiln posebake [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-dir direction` | `x-to-neg-x` | symmetry direction: x-to-neg-x, neg-x-to-x, y-to-neg-y, neg-y-to-y, z-to-neg-z or neg-z-to-z |
+| `-clip name` |  | animation clip name to evaluate (default first animation, or bind/rest pose if none) |
+| `-fps rate` | `30` | frames per second rate used with -frame (> 0) |
+| `-frame index` | `-1` | 0-based frame index evaluated at frame/fps (>= 0); mutually exclusive with -time |
+| `-ground` |  | translate the baked static mesh vertically so its minimum Y sits at 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mirror-uv` |  | flip UVs as u = 1 - u on the mirrored half (default false shares overlapping UV space) |
-| `-o file` |  | output GLB file (required) |
-| `-offset offset` |  | symmetry plane offset along the chosen axis in metres |
-| `-recalc-tangents` | `true` | recompute glTF tangents after symmetrizing |
-| `-weld-tol tolerance` | `0.0001` | seam snapping and welding tolerance in metres (>= 0) |
+| `-o file` |  | output static file (.glb), required |
+| `-recalc-normals` |  | recompute smooth area-weighted vertex normals from baked triangle positions |
+| `-time seconds` |  | sample time in seconds (>= 0); mutually exclusive with -frame |
 
-## kiln gym
+## kiln texdiff
 
-Generate procedural boxing rings, squat racks, treadmills, dumbbell racks, punching bags, bench presses, locker banks and fitness studio vignettes.
+Compare two PNG or JPEG images with regression metrics and visual diff output.
 
 ```sh
-kiln gym [flags]
+kiln texdiff [flags] <image-a> <image-b>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-amplify factor` | `8` | visual error amplification factor (1..64) |
+| `-compare-alpha` |  | include the alpha channel in metrics and mismatch detection |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched gym lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `oldschool-boxing` | visual style: oldschool-boxing, modern-chrome, neon-crossfit, underground-iron |
-| `-type preset` | `boxing-ring` | gym preset: boxing-ring, squat-rack, treadmill, dumbbell-rack, punching-bag, bench-press, locker-bank, fitness-studio |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-max-mismatch-pct P` | `0.5` | maximum mismatched pixel percentage P (0..100) for pass |
+| `-min-psnr dB` |  | minimum PSNR in dB for pass (0 disables) |
+| `-o file` |  | optional output PNG file for the visual diff image |
+| `-strict` |  | exit non-zero when the comparison fails thresholds |
+| `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
+| `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln ski
+## kiln textransform
 
-Generate procedural ski lift towers, gondola cabins, ski racks, chalet hearths, snow cannons, trail signposts, timber decks and alpine station vignettes.
+Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
 
 ```sh
-kiln ski [flags]
+kiln textransform [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
+| `-flip-h` |  | flip image horizontally |
+| `-flip-v` |  | flip image vertically |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched alpine lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `swiss-timber` | visual style: swiss-timber, modern-alpine, retro-80s, night-powder |
-| `-type preset` | `lift-tower` | ski resort preset: lift-tower, gondola-cabin, ski-rack, chalet-hearth, snow-cannon, trail-signpost, timber-deck, alpine-station |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
+| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
+| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
+| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
+| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
+
+## kiln islands
+
+Decompose a GLB into connected geometric shells, filter debris, or export loose parts.
+
+```sh
+kiln islands [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center-each` |  | recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-largest-only` |  | keep only the single largest passing shell by triangle count |
+| `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
+| `-min-tris N` | `1` | drop shells with fewer than N triangles |
+| `-o file` |  | output file (.glb) containing all kept shells merged together |
+| `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
+| `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
 
 ## kiln skill
 
