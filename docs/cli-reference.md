@@ -7244,6 +7244,26 @@ kiln texspark [flags]
 | `-thickness thickness` | `0.15` | ring, slash, rune, or streak thickness (> 0..1) |
 | `-width pixels` | `256` | output width in pixels (16..2048) |
 
+## kiln texchroma
+
+Remove a chroma-key or solid-color backdrop from a sprite or texture with edge feathering and despill.
+
+```sh
+kiln texchroma [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-despill strength` | `0.75` | edge spill decontamination strength in \[0..1\] to suppress key-color fringe |
+| `-erode radius` |  | alpha matte erosion radius in pixels (0..4) to trim stubborn backdrop halos |
+| `-invert` |  | keep only the keyed backdrop region as a mask |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key color` | `auto` | backdrop key color: auto (4-corner median), green, blue, magenta, black, white, or #RRGGBB |
+| `-o file` |  | output transparent RGBA PNG file (required) |
+| `-softness width` | `0.1` | smoothstep feather width in \[0..1\] above -tolerance for semi-transparent edges |
+| `-space space` | `ycbcr` | color distance space: ycbcr (chroma-weighted for shaded screens) or rgb (Euclidean for flat backdrops) |
+| `-tolerance threshold` | `0.15` | key distance threshold in \[0..1\] below which pixels become fully transparent |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
