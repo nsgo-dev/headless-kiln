@@ -4415,6 +4415,28 @@ kiln ecosystem [flags] <terrain.glb>
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-water-level metres` |  | waterline Y elevation in metres; excludes submerged terrain below this height |
 
+## kiln shrinkwrap
+
+Wrap a source mesh onto a target surface using a Blender-style Shrinkwrap modifier (nearest, project, outside, inside) with BVH acceleration, offset, blend and normal transfer.
+
+```sh
+kiln shrinkwrap [flags] <source.glb> <target.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis direction` | `normal` | raycast direction for -mode project: +x, -x, +y, -y, +z, -z or normal |
+| `-blend factor` | `1` | blend factor in \[0, 1\] between original and wrapped positions (1 = full conform) |
+| `-both-sides` |  | in -mode project, cast rays in both +axis and -axis directions and keep the nearest hit |
+| `-hard-angle degrees` | `45` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-dist metres` |  | maximum snap or projection distance in metres (0 = unlimited) |
+| `-mode mode` | `nearest` | wrap mode: nearest, project, outside or inside |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<source>-shrinkwrap.glb) |
+| `-offset metres` | `0.002` | surface standoff distance in metres along the target normal (positive = outward) |
+| `-recalc-normals` |  | recompute smooth/creased normals and tangents after wrapping |
+| `-transfer-normals` |  | blend/copy target surface normals at hit points onto wrapped vertices |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
