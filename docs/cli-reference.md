@@ -14962,6 +14962,32 @@ kiln meshdesk [flags]
 | `-trim-color color` |  | frame/leg/pull metallic color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `1.5` | overall desk width in meters (0.6..4.0) |
 
+## kiln texmoss
+
+Synthesize seamless procedural forest cushion moss, lichen crust, clover turf, swamp peat, and ruin stone moss PBR maps.
+
+```sh
+kiln texmoss [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-color #RRGGBB` | `#3d362d` | underlying soil or stone #RRGGBB hex color |
+| `-coverage density` | `0.75` | moss growth density over substrate (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-moss-color1 #RRGGBB` | `#5a8a32` | primary sunlit moss #RRGGBB hex color |
+| `-moss-color2 #RRGGBB` | `#294a1a` | secondary shaded moss #RRGGBB hex color |
+| `-o file` |  | output primary moss texture PNG file (required) |
+| `-out-height file` |  | optional extra grayscale heightmap PNG file |
+| `-out-mask file` |  | optional extra grayscale moss-coverage splatmask PNG file |
+| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-scale frequency` | `8` | noise and colony spatial frequency (1..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `cushion` | moss surface style (cushion, lichen, clover, swamp, ruin) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
