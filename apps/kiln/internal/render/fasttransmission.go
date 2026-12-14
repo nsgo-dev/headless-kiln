@@ -80,13 +80,15 @@ func (p *fpPartInfo) sampleLinearMap(tex *texsample.Sampler, t *fpTri, a, b, c f
 
 // Opaque color and depth stay immutable while glass ranks resolve across tile boundaries.
 type transmissionFrame struct {
-	background *image.RGBA
-	tiles      []glassTile
-	columns    int
-	rank       int32
-	depth      []float32
-	proj, inv  math3d.Mat4
-	ortho      bool
+	environment *scenemodel.Environment
+	toWorld     math3d.Mat4
+	background  *image.RGBA
+	tiles       []glassTile
+	columns     int
+	rank        int32
+	depth       []float32
+	proj, inv   math3d.Mat4
+	ortho       bool
 }
 
 func newTransmissionFrame(cam *scene3d.Camera, w, h int) *transmissionFrame {
@@ -115,8 +117,14 @@ func (p *fpPartInfo) worldThickness(t *fpTri, n math3d.Vec3, a, b, c float32) fl
 	return thickness * g.worldTranspose.TransformDir(n).Len()
 }
 
+type glassRay struct {
+	u, v, cos, path     float32
+	reflected, outgoing math3d.Vec3
+	sky                 bool
+}
+
 // Trace closed glass to its exit. Open surfaces and missed intersections use the authored parallel slab.
-func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thickness float32, shell *glassShell) (float32, float32, float32, float32) {
+func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thickness float32, shell *glassShell) glassRay {
 	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
 	px, py := float32(x), float32(y)
 	ndc := math3d.Vec3{X: 2*(px+.5)/float32(w) - 1, Y: 1 - 2*(py+.5)/float32(h), Z: z}
@@ -131,18 +139,21 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 		cos = -cos
 	}
 	cos = clamp01f32(cos)
+	result := glassRay{u: px, v: py, cos: cos, outgoing: ray, reflected: ray.Add(n.Scale(2 * cos))}
+	_, bg := f.behind(x, y, z, -1)
+	result.sky = bg > 1
 	if (shell == nil && thickness == 0) || (thickness < 0 && ior == 1) {
-		return px, py, cos, 0
+		return result
 	}
 	eta := 1 / ior
 	k := 1 - eta*eta*(1-cos*cos)
 	if k <= 0 {
-		return px, py, 0, 0
+		result.cos = 0
+		return result
 	}
 	cosT := float32(math.Sqrt(float64(k)))
 	dir := ray.Scale(eta).Add(n.Scale(eta*cos - cosT))
 	path := max(0, thickness) / cosT
-	_, bg := f.behind(x, y, z, -1)
 	hasDepth := bg <= 1 && bg > z
 	ndc.Z = bg
 	depth := float32(0)
@@ -154,47 +165,58 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 		exit, out, length, ok := shell.trace(pos, dir, ior)
 		if ok {
 			if out.LenSq() == 0 {
-				return px, py, 0, length
+				result.cos, result.path = 0, length
+				return result
 			}
 			pos, dir, path = exit, out, length
 			traced = true
 		}
 	}
+	result.path = path
+	if traced || thickness < 0 {
+		result.outgoing = dir
+	}
 	if !hasDepth || dir.Z >= -1e-5 {
-		return px, py, cos, path
+		result.sky = true
+		return result
 	}
 	travel := (depth - pos.Z) / dir.Z
 	if travel < 0 {
-		return px, py, cos, path
+		return result
 	}
 	if !traced && thickness >= 0 {
 		path = min(path, travel)
+		result.path = path
 		pos = pos.Add(dir.Scale(path))
 		dir = ray
 		travel = (depth - pos.Z) / dir.Z
 	}
 	if ior == 1 {
-		return px, py, cos, path
+		return result
 	}
 	// Correct the target plane at the displaced pixel. If two depth discontinuities alternate, keep the closer intersection.
 	previous := float32(-1)
 	for step := 0; ; step++ {
 		hit := f.proj.TransformPoint(pos.Add(dir.Scale(travel)))
 		if !(hit.X >= -1 && hit.X <= 1 && hit.Y >= -1 && hit.Y <= 1) {
-			return px, py, cos, path
+			result.u, result.v = px, py
+			result.sky = true
+			return result
 		}
 		u, v := (hit.X+1)*.5*float32(w)-.5, (1-hit.Y)*.5*float32(h)-.5
-		if !traced || step == 3 {
-			return u, v, cos, path
+		result.u, result.v = u, v
+		if !traced && f.environment == nil {
+			return result
 		}
 		_, next := f.behind(min(w-1, int(u+.5)), min(h-1, int(v+.5)), z, -1)
-		if next <= z || next > 1 || abs32(next-bg) < 1e-6 || abs32(next-previous) < 1e-6 && next > bg {
-			return u, v, cos, path
+		result.sky = next > 1
+		if !traced || step == 3 || next <= z || next > 1 || abs32(next-bg) < 1e-6 || abs32(next-previous) < 1e-6 && next > bg {
+			return result
 		}
 		hit.Z = next
 		t := (f.inv.TransformPoint(hit).Z - pos.Z) / dir.Z
 		if t < 0 {
-			return u, v, cos, path
+			return result
 		}
 		previous, bg, travel = bg, next, t
 	}
@@ -205,21 +227,20 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 		return src
 	}
 	ior := max(1, glass.ior)
-	u, v, cos, path := f.refract(x, y, z, n, ior, thickness, glass.shell)
+	hit := f.refract(x, y, z, n, ior, thickness, glass.shell)
+	cos, path := hit.cos, hit.path
 	metal := clamp01f32(paint.metallic)
 	r := (ior - 1) / (ior + 1)
 	m := 1 - cos
+	if f.environment != nil && ior == 1 && cos > 0 {
+		m = 0
+	}
 	through := amount * (1 - metal) * (1 - m*m*m*m*m)
 	roughness := clamp01f32(paint.roughness)
-	bg := f.sample(u, v, z, x, y, roughness, part)
-	if glass.shell != nil && (u != float32(x) || v != float32(y)) {
-		// Cross-fade the last few percent of the screen to the undistorted sample before the projected ray leaves the frame.
-		w, h := float32(f.background.Rect.Dx()), float32(f.background.Rect.Dy())
-		edge := min(u+.5, w-u-.5, v+.5, h-v-.5)
-		if fade := clamp01f32(edge / (.06 * min(w, h))); fade < 1 {
-			fade = fade * fade * (3 - 2*fade)
-			bg = bg.Scale(fade).Add(f.sample(float32(x), float32(y), z, x, y, roughness, part).Scale(1 - fade))
-		}
+	bg := f.glassBackground(hit, x, y, z, roughness, part, glass.shell != nil)
+	var reflection math3d.Vec3
+	if f.environment != nil {
+		reflection = f.skyLight(hit.reflected, roughness)
 	}
 	// Beer-Lambert attenuation applies only to light that traverses the medium.
 	if volume := glass.volume; path > 0 && volume.AttenuationDistance > 0 && !math.IsInf(float64(volume.AttenuationDistance), 1) {
@@ -229,12 +250,17 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 		bg.Y *= filter(volume.AttenuationColor.Y)
 		bg.Z *= filter(volume.AttenuationColor.Z)
 	}
-	channel := func(c uint8, tint, behind float32) uint8 {
+	channel := func(c uint8, tint, behind, reflected float32) uint8 {
 		f0 := r*r*(1-metal) + tint*metal
 		weight := through * (1 - clamp01f32(f0))
-		return previewChannel(float32(previewLinear[c])*(1-weight) + weight*tint*behind)
+		reflectWeight := float32(0)
+		if f.environment != nil {
+			// The sky replaces only the reflected fraction of the transmissive dielectric.
+			reflectWeight = amount*(1-metal) - weight
+		}
+		return previewChannel(float32(previewLinear[c])*(1-weight-reflectWeight) + reflectWeight*reflected + weight*tint*behind)
 	}
-	return color.RGBA{R: channel(src.R, base.X, bg.X), G: channel(src.G, base.Y, bg.Y), B: channel(src.B, base.Z, bg.Z), A: 255}
+	return color.RGBA{R: channel(src.R, base.X, bg.X, reflection.X), G: channel(src.G, base.Y, bg.Y, reflection.Y), B: channel(src.B, base.Z, bg.Z, reflection.Z), A: 255}
 }
 
 func (f *transmissionFrame) sample(u, v, z float32, x, y int, roughness float32, part int32) math3d.Vec3 {

@@ -296,9 +296,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 						near := inv.TransformPoint(ndc)
 						ndc.Z = 1
 						dir := inv.TransformPoint(ndc).Sub(near).Norm()
-						sky := b.Environment.SkyCubemap.Sample(dir)
-						c := render3d.ApplyToneMap(math3d.Vec3{X: sky[0], Y: sky[1], Z: sky[2]}, b.Environment.ToneMap)
-						out.SetRGBA(x, y, color.RGBA{R: clampByte(float64(c.X) * 255), G: clampByte(float64(c.Y) * 255), B: clampByte(float64(c.Z) * 255), A: 255})
+						out.SetRGBA(x, y, previewSkyColor(b.Environment.SkyCubemap.Sample(dir), b.Environment.ToneMap))
 					}
 				}
 			})
@@ -1292,6 +1290,10 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		mixedLayers = blended > 1
 		transmission.tiles = make([]glassTile, numTiles)
 		transmission.columns = tilesX
+		if !opts.Transparent && b.Environment.SkyCubemap != nil {
+			transmission.environment = &b.Environment
+			transmission.toWorld = cam.ViewMatrix().Transpose()
+		}
 		raster(true)
 		transmission.background = image.NewRGBA(out.Bounds())
 		copy(transmission.background.Pix, out.Pix)
