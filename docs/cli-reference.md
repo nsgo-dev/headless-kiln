@@ -2767,6 +2767,31 @@ kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-unlit` |  | mark generated billboard/impostor GLB materials as unlit |
 
+## kiln fence
+
+Generate procedural perimeter fences, walls, and railings with corners and gates.
+
+```sh
+kiln fence [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-circle radius` |  | circular closed perimeter radius in metres centered at origin |
+| `-closed -points` |  | close a -points polyline loop back to the first vertex |
+| `-damage amount` |  | weathering and missing/tilted element amount in \[0, 1\] |
+| `-gate-at fraction` | `-1` | carve a gate opening at normalized perimeter fraction in \[0, 1\] (-1 disables) |
+| `-gate-width metres` | `2` | clear gate opening width in metres (>= 0.4, used with -gate-at) |
+| `-height metres` | `1.8` | fence or wall height in metres (>= 0.3) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,z` |  | semicolon-separated 2D x,z or 3D \`x,y,z\` polyline path points |
+| `-rect W,D` |  | rectangular closed perimeter W,D in metres centered at origin |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-segment-len metres` | `2` | target post/pillar spacing in metres (>= 0.4) |
+| `-style style` | `wooden-fence` | fence style: stone-wall, wooden-fence, iron-railing, chainlink, palisade, scifi-barrier, hedge |
+| `-thickness metres` | `0.25` | wall or post thickness in metres (>= 0.04) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
