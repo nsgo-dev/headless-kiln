@@ -8139,6 +8139,26 @@ kiln texhalftone [flags] <input.png>
 | `-shape shape` | `circle` | halftone dot shape: circle, diamond, line, or square |
 | `-softness softness` | `0.15` | anti-alias edge softness of halftone dots (0..1) |
 
+## kiln watermill
+
+Generate procedural medieval timber watermill, paddle wheel, millstone hopper, sluice gate, water flume, flour sack pallet, grain hoist, and mill gearbox assets.
+
+```sh
+kiln watermill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with riverside daylight lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `cotswold-oak` | regional material style: cotswold-oak, alpine-spruce, mossy-granite, black-forest |
+| `-type preset` | `paddle-wheel` | medieval watermill preset: paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox, timber-watermill |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
