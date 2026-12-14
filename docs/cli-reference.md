@@ -5781,42 +5781,63 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln manifold
+## kiln textransform
 
-Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
+Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
 
 ```sh
-kiln manifold [flags] <input.glb>
+kiln textransform [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
+| `-flip-h` |  | flip image horizontally |
+| `-flip-v` |  | flip image vertically |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
-| `-o file` |  | optional repaired output GLB file |
-| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
-| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
-| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
+| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
+| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
+| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
+| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
 
-## kiln marina
+## kiln texmask
 
-Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
+Generate binary threshold, Sobel edge, morphological erode/dilate or exact Euclidean SDF masks from textures.
 
 ```sh
-kiln marina [flags]
+kiln texmask [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-invert` |  | invert output mask values |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `new-england-cedar` | regional material style: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
-| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-mode mode` | `sdf` | mask mode (sdf, threshold, sobel, erode or dilate) |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-radius pixels` | `2` | morphological disk kernel radius in pixels for erode/dilate modes (1..32) |
+| `-softness width` |  | smoothstep feather width for threshold mode (0..0.5) |
+| `-source source` | `luma` | input channel source (luma, alpha, r, g or b) |
+| `-spread pixels` | `16` | SDF max distance spread in pixels (1..128) |
+| `-threshold threshold` | `0.5` | foreground threshold (0..1) |
+
+## kiln texbleed
+
+Extrude opaque edge RGB colors into transparent pixels while preserving alpha to prevent bilinear and mipmap halos.
+
+```sh
+kiln texbleed [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-cutoff threshold` |  | alpha threshold (0..254): pixels with alpha \<= threshold receive bled RGB |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output PNG file (required) |
+| `-preserve-alpha` | `true` | keep the original alpha channel unchanged (false sets bled pixels to A=255 for inspection) |
+| `-radius pixels` |  | maximum dilation passes in pixels (0 flood-fills the entire transparent region) |
+| `-tile` |  | wrap 8-neighbor lookups across opposite edges for seamless textures |
 
 ## kiln skill
 
