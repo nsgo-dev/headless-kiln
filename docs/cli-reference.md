@@ -6893,6 +6893,26 @@ kiln foundry [flags]
 | `-type preset` | `blast-furnace` | foundry prop preset: blast-furnace, molten-crucible, drop-hammer, ingot-mold-table, slag-cart, quench-tank, overhead-ladle, iron-foundry |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln botanical
+
+Generate procedural Victorian botanical conservatory, palm planter, koi fountain and glass gazebo prop assets.
+
+```sh
+kiln botanical [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched conservatory lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `kew-white` | material and lighting style: kew-white, verdigris-iron, terracotta-sun, twilight-glass |
+| `-type preset` | `glass-gazebo` | botanical prop preset: glass-gazebo, koi-fountain, palm-planter, iron-trellis, orchid-terrarium, wrought-bench, watering-cart, botanical-pavilion |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
