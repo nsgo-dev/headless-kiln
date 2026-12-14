@@ -14328,6 +14328,29 @@ kiln meshkey [flags]
 | `-style style` | `skeleton` | key style: skeleton, ornate, modern, arcane, or keycard |
 | `-teeth N` | `3` | number of bit notches or cuts N (2-6) |
 
+## kiln meshbook
+
+Generate procedural RPG book and scroll props (tome, open, grimoire, stack, scroll) with multi-material PBR leather, parchment, and brass trim.
+
+```sh
+kiln meshbook [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count stack` | `4` | number of books in stack style (2..8) |
+| `-cover-color #RRGGBB` | `#5c2a1d` | leather cover or scroll dowel sRGB #RRGGBB base color |
+| `-glow` |  | illuminate arcane centerpiece gem or trim (defaults to true for grimoire unless set) |
+| `-height height` | `0.25` | single book height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-page-color #RRGGBB` | `#e8dcc4` | parchment page sRGB #RRGGBB base color |
+| `-seed seed` | `1` | deterministic seed for stack rotation and size variation |
+| `-style style` | `tome` | book prop style: tome, open, grimoire, stack, or scroll |
+| `-thickness thickness` | `0.045` | single book thickness in metres (> 0) |
+| `-trim-color #RRGGBB` | `#c89d46` | brass clasp, bezel, or wax seal sRGB #RRGGBB base color |
+| `-width width` | `0.18` | single book width in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
