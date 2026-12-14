@@ -5781,64 +5781,85 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln manifold
+## kiln heightbake
 
-Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
+Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
 
 ```sh
-kiln manifold [flags] <input.glb>
+kiln heightbake [flags] <heightmap-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
+| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
+| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
+| `-directx` |  | invert green channel for DirectX -Y normal convention |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
+| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
+| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
+
+## kiln texhist
+
+Compute texture histograms, audit PBR albedo limits and normalize levels.
+
+```sh
+kiln texhist [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auto-levels` |  | stretch per-channel \[p01, p99\] range to \[0, 255\] when writing -o |
+| `-equalize` |  | apply luminance-preserving CDF histogram equalization when writing -o |
+| `-fix-pbr` |  | clamp out-of-range albedo RGB into \[pbr-min, pbr-max\] when writing -o |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | optional output PNG or JPEG file for the normalized texture |
+| `-pbr-max value` | `240` | maximum dielectric albedo sRGB value (1..255) |
+| `-pbr-min value` | `30` | minimum dielectric albedo sRGB value (0..254) |
+| `-strict` |  | exit non-zero when the PBR histogram audit fails |
+| `-type type` | `albedo` | PBR texture map type (albedo, roughness, metallic, ao or generic) |
+
+## kiln texlut
+
+Generate or apply game-engine horizontal strip 3D color grading LUTs.
+
+```sh
+kiln texlut [flags] [input-image]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
-| `-o file` |  | optional repaired output GLB file |
-| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
-| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
-| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
+| `-lut file` |  | horizontal strip 3D LUT PNG file for -mode apply |
+| `-mode mode` | `apply` | operation mode (gen or apply) |
+| `-o file` |  | output image file (required; .png for gen, .png/.jpg/.jpeg for apply) |
+| `-preserve-alpha` | `true` | keep the original alpha channel unmodified in -mode apply |
+| `-preset preset` |  | LUT look preset (identity, teal-orange, noir-bw, vintage-warm, cyber-magenta, bleach-bypass, forest-emerald or horror-desat; defaults to identity in gen mode) |
+| `-size N` | `16` | LUT cube dimension N for -mode gen (8, 16 or 32; outputs N\*N x N strip PNG) |
+| `-strength strength` | `1` | LUT blend strength for -mode apply (0..1) |
 
-## kiln marina
+## kiln texstamp
 
-Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
+Composite a decal, logo, stencil or grime overlay onto a texture.
 
 ```sh
-kiln marina [flags]
+kiln texstamp [flags] <base-image> <decal-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-blend mode` | `normal` | blend mode (normal, multiply, screen, overlay or add) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `new-england-cedar` | regional material style: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
-| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln texramp
-
-Generate procedural color ramp, particle glow, vignette, checker or calibration grid PNG textures.
-
-```sh
-kiln texramp [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` |  | orientation angle in degrees for linear and angular ramps |
-| `-cells count` | `8` | subdivision count per axis for checker and grid types (2..128) |
-| `-gamma exponent` | `1` | falloff curve exponent (0.1..8.0) |
-| `-height pixels` | `256` | output height in pixels (1..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-line-width pixels` | `2` | grid line thickness in pixels for grid type (1..16) |
-| `-o file` |  | output PNG file (required) |
-| `-smooth` |  | use smoothstep interpolation between ramp stops instead of linear |
-| `-stops stops` |  | comma-separated hex color stops (#RRGGBB or #RRGGBBAA with optional :pos in 0..1; defaults to #000000,#ffffff) |
-| `-type type` | `linear` | ramp type (linear, radial, angular, diamond, checker or grid) |
-| `-width pixels` | `256` | output width in pixels (1..4096) |
+| `-o file` |  | output image file (required; .png, .jpg or .jpeg) |
+| `-opacity opacity` | `1` | stamp opacity (0..1) |
+| `-rotate degrees` |  | clockwise rotation in degrees around stamp center |
+| `-scale scale` | `1` | uniform decal scale factor (> 0) |
+| `-tile` |  | wrap out-of-bounds stamp pixels toroidally across opposite texture edges |
+| `-u U` | `0.5` | normalized horizontal center U in 0..1 |
+| `-v V` | `0.5` | normalized vertical center V in 0..1 |
+| `-x coord` |  | pixel X center coord on base image (mutually exclusive with -u/-v) |
+| `-y coord` |  | pixel Y center coord on base image (mutually exclusive with -u/-v) |
 
 ## kiln skill
 
