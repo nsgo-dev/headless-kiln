@@ -10263,6 +10263,28 @@ kiln texglass [flags]
 | `-tint #RRGGBB` | `#BAE6FD` | glass #RRGGBB hex tint color |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
+## kiln texskin
+
+Synthesize seamless procedural character skin pores, reptilian hide, undead decay, and alien chitin PBR textures.
+
+```sh
+kiln texskin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blemishes blemishes` | `0.25` | freckles, mottling, and vein/scar pigmentation blemishes (0..1) |
+| `-depth depth` | `0.5` | pore and crease bump relief depth (0.05..1) |
+| `-height height` | `512` | output texture height in pixels (32..4096) |
+| `-heightmap` |  | output grayscale micro-pore/bump heightmap instead of color albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `pores` | skin surface mode (pores, reptile, undead, chitin) |
+| `-o file` |  | output skin texture PNG file (required) |
+| `-preset preset` | `warm-fair` | color palette preset (warm-fair, olive-tan, deep-umber, orc-green, undead-ash, alien-crimson) |
+| `-scale scale` | `16` | periodic pore or scale repeat scale across the tile (4..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
