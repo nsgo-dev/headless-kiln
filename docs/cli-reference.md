@@ -5182,6 +5182,26 @@ kiln merge [flags] <a.glb> <b.glb> [more.glb...]
 | `-o file` |  | output combined GLB file (required, must end with .glb) |
 | `-spacing metres` | `0.5` | gap in metres between bounding boxes for row and grid layouts (>= 0) |
 
+## kiln desert
+
+Generate procedural desert oasis pool, nomad tent, sandstone arch, date palm, obelisk, caravan camp, cactus cluster, and desert diorama assets.
+
+```sh
+kiln desert [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-biome biome` | `sahara` | desert material biome: sahara, red-rock, dunes-gold, moonlit |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with sun-baked desert lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `oasis-pool` | desert environment preset: oasis-pool, nomad-tent, sandstone-arch, date-palm, desert-obelisk, caravan-camp, cactus-cluster, desert-diorama |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
