@@ -9551,6 +9551,25 @@ kiln texgrass [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshwireframe
+
+Convert GLB mesh edges into 3D polygonal wireframe struts and corner hubs.
+
+```sh
+kiln meshwireframe [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-boundary-only` |  | emit struts only on open boundary edges |
+| `-crease degrees` |  | minimum dihedral angle in degrees (0..180); skips flatter internal edges such as quad diagonals |
+| `-hubs` | `true` | place octahedral joint hubs at active vertices to seal mitered corners |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius metres` | `0.02` | strut tube radius in metres (> 0) |
+| `-replace` | `true` | replace original mesh faces with the wireframe cage (false overlays struts on original mesh) |
+| `-sides sides` | `6` | cross-section polygon sides per strut (3..24) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
