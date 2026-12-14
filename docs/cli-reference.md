@@ -7889,6 +7889,24 @@ kiln newsroom [flags]
 | `-type preset` | `reporter-desk` | newsroom prop preset: reporter-desk, layout-light-table, teletype-unit, archive-file-bank, story-corkboard, editor-podium, coffee-cart, editorial-newsroom |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln animcopy
+
+Select, reorder, exclude, rename, or clone animation clips in a glTF/GLB library.
+
+```sh
+kiln animcopy [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clips names` |  | comma-separated ordered clip names to keep, optionally renaming via src=dst (e.g. 'idle,walk=loco\_walk,run') |
+| `-clone src=dst` |  | comma-separated src=dst pairs to duplicate clips under new names (appended after kept clips) |
+| `-dedup` |  | disambiguate duplicate output clip names by appending \_2, \_3, ... (when false, duplicates fail) |
+| `-exclude names` |  | comma-separated clip names to drop |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), required |
+| `-sort` |  | sort resulting clips alphabetically by output name |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
