@@ -4635,6 +4635,26 @@ kiln graveyard [flags]
 | `-weathered amount` | `0.5` | weathering, moss tint, tilt and stone roughness amount (0..1) |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln mine
+
+Generate procedural underground mine shafts, portals, ore veins and mining machinery props (.glb + optional .scene.yaml).
+
+```sh
+kiln mine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | depth override in metres (omit for preset default) |
+| `-height metres` |  | height override in metres (omit for preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-ore variant` | `gold` | ore mineral variant: gold, iron, crystal, coal, mithril |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml file with underground lantern lighting and camera framing |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-type preset` | `mine-portal` | mine preset: mine-portal, timber-frame, ore-vein, mine-hoist, ore-cart-dump, rail-switch, explosive-crate, mine-chamber |
+| `-width metres` |  | width override in metres (omit for preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
