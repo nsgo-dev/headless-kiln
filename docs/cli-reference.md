@@ -15258,6 +15258,28 @@ kiln meshdrone [flags]
 | `-style style` | `quad` | drone style: quad, orb, hex, combat, wing |
 | `-trim-color #RRGGBB` |  | optional #RRGGBB sRGB override for carbon/metal arms, rotors and hardware |
 
+## kiln meshturret
+
+Generate procedural automated sentry, gatling minigun, missile launcher, laser beam, and Tesla coil defense turrets.
+
+```sh
+kiln meshturret [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glow` | `true` | illuminate emissive sensor eye, laser core, and Tesla discharge orb |
+| `-glow-color color` |  | emissive sensor and energy core color in #RRGGBB hex (default: style preset) |
+| `-height height` | `1.65` | overall turret height in meters (0.40..12) |
+| `-hull-color color` |  | armored hull color in #RRGGBB hex (default: style preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | gunmetal barrel and mechanical color in #RRGGBB hex (default: style preset) |
+| `-o file` |  | output GLB file (required) |
+| `-pitch degrees` | `5` | weapon barrel vertical aim degrees (-30..60) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle variations |
+| `-style style` | `sentry` | turret style: sentry, gatling, missile, laser, or tesla |
+| `-yaw degrees` |  | turret head horizontal aim degrees (-180..180) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
