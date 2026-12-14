@@ -5461,6 +5461,23 @@ kiln triplanar [flags] <input.glb>
 | `-rotate degrees` |  | UV rotation in degrees |
 | `-tile-size metres` | `1` | world-space metres per 0..1 UV tile (must be > 0) |
 
+## kiln texresize
+
+Downscale and optimize embedded PNG/JPEG textures in a GLB and repack its binary buffer.
+
+```sh
+kiln texresize [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-format format` | `keep` | output image format: keep, auto, png or jpeg |
+| `-jpeg-quality quality` | `85` | JPEG encoding quality in \[1, 100\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-size pixels` | `1024` | maximum texture width or height in pixels (>= 1) |
+| `-o file` |  | output GLB file (required) |
+| `-pow2` |  | snap resized texture dimensions down to powers of two |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
