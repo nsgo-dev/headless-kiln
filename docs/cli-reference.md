@@ -2979,6 +2979,25 @@ kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-style style` | `tactical` | minimap visual style: tactical, topo, radar or height |
 | `-walkable-mask file` |  | optional binary walkable floor vs impassable wall/void mask PNG file |
 
+## kiln trimpack
+
+Generate horizontally tileable procedural PBR trim-sheet maps and UV band manifest for kiln trim.
+
+```sh
+kiln trimpack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bit-depth N` | `16` | height.png bit depth N: 8 or 16 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0) |
+| `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png, height.png and trimsheet.json (required) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `1024` | square texture resolution in pixels (64-4096) |
+| `-style style` | `scifi` | trim-sheet preset style: scifi, medieval, industrial, wood |
+| `-width meters` | `1` | world-space U=1 width in meters recorded in trimsheet.json for kiln trim (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

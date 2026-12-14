@@ -1,0 +1,1562 @@
+package media
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"math"
+	"strings"
+)
+
+// TrimStyle names a procedural PBR trim-sheet preset.
+type TrimStyle string
+
+const (
+	TrimStyleSciFi      TrimStyle = "scifi"
+	TrimStyleMedieval   TrimStyle = "medieval"
+	TrimStyleIndustrial TrimStyle = "industrial"
+	TrimStyleWood       TrimStyle = "wood"
+)
+
+const (
+	DefaultTrimPackStyle          = TrimStyleSciFi
+	DefaultTrimPackSize           = 1024
+	DefaultTrimPackSeed           = int64(1)
+	DefaultTrimPackWorldWidth     = 1.0
+	DefaultTrimPackNormalStrength = 3.0
+	DefaultTrimPackBitDepth       = 16
+	MinTrimPackSize               = 64
+	MaxTrimPackSize               = 4096
+)
+
+// TrimStyles returns all 4 supported procedural PBR trim-sheet style names in stable order.
+func TrimStyles() []string {
+	return []string{
+		string(TrimStyleSciFi),
+		string(TrimStyleMedieval),
+		string(TrimStyleIndustrial),
+		string(TrimStyleWood),
+	}
+}
+
+// ParseTrimStyle validates and normalizes a procedural trim-sheet style name.
+func ParseTrimStyle(raw string) (TrimStyle, error) {
+	s := TrimStyle(strings.ToLower(strings.TrimSpace(raw)))
+	switch s {
+	case TrimStyleSciFi, TrimStyleMedieval, TrimStyleIndustrial, TrimStyleWood:
+		return s, nil
+	default:
+		return "", fmt.Errorf("unknown trimpack style %q (want %s)", raw, strings.Join(TrimStyles(), ", "))
+	}
+}
+
+// TrimSheetOptions configures procedural PBR trim-sheet synthesis.
+type TrimSheetOptions struct {
+	Style          TrimStyle // preset style (empty defaults to DefaultTrimPackStyle)
+	Size           int       // square output resolution in pixels (0 defaults to DefaultTrimPackSize)
+	Seed           int64     // deterministic integer seed
+	WorldWidth     float64   // world-space U=1 width in meters for kiln trim metadata (<= 0 defaults to 1.0)
+	NormalStrength float64   // tangent-space normal slope multiplier (<= 0 defaults to DefaultTrimPackNormalStrength)
+	BitDepth       int       // height map PNG bit depth: 8 or 16 (0 defaults to DefaultTrimPackBitDepth)
+}
+
+// TrimStripInfo records one horizontal trim band's exact UV bounds, pixel bounds,
+// and kiln trim-compatible matcher metadata.
+type TrimStripInfo struct {
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
+	U0          float64 `json:"u0"`
+	V0          float64 `json:"v0"`
+	U1          float64 `json:"u1"`
+	V1          float64 `json:"v1"`
+	TileU       bool    `json:"tileU"`
+	Match       string  `json:"match"`
+	PixelRect   [4]int  `json:"pixelRect"` // [x, y, width, height]
+	PixelY      [2]int  `json:"pixelY"`    // [y0, y1)
+}
+
+// TrimSheetManifest is written to trimsheet.json alongside the PBR maps and carries
+// kiln trim-compatible strip layout metadata.
+type TrimSheetManifest struct {
+	Style    TrimStyle       `json:"style"`
+	Size     int             `json:"size"`
+	Width    float64         `json:"width"`
+	Seed     int64           `json:"seed"`
+	BitDepth int             `json:"bitDepth"`
+	Albedo   string          `json:"albedo"`
+	Normal   string          `json:"normal"`
+	ORM      string          `json:"orm"`
+	Height   string          `json:"height"`
+	Strips   []TrimStripInfo `json:"strips"`
+}
+
+// TrimSheetResult holds the synthesized horizontally-tileable PBR maps and strip layout.
+type TrimSheetResult struct {
+	Style      TrimStyle
+	Size       int
+	WorldWidth float64
+	Seed       int64
+	BitDepth   int
+	Albedo     *image.NRGBA
+	Normal     *image.NRGBA
+	ORM        *image.NRGBA
+	Height     image.Image // *image.Gray or *image.Gray16
+	Strips     []TrimStripInfo
+}
+
+type trimStripKind int
+
+const (
+	// scifi
+	stripSciFiHullPlating trimStripKind = iota
+	stripSciFiPanelSeams
+	stripSciFiRivetedTrim
+	stripSciFiLouverVents
+	stripSciFiHazardStripe
+	stripSciFiEmissiveConduit
+	stripSciFiBrushedEdge
+
+	// medieval
+	stripMedievalStoneCornice
+	stripMedievalAshlarBrick
+	stripMedievalTimberBeam
+	stripMedievalIronBand
+	stripMedievalCobblestone
+	stripMedievalDecorativeFrieze
+
+	// industrial
+	stripIndustrialCorrugatedMetal
+	stripIndustrialDiamondTreadplate
+	stripIndustrialConcreteCurb
+	stripIndustrialIBeamFlange
+	stripIndustrialRustedTrim
+	stripIndustrialCautionChevron
+
+	// wood
+	stripWoodPlankSiding
+	stripWoodTongueGroove
+	stripWoodCarvedBaseboard
+	stripWoodWeatheredBeam
+	stripWoodEndGrainTrim
+	stripWoodNailRail
+)
+
+type trimStripDef struct {
+	name        string
+	description string
+	weight      float64
+	match       string
+	kind        trimStripKind
+}
+
+func trimStyleDefs(style TrimStyle) []trimStripDef {
+	switch style {
+	case TrimStyleSciFi:
+		return []trimStripDef{
+			{name: "hull_plating", description: "Beveled hull plating with panel seams and corner bolts", weight: 0.22, match: "sides", kind: stripSciFiHullPlating},
+			{name: "panel_seams", description: "Recessed modular panel seams with stepped bevels", weight: 0.16, match: "default", kind: stripSciFiPanelSeams},
+			{name: "riveted_trim", description: "Riveted structural metal trim strip", weight: 0.12, match: "narrow", kind: stripSciFiRivetedTrim},
+			{name: "louver_vents", description: "Recessed industrial louver vent bays", weight: 0.16, match: "sides", kind: stripSciFiLouverVents},
+			{name: "hazard_stripe", description: "Diagonal yellow and black hazard caution band", weight: 0.10, match: "narrow", kind: stripSciFiHazardStripe},
+			{name: "emissive_conduit", description: "Glowing cyan emissive conduit strip in metal housing", weight: 0.12, match: "narrow", kind: stripSciFiEmissiveConduit},
+			{name: "brushed_edge", description: "Chamfered brushed metal edge molding", weight: 0.12, match: "top", kind: stripSciFiBrushedEdge},
+		}
+	case TrimStyleMedieval:
+		return []trimStripDef{
+			{name: "stone_cornice", description: "Carved limestone cornice with dentil blocks", weight: 0.16, match: "top", kind: stripMedievalStoneCornice},
+			{name: "ashlar_brick", description: "Staggered ashlar stone brick course with mortar joints", weight: 0.24, match: "sides", kind: stripMedievalAshlarBrick},
+			{name: "timber_beam", description: "Adze-hewn oak timber beam with longitudinal grain", weight: 0.18, match: "sides", kind: stripMedievalTimberBeam},
+			{name: "iron_band", description: "Hammered wrought-iron strap with forged studs", weight: 0.12, match: "narrow", kind: stripMedievalIronBand},
+			{name: "cobblestone", description: "Worn staggered cobblestone course", weight: 0.16, match: "bottom", kind: stripMedievalCobblestone},
+			{name: "decorative_frieze", description: "Sculpted Gothic-style decorative stone frieze", weight: 0.14, match: "default", kind: stripMedievalDecorativeFrieze},
+		}
+	case TrimStyleIndustrial:
+		return []trimStripDef{
+			{name: "corrugated_metal", description: "Galvanized corrugated sheet metal siding", weight: 0.22, match: "sides", kind: stripIndustrialCorrugatedMetal},
+			{name: "diamond_treadplate", description: "Steel diamond-pattern anti-slip treadplate", weight: 0.20, match: "top", kind: stripIndustrialDiamondTreadplate},
+			{name: "concrete_curb", description: "Weathered poured concrete curb with expansion joints", weight: 0.18, match: "bottom", kind: stripIndustrialConcreteCurb},
+			{name: "ibeam_flange", description: "Bolted structural I-beam girder flange", weight: 0.16, match: "sides", kind: stripIndustrialIBeamFlange},
+			{name: "rusted_trim", description: "Rusted angle-iron steel trim strip", weight: 0.12, match: "narrow", kind: stripIndustrialRustedTrim},
+			{name: "caution_chevron", description: "Industrial safety chevron bumper strip", weight: 0.12, match: "default", kind: stripIndustrialCautionChevron},
+		}
+	case TrimStyleWood:
+		return []trimStripDef{
+			{name: "plank_siding", description: "Overlapping horizontal cedar plank siding", weight: 0.24, match: "sides", kind: stripWoodPlankSiding},
+			{name: "tongue_groove", description: "Milled tongue-and-groove wainscoting molding", weight: 0.18, match: "sides", kind: stripWoodTongueGroove},
+			{name: "carved_baseboard", description: "Stepped ogee carved wooden baseboard molding", weight: 0.16, match: "bottom", kind: stripWoodCarvedBaseboard},
+			{name: "weathered_beam", description: "Sun-bleached weathered barnwood beam", weight: 0.18, match: "default", kind: stripWoodWeatheredBeam},
+			{name: "end_grain_trim", description: "Butt-joined end-grain wood block trim", weight: 0.12, match: "top", kind: stripWoodEndGrainTrim},
+			{name: "nail_rail", description: "Beveled wooden rail with forged iron nail heads", weight: 0.12, match: "narrow", kind: stripWoodNailRail},
+		}
+	default:
+		return nil
+	}
+}
+
+// GenerateTrimSheet synthesizes a deterministic, horizontally seamless (U-tileable)
+// multi-band PBR trim sheet: albedo, OpenGL (+Y-up) tangent-space normal, ORM (R=AO, G=Roughness, B=Metallic),
+// grayscale height/displacement, and strip UV metadata compatible with kiln trim.
+func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
+	style := opts.Style
+	if strings.TrimSpace(string(style)) == "" {
+		style = DefaultTrimPackStyle
+	} else {
+		var err error
+		style, err = ParseTrimStyle(string(style))
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	size := opts.Size
+	if size == 0 {
+		size = DefaultTrimPackSize
+	}
+	if size < MinTrimPackSize || size > MaxTrimPackSize {
+		return nil, fmt.Errorf("size must be between %d and %d, got %d", MinTrimPackSize, MaxTrimPackSize, size)
+	}
+
+	worldWidth := opts.WorldWidth
+	if worldWidth == 0 {
+		worldWidth = DefaultTrimPackWorldWidth
+	}
+	if math.IsNaN(worldWidth) || math.IsInf(worldWidth, 0) || worldWidth <= 0 {
+		return nil, fmt.Errorf("width must be > 0, got %v", opts.WorldWidth)
+	}
+
+	normalStrength := opts.NormalStrength
+	if normalStrength == 0 {
+		normalStrength = DefaultTrimPackNormalStrength
+	}
+	if math.IsNaN(normalStrength) || math.IsInf(normalStrength, 0) || normalStrength <= 0 {
+		return nil, fmt.Errorf("normal-strength must be > 0, got %v", opts.NormalStrength)
+	}
+
+	bitDepth := opts.BitDepth
+	if bitDepth == 0 {
+		bitDepth = DefaultTrimPackBitDepth
+	}
+	if bitDepth != 8 && bitDepth != 16 {
+		return nil, fmt.Errorf("bit-depth must be 8 or 16, got %d", bitDepth)
+	}
+
+	defs := trimStyleDefs(style)
+	if len(defs) == 0 {
+		return nil, fmt.Errorf("no strips defined for style %q", style)
+	}
+
+	// Partition [0, size) vertically into exact non-overlapping pixel bands covering [0, 1].
+	totalWeight := 0.0
+	for _, d := range defs {
+		totalWeight += d.weight
+	}
+	strips := make([]TrimStripInfo, len(defs))
+	curY := 0
+	accumWeight := 0.0
+	for i, d := range defs {
+		accumWeight += d.weight
+		nextY := int(math.Round(accumWeight / totalWeight * float64(size)))
+		if i == len(defs)-1 {
+			nextY = size
+		}
+		// Guarantee at least 1 pixel per strip.
+		remaining := len(defs) - 1 - i
+		if nextY <= curY {
+			nextY = curY + 1
+		}
+		if nextY > size-remaining {
+			nextY = size - remaining
+		}
+		strips[i] = TrimStripInfo{
+			Name:        d.name,
+			Description: d.description,
+			U0:          0.0,
+			V0:          float64(curY) / float64(size),
+			U1:          1.0,
+			V1:          float64(nextY) / float64(size),
+			TileU:       true,
+			Match:       d.match,
+			PixelRect:   [4]int{0, curY, size, nextY - curY},
+			PixelY:      [2]int{curY, nextY},
+		}
+		curY = nextY
+	}
+
+	albedo := image.NewNRGBA(image.Rect(0, 0, size, size))
+	normal := image.NewNRGBA(image.Rect(0, 0, size, size))
+	orm := image.NewNRGBA(image.Rect(0, 0, size, size))
+	fullHeight := make([]float64, size*size)
+
+	baseSeed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
+	invSize := 1.0 / float64(size)
+
+	for i, d := range defs {
+		st := strips[i]
+		y0, y1 := st.PixelY[0], st.PixelY[1]
+		bandH := y1 - y0
+		stripSeed := hashUint64(baseSeed, uint64(d.kind+1)*1315423911+uint64(i)*2654435761, 0x517cc1b727220a95)
+		invBandH := 1.0 / float64(bandH)
+
+		for py := range bandH {
+			y := y0 + py
+			lv := (float64(py) + 0.5) * invBandH // [0, 1] top to bottom within strip
+			aRow := y * albedo.Stride
+			oRow := y * orm.Stride
+			hRow := y * size
+			for x := range size {
+				u := (float64(x) + 0.5) * invSize // [0, 1) horizontally tileable
+				r, g, b, h, ao, rough, metal := evalTrimStripPixel(d.kind, u, lv, stripSeed)
+
+				off := x * 4
+				albedo.Pix[aRow+off+0] = quantizeU8(r)
+				albedo.Pix[aRow+off+1] = quantizeU8(g)
+				albedo.Pix[aRow+off+2] = quantizeU8(b)
+				albedo.Pix[aRow+off+3] = 255
+
+				orm.Pix[oRow+off+0] = quantizeU8(ao)
+				orm.Pix[oRow+off+1] = quantizeU8(rough)
+				orm.Pix[oRow+off+2] = quantizeU8(metal)
+				orm.Pix[oRow+off+3] = 255
+
+				fullHeight[hRow+x] = clamp01(h)
+			}
+		}
+
+		// Compute OpenGL (+Y-up) tangent-space normals for this strip:
+		// wrap X modulo size for seamless U tiling, clamp Y within [y0, y1-1] to prevent cross-strip bleed.
+		writeTrimStripNormals(normal, size, y0, y1, fullHeight, normalStrength)
+	}
+
+	heightImg := encodeTrimHeightImage(size, bitDepth, fullHeight)
+
+	return &TrimSheetResult{
+		Style:      style,
+		Size:       size,
+		WorldWidth: worldWidth,
+		Seed:       opts.Seed,
+		BitDepth:   bitDepth,
+		Albedo:     albedo,
+		Normal:     normal,
+		ORM:        orm,
+		Height:     heightImg,
+		Strips:     strips,
+	}, nil
+}
+
+// writeTrimStripNormals computes OpenGL (+Y-up) tangent-space normals for a horizontal
+// band [y0, y1) using a 3x3 Sobel operator that wraps horizontally in U and clamps vertically within the band.
+func writeTrimStripNormals(dst *image.NRGBA, size, y0, y1 int, fullHeight []float64, strength float64) {
+	sample := func(x, y int) float64 {
+		x = ((x % size) + size) % size
+		if y < y0 {
+			y = y0
+		} else if y >= y1 {
+			y = y1 - 1
+		}
+		return fullHeight[y*size+x]
+	}
+
+	// Scale slope proportionally to texture resolution so normal bevel steepness is resolution-independent.
+	scale := strength * float64(size) / 256.0
+
+	for y := y0; y < y1; y++ {
+		dstRow := y * dst.Stride
+		for x := range size {
+			tl := sample(x-1, y-1)
+			tc := sample(x, y-1)
+			tr := sample(x+1, y-1)
+			ml := sample(x-1, y)
+			mr := sample(x+1, y)
+			bl := sample(x-1, y+1)
+			bc := sample(x, y+1)
+			br := sample(x+1, y+1)
+
+			gx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25
+			gy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25
+
+			nx := -gx * scale
+			ny := gy * scale // OpenGL +Y up (image y increases downward)
+			nz := 1.0
+			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
+			nx *= invLen
+			ny *= invLen
+			nz *= invLen
+
+			off := dstRow + x*4
+			dst.Pix[off+0] = quantizeU8(nx*0.5 + 0.5)
+			dst.Pix[off+1] = quantizeU8(ny*0.5 + 0.5)
+			dst.Pix[off+2] = quantizeU8(nz*0.5 + 0.5)
+			dst.Pix[off+3] = 255
+		}
+	}
+}
+
+func encodeTrimHeightImage(size, bitDepth int, field []float64) image.Image {
+	if bitDepth == 16 {
+		img := image.NewGray16(image.Rect(0, 0, size, size))
+		for y := range size {
+			row := y * size
+			for x := range size {
+				img.SetGray16(x, y, color.Gray16{Y: quantizeU16(field[row+x])})
+			}
+		}
+		return img
+	}
+	img := image.NewGray(image.Rect(0, 0, size, size))
+	for y := range size {
+		row := y * size
+		dstRow := y * img.Stride
+		for x := range size {
+			img.Pix[dstRow+x] = quantizeU8(field[row+x])
+		}
+	}
+	return img
+}
+
+// periodicPerlin2DAniso evaluates 2D periodic gradient Perlin noise in [-1, 1] with independent
+// integer periods (periodU, periodV) so anisotropic brushed metal and wood grain tile seamlessly in U.
+func periodicPerlin2DAniso(u, v float64, periodU, periodV int, seed uint64) float64 {
+	x := u * float64(periodU)
+	y := v * float64(periodV)
+	ix := int(math.Floor(x))
+	iy := int(math.Floor(y))
+	fx := x - float64(ix)
+	fy := y - float64(iy)
+
+	x0 := modPos(ix, periodU)
+	x1 := modPos(ix+1, periodU)
+	y0 := modPos(iy, periodV)
+	y1 := modPos(iy+1, periodV)
+
+	g00 := perlinGrad2D[hashUint64(uint64(x0), uint64(y0), seed)&15]
+	g10 := perlinGrad2D[hashUint64(uint64(x1), uint64(y0), seed)&15]
+	g01 := perlinGrad2D[hashUint64(uint64(x0), uint64(y1), seed)&15]
+	g11 := perlinGrad2D[hashUint64(uint64(x1), uint64(y1), seed)&15]
+
+	d00 := g00[0]*fx + g00[1]*fy
+	d10 := g10[0]*(fx-1.0) + g10[1]*fy
+	d01 := g01[0]*fx + g01[1]*(fy-1.0)
+	d11 := g11[0]*(fx-1.0) + g11[1]*(fy-1.0)
+
+	tx := fade5(fx)
+	ty := fade5(fy)
+	nx0 := lerp(d00, d10, tx)
+	nx1 := lerp(d01, d11, tx)
+	val := lerp(nx0, nx1, ty) * math.Sqrt2
+	if val < -1.0 {
+		return -1.0
+	}
+	if val > 1.0 {
+		return 1.0
+	}
+	return val
+}
+
+// evalFBMAniso evaluates multi-octave FBM in [0, 1] with exact integer U and V periods.
+func evalFBMAniso(u, v float64, periodU, periodV, octaves int, seed uint64) float64 {
+	sum := 0.0
+	amp := 0.5
+	norm := 0.0
+	pu, pv := periodU, periodV
+	for i := range octaves {
+		n := periodicPerlin2DAniso(u, v, pu, pv, seed+uint64(i)*0x9e3779b97f4a7c15)
+		sum += amp * (n*0.5 + 0.5)
+		norm += amp
+		amp *= 0.5
+		pu *= 2
+		pv *= 2
+	}
+	if norm == 0 {
+		return 0
+	}
+	return clamp01(sum / norm)
+}
+
+// evalRidgedAniso evaluates ridged multifractal noise in [0, 1] with exact integer U and V periods.
+func evalRidgedAniso(u, v float64, periodU, periodV, octaves int, seed uint64) float64 {
+	sum := 0.0
+	amp := 0.5
+	norm := 0.0
+	weight := 1.0
+	pu, pv := periodU, periodV
+	for i := range octaves {
+		n := 1.0 - math.Abs(periodicPerlin2DAniso(u, v, pu, pv, seed+uint64(i)*0xbf58476d1ce4e5b9))
+		n = n * n * weight
+		weight = clamp01(n * 2.0)
+		sum += n * amp
+		norm += amp
+		amp *= 0.5
+		pu *= 2
+		pv *= 2
+	}
+	if norm == 0 {
+		return 0
+	}
+	return clamp01(sum / norm)
+}
+
+// stripEdgeBevel returns a smooth [0, 1] profile that bevels down at the top (lv=0) and bottom (lv=1) of a strip.
+func stripEdgeBevel(lv, bevelW float64) float64 {
+	return smoothstep(0.0, bevelW, lv) * smoothstep(1.0, 1.0-bevelW, lv)
+}
+
+// evalTrimStripPixel evaluates one pixel of a named trim strip at horizontal u in [0,1) and strip-local lv in [0,1].
+func evalTrimStripPixel(kind trimStripKind, u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	switch kind {
+	// --- Sci-Fi ---
+	case stripSciFiHullPlating:
+		return evalSciFiHullPlating(u, lv, seed)
+	case stripSciFiPanelSeams:
+		return evalSciFiPanelSeams(u, lv, seed)
+	case stripSciFiRivetedTrim:
+		return evalSciFiRivetedTrim(u, lv, seed)
+	case stripSciFiLouverVents:
+		return evalSciFiLouverVents(u, lv, seed)
+	case stripSciFiHazardStripe:
+		return evalSciFiHazardStripe(u, lv, seed)
+	case stripSciFiEmissiveConduit:
+		return evalSciFiEmissiveConduit(u, lv, seed)
+	case stripSciFiBrushedEdge:
+		return evalSciFiBrushedEdge(u, lv, seed)
+
+	// --- Medieval ---
+	case stripMedievalStoneCornice:
+		return evalMedievalStoneCornice(u, lv, seed)
+	case stripMedievalAshlarBrick:
+		return evalMedievalAshlarBrick(u, lv, seed)
+	case stripMedievalTimberBeam:
+		return evalMedievalTimberBeam(u, lv, seed)
+	case stripMedievalIronBand:
+		return evalMedievalIronBand(u, lv, seed)
+	case stripMedievalCobblestone:
+		return evalMedievalCobblestone(u, lv, seed)
+	case stripMedievalDecorativeFrieze:
+		return evalMedievalDecorativeFrieze(u, lv, seed)
+
+	// --- Industrial ---
+	case stripIndustrialCorrugatedMetal:
+		return evalIndustrialCorrugatedMetal(u, lv, seed)
+	case stripIndustrialDiamondTreadplate:
+		return evalIndustrialDiamondTreadplate(u, lv, seed)
+	case stripIndustrialConcreteCurb:
+		return evalIndustrialConcreteCurb(u, lv, seed)
+	case stripIndustrialIBeamFlange:
+		return evalIndustrialIBeamFlange(u, lv, seed)
+	case stripIndustrialRustedTrim:
+		return evalIndustrialRustedTrim(u, lv, seed)
+	case stripIndustrialCautionChevron:
+		return evalIndustrialCautionChevron(u, lv, seed)
+
+	// --- Wood ---
+	case stripWoodPlankSiding:
+		return evalWoodPlankSiding(u, lv, seed)
+	case stripWoodTongueGroove:
+		return evalWoodTongueGroove(u, lv, seed)
+	case stripWoodCarvedBaseboard:
+		return evalWoodCarvedBaseboard(u, lv, seed)
+	case stripWoodWeatheredBeam:
+		return evalWoodWeatheredBeam(u, lv, seed)
+	case stripWoodEndGrainTrim:
+		return evalWoodEndGrainTrim(u, lv, seed)
+	case stripWoodNailRail:
+		return evalWoodNailRail(u, lv, seed)
+	default:
+		return 0.5, 0.5, 0.5, 0.5, 1.0, 0.5, 0.0
+	}
+}
+
+// ============================================================================
+// STYLE 1: SCI-FI
+// ============================================================================
+
+func evalSciFiHullPlating(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const platesU = 2
+	pu := u * float64(platesU)
+	plateIdx := modPos(int(math.Floor(pu)), platesU)
+	fu := pu - math.Floor(pu) // [0, 1) within one hull plate
+
+	brush := evalFBMAniso(u, lv, 4, 24, 3, seed^0x101)
+	grime := evalFBMAniso(u, lv, 8, 8, 3, seed^0x102)
+	plateTone := 0.94 + 0.12*hashFloat(uint64(plateIdx), 1, seed)
+
+	// Chamfered plate bevel on all 4 sides of each hull panel.
+	bevelU := smoothstep(0.0, 0.055, fu) * smoothstep(1.0, 0.945, fu)
+	bevelV := stripEdgeBevel(lv, 0.09)
+	plateProfile := bevelU * bevelV
+
+	// Subtle recessed inner access hatch in the middle of each plate.
+	du := math.Abs(fu - 0.5)
+	dv := math.Abs(lv - 0.5)
+	hatchDist := math.Max(du-0.28, dv-0.24)
+	hatchGroove := math.Exp(-math.Pow(hatchDist/0.016, 2.0)) * smoothstep(-0.06, 0.0, hatchDist)
+
+	h = 0.22 + 0.52*plateProfile - 0.18*hatchGroove + (brush-0.5)*0.015
+	ao = (0.35 + 0.65*plateProfile) * (1.0 - 0.48*hatchGroove)
+
+	// 4 recessed fastener bolts near the corners of each hull plate.
+	for _, bx := range []float64{0.10, 0.90} {
+		for _, by := range []float64{0.20, 0.80} {
+			// Aspect-corrected distance (plate aspect ~ 0.5 / 0.22 ~ 2.27).
+			dx := (fu - bx) * 2.2
+			dy := lv - by
+			d := math.Hypot(dx, dy)
+			if d < 0.075 {
+				seat := smoothstep(0.075, 0.048, d)
+				dome := math.Sqrt(math.Max(0, 1.0-math.Pow(d/0.045, 2.0)))
+				if d < 0.045 {
+					h = 0.62 + 0.16*dome
+					ao *= 0.78 + 0.22*dome
+				} else {
+					h = lerp(h, 0.42, seat*0.7)
+					ao *= lerp(1.0, 0.52, seat)
+				}
+			}
+		}
+	}
+
+	// Highlighted edge wear along bevel transition.
+	edgeWear := (1.0 - plateProfile) * smoothstep(0.08, 0.45, plateProfile) * 0.22
+	baseR, baseG, baseB := 0.36, 0.40, 0.46
+	shade := plateTone*(0.88+0.18*brush)*(0.86+0.18*grime) + edgeWear
+	shade *= lerp(0.32, 1.0, plateProfile) * (1.0 - 0.55*hatchGroove)
+
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	rough = clamp01(0.34 + 0.16*(1.0-brush) + 0.18*hatchGroove - edgeWear*0.6)
+	metal = clamp01(lerp(0.55, 0.88, plateProfile))
+	return r, g, b, clamp01(h), clamp01(ao), rough, metal
+}
+
+func evalSciFiPanelSeams(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const segsU = 4
+	pu := u * float64(segsU)
+	segIdx := modPos(int(math.Floor(pu)), segsU)
+	fu := pu - math.Floor(pu)
+
+	micro := evalFBMAniso(u, lv, 8, 16, 3, seed^0x201)
+	segTone := 0.92 + 0.16*hashFloat(uint64(segIdx), 2, seed)
+
+	// Deep vertical seam between modular segments + top/bottom border seams.
+	bevelU := smoothstep(0.015, 0.08, fu) * smoothstep(0.985, 0.92, fu)
+	bevelV := stripEdgeBevel(lv, 0.10)
+	panel := bevelU * bevelV
+
+	// Central horizontal recessed conduit channel with fine cross-ribs.
+	centerDist := math.Abs(lv - 0.5)
+	inChannel := 1.0 - smoothstep(0.14, 0.22, centerDist)
+	ribWave := 0.5 + 0.5*math.Sin(u*2.0*math.Pi*32.0)
+
+	h = 0.18 + 0.58*panel - inChannel*(0.28-0.06*ribWave) + (micro-0.5)*0.012
+	ao = (0.30 + 0.70*panel) * lerp(1.0, 0.45+0.25*ribWave, inChannel)
+
+	baseR, baseG, baseB := 0.28, 0.31, 0.36
+	shade := segTone * (0.86 + 0.22*micro) * lerp(0.35, 1.0, panel) * lerp(1.0, 0.62+0.18*ribWave, inChannel)
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	rough = clamp01(0.38 + 0.16*(1.0-micro) + 0.18*inChannel)
+	metal = clamp01(lerp(0.45, 0.84, panel))
+	return r, g, b, clamp01(h), clamp01(ao), rough, metal
+}
+
+func evalSciFiRivetedTrim(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	brush := evalFBMAniso(u, lv, 4, 24, 3, seed^0x301)
+	flange := stripEdgeBevel(lv, 0.16)
+
+	// Raised upper/lower machined lip ridges flanking the rivet track.
+	lipTop := math.Exp(-math.Pow((lv-0.16)/0.045, 2.0))
+	lipBot := math.Exp(-math.Pow((lv-0.84)/0.045, 2.0))
+	h = 0.26 + 0.34*flange + 0.14*(lipTop+lipBot) + (brush-0.5)*0.01
+	ao = 0.45 + 0.55*flange
+	rough = 0.32 + 0.12*(1.0-brush)
+	metal = 0.88
+	shade := (0.88+0.18*brush)*(0.65+0.35*flange) + 0.10*(lipTop+lipBot)
+
+	// 16 evenly spaced raised hemispherical rivets along the centerline.
+	const rivetCount = 16
+	pu := u * float64(rivetCount)
+	fu := pu - math.Floor(pu) - 0.5 // [-0.5, 0.5)
+	// Aspect ratio of one rivet cell: (1/16) / 0.12 ~ 0.52 -> scale dx by 0.52.
+	dx := fu * 0.52
+	dy := lv - 0.5
+	d := math.Hypot(dx, dy)
+	const rivetR = 0.165
+	const seatR = 0.215
+	if d < seatR {
+		if d < rivetR {
+			rn := d / rivetR
+			dome := math.Sqrt(math.Max(0, 1.0-rn*rn))
+			h = 0.58 + 0.34*dome
+			ao = lerp(0.55, 1.0, dome)
+			shade = 0.98 + 0.20*dome
+			rough = 0.22 + 0.14*(1.0-dome)
+			metal = 0.93
+		} else {
+			seat := smoothstep(seatR, rivetR, d)
+			h = lerp(h, 0.42, seat*0.7)
+			ao = lerp(ao, 0.42, seat*0.8)
+			shade = lerp(shade, 0.52, seat*0.6)
+		}
+	}
+
+	baseR, baseG, baseB := 0.48, 0.52, 0.57
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	return r, g, b, clamp01(h), clamp01(ao), clamp01(rough), clamp01(metal)
+}
+
+func evalSciFiLouverVents(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const baysU = 4
+	pu := u * float64(baysU)
+	fu := pu - math.Floor(pu)
+
+	brush := evalFBMAniso(u, lv, 6, 20, 3, seed^0x401)
+	// Outer frame around each vent bay.
+	inBayU := smoothstep(0.07, 0.10, fu) * smoothstep(0.93, 0.90, fu)
+	inBayV := smoothstep(0.12, 0.16, lv) * smoothstep(0.88, 0.84, lv)
+	inBay := inBayU * inBayV
+
+	baseR, baseG, baseB := 0.40, 0.44, 0.49
+	if inBay < 0.5 {
+		// Solid beveled vent housing frame.
+		frameBevel := stripEdgeBevel(lv, 0.08) * (1.0 - 0.5*inBay)
+		h = 0.48 + 0.26*frameBevel + (brush-0.5)*0.012
+		shade := (0.85 + 0.20*brush) * (0.72 + 0.28*frameBevel)
+		r = clamp01(baseR * shade)
+		g = clamp01(baseG * shade)
+		b = clamp01(baseB * shade)
+		ao = clamp01(0.55 + 0.45*frameBevel)
+		rough = clamp01(0.36 + 0.12*(1.0-brush))
+		metal = 0.86
+		return r, g, b, clamp01(h), ao, rough, metal
+	}
+
+	// Inside vent bay: 5 angled metallic louver slats over dark occluded air gaps.
+	const slatCount = 5.0
+	bayV := clamp01((lv - 0.14) / 0.72)
+	slatPos := bayV * slatCount
+	slatFrac := slatPos - math.Floor(slatPos)
+	if slatFrac < 0.28 {
+		// Recessed dark air gap.
+		h = 0.08
+		r = baseR * 0.12
+		g = baseG * 0.12
+		b = baseB * 0.14
+		ao = 0.12
+		rough = 0.88
+		metal = 0.20
+		return r, g, b, h, ao, rough, metal
+	}
+
+	bladeT := (slatFrac - 0.28) / 0.72
+	bladeBevel := smoothstep(0.0, 0.12, bladeT) * smoothstep(1.0, 0.88, bladeT)
+	h = lerp(0.24, 0.62, bladeT) * (0.88 + 0.12*bladeBevel)
+	shade := (0.50 + 0.56*bladeT) * (0.88 + 0.18*brush)
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	ao = clamp01(lerp(0.26, 0.90, bladeT) * (0.70 + 0.30*inBay))
+	rough = clamp01(0.36 + 0.14*(1.0-brush))
+	metal = 0.84
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalSciFiHazardStripe(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	wear := evalFBMAniso(u, lv, 8, 8, 4, seed^0x501)
+	scratches := evalRidgedAniso(u, lv, 12, 12, 3, seed^0x502)
+
+	// Top & bottom dark steel frame rails.
+	railMask := smoothstep(0.11, 0.15, lv) * smoothstep(0.89, 0.85, lv)
+	if railMask < 0.5 {
+		bevel := stripEdgeBevel(lv, 0.06)
+		h = 0.42 + 0.22*bevel + (wear-0.5)*0.015
+		shade := (0.20 + 0.10*wear) * (0.75 + 0.25*bevel)
+		return shade, shade * 1.02, shade * 1.08, clamp01(h), 0.65 + 0.35*bevel, 0.44, 0.82
+	}
+
+	// Seamless 45-degree diagonal stripes: integer multiplier 10 in U guarantees exact period 1.
+	phase := u*10.0 + lv*1.15
+	frac := phase - math.Floor(phase)
+	blackW := smoothstep(0.47, 0.53, frac) - smoothstep(0.97, 1.0, frac)
+	if frac < 0.03 {
+		blackW = smoothstep(0.03, 0.0, frac)
+	}
+	blackW = clamp01(blackW)
+
+	// Chipped paint reveals bare metal underneath.
+	chipMask := smoothstep(0.74, 0.84, scratches*0.75+wear*0.35)
+	grime := 0.86 + 0.20*wear
+	yelR, yelG, yelB := 0.92*grime, 0.68*grime, 0.07*grime
+	blkR, blkG, blkB := 0.10*grime, 0.105*grime, 0.115*grime
+
+	pr := lerp(yelR, blkR, blackW)
+	pg := lerp(yelG, blkG, blackW)
+	pb := lerp(yelB, blkB, blackW)
+
+	metalR, metalG, metalB := 0.46*grime, 0.49*grime, 0.54*grime
+	r = clamp01(lerp(pr, metalR, chipMask))
+	g = clamp01(lerp(pg, metalG, chipMask))
+	b = clamp01(lerp(pb, metalB, chipMask))
+
+	h = 0.54 - 0.06*chipMask + (wear-0.5)*0.012
+	ao = clamp01(0.78 + 0.22*railMask)
+	rough = clamp01(lerp(lerp(0.38, 0.48, blackW), 0.30, chipMask) + 0.10*(1.0-wear))
+	metal = clamp01(lerp(0.06, 0.82, chipMask))
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalSciFiEmissiveConduit(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const segsU = 8
+	pu := u * float64(segsU)
+	fu := pu - math.Floor(pu)
+
+	brush := evalFBMAniso(u, lv, 6, 18, 3, seed^0x601)
+	centerDist := math.Abs(lv - 0.5)
+
+	// Protective metal cross-bridges between glowing conduit segments.
+	bridgeMask := 1.0 - smoothstep(0.06, 0.12, fu)*smoothstep(0.94, 0.88, fu)
+	// Outer beveled metal housing above and below the light channel.
+	channelMask := (1.0 - smoothstep(0.18, 0.26, centerDist)) * (1.0 - bridgeMask)
+
+	// Soft cyan spill glow onto adjacent housing bevels.
+	spill := math.Exp(-math.Pow(centerDist/0.24, 2.0)) * (1.0 - 0.75*bridgeMask)
+
+	if channelMask > 0.35 {
+		// Luminous segmented cyan plasma/LED emitter core.
+		core := math.Exp(-math.Pow(centerDist/0.14, 2.0))
+		segFade := smoothstep(0.08, 0.18, fu) * smoothstep(0.92, 0.82, fu)
+		glow := clamp01(core * (0.78 + 0.22*segFade))
+		r = clamp01(lerp(0.14, 0.78, glow))
+		g = clamp01(lerp(0.76, 0.98, glow))
+		b = clamp01(lerp(0.92, 1.00, glow))
+		h = 0.38 + 0.16*core
+		ao = 1.0
+		rough = 0.18
+		metal = 0.05
+		return r, g, b, clamp01(h), ao, rough, metal
+	}
+
+	// Dark anodized metallic conduit housing & cross-bridges.
+	bevel := stripEdgeBevel(lv, 0.12)
+	h = 0.32 + 0.42*bevel + 0.10*bridgeMask + (brush-0.5)*0.012
+	shade := (0.20 + 0.10*brush) * (0.72 + 0.28*bevel)
+	r = clamp01(shade + 0.04*spill)
+	g = clamp01(shade*1.04 + 0.22*spill)
+	b = clamp01(shade*1.12 + 0.30*spill)
+	ao = clamp01(0.45 + 0.55*bevel)
+	rough = clamp01(0.36 + 0.14*(1.0-brush))
+	metal = 0.86
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalSciFiBrushedEdge(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	// Strong horizontal brushed metal grain with exact integer periodU=2.
+	brush := evalFBMAniso(u, lv, 2, 32, 3, seed^0x701)
+	fineBrush := evalFBMAniso(u, lv, 4, 48, 2, seed^0x702)
+
+	// Chamfered 3-facet architectural metal edge profile.
+	crown := stripEdgeBevel(lv, 0.22)
+	groove1 := math.Exp(-math.Pow((lv-0.28)/0.025, 2.0))
+	groove2 := math.Exp(-math.Pow((lv-0.72)/0.025, 2.0))
+	grooves := clamp01(groove1 + groove2)
+
+	h = 0.25 + 0.56*crown - 0.18*grooves + (brush-0.5)*0.016 + (fineBrush-0.5)*0.008
+	ao = (0.50 + 0.50*crown) * (1.0 - 0.50*grooves)
+
+	// Crisp specular highlight along chamfer ridges.
+	chamferEdge := math.Exp(-math.Pow((lv-0.20)/0.04, 2.0)) + math.Exp(-math.Pow((lv-0.80)/0.04, 2.0))
+	baseR, baseG, baseB := 0.56, 0.60, 0.66
+	shade := (0.86+0.22*brush)*(1.0-0.45*grooves) + 0.12*chamferEdge
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	rough = clamp01(0.24 + 0.14*(1.0-brush) + 0.22*grooves - 0.06*chamferEdge)
+	metal = clamp01(0.92 - 0.25*grooves)
+	return r, g, b, clamp01(h), clamp01(ao), rough, metal
+}
+
+// ============================================================================
+// STYLE 2: MEDIEVAL
+// ============================================================================
+
+func evalMedievalStoneCornice(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	stone := evalFBMAniso(u, lv, 8, 8, 4, seed^0x801)
+	pits := evalRidgedAniso(u, lv, 16, 16, 3, seed^0x802)
+
+	// Stepped classical cornice molding profile along V.
+	var profile float64
+	switch {
+	case lv < 0.24:
+		// Top overhanging corona fillet.
+		t := lv / 0.24
+		profile = 0.78 + 0.14*math.Sin(t*math.Pi)
+	case lv < 0.46:
+		// Concave cyma cove recess.
+		t := (lv - 0.24) / 0.22
+		profile = lerp(0.76, 0.44, smoothstep(0.0, 1.0, t))
+	case lv < 0.76:
+		// Repeating carved dentil blocks (12 blocks per tile).
+		const dentils = 12
+		du := u * float64(dentils)
+		fu := du - math.Floor(du)
+		block := smoothstep(0.10, 0.18, fu) * smoothstep(0.90, 0.82, fu)
+		dentilV := smoothstep(0.46, 0.51, lv) * smoothstep(0.76, 0.71, lv)
+		profile = 0.34 + 0.44*block*dentilV
+	default:
+		// Lower stepped architrave bed molding.
+		t := (lv - 0.76) / 0.24
+		profile = 0.56 - 0.26*smoothstep(0.4, 1.0, t)
+	}
+
+	h = clamp01(profile + (stone-0.5)*0.07 - smoothstep(0.75, 0.95, pits)*0.05)
+	ao = clamp01(0.35 + 0.65*profile)
+
+	baseR, baseG, baseB := 0.62, 0.59, 0.53
+	shade := (0.78 + 0.32*stone) * (0.65 + 0.35*profile)
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	rough = clamp01(0.76 + 0.18*(1.0-stone))
+	metal = 0.0
+	return r, g, b, h, ao, rough, metal
+}
+
+func evalMedievalAshlarBrick(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const (
+		rows    = 2
+		blocksU = 4
+	)
+	rv := lv * float64(rows)
+	rowIdx := int(math.Floor(rv))
+	if rowIdx >= rows {
+		rowIdx = rows - 1
+	}
+	fv := rv - float64(rowIdx) // [0, 1) within brick course
+
+	// Running-bond stagger: odd row shifted by 0.5 block (exact period 1 in U).
+	uShift := u + 0.5*float64(rowIdx&1)/float64(blocksU)
+	uShift = uShift - math.Floor(uShift)
+	bu := uShift * float64(blocksU)
+	colIdx := modPos(int(math.Floor(bu)), blocksU)
+	fu := bu - math.Floor(bu)
+
+	stone := evalFBMAniso(u, lv, 10, 10, 4, seed^0x901)
+	chisel := evalFBMAniso(u, lv, 16, 6, 3, seed^0x902)
+
+	// Mortar joint mask with slight organic edge wobble.
+	wobble := (stone - 0.5) * 0.025
+	mortarU := smoothstep(0.028, 0.068, fu+wobble) * smoothstep(0.972, 0.932, fu-wobble)
+	mortarV := smoothstep(0.045, 0.105, fv+wobble) * smoothstep(0.955, 0.895, fv-wobble)
+	brickMask := mortarU * mortarV
+
+	// Per-block deterministic shade & slight height offset.
+	blkHash := hashFloat(uint64(colIdx), uint64(rowIdx)*17+3, seed)
+	blkWarm := hashFloat(uint64(colIdx), uint64(rowIdx)*31+7, seed)
+	blkHeight := 0.62 + 0.16*blkHash
+
+	h = lerp(0.16, blkHeight+(stone-0.5)*0.09+(chisel-0.5)*0.04, brickMask)
+	ao = clamp01(lerp(0.24, 0.85+0.15*stone, brickMask))
+
+	brickR := (0.50 + 0.10*blkWarm) * (0.80 + 0.28*stone)
+	brickG := (0.48 + 0.08*blkHash) * (0.80 + 0.28*stone)
+	brickB := (0.44 + 0.06*(1.0-blkWarm)) * (0.80 + 0.28*stone)
+	mortarR, mortarG, mortarB := 0.24*(0.85+0.3*stone), 0.23*(0.85+0.3*stone), 0.21*(0.85+0.3*stone)
+
+	r = clamp01(lerp(mortarR, brickR, brickMask))
+	g = clamp01(lerp(mortarG, brickG, brickMask))
+	b = clamp01(lerp(mortarB, brickB, brickMask))
+	rough = clamp01(lerp(0.94, 0.74+0.18*(1.0-stone), brickMask))
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalMedievalTimberBeam(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	// Longitudinal wood grain stretched strongly along U (periodU=2, periodV=20).
+	warp := evalFBMAniso(u, lv, 2, 6, 3, seed^0xa01)
+	rings := 0.5 + 0.5*math.Sin(2.0*math.Pi*(lv*7.0+(warp-0.5)*1.8))
+	fibers := evalFBMAniso(u, lv, 4, 28, 3, seed^0xa02)
+	checks := evalRidgedAniso(u, lv, 3, 18, 3, seed^0xa03)
+
+	crack := smoothstep(0.84, 0.95, checks)
+	bevel := stripEdgeBevel(lv, 0.10)
+
+	grain := rings*0.55 + fibers*0.45
+	h = 0.24 + 0.52*bevel + (grain-0.5)*0.08 - crack*0.24
+	ao = clamp01((0.40 + 0.60*bevel) * (1.0 - 0.65*crack))
+
+	darkR, darkG, darkB := 0.22, 0.14, 0.08
+	lightR, lightG, lightB := 0.42, 0.28, 0.16
+	r = clamp01(lerp(darkR, lightR, grain) * (1.0 - 0.55*crack) * (0.72 + 0.28*bevel))
+	g = clamp01(lerp(darkG, lightG, grain) * (1.0 - 0.55*crack) * (0.72 + 0.28*bevel))
+	b = clamp01(lerp(darkB, lightB, grain) * (1.0 - 0.55*crack) * (0.72 + 0.28*bevel))
+	rough = clamp01(0.68 + 0.20*(1.0-grain) + 0.12*crack)
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalMedievalIronBand(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	hammer := evalFBMAniso(u, lv, 10, 10, 4, seed^0xb01)
+	patina := evalFBMAniso(u, lv, 6, 6, 3, seed^0xb02)
+	bevel := stripEdgeBevel(lv, 0.14)
+
+	h = 0.26 + 0.42*bevel + (hammer-0.5)*0.06
+	ao = 0.42 + 0.58*bevel
+	rough = 0.44 + 0.24*(1.0-hammer) + 0.12*patina
+	metal = 0.86
+	shade := (0.78 + 0.30*hammer) * (0.68 + 0.32*bevel)
+
+	// 12 forged pyramid-domed iron studs along the strap centerline.
+	const studCount = 12
+	pu := u * float64(studCount)
+	fu := pu - math.Floor(pu) - 0.5
+	dx := fu * 0.68
+	dy := lv - 0.5
+	dCheb := math.Max(math.Abs(dx), math.Abs(dy))
+	dEuc := math.Hypot(dx, dy)
+	d := lerp(dEuc, dCheb, 0.45) // hammered square-rounded stud head
+	const studR = 0.18
+	if d < studR*1.25 {
+		if d < studR {
+			t := 1.0 - d/studR
+			h = 0.58 + 0.34*math.Pow(t, 0.72) + (hammer-0.5)*0.02
+			ao = lerp(0.50, 1.0, t)
+			shade = 0.92 + 0.26*t
+			rough = 0.32 + 0.18*(1.0-t)
+			metal = 0.90
+		} else {
+			seat := smoothstep(studR*1.25, studR, d)
+			h = lerp(h, 0.36, seat*0.7)
+			ao = lerp(ao, 0.38, seat*0.8)
+		}
+	}
+
+	// Dark wrought iron with subtle warm oxide tint in patina pockets.
+	r = clamp01(0.24*shade + 0.08*patina*smoothstep(0.55, 0.85, patina))
+	g = clamp01(0.24*shade + 0.04*patina*smoothstep(0.55, 0.85, patina))
+	b = clamp01(0.26 * shade)
+	return r, g, b, clamp01(h), clamp01(ao), clamp01(rough), clamp01(metal)
+}
+
+func evalMedievalCobblestone(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const (
+		rows    = 2
+		stonesU = 8
+	)
+	rv := lv * float64(rows)
+	rowIdx := int(math.Floor(rv))
+	if rowIdx >= rows {
+		rowIdx = rows - 1
+	}
+	fv := rv - float64(rowIdx)
+
+	uShift := u + 0.5*float64(rowIdx&1)/float64(stonesU)
+	uShift = uShift - math.Floor(uShift)
+	su := uShift * float64(stonesU)
+	colIdx := modPos(int(math.Floor(su)), stonesU)
+	fu := su - math.Floor(su)
+
+	grit := evalFBMAniso(u, lv, 12, 12, 4, seed^0xc01)
+	// Rounded pillow-domed cobble shape inside each cell.
+	cx := (fu - 0.5) * 2.0
+	cy := (fv - 0.5) * 2.0
+	// Slightly rounded rectangle distance for worn stone setts.
+	d := sdRoundedBox(cx, cy, 0.82, 0.78, 0.36) + (grit-0.5)*0.12
+	cobbleMask := 1.0 - smoothstep(-0.08, 0.08, d)
+	dome := clamp01(-d / 0.82)
+	dome = math.Sqrt(dome)
+
+	hVal := hashFloat(uint64(colIdx), uint64(rowIdx)*23+5, seed)
+	warmVal := hashFloat(uint64(colIdx), uint64(rowIdx)*41+9, seed)
+
+	h = lerp(0.12, 0.34+0.50*dome+(grit-0.5)*0.06, cobbleMask)
+	ao = clamp01(lerp(0.18, 0.55+0.45*dome, cobbleMask))
+
+	cobR := (0.42 + 0.14*warmVal) * (0.78 + 0.30*grit) * (0.80 + 0.25*dome)
+	cobG := (0.40 + 0.12*hVal) * (0.78 + 0.30*grit) * (0.80 + 0.25*dome)
+	cobB := (0.37 + 0.10*(1.0-warmVal)) * (0.78 + 0.30*grit) * (0.80 + 0.25*dome)
+	dirtR, dirtG, dirtB := 0.20*(0.8+0.4*grit), 0.18*(0.8+0.4*grit), 0.15*(0.8+0.4*grit)
+
+	r = clamp01(lerp(dirtR, cobR, cobbleMask))
+	g = clamp01(lerp(dirtG, cobG, cobbleMask))
+	b = clamp01(lerp(dirtB, cobB, cobbleMask))
+	rough = clamp01(lerp(0.95, 0.58+0.26*(1.0-dome), cobbleMask))
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalMedievalDecorativeFrieze(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	stone := evalFBMAniso(u, lv, 10, 10, 4, seed^0xd01)
+	const motifsU = 8
+	pu := u * float64(motifsU)
+	fu := pu - math.Floor(pu)
+
+	// Top & bottom carved beaded fillet rails.
+	topRail := smoothstep(0.16, 0.10, lv) * smoothstep(0.0, 0.06, lv)
+	botRail := smoothstep(0.84, 0.90, lv) * smoothstep(1.0, 0.94, lv)
+	rails := math.Max(topRail, botRail)
+
+	// Repeating carved Gothic pointed arch + central rosette medallion inside [0.18, 0.82].
+	ax := (fu - 0.5) * 2.0
+	ay := (lv - 0.5) / 0.32 // [-1, 1] inside frieze channel
+	archR := math.Hypot(ax*0.85, ay+0.35)
+	archRing := math.Exp(-math.Pow((archR-0.82)/0.14, 2.0)) * smoothstep(1.05, 0.75, math.Abs(ay))
+	rosetteR := math.Hypot(ax, ay)
+	rosette := math.Exp(-math.Pow((rosetteR-0.28)/0.13, 2.0)) + math.Exp(-math.Pow(rosetteR/0.14, 2.0))*0.9
+	rosette = clamp01(rosette) * smoothstep(0.95, 0.75, math.Abs(ay))
+
+	relief := clamp01(math.Max(rails, math.Max(archRing, rosette)))
+	h = 0.24 + 0.56*relief + (stone-0.5)*0.06
+	ao = clamp01(0.32 + 0.68*relief)
+
+	baseR, baseG, baseB := 0.58, 0.54, 0.47
+	shade := (0.76 + 0.30*stone) * (0.62 + 0.42*relief)
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	rough = clamp01(0.78 + 0.16*(1.0-stone) - 0.08*relief)
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+// ============================================================================
+// STYLE 3: INDUSTRIAL
+// ============================================================================
+
+func evalIndustrialCorrugatedMetal(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	// 24 vertical corrugation ribs per U tile (exact integer period).
+	wave := 0.5 + 0.5*math.Sin(u*2.0*math.Pi*24.0)
+	// Slightly flattened trapezoidal corrugation profile.
+	rib := smoothstep(0.12, 0.88, wave)
+
+	spangle := evalFBMAniso(u, lv, 12, 12, 4, seed^0xe01)
+	rustNoise := evalFBMAniso(u, lv, 6, 10, 4, seed^0xe02)
+
+	// Rust accumulates near top/bottom lap seams.
+	edgeProx := 1.0 - stripEdgeBevel(lv, 0.24)
+	rustMask := smoothstep(0.56, 0.74, rustNoise*0.75+edgeProx*0.45)
+
+	h = 0.22 + 0.58*rib + (spangle-0.5)*0.025 - rustMask*0.03
+	ao = clamp01(0.45 + 0.55*rib)
+
+	galvR, galvG, galvB := 0.52*(0.84+0.26*spangle), 0.55*(0.84+0.26*spangle), 0.59*(0.84+0.26*spangle)
+	rustR, rustG, rustB := 0.42*(0.80+0.30*rustNoise), 0.20*(0.80+0.30*rustNoise), 0.10*(0.80+0.30*rustNoise)
+
+	r = clamp01(lerp(galvR, rustR, rustMask) * (0.78 + 0.22*rib))
+	g = clamp01(lerp(galvG, rustG, rustMask) * (0.78 + 0.22*rib))
+	b = clamp01(lerp(galvB, rustB, rustMask) * (0.78 + 0.22*rib))
+	rough = clamp01(lerp(0.34+0.18*(1.0-spangle), 0.88, rustMask))
+	metal = clamp01(lerp(0.84, 0.10, rustMask))
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalIndustrialDiamondTreadplate(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const (
+		colsU = 16
+		rowsV = 4
+	)
+	gu := u * float64(colsU)
+	gv := lv * float64(rowsV)
+	cu := modPos(int(math.Floor(gu)), colsU)
+	cv := int(math.Floor(gv))
+	fu := (gu - math.Floor(gu)) - 0.5 // [-0.5, 0.5)
+	fv := (gv - math.Floor(gv)) - 0.5 // [-0.5, 0.5)
+
+	// Alternate lug orientation by +45 / -45 degrees on a checkerboard parity.
+	// colsU=16 is even, so (cu+cv)&1 wraps seamlessly across u=0 / u=1!
+	var rx, ry float64
+	const invSqrt2 = 0.7071067811865476
+	if (cu+cv)&1 == 0 {
+		rx = (fu + fv) * invSqrt2
+		ry = (-fu + fv) * invSqrt2
+	} else {
+		rx = (fu - fv) * invSqrt2
+		ry = (fu + fv) * invSqrt2
+	}
+
+	// Elongated diamond/lozenge tread lug.
+	dLug := math.Hypot(rx/0.34, ry/0.11)
+	lug := 1.0 - smoothstep(0.65, 1.05, dLug)
+
+	grime := evalFBMAniso(u, lv, 8, 8, 4, seed^0xf01)
+	bevel := stripEdgeBevel(lv, 0.06)
+
+	h = (0.30 + 0.08*bevel) + 0.48*lug + (grime-0.5)*0.02
+	ao = clamp01(0.62 + 0.38*lug)
+
+	baseR, baseG, baseB := 0.42, 0.45, 0.49
+	shade := (0.76 + 0.24*grime) * (0.85 + 0.28*lug)
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	rough = clamp01(lerp(0.46+0.18*(1.0-grime), 0.24, lug))
+	metal = clamp01(lerp(0.82, 0.92, lug))
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalIndustrialConcreteCurb(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const slabsU = 4
+	pu := u * float64(slabsU)
+	fu := pu - math.Floor(pu)
+
+	agg := evalFBMAniso(u, lv, 12, 12, 4, seed^0x1101)
+	fine := evalFBMAniso(u, lv, 28, 28, 3, seed^0x1102)
+	pits := evalRidgedAniso(u, lv, 16, 16, 3, seed^0x1103)
+
+	// Expansion joint every 1/4 tile + chamfered top/bottom nosing.
+	joint := smoothstep(0.012, 0.032, fu) * smoothstep(0.988, 0.968, fu)
+	nosing := stripEdgeBevel(lv, 0.14)
+	curb := joint * nosing
+
+	// Subtle bottom splash grime darkening near lv -> 1.
+	baseGrime := smoothstep(0.65, 1.0, lv) * 0.22
+	pitting := smoothstep(0.78, 0.94, pits) * 0.08
+
+	h = 0.18 + 0.56*curb + (agg-0.5)*0.07 + (fine-0.5)*0.03 - pitting
+	ao = clamp01((0.35 + 0.65*curb) * (1.0 - 0.35*pitting))
+
+	baseR, baseG, baseB := 0.55, 0.54, 0.51
+	shade := (0.82 + 0.24*agg + 0.08*fine) * (0.72 + 0.28*curb) * (1.0 - baseGrime)
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	rough = clamp01(0.82 + 0.14*(1.0-agg) + 0.08*pitting)
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalIndustrialIBeamFlange(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	grime := evalFBMAniso(u, lv, 8, 12, 3, seed^0x1201)
+
+	// Thick top and bottom structural flanges enclosing a recessed central web.
+	inTopFlange := smoothstep(0.24, 0.18, lv) * smoothstep(0.0, 0.05, lv)
+	inBotFlange := smoothstep(0.76, 0.82, lv) * smoothstep(1.0, 0.95, lv)
+	flange := math.Max(inTopFlange, inBotFlange)
+
+	h = 0.28 + 0.44*flange + (grime-0.5)*0.02
+	ao = 0.52 + 0.48*flange
+	rough = 0.42 + 0.16*(1.0-grime)
+	metal = 0.84
+	shade := (0.82 + 0.24*grime) * (0.74 + 0.26*flange)
+
+	// Vertical splice plate seam every 1/4 tile.
+	const baysU = 4
+	pu := u * float64(baysU)
+	fu := pu - math.Floor(pu)
+	seamDist := math.Min(fu, 1.0-fu)
+	if seamDist < 0.025 {
+		seam := 1.0 - smoothstep(0.008, 0.025, seamDist)
+		h -= seam * 0.16
+		ao *= 1.0 - 0.55*seam
+		shade *= 1.0 - 0.45*seam
+	}
+
+	// 8 pairs of hex-head structural bolts along the recessed web.
+	const boltCols = 8
+	bu := u * float64(boltCols)
+	bfu := bu - math.Floor(bu) - 0.5
+	for _, by := range []float64{0.37, 0.63} {
+		dx := bfu * 0.78
+		dy := lv - by
+		// Hexagonal SDF approximation.
+		ax, ay := math.Abs(dx), math.Abs(dy)
+		dHex := math.Max(ax*0.8660254+ay*0.5, ay)
+		const boltR = 0.072
+		if dHex < boltR*1.35 {
+			if dHex < boltR {
+				bevel := smoothstep(boltR, boltR*0.65, dHex)
+				h = 0.52 + 0.26*bevel
+				ao = lerp(0.55, 1.0, bevel)
+				shade = 0.96 + 0.16*bevel
+				rough = 0.30
+				metal = 0.92
+			} else {
+				washer := smoothstep(boltR*1.35, boltR, dHex)
+				h = lerp(h, 0.42, washer*0.7)
+				ao *= lerp(1.0, 0.50, washer)
+			}
+		}
+	}
+
+	baseR, baseG, baseB := 0.33, 0.38, 0.44
+	r = clamp01(baseR * shade)
+	g = clamp01(baseG * shade)
+	b = clamp01(baseB * shade)
+	return r, g, b, clamp01(h), clamp01(ao), clamp01(rough), clamp01(metal)
+}
+
+func evalIndustrialRustedTrim(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	rust := evalFBMAniso(u, lv, 8, 8, 4, seed^0x1301)
+	flake := evalRidgedAniso(u, lv, 14, 14, 3, seed^0x1302)
+	bevel := stripEdgeBevel(lv, 0.16)
+
+	rustMask := smoothstep(0.42, 0.66, rust*0.72+flake*0.38)
+	h = 0.24 + 0.48*bevel - rustMask*0.08*(0.5+0.5*flake) + (rust-0.5)*0.03
+	ao = clamp01((0.46 + 0.54*bevel) * (1.0 - 0.22*rustMask*flake))
+
+	steelR, steelG, steelB := 0.30*(0.85+0.25*rust), 0.33*(0.85+0.25*rust), 0.36*(0.85+0.25*rust)
+	oxideR, oxideG, oxideB := 0.46*(0.76+0.34*flake), 0.21*(0.76+0.34*flake), 0.09*(0.76+0.34*flake)
+
+	r = clamp01(lerp(steelR, oxideR, rustMask) * (0.72 + 0.28*bevel))
+	g = clamp01(lerp(steelG, oxideG, rustMask) * (0.72 + 0.28*bevel))
+	b = clamp01(lerp(steelB, oxideB, rustMask) * (0.72 + 0.28*bevel))
+	rough = clamp01(lerp(0.36, 0.90, rustMask))
+	metal = clamp01(lerp(0.86, 0.08, rustMask))
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalIndustrialCautionChevron(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	wear := evalFBMAniso(u, lv, 8, 8, 4, seed^0x1401)
+
+	// Dark rubberized steel bumper rails top and bottom.
+	railMask := smoothstep(0.12, 0.16, lv) * smoothstep(0.88, 0.84, lv)
+	if railMask < 0.5 {
+		bevel := stripEdgeBevel(lv, 0.06)
+		h = 0.44 + 0.26*bevel + (wear-0.5)*0.015
+		s := (0.16 + 0.08*wear) * (0.75 + 0.25*bevel)
+		return s, s, s * 1.04, clamp01(h), 0.62 + 0.38*bevel, 0.62, 0.30
+	}
+
+	// Seamless horizontal V-chevron pattern: integer U period 8, mirrored symmetrically around lv=0.5.
+	phase := u*8.0 + math.Abs(lv-0.5)*2.0
+	frac := phase - math.Floor(phase)
+	blackW := smoothstep(0.46, 0.54, frac) - smoothstep(0.96, 1.0, frac)
+	if frac < 0.04 {
+		blackW = smoothstep(0.04, 0.0, frac)
+	}
+	blackW = clamp01(blackW)
+
+	grime := 0.84 + 0.22*wear
+	ambR, ambG, ambB := 0.90*grime, 0.62*grime, 0.06*grime
+	blkR, blkG, blkB := 0.11*grime, 0.11*grime, 0.12*grime
+
+	r = clamp01(lerp(ambR, blkR, blackW))
+	g = clamp01(lerp(ambG, blkG, blackW))
+	b = clamp01(lerp(ambB, blkB, blackW))
+	h = 0.50 + 0.04*railMask + (wear-0.5)*0.02
+	ao = clamp01(0.75 + 0.25*railMask)
+	rough = clamp01(0.42 + 0.18*(1.0-wear))
+	metal = 0.05
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+// ============================================================================
+// STYLE 4: WOOD
+// ============================================================================
+
+func evalWoodPlankSiding(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const (
+		planksV = 3
+		jointsU = 2
+	)
+	pv := lv * float64(planksV)
+	plankIdx := int(math.Floor(pv))
+	if plankIdx >= planksV {
+		plankIdx = planksV - 1
+	}
+	fv := pv - float64(plankIdx) // [0, 1) within one horizontal plank
+
+	// Stagger vertical butt joints per plank row (exact period 1 in U).
+	uShift := u + float64(plankIdx)*0.375
+	uShift = uShift - math.Floor(uShift)
+	ju := uShift * float64(jointsU)
+	segIdx := modPos(int(math.Floor(ju)), jointsU)
+	fu := ju - math.Floor(ju)
+
+	// Overlapping clapboard/lap bevel + vertical butt joint seam.
+	jointMask := smoothstep(0.008, 0.022, fu) * smoothstep(0.992, 0.978, fu)
+	grooveV := smoothstep(0.03, 0.10, fv) * smoothstep(0.98, 0.92, fv)
+	plankMask := jointMask * grooveV
+
+	warp := evalFBMAniso(u, lv, 2, 8, 3, seed^0x1501+uint64(plankIdx)*19)
+	rings := 0.5 + 0.5*math.Sin(2.0*math.Pi*(fv*3.0+(warp-0.5)*1.4))
+	fibers := evalFBMAniso(u, lv, 4, 32, 3, seed^0x1502)
+	grain := rings*0.52 + fibers*0.48
+
+	toneHash := hashFloat(uint64(segIdx), uint64(plankIdx)*13+1, seed)
+	// Lap profile slopes outward toward the bottom of each plank.
+	lapSlope := lerp(0.46, 0.74, fv)
+	h = lerp(0.16, lapSlope+(grain-0.5)*0.05, plankMask)
+	ao = clamp01(lerp(0.22, 0.72+0.28*fv, plankMask))
+
+	baseR := (0.48 + 0.10*toneHash) * (0.78 + 0.30*grain)
+	baseG := (0.31 + 0.07*toneHash) * (0.78 + 0.30*grain)
+	baseB := (0.17 + 0.04*toneHash) * (0.78 + 0.30*grain)
+	r = clamp01(baseR * lerp(0.32, 1.0, plankMask))
+	g = clamp01(baseG * lerp(0.32, 1.0, plankMask))
+	b = clamp01(baseB * lerp(0.32, 1.0, plankMask))
+	rough = clamp01(0.58 + 0.22*(1.0-grain) + 0.15*(1.0-plankMask))
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalWoodTongueGroove(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const stripsV = 4
+	pv := lv * float64(stripsV)
+	idx := int(math.Floor(pv))
+	if idx >= stripsV {
+		idx = stripsV - 1
+	}
+	fv := pv - float64(idx)
+
+	// Crisp V-groove chamfer between tongue-and-groove boards + subtle decorative center bead.
+	vChamfer := smoothstep(0.02, 0.14, fv) * smoothstep(0.98, 0.86, fv)
+	centerBead := math.Exp(-math.Pow((fv-0.5)/0.14, 2.0)) * 0.08
+
+	fibers := evalFBMAniso(u, lv, 3, 28, 3, seed^0x1601)
+	warp := evalFBMAniso(u, lv, 2, 6, 3, seed^0x1602)
+	rings := 0.5 + 0.5*math.Sin(2.0*math.Pi*(lv*10.0+(warp-0.5)*1.2))
+	grain := rings*0.45 + fibers*0.55
+
+	tone := 0.90 + 0.18*hashFloat(uint64(idx), 4, seed)
+	h = 0.20 + 0.54*vChamfer + centerBead + (grain-0.5)*0.035
+	ao = clamp01(0.30 + 0.70*vChamfer)
+
+	r = clamp01(0.58 * tone * (0.80 + 0.26*grain) * (0.58 + 0.42*vChamfer))
+	g = clamp01(0.41 * tone * (0.80 + 0.26*grain) * (0.58 + 0.42*vChamfer))
+	b = clamp01(0.23 * tone * (0.80 + 0.26*grain) * (0.58 + 0.42*vChamfer))
+	rough = clamp01(0.42 + 0.18*(1.0-grain) + 0.20*(1.0-vChamfer))
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalWoodCarvedBaseboard(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	fibers := evalFBMAniso(u, lv, 3, 24, 3, seed^0x1701)
+	// Classical ogee baseboard profile along V: top cap -> cove -> torus bead -> tall lower plinth.
+	var profile float64
+	switch {
+	case lv < 0.16:
+		t := lv / 0.16
+		profile = 0.40 + 0.34*math.Sin(t*math.Pi*0.75)
+	case lv < 0.34:
+		t := (lv - 0.16) / 0.18
+		profile = lerp(0.64, 0.34, smoothstep(0.0, 1.0, t))
+	case lv < 0.52:
+		t := (lv - 0.34) / 0.18
+		profile = 0.38 + 0.42*math.Sin(t*math.Pi)
+	default:
+		// Flat lower plinth with subtle bottom shadow bevel.
+		t := (lv - 0.52) / 0.48
+		profile = 0.72 * smoothstep(1.0, 0.88, t)
+	}
+
+	h = clamp01(profile + (fibers-0.5)*0.03)
+	ao = clamp01(0.38 + 0.62*profile)
+
+	// Rich stained walnut baseboard.
+	shade := (0.76 + 0.28*fibers) * (0.68 + 0.36*profile)
+	r = clamp01(0.36 * shade)
+	g = clamp01(0.22 * shade)
+	b = clamp01(0.13 * shade)
+	rough = clamp01(0.44 + 0.16*(1.0-fibers))
+	metal = 0.0
+	return r, g, b, h, ao, rough, metal
+}
+
+func evalWoodWeatheredBeam(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	fibers := evalFBMAniso(u, lv, 3, 28, 4, seed^0x1801)
+	fissures := evalRidgedAniso(u, lv, 4, 24, 3, seed^0x1802)
+	bleach := evalFBMAniso(u, lv, 6, 8, 3, seed^0x1803)
+
+	crack := smoothstep(0.76, 0.93, fissures)
+	bevel := stripEdgeBevel(lv, 0.11)
+
+	h = 0.22 + 0.54*bevel + (fibers-0.5)*0.09 - crack*0.28
+	ao = clamp01((0.36 + 0.64*bevel) * (1.0 - 0.62*crack))
+
+	// Sun-bleached silvered barnwood blending warm brown inner grain with gray weathered surface.
+	warmR, warmG, warmB := 0.38, 0.30, 0.22
+	silverR, silverG, silverB := 0.52, 0.50, 0.47
+	w := clamp01(0.35 + 0.50*bleach)
+	r = clamp01(lerp(warmR, silverR, w) * (0.74 + 0.30*fibers) * (1.0 - 0.52*crack))
+	g = clamp01(lerp(warmG, silverG, w) * (0.74 + 0.30*fibers) * (1.0 - 0.52*crack))
+	b = clamp01(lerp(warmB, silverB, w) * (0.74 + 0.30*fibers) * (1.0 - 0.52*crack))
+	rough = clamp01(0.76 + 0.18*(1.0-fibers) + 0.06*crack)
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalWoodEndGrainTrim(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	const blocksU = 8
+	pu := u * float64(blocksU)
+	blkIdx := modPos(int(math.Floor(pu)), blocksU)
+	fu := pu - math.Floor(pu)
+
+	// Tight mitered joints between end-grain wood blocks.
+	jointU := smoothstep(0.02, 0.07, fu) * smoothstep(0.98, 0.93, fu)
+	jointV := stripEdgeBevel(lv, 0.09)
+	blockMask := jointU * jointV
+
+	// Off-center pith per block for authentic annual growth rings.
+	pithX := 0.25 + 0.50*hashFloat(uint64(blkIdx), 11, seed)
+	pithY := 0.25 + 0.50*hashFloat(uint64(blkIdx), 12, seed)
+	dx := fu - pithX
+	dy := lv - pithY
+	rad := math.Hypot(dx, dy)
+	ang := math.Atan2(dy, dx)
+
+	warp := evalFBMAniso(u, lv, 8, 8, 3, seed^0x1901)
+	rings := 0.5 + 0.5*math.Sin(2.0*math.Pi*(rad*7.5+(warp-0.5)*0.65))
+	rays := 0.5 + 0.5*math.Sin(ang*18.0)
+
+	grain := rings*0.78 + rays*0.22
+	tone := 0.88 + 0.22*hashFloat(uint64(blkIdx), 13, seed)
+
+	h = lerp(0.18, 0.56+(grain-0.5)*0.08, blockMask)
+	ao = clamp01(lerp(0.28, 0.84+0.16*grain, blockMask))
+
+	r = clamp01(0.56 * tone * (0.72 + 0.34*grain) * lerp(0.40, 1.0, blockMask))
+	g = clamp01(0.39 * tone * (0.72 + 0.34*grain) * lerp(0.40, 1.0, blockMask))
+	b = clamp01(0.22 * tone * (0.72 + 0.34*grain) * lerp(0.40, 1.0, blockMask))
+	rough = clamp01(0.66 + 0.20*(1.0-grain))
+	metal = 0.0
+	return r, g, b, clamp01(h), ao, rough, metal
+}
+
+func evalWoodNailRail(u, lv float64, seed uint64) (r, g, b, h, ao, rough, metal float64) {
+	fibers := evalFBMAniso(u, lv, 3, 24, 3, seed^0x1a01)
+	bevel := stripEdgeBevel(lv, 0.14)
+
+	// Decorative milled shadow groove along upper and lower thirds.
+	groove := math.Exp(-math.Pow((lv-0.24)/0.032, 2.0)) + math.Exp(-math.Pow((lv-0.76)/0.032, 2.0))
+	groove = clamp01(groove)
+
+	h = 0.26 + 0.44*bevel - 0.14*groove + (fibers-0.5)*0.04
+	ao = (0.45 + 0.55*bevel) * (1.0 - 0.48*groove)
+	rough = 0.56 + 0.18*(1.0-fibers)
+	metal = 0.0
+
+	woodShade := (0.78 + 0.28*fibers) * (0.72 + 0.28*bevel) * (1.0 - 0.42*groove)
+	r = clamp01(0.44 * woodShade)
+	g = clamp01(0.28 * woodShade)
+	b = clamp01(0.15 * woodShade)
+
+	// 12 forged iron nail heads driven along the rail centerline.
+	const nailCount = 12
+	pu := u * float64(nailCount)
+	fu := pu - math.Floor(pu) - 0.5
+	dx := fu * 0.68
+	dy := lv - 0.5
+	d := math.Hypot(dx, dy)
+	const nailR = 0.135
+	const dimpleR = 0.19
+	if d < dimpleR {
+		if d < nailR {
+			rn := d / nailR
+			dome := math.Sqrt(math.Max(0, 1.0-rn*rn))
+			h = 0.56 + 0.28*dome
+			ao = lerp(0.48, 1.0, dome)
+			shade := 0.22 + 0.14*dome
+			r, g, b = shade, shade, shade*1.06
+			rough = 0.36 + 0.14*(1.0-dome)
+			metal = 0.86
+		} else {
+			dimple := smoothstep(dimpleR, nailR, d)
+			h = lerp(h, 0.38, dimple*0.7)
+			ao *= lerp(1.0, 0.42, dimple)
+		}
+	}
+
+	return r, g, b, clamp01(h), clamp01(ao), clamp01(rough), clamp01(metal)
+}
