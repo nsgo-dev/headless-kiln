@@ -10076,6 +10076,29 @@ kiln texstone [flags]
 | `-sharpness sharpness` | `0.65` | rock facet and fracture ridge sharpness (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texslime
+
+Synthesize seamless tileable toxic acid slime, bubbling swamp ooze, alien bio-membrane, and ectoplasm textures.
+
+```sh
+kiln texslime [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bubbles density` | `0.6` | bubble and blister density and dome prominence (0..1) |
+| `-emissive` |  | output pure glowing neon-core emissive mask on black |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale heightmap (domed bubbles and veins bright, troughs dark) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `bubbles` | slime synthesis mode (bubbles, veins, swamp, ectoplasm) |
+| `-o file` |  | output slime texture PNG file (required) |
+| `-phase phase` |  | periodic bubbling and pulsing animation phase in \[0, 1) (0.0 and 1.0 match bit-for-bit) |
+| `-preset preset` | `toxic-green` | color palette preset (toxic-green, alien-purple, swamp-murk, ecto-cyan, amber-ichor) |
+| `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
