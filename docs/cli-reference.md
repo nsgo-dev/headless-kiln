@@ -8619,6 +8619,26 @@ kiln dyehouse [flags]
 | `-type preset` | `dye-vat` | dyehouse prop preset: dye-vat, drying-rack, indigo-cauldron, fabric-bolt-shelf, pigment-bench, cloth-wringer, dye-jar-rack, dyehouse-yard |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln meshtaper
+
+Taper GLB meshes smoothly along an axis with configurable limits and falloff curves.
+
+```sh
+kiln meshtaper [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | primary taper axis: x, y or z (case-insensitive) |
+| `-curve curve` | `linear` | falloff curve: linear, smooth, quadratic or bulge |
+| `-factor factor` | `0.5` | taper factor (negative narrows, positive flares) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-limit-max limit` | `1` | upper deform limit along axis in (limit-min, 1\] |
+| `-limit-min limit` |  | lower deform limit along axis in \[0, limit-max) |
+| `-lock-axis axis` |  | optional transverse axis to keep unscaled: x, y or z (must differ from -axis) |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after tapering |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
