@@ -23,12 +23,16 @@ type renderPassEncoder interface {
 
 // gpuFrameOptions captures the per-frame state consumed by gpuRenderer.
 type gpuFrameOptions struct {
-	Shading     Shading
-	ShowGrid    bool
-	ShowSky     bool
-	Background  core.Color
-	LightingRev uint64
-	AnimRev     uint64
+	Shading       Shading
+	ShowGrid      bool
+	ShowWireframe bool
+	ShowBounds    bool
+	ShowSkeleton  bool
+	ShowColliders bool
+	ShowSky       bool
+	Background    core.Color
+	LightingRev   uint64
+	AnimRev       uint64
 }
 
 func (o gpuFrameOptions) transparent() bool {
@@ -200,6 +204,8 @@ func (r *gpuRenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 	switch shading {
 	case ShadingNormal:
 		sceneShading = scenemodel.ShadingNormal
+	case ShadingUnlit:
+		sceneShading = scenemodel.ShadingUnlit
 	case ShadingClay, ShadingWireframe:
 		cs, err := r.ensureClayScene()
 		if err != nil {
@@ -236,10 +242,26 @@ func (r *gpuRenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 		activeScene.RecordShadows(enc)
 	}
 
-	if r.lines != nil && (opts.ShowGrid || shading == ShadingWireframe) {
+	wantWire := shading == ShadingWireframe || opts.ShowWireframe
+	if r.lines != nil && (opts.ShowGrid || wantWire || opts.ShowBounds || opts.ShowSkeleton || opts.ShowColliders) {
 		r.lines.updateCamera(cam)
-		if shading == ShadingWireframe {
+		if wantWire {
 			if err := r.lines.ensureWireframe(r.built, opts.AnimRev); err != nil {
+				return false, err
+			}
+		}
+		if opts.ShowBounds {
+			if err := r.lines.ensureBounds(r.built, opts.AnimRev); err != nil {
+				return false, err
+			}
+		}
+		if opts.ShowSkeleton {
+			if err := r.lines.ensureSkeleton(r.built, opts.AnimRev); err != nil {
+				return false, err
+			}
+		}
+		if opts.ShowColliders {
+			if err := r.lines.ensureColliders(r.built, opts.AnimRev); err != nil {
 				return false, err
 			}
 		}
@@ -277,8 +299,17 @@ func (r *gpuRenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 		if opts.ShowGrid {
 			r.lines.drawGrid(pass)
 		}
-		if shading == ShadingWireframe {
+		if wantWire {
 			r.lines.drawWireframe(pass)
+		}
+		if opts.ShowBounds {
+			r.lines.drawBounds(pass)
+		}
+		if opts.ShowSkeleton {
+			r.lines.drawSkeleton(pass)
+		}
+		if opts.ShowColliders {
+			r.lines.drawColliders(pass)
 		}
 	}
 

@@ -226,6 +226,7 @@ func TestPresetsAndOrthographicToggle(t *testing.T) {
 		{PresetRight, "4", "Right", [3]float32{-1, 0, 0}},
 		{PresetTop, "5", "Top", [3]float32{0, -1, 0}},
 		{PresetThreeQuarter, "6", "3/4", [3]float32{}},
+		{PresetBottom, "7", "Bottom", [3]float32{0, 1, 0}},
 	}
 	if len(AllPresets) != len(cases) {
 		t.Fatalf("AllPresets len = %d, want %d", len(AllPresets), len(cases))

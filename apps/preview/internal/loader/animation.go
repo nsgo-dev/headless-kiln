@@ -1,6 +1,7 @@
 package loader
 
 import (
+	"fmt"
 	"sort"
 	"time"
 
@@ -48,9 +49,9 @@ func newCutsceneAnimation(name string, cs *kiln.Cutscene) *Animation {
 	}
 }
 
-// findEmbeddedGLTFAnimation inspects sc.Built().Models in deterministic object
-// ID order and returns the first embedded glTF animation, or nil if none exist.
-func findEmbeddedGLTFAnimation(sc *kiln.Scene) *Animation {
+// findEmbeddedGLTFAnimations inspects sc.Built().Models in deterministic object
+// ID order and returns all embedded glTF animations with at least one channel.
+func findEmbeddedGLTFAnimations(sc *kiln.Scene) []*Animation {
 	if sc == nil || sc.Built() == nil || len(sc.Built().Models) == 0 {
 		return nil
 	}
@@ -61,12 +62,13 @@ func findEmbeddedGLTFAnimation(sc *kiln.Scene) *Animation {
 	}
 	sort.Strings(ids)
 
+	var clips []*Animation
 	for _, id := range ids {
 		m := b.Models[id]
 		if m == nil || m.Doc == nil || len(m.Doc.Animations) == 0 {
 			continue
 		}
-		for _, anim := range m.Doc.Animations {
+		for idx, anim := range m.Doc.Animations {
 			if len(anim.Channels) == 0 {
 				continue
 			}
@@ -77,9 +79,13 @@ func findEmbeddedGLTFAnimation(sc *kiln.Scene) *Animation {
 			rest := captureRestPose(m, anim)
 			name := anim.Name
 			if name == "" {
-				name = id
+				if len(m.Doc.Animations) == 1 {
+					name = id
+				} else {
+					name = fmt.Sprintf("%s#%d", id, idx)
+				}
 			}
-			return &Animation{
+			clips = append(clips, &Animation{
 				name:     name,
 				duration: dur,
 				scene:    sc,
@@ -87,10 +93,19 @@ func findEmbeddedGLTFAnimation(sc *kiln.Scene) *Animation {
 				gltfAnim: anim,
 				restPose: rest,
 				morphs:   captureMorphs(b, m, anim),
-			}
+			})
 		}
 	}
-	return nil
+	return clips
+}
+
+// findEmbeddedGLTFAnimation returns the first embedded glTF animation, or nil if none exist.
+func findEmbeddedGLTFAnimation(sc *kiln.Scene) *Animation {
+	clips := findEmbeddedGLTFAnimations(sc)
+	if len(clips) == 0 {
+		return nil
+	}
+	return clips[0]
 }
 
 func captureMorphs(b *scenemodel.Built, m *scenemodel.Model, anim gltf.Animation) map[int][]restMorph {

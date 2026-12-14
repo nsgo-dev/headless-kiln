@@ -52,6 +52,18 @@ type gpuLineOverlay struct {
 	wireBuf     *gpu.Buffer
 	wireCount   uint32
 	wireAnimRev uint64
+
+	boundsBuf     *gpu.Buffer
+	boundsCount   uint32
+	boundsAnimRev uint64
+
+	skelBuf     *gpu.Buffer
+	skelCount   uint32
+	skelAnimRev uint64
+
+	collBuf     *gpu.Buffer
+	collCount   uint32
+	collAnimRev uint64
 }
 
 func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool, sampleCount int) (*gpuLineOverlay, error) {
@@ -165,56 +177,99 @@ func (o *gpuLineOverlay) updateCamera(cam *scene3d.Camera) {
 	o.dev.WriteBuffer(o.camBuf, 0, o.camData)
 }
 
-func (o *gpuLineOverlay) ensureWireframe(built *scenemodel.Built, animRev uint64) error {
-	if o == nil || built == nil {
+func (o *gpuLineOverlay) ensureLineBuffer(buf **gpu.Buffer, count *uint32, cachedRev *uint64, animRev uint64, label string, build func() []lineVertex) error {
+	if *buf != nil && *cachedRev == animRev {
 		return nil
 	}
-	if o.wireBuf != nil && o.wireAnimRev == animRev {
-		return nil
+	if *buf != nil {
+		_ = (*buf).Close()
+		*buf = nil
+		*count = 0
 	}
-	if o.wireBuf != nil {
-		_ = o.wireBuf.Close()
-		o.wireBuf = nil
-		o.wireCount = 0
-	}
-	verts := buildWireframeVertices(built)
-	o.wireAnimRev = animRev
+	verts := build()
+	*cachedRev = animRev
 	if len(verts) == 0 {
 		return nil
 	}
 	raw := encodeLineVertices(verts)
-	buf, err := o.dev.CreateBuffer(nil, gpu.BufferDesc{
-		Label: "kiln.modelview.wireframe",
+	b, err := o.dev.CreateBuffer(nil, gpu.BufferDesc{
+		Label: label,
 		Size:  uint64(len(raw)),
 		Usage: gpu.UsageVertex,
 		Data:  raw,
 	})
 	if err != nil {
-		return fmt.Errorf("modelview: wireframe buffer: %w", err)
+		return fmt.Errorf("modelview: %s buffer: %w", label, err)
 	}
-	o.wireBuf = buf
-	o.wireCount = uint32(len(verts))
+	*buf = b
+	*count = uint32(len(verts))
 	return nil
 }
 
-func (o *gpuLineOverlay) drawGrid(pass *gpu.RenderPass) {
-	if o == nil || pass == nil || o.pipe == nil || o.gridBuf == nil || o.gridCount == 0 {
+func (o *gpuLineOverlay) ensureWireframe(built *scenemodel.Built, animRev uint64) error {
+	if o == nil || built == nil {
+		return nil
+	}
+	return o.ensureLineBuffer(&o.wireBuf, &o.wireCount, &o.wireAnimRev, animRev, "kiln.modelview.wireframe", func() []lineVertex {
+		return buildWireframeVertices(built)
+	})
+}
+
+func (o *gpuLineOverlay) ensureBounds(built *scenemodel.Built, animRev uint64) error {
+	if o == nil || built == nil {
+		return nil
+	}
+	return o.ensureLineBuffer(&o.boundsBuf, &o.boundsCount, &o.boundsAnimRev, animRev, "kiln.modelview.bounds", func() []lineVertex {
+		return buildBoundsVertices(built)
+	})
+}
+
+func (o *gpuLineOverlay) ensureSkeleton(built *scenemodel.Built, animRev uint64) error {
+	if o == nil || built == nil {
+		return nil
+	}
+	return o.ensureLineBuffer(&o.skelBuf, &o.skelCount, &o.skelAnimRev, animRev, "kiln.modelview.skeleton", func() []lineVertex {
+		return buildSkeletonVertices(built)
+	})
+}
+
+func (o *gpuLineOverlay) ensureColliders(built *scenemodel.Built, animRev uint64) error {
+	if o == nil || built == nil {
+		return nil
+	}
+	return o.ensureLineBuffer(&o.collBuf, &o.collCount, &o.collAnimRev, animRev, "kiln.modelview.colliders", func() []lineVertex {
+		return buildColliderVertices(built)
+	})
+}
+
+func (o *gpuLineOverlay) drawBuffer(pass *gpu.RenderPass, buf *gpu.Buffer, count uint32) {
+	if o == nil || pass == nil || o.pipe == nil || buf == nil || count == 0 {
 		return
 	}
 	pass.SetPipeline(o.pipe)
 	pass.SetBindGroup(0, o.camBG)
-	pass.SetVertexBuffer(0, o.gridBuf, 0)
-	pass.Draw(o.gridCount, 0)
+	pass.SetVertexBuffer(0, buf, 0)
+	pass.Draw(count, 0)
+}
+
+func (o *gpuLineOverlay) drawGrid(pass *gpu.RenderPass) {
+	o.drawBuffer(pass, o.gridBuf, o.gridCount)
 }
 
 func (o *gpuLineOverlay) drawWireframe(pass *gpu.RenderPass) {
-	if o == nil || pass == nil || o.pipe == nil || o.wireBuf == nil || o.wireCount == 0 {
-		return
-	}
-	pass.SetPipeline(o.pipe)
-	pass.SetBindGroup(0, o.camBG)
-	pass.SetVertexBuffer(0, o.wireBuf, 0)
-	pass.Draw(o.wireCount, 0)
+	o.drawBuffer(pass, o.wireBuf, o.wireCount)
+}
+
+func (o *gpuLineOverlay) drawBounds(pass *gpu.RenderPass) {
+	o.drawBuffer(pass, o.boundsBuf, o.boundsCount)
+}
+
+func (o *gpuLineOverlay) drawSkeleton(pass *gpu.RenderPass) {
+	o.drawBuffer(pass, o.skelBuf, o.skelCount)
+}
+
+func (o *gpuLineOverlay) drawColliders(pass *gpu.RenderPass) {
+	o.drawBuffer(pass, o.collBuf, o.collCount)
 }
 
 func (o *gpuLineOverlay) Close() error {
@@ -229,6 +284,18 @@ func (o *gpuLineOverlay) Close() error {
 	if o.wireBuf != nil {
 		err = errors.Join(err, o.wireBuf.Close())
 		o.wireBuf, o.wireCount = nil, 0
+	}
+	if o.boundsBuf != nil {
+		err = errors.Join(err, o.boundsBuf.Close())
+		o.boundsBuf, o.boundsCount = nil, 0
+	}
+	if o.skelBuf != nil {
+		err = errors.Join(err, o.skelBuf.Close())
+		o.skelBuf, o.skelCount = nil, 0
+	}
+	if o.collBuf != nil {
+		err = errors.Join(err, o.collBuf.Close())
+		o.collBuf, o.collCount = nil, 0
 	}
 	if o.camBuf != nil {
 		err = errors.Join(err, o.camBuf.Close())

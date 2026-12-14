@@ -12,8 +12,8 @@
 ## Scope (v1)
 
 - **Supported inputs**: `.glb`, `.gltf`, `.obj`, `.stl`, `*.scene.yaml`, `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml`, plus optional `-anim <cutscene.yaml>`.
-- **Viewport and camera**: auto-framed view with default studio lighting, orbit/pan/zoom/reset controls, 6 preset views (front, back, left, right, top, 3/4) with keyboard shortcuts, and perspective/orthographic toggle.
-- **Minimal controls**: shading mode switch (`Lit`, `Clay`, `Wireframe`, `Normal`), ground grid and studio lighting toggles, and a playback bar shown only when an animation is loaded.
+- **Viewport and camera**: auto-framed view with default studio lighting, orbit/pan/zoom/reset controls, 7 preset views (front, back, left, right, top, 3/4, bottom), perspective/orthographic toggle, and continuous turntable auto-spin.
+- **Minimal controls**: shading mode switch (`Lit`, `Clay`, `MatCap`, `Wireframe`, `Normal`, `Unlit`, `UV`, `Face`, `AO`, `Weights`), overlays (ground grid, wireframe-on-shaded, bounds AABB, skeleton/bones, colliders, stats HUD), studio lighting toggle, PNG screenshot capture, and a playback bar (multi-clip switcher, frame-stepping, playback speed) shown only when an animation is loaded.
 - **Live reload**: debounced file watching that reloads in the background, preserves the current camera pose, and keeps the last valid frame visible with a concise error banner when a save fails to compile.
 - **Single-instance reuse**: repeated `kiln preview` invocations reuse the active window by default.
 - **Render device**: `-device auto` (the default of both `kiln preview` and `kiln-preview`) renders in the GPU view and falls back to the software renderer, writing why to `kiln-preview.log`; `-device gpu` exits at launch when `gpu.NewHardwareRenderer` finds no GPU and later shows a GPU failure in the error banner instead of falling back; `-device cpu` renders only in software. `kiln preview` passes its `-device` to the `kiln-preview` it launches; a reused window keeps the device it was launched with.

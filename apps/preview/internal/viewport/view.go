@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -19,6 +20,7 @@ import (
 var (
 	defaultClearColor = core.RGB(0x282c34)
 	barBgColor        = core.RGB(0x1f232b)
+	subBarBgColor     = core.RGB(0x1b1f27)
 	barBorderColor    = core.RGB(0x323844)
 	btnBgColor        = core.RGB(0x2b303b)
 	btnHoverColor     = core.RGB(0x353c4a)
@@ -27,11 +29,15 @@ var (
 	btnActiveText     = core.RGB(0xffffff)
 	dividerColor      = core.RGB(0x3a4150)
 	timeTextColor     = core.RGB(0xa8b2c3)
+	hudBgColor        = core.RGBA(0x161920, 0.84)
+	hudBorderColor    = core.RGB(0x323844)
+	hudTextColor      = core.RGB(0xd8dee9)
 	errBgColor        = core.RGBA(0x3b161c, 0.92)
 	errBorderColor    = core.RGB(0xa63c49)
 	errTextColor      = core.RGB(0xf9d8dc)
 	errBtnHoverColor  = core.RGB(0x6b242e)
 	maxAnimStepDelta  = 100 * time.Millisecond
+	statusAutoClear   = 3 * time.Second
 )
 
 // windowTitle names the asset state shows.
@@ -46,6 +52,33 @@ func View(cx *core.Scope, state *State) core.Node {
 		desktop.SetTitle(cx, title)
 	}
 
+	var (
+		statusTimer *time.Timer
+		statusGen   atomic.Uint64
+	)
+	scheduleStatusClear := func() {
+		gen := statusGen.Add(1)
+		if statusTimer != nil {
+			statusTimer.Stop()
+		}
+		statusTimer = time.AfterFunc(statusAutoClear, func() {
+			if statusGen.Load() != gen {
+				return
+			}
+			state.ClearStatus()
+		})
+	}
+	triggerScreenshot := func() {
+		go func() {
+			_, err := state.CaptureScreenshot("")
+			if err != nil {
+				state.SetReloadError(err, nil)
+				return
+			}
+			scheduleStatusClear()
+		}()
+	}
+
 	// Keyboard shortcuts.
 	cx.OnKey("r", func() { state.ResetCamera() })
 	cx.OnKey("f", func() { state.ResetCamera() })
@@ -54,22 +87,59 @@ func View(cx *core.Scope, state *State) core.Node {
 		cx.OnKey(preset.Key(), func() { state.ApplyPreset(preset) })
 	}
 	cx.OnKey("o", func() { state.ToggleOrthographic() })
+	cx.OnKey("t", func() { state.ToggleTurntable() })
 	cx.OnKey("g", func() { state.ToggleGrid() })
+	cx.OnKey("w", func() { state.ToggleWireframe() })
+	cx.OnKey("b", func() { state.ToggleBounds() })
+	cx.OnKey("k", func() { state.ToggleSkeleton() })
+	cx.OnKey("c", func() { state.ToggleColliders() })
+	cx.OnKey("i", func() { state.ToggleStats() })
 	cx.OnKey("l", func() { state.ToggleStudioLighting() })
+	cx.OnKey("z", func() { state.CycleShading() })
+	cx.OnKey("m", func() { state.SelectOrCycleMatCap() })
+	cx.OnKey("u", func() { state.SetShading(ShadingUV) })
+	cx.OnKey("v", func() { state.SetShading(ShadingFaceOrientation) })
+	cx.OnKey("n", func() { state.SetShading(ShadingNormal) })
+	cx.OnKey("p", triggerScreenshot)
 	cx.OnKey("space", func() { state.TogglePlayback() })
+	cx.OnKey("left", func() { state.StepFrame(-1) })
+	cx.OnKey("right", func() { state.StepFrame(1) })
+	cx.OnKey("[", func() { state.PrevClip() })
+	cx.OnKey("]", func() { state.NextClip() })
 	cx.OnKey("escape", func() { state.DismissReloadError() })
 
 	initPreset, initOrtho, initOpts, initPlay := state.UISnapshot()
 	initErrLines, initErrVisible := state.ReloadErrorSnapshot()
+	initStatus := state.StatusSnapshot()
+	initStatsHUD := ""
+	if initOpts.ShowStats {
+		initStatsHUD = state.Stats().FormatHUD()
+	}
+
 	presetSig := core.NewSignal(cx, initPreset)
 	orthoSig := core.NewSignal(cx, initOrtho)
+	turntableSig := core.NewSignal(cx, initOpts.Turntable)
 	shadingSig := core.NewSignal(cx, initOpts.Shading)
+	matcapSig := core.NewSignal(cx, initOpts.MatCap)
 	gridSig := core.NewSignal(cx, initOpts.ShowGrid)
+	wireSig := core.NewSignal(cx, initOpts.ShowWireframe)
+	boundsSig := core.NewSignal(cx, initOpts.ShowBounds)
+	skelSig := core.NewSignal(cx, initOpts.ShowSkeleton)
+	collSig := core.NewSignal(cx, initOpts.ShowColliders)
+	statsSig := core.NewSignal(cx, initOpts.ShowStats)
+	statsTextSig := core.NewSignal(cx, initStatsHUD)
 	studioSig := core.NewSignal(cx, initOpts.StudioLighting)
 	animAvailSig := core.NewSignal(cx, initPlay.Available)
 	playingSig := core.NewSignal(cx, initPlay.Playing)
 	animTimeSig := core.NewSignal(cx, initPlay.Time)
 	animDurSig := core.NewSignal(cx, initPlay.Duration)
+	animSpeedSig := core.NewSignal(cx, initPlay.Speed)
+	animFrameSig := core.NewSignal(cx, initPlay.Frame)
+	animTotalFramesSig := core.NewSignal(cx, initPlay.TotalFrames)
+	clipNameSig := core.NewSignal(cx, initPlay.ClipName)
+	clipIndexSig := core.NewSignal(cx, initPlay.ClipIndex)
+	clipCountSig := core.NewSignal(cx, initPlay.ClipCount)
+	statusSig := core.NewSignal(cx, initStatus)
 	errTextSig := core.NewSignal(cx, strings.Join(initErrLines, "\n"))
 	errVisibleSig := core.NewSignal(cx, initErrVisible)
 
@@ -92,8 +162,13 @@ func View(cx *core.Scope, state *State) core.Node {
 	ctrl.SetBackground(defaultClearColor)
 	ctrl.SetShowSky(true)
 	ctrl.SetShading(toModelViewShading(initOpts.Shading))
+	ctrl.SetMatcap(string(initOpts.MatCap))
 	ctrl.SetShowGrid(initOpts.ShowGrid)
-	ctrl.SetLive(initPlay.Playing)
+	ctrl.SetShowWireframe(initOpts.ShowWireframe)
+	ctrl.SetShowBounds(initOpts.ShowBounds)
+	ctrl.SetShowSkeleton(initOpts.ShowSkeleton)
+	ctrl.SetShowColliders(initOpts.ShowColliders)
+	ctrl.SetLive(initPlay.Playing || initOpts.Turntable)
 	if initOpts.Scene != nil {
 		ctrl.SetScene(initOpts.Scene, false)
 	}
@@ -114,6 +189,7 @@ func View(cx *core.Scope, state *State) core.Node {
 			}
 			p, ortho, opts, play := state.UISnapshot()
 			errLines, errVisible := state.ReloadErrorSnapshot()
+			status := state.StatusSnapshot()
 			// kiln preview can switch the window to another asset.
 			if t := windowTitle(state); t != title {
 				title = t
@@ -121,13 +197,30 @@ func View(cx *core.Scope, state *State) core.Node {
 			}
 			presetSig.Set(p)
 			orthoSig.Set(ortho)
+			turntableSig.Set(opts.Turntable)
 			shadingSig.Set(opts.Shading)
+			matcapSig.Set(opts.MatCap)
 			gridSig.Set(opts.ShowGrid)
+			wireSig.Set(opts.ShowWireframe)
+			boundsSig.Set(opts.ShowBounds)
+			skelSig.Set(opts.ShowSkeleton)
+			collSig.Set(opts.ShowColliders)
+			statsSig.Set(opts.ShowStats)
+			if opts.ShowStats {
+				statsTextSig.Set(state.Stats().FormatHUD())
+			}
 			studioSig.Set(opts.StudioLighting)
 			animAvailSig.Set(play.Available)
 			playingSig.Set(play.Playing)
 			animTimeSig.Set(play.Time)
 			animDurSig.Set(play.Duration)
+			animSpeedSig.Set(play.Speed)
+			animFrameSig.Set(play.Frame)
+			animTotalFramesSig.Set(play.TotalFrames)
+			clipNameSig.Set(play.ClipName)
+			clipIndexSig.Set(play.ClipIndex)
+			clipCountSig.Set(play.ClipCount)
+			statusSig.Set(status)
 			errTextSig.Set(strings.Join(errLines, "\n"))
 			errVisibleSig.Set(errVisible)
 
@@ -144,8 +237,13 @@ func View(cx *core.Scope, state *State) core.Node {
 				syncedAnimRev = opts.AnimRev
 			}
 			ctrl.SetShading(toModelViewShading(opts.Shading))
+			ctrl.SetMatcap(string(opts.MatCap))
 			ctrl.SetShowGrid(opts.ShowGrid)
-			ctrl.SetLive(play.Playing)
+			ctrl.SetShowWireframe(opts.ShowWireframe)
+			ctrl.SetShowBounds(opts.ShowBounds)
+			ctrl.SetShowSkeleton(opts.ShowSkeleton)
+			ctrl.SetShowColliders(opts.ShowColliders)
+			ctrl.SetLive(play.Playing || opts.Turntable)
 			if !syncingFromGesture {
 				ctrl.SetCamera(state.ToModelViewCamera())
 			}
@@ -189,7 +287,48 @@ func View(cx *core.Scope, state *State) core.Node {
 		})
 	})
 
+	// Drive turntable auto-spin via RequestAnimationFrame while enabled.
+	cx.Effect(func() {
+		if !turntableSig.Get() {
+			return
+		}
+		var (
+			lastFrame time.Time
+			stopRAF   func()
+			loop      func(at time.Time)
+		)
+		loop = func(at time.Time) {
+			if cx.Disposed() || !turntableSig.Get() {
+				return
+			}
+			if !lastFrame.IsZero() {
+				dt := at.Sub(lastFrame)
+				if dt > maxAnimStepDelta {
+					dt = maxAnimStepDelta
+				}
+				if dt > 0 {
+					state.StepTurntable(dt)
+				}
+			}
+			lastFrame = at
+			if !cx.Disposed() && turntableSig.Get() {
+				stopRAF = cx.RequestAnimationFrame(loop)
+			}
+		}
+		stopRAF = cx.RequestAnimationFrame(loop)
+		cx.Cleanup(func() {
+			if stopRAF != nil {
+				stopRAF()
+				stopRAF = nil
+			}
+		})
+	})
+
 	cx.Cleanup(func() {
+		statusGen.Add(1)
+		if statusTimer != nil {
+			statusTimer.Stop()
+		}
 		state.SetUpdateHook(nil)
 	})
 
@@ -197,6 +336,18 @@ func View(cx *core.Scope, state *State) core.Node {
 		When: func() bool { return errVisibleSig.Get() },
 		Then: func(*core.Scope) core.Node {
 			return buildErrorOverlay(state, errTextSig)
+		},
+	}
+	statsOverlay := core.Show{
+		When: func() bool { return statsSig.Get() },
+		Then: func(*core.Scope) core.Node {
+			return buildStatsOverlay(statsTextSig)
+		},
+	}
+	statusOverlay := core.Show{
+		When: func() bool { return statusSig.Get() != "" },
+		Then: func(*core.Scope) core.Node {
+			return buildStatusOverlay(statusSig)
 		},
 	}
 
@@ -208,7 +359,7 @@ func View(cx *core.Scope, state *State) core.Node {
 		AllowPanZoom: true,
 		Device:       device,
 		Style:        core.Style{FlexGrow: 1, Background: defaultClearColor},
-		Children:     []core.Node{errorOverlay},
+		Children:     []core.Node{statsOverlay, errorOverlay, statusOverlay},
 		OnLayout: func(b core.Bounds) {
 			state.SetSize(float32(b.Size.Width), float32(b.Size.Height))
 		},
@@ -224,11 +375,36 @@ func View(cx *core.Scope, state *State) core.Node {
 		},
 	})
 
-	toolbar := buildToolbar(state, presetSig, orthoSig, shadingSig, gridSig, studioSig)
+	toolbar := buildToolbar(
+		state,
+		presetSig,
+		orthoSig,
+		turntableSig,
+		gridSig,
+		wireSig,
+		boundsSig,
+		skelSig,
+		collSig,
+		studioSig,
+		statsSig,
+		triggerScreenshot,
+	)
+	shadingBar := buildShadingBar(state, shadingSig, matcapSig)
 	playbackBar := core.Show{
 		When: func() bool { return animAvailSig.Get() },
 		Then: func(*core.Scope) core.Node {
-			return buildPlaybackBar(state, playingSig, animTimeSig, animDurSig)
+			return buildPlaybackBar(
+				state,
+				playingSig,
+				animTimeSig,
+				animDurSig,
+				animSpeedSig,
+				animFrameSig,
+				animTotalFramesSig,
+				clipNameSig,
+				clipIndexSig,
+				clipCountSig,
+			)
 		},
 	}
 
@@ -239,7 +415,7 @@ func View(cx *core.Scope, state *State) core.Node {
 			Direction:  core.Column,
 			Background: defaultClearColor,
 		},
-		Children: []core.Node{toolbar, modelViewport, playbackBar},
+		Children: []core.Node{toolbar, shadingBar, modelViewport, playbackBar},
 	}
 }
 
@@ -247,9 +423,15 @@ func buildToolbar(
 	state *State,
 	presetSig *core.Signal[camera.Preset],
 	orthoSig *core.Signal[bool],
-	shadingSig *core.Signal[ShadingMode],
+	turntableSig *core.Signal[bool],
 	gridSig *core.Signal[bool],
+	wireSig *core.Signal[bool],
+	boundsSig *core.Signal[bool],
+	skelSig *core.Signal[bool],
+	collSig *core.Signal[bool],
 	studioSig *core.Signal[bool],
+	statsSig *core.Signal[bool],
+	onScreenshot func(),
 ) core.Node {
 	var left []core.Node
 	for _, p := range camera.AllPresets {
@@ -273,30 +455,64 @@ func buildToolbar(
 		func() bool { return orthoSig.Get() },
 		func() { state.ToggleOrthographic() },
 	))
+	left = append(left, toolbarButton(
+		"kiln-preview-turntable",
+		func() string { return "Spin" },
+		func() bool { return turntableSig.Get() },
+		func() { state.ToggleTurntable() },
+	))
 
-	var right []core.Node
-	for _, m := range AllShadingModes {
-		mode := m
-		right = append(right, toolbarButton(
-			"kiln-preview-shading-"+strings.ToLower(mode.Label()),
-			func() string { return mode.Label() },
-			func() bool { return shadingSig.Get() == mode },
-			func() { state.SetShading(mode) },
-		))
+	right := []core.Node{
+		toolbarButton(
+			"kiln-preview-grid",
+			func() string { return "Grid" },
+			func() bool { return gridSig.Get() },
+			func() { state.ToggleGrid() },
+		),
+		toolbarButton(
+			"kiln-preview-wire-overlay",
+			func() string { return "Wire" },
+			func() bool { return wireSig.Get() },
+			func() { state.ToggleWireframe() },
+		),
+		toolbarButton(
+			"kiln-preview-bounds",
+			func() string { return "Bounds" },
+			func() bool { return boundsSig.Get() },
+			func() { state.ToggleBounds() },
+		),
+		toolbarButton(
+			"kiln-preview-skeleton",
+			func() string { return "Bones" },
+			func() bool { return skelSig.Get() },
+			func() { state.ToggleSkeleton() },
+		),
+		toolbarButton(
+			"kiln-preview-colliders",
+			func() string { return "Col" },
+			func() bool { return collSig.Get() },
+			func() { state.ToggleColliders() },
+		),
+		toolbarButton(
+			"kiln-preview-studio",
+			func() string { return "Studio" },
+			func() bool { return studioSig.Get() },
+			func() { state.ToggleStudioLighting() },
+		),
+		toolbarButton(
+			"kiln-preview-stats",
+			func() string { return "HUD" },
+			func() bool { return statsSig.Get() },
+			func() { state.ToggleStats() },
+		),
+		toolbarDivider(),
+		toolbarButton(
+			"kiln-preview-screenshot",
+			func() string { return "Shot" },
+			func() bool { return false },
+			onScreenshot,
+		),
 	}
-	right = append(right, toolbarDivider())
-	right = append(right, toolbarButton(
-		"kiln-preview-grid",
-		func() string { return "Grid" },
-		func() bool { return gridSig.Get() },
-		func() { state.ToggleGrid() },
-	))
-	right = append(right, toolbarButton(
-		"kiln-preview-studio",
-		func() string { return "Studio" },
-		func() bool { return studioSig.Get() },
-		func() { state.ToggleStudioLighting() },
-	))
 
 	return core.View{
 		TestID: "kiln-preview-toolbar",
@@ -306,7 +522,7 @@ func buildToolbar(
 			JustifyContent: core.JustifySpaceBetween,
 			FlexShrink:     core.NoShrink,
 			Background:     barBgColor,
-			Padding:        core.Edges{Top: 6, Right: 10, Bottom: 6, Left: 10},
+			Padding:        core.Edges{Top: 5, Right: 10, Bottom: 5, Left: 10},
 			Gap:            8,
 			Borders:        core.Edges{Bottom: 1},
 			BorderColors:   core.EdgeColors{Bottom: barBorderColor},
@@ -319,6 +535,115 @@ func buildToolbar(
 			core.View{
 				Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4},
 				Children: right,
+			},
+		},
+	}
+}
+
+func buildShadingBar(
+	state *State,
+	shadingSig *core.Signal[ShadingMode],
+	matcapSig *core.Signal[MatCapPreset],
+) core.Node {
+	var items []core.Node
+	for _, m := range AllShadingModes {
+		mode := m
+		id := "kiln-preview-shading-" + strings.ToLower(mode.Label())
+		if mode == ShadingMatCap {
+			items = append(items, toolbarButton(
+				id,
+				func() string {
+					if shadingSig.Get() == ShadingMatCap {
+						return "MatCap:" + matcapSig.Get().Label()
+					}
+					return "MatCap"
+				},
+				func() bool { return shadingSig.Get() == ShadingMatCap },
+				func() { state.SelectOrCycleMatCap() },
+			))
+			continue
+		}
+		items = append(items, toolbarButton(
+			id,
+			func() string { return mode.Label() },
+			func() bool { return shadingSig.Get() == mode },
+			func() { state.SetShading(mode) },
+		))
+	}
+
+	return core.View{
+		TestID: "kiln-preview-shading-bar",
+		Style: core.Style{
+			Direction:    core.Row,
+			AlignItems:   core.AlignCenter,
+			FlexShrink:   core.NoShrink,
+			Background:   subBarBgColor,
+			Padding:      core.Edges{Top: 4, Right: 10, Bottom: 4, Left: 10},
+			Gap:          4,
+			Borders:      core.Edges{Bottom: 1},
+			BorderColors: core.EdgeColors{Bottom: barBorderColor},
+		},
+		Children: items,
+	}
+}
+
+func buildStatsOverlay(statsTextSig *core.Signal[string]) core.Node {
+	return core.View{
+		TestID: "kiln-preview-stats-hud",
+		Style: core.Style{
+			Position:     core.Absolute,
+			Top:          core.Pt(10),
+			Left:         core.Pt(12),
+			Background:   hudBgColor,
+			CornerRadius: 6,
+			Padding:      core.Edges{Top: 6, Right: 10, Bottom: 6, Left: 10},
+			Borders:      core.Edges{Top: 1, Right: 1, Bottom: 1, Left: 1},
+			BorderColors: core.EdgeColors{
+				Top:    hudBorderColor,
+				Right:  hudBorderColor,
+				Bottom: hudBorderColor,
+				Left:   hudBorderColor,
+			},
+		},
+		Children: []core.Node{
+			ui.Tabular(core.Text{
+				TestID:      "kiln-preview-stats-text",
+				ContentFunc: func() string { return statsTextSig.Get() },
+				Style: core.Style{
+					FontSize: 11,
+					Color:    hudTextColor,
+				},
+			}),
+		},
+	}
+}
+
+func buildStatusOverlay(statusSig *core.Signal[string]) core.Node {
+	return core.View{
+		TestID: "kiln-preview-status-toast",
+		Style: core.Style{
+			Position:     core.Absolute,
+			Bottom:       core.Pt(10),
+			Right:        core.Pt(12),
+			Background:   hudBgColor,
+			CornerRadius: 6,
+			Padding:      core.Edges{Top: 5, Right: 10, Bottom: 5, Left: 10},
+			Borders:      core.Edges{Top: 1, Right: 1, Bottom: 1, Left: 1},
+			BorderColors: core.EdgeColors{
+				Top:    hudBorderColor,
+				Right:  hudBorderColor,
+				Bottom: hudBorderColor,
+				Left:   hudBorderColor,
+			},
+		},
+		Children: []core.Node{
+			core.Text{
+				TestID:      "kiln-preview-status-text",
+				ContentFunc: func() string { return statusSig.Get() },
+				Style: core.Style{
+					FontSize: 11,
+					Color:    hudTextColor,
+				},
 			},
 		},
 	}
@@ -387,7 +712,31 @@ func buildPlaybackBar(
 	playingSig *core.Signal[bool],
 	animTimeSig *core.Signal[time.Duration],
 	animDurSig *core.Signal[time.Duration],
+	animSpeedSig *core.Signal[float64],
+	animFrameSig *core.Signal[int],
+	animTotalFramesSig *core.Signal[int],
+	clipNameSig *core.Signal[string],
+	clipIndexSig *core.Signal[int],
+	clipCountSig *core.Signal[int],
 ) core.Node {
+	clipSwitcher := core.Show{
+		When: func() bool { return clipCountSig.Get() > 1 },
+		Then: func(*core.Scope) core.Node {
+			return toolbarButton(
+				"kiln-preview-anim-clip",
+				func() string {
+					name := clipNameSig.Get()
+					if name == "" {
+						name = "clip"
+					}
+					return fmt.Sprintf("%s (%d/%d)", name, clipIndexSig.Get()+1, clipCountSig.Get())
+				},
+				func() bool { return false },
+				func() { state.NextClip() },
+			)
+		},
+	}
+
 	return core.View{
 		TestID: "kiln-preview-playback",
 		Style: core.Style{
@@ -396,11 +745,17 @@ func buildPlaybackBar(
 			FlexShrink:   core.NoShrink,
 			Background:   barBgColor,
 			Padding:      core.Edges{Top: 6, Right: 12, Bottom: 6, Left: 12},
-			Gap:          10,
+			Gap:          8,
 			Borders:      core.Edges{Top: 1},
 			BorderColors: core.EdgeColors{Top: barBorderColor},
 		},
 		Children: []core.Node{
+			toolbarButton(
+				"kiln-preview-anim-prev-frame",
+				func() string { return "◀" },
+				func() bool { return false },
+				func() { state.PauseAndStepFrame(-1) },
+			),
 			toolbarButton(
 				"kiln-preview-anim-toggle",
 				func() string {
@@ -412,6 +767,13 @@ func buildPlaybackBar(
 				func() bool { return playingSig.Get() },
 				func() { state.TogglePlayback() },
 			),
+			toolbarButton(
+				"kiln-preview-anim-next-frame",
+				func() string { return "▶" },
+				func() bool { return false },
+				func() { state.PauseAndStepFrame(1) },
+			),
+			clipSwitcher,
 			ui.Slider{
 				TestID: "kiln-preview-anim-scrub",
 				Label:  "Animation Timeline",
@@ -436,7 +798,13 @@ func buildPlaybackBar(
 			ui.Tabular(core.Text{
 				TestID: "kiln-preview-anim-time",
 				ContentFunc: func() string {
-					return fmt.Sprintf("%.2fs / %.2fs", animTimeSig.Get().Seconds(), animDurSig.Get().Seconds())
+					return fmt.Sprintf(
+						"F%d/%d · %.2fs / %.2fs",
+						animFrameSig.Get(),
+						animTotalFramesSig.Get(),
+						animTimeSig.Get().Seconds(),
+						animDurSig.Get().Seconds(),
+					)
 				},
 				Style: core.Style{
 					FontSize:   12,
@@ -444,6 +812,12 @@ func buildPlaybackBar(
 					FlexShrink: core.NoShrink,
 				},
 			}),
+			toolbarButton(
+				"kiln-preview-anim-speed",
+				func() string { return FormatPlaybackSpeed(animSpeedSig.Get()) },
+				func() bool { return animSpeedSig.Get() != 1 },
+				func() { state.CyclePlaybackSpeed() },
+			),
 		},
 	}
 }

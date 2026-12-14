@@ -41,8 +41,18 @@ type StillOptions struct {
 	Lighting Lighting
 	// Shading selects the shading mode (default ShadingLit).
 	Shading Shading
+	// Matcap selects the MatCap preset (clay, pearl, chrome, normal) when Shading is ShadingMatcap.
+	Matcap string
 	// ShowGrid draws the Y=0 ground reference grid when true.
 	ShowGrid bool
+	// ShowWireframe overlays depth-tested triangle edges on top of the active shading mode.
+	ShowWireframe bool
+	// ShowBounds draws the world-space AABB wireframe box around the scene.
+	ShowBounds bool
+	// ShowSkeleton draws bone segments and joint markers for rigged models.
+	ShowSkeleton bool
+	// ShowColliders draws collision proxy wireframes for model, CSG, and node colliders.
+	ShowColliders bool
 	// ShowSky draws the scene's skybox over Background when true.
 	// When false and Background is 0 (the default), background pixels have alpha 0.
 	ShowSky bool
@@ -170,12 +180,17 @@ func renderSceneStillInternal(sc *kiln.Scene, bounds kiln.AABB, hasBounds bool, 
 		sr.gridLines = buildGridVertices(bounds, hasBounds)
 	}
 	img, devInfo, err := sr.render(sceneCam, opts.Width, opts.Height, stillRenderConfig{
-		Shading:    normalizeShading(opts.Shading),
-		ShowGrid:   opts.ShowGrid,
-		ShowSky:    opts.ShowSky,
-		Background: opts.Background,
-		Device:     opts.Device,
-		MSAA:       opts.MSAA,
+		Shading:       normalizeShading(opts.Shading),
+		Matcap:        normalizeMatcap(opts.Matcap),
+		ShowGrid:      opts.ShowGrid,
+		ShowWireframe: opts.ShowWireframe,
+		ShowBounds:    opts.ShowBounds,
+		ShowSkeleton:  opts.ShowSkeleton,
+		ShowColliders: opts.ShowColliders,
+		ShowSky:       opts.ShowSky,
+		Background:    opts.Background,
+		Device:        opts.Device,
+		MSAA:          opts.MSAA,
 	})
 	return img, devInfo, err
 }
@@ -206,13 +221,18 @@ func resolveOrbitCamera(bounds kiln.AABB, hasBounds bool, angle *Angle, explicit
 }
 
 type stillRenderConfig struct {
-	Shading     Shading
-	ShowGrid    bool
-	ShowSky     bool
-	Background  core.Color
-	LightingRev uint64
-	Device      string
-	MSAA        int
+	Shading       Shading
+	Matcap        string
+	ShowGrid      bool
+	ShowWireframe bool
+	ShowBounds    bool
+	ShowSkeleton  bool
+	ShowColliders bool
+	ShowSky       bool
+	Background    core.Color
+	LightingRev   uint64
+	Device        string
+	MSAA          int
 }
 
 func (c stillRenderConfig) transparent() bool {
@@ -229,6 +249,7 @@ type stillSession struct {
 	sessW       int
 	sessH       int
 	sessShading string
+	sessMatcap  string
 	sessTransp  bool
 	sessLight   uint64
 	sessDevice  string
@@ -258,6 +279,7 @@ func (s *stillSession) closeSession() {
 	}
 	s.sessW, s.sessH = 0, 0
 	s.sessShading = ""
+	s.sessMatcap = ""
 	s.sessTransp = false
 	s.sessLight = 0
 	s.sessDevice = ""
@@ -275,6 +297,10 @@ func (s *stillSession) render(cam *scene3d.Camera, w, h int, cfg stillRenderConf
 		h = 1
 	}
 	wantShading := kilnShadingFor(cfg.Shading)
+	wantMatcap := ""
+	if normalizeShading(cfg.Shading) == ShadingMatcap {
+		wantMatcap = normalizeMatcap(cfg.Matcap)
+	}
 	wantTransp := cfg.transparent()
 	wantDevice := cfg.Device
 	if wantDevice == "" {
@@ -288,18 +314,20 @@ func (s *stillSession) render(cam *scene3d.Camera, w, h int, cfg stillRenderConf
 		s.sessW != w ||
 		s.sessH != h ||
 		s.sessShading != wantShading ||
+		s.sessMatcap != wantMatcap ||
 		s.sessTransp != wantTransp ||
 		s.sessLight != cfg.LightingRev ||
 		s.sessDevice != wantDevice ||
 		s.sessMSAA != wantMSAA {
 		s.closeSession()
-		sess, err := s.openSession(w, h, wantShading, wantTransp, wantDevice, wantMSAA, cfg.Shading)
+		sess, err := s.openSession(w, h, wantShading, wantMatcap, wantTransp, wantDevice, wantMSAA, cfg.Shading)
 		if err != nil {
 			return nil, kiln.DeviceInfo{}, err
 		}
 		s.session = sess
 		s.sessW, s.sessH = w, h
 		s.sessShading = wantShading
+		s.sessMatcap = wantMatcap
 		s.sessTransp = wantTransp
 		s.sessLight = cfg.LightingRev
 		s.sessDevice = wantDevice
@@ -323,8 +351,23 @@ func (s *stillSession) render(cam *scene3d.Camera, w, h int, cfg stillRenderConf
 			drawLinesSoftware(img, s.gridLines, cam)
 		}
 	}
-	if cfg.Shading == ShadingWireframe && s.scene.Built() != nil {
+	if (cfg.Shading == ShadingWireframe || cfg.ShowWireframe) && s.scene.Built() != nil {
 		drawWireframeSoftware(img, s.scene.Built(), cam)
+	}
+	if cfg.ShowBounds && s.scene.Built() != nil {
+		if verts := buildBoundsVertices(s.scene.Built()); len(verts) > 0 {
+			drawLinesSoftware(img, verts, cam)
+		}
+	}
+	if cfg.ShowSkeleton && s.scene.Built() != nil {
+		if verts := buildSkeletonVertices(s.scene.Built()); len(verts) > 0 {
+			drawLinesSoftware(img, verts, cam)
+		}
+	}
+	if cfg.ShowColliders && s.scene.Built() != nil {
+		if verts := buildColliderVertices(s.scene.Built()); len(verts) > 0 {
+			drawLinesSoftware(img, verts, cam)
+		}
 	}
 	// When a solid opaque background is requested without drawing the skybox,
 	// composite the transparent premultiplied render over Background.
@@ -344,7 +387,7 @@ func (s *stillSession) Close() error {
 	return nil
 }
 
-func (s *stillSession) openSession(w, h int, wantShading string, wantTransp bool, wantDevice string, wantMSAA int, shading Shading) (*kiln.Session, error) {
+func (s *stillSession) openSession(w, h int, wantShading, wantMatcap string, wantTransp bool, wantDevice string, wantMSAA int, shading Shading) (*kiln.Session, error) {
 	open := func(dev string, msaa int) (*kiln.Session, error) {
 		return kiln.NewSession(s.scene, kiln.SessionOptions{
 			Width:       w,
@@ -353,6 +396,7 @@ func (s *stillSession) openSession(w, h int, wantShading string, wantTransp bool
 			MSAA:        msaa,
 			FXAA:        kiln.FXAAOff,
 			Shading:     wantShading,
+			Matcap:      wantMatcap,
 			Device:      dev,
 		})
 	}

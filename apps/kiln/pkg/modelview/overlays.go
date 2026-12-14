@@ -4,7 +4,9 @@ import (
 	"encoding/binary"
 	"image"
 	"math"
+	"sort"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -225,6 +227,258 @@ func appendTriEdges(dst []lineVertex, a, b, c math3d.Vec3, col [4]float32) []lin
 	vb := lineVertex{Pos: [3]float32{b.X, b.Y, b.Z}, Color: col}
 	vc := lineVertex{Pos: [3]float32{c.X, c.Y, c.Z}, Color: col}
 	return append(dst, va, vb, vb, vc, vc, va)
+}
+
+func appendBoxEdges(dst []lineVertex, box math3d.AABB, col [4]float32) []lineVertex {
+	lo, hi := box.Min, box.Max
+	if lo.X > hi.X || lo.Y > hi.Y || lo.Z > hi.Z {
+		return dst
+	}
+	c := [8]math3d.Vec3{
+		{X: lo.X, Y: lo.Y, Z: lo.Z},
+		{X: hi.X, Y: lo.Y, Z: lo.Z},
+		{X: hi.X, Y: hi.Y, Z: lo.Z},
+		{X: lo.X, Y: hi.Y, Z: lo.Z},
+		{X: lo.X, Y: lo.Y, Z: hi.Z},
+		{X: hi.X, Y: lo.Y, Z: hi.Z},
+		{X: hi.X, Y: hi.Y, Z: hi.Z},
+		{X: lo.X, Y: hi.Y, Z: hi.Z},
+	}
+	edges := [12][2]int{
+		{0, 1}, {1, 2}, {2, 3}, {3, 0},
+		{4, 5}, {5, 6}, {6, 7}, {7, 4},
+		{0, 4}, {1, 5}, {2, 6}, {3, 7},
+	}
+	for _, e := range edges {
+		a, b := c[e[0]], c[e[1]]
+		dst = append(dst,
+			lineVertex{Pos: [3]float32{a.X, a.Y, a.Z}, Color: col},
+			lineVertex{Pos: [3]float32{b.X, b.Y, b.Z}, Color: col},
+		)
+	}
+	return dst
+}
+
+func appendTransformedBoxEdges(dst []lineVertex, box math3d.AABB, world math3d.Mat4, col [4]float32) []lineVertex {
+	lo, hi := box.Min, box.Max
+	if lo.X > hi.X || lo.Y > hi.Y || lo.Z > hi.Z {
+		return dst
+	}
+	c := [8]math3d.Vec3{
+		world.TransformPoint(math3d.Vec3{X: lo.X, Y: lo.Y, Z: lo.Z}),
+		world.TransformPoint(math3d.Vec3{X: hi.X, Y: lo.Y, Z: lo.Z}),
+		world.TransformPoint(math3d.Vec3{X: hi.X, Y: hi.Y, Z: lo.Z}),
+		world.TransformPoint(math3d.Vec3{X: lo.X, Y: hi.Y, Z: lo.Z}),
+		world.TransformPoint(math3d.Vec3{X: lo.X, Y: lo.Y, Z: hi.Z}),
+		world.TransformPoint(math3d.Vec3{X: hi.X, Y: lo.Y, Z: hi.Z}),
+		world.TransformPoint(math3d.Vec3{X: hi.X, Y: hi.Y, Z: hi.Z}),
+		world.TransformPoint(math3d.Vec3{X: lo.X, Y: hi.Y, Z: hi.Z}),
+	}
+	edges := [12][2]int{
+		{0, 1}, {1, 2}, {2, 3}, {3, 0},
+		{4, 5}, {5, 6}, {6, 7}, {7, 4},
+		{0, 4}, {1, 5}, {2, 6}, {3, 7},
+	}
+	for _, e := range edges {
+		a, b := c[e[0]], c[e[1]]
+		dst = append(dst,
+			lineVertex{Pos: [3]float32{a.X, a.Y, a.Z}, Color: col},
+			lineVertex{Pos: [3]float32{b.X, b.Y, b.Z}, Color: col},
+		)
+	}
+	return dst
+}
+
+// buildBoundsVertices collects world-space AABB wireframe edges for b.
+func buildBoundsVertices(b *scenemodel.Built) []lineVertex {
+	if b == nil {
+		return nil
+	}
+	bounds, ok := b.WorldBounds()
+	if !ok {
+		return nil
+	}
+	boxCol := [4]float32{0.96, 0.74, 0.24, 0.92}
+	return appendBoxEdges(make([]lineVertex, 0, 24), bounds, boxCol)
+}
+
+// buildSkeletonVertices collects world-space bone segments and joint markers for all skins in b.
+func buildSkeletonVertices(b *scenemodel.Built) []lineVertex {
+	if b == nil {
+		return nil
+	}
+	seenSkins := make(map[*scenemodel.Skin]struct{})
+	var skins []*scenemodel.Skin
+	addSkin := func(sk *scenemodel.Skin) {
+		if sk == nil || len(sk.Joints) == 0 {
+			return
+		}
+		if _, ok := seenSkins[sk]; ok {
+			return
+		}
+		seenSkins[sk] = struct{}{}
+		skins = append(skins, sk)
+	}
+	for _, sk := range b.Skins {
+		addSkin(sk)
+	}
+	for _, d := range b.Drawables {
+		if d != nil && d.Skin != nil {
+			addSkin(d.Skin)
+		}
+	}
+	if len(skins) == 0 {
+		return nil
+	}
+
+	// Scale joint tick markers relative to overall scene bounds.
+	markerSize := float32(0.025)
+	if bounds, ok := b.WorldBounds(); ok {
+		sz := bounds.Size()
+		diag := float32(math.Sqrt(float64(sz.X*sz.X + sz.Y*sz.Y + sz.Z*sz.Z)))
+		if diag > 1e-4 {
+			markerSize = diag * 0.012
+		}
+	}
+
+	boneCol := [4]float32{0.25, 0.88, 0.96, 0.96}
+	jointCol := [4]float32{1.0, 0.64, 0.22, 0.96}
+	var verts []lineVertex
+
+	for _, sk := range skins {
+		inSkin := make(map[*scene3d.Node]struct{}, len(sk.Joints))
+		for _, j := range sk.Joints {
+			if j != nil {
+				inSkin[j] = struct{}{}
+			}
+		}
+		for _, j := range sk.Joints {
+			if j == nil {
+				continue
+			}
+			pos := j.WorldMatrix().TransformPoint(math3d.Vec3{})
+			if p := j.Parent(); p != nil {
+				if _, ok := inSkin[p]; ok {
+					ppos := p.WorldMatrix().TransformPoint(math3d.Vec3{})
+					verts = append(verts,
+						lineVertex{Pos: [3]float32{ppos.X, ppos.Y, ppos.Z}, Color: boneCol},
+						lineVertex{Pos: [3]float32{pos.X, pos.Y, pos.Z}, Color: boneCol},
+					)
+				}
+			}
+			// Small 3-axis joint cross at pos.
+			verts = append(verts,
+				lineVertex{Pos: [3]float32{pos.X - markerSize, pos.Y, pos.Z}, Color: jointCol},
+				lineVertex{Pos: [3]float32{pos.X + markerSize, pos.Y, pos.Z}, Color: jointCol},
+				lineVertex{Pos: [3]float32{pos.X, pos.Y - markerSize, pos.Z}, Color: jointCol},
+				lineVertex{Pos: [3]float32{pos.X, pos.Y + markerSize, pos.Z}, Color: jointCol},
+				lineVertex{Pos: [3]float32{pos.X, pos.Y, pos.Z - markerSize}, Color: jointCol},
+				lineVertex{Pos: [3]float32{pos.X, pos.Y, pos.Z + markerSize}, Color: jointCol},
+			)
+		}
+	}
+	return verts
+}
+
+// buildColliderVertices collects world-space wireframe edges for all model, CSG, and node colliders in b.
+func buildColliderVertices(b *scenemodel.Built) []lineVertex {
+	if b == nil {
+		return nil
+	}
+	collCol := [4]float32{0.28, 0.90, 0.44, 0.92}
+	trigCol := [4]float32{0.95, 0.56, 0.22, 0.92}
+	var verts []lineVertex
+
+	// 1. glTF model collider nodes (e.g., -colonly, -convcolonly, extras.collider).
+	if len(b.Models) > 0 {
+		ids := make([]string, 0, len(b.Models))
+		for id := range b.Models {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			m := b.Models[id]
+			if m == nil || m.Doc == nil {
+				continue
+			}
+			for ni, gn := range m.Doc.Nodes {
+				if ni >= len(m.Nodes) || m.Nodes[ni] == nil || gn.Mesh < 0 || gn.Mesh >= len(m.Doc.Meshes) {
+					continue
+				}
+				info, ok, err := gltf.ParseNodeCollider(gn)
+				if err != nil || !ok {
+					continue
+				}
+				col := collCol
+				if info.IsTrigger {
+					col = trigCol
+				}
+				world := m.Nodes[ni].WorldMatrix()
+				mesh := m.Doc.Meshes[gn.Mesh]
+				drewTris := false
+				for _, prim := range mesh.Primitives {
+					if prim.Mode != gltf.ModeTriangles || len(prim.Positions) == 0 {
+						continue
+					}
+					nPos := len(prim.Positions)
+					wpos := make([]math3d.Vec3, nPos)
+					for i, p := range prim.Positions {
+						wpos[i] = world.TransformPoint(p)
+					}
+					if len(prim.Indices) >= 3 {
+						for i := 0; i+2 < len(prim.Indices); i += 3 {
+							i0, i1, i2 := int(prim.Indices[i]), int(prim.Indices[i+1]), int(prim.Indices[i+2])
+							if i0 >= nPos || i1 >= nPos || i2 >= nPos {
+								continue
+							}
+							verts = appendTriEdges(verts, wpos[i0], wpos[i1], wpos[i2], col)
+							drewTris = true
+						}
+					} else {
+						for i := 0; i+2 < nPos; i += 3 {
+							verts = appendTriEdges(verts, wpos[i], wpos[i+1], wpos[i+2], col)
+							drewTris = true
+						}
+					}
+				}
+				if !drewTris {
+					lb := m.Nodes[ni].LocalBounds
+					verts = appendTransformedBoxEdges(verts, lb, world, col)
+				}
+			}
+		}
+	}
+
+	// 2. CSG triangle-mesh colliders.
+	if len(b.CSGColliders) > 0 {
+		ids := make([]string, 0, len(b.CSGColliders))
+		for id := range b.CSGColliders {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			tm := b.CSGColliders[id]
+			if tm == nil {
+				continue
+			}
+			for _, tri := range tm.Triangles {
+				a := math3d.Vec3{X: tri.A.X, Y: tri.A.Y, Z: tri.A.Z}
+				bv := math3d.Vec3{X: tri.B.X, Y: tri.B.Y, Z: tri.B.Z}
+				c := math3d.Vec3{X: tri.C.X, Y: tri.C.Y, Z: tri.C.Z}
+				verts = appendTriEdges(verts, a, bv, c, collCol)
+			}
+		}
+	}
+
+	// 3. Explicit scene3d.Node.Collider bounds.
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || d.Node.Collider == nil {
+			continue
+		}
+		verts = appendTransformedBoxEdges(verts, d.Node.Collider.LocalBounds(), d.Node.WorldMatrix(), collCol)
+	}
+
+	return verts
 }
 
 // drawLinesSoftware projects 3D line-list vertices through cam and draws them onto dst.

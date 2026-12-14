@@ -25,11 +25,16 @@ type Controller struct {
 	camera    OrbitCamera
 	hasCamera bool
 
-	shading    Shading
-	showGrid   bool
-	showSky    bool
-	background core.Color
-	live       bool
+	shading       Shading
+	matcap        string
+	showGrid      bool
+	showWireframe bool
+	showBounds    bool
+	showSkeleton  bool
+	showColliders bool
+	showSky       bool
+	background    core.Color
+	live          bool
 
 	revision uint64
 	hooks    map[uint64]func()
@@ -114,6 +119,24 @@ func (c *Controller) SetShading(s Shading) {
 	runHooks(hooks)
 }
 
+// SetMatcap sets the MatCap preset used when Shading is ShadingMatcap.
+func (c *Controller) SetMatcap(preset string) {
+	if c == nil {
+		return
+	}
+	preset = normalizeMatcap(preset)
+	c.mu.Lock()
+	if c.matcap == preset {
+		c.mu.Unlock()
+		return
+	}
+	c.matcap = preset
+	c.revision++
+	hooks := c.copyHooksLocked()
+	c.mu.Unlock()
+	runHooks(hooks)
+}
+
 // SetShowGrid toggles the Y=0 ground grid overlay.
 func (c *Controller) SetShowGrid(on bool) {
 	if c == nil {
@@ -125,6 +148,74 @@ func (c *Controller) SetShowGrid(on bool) {
 		return
 	}
 	c.showGrid = on
+	c.revision++
+	hooks := c.copyHooksLocked()
+	c.mu.Unlock()
+	runHooks(hooks)
+}
+
+// SetShowWireframe toggles the wireframe-on-shaded overlay.
+func (c *Controller) SetShowWireframe(on bool) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	if c.showWireframe == on {
+		c.mu.Unlock()
+		return
+	}
+	c.showWireframe = on
+	c.revision++
+	hooks := c.copyHooksLocked()
+	c.mu.Unlock()
+	runHooks(hooks)
+}
+
+// SetShowBounds toggles the world-space AABB bounds overlay.
+func (c *Controller) SetShowBounds(on bool) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	if c.showBounds == on {
+		c.mu.Unlock()
+		return
+	}
+	c.showBounds = on
+	c.revision++
+	hooks := c.copyHooksLocked()
+	c.mu.Unlock()
+	runHooks(hooks)
+}
+
+// SetShowSkeleton toggles the skeleton/bones overlay for rigged models.
+func (c *Controller) SetShowSkeleton(on bool) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	if c.showSkeleton == on {
+		c.mu.Unlock()
+		return
+	}
+	c.showSkeleton = on
+	c.revision++
+	hooks := c.copyHooksLocked()
+	c.mu.Unlock()
+	runHooks(hooks)
+}
+
+// SetShowColliders toggles the collision geometry wireframe overlay.
+func (c *Controller) SetShowColliders(on bool) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	if c.showColliders == on {
+		c.mu.Unlock()
+		return
+	}
+	c.showColliders = on
 	c.revision++
 	hooks := c.copyHooksLocked()
 	c.mu.Unlock()
@@ -210,19 +301,24 @@ func (c *Controller) NotifyPoseChanged() {
 }
 
 type controllerSnapshot struct {
-	Scene       *kiln.Scene
-	HasScene    bool
-	SceneRev    uint64
-	AnimRev     uint64
-	LightingRev uint64
-	Camera      OrbitCamera
-	HasCamera   bool
-	Shading     Shading
-	ShowGrid    bool
-	ShowSky     bool
-	Background  core.Color
-	Live        bool
-	Revision    uint64
+	Scene         *kiln.Scene
+	HasScene      bool
+	SceneRev      uint64
+	AnimRev       uint64
+	LightingRev   uint64
+	Camera        OrbitCamera
+	HasCamera     bool
+	Shading       Shading
+	Matcap        string
+	ShowGrid      bool
+	ShowWireframe bool
+	ShowBounds    bool
+	ShowSkeleton  bool
+	ShowColliders bool
+	ShowSky       bool
+	Background    core.Color
+	Live          bool
+	Revision      uint64
 }
 
 func (c *Controller) snapshot() controllerSnapshot {
@@ -232,19 +328,24 @@ func (c *Controller) snapshot() controllerSnapshot {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return controllerSnapshot{
-		Scene:       c.scene,
-		HasScene:    c.hasScene,
-		SceneRev:    c.sceneRev,
-		AnimRev:     c.animRev,
-		LightingRev: c.lightingRev,
-		Camera:      c.camera,
-		HasCamera:   c.hasCamera,
-		Shading:     c.shading,
-		ShowGrid:    c.showGrid,
-		ShowSky:     c.showSky,
-		Background:  c.background,
-		Live:        c.live,
-		Revision:    c.revision,
+		Scene:         c.scene,
+		HasScene:      c.hasScene,
+		SceneRev:      c.sceneRev,
+		AnimRev:       c.animRev,
+		LightingRev:   c.lightingRev,
+		Camera:        c.camera,
+		HasCamera:     c.hasCamera,
+		Shading:       c.shading,
+		Matcap:        c.matcap,
+		ShowGrid:      c.showGrid,
+		ShowWireframe: c.showWireframe,
+		ShowBounds:    c.showBounds,
+		ShowSkeleton:  c.showSkeleton,
+		ShowColliders: c.showColliders,
+		ShowSky:       c.showSky,
+		Background:    c.background,
+		Live:          c.live,
+		Revision:      c.revision,
 	}
 }
 
