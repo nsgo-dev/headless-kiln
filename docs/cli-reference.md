@@ -3783,6 +3783,27 @@ kiln creature [flags]
 | `-spikiness level` | `0.4` | spikiness level in \[0, 1\] controlling horns, dorsal spikes, and armored plates |
 | `-type archetype` | `quadruped` | creature archetype: quadruped, spider, slime, golem, wyvern, mimic, skeleton-minion, or floating-eye |
 
+## kiln texaudit
+
+Audit texture VRAM budgets, power-of-2 sizes and wasted alpha, and batch downscale.
+
+```sh
+kiln texaudit [flags] <dir|image.png|image.jpg|model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-budget-mb MB` |  | maximum total VRAM budget in MB for -format (0 disables budget check) |
+| `-fix` |  | downscale oversized or non-power-of-2 textures and write results to -out-dir |
+| `-format format` | `bc7` | target GPU compression format for budget check: bc7, bc1, astc4, astc6 or rgba8 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-size pixels` | `2048` | maximum allowed texture width or height in pixels |
+| `-mipmaps` | `true` | include mipmap chain (~1.333x) in VRAM estimates |
+| `-out-dir directory` |  | output directory for -fix (required with -fix) |
+| `-pow2` |  | snap non-power-of-2 dimensions to the nearest power of two \<= -max-size when -fix is set |
+| `-strict` |  | fail if any texture has non-power-of-2 dimensions or exceeds -max-size |
+| `-strip-alpha` |  | strip fully opaque alpha channels to 24-bit RGB PNG when -fix is set |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
