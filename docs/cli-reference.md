@@ -5249,6 +5249,27 @@ kiln matswap [flags] <input.glb>
 | `-strip-textures` |  | remove baseColorTexture from targeted slots so color overrides show cleanly |
 | `-tint #RRGGBB` |  | non-destructive base color tint multiplier #RRGGBB or \`RRGGBB\` |
 
+## kiln swamp
+
+Generate procedural bayou props, bald cypress trees, stilt shacks, boardwalks, glowing mushrooms and bog dioramas.
+
+```sh
+kiln swamp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mood mood` | `murky` | atmosphere mood: murky, biolum, misty, toxic |
+| `-moss density` | `0.7` | moss draping and overgrowth density (0..1) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with foggy bayou lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `cypress-tree` | swamp preset: cypress-tree, stilt-shack, boardwalk, glow-mushroom, mossy-log, swamp-skiff, bog-ruin, bayou-diorama |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
