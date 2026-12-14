@@ -2904,6 +2904,22 @@ kiln foliage [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-spherical-normals` |  | blend vertex normals toward outward radial normals from the canopy center |
 | `-sway-power p` | `2` | vertical root-to-canopy sway exponent p for COLOR\_0.R (R = h^p) |
 
+## kiln hitbox
+
+Generate combat hurtbox/hitbox capsule, sphere and OBB volumes for characters, weapons and props.
+
+```sh
+kiln hitbox [flags] <model.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mesh .glb` |  | optional translucent color-coded debug visualization .glb \`file\` (red=critical/hitbox, green=torso, yellow=limbs) |
+| `-o file` |  | output combat hitbox manifest JSON file (e.g. hitboxes.json) |
+| `-padding metres` |  | uniform inflate/deflate margin in metres |
+| `-preset preset` | `humanoid` | combat volume preset: humanoid (rigged bones or anatomical fallback), weapon (blade/head sweep + impact box excluding grip) or prop (tight OBB/capsule) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
