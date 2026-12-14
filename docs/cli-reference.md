@@ -12667,6 +12667,26 @@ kiln meshterrain [flags]
 | `-uv-tile tiling` | `4` | world-space UV tiling factor (> 0) |
 | `-width width` | `20` | chunk width along X in meters (> 0) |
 
+## kiln texuvgrid
+
+Generate color-coded, monochrome, or texel-density UV calibration grid textures.
+
+```sh
+kiln texuvgrid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arrows` | `true` | draw upward +V orientation chevrons inside each tile |
+| `-circles` | `true` | draw anti-aliased stretch-detection circles inside each tile |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-labels` | `true` | draw 5x7 bitmap coordinate labels (A1..H8) in each tile |
+| `-out file` |  | output UV calibration grid PNG file (required) |
+| `-size size` | `512` | square texture size in pixels (64..4096) |
+| `-style style` | `color` | grid visual style (color, mono, texel) |
+| `-subdiv divisions` | `2` | sub-checker divisions per major tile (1..8) |
+| `-tiles divisions` | `8` | major grid divisions per axis (2..26; e.g. 8 gives A1..H8) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
