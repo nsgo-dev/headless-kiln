@@ -7467,6 +7467,26 @@ kiln auction [flags]
 | `-type preset` | `auction-rostrum` | auction prop preset: auction-rostrum, velvet-pedestal, easel-frame, bidder-seating, phone-bid-desk, catalog-stand, spotlight-arch, auction-saleroom |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln chalet
+
+Generate procedural alpine mountain chalet, stone hearth, antler chandelier and ski-lodge prop assets.
+
+```sh
+kiln chalet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched alpine lodge lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `swiss-pine` | material and lighting style: swiss-pine, tyrol-oak, nordic-birch, glacier-slate |
+| `-type preset` | `stone-hearth` | chalet prop preset: stone-hearth, timber-dining-table, antler-chandelier, ski-boot-bench, firewood-rack, lodge-sofa, cuckoo-clock-wall, alpine-chalet |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
