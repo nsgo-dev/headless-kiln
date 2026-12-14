@@ -29,14 +29,46 @@ const (
 	ShadingWireframe Shading = "wireframe"
 	// ShadingNormal draws world-space surface normals.
 	ShadingNormal Shading = "normal"
+	// ShadingUnlit draws textured base color plus emissive without lighting.
+	ShadingUnlit Shading = "unlit"
+	// ShadingMatcap draws a spherical matcap lookup (configured via Matcap preset).
+	ShadingMatcap Shading = "matcap"
+	// ShadingUV draws a UV checker grid to inspect texture coordinates and stretching.
+	ShadingUV Shading = "uv"
+	// ShadingFaceOrientation draws front faces blue and back faces red to inspect culling.
+	ShadingFaceOrientation Shading = "face-orientation"
+	// ShadingAO draws screen-space/baked ambient occlusion.
+	ShadingAO Shading = "ao"
+	// ShadingWeights draws skin weight heatmaps for rigged meshes.
+	ShadingWeights Shading = "weights"
 )
 
 func normalizeShading(s Shading) Shading {
 	switch s {
-	case ShadingClay, ShadingWireframe, ShadingNormal:
+	case ShadingClay, ShadingWireframe, ShadingNormal,
+		ShadingUnlit, ShadingMatcap, ShadingUV,
+		ShadingFaceOrientation, ShadingAO, ShadingWeights:
 		return s
 	default:
 		return ShadingLit
+	}
+}
+
+func normalizeMatcap(m string) string {
+	switch m {
+	case kiln.MatcapClay, kiln.MatcapPearl, kiln.MatcapChrome, kiln.MatcapNormal:
+		return m
+	default:
+		return kiln.MatcapClay
+	}
+}
+
+func isCPURasterShading(s Shading) bool {
+	switch normalizeShading(s) {
+	case ShadingMatcap, ShadingUV, ShadingFaceOrientation, ShadingAO, ShadingWeights:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -46,6 +78,18 @@ func kilnShadingFor(s Shading) string {
 		return kiln.ShadingClay
 	case ShadingNormal:
 		return kiln.ShadingNormal
+	case ShadingUnlit:
+		return kiln.ShadingUnlit
+	case ShadingMatcap:
+		return kiln.ShadingMatcap
+	case ShadingUV:
+		return kiln.ShadingUV
+	case ShadingFaceOrientation:
+		return kiln.ShadingFaceOrientation
+	case ShadingAO:
+		return kiln.ShadingAO
+	case ShadingWeights:
+		return kiln.ShadingWeights
 	default:
 		return kiln.ShadingLit
 	}

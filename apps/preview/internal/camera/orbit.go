@@ -35,9 +35,10 @@ const (
 	PresetRight
 	PresetTop
 	PresetThreeQuarter
+	PresetBottom
 )
 
-// AllPresets lists the 6 standard inspection presets in keyboard shortcut order (1-6).
+// AllPresets lists the 7 standard inspection presets in keyboard shortcut order (1-7).
 var AllPresets = []Preset{
 	PresetFront,
 	PresetBack,
@@ -45,6 +46,7 @@ var AllPresets = []Preset{
 	PresetRight,
 	PresetTop,
 	PresetThreeQuarter,
+	PresetBottom,
 }
 
 // Label returns the concise button label for p.
@@ -62,12 +64,14 @@ func (p Preset) Label() string {
 		return "Top"
 	case PresetThreeQuarter:
 		return "3/4"
+	case PresetBottom:
+		return "Bottom"
 	default:
 		return ""
 	}
 }
 
-// Key returns the keyboard shortcut digit ("1"-"6") for p.
+// Key returns the keyboard shortcut digit ("1"-"7") for p.
 func (p Preset) Key() string {
 	switch p {
 	case PresetFront:
@@ -82,6 +86,8 @@ func (p Preset) Key() string {
 		return "5"
 	case PresetThreeQuarter:
 		return "6"
+	case PresetBottom:
+		return "7"
 	default:
 		return ""
 	}
@@ -100,6 +106,8 @@ func (p Preset) Angles() (yaw, pitch float32) {
 		return float32(math.Pi / 2), 0
 	case PresetTop:
 		return 0, float32(math.Pi / 2)
+	case PresetBottom:
+		return 0, float32(-math.Pi / 2)
 	case PresetThreeQuarter:
 		return DefaultYaw, DefaultPitch
 	default:

@@ -18,6 +18,7 @@ type Asset struct {
 	Kind           kiln.AssetKind
 	Scene          *kiln.Scene
 	Animation      *Animation
+	Animations     []*Animation
 	Diagnostics    []kiln.Diagnostic
 	Bounds         kiln.AABB
 	HasBounds      bool
@@ -105,9 +106,11 @@ func Load(assetPath, animPath string) (*Asset, error) {
 			return asset, fmt.Errorf("preview: animation %q failed validation", animPath)
 		}
 		asset.Animation = newCutsceneAnimation(filepath.Base(animPath), cs)
+		asset.Animations = []*Animation{asset.Animation}
 		asset.Animation.Seek(0)
-	} else if emb := findEmbeddedGLTFAnimation(sc); emb != nil {
-		asset.Animation = emb
+	} else if clips := findEmbeddedGLTFAnimations(sc); len(clips) > 0 {
+		asset.Animations = clips
+		asset.Animation = clips[0]
 		asset.Animation.Seek(0)
 	}
 

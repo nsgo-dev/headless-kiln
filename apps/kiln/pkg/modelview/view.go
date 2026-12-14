@@ -92,13 +92,25 @@ type Props struct {
 	Lighting     Lighting
 	LightingFunc func() Lighting
 
-	// Shading selects Lit (default), Clay, Wireframe, or Normal shading.
+	// Shading selects Lit (default), Clay, Wireframe, Normal, Unlit, Matcap, UV, FaceOrientation, AO, or Weights shading.
 	Shading     Shading
 	ShadingFunc func() Shading
+
+	// Matcap selects the MatCap preset (clay, pearl, chrome, normal) when Shading is ShadingMatcap.
+	Matcap string
 
 	// ShowGrid draws a Y=0 ground reference grid when true.
 	ShowGrid     bool
 	ShowGridFunc func() bool
+
+	// ShowWireframe overlays depth-tested triangle edges on top of the active shading mode.
+	ShowWireframe bool
+	// ShowBounds draws the world-space AABB wireframe box around the scene.
+	ShowBounds bool
+	// ShowSkeleton draws bone segments and joint markers for rigged models.
+	ShowSkeleton bool
+	// ShowColliders draws collision proxy wireframes for model, CSG, and node colliders.
+	ShowColliders bool
 
 	// ShowSky draws the scene's skybox over Background when true. Leave false
 	// (the default) for transparent compositing over host UI.
@@ -543,29 +555,61 @@ func View(cx *core.Scope, props Props) core.Node {
 		})
 	})
 
-	effectiveRenderOpts := func() (Shading, bool, bool, core.Color) {
+	type viewRenderOpts struct {
+		Shading       Shading
+		Matcap        string
+		ShowGrid      bool
+		ShowWireframe bool
+		ShowBounds    bool
+		ShowSkeleton  bool
+		ShowColliders bool
+		ShowSky       bool
+		Background    core.Color
+	}
+
+	effectiveRenderOpts := func() viewRenderOpts {
 		if props.Controller != nil {
 			cs := props.Controller.snapshot()
-			return normalizeShading(cs.Shading), cs.ShowGrid, cs.ShowSky, cs.Background
+			return viewRenderOpts{
+				Shading:       normalizeShading(cs.Shading),
+				Matcap:        normalizeMatcap(cs.Matcap),
+				ShowGrid:      cs.ShowGrid,
+				ShowWireframe: cs.ShowWireframe,
+				ShowBounds:    cs.ShowBounds,
+				ShowSkeleton:  cs.ShowSkeleton,
+				ShowColliders: cs.ShowColliders,
+				ShowSky:       cs.ShowSky,
+				Background:    cs.Background,
+			}
 		}
-		return normalizeShading(readShading()), readShowGrid(), readShowSky(), readBackground()
+		return viewRenderOpts{
+			Shading:       normalizeShading(readShading()),
+			Matcap:        normalizeMatcap(props.Matcap),
+			ShowGrid:      readShowGrid(),
+			ShowWireframe: props.ShowWireframe,
+			ShowBounds:    props.ShowBounds,
+			ShowSkeleton:  props.ShowSkeleton,
+			ShowColliders: props.ShowColliders,
+			ShowSky:       readShowSky(),
+			Background:    readBackground(),
+		}
 	}
 
 	effectiveMSAA := func(useGPU bool, sh Shading) int {
 		return resolveViewMSAA(props.MSAA, useGPU && !gpuNoMSAA4Sig.GetUntracked(), activeScene, sh)
 	}
 
-	currentStillTarget := func() (pw, ph, msaa int, dev string, sh Shading, grid, sky bool, bg core.Color) {
-		sh, grid, sky, bg = effectiveRenderOpts()
-		useGPU := canUseGPU()
+	currentStillTarget := func() (pw, ph, msaa int, dev string, ro viewRenderOpts) {
+		ro = effectiveRenderOpts()
+		useGPU := canUseGPU() && !isCPURasterShading(ro.Shading)
 		pw, ph = computeStillSize(layoutW, layoutH, cx.Env().PixelRatio(), displayScale, useGPU)
-		msaa = effectiveMSAA(useGPU, sh)
+		msaa = effectiveMSAA(useGPU, ro.Shading)
 		if useGPU {
 			dev = deviceMode
 		} else {
 			dev = kiln.DeviceCPU
 		}
-		return pw, ph, msaa, dev, sh, grid, sky, bg
+		return pw, ph, msaa, dev, ro
 	}
 
 	stillCoversTarget := func(pw, ph, msaa int) bool {
@@ -598,7 +642,7 @@ func View(cx *core.Scope, props Props) core.Node {
 			return
 		}
 		cancelScaleSettle()
-		pw, ph, msaa, dev, sh, grid, sky, bg := currentStillTarget()
+		pw, ph, msaa, dev, ro := currentStillTarget()
 		if pw <= 0 || ph <= 0 {
 			return
 		}
@@ -615,19 +659,30 @@ func View(cx *core.Scope, props Props) core.Node {
 			sceneRev:  sceneRev,
 			renderRev: renderRev,
 			cfg: stillRenderConfig{
-				Shading:     sh,
-				ShowGrid:    grid,
-				ShowSky:     sky,
-				Background:  bg,
-				LightingRev: lightingRev,
-				Device:      dev,
-				MSAA:        msaa,
+				Shading:       ro.Shading,
+				Matcap:        ro.Matcap,
+				ShowGrid:      ro.ShowGrid,
+				ShowWireframe: ro.ShowWireframe,
+				ShowBounds:    ro.ShowBounds,
+				ShowSkeleton:  ro.ShowSkeleton,
+				ShowColliders: ro.ShowColliders,
+				ShowSky:       ro.ShowSky,
+				Background:    ro.Background,
+				LightingRev:   lightingRev,
+				Device:        dev,
+				MSAA:          msaa,
 			},
 		})
 	}
 
 	wantLiveNow := func() bool {
 		if !canUseGPU() || !hasSceneSig.Get() {
+			return false
+		}
+		if props.Controller != nil {
+			_ = ctrlTickSig.Get()
+		}
+		if isCPURasterShading(effectiveRenderOpts().Shading) {
 			return false
 		}
 		if draggingSig.Get() {
@@ -637,7 +692,6 @@ func View(cx *core.Scope, props Props) core.Node {
 			return true
 		}
 		if props.Controller != nil {
-			_ = ctrlTickSig.Get()
 			if props.Controller.snapshot().Live {
 				return true
 			}
@@ -704,7 +758,7 @@ func View(cx *core.Scope, props Props) core.Node {
 				// If DisplayScale needs a higher-resolution still than the live
 				// surface captured, re-render in the background while keeping this
 				// captured frame visible so there is no flash.
-				if pw, ph, msaa, _, _, _, _, _ := currentStillTarget(); pw > 0 && ph > 0 && !stillCoversTarget(pw, ph, msaa) {
+				if pw, ph, msaa, _, _ := currentStillTarget(); pw > 0 && ph > 0 && !stillCoversTarget(pw, ph, msaa) {
 					scheduleStill()
 				}
 				return
@@ -715,8 +769,8 @@ func View(cx *core.Scope, props Props) core.Node {
 	}
 
 	syncLiveSamples := func() {
-		sh, _, _, _ := effectiveRenderOpts()
-		want := resolveViewMSAA(props.MSAA, !gpuNoMSAA4Sig.GetUntracked(), activeScene, sh)
+		ro := effectiveRenderOpts()
+		want := resolveViewMSAA(props.MSAA, !gpuNoMSAA4Sig.GetUntracked(), activeScene, ro.Shading)
 		if liveSamplesSig.GetUntracked() != want {
 			liveSamplesSig.Set(want)
 		}
@@ -770,8 +824,8 @@ func View(cx *core.Scope, props Props) core.Node {
 		if live {
 			gpuDraining = false
 			gpuWantExit = false
-			sh, _, _, _ := effectiveRenderOpts()
-			wantSamples := resolveViewMSAA(props.MSAA, !noMSAA4, activeScene, sh)
+			ro := effectiveRenderOpts()
+			wantSamples := resolveViewMSAA(props.MSAA, !noMSAA4, activeScene, ro.Shading)
 			if liveSamplesSig.GetUntracked() != wantSamples {
 				liveSamplesSig.Set(wantSamples)
 			}
@@ -783,6 +837,11 @@ func View(cx *core.Scope, props Props) core.Node {
 			return
 		}
 		if gpuMountedSig.GetUntracked() {
+			if isCPURasterShading(effectiveRenderOpts().Shading) {
+				finishLiveUnmount()
+				scheduleStill()
+				return
+			}
 			// If a frame with the latest renderRev has already been submitted,
 			// read it back now; otherwise mark gpuWantExit so OnFrame captures it
 			// right after drawing the latest state.
@@ -817,7 +876,7 @@ func View(cx *core.Scope, props Props) core.Node {
 			if activeScene == nil || activeScene.Built() == nil || layoutW <= 0 || layoutH <= 0 || gpuMountedSig.GetUntracked() {
 				return
 			}
-			pw, ph, msaa, _, _, _, _, _ := currentStillTarget()
+			pw, ph, msaa, _, _ := currentStillTarget()
 			if pw <= 0 || ph <= 0 || stillCoversTarget(pw, ph, msaa) {
 				return
 			}
@@ -832,7 +891,7 @@ func View(cx *core.Scope, props Props) core.Node {
 					if cx.Disposed() || scaleSettleGen != gen || gpuMountedSig.GetUntracked() {
 						return
 					}
-					pw, ph, msaa, _, _, _, _, _ := currentStillTarget()
+					pw, ph, msaa, _, _ := currentStillTarget()
 					if pw <= 0 || ph <= 0 || stillCoversTarget(pw, ph, msaa) {
 						return
 					}
@@ -1173,15 +1232,19 @@ func View(cx *core.Scope, props Props) core.Node {
 						if w <= 0 || h <= 0 {
 							return
 						}
-						sh, grid, sky, bg := effectiveRenderOpts()
+						ro := effectiveRenderOpts()
 						cam := orbitCam.SceneCamera(float32(w), float32(h))
 						drew, err := localR.Render(f, cam, renderRev, w, h, gpuFrameOptions{
-							Shading:     sh,
-							ShowGrid:    grid,
-							ShowSky:     sky,
-							Background:  bg,
-							LightingRev: lightingRev,
-							AnimRev:     animRev,
+							Shading:       ro.Shading,
+							ShowGrid:      ro.ShowGrid,
+							ShowWireframe: ro.ShowWireframe,
+							ShowBounds:    ro.ShowBounds,
+							ShowSkeleton:  ro.ShowSkeleton,
+							ShowColliders: ro.ShowColliders,
+							ShowSky:       ro.ShowSky,
+							Background:    ro.Background,
+							LightingRev:   lightingRev,
+							AnimRev:       animRev,
 						})
 						if err != nil {
 							fallBackGPU(err.Error())
