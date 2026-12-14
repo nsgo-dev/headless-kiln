@@ -4739,6 +4739,26 @@ kiln spring [flags] <model.glb>
 | `-substeps N` | `4` | fixed physics substeps per frame N (1-64) |
 | `-wind x,y,z` |  | optional constant world-space wind acceleration x,y,z in m/s^2 |
 
+## kiln perf
+
+Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets.
+
+```sh
+kiln perf [flags] <scene.yaml|asset.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-bones count` |  | override maximum bone count per rig (0 uses preset) |
+| `-max-draws count` |  | override maximum draw call count (0 uses preset) |
+| `-max-tris count` |  | override maximum instanced triangle count (0 uses preset) |
+| `-max-vram-mb MB` |  | override maximum VRAM budget in MB (0 uses preset) |
+| `-o file` |  | write the full JSON performance report to file |
+| `-strict` |  | return a non-zero exit code when any budget is exceeded |
+| `-target preset` | `desktop` | target platform budget preset: mobile, web, vr, console or desktop |
+| `-top N` | `5` | number of top offenders to list per category N |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
