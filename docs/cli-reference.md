@@ -1775,6 +1775,32 @@ kiln dungeon [flags]
 | `-wall-color #rrggbb` | `#8d867b` | wall material base sRGB #rrggbb color |
 | `-wall-thickness metres` | `0.3` | wall slab and doorway thickness in metres |
 
+## kiln bridge
+
+Generate procedural game bridges and elevated walkways or a full 4-style kit.
+
+```sh
+kiln bridge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arch-rise metres` |  | arch vault rise in metres for stone-arch bridges (0 uses automatic rise) |
+| `-arches N` | `1` | arch bay count N for stone-arch bridges (1-5) |
+| `-deck-color #rrggbb` |  | deck material base sRGB #rrggbb color override (empty uses style default) |
+| `-height metres` | `2.5` | pier depth below deck (or tower height for suspension) in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `10` | bridge span length along Z in metres |
+| `-metal-color #rrggbb` |  | metal material base sRGB #rrggbb color override (empty uses style default) |
+| `-o .glb` |  | output .glb file (required for single-style export) |
+| `-out-dir directory` |  | output directory for -style kit batch export |
+| `-railing-color #rrggbb` |  | railing material base sRGB #rrggbb color override (empty uses style default) |
+| `-sag metres` | `0.6` | mid-span catenary sag in metres for suspension bridges |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-structure-color #rrggbb` |  | structure material base sRGB #rrggbb color override (empty uses style default) |
+| `-style style` | `stone-arch` | bridge style: stone-arch, suspension, timber, catwalk, or kit (all 4 styles) |
+| `-width metres` | `3` | bridge deck width along X in metres |
+
 ## kiln prop
 
 Generate procedural game level-dressing props or a full 8-prop kit.
