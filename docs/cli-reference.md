@@ -6101,6 +6101,24 @@ kiln police [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln worksite
+
+Generate procedural construction site, scaffolding and heavy-machinery prop assets.
+
+```sh
+kiln worksite [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kind kind` | `crane-base` | construction worksite prop kind: crane-base, cement-mixer, rebar-pallet, traffic-cones, porta-cabin, pipe-trench, scaffold-frame, worksite-yard |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
