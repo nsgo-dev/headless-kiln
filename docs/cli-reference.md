@@ -13568,6 +13568,29 @@ kiln meshchair [flags]
 | `-style style` | `tavern` | chair style: tavern, stool, throne, armchair, or scifi |
 | `-width width` | `0.5` | seat footprint width in meters (0.15..4) |
 
+## kiln meshcauldron
+
+Generate procedural RPG alchemy cauldrons, witch pots, tripod kettles and ritual vessels as GLB.
+
+```sh
+kiln meshcauldron [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` |  | optional #RRGGBB sRGB override for the vessel body material |
+| `-glow` | `true` | enable emissive glow on the liquid potion material |
+| `-height metres` |  | vessel or tripod assembly height in metres (0 uses style default: 0.55 for witch, 1.45 for tripod) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-liquid` | `true` | generate interior liquid surface disc and bubbling spheres submesh |
+| `-liquid-color #RRGGBB` |  | optional #RRGGBB sRGB override for the interior liquid material |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` | `0.36` | belly radius in metres |
+| `-seed seed` | `1` | deterministic RNG seed for bubble placement |
+| `-segments segments` | `20` | radial lathe segments (6..96) |
+| `-style style` | `witch` | cauldron style: witch, tripod, alchemy, ritual, kettle |
+| `-trim-color #RRGGBB` |  | optional #RRGGBB sRGB override for handles, rings, bands and tripod hardware |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
