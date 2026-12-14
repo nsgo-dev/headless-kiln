@@ -6601,6 +6601,27 @@ kiln lighthouse [flags]
 | `-type preset` | `beacon-tower` | lighthouse prop preset: beacon-tower, fresnel-lantern, foghorn-shed, keeper-desk, lifeboat-davit, mooring-bollard, channel-buoy, coastal-station |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texao
+
+Bake a Horizon-Based Ambient Occlusion (HBAO) or inverted cavity map from a grayscale heightmap.
+
+```sh
+kiln texao [flags] <heightmap-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bias threshold` | `0.05` | minimum horizon elevation threshold to avoid self-shadowing (0..0.9) |
+| `-dirs directions` | `16` | number of equally-spaced 2D ray directions (4..32) |
+| `-gamma gamma` | `1` | output contrast gamma (>0) |
+| `-height-scale scale` | `8` | vertical relief scale in pixels (>0) |
+| `-invert` |  | output inverted cavity mask where deep crevices are bright white |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output grayscale RGBA PNG or JPEG file |
+| `-radius radius` | `12` | horizon ray-march radius in pixels (1..64) |
+| `-strength strength` | `1` | occlusion strength multiplier (>=0) |
+| `-tile` | `true` | enable periodic toroidal wrapping for tileable game heightmaps |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
