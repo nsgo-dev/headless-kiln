@@ -1,0 +1,146 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// sewerCommand generates procedural modular underground sewer tunnels, culverts, sluice gates,
+// drain grates, pipe clusters, manhole shafts, and cistern chamber dioramas.
+var sewerCommand = &command{
+	name:    "sewer",
+	summary: "Generate procedural modular underground sewer tunnels, culverts, sluice gates, grates, pipes and cisterns",
+	define:  defineSewer,
+}
+
+type sewerResult struct {
+	result
+	File      string            `json:"file,omitempty"`
+	SceneFile string            `json:"sceneFile,omitempty"`
+	Bytes     int               `json:"bytes,omitempty"`
+	Meshes    int               `json:"meshes,omitempty"`
+	Materials int               `json:"materials,omitempty"`
+	Stats     *scene.SewerStats `json:"stats,omitempty"`
+}
+
+func defineSewer(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		sewerType string
+		style     string
+		water     string
+		width     float64
+		depth     float64
+		height    float64
+		sceneOut  string
+		seed      int64
+		out       string
+		asJSON    bool
+	)
+
+	fs.StringVar(&sewerType, "type", scene.DefaultSewerType,
+		fmt.Sprintf("modular sewer `preset`: %s", strings.Join(scene.SewerTypes(), ", ")))
+	fs.StringVar(&style, "style", scene.DefaultSewerStyle,
+		fmt.Sprintf("masonry/concrete PBR `style`: %s", strings.Join(scene.SewerStyles(), ", ")))
+	fs.StringVar(&water, "water", scene.DefaultSewerWater,
+		fmt.Sprintf("drainage liquid `mode`: %s", strings.Join(scene.SewerWaterModes(), ", ")))
+	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (0 uses preset default)")
+	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (0 uses preset default)")
+	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (0 uses preset default)")
+	fs.StringVar(&sceneOut, "scene", "", "optional ready-to-render `.scene.yaml` file with underground sewer lighting and framing")
+	fs.Int64Var(&seed, "seed", scene.DefaultSewerSeed, "deterministic RNG `seed`")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("sewer takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("sewer needs -o <sewer.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+		if width < 0 {
+			return usagef("-width must be non-negative, got %v", width)
+		}
+		if depth < 0 {
+			return usagef("-depth must be non-negative, got %v", depth)
+		}
+		if height < 0 {
+			return usagef("-height must be non-negative, got %v", height)
+		}
+
+		spec := scene.SewerSpec{
+			Type:   sewerType,
+			Style:  style,
+			Water:  water,
+			Width:  width,
+			Depth:  depth,
+			Height: height,
+			Seed:   seed,
+		}
+
+		builtScene, stats, err := scene.BuildSewer(spec)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		if sceneOut != "" {
+			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
+				return err
+			}
+			relGLB, err := filepath.Rel(filepath.Dir(sceneOut), out)
+			if err != nil {
+				relGLB = out
+			}
+			sceneBytes, err := scene.BuildSewerSceneYAML(filepath.ToSlash(relGLB), stats)
+			if err != nil {
+				return err
+			}
+			if err := media.WriteFile(sceneOut, sceneBytes); err != nil {
+				return err
+			}
+		}
+
+		doc := sewerResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "sewer",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			File:      out,
+			SceneFile: sceneOut,
+			Bytes:     len(glbBytes),
+			Meshes:    report.Meshes,
+			Materials: report.Materials,
+			Stats:     &stats,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			extra := ""
+			if sceneOut != "" {
+				extra = fmt.Sprintf(", scene -> %s", sceneOut)
+			}
+			fmt.Fprintf(w, "generated %s %s sewer (water %s, %.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)%s\n",
+				stats.Style, stats.Type, stats.Water, stats.Width, stats.Depth, stats.Height, stats.Seed, stats.Vertices, stats.Triangles, out, len(glbBytes), extra)
+		})
+	}
+}
