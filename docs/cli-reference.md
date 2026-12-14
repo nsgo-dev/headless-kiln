@@ -9328,6 +9328,27 @@ kiln texdots [flags]
 | `-transparent` |  | render on a transparent alpha background for UI and decal overlays |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texknurl
+
+Synthesize seamless procedural diamond knurling, carbon-fiber weave, stippling, speaker grille, and rubber tread PBR textures.
+
+```sh
+kiln texknurl [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.75` | relief depth and cavity shadow contrast (0.05..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output knurl texture PNG file (required) |
+| `-pattern pattern` | `diamond` | knurl/grip surface pattern (diamond, carbon, stipple, grille, tread) |
+| `-preset preset` | `gunmetal` | material color preset (gunmetal, carbon-black, polymer-fde, anodized-red, brass-machined, rubber-matte) |
+| `-scale count` | `16` | integer tile repeat count across the texture (2..128) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
