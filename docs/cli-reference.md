@@ -13090,6 +13090,27 @@ kiln meshsign [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for board angle and roadsign shape variation |
 | `-style style` | `waypost` | sign style: waypost, tavern, noticeboard, roadsign, or billboard |
 
+## kiln meshshield
+
+Generate centered procedural RPG shield GLBs (heater, round, kite, tower, scifi).
+
+```sh
+kiln meshshield [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-curvature depth` | `0.12` | horizontal cylindrical bow depth along +Z in \[0, 0.5\] |
+| `-face-color color` | `#2b4a78` | shield face base color as sRGB #RRGGBB |
+| `-grip-color color` | `#4a301e` | rear grip handle color as sRGB #RRGGBB |
+| `-height height` |  | shield height in meters (0 uses style default; heater/kite 0.8, round 0.7, tower 1.2, scifi 0.9) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rim-color color` | `#b8bec6` | shield metallic rim color as sRGB #RRGGBB |
+| `-style style` | `heater` | shield style: heater, round, kite, tower, or scifi |
+| `-thickness thickness` | `0.04` | shield body thickness in meters (> 0) |
+| `-width width` |  | shield width in meters (0 uses style default; heater/kite 0.6, round 0.7, tower 0.65, scifi 0.75) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
