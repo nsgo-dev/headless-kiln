@@ -23,38 +23,50 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|blend2d|springs|graph|face <model.glb>",
-	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake bone constraints (copy location/rotation/scale, limit rotation, damped track, track to, floor, two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|blend2d|springs|graph|face <model.glb>",
+	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt or crouch with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact or climb with gameplay clip events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake bone constraints (copy location/rotation/scale, limit rotation, damped track, track to, floor, two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
 // clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
 var clipFlags = map[string][]string{
-	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
-	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
-	anim.GaitIdle:    {"map", "duration", "sway"},
-	anim.GaitIdleAlt: {"map", "duration"},
-	anim.GaitAttack:  {"map", "duration", "intensity", "side"},
-	anim.GaitAttack1: {"map", "duration", "intensity", "side"},
-	anim.GaitAttack2: {"map", "duration", "intensity", "side"},
-	anim.GaitJump:    {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
-	anim.GaitHit:     {"map", "duration", "intensity"},
-	anim.GaitCast:    {"map", "duration", "intensity"},
-	anim.EditMirror:  {"clip", "map"},
-	anim.EditReverse: {"clip"},
-	anim.EditRetime:  {"clip", "speed", "trim"},
-	anim.EditLoop:    {"clip", "map", "blend", "anchor"},
-	anim.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
-	anim.EditLayer:   {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat"},
-	anim.EditMix:     {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat"},
-	anim.EditCurve:   {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
-	clipSprings:      {"clip", "map"},
-	clipFace:         {},
-	clipGraph:        {"graph", "state", "set", "duration"},
+	anim.GaitWalk:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
+	anim.GaitRun:      {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
+	anim.GaitIdle:     {"map", "duration", "sway"},
+	anim.GaitIdleAlt:  {"map", "duration"},
+	anim.GaitAttack:   {"map", "duration", "intensity", "side"},
+	anim.GaitAttack1:  {"map", "duration", "intensity", "side"},
+	anim.GaitAttack2:  {"map", "duration", "intensity", "side"},
+	anim.GaitJump:     {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
+	anim.GaitHit:      {"map", "duration", "intensity"},
+	anim.GaitCast:     {"map", "duration", "intensity"},
+	anim.GaitCrouch:   {"map", "duration", "intensity"},
+	anim.GaitDodge:    {"map", "duration", "intensity", "side", "distance", "in-place"},
+	anim.GaitBlock:    {"map", "duration", "intensity", "side"},
+	anim.GaitStrafeL:  {"map", "duration", "intensity", "in-place"},
+	anim.GaitStrafeR:  {"map", "duration", "intensity", "in-place"},
+	anim.GaitDeath:    {"map", "duration", "intensity"},
+	anim.GaitInteract: {"map", "duration", "intensity", "side"},
+	anim.GaitClimb:    {"map", "duration", "intensity"},
+	anim.EditMirror:   {"clip", "map"},
+	anim.EditReverse:  {"clip"},
+	anim.EditRetime:   {"clip", "speed", "trim"},
+	anim.EditLoop:     {"clip", "map", "blend", "anchor"},
+	anim.EditJoin:     {"clip", "next", "map", "blend", "anchor", "match"},
+	anim.EditLayer:    {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat"},
+	anim.EditMix:      {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat"},
+	anim.EditCurve:    {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
+	clipSprings:       {"clip", "map"},
+	clipFace:          {},
+	clipGraph:         {"graph", "state", "set", "duration"},
 }
 
 // clipGenerated are the clip operations that generate a clip rather than edit one.
-var clipGenerated = []string{anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.GaitIdleAlt, anim.GaitAttack, anim.GaitAttack1, anim.GaitAttack2, anim.GaitJump, anim.GaitHit, anim.GaitCast}
+var clipGenerated = []string{
+	anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.GaitIdleAlt,
+	anim.GaitAttack, anim.GaitAttack1, anim.GaitAttack2, anim.GaitJump, anim.GaitHit, anim.GaitCast,
+	anim.GaitCrouch, anim.GaitDodge, anim.GaitBlock, anim.GaitStrafeL, anim.GaitStrafeR, anim.GaitDeath, anim.GaitInteract, anim.GaitClimb,
+}
 
 // clipGraph is the clip operation that samples an animation graph, and clipSprings the one that only bakes a clip's springs.
 const (
@@ -157,13 +169,13 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&g.ArmSwing, "arm-swing", 0, "walk, run: `degrees` the arms swing either side of hanging (default 18 walking, 32 running)")
 	fs.Float64Var(&g.FootRoll, "foot-roll", 0, "walk, run: `degrees` the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running)")
 	fs.BoolVar(&g.FlatFeet, "flat-feet", false, "walk, run: keep each foot flat for its whole contact instead of rolling it heel to toe")
-	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump: jump straight up")
-	fs.Float64Var(&g.Duration, "duration", 4, "idle: `seconds`, holding two breaths and one weight shift; idle_alt: seconds of its two looks round (default 6); attack, attack1, attack2, hit, cast: seconds from standing to standing (default 1, 1.3, 1.4, 0.9 and 1.5 for 0.9 m legs, scaling with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays")
-	fs.Float64Var(&g.Intensity, "intensity", 1, "attack, attack1, attack2, jump, hit, cast: `factor` scaling how far the body moves from standing: the swing's arcs and twist, the crouch and landing depths")
-	fs.StringVar(&g.Side, "side", "", "attack, attack1, attack2: the arm that swings, `left` or right (default right, left for attack2's overhead chop); jump -land one: the foot that lands first (default right)")
+	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run, strafe_l, strafe_r: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump, dodge: stay at the origin")
+	fs.Float64Var(&g.Duration, "duration", 4, "idle: `seconds`, holding two breaths and one weight shift; idle_alt, crouch: loop seconds (default 6 and 3.2); attack, attack1, attack2, hit, cast, dodge, block, strafe_l, strafe_r, death, interact, climb: seconds (scaled with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays")
+	fs.Float64Var(&g.Intensity, "intensity", 1, "attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb: `factor` scaling how far the body moves from standing")
+	fs.StringVar(&g.Side, "side", "", "attack, attack1, attack2, dodge, block, interact: `left` or right (default right, left for attack2's overhead chop); jump -land one: the foot that lands first (default right)")
 	fs.StringVar(&g.Land, "land", "both", "jump: `both` feet land together, or one, the -side foot first and the other a few frames later")
 	fs.Float64Var(&g.Height, "height", 0, "jump: `metres` the hips rise above where they leave the ground (default 0.35 leg lengths), setting the time in the air")
-	fs.Float64Var(&g.Distance, "distance", 0, "jump: `metres` forward the jump lands (default 0.8 leg lengths)")
+	fs.Float64Var(&g.Distance, "distance", 0, "jump, dodge: `metres` forward the motion travels (default 0.8 leg lengths jumping, 0.9 dodging)")
 	fs.StringVar(&graphFile, "graph", "", "graph: the NSGo Game animation graph `file` (*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it")
 	fs.StringVar(&state, "state", "", "graph: start every machine layer that has the state `name` in it, instead of at its entry")
 	fs.Var(&sets, "set", "graph: give a parameter a value, `name=value`, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires")
@@ -172,7 +184,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
 	fs.Float64Var(&e.Blend, "blend", 0, "loop or join: `seconds` to ease into the first pose or overlap with the next clip (default a quarter of the shorter length)")
 	fs.StringVar(&springs, "springs", anim.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them")
-	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle_alt and loop as cycles, the attacks, jump, hit and cast not, and other clips by whether their last pose is their first")
+	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle_alt, crouch, strafe_l, strafe_r, climb and loop as cycles, the one-shot actions not, and other clips by whether their last pose is their first")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		ops := slices.Sorted(func(yield func(string) bool) {
@@ -605,9 +617,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			loop := springLoop == "yes"
 			if springLoop == "auto" {
 				switch op {
-				case anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.GaitIdleAlt, anim.EditLoop:
+				case anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.GaitIdleAlt, anim.GaitCrouch, anim.GaitStrafeL, anim.GaitStrafeR, anim.GaitClimb, anim.EditLoop:
 					loop = g.Ground == nil
-				case anim.GaitAttack, anim.GaitAttack1, anim.GaitAttack2, anim.GaitJump, anim.GaitHit, anim.GaitCast:
+				case anim.GaitAttack, anim.GaitAttack1, anim.GaitAttack2, anim.GaitJump, anim.GaitHit, anim.GaitCast, anim.GaitDodge, anim.GaitBlock, anim.GaitDeath, anim.GaitInteract:
 				default:
 					loop = anim.ClipLoops(model, an)
 				}
