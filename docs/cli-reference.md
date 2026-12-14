@@ -14162,6 +14162,26 @@ kiln meshcatapult [flags]
 | `-style style` | `mangonel` | siege engine style: mangonel, trebuchet, onager, ram, or warwagon |
 | `-wood-color #RRGGBB` | `#6b472a` | sRGB #RRGGBB timber colour |
 
+## kiln meshaxe
+
+Generate a grip-centered procedural 3D axe, greataxe, hatchet, halberd, or sci-fi plasma axe GLB.
+
+```sh
+kiln meshaxe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-color #RRGGBB` |  | optional #RRGGBB blade steel or sci-fi emissive energy colour |
+| `-grip-color #RRGGBB` |  | optional #RRGGBB leather/tactical grip colour |
+| `-haft-color #RRGGBB` |  | optional #RRGGBB shaft/haft colour |
+| `-head-size scale` | `1` | blade head scale multiplier in \[0.5, 2.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | total weapon length in metres (0 = style default: 0.95m battleaxe/scifi, 1.55m greataxe, 2.10m halberd, 0.45m hatchet) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` |  | deterministic variation seed |
+| `-style style` | `battleaxe` | axe style: battleaxe, greataxe, hatchet, halberd, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
