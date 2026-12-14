@@ -8834,6 +8834,26 @@ kiln lumberyard [flags]
 | `-type preset` | `log-crib` | industrial lumberyard preset: log-crib, plank-rack, gantry-hoist, sawdust-hopper, lumber-pallet, sawbuck-horse, tally-shed, lumberyard-bay |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln meshspherize
+
+Cast or spherize GLB meshes onto a sphere, cylinder or cuboid (Blender Cast / To Sphere).
+
+```sh
+kiln meshspherize [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axes axes` | `xyz` | spatial axes mask: combination of x, y, z (case-insensitive) |
+| `-axis axis` | `y` | cylinder alignment axis: x, y or z (used when -shape cylinder) |
+| `-center center` | `bounds` | projection center: bounds, centroid or origin |
+| `-factor factor` | `1` | blend factor between original (0) and target shape (1), range \[-1, 2\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius metres` |  | target radius in metres (0 uses mean radial distance from center) |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after projection |
+| `-shape shape` | `sphere` | target projection shape: sphere, cylinder or cuboid |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
