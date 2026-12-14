@@ -10652,6 +10652,26 @@ kiln texslice [flags]
 | `-spacing pixels` |  | gap in pixels between adjacent cells (>=0) |
 | `-trim` |  | trim transparent border (alpha == 0) per frame |
 
+## kiln texchannel
+
+Swizzle, invert, extract luminance from, or remap RGBA texture channels with expressions and constants.
+
+```sh
+kiln texchannel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-a expr` |  | output A channel expr (default "a") |
+| `-b expr` |  | output B channel expr (default "b") |
+| `-g expr` |  | output G channel expr (default "g") |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-invert channels` |  | output channels from r,g,b,a to invert after mapping (e.g. g, rgb, rgba) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-r expr` |  | output R channel expr (default "r": r, g, b, a, luma, avg, min, max, constant in \[0,1\], or 1-/! prefix) |
+| `-swizzle swizzle` |  | 4-character channel swizzle from r,g,b,a,0,1 (e.g. bgra, rrr1, grb1) overriding unset -r/-g/-b/-a |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
