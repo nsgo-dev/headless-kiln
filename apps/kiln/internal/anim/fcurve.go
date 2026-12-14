@@ -20,6 +20,19 @@ import (
 // EditCurve is the clip operation for F-Curve modifiers and keyframe cleanup.
 const EditCurve = "curve"
 
+// F-Curve Cycles modifier modes.
+const (
+	CycleRepeat       = "repeat"
+	CycleRepeatOffset = "repeat-offset"
+	CycleMirrored     = "mirrored"
+)
+
+// EnvelopePoint is one control point (Time in seconds, Weight multiplier) for the F-Curve Envelope modifier.
+type EnvelopePoint struct {
+	Time   float64 `json:"time"`
+	Weight float64 `json:"weight"`
+}
+
 // FCurveOptions configures ApplyFCurve.
 type FCurveOptions struct {
 	// Clip names the animation clip in the document to modify.
@@ -50,28 +63,67 @@ type FCurveOptions struct {
 	LimitRot *[6]float64
 	// FixFlips unwraps any 180/360-degree quaternion hemisphere flips across consecutive frames on all joints.
 	FixFlips bool
+	// Cycles applies Blender's Cycles F-Curve modifier: repeat, repeat-offset, or mirrored.
+	Cycles string
+	// CycleCount is the total number of cycles emitted when Cycles is set (default 2, range 1..100).
+	CycleCount int
+	// Envelope scales masked pose deltas from rest pose by a piecewise-linear time envelope.
+	Envelope []EnvelopePoint
 }
 
 // FCurveReport describes what ApplyFCurve did.
 type FCurveReport struct {
-	Source       string      `json:"source"`
-	Mask         string      `json:"mask,omitempty"`
-	MaskedBones  []string    `json:"maskedBones,omitempty"`
-	Duration     float64     `json:"duration"`
-	Frames       int         `json:"frames"`
-	Step         int         `json:"step,omitempty"`
-	Noise        float64     `json:"noise,omitempty"`
-	NoiseFreq    float64     `json:"noiseFreq,omitempty"`
-	NoiseSeed    int64       `json:"noiseSeed,omitempty"`
-	Smooth       int         `json:"smooth,omitempty"`
-	SmoothWindow int         `json:"smoothWindow,omitempty"`
-	Simplify     float64     `json:"simplify,omitempty"`
-	LimitRot     *[6]float64 `json:"limitRot,omitempty"`
-	FixFlips     bool        `json:"fixFlips,omitempty"`
-	FlipsFixed   int         `json:"flipsFixed,omitempty"`
-	KeysBefore   int         `json:"keysBefore"`
-	KeysAfter    int         `json:"keysAfter"`
-	Events       []GaitEvent `json:"events,omitempty"`
+	Source       string          `json:"source"`
+	Mask         string          `json:"mask,omitempty"`
+	MaskedBones  []string        `json:"maskedBones,omitempty"`
+	Duration     float64         `json:"duration"`
+	Frames       int             `json:"frames"`
+	Step         int             `json:"step,omitempty"`
+	Noise        float64         `json:"noise,omitempty"`
+	NoiseFreq    float64         `json:"noiseFreq,omitempty"`
+	NoiseSeed    int64           `json:"noiseSeed,omitempty"`
+	Smooth       int             `json:"smooth,omitempty"`
+	SmoothWindow int             `json:"smoothWindow,omitempty"`
+	Simplify     float64         `json:"simplify,omitempty"`
+	LimitRot     *[6]float64     `json:"limitRot,omitempty"`
+	FixFlips     bool            `json:"fixFlips,omitempty"`
+	FlipsFixed   int             `json:"flipsFixed,omitempty"`
+	Cycles       string          `json:"cycles,omitempty"`
+	CycleCount   int             `json:"cycleCount,omitempty"`
+	Envelope     []EnvelopePoint `json:"envelope,omitempty"`
+	KeysBefore   int             `json:"keysBefore"`
+	KeysAfter    int             `json:"keysAfter"`
+	Events       []GaitEvent     `json:"events,omitempty"`
+}
+
+// ParseEnvelope parses "t0:w0,t1:w1,..." into piecewise-linear EnvelopePoint control points.
+func ParseEnvelope(s string) ([]EnvelopePoint, error) {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return nil, errors.New("envelope must be a comma-separated list of time:weight pairs, e.g. 0:0,0.2:1,0.8:1,1:0")
+	}
+	parts := strings.Split(trimmed, ",")
+	pts := make([]EnvelopePoint, 0, len(parts))
+	for _, raw := range parts {
+		tok := strings.TrimSpace(raw)
+		tStr, wStr, ok := strings.Cut(tok, ":")
+		if !ok {
+			return nil, fmt.Errorf("envelope: expected time:weight pair, got %q", tok)
+		}
+		tv, err := strconv.ParseFloat(strings.TrimSpace(tStr), 64)
+		if err != nil || math.IsNaN(tv) || math.IsInf(tv, 0) || tv < 0 {
+			return nil, fmt.Errorf("envelope: invalid time %q (must be finite and >= 0)", strings.TrimSpace(tStr))
+		}
+		wv, err := strconv.ParseFloat(strings.TrimSpace(wStr), 64)
+		if err != nil || math.IsNaN(wv) || math.IsInf(wv, 0) {
+			return nil, fmt.Errorf("envelope: invalid weight %q (must be finite)", strings.TrimSpace(wStr))
+		}
+		if len(pts) > 0 && tv < pts[len(pts)-1].Time {
+			return nil, fmt.Errorf("envelope: times must be non-decreasing (%g after %g)", tv, pts[len(pts)-1].Time)
+		}
+		pts = append(pts, EnvelopePoint{Time: tv, Weight: wv})
+	}
+	return pts, nil
 }
 
 // ParseRotLimits parses "minX,maxX,minY,maxY,minZ,maxZ" in degrees.
@@ -133,8 +185,34 @@ func ApplyFCurve(doc *gltf.Document, o FCurveOptions) (scene.GLBNodeAnimation, F
 			return none, rep, fmt.Errorf("clip curve: limit-rot min must be <= max on each axis, got %v", lim)
 		}
 	}
-	if o.Step <= 1 && o.Noise == 0 && o.Smooth == 0 && o.Simplify == 0 && o.LimitRot == nil && !o.FixFlips {
-		return none, rep, errors.New("clip curve: specify at least one modifier (-step > 1, -noise, -smooth, -simplify, -limit-rot or -fix-flips)")
+	if o.Cycles != "" && o.Cycles != CycleRepeat && o.Cycles != CycleRepeatOffset && o.Cycles != CycleMirrored {
+		return none, rep, fmt.Errorf("clip curve: unknown cycles mode %q (want %s, %s or %s)", o.Cycles, CycleRepeat, CycleRepeatOffset, CycleMirrored)
+	}
+	cycleCount := 1
+	if o.Cycles != "" {
+		cycleCount = o.CycleCount
+		if cycleCount == 0 {
+			cycleCount = 2
+		}
+		if cycleCount < 1 || cycleCount > 100 {
+			return none, rep, fmt.Errorf("clip curve: cycle-count must be 1..100, got %d", cycleCount)
+		}
+	} else if o.CycleCount < 0 {
+		return none, rep, fmt.Errorf("clip curve: cycle-count must be nonnegative, got %d", o.CycleCount)
+	}
+	for i, pt := range o.Envelope {
+		if math.IsNaN(pt.Time) || math.IsInf(pt.Time, 0) || pt.Time < 0 {
+			return none, rep, fmt.Errorf("clip curve: envelope point %d time must be finite and >= 0, got %g", i, pt.Time)
+		}
+		if math.IsNaN(pt.Weight) || math.IsInf(pt.Weight, 0) {
+			return none, rep, fmt.Errorf("clip curve: envelope point %d weight must be finite, got %g", i, pt.Weight)
+		}
+		if i > 0 && pt.Time < o.Envelope[i-1].Time {
+			return none, rep, fmt.Errorf("clip curve: envelope times must be non-decreasing (%g after %g)", pt.Time, o.Envelope[i-1].Time)
+		}
+	}
+	if o.Step <= 1 && o.Noise == 0 && o.Smooth == 0 && o.Simplify == 0 && o.LimitRot == nil && !o.FixFlips && o.Cycles == "" && len(o.Envelope) == 0 {
+		return none, rep, errors.New("clip curve: specify at least one modifier (-step > 1, -noise, -smooth, -simplify, -limit-rot, -fix-flips, -cycles or -envelope)")
 	}
 
 	ai := findAnimationIndex(doc, o.Clip)
@@ -167,15 +245,61 @@ func ApplyFCurve(doc *gltf.Document, o FCurveOptions) (scene.GLBNodeAnimation, F
 		return none, rep, fmt.Errorf("clip curve: %w", err)
 	}
 
-	dur := player.Duration().Seconds()
-	if dur <= 0 {
+	srcDur := player.Duration().Seconds()
+	if srcDur <= 0 {
 		return none, rep, fmt.Errorf("clip curve: %q has no length", o.Clip)
 	}
+	dur := srcDur * float64(cycleCount)
+	if o.Cycles != "" {
+		rep.Cycles = o.Cycles
+		rep.CycleCount = cycleCount
+	}
+
+	mapCycleTime := func(t float64) (float64, int) {
+		if o.Cycles == "" {
+			return min(srcDur, max(0, t)), 0
+		}
+		ci := int(math.Floor(t / srcDur))
+		if ci < 0 {
+			ci = 0
+		}
+		if ci >= cycleCount {
+			ci = cycleCount - 1
+		}
+		localT := min(srcDur, max(0, t-float64(ci)*srcDur))
+		if o.Cycles == CycleMirrored && ci%2 == 1 {
+			return srcDur - localT, ci
+		}
+		return localT, ci
+	}
+
+	var cycleDisp []math3d.Vec3
+	if o.Cycles == CycleRepeatOffset {
+		player.Seek(0)
+		startPose := slices.Clone(player.LocalTransforms())
+		player.Seek(time.Duration(math.Round(srcDur * float64(time.Second))))
+		endPose := slices.Clone(player.LocalTransforms())
+		cycleDisp = make([]math3d.Vec3, len(startPose))
+		for j := range startPose {
+			cycleDisp[j] = endPose[j].Pos.Sub(startPose[j].Pos)
+		}
+	}
+
 	c := sampledClip{times: frameTimes(dur, o.FPS)}
 	c.frames = make([][]math3d.Transform, len(c.times))
 	for k, t := range c.times {
-		player.Seek(time.Duration(math.Round(min(dur, max(0, t)) * float64(time.Second))))
-		c.frames[k] = slices.Clone(player.LocalTransforms())
+		sampleT, ci := mapCycleTime(t)
+		player.Seek(time.Duration(math.Round(sampleT * float64(time.Second))))
+		row := slices.Clone(player.LocalTransforms())
+		if o.Cycles == CycleRepeatOffset && ci > 0 {
+			scale := float32(ci)
+			for j := range row {
+				if masked[j] && cycleDisp[j].LenSq() > 1e-12 {
+					row[j].Pos = row[j].Pos.Add(cycleDisp[j].Scale(scale))
+				}
+			}
+		}
+		c.frames[k] = row
 	}
 
 	// Track which joints have authored translation motion before noise so we only perturb translating/root bones.
@@ -222,7 +346,13 @@ func ApplyFCurve(doc *gltf.Document, o FCurveOptions) (scene.GLBNodeAnimation, F
 		applyNoiseToClip(&c, masked, hasTranslation, o.Noise, freq, o.NoiseSeed)
 	}
 
-	// 3. Rotation limits
+	// 3. Envelope (scale pose delta from rest pose)
+	if len(o.Envelope) > 0 {
+		rep.Envelope = slices.Clone(o.Envelope)
+		applyEnvelopeToClip(&c, rp.restLocal, masked, o.Envelope)
+	}
+
+	// 4. Rotation limits
 	if o.LimitRot != nil {
 		lim := *o.LimitRot
 		rep.LimitRot = &lim
@@ -231,7 +361,10 @@ func ApplyFCurve(doc *gltf.Document, o FCurveOptions) (scene.GLBNodeAnimation, F
 
 	an := rp.animation("", c)
 	// Sample morph weight channels from source clip.
-	sampleMorphsForCurve(&an, doc, ai, c.times, o.Mask == "", o.Smooth, rep.SmoothWindow)
+	sampleMorphsForCurveMapped(&an, doc, ai, c.times, func(t float64) float64 {
+		st, _ := mapCycleTime(t)
+		return st
+	}, o.Mask == "", o.Smooth, rep.SmoothWindow, o.Envelope)
 
 	for _, ch := range an.Channels {
 		if ch.Times != nil {
@@ -267,10 +400,18 @@ func ApplyFCurve(doc *gltf.Document, o FCurveOptions) (scene.GLBNodeAnimation, F
 		}
 	}
 
-	// Preserve clip events.
-	for _, ev := range srcClip.Events {
-		t := float64(ev.Time)
-		if t >= -1e-6 && t <= dur+1e-6 {
+	// Preserve (and repeat/mirror when Cycles is active) clip events.
+	for r := range cycleCount {
+		for _, ev := range srcClip.Events {
+			et := float64(ev.Time)
+			if et < -1e-6 || et > srcDur+1e-6 {
+				continue
+			}
+			et = min(srcDur, max(0, et))
+			if o.Cycles == CycleMirrored && r%2 == 1 {
+				et = srcDur - et
+			}
+			t := float64(r)*srcDur + et
 			an.Events = append(an.Events, scene.GLBClipEvent{
 				Time:    float32(r6(min(dur, max(0, t)))),
 				Name:    ev.Name,
@@ -463,7 +604,57 @@ func applyRotLimitsToClip(c *sampledClip, masked []bool, lim [6]float64) {
 	}
 }
 
+// evalEnvelope evaluates a piecewise-linear envelope at time t, clamping outside the endpoints.
+func evalEnvelope(pts []EnvelopePoint, t float64) float64 {
+	if len(pts) == 0 {
+		return 1
+	}
+	if t <= pts[0].Time {
+		return pts[0].Weight
+	}
+	last := pts[len(pts)-1]
+	if t >= last.Time {
+		return last.Weight
+	}
+	for i := 0; i+1 < len(pts); i++ {
+		if t <= pts[i+1].Time {
+			dt := pts[i+1].Time - pts[i].Time
+			if dt <= 0 {
+				return pts[i+1].Weight
+			}
+			u := (t - pts[i].Time) / dt
+			return pts[i].Weight + (pts[i+1].Weight-pts[i].Weight)*u
+		}
+	}
+	return last.Weight
+}
+
+// applyEnvelopeToClip scales each masked joint's pose delta from rest pose by the time envelope.
+func applyEnvelopeToClip(c *sampledClip, rest []math3d.Transform, masked []bool, env []EnvelopePoint) {
+	for k, t := range c.times {
+		w := evalEnvelope(env, t)
+		if math.Abs(w-1) < 1e-9 {
+			continue
+		}
+		wf := float32(w)
+		f := c.frames[k]
+		for j := range f {
+			if !masked[j] {
+				continue
+			}
+			r := rest[j]
+			f[j].Pos = r.Pos.Add(f[j].Pos.Sub(r.Pos).Scale(wf))
+			f[j].Scale = r.Scale.Add(f[j].Scale.Sub(r.Scale).Scale(wf))
+			f[j].Rot = slerpUnclamped(r.Rot, f[j].Rot, w)
+		}
+	}
+}
+
 func sampleMorphsForCurve(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, includeMorphs bool, smoothIters, smoothWindow int) {
+	sampleMorphsForCurveMapped(out, doc, ai, times, func(t float64) float64 { return t }, includeMorphs, smoothIters, smoothWindow, nil)
+}
+
+func sampleMorphsForCurveMapped(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, times []float64, mapTime func(float64) float64, includeMorphs bool, smoothIters, smoothWindow int, env []EnvelopePoint) {
 	src := &doc.Animations[ai]
 	var nodes []int
 	for _, ch := range src.Channels {
@@ -481,7 +672,7 @@ func sampleMorphsForCurve(out *scene.GLBNodeAnimation, doc *gltf.Document, ai in
 		var buf []float32
 		for _, t := range times {
 			var ok bool
-			buf, ok = gltf.SampleMorphWeights(*src, node, float32(t), buf)
+			buf, ok = gltf.SampleMorphWeights(*src, node, float32(mapTime(t)), buf)
 			if !ok {
 				buf = append(buf[:0], rest...)
 			}
@@ -489,6 +680,15 @@ func sampleMorphsForCurve(out *scene.GLBNodeAnimation, doc *gltf.Document, ai in
 		}
 		if includeMorphs && smoothIters > 0 && len(times) >= 3 {
 			smoothMorphChannel(&ch, len(times), width, smoothIters, smoothWindow)
+		}
+		if includeMorphs && len(env) > 0 {
+			for k, t := range times {
+				wf := float32(evalEnvelope(env, t))
+				for m := range width {
+					idx := k*width + m
+					ch.Values[idx] = rest[m] + (ch.Values[idx]-rest[m])*wf
+				}
+			}
 		}
 		out.Channels = append(out.Channels, ch)
 	}
