@@ -815,7 +815,7 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mi
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anchor hips` | `hips` | join: align hips, a planted foot (left or right), or auto-detect shared support |
+| `-anchor hips` | `hips` | join or loop: align hips, a planted foot (left or right), or auto-detect support. A travelling loop can adjust the supporting leg from its preceding swing |
 | `-arm-swing degrees` |  | walk, run: degrees the arms swing either side of hanging (default 18 walking, 32 running) |
 | `-blend seconds` |  | loop or join: seconds to ease into the first pose or overlap with the next clip (default a quarter of the shorter length) |
 | `-bounce metres` |  | walk, run: metres the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running) |

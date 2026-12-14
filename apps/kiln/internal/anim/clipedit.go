@@ -189,6 +189,15 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		feet := rp.loopFeet(doc, m, c, start, hips)
 		rep.SeamTurn, rep.SeamMove, rep.Travel = rp.loop(c, blend, hips)
 		rp.clearLoopFeet(c, start, feet, hips)
+		if o.Anchor != "" && o.Anchor != "hips" {
+			rep.Anchor = "hips"
+			if rep.Travel > 0 {
+				rep.Anchor = rp.anchorLoop(c, start, feet, hips, o.Anchor)
+			}
+			if o.Anchor != "auto" && rep.Anchor != o.Anchor {
+				return none, rep, fmt.Errorf("clip loop: -anchor %s needs a travelling clip with a reachable planted foot and a preceding swing", o.Anchor)
+			}
+		}
 	}
 	an := rp.animation("", c)
 	editMorphs(&an, doc, ai, o, rep, c.times, at)
