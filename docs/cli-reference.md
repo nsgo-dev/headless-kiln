@@ -5762,24 +5762,25 @@ kiln stadium [flags]
 | `-type preset` | `soccer-goal` | sports stadium prop preset: soccer-goal, basketball-hoop, bleachers, scoreboard, floodlight-tower, dugout, trophy-podium, mini-stadium |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln vtxbake
+## kiln canyon
 
-Bake procedural vertex color masks (ao, curvature, height, slope, island or 4-channel pack) into glTF COLOR\_0.
+Generate procedural red-rock canyon formations, mesas, hoodoos, arches and frontier props.
 
 ```sh
-kiln vtxbake [flags] <input.glb>
+kiln canyon [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (0.1-4.0) |
-| `-invert` |  | invert baked channel values (1 - v) after contrast |
+| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
+| `-height metres` |  | override asset height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `ao` | vertex bake mode: ao, curvature, height, slope, island or pack (R=AO G=Curvature B=Height A=Slope) |
-| `-o .glb` |  | required output .glb path |
-| `-radius distance` |  | maximum AO ray distance in metres (0 = auto 0.25 \* bounding diagonal) |
-| `-samples count` | `16` | hemisphere ray count per vertex for ao/pack (4-64) |
-| `-seed seed` | `1` | deterministic seed for -mode island colors |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert canyon lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `sedona-red` | rock strata and lighting style: sedona-red, utah-ochre, mars-rust, moonlit-slate |
+| `-type preset` | `mesa-butte` | canyon or frontier prop preset: mesa-butte, hoodoo-spire, canyon-arch, slot-wall, dry-gulch, water-tower, mine-trestle, canyon-diorama |
+| `-width metres` |  | override asset width in metres (0 uses preset default) |
 
 ## kiln skill
 
