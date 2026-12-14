@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -10,9 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
-
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -21,7 +18,7 @@ import (
 var pivotCommand = &command{
 	name:    "pivot",
 	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Set model origin/pivot, bake node transforms into vertices and snap vertices to a modular grid",
+	summary: "Set model origin/pivot, bake transforms, normalize scale/units and convert game-engine axes",
 	define:  definePivot,
 }
 
@@ -32,21 +29,37 @@ type pivotResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	scene.PivotReport
+	author.PivotReport
+	OldBounds     *scene.Box `json:"oldBounds,omitempty"`
+	NewBounds     *scene.Box `json:"newBounds,omitempty"`
+	PivotShift    scene.Vec  `json:"pivotShift"`
+	TotalVertices int        `json:"totalVertices,omitempty"`
 }
 
 func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		originStr       string
+		scale           float64
+		fitHeight       float64
+		unitsStr        string
+		rotateY         float64
+		zUpToYUp        bool
+		offsetStr       string
 		cursorStr       string
 		applyTransforms bool
 		snapGrid        float64
 		out             string
 		asJSON          bool
 	)
-	fs.StringVar(&originStr, "origin", "", "origin `mode` moved to world (0, 0, 0): bounds-center, bottom-center, top-center, mass-center or cursor")
+	fs.StringVar(&originStr, "origin", string(author.PivotOriginBottomCenter), "origin `mode` moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor")
+	fs.Float64Var(&scale, "scale", 1.0, "uniform scale multiplier `factor` (> 0)")
+	fs.Float64Var(&fitHeight, "fit-height", 0, "scale uniformly so total Y height equals target `metres` (> 0)")
+	fs.StringVar(&unitsStr, "units", string(author.PivotUnitsM), "unit conversion `mode`: m, cm-to-m, mm-to-m, in-to-m or ft-to-m")
+	fs.Float64Var(&rotateY, "rotate-y", 0, "rotate mesh around the Y axis by `degrees` (e.g. 180 to flip -Z/+Z forward)")
+	fs.BoolVar(&zUpToYUp, "z-up-to-y-up", false, "convert raw Z-up Blender/CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
+	fs.StringVar(&offsetStr, "offset", "", "explicit translation `x,y,z` applied after -origin")
 	fs.StringVar(&cursorStr, "cursor", "", "world-space point `x,y,z` moved to (0, 0, 0) when -origin cursor is set")
-	fs.BoolVar(&applyTransforms, "apply-transforms", false, "bake every drawable node's world translation, rotation and scale into its mesh vertices (with inverse-transpose normals and winding flip on negative determinant) and reset node transforms to identity")
+	fs.BoolVar(&applyTransforms, "apply-transforms", false, "bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled)")
 	fs.Float64Var(&snapGrid, "snap-grid", 0, "quantize vertex coordinates to the nearest multiple of `step` (metres, > 0) and recompute normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-pivot.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -57,14 +70,37 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		inPath := args[0]
 
-		origin, err := scene.ParsePivotOrigin(originStr)
+		origin, err := author.ParsePivotOrigin(originStr)
 		if err != nil {
 			return usagef("-origin: %v", err)
 		}
 
-		var cursor math3d.Vec3
+		units, _, err := author.ParsePivotUnits(unitsStr)
+		if err != nil {
+			return usagef("-units: %v", err)
+		}
+
+		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+			return usagef("-scale must be finite and > 0, got %v", scale)
+		}
+		if math.IsNaN(fitHeight) || math.IsInf(fitHeight, 0) || fitHeight < 0 {
+			return usagef("-fit-height must be finite and >= 0, got %v", fitHeight)
+		}
+		if math.IsNaN(rotateY) || math.IsInf(rotateY, 0) {
+			return usagef("-rotate-y must be finite, got %v", rotateY)
+		}
+
+		var offset [3]float64
+		if offsetTrim := strings.TrimSpace(offsetStr); offsetTrim != "" {
+			offset, err = parsePivotVec3(offsetTrim)
+			if err != nil {
+				return usagef("-offset: %v", err)
+			}
+		}
+
+		var cursor [3]float64
 		cursorTrim := strings.TrimSpace(cursorStr)
-		if origin == scene.PivotOriginCursor {
+		if origin == author.PivotOriginCursor {
 			if cursorTrim == "" {
 				return usagef("-origin cursor requires -cursor x,y,z")
 			}
@@ -80,9 +116,7 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-snap-grid must be finite and non-negative, got %v", snapGrid)
 		}
 
-		if origin == scene.PivotOriginNone && !applyTransforms && snapGrid == 0 {
-			return usagef("pivot requires at least one of -origin, -apply-transforms or -snap-grid")
-		}
+		_ = applyTransforms // Transforms are always baked before orientation, scale and origin placement.
 
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		if !isMeshModel(inPath) {
@@ -111,40 +145,33 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := scene.ApplyPivot(sc.Built, scene.PivotOptions{
-			Origin:          origin,
-			Cursor:          cursor,
-			ApplyTransforms: applyTransforms,
-			SnapGrid:        snapGrid,
+		rep, err := author.PivotBuilt(sc.Built, author.PivotOptions{
+			Origin:     origin,
+			Scale:      scale,
+			FitHeight:  fitHeight,
+			Units:      units,
+			RotateYDeg: rotateY,
+			ZUpToYUp:   zUpToYUp,
+			Offset:     offset,
+			Cursor:     cursor,
+			SnapGrid:   snapGrid,
 		})
 		if err != nil {
-			if me, ok := errors.AsType[*scene.MeshModifierError](err); ok {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Error,
-					Code:     diag.CodeMeshModifierUnsupported,
-					Stage:    diag.StageMesh,
-					File:     inPath,
-					Object:   me.Object,
-					Message:  me.Error(),
-				})
-				return a.finish(asJSON, &doc, &doc.result)
-			}
 			return err
 		}
 		doc.PivotReport = rep
+		doc.PivotShift = scene.Vec(rep.Shift)
+		doc.TotalVertices = rep.Vertices
+		if rep.Vertices > 0 {
+			doc.OldBounds = &scene.Box{Min: scene.Vec(rep.BoundsBefore.Min), Max: scene.Vec(rep.BoundsBefore.Max)}
+			doc.NewBounds = &scene.Box{Min: scene.Vec(rep.BoundsAfter.Min), Max: scene.Vec(rep.BoundsAfter.Max)}
+		}
 
 		var outBytes []byte
 		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
-			var modelAnims []scenemodel.GLBAnimation
-			if !rep.TransformsBaked {
-				clips, _ := scene.ModelClips(sc.Built, 30)
-				for _, mc := range clips {
-					modelAnims = append(modelAnims, mc.Animation)
-				}
-			}
-			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			outBytes, _, err = scene.ExportGLB(sc.Built, nil)
 			if err != nil {
 				return err
 			}
@@ -175,26 +202,27 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Bytes = len(outBytes)
 
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "%s (shift=[%g, %g, %g], baked=%v, snapped=%d/%d, %d bytes)\n",
-				out, rep.PivotShift[0], rep.PivotShift[1], rep.PivotShift[2],
-				rep.TransformsBaked, rep.SnappedVertices, rep.TotalVertices, doc.Bytes)
+			fmt.Fprintf(a.stdout, "%s (origin=%s, scale=%.4g, rotate-y=%.4g, shift=[%g, %g, %g], verts=%d, tris=%d, %d bytes)\n",
+				out, rep.Origin, rep.ScaleApplied, rep.RotateYDeg,
+				rep.Shift[0], rep.Shift[1], rep.Shift[2],
+				rep.Vertices, rep.Triangles, doc.Bytes)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
 }
 
-func parsePivotVec3(s string) (math3d.Vec3, error) {
+func parsePivotVec3(s string) ([3]float64, error) {
 	parts := strings.Split(s, ",")
 	if len(parts) != 3 {
-		return math3d.Vec3{}, fmt.Errorf("want x,y,z with three numbers, got %q", s)
+		return [3]float64{}, fmt.Errorf("want x,y,z with three numbers, got %q", s)
 	}
 	var vals [3]float64
 	for i, part := range parts {
 		v, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
-			return math3d.Vec3{}, fmt.Errorf("want finite number for component %d, got %q", i+1, part)
+			return [3]float64{}, fmt.Errorf("want finite number for component %d, got %q", i+1, part)
 		}
 		vals[i] = v
 	}
-	return math3d.Vec3{X: float32(vals[0]), Y: float32(vals[1]), Z: float32(vals[2])}, nil
+	return vals, nil
 }

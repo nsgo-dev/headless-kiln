@@ -1233,7 +1233,7 @@ kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln pivot
 
-Set model origin/pivot, bake node transforms into vertices and snap vertices to a modular grid.
+Set model origin/pivot, bake transforms, normalize scale/units and convert game-engine axes.
 
 ```sh
 kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1241,12 +1241,18 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-apply-transforms` |  | bake every drawable node's world translation, rotation and scale into its mesh vertices (with inverse-transpose normals and winding flip on negative determinant) and reset node transforms to identity |
+| `-apply-transforms` |  | bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled) |
 | `-cursor x,y,z` |  | world-space point x,y,z moved to (0, 0, 0) when -origin cursor is set |
+| `-fit-height metres` |  | scale uniformly so total Y height equals target metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-pivot.glb) |
-| `-origin mode` |  | origin mode moved to world (0, 0, 0): bounds-center, bottom-center, top-center, mass-center or cursor |
+| `-offset x,y,z` |  | explicit translation x,y,z applied after -origin |
+| `-origin mode` | `bottom-center` | origin mode moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor |
+| `-rotate-y degrees` |  | rotate mesh around the Y axis by degrees (e.g. 180 to flip -Z/+Z forward) |
+| `-scale factor` | `1` | uniform scale multiplier factor (> 0) |
 | `-snap-grid step` |  | quantize vertex coordinates to the nearest multiple of step (metres, > 0) and recompute normals |
+| `-units mode` | `m` | unit conversion mode: m, cm-to-m, mm-to-m, in-to-m or ft-to-m |
+| `-z-up-to-y-up` |  | convert raw Z-up Blender/CAD coordinates (x, y, z) to glTF Y-up (x, z, -y) |
 
 ## kiln transfer
 

@@ -194,8 +194,13 @@ func TestPivotCLICursorAndUsageErrors(t *testing.T) {
 
 	badCases := [][]string{
 		{"pivot"},
-		{"pivot", inPath},
 		{"pivot", inPath, "-origin", "invalid"},
+		{"pivot", inPath, "-units", "parsec"},
+		{"pivot", inPath, "-scale", "0"},
+		{"pivot", inPath, "-scale", "-2"},
+		{"pivot", inPath, "-fit-height", "-1"},
+		{"pivot", inPath, "-offset", "1,2"},
+		{"pivot", inPath, "-offset", "1,bad,3"},
 		{"pivot", inPath, "-origin", "cursor"},
 		{"pivot", inPath, "-cursor", "1,2,3"},
 		{"pivot", inPath, "-origin", "cursor", "-cursor", "1,2"},
@@ -207,5 +212,55 @@ func TestPivotCLICursorAndUsageErrors(t *testing.T) {
 		if c := Run(args, nil, &stdout, &stderr); c != ExitUsage {
 			t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args, c, ExitUsage, stderr.String())
 		}
+	}
+}
+
+func TestPivotCLIGameEngineNormalize(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "raw.glb")
+	outPath := filepath.Join(dir, "ready.glb")
+
+	// 100cm x 200cm x 100cm off-center mesh in Z-up-like coords.
+	writeTransformedTestGLB(t, inPath, "raw",
+		makeCLIBoxMesh(math3d.Vec3{X: 10, Y: 5, Z: 3}, math3d.Vec3{X: 12, Y: 7, Z: 5}),
+		math3d.TransformIdentity(),
+	)
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{
+		"pivot", inPath,
+		"-origin", "bottom-center",
+		"-fit-height", "4.0",
+		"-rotate-y", "90",
+		"-z-up-to-y-up",
+		"-offset", "0,0.5,0",
+		"-o", outPath,
+		"-json",
+	}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("kiln pivot exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc pivotResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "pivot" {
+		t.Fatalf("unexpected result: %+v", doc)
+	}
+	if doc.Origin != "bottom-center" || !doc.ZUpConverted || doc.RotateYDeg != 90 {
+		t.Fatalf("unexpected metadata: origin=%q zUp=%v rotateY=%v", doc.Origin, doc.ZUpConverted, doc.RotateYDeg)
+	}
+	if math.Abs(doc.ScaleApplied-2.0) > 1e-4 {
+		t.Fatalf("scaleApplied = %v, want 2.0", doc.ScaleApplied)
+	}
+	if math.Abs(doc.BoundsAfter.Size[1]-4.0) > 1e-4 {
+		t.Fatalf("boundsAfter height = %v, want 4.0", doc.BoundsAfter.Size[1])
+	}
+	if math.Abs(doc.BoundsAfter.Min[1]-0.5) > 1e-4 {
+		t.Fatalf("boundsAfter minY = %v, want 0.5 (offset applied after bottom-center)", doc.BoundsAfter.Min[1])
+	}
+	if doc.Vertices != 24 || doc.Triangles != 12 {
+		t.Fatalf("counts = (%d verts, %d tris), want (24, 12)", doc.Vertices, doc.Triangles)
 	}
 }
