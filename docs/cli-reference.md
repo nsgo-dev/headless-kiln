@@ -4942,6 +4942,29 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-rim` | `true` | stitch open boundary half-edges between the outer and inner shells with UV-mapped rim quads |
 | `-thickness metres` | `0.02` | shell wall thickness in metres (must be > 0) |
 
+## kiln smooth
+
+Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters without shrinking silhouettes or cracking UV seams.
+
+```sh
+kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha weight` | `0.1` | original-position anchor weight in \[0, 1\] for -mode hc |
+| `-axes xyz` | `xyz` | subset of xyz axes to allow vertex movement along (e.g. y for terrain height smoothing) |
+| `-beta weight` | `0.5` | volume push-back weight in \[0, 1\] for -mode hc |
+| `-factor factor` | `0.5` | smoothing strength factor in \[0, 1\] |
+| `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
+| `-iterations iterations` | `5` | smoothing iterations (1-200) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode algorithm` | `taubin` | smoothing algorithm: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), or hc (Vollmer-Mencl-Muller corrective smooth) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-smooth.glb) |
+| `-pin-boundaries` | `true` | lock open mesh boundary vertices so tile borders and hems stay exact |
+| `-preserve-volume` |  | apply global post-pass volume restoration scaling around centroid for closed shells |
+| `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after smoothing |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
