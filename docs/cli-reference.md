@@ -5034,6 +5034,27 @@ kiln vcol [flags] <input.glb>
 | `-slope-threshold threshold` | `0.5` | normal.Y threshold in \[-1, 1\] for -mode slope |
 | `-top-color #rrggbb` |  | optional #rrggbb tint at max Y for -mode height |
 
+## kiln lab
+
+Generate procedural sci-fi research lab equipment, cryo-pods, server racks and bio-containment kits.
+
+```sh
+kiln lab [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
+| `-glow intensity` | `1.5` | emissive glow intensity (0..3) for bio-fluid, holograms and status LEDs |
+| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml file with cool clinical sci-fi lab lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `clean-white` | lab material and lighting theme: clean-white, clinical-teal, dark-ops, amber-hazard, bio-green |
+| `-type preset` | `cryo-pod` | sci-fi lab asset preset: cryo-pod, server-rack, bio-tank, holo-table, med-bay, lab-bench, containment-door, research-bay |
+| `-width metres` |  | override asset width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
