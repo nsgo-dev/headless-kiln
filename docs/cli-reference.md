@@ -9609,6 +9609,28 @@ kiln meshsubdiv [flags] <input.glb>
 | `-pin-boundaries` |  | lock open boundary vertex positions in loop mode so borders stay flush |
 | `-recompute-normals` | `true` | recompute smooth welded vertex normals after subdivision |
 
+## kiln texconcrete
+
+Synthesize seamless procedural brutalist formwork concrete, cracked asphalt, sidewalk slabs, and exposed aggregate PBR textures.
+
+```sh
+kiln texconcrete [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cracks intensity` | `0.2` | surface hairline crack and spalling intensity (0..1) |
+| `-grime dirt` | `0.3` | water-stain, efflorescence, and surface mottling dirt (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map with dark pores, tie-rod holes, joints, and cracks |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `formwork` | concrete surface mode (formwork, asphalt, sidewalk, aggregate) |
+| `-o file` |  | output concrete texture PNG file (required) |
+| `-preset preset` | `raw-gray` | material color preset (raw-gray, weathered-bunker, wet-asphalt, warm-limestone, painted-industrial) |
+| `-scale frequency` | `4` | periodic panel/cell frequency (1..32) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
