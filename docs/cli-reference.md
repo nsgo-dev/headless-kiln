@@ -5840,12 +5840,12 @@ kiln circus [flags]
 | `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln stable
+## kiln gasstation
 
-Generate procedural medieval horse stalls, hay carts, water troughs, saddle racks, hitching posts, corral fences, feed barns and ranch courtyards.
+Generate procedural roadside gas-station fuel pumps, canopy bays, tire stacks, hydraulic lifts, tool chests, price pylons, oil drum racks and service stations.
 
 ```sh
-kiln stable [flags]
+kiln gasstation [flags]
 ```
 
 | Flag | Default | Description |
@@ -5854,10 +5854,10 @@ kiln stable [flags]
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with pastoral ranch lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with highway forecourt lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `medieval-oak` | visual style: medieval-oak, frontier-red, royal-stone, weathered-ranch |
-| `-type preset` | `horse-stall` | stable preset: horse-stall, hay-cart, water-trough, saddle-rack, hitching-post, corral-fence, feed-barn, ranch-courtyard |
+| `-style style` | `route66-retro` | visual style: route66-retro, modern-highway, neon-midnight, wasteland-rust |
+| `-type preset` | `fuel-pump` | gasstation preset: fuel-pump, canopy-bay, tire-stack, hydraulic-lift, tool-chest, price-pylon, oil-drum-rack, service-station |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
