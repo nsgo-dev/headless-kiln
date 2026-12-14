@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 )
 
-// UVObjectStats reports 2D UV layout coverage, overlap and validity metrics for one object.
+// UVObjectStats reports 2D UV layout coverage, overlap, stretch and validity metrics for one object.
 type UVObjectStats struct {
 	Triangles            int         `json:"triangles"`
 	HasUV                bool        `json:"hasUV"`
@@ -17,16 +17,50 @@ type UVObjectStats struct {
 	OverlapRatio         float64     `json:"overlapRatio"`
 	OutOfBoundsTriangles int         `json:"outOfBoundsTriangles"`
 	ZeroAreaUVTriangles  int         `json:"zeroAreaUVTriangles"`
+	AreaStretch          float64     `json:"areaStretch"`
+	AngleDistortion      float64     `json:"angleDistortion"`
+	TexelDensity         float64     `json:"texelDensity"`
 	Bounds               *[4]float64 `json:"bounds,omitempty"`
+}
+
+// UVLayoutOptions configures RenderUVLayoutWithOptions.
+type UVLayoutOptions struct {
+	// Size is the output square PNG size in pixels (min 16).
+	Size int
+	// UVSize is the reference texture size in pixels per side used to report TexelDensity in px/m (defaults to DefaultUVSize = 1024).
+	UVSize int
+	// Heatmap selects the fill visualization: "" or "coverage" (default coverage/overlap), or "stretch" (Blender-style blue-to-red stretch heatmap).
+	Heatmap string
 }
 
 // RenderUVLayout renders the 2D [0,1]x[0,1] UV wireframe layout of s (or objectID and its descendants when non-empty) to a square size x size RGBA image and computes per-object UV audit statistics.
 func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[string]UVObjectStats, error) {
+	return RenderUVLayoutWithOptions(s, objectID, UVLayoutOptions{
+		Size:    size,
+		UVSize:  DefaultUVSize,
+		Heatmap: "coverage",
+	})
+}
+
+// RenderUVLayoutWithOptions renders the 2D [0,1]x[0,1] UV layout PNG according to opts and computes per-object UV audit and stretch statistics.
+func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) (*image.RGBA, map[string]UVObjectStats, error) {
 	if s == nil || s.Built == nil {
 		return nil, nil, fmt.Errorf("scene is not built")
 	}
+	size := opts.Size
 	if size < 16 {
 		return nil, nil, fmt.Errorf("size must be at least 16, got %d", size)
+	}
+	uvSize := opts.UVSize
+	if uvSize <= 0 {
+		uvSize = DefaultUVSize
+	}
+	heatmap := opts.Heatmap
+	if heatmap == "" {
+		heatmap = "coverage"
+	}
+	if heatmap != "coverage" && heatmap != "stretch" {
+		return nil, nil, fmt.Errorf("unknown heatmap mode %q (want coverage or stretch)", heatmap)
 	}
 	var root *scene3d.Node
 	if objectID != "" {
@@ -67,20 +101,27 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 		drawGridLine(pos, false, col)
 	}
 
+	type uvTriDraw struct {
+		x0, y0, x1, y1, x2, y2 float64
+		triIdx                 int
+	}
 	type uvAcc struct {
-		tris    int
-		hasUV   bool
-		oob     int
-		zero    int
-		haveB   bool
-		minU    float64
-		minV    float64
-		maxU    float64
-		maxV    float64
-		hitCnt  []uint16
-		edgeSeg [][5]float64 // x0,y0,x1,y1,oobFlag
+		tris        int
+		hasUV       bool
+		oob         int
+		zero        int
+		haveB       bool
+		minU        float64
+		minV        float64
+		maxU        float64
+		maxV        float64
+		hitCnt      []uint16
+		edgeSeg     [][5]float64 // x0,y0,x1,y1,oobFlag
+		stretchTris []uvStretchTri
+		drawTris    []uvTriDraw
 	}
 	byObj := make(map[string]*uvAcc)
+	var objOrder []string
 	totalHits := make([]uint16, size*size)
 
 	for _, d := range s.Built.Drawables {
@@ -101,7 +142,9 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 		if st == nil {
 			st = &uvAcc{hitCnt: make([]uint16, size*size)}
 			byObj[id] = st
+			objOrder = append(objOrder, id)
 		}
+		wm := d.Node.WorldMatrix()
 		for pi := range d.Parts {
 			m := d.Parts[pi].Mesh
 			if len(m.Positions) < 3 {
@@ -127,13 +170,28 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 					continue
 				}
 				st.tris++
+				w0 := wm.TransformPoint(m.Positions[i0])
+				w1 := wm.TransformPoint(m.Positions[i1])
+				w2 := wm.TransformPoint(m.Positions[i2])
+				sTri := uvStretchTri{
+					p0:    [3]float64{float64(w0.X), float64(w0.Y), float64(w0.Z)},
+					p1:    [3]float64{float64(w1.X), float64(w1.Y), float64(w1.Z)},
+					p2:    [3]float64{float64(w2.X), float64(w2.Y), float64(w2.Z)},
+					hasUV: hasUV,
+				}
 				if !hasUV {
+					st.stretchTris = append(st.stretchTris, sTri)
 					continue
 				}
 				uv0, uv1, uv2 := m.UVs[i0], m.UVs[i1], m.UVs[i2]
 				u0, v0 := float64(uv0.X), float64(uv0.Y)
 				u1, v1 := float64(uv1.X), float64(uv1.Y)
 				u2, v2 := float64(uv2.X), float64(uv2.Y)
+				sTri.u0 = [2]float64{u0, v0}
+				sTri.u1 = [2]float64{u1, v1}
+				sTri.u2 = [2]float64{u2, v2}
+				triIdx := len(st.stretchTris)
+				st.stretchTris = append(st.stretchTris, sTri)
 
 				for _, uv := range [3][2]float64{{u0, v0}, {u1, v1}, {u2, v2}} {
 					if !st.haveB {
@@ -163,6 +221,9 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 				x1, y1 := u1*sf, v1*sf
 				x2, y2 := u2*sf, v2*sf
 				rasterizeUVTri(st.hitCnt, totalHits, size, x0, y0, x1, y1, x2, y2)
+				if heatmap == "stretch" {
+					st.drawTris = append(st.drawTris, uvTriDraw{x0, y0, x1, y1, x2, y2, triIdx})
+				}
 
 				oobFlag := 0.0
 				if oob {
@@ -177,31 +238,65 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 		}
 	}
 
-	// Paint coverage / overlap fill onto img.
-	for y := range size {
-		for x := range size {
-			c := totalHits[y*size+x]
-			if c == 0 {
-				continue
+	// Compute per-object stretch metrics.
+	stretchByObj := make(map[string]UVMeshStretch, len(byObj))
+	for _, id := range objOrder {
+		stretchByObj[id] = computeUVStretch(byObj[id].stretchTris)
+	}
+
+	if heatmap == "stretch" {
+		stretchMax := make([]float32, size*size)
+		stretchHit := make([]bool, size*size)
+		for _, id := range objOrder {
+			st := byObj[id]
+			ms := stretchByObj[id]
+			for _, dt := range st.drawTris {
+				val := float32(ms.Triangles[dt.triIdx].Combined)
+				rasterizeUVTriStretch(stretchMax, stretchHit, size, dt.x0, dt.y0, dt.x1, dt.y1, dt.x2, dt.y2, val)
 			}
-			var fill color.RGBA
-			if c == 1 {
-				fill = color.RGBA{R: 54, G: 118, B: 178, A: 255}
-			} else {
-				fill = color.RGBA{R: 224, G: 136, B: 42, A: 255}
+		}
+		for y := range size {
+			for x := range size {
+				idx := y*size + x
+				if !stretchHit[idx] {
+					continue
+				}
+				fill := StretchHeatmapColor(float64(stretchMax[idx]))
+				off := img.PixOffset(x, y)
+				// Blend 75% over grid so heatmap colors read clearly while grid remains faintly visible.
+				img.Pix[off+0] = uint8((int(img.Pix[off+0])*25 + int(fill.R)*75) / 100)
+				img.Pix[off+1] = uint8((int(img.Pix[off+1])*25 + int(fill.G)*75) / 100)
+				img.Pix[off+2] = uint8((int(img.Pix[off+2])*25 + int(fill.B)*75) / 100)
 			}
-			off := img.PixOffset(x, y)
-			// Blend 60% over grid so grid remains faintly visible.
-			img.Pix[off+0] = uint8((int(img.Pix[off+0])*4 + int(fill.R)*6) / 10)
-			img.Pix[off+1] = uint8((int(img.Pix[off+1])*4 + int(fill.G)*6) / 10)
-			img.Pix[off+2] = uint8((int(img.Pix[off+2])*4 + int(fill.B)*6) / 10)
+		}
+	} else {
+		// Paint coverage / overlap fill onto img.
+		for y := range size {
+			for x := range size {
+				c := totalHits[y*size+x]
+				if c == 0 {
+					continue
+				}
+				var fill color.RGBA
+				if c == 1 {
+					fill = color.RGBA{R: 54, G: 118, B: 178, A: 255}
+				} else {
+					fill = color.RGBA{R: 224, G: 136, B: 42, A: 255}
+				}
+				off := img.PixOffset(x, y)
+				// Blend 60% over grid so grid remains faintly visible.
+				img.Pix[off+0] = uint8((int(img.Pix[off+0])*4 + int(fill.R)*6) / 10)
+				img.Pix[off+1] = uint8((int(img.Pix[off+1])*4 + int(fill.G)*6) / 10)
+				img.Pix[off+2] = uint8((int(img.Pix[off+2])*4 + int(fill.B)*6) / 10)
+			}
 		}
 	}
 
 	// Draw crisp wireframe edges on top (cyan-white for valid UVs, bright red for out-of-bounds triangles).
 	edgeOK := color.RGBA{R: 215, G: 238, B: 255, A: 255}
 	edgeOOB := color.RGBA{R: 255, G: 72, B: 72, A: 255}
-	for _, st := range byObj {
+	for _, id := range objOrder {
+		st := byObj[id]
 		for _, seg := range st.edgeSeg {
 			col := edgeOK
 			if seg[4] > 0.5 {
@@ -220,7 +315,9 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 
 	stats := make(map[string]UVObjectStats, len(byObj))
 	totalPix := float64(size * size)
-	for id, st := range byObj {
+	for _, id := range objOrder {
+		st := byObj[id]
+		ms := stretchByObj[id]
 		var covered, overlapped int
 		for _, c := range st.hitCnt {
 			if c > 0 {
@@ -234,6 +331,10 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 		if covered > 0 {
 			overlapRatio = float64(overlapped) / float64(covered)
 		}
+		var texelDensity float64
+		if st.hasUV && ms.TotalArea3D > 1e-18 && ms.TotalAreaUV > 1e-18 {
+			texelDensity = float64(uvSize) * math.Sqrt(ms.TotalAreaUV/ms.TotalArea3D)
+		}
 		info := UVObjectStats{
 			Triangles:            st.tris,
 			HasUV:                st.hasUV,
@@ -241,6 +342,9 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 			OverlapRatio:         round4Topo(overlapRatio),
 			OutOfBoundsTriangles: st.oob,
 			ZeroAreaUVTriangles:  st.zero,
+			AreaStretch:          round4Topo(ms.AreaStretch),
+			AngleDistortion:      round4Topo(ms.AngleDistortion),
+			TexelDensity:         round4Topo(texelDensity),
 		}
 		if st.haveB {
 			b := [4]float64{round4Topo(st.minU), round4Topo(st.minV), round4Topo(st.maxU), round4Topo(st.maxV)}
@@ -249,6 +353,38 @@ func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[strin
 		stats[id] = info
 	}
 	return img, stats, nil
+}
+
+func rasterizeUVTriStretch(stretchMax []float32, stretchHit []bool, size int, x0, y0, x1, y1, x2, y2 float64, val float32) {
+	area := (x1-x0)*(y2-y0) - (y1-y0)*(x2-x0)
+	if math.Abs(area) < 1e-6 {
+		return
+	}
+	invA := 1.0 / area
+	minX := max(0, int(math.Floor(min(x0, min(x1, x2)))))
+	maxX := min(size-1, int(math.Ceil(max(x0, max(x1, x2)))))
+	minY := max(0, int(math.Floor(min(y0, min(y1, y2)))))
+	maxY := min(size-1, int(math.Ceil(max(y0, max(y1, y2)))))
+	if minX > maxX || minY > maxY {
+		return
+	}
+	for y := minY; y <= maxY; y++ {
+		py := float64(y) + 0.5
+		row := y * size
+		for x := minX; x <= maxX; x++ {
+			px := float64(x) + 0.5
+			w0 := ((x1-px)*(y2-py) - (y1-py)*(x2-px)) * invA
+			w1 := ((x2-px)*(y0-py) - (y2-py)*(x0-px)) * invA
+			w2 := 1 - w0 - w1
+			if w0 >= -1e-4 && w1 >= -1e-4 && w2 >= -1e-4 {
+				idx := row + x
+				if !stretchHit[idx] || val > stretchMax[idx] {
+					stretchMax[idx] = val
+					stretchHit[idx] = true
+				}
+			}
+		}
+	}
 }
 
 func rasterizeUVTri(objHits, totalHits []uint16, size int, x0, y0, x1, y1, x2, y2 float64) {
