@@ -15435,6 +15435,34 @@ kiln meshrobot [flags]
 | `-seed seed` | `1` | deterministic RNG seed for subtle pose and proportion variation |
 | `-style style` | `helper` | robot style: helper, mech, rover, retro, automaton |
 
+## kiln texceramic
+
+Synthesize seamless procedural glazed ceramic tile PBR albedo, height, roughness, and mask textures.
+
+```sh
+kiln texceramic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 #RRGGBB` | `#edf2f4` | primary glazed ceramic #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#2e6f8e` | secondary ceramic glaze or motif #RRGGBB hex color |
+| `-cols cols` | `4` | tile grid cols across X (1..128) |
+| `-grout width` | `0.035` | grout seam width (0.01..0.15) |
+| `-grout-color #RRGGBB` | `#c8c4bc` | recessed grout #RRGGBB hex color |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary PBR output mode (albedo, height, roughness, mask) |
+| `-o file` |  | primary output PNG file (required) |
+| `-out-height file` |  | optional companion heightmap PNG file |
+| `-out-mask file` |  | optional companion tile-vs-grout mask PNG file |
+| `-out-roughness file` |  | optional companion roughness map PNG file |
+| `-rows rows` | `8` | tile grid rows across Y (1..128) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `subway` | ceramic tile style (subway, mosaic, zellige, scallop, azulejo) |
+| `-wear wear` | `0.1` | grout grime and glaze crazing wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
