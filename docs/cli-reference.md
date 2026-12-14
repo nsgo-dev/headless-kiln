@@ -10199,6 +10199,23 @@ kiln texpaper [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
+## kiln meshbevel
+
+Bevel sharp crease edges with chamfer strips and corner fills (Blender Bevel).
+
+```sh
+kiln meshbevel [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `30` | dihedral angle threshold in degrees (0..180); edges steeper than this are beveled |
+| `-clamp-overlap` | `true` | clamp bevel offsets per face and edge to prevent overlapping or inverted triangles |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-smooth-normals` |  | recompute area-weighted smooth normals across bevel strips |
+| `-width metres` | `0.05` | bevel inset/chamfer distance in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
