@@ -1685,6 +1685,32 @@ kiln arch [flags]
 | `-window-height metres` |  | window opening height in metres (0 uses default) |
 | `-window-width metres` |  | window opening width in metres (0 uses default) |
 
+## kiln dungeon
+
+Generate a procedural BSP or ASCII tilemap-to-3D game dungeon level.
+
+```sh
+kiln dungeon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ceiling` |  | generate ceiling slabs over walkable cells |
+| `-ceiling-color #rrggbb` | `#4e4a45` | ceiling material base sRGB #rrggbb color |
+| `-floor-color #rrggbb` | `#6f6a63` | floor material base sRGB #rrggbb color |
+| `-grid metres` | `2` | grid cell size in metres |
+| `-height metres` | `3` | wall height in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map file` |  | ASCII 2D tilemap file (# wall, . floor, D door, P pillar, S stairs, C chest, L light, @ player); omits procedural BSP generation |
+| `-o .glb` |  | output .glb file (required) |
+| `-rooms N` | `6` | target room count N for procedural BSP generation (1-64) |
+| `-scene-out .scene.yaml` |  | optional .scene.yaml file referencing the exported \`.glb\` with point lights at every L marker |
+| `-seed seed` | `1` | deterministic RNG seed for procedural generation |
+| `-size WxD` | `20x20` | procedural dungeon grid dimensions WxD in cells (9x9 to 128x128) |
+| `-trim-color #rrggbb` | `#595047` | trim material base sRGB #rrggbb color |
+| `-wall-color #rrggbb` | `#8d867b` | wall material base sRGB #rrggbb color |
+| `-wall-thickness metres` | `0.3` | wall slab and doorway thickness in metres |
+
 ## kiln prop
 
 Generate procedural game level-dressing props or a full 8-prop kit.
