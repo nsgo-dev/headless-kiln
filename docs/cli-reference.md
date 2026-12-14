@@ -13614,6 +13614,32 @@ kiln meshbookshelf [flags]
 | `-width width` | `1.2` | overall bookcase width in meters (0.3..12) |
 | `-wood-color color` | `#6b4423` | frame material base color in #RRGGBB hex |
 
+## kiln texfoliagecard
+
+Synthesize procedural game foliage cards (branch, fern, grass, pine, vine) with albedo, alpha dilation, mask, normal, and translucency maps.
+
+```sh
+kiln texfoliagecard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 color` | `#2d5a27` | base leaf hex RGB color (e.g. #2d5a27) |
+| `-color2 color` | `#72a83c` | tip leaf hex RGB color (e.g. #72a83c) |
+| `-density density` | `1` | leaf/blade count density multiplier (0.2..2) |
+| `-dilate pixels` | `4` | RGB edge dilation pixels into transparent areas for mipmap fringe prevention (0..16) |
+| `-height height` | `512` | output foliage card height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kind kind` | `branch` | foliage card kind (branch, fern, grass, pine, vine) |
+| `-mode mode` | `albedo` | primary output channel mode (albedo, mask, normal, translucency) |
+| `-o file` |  | primary output foliage card PNG file (required) |
+| `-out-mask file` |  | optional companion opacity mask PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-translucency file` |  | optional companion translucency mask PNG file |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-stem-color color` | `#5a4228` | woody stem hex RGB color (e.g. #5a4228) |
+| `-width width` | `512` | output foliage card width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
