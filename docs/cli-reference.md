@@ -12798,6 +12798,27 @@ kiln meshfence [flags]
 | `-segments bays` | `1` | number of repeated fence bays (1..32) |
 | `-style style` | `picket` | fence style: picket, iron, rail, stone, or barrier |
 
+## kiln meshtree
+
+Generate stylized procedural game tree GLBs (pine, oak, palm, birch, deadwood).
+
+```sh
+kiln meshtree [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bark-color color` |  | optional bark color override in #RRGGBB hex |
+| `-crown-radius radius` | `1.6` | foliage crown radius in meters (> 0) |
+| `-height height` | `5` | total tree height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leaf-color color` |  | optional foliage color override in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-species species` | `pine` | tree species: pine, oak, palm, birch, or deadwood |
+| `-trunk-radius radius` | `0.22` | base trunk radius in meters (> 0) |
+| `-wind-colors` | `true` | write COLOR\_0 wind-sway weights (R=height, G=radial flutter) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
