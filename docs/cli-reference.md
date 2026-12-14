@@ -5860,12 +5860,12 @@ kiln pyramid [flags]
 | `-type preset` | `stepped-pyramid` | pyramid preset: stepped-pyramid, granite-obelisk, sarcophagus, anubis-statue, lotus-pillar, canopic-altar, hieroglyph-stele, tomb-chamber |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln factory
+## kiln orchard
 
-Generate procedural assembly-line factory props: conveyor belts, 6-axis robot arms, stamping presses, pallet jacks, overhead gantries, safety barriers, control booths and assembly lines.
+Generate procedural medieval orchard fruit trees, beehive stands, cider presses, harvest crates, stone wells, wicker baskets, wheelbarrows and orchard groves.
 
 ```sh
-kiln factory [flags]
+kiln orchard [flags]
 ```
 
 | Flag | Default | Description |
@@ -5874,10 +5874,10 @@ kiln factory [flags]
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with industrial high-bay lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with pastoral orchard sunlight |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `safety-yellow` | visual style: safety-yellow, robotics-orange, cleanroom-white, rust-foundry |
-| `-type preset` | `conveyor-belt` | factory preset: conveyor-belt, robot-arm, stamping-press, pallet-jack, overhead-gantry, safety-barrier, control-booth, assembly-line |
+| `-style style` | `autumn-apple` | visual style: autumn-apple, spring-blossom, citrus-mediterranean, golden-harvest |
+| `-type preset` | `fruit-tree` | orchard preset: fruit-tree, beehive-stand, cider-press, harvest-crates, stone-well, wicker-baskets, wheelbarrow, orchard-grove |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
