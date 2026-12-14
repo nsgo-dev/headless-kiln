@@ -4185,6 +4185,24 @@ kiln fortress [flags]
 | `-tower-height metres` |  | tower or keep height in metres (0 uses piece default) |
 | `-wall-height metres` |  | curtain wall rampart height in metres (0 uses default) |
 
+## kiln space
+
+Generate procedural sci-fi space stations, orbital props, jump-gates, asteroids and spacecraft interiors.
+
+```sh
+kiln space [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-emissive multiplier` | `1` | emissive intensity multiplier (0 disables glow and asteroid ore veins) |
+| `-faction theme` | `federation` | faction hull theme: federation, industrial, empire, alien |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor applied to the asset |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `station-ring` | space asset type: station-ring, hangar-bay, satellite, solar-array, asteroid, jump-gate, cryo-pod, command-bridge |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
