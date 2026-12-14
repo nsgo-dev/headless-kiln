@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -19,31 +20,36 @@ import (
 var uvCommand = &command{
 	name:    "uv",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Project, unwrap, rectify, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap)",
+	summary: "Project, unwrap, rectify, align, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap)",
 	define:  defineUV,
 }
 
 type uvResult struct {
 	result
-	Scene        string                         `json:"scene"`
-	Object       string                         `json:"object,omitempty"`
-	File         string                         `json:"file,omitempty"`
-	Format       string                         `json:"format,omitempty"`
-	Bytes        int                            `json:"bytes,omitempty"`
-	Channel      int                            `json:"channel,omitempty"`
-	Project      string                         `json:"project,omitempty"`
-	Seams        string                         `json:"seams,omitempty"`
-	Rectified    bool                           `json:"rectified,omitempty"`
-	Packed       bool                           `json:"packed,omitempty"`
-	Transformed  bool                           `json:"transformed,omitempty"`
-	GeneratedUV2 bool                           `json:"generatedUV2,omitempty"`
-	ChannelOp    string                         `json:"channelOp,omitempty"`
-	Charts       int                            `json:"charts,omitempty"`
-	UDIMTiles    []int                          `json:"udimTiles,omitempty"`
-	Heatmap      string                         `json:"heatmap,omitempty"`
-	Size         int                            `json:"size,omitempty"`
-	PixelSHA256  string                         `json:"pixelSha256,omitempty"`
-	Objects      map[string]scene.UVObjectStats `json:"objects,omitempty"`
+	Scene          string                         `json:"scene"`
+	Object         string                         `json:"object,omitempty"`
+	File           string                         `json:"file,omitempty"`
+	Format         string                         `json:"format,omitempty"`
+	Bytes          int                            `json:"bytes,omitempty"`
+	Channel        int                            `json:"channel,omitempty"`
+	Project        string                         `json:"project,omitempty"`
+	Seams          string                         `json:"seams,omitempty"`
+	Rectified      bool                           `json:"rectified,omitempty"`
+	AlignedIslands bool                           `json:"alignedIslands,omitempty"`
+	AlignReport    *author.UVAlignReport          `json:"alignReport,omitempty"`
+	FixedOverlaps  bool                           `json:"fixedOverlaps,omitempty"`
+	OverlapFix     *author.UVOverlapFixReport     `json:"overlapFix,omitempty"`
+	MarginAudit    *author.UVMarginAuditReport    `json:"marginAudit,omitempty"`
+	Packed         bool                           `json:"packed,omitempty"`
+	Transformed    bool                           `json:"transformed,omitempty"`
+	GeneratedUV2   bool                           `json:"generatedUV2,omitempty"`
+	ChannelOp      string                         `json:"channelOp,omitempty"`
+	Charts         int                            `json:"charts,omitempty"`
+	UDIMTiles      []int                          `json:"udimTiles,omitempty"`
+	Heatmap        string                         `json:"heatmap,omitempty"`
+	Size           int                            `json:"size,omitempty"`
+	PixelSHA256    string                         `json:"pixelSha256,omitempty"`
+	Objects        map[string]scene.UVObjectStats `json:"objects,omitempty"`
 }
 
 func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -56,6 +62,11 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		projectMode    string
 		seamsMode      string
 		rectifyFlag    bool
+		alignIslands   bool
+		fixOverlaps    bool
+		marginAudit    bool
+		texSize        int
+		minGutterPx    float64
 		angleLimit     float64
 		axis           string
 		packFlag       bool
@@ -92,6 +103,11 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere, unfold or lscm")
 	fs.StringVar(&seamsMode, "seams", string(scene.UVSeamAuto), "seam cutting `mode` for -project lscm: auto, sharp or symmetry")
 	fs.BoolVar(&rectifyFlag, "rectify", false, "straighten UV island boundaries to axis-aligned rectangles and relax interior UVs")
+	fs.BoolVar(&alignIslands, "align-islands", false, "rotate each UV island around its centroid to align its minimum-area oriented bounding box to U/V axes")
+	fs.BoolVar(&fixOverlaps, "fix-overlaps", false, "detect cross-island UV triangle overlaps and repack colliding islands into non-overlapping [0,1]^2 space with -margin padding")
+	fs.BoolVar(&marginAudit, "margin-audit", false, "audit minimum pixel gutter between distinct UV islands and from the [0,1]^2 border against -min-gutter-px at -tex-size")
+	fs.IntVar(&texSize, "tex-size", author.DefaultUVToolTexSize, "texture size in `pixels` (64-8192) for -margin-audit")
+	fs.Float64Var(&minGutterPx, "min-gutter-px", author.DefaultUVMinGutterPx, "minimum required mipmap bleed margin in `pixels` for -margin-audit")
 	fs.Float64Var(&angleLimit, "angle-limit", scene.DefaultSmartAngleLimit, "face angle limit in `degrees` (0-90) for -project smart and -project lscm")
 	fs.StringVar(&axis, "axis", scene.DefaultProjectAxis, "symmetry `axis` (x, y or z) for -project cylinder and -project sphere")
 	fs.BoolVar(&packFlag, "pack", false, "repack UV islands into [0,1]^2 with uniform world-scale texel density")
@@ -131,6 +147,12 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if margin < 0 || margin > 256 {
 			return usagef("-margin must be between 0 and 256, got %d", margin)
+		}
+		if texSize < 64 || texSize > 8192 {
+			return usagef("-tex-size must be between 64 and 8192, got %d", texSize)
+		}
+		if math.IsNaN(minGutterPx) || math.IsInf(minGutterPx, 0) || minGutterPx < 0 {
+			return usagef("-min-gutter-px must be >= 0, got %v", minGutterPx)
 		}
 		if uv2Size < 64 || uv2Size > 4096 {
 			return usagef("-uv2-size must be between 64 and 4096, got %d", uv2Size)
@@ -173,6 +195,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		channelSet := false
 		uvSizeSet := false
 		uv2SizeSet := false
+		texSizeSet := false
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
 			case "heatmap":
@@ -187,6 +210,8 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				uvSizeSet = true
 			case "uv2-size":
 				uv2SizeSet = true
+			case "tex-size":
+				texSizeSet = true
 			}
 		})
 		if auditUV2 {
@@ -275,7 +300,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		hasTransform := uvScaleSet || uvOffsetSet || uvRotate != 0 || flipU || flipV || normalizeUV
 		hasUDIM := udimTiles > 0 || udimByMaterial
-		modifying := projectMode != "" || rectifyFlag || packFlag || hasTransform || hasUDIM || generateUV2 || copyUVStr != "" || swapUV || dropUV2
+		modifying := projectMode != "" || rectifyFlag || alignIslands || fixOverlaps || packFlag || hasTransform || hasUDIM || generateUV2 || copyUVStr != "" || swapUV || dropUV2
 		scenePath := args[0]
 		if out == "" {
 			if modifying {
@@ -289,7 +314,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .png or .glb, got %q", out)
 		}
 		if ext == ".glb" && !modifying {
-			return usagef("-o ending in .glb requires -project, -rectify, -pack, -udim, -udim-by-material, -generate-uv2, -copy-uv, -swap-uv, -drop-uv2, or a UV transform flag")
+			return usagef("-o ending in .glb requires -project, -rectify, -align-islands, -fix-overlaps, -pack, -udim, -udim-by-material, -generate-uv2, -copy-uv, -swap-uv, -drop-uv2, or a UV transform flag")
 		}
 
 		sc, ds, err := loadMeshInput(scenePath)
@@ -349,6 +374,37 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Rectified = true
 		}
+		if alignIslands {
+			alignRep, err := author.AlignBuiltUVIslands(sc.Built, objectID, author.UVAlignOptions{
+				Channel: channel,
+			})
+			if err != nil {
+				return err
+			}
+			doc.AlignedIslands = true
+			doc.AlignReport = &alignRep
+		}
+		if fixOverlaps {
+			fixSize := uvSize
+			if texSizeSet && !uvSizeSet {
+				fixSize = texSize
+			}
+			fixRep, err := author.FixBuiltUVOverlaps(sc.Built, objectID, author.UVOverlapFixOptions{
+				Size:     fixSize,
+				Margin:   margin,
+				NoRotate: noRotate || alignIslands,
+				Channel:  channel,
+			})
+			if err != nil {
+				return err
+			}
+			doc.FixedOverlaps = fixRep.Fixed
+			doc.OverlapFix = &fixRep
+			if fixRep.Fixed {
+				doc.Packed = true
+				doc.Charts = fixRep.Islands
+			}
+		}
 		if hasUDIM {
 			udimRep, err := scene.PackBuiltUDIM(sc.Built, objectID, scene.UDIMPackOptions{
 				Tiles:      udimTiles,
@@ -404,6 +460,25 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.ChannelOp = "drop-uv2"
+		}
+		if marginAudit {
+			auditTexSize := texSize
+			if !texSizeSet && uvSizeSet {
+				auditTexSize = uvSize
+			}
+			mRep, err := author.AuditBuiltUVMargins(sc.Built, objectID, author.UVMarginAuditOptions{
+				TexSize:     auditTexSize,
+				MinGutterPx: minGutterPx,
+				Channel:     channel,
+			})
+			if err != nil {
+				return err
+			}
+			doc.MarginAudit = &mRep
+			if !mRep.Passed {
+				doc.Error = fmt.Sprintf("margin audit failed at %dpx (min gutter %.1f px): %d island violation(s), %d border violation(s), min observed %.2f px",
+					mRep.TexSize, mRep.MinGutterPx, len(mRep.IslandViolations), len(mRep.BorderViolations), mRep.MinObservedPx)
+			}
 		}
 
 		auditUVSize := uvSize
@@ -467,6 +542,18 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 						id, st.HasUV, st.Coverage*100, st.OverlapRatio*100, st.OutOfBoundsTriangles, st.ZeroAreaUVTriangles,
 						st.AreaStretch, st.AngleDistortion, st.TexelDensity, udimSuffix)
 				}
+			}
+			if doc.AlignReport != nil {
+				fmt.Fprintf(a.stdout, "align-islands: %d/%d islands aligned\n", doc.AlignReport.AlignedIslands, doc.AlignReport.Islands)
+			}
+			if doc.OverlapFix != nil {
+				fmt.Fprintf(a.stdout, "fix-overlaps: overlaps %d -> %d (fixed=%v, islands=%d, margin=%dpx@%dpx)\n",
+					doc.OverlapFix.OverlapsBefore, doc.OverlapFix.OverlapsAfter, doc.OverlapFix.Fixed, doc.OverlapFix.Islands, doc.OverlapFix.Margin, doc.OverlapFix.Size)
+			}
+			if doc.MarginAudit != nil {
+				fmt.Fprintf(a.stdout, "margin-audit: passed=%v, islands=%d, min-observed=%.2f px, required=%.1f px @ %dpx (island-violations=%d, border-violations=%d)\n",
+					doc.MarginAudit.Passed, doc.MarginAudit.Islands, doc.MarginAudit.MinObservedPx, doc.MarginAudit.MinGutterPx, doc.MarginAudit.TexSize,
+					len(doc.MarginAudit.IslandViolations), len(doc.MarginAudit.BorderViolations))
 			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
