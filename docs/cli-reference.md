@@ -15678,6 +15678,28 @@ kiln texhologram [flags]
 | `-style style` | `scanline` | hologram style (scanline, shield, hud, matrix, wiregrid) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshbarn
+
+Generate a procedural gambrel barn, grain silo, horse stable, hay shed, or staddle-stone granary GLB.
+
+```sh
+kiln meshbarn [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional footprint depth in metres (0 uses style default) |
+| `-height metres` |  | optional ridge or overall height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-roof-color #RRGGBB` |  | optional roof sRGB #RRGGBB material colour override |
+| `-seed seed` | `1` | deterministic seed for subtle architectural variation |
+| `-silo` |  | attach a side cylindrical grain silo next to a gambrel barn |
+| `-style style` | `gambrel` | building style: gambrel, silo, stable, shed, or granary |
+| `-trim-color #RRGGBB` |  | optional trim/timber sRGB #RRGGBB material colour override |
+| `-wall-color #RRGGBB` |  | optional wall sRGB #RRGGBB material colour override |
+| `-width metres` |  | optional footprint width in metres (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
