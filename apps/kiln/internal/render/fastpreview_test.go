@@ -15,6 +15,22 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
+func TestFastPreviewNearClip(t *testing.T) {
+	for _, w := range []float32{-1, .1, 1} {
+		tri := [3]fpClipVert{{clipW: w, clipZ: -1}, {clipW: 3, clipZ: 1, u: 1}, {clipW: 3, clipZ: 1, u: 1}}
+		var out [4]fpClipVert
+		if n := clipNearFast(tri, &out); n != 4 {
+			t.Fatalf("w=%g: got %d vertices", w, n)
+		}
+		for _, i := range []int{0, 3} {
+			v := out[i]
+			if v.clipZ != 0 || v.clipW != (w+3)/2 || v.u != .5 {
+				t.Fatalf("w=%g: bad intersection %+v", w, v)
+			}
+		}
+	}
+}
+
 // makeTestSphereMesh builds an indexed UV sphere with normals, UVs, and tangents.
 // Total triangles = 2 * uSegs * vSegs.
 func makeTestSphereMesh(uSegs, vSegs int, radius float32) render3d.Mesh {

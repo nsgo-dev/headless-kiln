@@ -24,9 +24,9 @@ import (
 const ShadingSilhouette = "silhouette"
 
 const (
-	fastTileSize     = 32
-	fastTilePixels   = fastTileSize * fastTileSize
-	fastNearEps      = float32(1e-4)
+	fastTileSize   = 32
+	fastTilePixels = fastTileSize * fastTileSize
+
 	fastParallelVert = 4096
 )
 
@@ -475,7 +475,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					}
 
 					var oc uint8
-					if clip.W <= fastNearEps || clip.Z < 0 {
+					if clip.W <= 0 || clip.Z < 0 {
 						oc |= ocNear
 					}
 					if clip.Z > clip.W {
@@ -499,7 +499,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 						nx: wn.X, ny: wn.Y, nz: wn.Z,
 						outcode: oc,
 					}
-					if clip.W > fastNearEps {
+					if oc&ocNear == 0 {
 						invW := 1 / clip.W
 						v.invW = invW
 						v.scrX = (clip.X*invW + 1) * 0.5 * fw
@@ -576,7 +576,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 						fnx, fny, fnz = fn.X, fn.Y, fn.Z
 					}
 
-					if v0.clipW > fastNearEps && v1.clipW > fastNearEps && v2.clipW > fastNearEps {
+					if (v0.outcode|v1.outcode|v2.outcode)&ocNear == 0 {
 						area := (v1.scrX-v0.scrX)*(v2.scrY-v0.scrY) - (v1.scrY-v0.scrY)*(v2.scrX-v0.scrX)
 						if area > -1e-4 && area < 1e-4 {
 							continue
@@ -648,6 +648,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					}
 					for k := 1; k+1 < nClip; k++ {
 						c0, c1, c2 := &clipBuf[0], &clipBuf[k], &clipBuf[k+1]
+						if c0.clipW <= 0 || c1.clipW <= 0 || c2.clipW <= 0 {
+							continue
+						}
 						invW0, invW1, invW2 := 1/c0.clipW, 1/c1.clipW, 1/c2.clipW
 						x0, y0, z0 := (c0.clipX*invW0+1)*0.5*fw, (1-c0.clipY*invW0)*0.5*fh, c0.clipZ*invW0
 						x1, y1, z1 := (c1.clipX*invW1+1)*0.5*fw, (1-c1.clipY*invW1)*0.5*fh, c1.clipZ*invW1
@@ -1266,24 +1269,25 @@ func fpVertexToClip(v *fpVertex, useFaceN bool, fnx, fny, fnz float32) fpClipVer
 	return cv
 }
 
+// Clip at Z=0 in homogeneous coordinates. Clipping at W close to zero projects large crossing faces far beyond the viewport and loses depth precision.
 func clipNearFast(tri [3]fpClipVert, out *[4]fpClipVert) int {
 	n := 0
 	for i := range 3 {
 		a := tri[i]
 		b := tri[(i+1)%3]
-		aIn := a.clipW > fastNearEps
-		bIn := b.clipW > fastNearEps
+		aIn := a.clipZ >= 0
+		bIn := b.clipZ >= 0
 		if aIn {
 			out[n] = a
 			n++
 		}
-		if aIn != bIn {
-			t := (fastNearEps - a.clipW) / (b.clipW - a.clipW)
+		if aIn != bIn && a.clipZ != 0 && b.clipZ != 0 {
+			t := a.clipZ / (a.clipZ - b.clipZ)
 			u := 1 - t
 			out[n] = fpClipVert{
 				clipX: a.clipX*u + b.clipX*t,
 				clipY: a.clipY*u + b.clipY*t,
-				clipZ: a.clipZ*u + b.clipZ*t,
+				clipZ: 0,
 				clipW: a.clipW*u + b.clipW*t,
 				nx:    a.nx*u + b.nx*t,
 				ny:    a.ny*u + b.ny*t,
