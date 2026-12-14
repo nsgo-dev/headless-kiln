@@ -24,6 +24,7 @@ const (
 	UVProjectCylinder UVProjectMode = "cylinder"
 	UVProjectSphere   UVProjectMode = "sphere"
 	UVProjectUnfold   UVProjectMode = "unfold"
+	UVProjectLSCM     UVProjectMode = "lscm"
 )
 
 const (
@@ -36,9 +37,10 @@ const (
 // UVProjectOptions configures ProjectBuiltUVs.
 type UVProjectOptions struct {
 	Mode       UVProjectMode
-	AngleLimit float64       // degrees for smart mode (default 66, must be in (0, 90))
+	AngleLimit float64       // degrees for smart/lscm mode (default 66, must be in (0, 90))
+	Seams      UVSeamMode    // "auto" (default), "sharp", or "symmetry" for lscm mode
 	Axis       string        // "x", "y" (default), or "z" for cylinder/sphere
-	Pack       bool          // pack islands after projection (always applied for smart, box, unfold; optional for cylinder/sphere)
+	Pack       bool          // pack islands after projection (always applied for smart, box, unfold, lscm; optional for cylinder/sphere)
 	PackOpts   UVPackOptions // Size, Margin, TexelDensity, NoRotate
 }
 
@@ -57,9 +59,18 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 	}
 	mode := UVProjectMode(strings.ToLower(strings.TrimSpace(string(opts.Mode))))
 	switch mode {
-	case UVProjectSmart, UVProjectBox, UVProjectCylinder, UVProjectSphere, UVProjectUnfold:
+	case UVProjectSmart, UVProjectBox, UVProjectCylinder, UVProjectSphere, UVProjectUnfold, UVProjectLSCM:
 	default:
-		return UVProjectReport{}, fmt.Errorf("unknown UV projection mode %q (want smart, box, cylinder, sphere or unfold)", opts.Mode)
+		return UVProjectReport{}, fmt.Errorf("unknown UV projection mode %q (want smart, box, cylinder, sphere, unfold or lscm)", opts.Mode)
+	}
+	seams := UVSeamMode(strings.ToLower(strings.TrimSpace(string(opts.Seams))))
+	if seams == "" {
+		seams = UVSeamAuto
+	}
+	switch seams {
+	case UVSeamAuto, UVSeamSharp, UVSeamSymmetry:
+	default:
+		return UVProjectReport{}, fmt.Errorf("unknown UV seam mode %q (want auto, sharp or symmetry)", opts.Seams)
 	}
 	angleLimit := opts.AngleLimit
 	if angleLimit == 0 {
@@ -95,7 +106,7 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 		worldPos  [][][3]float64
 	)
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
-	needsExplicitPack := mode == UVProjectSmart || mode == UVProjectBox || mode == UVProjectUnfold
+	needsExplicitPack := mode == UVProjectSmart || mode == UVProjectBox || mode == UVProjectUnfold || mode == UVProjectLSCM
 
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -137,6 +148,8 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 				cornerUV, triChart = boxProjectCharts(src, srcWM)
 			case UVProjectUnfold:
 				cornerUV, triChart = unfoldProjectCharts(src, srcWM)
+			case UVProjectLSCM:
+				cornerUV, triChart = lscmProjectCharts(src, srcWM, angleLimit, seams)
 			case UVProjectCylinder:
 				cornerUV = cylinderProjectUV(src, srcWM, axis)
 			case UVProjectSphere:
