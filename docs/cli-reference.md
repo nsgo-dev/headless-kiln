@@ -3663,6 +3663,25 @@ kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-o file` |  | output engine-ready tactical AI manifest JSON file |
 | `-waypoint-spacing metres` | `3` | target spacing between patrol graph waypoints in metres |
 
+## kiln bush
+
+Generate procedural game shrubs, berry bushes, ferns, ivy walls, hanging vines or desert cacti.
+
+```sh
+kiln bush [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-density multiplier` | `1` | foliage and stem density multiplier (0.1-4.0) |
+| `-height metres` |  | target height or vine drop in metres (0 uses type default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-season season` | `summer` | foliage palette season: spring, summer, autumn or winter |
+| `-seed seed` | `42` | deterministic RNG seed |
+| `-type type` | `shrub` | species type: shrub, berry-bush, fern-cluster, ivy-wall, hanging-vine or desert-cactus |
+| `-width metres` |  | target spread width in metres (0 uses type default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

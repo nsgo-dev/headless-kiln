@@ -1,0 +1,131 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// bushCommand generates procedural game shrubs, berry bushes, fern clusters, climbing ivy walls,
+// ceiling-anchored hanging vines, and fluted desert cacti with outward canopy normals and COLOR_0
+// wind + core-AO vertex weights.
+var bushCommand = &command{
+	name:    "bush",
+	summary: "Generate procedural game shrubs, berry bushes, ferns, ivy walls, hanging vines or desert cacti",
+	define:  defineBush,
+}
+
+type bushResult struct {
+	result
+	File          string    `json:"file"`
+	Bytes         int       `json:"bytes"`
+	Meshes        int       `json:"meshes"`
+	Materials     []string  `json:"materials"`
+	Type          string    `json:"type"`
+	Season        string    `json:"season"`
+	Seed          int64     `json:"seed"`
+	Width         float64   `json:"width"`
+	Height        float64   `json:"height"`
+	Density       float64   `json:"density"`
+	Stems         int       `json:"stems,omitempty"`
+	LeafCards     int       `json:"leafCards,omitempty"`
+	Berries       int       `json:"berries,omitempty"`
+	Vertices      int       `json:"vertices"`
+	Triangles     int       `json:"triangles"`
+	Bounds        scene.Box `json:"bounds"`
+	HasTangents   bool      `json:"hasTangents"`
+	HasWindColors bool      `json:"hasWindColors"`
+}
+
+func defineBush(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		kind    string
+		width   float64
+		height  float64
+		density float64
+		season  string
+		seed    int64
+		out     string
+		asJSON  bool
+	)
+	fs.StringVar(&kind, "type", scene.BushTypeShrub, "species `type`: shrub, berry-bush, fern-cluster, ivy-wall, hanging-vine or desert-cactus")
+	fs.Float64Var(&width, "width", 0, "target spread width in `metres` (0 uses type default)")
+	fs.Float64Var(&height, "height", 0, "target height or vine drop in `metres` (0 uses type default)")
+	fs.Float64Var(&density, "density", scene.DefaultBushDensity, fmt.Sprintf("foliage and stem density `multiplier` (%.1f-%.1f)", scene.MinBushDensity, scene.MaxBushDensity))
+	fs.StringVar(&season, "season", scene.BushSeasonSummer, "foliage palette `season`: spring, summer, autumn or winter")
+	fs.Int64Var(&seed, "seed", scene.DefaultBushSeed, "deterministic RNG `seed`")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("bush takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("bush needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+
+		spec := scene.BushSpec{
+			Type:    kind,
+			Width:   width,
+			Height:  height,
+			Density: density,
+			Season:  season,
+			Seed:    seed,
+		}
+		builtScene, stats, err := scene.BuildBush(spec)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		doc := bushResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "bush",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			File:          out,
+			Bytes:         len(glbBytes),
+			Meshes:        report.Meshes,
+			Materials:     stats.Materials,
+			Type:          stats.Type,
+			Season:        stats.Season,
+			Seed:          stats.Seed,
+			Width:         stats.Width,
+			Height:        stats.Height,
+			Density:       stats.Density,
+			Stems:         stats.Stems,
+			LeafCards:     stats.LeafCards,
+			Berries:       stats.Berries,
+			Vertices:      stats.Vertices,
+			Triangles:     stats.Triangles,
+			Bounds:        stats.Bounds,
+			HasTangents:   stats.HasTangents,
+			HasWindColors: stats.HasWindColors,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated %s (%s, seed %d, %d tris, materials: %s) -> %s (%d bytes)\n",
+				stats.Type, stats.Season, stats.Seed, stats.Triangles, strings.Join(stats.Materials, ","), out, len(glbBytes))
+		})
+	}
+}
