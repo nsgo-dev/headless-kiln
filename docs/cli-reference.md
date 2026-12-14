@@ -12711,6 +12711,27 @@ kiln texperlin [flags]
 | `-warp amplitude` | `0.35` | periodic domain warp amplitude (0..4) |
 | `-width width` | `256` | output texture width in pixels (16..4096) |
 
+## kiln texlensflare
+
+Synthesize procedural optical lens-flare, sun starburst, anamorphic streak, bokeh, sparkle, and halo VFX sprites.
+
+```sh
+kiln texlensflare [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blades sides` | `6` | aperture polygon sides for bokeh (3..12) |
+| `-chromatic strength` | `0.35` | rainbow dispersion strength on halos and rings (0..1) |
+| `-color #RRGGBB` |  | optional #RRGGBB primary tint override |
+| `-intensity multiplier` | `1` | optical brightness multiplier (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output lens-flare PNG file (required) |
+| `-preset preset` | `sun` | optical flare preset (sun, anamorphic, bokeh, sparkle, ring) |
+| `-rays count` | `8` | diffraction starburst count for sun and sparkle (2..32) |
+| `-size size` | `256` | square texture size in pixels (32..2048) |
+| `-transparent` |  | encode flare intensity into alpha for standard alpha-blended quads instead of additive RGB on black |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
