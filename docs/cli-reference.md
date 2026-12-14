@@ -14286,6 +14286,28 @@ kiln meshtorch [flags]
 | `-style style` | `sconce` | torch style: sconce, handheld, cage, tiki, or arcane |
 | `-wood-color #RRGGBB` | `#5c3a21` | wood shaft sRGB #RRGGBB base color |
 
+## kiln meshcontainer
+
+Generate procedural ISO shipping containers, walkthrough open-door cargo boxes, tanktainers, and sci-fi drop-freight pods.
+
+```sh
+kiln meshcontainer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` | `#2c5d8f` | painted steel body sRGB #RRGGBB base color |
+| `-door-angle angle` |  | rear double-door opening angle in degrees (0..160; default 110 for open, 0 otherwise) |
+| `-height height` |  | container height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | container length in metres (0 uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-ribs ribs` | `16` | number of side corrugation or structural ribs per side (2..64) |
+| `-seed seed` |  | deterministic seed for subtle procedural variation |
+| `-style style` | `iso20` | container style: iso20, iso40, open, tank, or scifi |
+| `-trim-color #RRGGBB` | `#8c9298` | metallic hardware and corner trim sRGB #RRGGBB base color |
+| `-width width` |  | container width in metres (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
