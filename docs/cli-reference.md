@@ -8262,6 +8262,26 @@ kiln butcher [flags]
 | `-type preset` | `chopping-block` | butcher prop preset: chopping-block, deli-counter, cleaver-rack, brass-scale, sausage-rail, cold-locker, tile-sink, butcher-shop |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln animsnap
+
+Snap animation keyframes onto a frame grid and optionally switch samplers to stepped hold.
+
+```sh
+kiln animsnap [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels channels` | `all` | comma-separated target channels: all, translation, rotation, scale, weights |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-dedup` | `true` | collapse duplicate keyframes that land on the same snapped timestamp |
+| `-fps rate` | `30` | target frame-grid rate in Hz (1..240) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `nearest` | timestamp rounding mode: nearest, floor, or ceil |
+| `-o file` |  | output file (.glb), required |
+| `-step frame` | `1` | snap to every N-th frame (1..12; 1=on 1s, 2=on 2s, 3=on 3s) |
+| `-stepped` |  | switch snapped sampler interpolation to glTF STEP (constant hold) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
