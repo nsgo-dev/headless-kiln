@@ -5223,6 +5223,32 @@ kiln arctic [flags]
 | `-type preset` | `igloo` | arctic environment preset: igloo, iceberg, glacier-arch, polar-cabin, dog-sled, snow-pine, ice-crystal, arctic-outpost |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln matswap
+
+Inspect, override or reskin PBR material slots in a GLB with presets or direct parameter flags.
+
+```sh
+kiln matswap [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha [0, 1]` | `1` | base color alpha override in \[0, 1\] |
+| `-alpha-mode mode` |  | glTF alpha mode: opaque, mask or blend |
+| `-color #RRGGBB` |  | base color RGB override #RRGGBB or \`RRGGBB\` |
+| `-double-sided flag` |  | double-sided shading flag: true or false |
+| `-emissive #RRGGBB` |  | emissive color RGB override #RRGGBB or \`RRGGBB\` |
+| `-emissive-strength multiplier` | `1` | emissive intensity multiplier (>= 0, default 1.0 when -emissive is set) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list every material slot's PBR parameters and exit (no -o required) |
+| `-metallic [0, 1]` |  | metallic factor override in \[0, 1\] |
+| `-o file` |  | output GLB file (required unless -list is set) |
+| `-preset preset` |  | built-in PBR skin preset: gold, chrome, obsidian, hologram, clay, damaged, frozen, molten |
+| `-roughness [0, 1]` |  | roughness factor override in \[0, 1\] |
+| `-slot selector` | `*` | target material slot selector: \*, exact name, substring/glob or index list (e.g. 0,2) |
+| `-strip-textures` |  | remove baseColorTexture from targeted slots so color overrides show cleanly |
+| `-tint #RRGGBB` |  | non-destructive base color tint multiplier #RRGGBB or \`RRGGBB\` |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
