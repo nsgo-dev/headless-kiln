@@ -1,0 +1,236 @@
+package scene
+
+import (
+	"math"
+	"testing"
+	"testing/fstest"
+)
+
+// navQuadTris returns two CCW (upward +Y) triangles covering [x0,x1] x [z0,z1] at height y.
+func navQuadTris(x0, z0, x1, z1, y float64) [][3][3]float64 {
+	// Viewed from +Y (X right, Z down): (x0,z0) -> (x0,z1) -> (x1,z1) -> (x1,z0) is CCW (+Y normal).
+	p00 := [3]float64{x0, y, z0}
+	p01 := [3]float64{x0, y, z1}
+	p11 := [3]float64{x1, y, z1}
+	p10 := [3]float64{x1, y, z0}
+	return [][3][3]float64{
+		{p00, p01, p11},
+		{p00, p11, p10},
+	}
+}
+
+// navWallTris returns two vertical triangles along X from x0 to x1 at z, from y0 to y1.
+func navWallTris(x0, x1, z, y0, y1 float64) [][3][3]float64 {
+	p00 := [3]float64{x0, y0, z}
+	p10 := [3]float64{x1, y0, z}
+	p11 := [3]float64{x1, y1, z}
+	p01 := [3]float64{x0, y1, z}
+	return [][3][3]float64{
+		{p00, p10, p11},
+		{p00, p11, p01},
+	}
+}
+
+func TestNavMeshSlopeAndMerge(t *testing.T) {
+	var tris [][3][3]float64
+	// 2x2 flat floor grid at y=0 (8 triangles, total area 4.0 m^2).
+	for ix := range 2 {
+		for iz := range 2 {
+			tris = append(tris, navQuadTris(float64(ix), float64(iz), float64(ix+1), float64(iz+1), 0)...)
+		}
+	}
+	// Vertical wall along z=0 (slope 90 deg -> rejected).
+	tris = append(tris, navWallTris(0, 2, 0, 0, 3)...)
+
+	// Walkable ramp attached at x=2..4, rising from y=0 to y=1 (~26.6 deg <= 45 deg).
+	r0 := [3]float64{2, 0, 0}
+	r1 := [3]float64{2, 0, 2}
+	r2 := [3]float64{4, 1, 2}
+	r3 := [3]float64{4, 1, 0}
+	tris = append(tris,
+		[3][3]float64{r0, r1, r2},
+		[3][3]float64{r0, r2, r3},
+	)
+
+	// Steep ramp at x=6..7, rising from y=0 to y=3 (~71.6 deg > 45 deg -> rejected).
+	s0 := [3]float64{6, 0, 0}
+	s1 := [3]float64{6, 0, 2}
+	s2 := [3]float64{7, 3, 2}
+	s3 := [3]float64{7, 3, 0}
+	tris = append(tris,
+		[3][3]float64{s0, s1, s2},
+		[3][3]float64{s0, s2, s3},
+	)
+
+	nm, err := BuildNavMeshTriangles(tris, DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatalf("BuildNavMeshTriangles: %v", err)
+	}
+	// Expected walkable area: 4.0 (floor) + 2*sqrt(5) (ramp) ~= 8.472136
+	wantArea := 4.0 + 2.0*math.Sqrt(5.0)
+	if math.Abs(nm.TotalArea-wantArea) > 1e-4 {
+		t.Fatalf("TotalArea = %.6f, want %.6f", nm.TotalArea, wantArea)
+	}
+	if len(nm.Regions) != 1 {
+		t.Fatalf("Regions = %d, want 1", len(nm.Regions))
+	}
+	if nm.Stats.SlopeWalkable != 10 {
+		t.Fatalf("SlopeWalkable = %d, want 10", nm.Stats.SlopeWalkable)
+	}
+	// Merging should reduce the 10 triangles into fewer convex polygons.
+	if len(nm.Polys) >= 10 {
+		t.Fatalf("expected convex polygon merging to reduce 10 tris, got %d polys", len(nm.Polys))
+	}
+
+	// Path from floor corner to top of walkable ramp must succeed.
+	path := nm.FindPath([3]float64{0.2, 0, 0.2}, [3]float64{3.8, 0.9, 1.8})
+	if !path.Found {
+		t.Fatalf("expected path from floor to ramp, got Found=false")
+	}
+	if len(path.PolyIDs) == 0 || path.Length <= 0 {
+		t.Fatalf("invalid path: %+v", path)
+	}
+}
+
+func TestNavMeshHeadroomRaycast(t *testing.T) {
+	var tris [][3][3]float64
+	// Left floor [0,2]x[0,2] at y=0 (open sky / high ceiling at y=3.0).
+	tris = append(tris, navQuadTris(0, 0, 2, 2, 0)...)
+	// High ceiling over left floor at y=3.0 (clearance 3.0 >= 1.8).
+	tris = append(tris, navQuadTris(0, 0, 2, 2, 3.0)...)
+
+	// Right floor [2,4]x[0,2] at y=0.
+	tris = append(tris, navQuadTris(2, 0, 4, 2, 0)...)
+	// Low ceiling over right floor at y=1.2 (clearance 1.2 < 1.8 -> must reject right floor).
+	tris = append(tris, navQuadTris(2, 0, 4, 2, 1.2)...)
+
+	nm, err := BuildNavMeshTriangles(tris, DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatalf("BuildNavMeshTriangles: %v", err)
+	}
+	if nm.Stats.HeadroomRejected < 2 {
+		t.Fatalf("HeadroomRejected = %d, want >= 2", nm.Stats.HeadroomRejected)
+	}
+	// Right floor (y=0) is blocked by low ceiling at y=1.2, while left floor (y=0), low ceiling top (y=1.2), and high ceiling top (y=3.0) are walkable.
+	// Verify no polygon exists at x in [2,4] with y near 0.
+	for _, p := range nm.Polys {
+		if p.Centroid[0] > 2.1 && math.Abs(p.Centroid[1]) < 0.1 {
+			t.Fatalf("polygon under low ceiling survived headroom filter: %+v", p)
+		}
+	}
+}
+
+func TestNavMeshStepsAndDisconnectedRegions(t *testing.T) {
+	var tris [][3][3]float64
+	// 3-step staircase: each tread is 1m x 2m (area 2.0 m^2), rising by 0.25m per step.
+	tris = append(tris, navQuadTris(0, 0, 1, 2, 0.00)...)
+	tris = append(tris, navQuadTris(1, 0, 2, 2, 0.25)...)
+	tris = append(tris, navQuadTris(2, 0, 3, 2, 0.50)...)
+
+	// Tiny disconnected island (0.2m x 0.2m = 0.04 m^2 < 0.5 m^2 -> pruned).
+	tris = append(tris, navQuadTris(10, 10, 10.2, 10.2, 0)...)
+
+	// Separate reachable-size platform (2m x 2m = 4.0 m^2) far away at x=20..22.
+	tris = append(tris, navQuadTris(20, 0, 22, 2, 0)...)
+
+	nm, err := BuildNavMeshTriangles(tris, DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatalf("BuildNavMeshTriangles: %v", err)
+	}
+	if nm.Stats.PrunedIslands != 1 {
+		t.Fatalf("PrunedIslands = %d, want 1", nm.Stats.PrunedIslands)
+	}
+	if nm.Stats.StepConnections < 2 {
+		t.Fatalf("StepConnections = %d, want >= 2", nm.Stats.StepConnections)
+	}
+	if len(nm.Regions) != 2 {
+		t.Fatalf("Regions = %d, want 2 (staircase + separate platform)", len(nm.Regions))
+	}
+	// Largest region first: staircase (6.0 m^2) is region 0, platform (4.0 m^2) is region 1.
+	if math.Abs(nm.Regions[0].Area-6.0) > 1e-4 || math.Abs(nm.Regions[1].Area-4.0) > 1e-4 {
+		t.Fatalf("unexpected region areas: %+v", nm.Regions)
+	}
+
+	// Path up the stairs must succeed.
+	upPath := nm.FindPath([3]float64{0.5, 0, 1.0}, [3]float64{2.5, 0.5, 1.0})
+	if !upPath.Found {
+		t.Fatalf("expected path up stairs, got Found=false")
+	}
+
+	// Path across the chasm to the disconnected platform must fail.
+	gapPath := nm.FindPath([3]float64{0.5, 0, 1.0}, [3]float64{21.0, 0, 1.0})
+	if gapPath.Found {
+		t.Fatalf("expected no path across disconnected regions, got %+v", gapPath)
+	}
+
+	// With MaxStep=0.1, the 0.25m steps disconnect into 3 separate regions (+ platform = 4).
+	strictOpts := DefaultNavMeshOptions()
+	strictOpts.MaxStep = 0.1
+	nmStrict, err := BuildNavMeshTriangles(tris, strictOpts)
+	if err != nil {
+		t.Fatalf("BuildNavMeshTriangles strict: %v", err)
+	}
+	if nmStrict.Stats.StepConnections != 0 {
+		t.Fatalf("strict StepConnections = %d, want 0", nmStrict.Stats.StepConnections)
+	}
+	if len(nmStrict.Regions) != 4 {
+		t.Fatalf("strict Regions = %d, want 4", len(nmStrict.Regions))
+	}
+	noStepPath := nmStrict.FindPath([3]float64{0.5, 0, 1.0}, [3]float64{2.5, 0.5, 1.0})
+	if noStepPath.Found {
+		t.Fatalf("expected no path up stairs when MaxStep < riser height")
+	}
+}
+
+func TestNavMeshDeterminismAndGLBExport(t *testing.T) {
+	var tris [][3][3]float64
+	tris = append(tris, navQuadTris(0, 0, 2, 2, 0)...)
+	tris = append(tris, navQuadTris(2, 0, 4, 2, 0)...)
+	tris = append(tris, navQuadTris(10, 0, 12, 2, 0)...)
+
+	nm1, err := BuildNavMeshTriangles(tris, DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatalf("BuildNavMeshTriangles #1: %v", err)
+	}
+
+	// Reverse triangle order and confirm identical output.
+	rev := make([][3][3]float64, len(tris))
+	for i := range tris {
+		rev[i] = tris[len(tris)-1-i]
+	}
+	nm2, err := BuildNavMeshTriangles(rev, DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatalf("BuildNavMeshTriangles #2: %v", err)
+	}
+	if len(nm1.Polys) != len(nm2.Polys) || len(nm1.Regions) != len(nm2.Regions) {
+		t.Fatalf("non-deterministic counts: (%d,%d) vs (%d,%d)", len(nm1.Polys), len(nm1.Regions), len(nm2.Polys), len(nm2.Regions))
+	}
+	if math.Abs(nm1.TotalArea-nm2.TotalArea) > 1e-9 {
+		t.Fatalf("non-deterministic area: %v vs %v", nm1.TotalArea, nm2.TotalArea)
+	}
+
+	// Export visual GLB lifted by 0.02m and verify it reloads cleanly.
+	glbBytes, err := EncodeNavMeshGLB(nm1, DefaultNavVisualLift)
+	if err != nil {
+		t.Fatalf("EncodeNavMeshGLB: %v", err)
+	}
+	if len(glbBytes) < 20 {
+		t.Fatalf("exported GLB too small: %d bytes", len(glbBytes))
+	}
+	memFS := fstest.MapFS{
+		"nav.glb": &fstest.MapFile{Data: glbBytes},
+	}
+	sc, ds, err := LoadModelFS(memFS, "nav.glb", ImportOptions{})
+	if err != nil {
+		t.Fatalf("LoadModelFS nav.glb: %v (diags=%v)", err, ds)
+	}
+	meshes := WorldMeshes(sc)
+	if len(meshes) == 0 || len(meshes[0].Verts) == 0 {
+		t.Fatalf("reloaded nav.glb has no meshes")
+	}
+	for _, v := range meshes[0].Verts {
+		if math.Abs(v[1]-DefaultNavVisualLift) > 1e-4 {
+			t.Fatalf("expected navmesh vertex lifted to y=%.4f, got %.6f", DefaultNavVisualLift, v[1])
+		}
+	}
+}
