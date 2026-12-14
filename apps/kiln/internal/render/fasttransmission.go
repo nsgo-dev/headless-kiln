@@ -18,7 +18,7 @@ type previewGlass struct {
 }
 
 func transmits(m *scenemodel.Material) bool {
-	return m.Transmission > 0 && !m.Unlit && m.Shader == nil && m.Metallic < 1
+	return m.Transmission > 0 && !m.Unlit && m.Shader == nil && (m.Metallic < 1 || m.MetallicRoughnessTexture != nil)
 }
 
 func hasPreviewGlass(b *scenemodel.Built) bool {
@@ -48,7 +48,6 @@ func hasPreviewGlass(b *scenemodel.Built) bool {
 				}
 			}
 		}
-
 	}
 	return false
 }
@@ -58,16 +57,21 @@ func (p *fpPartInfo) transmissionAt(t *fpTri, a, b, c float32) float32 {
 	if g.mask == nil {
 		return clamp01f32(g.factor)
 	}
-	sample := func(u, v float32) float32 {
+	return clamp01f32(g.factor * p.sampleLinearMap(g.mask, t, a, b, c).X)
+}
+
+func (p *fpPartInfo) sampleLinearMap(tex *texsample.Sampler, t *fpTri, a, b, c float32) math3d.Vec3 {
+	sample := func(u, v float32) math3d.Vec3 {
 		uv := p.uvTransform
-		return float32(g.mask.Sample(float64(u*uv.Scale[0]+uv.Offset[0]), float64(v*uv.Scale[1]+uv.Offset[1]), false)[0])
+		s := tex.Sample(float64(u*uv.Scale[0]+uv.Offset[0]), float64(v*uv.Scale[1]+uv.Offset[1]), false)
+		return math3d.Vec3{X: float32(s[0]), Y: float32(s[1]), Z: float32(s[2])}
 	}
 	pos := t.localPosition(a, b, c)
 	if p.projection == nil {
-		return clamp01f32(g.factor * sample(pos.X, pos.Y))
+		return sample(pos.X, pos.Y)
 	}
 	w := render3d.EvaluateTerrainTriplanarWeights(t.localNormal(a, b, c), render3d.DefaultTerrainTriplanarSharp)
-	return clamp01f32(g.factor * (w.X*sample(pos.Z, -pos.Y) + w.Y*sample(pos.X, pos.Z) + w.Z*sample(pos.X, -pos.Y)))
+	return sample(pos.Z, -pos.Y).Scale(w.X).Add(sample(pos.X, pos.Z).Scale(w.Y)).Add(sample(pos.X, -pos.Y).Scale(w.Z))
 }
 
 // The second pass reads an immutable, opaque color and depth buffer across tile boundaries.
@@ -129,17 +133,17 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior floa
 	return (hit.X+1)*.5*float32(w) - .5, (1-hit.Y)*.5*float32(h) - .5, cos
 }
 
-func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, p *fpPartInfo, amount float32) color.RGBA {
+func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, ior float32, paint animeSurface, amount float32) color.RGBA {
 	if amount <= 0 {
 		return src
 	}
-	ior := max(1, p.glass.ior)
+	ior = max(1, ior)
 	u, v, cos := f.refract(x, y, z, n, ior)
-	metal := clamp01f32(p.anime.metallic)
+	metal := clamp01f32(paint.metallic)
 	r := (ior - 1) / (ior + 1)
 	m := 1 - cos
 	through := amount * (1 - metal) * (1 - m*m*m*m*m)
-	bg := f.sample(u, v, z, x, y, clamp01f32(p.anime.roughness))
+	bg := f.sample(u, v, z, x, y, clamp01f32(paint.roughness))
 	channel := func(c uint8, tint, behind float32) uint8 {
 		f0 := r*r*(1-metal) + tint*metal
 		weight := through * (1 - clamp01f32(f0))
