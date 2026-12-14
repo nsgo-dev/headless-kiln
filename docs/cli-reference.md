@@ -5781,100 +5781,80 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln textransform
+## kiln manifold
 
-Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
+Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
 
 ```sh
-kiln textransform [flags] <input-image>
+kiln manifold [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
-| `-flip-h` |  | flip image horizontally |
-| `-flip-v` |  | flip image vertically |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
-| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
-| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
-| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
-| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
+| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
+| `-o file` |  | optional repaired output GLB file |
+| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
+| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
+| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
 
-## kiln texmask
+## kiln marina
 
-Generate binary threshold, Sobel edge, morphological erode/dilate or exact Euclidean SDF masks from textures.
+Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
 
 ```sh
-kiln texmask [flags] <input-image>
+kiln marina [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-invert` |  | invert output mask values |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `sdf` | mask mode (sdf, threshold, sobel, erode or dilate) |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-radius pixels` | `2` | morphological disk kernel radius in pixels for erode/dilate modes (1..32) |
-| `-softness width` |  | smoothstep feather width for threshold mode (0..0.5) |
-| `-source source` | `luma` | input channel source (luma, alpha, r, g or b) |
-| `-spread pixels` | `16` | SDF max distance spread in pixels (1..128) |
-| `-threshold threshold` | `0.5` | foreground threshold (0..1) |
-
-## kiln texbleed
-
-Extrude opaque edge RGB colors into transparent pixels while preserving alpha to prevent bilinear and mipmap halos.
-
-```sh
-kiln texbleed [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-cutoff threshold` |  | alpha threshold (0..254): pixels with alpha \<= threshold receive bled RGB |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-preserve-alpha` | `true` | keep the original alpha channel unchanged (false sets bled pixels to A=255 for inspection) |
-| `-radius pixels` |  | maximum dilation passes in pixels (0 flood-fills the entire transparent region) |
-| `-tile` |  | wrap 8-neighbor lookups across opposite edges for seamless textures |
-
-## kiln izakaya
-
-Generate procedural Japanese izakaya, ramen yatai, sushi counters, noren arches, chochin lantern clusters, sake barrel walls, vending machines and tatami booths.
-
-```sh
-kiln izakaya [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with night alleyway lighting |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `shinjuku-night` | material and lighting style: shinjuku-night, kyoto-cedar, neon-alley, rainy-noir |
-| `-type preset` | `ramen-yatai` | izakaya preset: ramen-yatai, sushi-counter, noren-arch, lantern-cluster, sake-wall, vending-machine, tatami-booth, izakaya-alley |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
+| `-style style` | `new-england-cedar` | regional material style: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
+| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln texgamma
+## kiln animphase
 
-Convert texture color spaces and transfer functions (IEC 61966-2-1 sRGB/linear, power gamma, linear EV exposure, Rec.709 luma, Rec.709-to-sRGB).
+Cyclically phase-shift a looping animation clip or generate staggered-phase crowd variants in a .glb.
 
 ```sh
-kiln texgamma [flags] <input-image>
+kiln animphase [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-ev stops` |  | exposure stops (-10..10) applied in linear light for -op exposure |
-| `-gamma exponent` | `2.2` | power-law exponent (0.05..10.0) for -op pow |
+| `-clip name` |  | target animation clip name (default the first clip) |
+| `-fps rate` | `30` | resampling frame rate in frames per second for cyclic evaluation (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-op operation` | `srgb-to-linear` | color-space operation: srgb-to-linear, linear-to-srgb, pow, exposure, luma or rec709-to-srgb |
-| `-preserve-alpha` | `true` | keep the input alpha channel unchanged (false sets output alpha to 255) |
+| `-o file` |  | output file (.glb), required |
+| `-phase shift` |  | normalized cyclic phase shift in \[0, 1) wrapped modulo 1 (excludes -shift-sec) |
+| `-shift-sec seconds` |  | cyclic phase shift in seconds wrapped modulo clip duration (excludes -phase) |
+| `-variants N` |  | append N (>= 2) evenly staggered-phase variant clips named \<clip>\_p0..\<clip>\_p(N-1) |
+
+## kiln bunker
+
+Generate procedural underground fallout bunker and military command vault prop assets (blast doors, airlock hatches, comms consoles, supply racks, diesel generators, bunk alcoves, vent scrubbers and command bunker vignettes).
+
+```sh
+kiln bunker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with underground vault and warning beacon lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `coldwar-olive` | material and lighting style: coldwar-olive, vault-cobalt, concrete-rust, red-alert |
+| `-type preset` | `blast-door` | underground bunker preset: blast-door, airlock-hatch, comms-console, supply-rack, generator-unit, bunk-alcove, vent-duct, command-bunker |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
 
