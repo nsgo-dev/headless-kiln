@@ -23,6 +23,7 @@ func TestSculptSpecEnums(t *testing.T) {
 		{"sculpt.go", "CompileSculptCtx", "sh", sculptShapes},
 		{"sculpt_detail.go", "compileRegion", "sh", sculptRegions},
 		{"sculpt_detail.go", "compileDetail", "strings.ToLower(strings.TrimSpace(d.Type))", sculptDetailTypes},
+		{"sculpt_deform.go", "validateSculptDeforms", "typ", sculptDeformTypes},
 		{"sculpt_detail.go", "compileDetail", "strings.ToLower(strings.TrimSpace(d.Layer))", sculptLayers},
 		{"sculpt_along.go", "compileRepeat", "ease", sculptEases},
 		{"sculpt_along.go", "compileRepeat", "strings.ToLower(strings.TrimSpace(r.Align))", sculptAligns},

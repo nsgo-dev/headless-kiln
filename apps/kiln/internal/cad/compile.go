@@ -1724,6 +1724,129 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 				items[i].Mesh = res
 			}
 
+		case "bend":
+			var ang float64
+			okA := true
+			if op.Angle.Set {
+				ang, okA = c.eval(op.Angle, vars, opField+".angle", obj)
+			} else {
+				var deg float64
+				deg, okA = c.eval(op.AngleDeg, vars, opField+".angleDeg", obj)
+				ang = deg * math.Pi / 180
+			}
+			segs, okS := c.evalIntOpt(op.Segments, 16, vars, opField+".segments", obj)
+			if !okA || !okS {
+				return false
+			}
+			for i := range items {
+				res, err := Bend(items[i].Mesh, BendOptions{
+					Axis:     op.Axis,
+					Dir:      op.Dir,
+					Angle:    ang,
+					Segments: segs,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "use a smaller bend angle or check axis and dir")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "twist":
+			var ang float64
+			okA := true
+			if op.Angle.Set {
+				ang, okA = c.eval(op.Angle, vars, opField+".angle", obj)
+			} else {
+				var deg float64
+				deg, okA = c.eval(op.AngleDeg, vars, opField+".angleDeg", obj)
+				ang = deg * math.Pi / 180
+			}
+			segs, okS := c.evalIntOpt(op.Segments, 16, vars, opField+".segments", obj)
+			if !okA || !okS {
+				return false
+			}
+			for i := range items {
+				res, err := Twist(items[i].Mesh, TwistOptions{
+					Axis:     op.Axis,
+					Angle:    ang,
+					Segments: segs,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check twist angle, axis and segments")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "taper":
+			fac, okF := c.eval(op.Factor, vars, opField+".factor", obj)
+			if !okF {
+				return false
+			}
+			for i := range items {
+				res, err := Taper(items[i].Mesh, TaperOptions{
+					Axis:   op.Axis,
+					Factor: fac,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "use a positive taper factor")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "shear":
+			amt, okA := c.eval(op.Amount, vars, opField+".amount", obj)
+			if !okA {
+				return false
+			}
+			for i := range items {
+				res, err := Shear(items[i].Mesh, ShearOptions{
+					Axis:   op.Axis,
+					Dir:    op.Dir,
+					Amount: amt,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check shear amount, axis and dir")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "wireframe":
+			th, okT := c.eval(op.Thickness, vars, opField+".thickness", obj)
+			segs, okS := c.evalIntOpt(op.Segments, 8, vars, opField+".segments", obj)
+			if !okT || !okS {
+				return false
+			}
+			if !c.checkOptMaterial(op.Material, op.Span, opField+".material", obj) {
+				return false
+			}
+			var edgeSel EdgeSelector
+			hasEdges := op.Edges.Set
+			if hasEdges {
+				var okE bool
+				edgeSel, okE = c.evalEdgeSelector(op.Edges, "all", vars, opField+".edges", obj)
+				if !okE {
+					return false
+				}
+			}
+			for i := range items {
+				res, err := Wireframe(items[i].Mesh, WireframeOptions{
+					Thickness: th,
+					Edges:     edgeSel,
+					HasEdges:  hasEdges,
+					Segments:  segs,
+					Material:  op.Material,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check wireframe thickness, segments and edges selector")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
 		case "hull":
 			for i := range items {
 				meshes := []*PolyMesh{items[i].Mesh}
@@ -1839,6 +1962,12 @@ func selfIntersectFix(op string) string {
 		return "use a narrower width, or leave clamp at true so corners never pass each other"
 	case "draft":
 		return "use a smaller angle, or move neutral nearer the faces' middle"
+	case "bend":
+		return "use a smaller bend angle, or increase segments so the curve does not fold"
+	case "twist":
+		return "use a smaller twist angle, or increase segments so side triangles do not cross"
+	case "wireframe":
+		return "use a smaller wireframe thickness relative to the shortest edge"
 	}
 	return "check the op's dimensions against the part's geometry"
 }

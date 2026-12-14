@@ -126,6 +126,9 @@ func shellBounds(prims []compiledPrim, groups []compiledGroup, docDetail *compil
 					phi[c] += gd.amp
 				}
 			}
+			if gdef := groups[cp.group].deform; gdef != nil {
+				plo, phi = gdef.bounds(plo, phi)
+			}
 		}
 		if docDetail != nil && docDetail.amp > 0 {
 			for c := range 3 {
