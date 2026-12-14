@@ -13111,6 +13111,27 @@ kiln meshshield [flags]
 | `-thickness thickness` | `0.04` | shield body thickness in meters (> 0) |
 | `-width width` |  | shield width in meters (0 uses style default; heater/kite 0.6, round 0.7, tower 0.65, scifi 0.75) |
 
+## kiln meshflag
+
+Generate fluttering flags, hanging banners, pennants, tapestries, and guild standards.
+
+```sh
+kiln meshflag [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cloth-color color` | `#b82a2a` | cloth material color in #RRGGBB hex |
+| `-flag-height height` |  | cloth height in meters (0 uses style default: 0.9 flagpole/pennant, 1.8 banner/tapestry/stand) |
+| `-flag-width width` |  | cloth width in meters (0 uses style default: 1.4 flagpole/pennant, 0.8 banner/tapestry/stand) |
+| `-height height` | `3.5` | total pole or prop height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pole-color color` | `#7a7e84` | pole/hardware material color in #RRGGBB hex |
+| `-style style` | `flagpole` | flag style: flagpole, banner, pennant, tapestry, or stand |
+| `-wave amplitude` | `0.12` | sinusoidal cloth ripple amplitude (0..1) |
+| `-wind-colors` | `true` | write COLOR\_0 cloth flutter weights (0 at pinned edge to 1 at free edge) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
