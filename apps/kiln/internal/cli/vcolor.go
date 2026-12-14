@@ -1,0 +1,228 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var vcolorCommand = &command{
+	name:    "vcolor",
+	args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Bake geometric fields (AO, curvature, height, slope, position, normal, solid) into COLOR_0 vertex colours with RGBA channel packing",
+	define:  defineVColor,
+}
+
+type vcolorResult struct {
+	result
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	scene.VColorReport
+}
+
+func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		bakeStr    string
+		rStr       string
+		gStr       string
+		bStr       string
+		aStr       string
+		colorStr   string
+		samples    int
+		aoDistance float64
+		smooth     int
+		invert     bool
+		levelsStr  string
+		out        string
+		asJSON     bool
+	)
+	fs.StringVar(&bakeStr, "bake", "", "single geometric `field` to bake into RGB (ao, curvature, dirty, height, slope, position, normal, solid or solid:#rrggbb[aa]); excludes -r/-g/-b/-a")
+	fs.StringVar(&rStr, "r", "", "geometric `field` to pack into the red channel of COLOR_0")
+	fs.StringVar(&gStr, "g", "", "geometric `field` to pack into the green channel of COLOR_0")
+	fs.StringVar(&bStr, "b", "", "geometric `field` to pack into the blue channel of COLOR_0")
+	fs.StringVar(&aStr, "a", "", "geometric `field` to pack into the alpha channel of COLOR_0")
+	fs.StringVar(&colorStr, "color", "", "uniform `#rrggbb` or `#rrggbbaa` hex colour for solid mode (default #ffffff)")
+	fs.IntVar(&samples, "samples", scene.DefaultVColorAOSamples, fmt.Sprintf("hemisphere ray count `N` per vertex for ao baking (%d-%d)", scene.MinVColorAOSamples, scene.MaxVColorAOSamples))
+	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum world-space ray distance for ao in `metres` (0 unlimited)")
+	fs.IntVar(&smooth, "smooth", 0, "Laplacian vertex colour smoothing `iterations` across mesh neighbours")
+	fs.BoolVar(&invert, "invert", false, "invert RGB channels (1 - c) after baking and smoothing")
+	fs.StringVar(&levelsStr, "levels", "", "remap contrast range as `min,max` (for example 0.2,0.8)")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-vcolor.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("vcolor takes one input mesh or scene file, got %d arguments", len(args))
+		}
+		inPath := args[0]
+
+		opts := scene.VColorOptions{
+			Samples:    samples,
+			AODistance: aoDistance,
+			Smooth:     smooth,
+			Invert:     invert,
+		}
+
+		if strings.TrimSpace(colorStr) != "" {
+			c, err := scene.ParseHexColor(colorStr)
+			if err != nil {
+				return usagef("-color: %v", err)
+			}
+			opts.SolidColor = &c
+		}
+
+		if strings.TrimSpace(bakeStr) != "" {
+			f, inlineCol, err := scene.ParseVColorField(bakeStr)
+			if err != nil {
+				return usagef("-bake: %v", err)
+			}
+			opts.Bake = f
+			if inlineCol != nil {
+				opts.SolidColor = inlineCol
+			}
+		}
+
+		chSpecs := [4]struct {
+			flag string
+			raw  string
+			dst  *scene.VColorField
+		}{
+			{"-r", rStr, &opts.Channels.R},
+			{"-g", gStr, &opts.Channels.G},
+			{"-b", bStr, &opts.Channels.B},
+			{"-a", aStr, &opts.Channels.A},
+		}
+		for i, cs := range chSpecs {
+			if strings.TrimSpace(cs.raw) == "" {
+				continue
+			}
+			f, inlineCol, err := scene.ParseVColorField(cs.raw)
+			if err != nil {
+				return usagef("%s: %v", cs.flag, err)
+			}
+			*cs.dst = f
+			if inlineCol != nil {
+				opts.ChannelSolid[i] = inlineCol
+			}
+		}
+
+		if opts.Bake != scene.VColorNone && opts.Channels.Any() {
+			return usagef("-bake cannot be combined with -r, -g, -b or -a")
+		}
+		if strings.TrimSpace(levelsStr) != "" {
+			lo, hi, err := scene.ParseVColorLevels(levelsStr)
+			if err != nil {
+				return usagef("-levels: %v", err)
+			}
+			opts.HasLevels = true
+			opts.LevelsMin = lo
+			opts.LevelsMax = hi
+		}
+		if opts.Bake == scene.VColorNone && !opts.Channels.Any() && opts.Smooth == 0 && !opts.Invert && !opts.HasLevels {
+			return usagef("vcolor needs -bake <field>, at least one of -r/-g/-b/-a, or a post-op (-smooth, -levels, -invert)")
+		}
+		if samples < scene.MinVColorAOSamples || samples > scene.MaxVColorAOSamples {
+			return usagef("-samples must be between %d and %d, got %d", scene.MinVColorAOSamples, scene.MaxVColorAOSamples, samples)
+		}
+		if math.IsNaN(aoDistance) || math.IsInf(aoDistance, 0) || aoDistance < 0 {
+			return usagef("-ao-distance must be non-negative, got %v", aoDistance)
+		}
+		if smooth < 0 {
+			return usagef("-smooth must be non-negative, got %d", smooth)
+		}
+
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-vcolor.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := vcolorResult{
+			result: result{Version: jsonVersion, Command: "vcolor"},
+			Input:  inPath,
+			Format: format,
+		}
+
+		inScene, ids, err := loadMeshInput(inPath)
+		if err != nil && inScene == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ids...)
+		if diag.HasErrors(ids) || inScene == nil || inScene.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := scene.BakeVertexColors(inScene.Built, opts)
+		if err != nil {
+			return err
+		}
+		for k := range 4 {
+			rep.MinColor[k] = sig6(rep.MinColor[k])
+			rep.MaxColor[k] = sig6(rep.MaxColor[k])
+		}
+		doc.VColorReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(inScene.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			outBytes, _, err = scene.ExportGLB(inScene.Built, modelAnims)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d vertices, %s, %d bytes)\n",
+				out, rep.TotalVertices, rep.Mode, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
