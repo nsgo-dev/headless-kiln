@@ -3218,6 +3218,28 @@ kiln clothbake [flags] <cloth.glb|.gltf|.obj|.stl|scene.yaml>
 | `-warmup frames` | `24` | pre-capture settle frames (0-600) |
 | `-wind vx,vy,vz` | `2,0,0` | wind velocity vector vx,vy,vz in m/s |
 
+## kiln sign
+
+Generate procedural game signage, banners, billboards and wayfinding props.
+
+```sh
+kiln sign [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg-color #rrggbb` |  | display background sRGB #rrggbb color (default per sign type) |
+| `-emissive strength` |  | emissive strength for the sign display face (neon-sign and holo-kiosk default to 2.0 when unset) |
+| `-fg-color #rrggbb` |  | display foreground/text sRGB #rrggbb color (default per sign type) |
+| `-height height` |  | sign display height in meters (0 uses sign-type default) |
+| `-icon icon` | `none` | emblem icon: none, arrow-left, arrow-right, arrow-up, skull, sword, shield, potion, star, or hazard |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-text text` |  | display text rendered onto the sign face |
+| `-type type` | `road-sign` | sign type: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone |
+| `-width width` |  | sign display width in meters (0 uses sign-type default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
