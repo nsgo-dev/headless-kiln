@@ -15700,6 +15700,27 @@ kiln meshbarn [flags]
 | `-wall-color #RRGGBB` |  | optional wall sRGB #RRGGBB material colour override |
 | `-width metres` |  | optional footprint width in metres (0 uses style default) |
 
+## kiln meshgreenhouse
+
+Generate a procedural garden greenhouse, Victorian conservatory, geodesic biodome, hoop tunnel, or lean-to sunroom GLB.
+
+```sh
+kiln meshgreenhouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-color #RRGGBB` |  | optional brick/stone/alloy base sRGB #RRGGBB material colour override |
+| `-beds` | `true` | add interior raised wooden/concrete soil planter beds |
+| `-depth metres` | `6` | overall structure depth along Z in metres (> 0) |
+| `-frame-color #RRGGBB` |  | optional frame/mullion sRGB #RRGGBB material colour override |
+| `-glass-color #RRGGBB` |  | optional glass/canopy sRGB #RRGGBB material colour override |
+| `-height metres` | `3.2` | overall structure height along Y in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `garden` | greenhouse style: garden, victorian, biodome, hoop, or leanto |
+| `-width metres` | `4.2` | overall structure width along X in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
