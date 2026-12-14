@@ -8369,6 +8369,30 @@ kiln texcaustic [flags]
 | `-sharpness exponent` | `3.5` | caustic filament contrast exponent (0.5..16) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texwood
+
+Synthesize seamless procedural wood grain, floorboards, herringbone parquet, and end-grain PBR textures.
+
+```sh
+kiln texwood [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-distortion distortion` | `2.5` | fBm turbulence grain distortion (0..20) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output wood texture PNG file (required) |
+| `-pattern pattern` | `planks` | wood layout pattern (planks, grain, herringbone, endgrain) |
+| `-planks-x columns` | `2` | plank columns across X for planks and herringbone (1..32) |
+| `-planks-y rows` | `6` | plank rows across Y (1..64) |
+| `-preset preset` | `oak` | wood species color preset (oak, walnut, pine, cherry, ebony, weathered) |
+| `-rings density` | `12` | annual wood ring density (1..100) |
+| `-seam fraction` | `0.03` | plank bevel seam gap fraction (0..0.25) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
