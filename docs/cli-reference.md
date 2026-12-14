@@ -5137,6 +5137,26 @@ kiln screw [flags]
 | `-smooth-normals` | `true` | smooth radial and profile normals with crease preservation at sharp profile corners |
 | `-steps N` | `24` | angular segments N per turn (clamped 3-128) |
 
+## kiln normalxfer
+
+Transfer or generate custom split vertex normals from a source proxy mesh (nearest-surface, nearest-vertex) or stylized foliage projection (radial, hemisphere) with tangent recalculation.
+
+```sh
+kiln normalxfer [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend factor` | `1` | spherical blend factor in \[0, 1\] between original and transferred normals (1 = full transfer) |
+| `-center x,y,z` |  | optional x,y,z center override for radial or hemisphere mode (defaults to bounding-box center, or bottom-center for hemisphere) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-dist metres` |  | maximum distance in metres from the source proxy beyond which vertices keep their original normals (0 = unlimited) |
+| `-mode mode` |  | normal transfer mode: nearest-surface, nearest-vertex, radial or hemisphere (default nearest-surface with -source, else radial) |
+| `-o file` |  | required output mesh file ending in .glb, .obj, .stl, .3mf or .step |
+| `-recalc-tangents` | `true` | recompute glTF tangents so normal maps align with the new custom normals |
+| `-source file` |  | source proxy mesh file for nearest-surface or nearest-vertex normal transfer |
+| `-up-bias bias` | `0.35` | upward +Y bias for hemisphere foliage shading mode |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
