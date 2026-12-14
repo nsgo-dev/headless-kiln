@@ -6161,6 +6161,24 @@ kiln animconcat [flags] <input.glb>
 | `-o file` |  | output file (.glb), required |
 | `-replace` |  | replace existing animations with only the generated montage clip |
 
+## kiln viking
+
+Generate procedural Norse Viking longhouse, mead hall and runestone prop assets.
+
+```sh
+kiln viking [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kind kind` | `dragon-prow` | Viking prop kind: dragon-prow, mead-table, runestone, shield-rack, hearth-pit, timber-gate, war-banner, longhouse-hall |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
