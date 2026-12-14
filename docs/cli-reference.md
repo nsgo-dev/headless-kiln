@@ -14119,6 +14119,27 @@ kiln meshballista [flags]
 | `-style style` | `siege` | ballista style: siege, scorpion, rampart, harpoon, or elven |
 | `-wood-color #RRGGBB` | `#6b4423` | sRGB #RRGGBB colour for timber frame components |
 
+## kiln meshcannon
+
+Generate a procedural naval cannon, field artillery, siege mortar, fortress casemate gun, or sci-fi plasma turret GLB.
+
+```sh
+kiln meshcannon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | optional accent/iron/coil sRGB #RRGGBB material colour override |
+| `-ammo` |  | add a stacked pyramid of iron cannonballs (or plasma cells) beside the carriage |
+| `-barrel-color #RRGGBB` |  | optional barrel sRGB #RRGGBB material colour override |
+| `-carriage-color #RRGGBB` |  | optional carriage sRGB #RRGGBB material colour override |
+| `-elevation degrees` | `10` | barrel pitch elevation degrees in \[-10, 60\] (mortar defaults to 45 when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.8` | barrel length in metres in \[0.25, 20\] |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` |  | deterministic variation seed |
+| `-style style` | `naval` | artillery style: naval, field, mortar, fortress, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
