@@ -6836,6 +6836,23 @@ kiln animreverse [flags] <input.glb>
 | `-o file` |  | output file (.glb), required |
 | `-pingpong` |  | append the reversed clip onto the forward clip without duplicating the turnaround keyframe for a 2x seamless loop |
 
+## kiln meshflip
+
+Flip triangle winding, auto-orient connected shells outward or inward, and optionally recompute crease-aware vertex normals.
+
+```sh
+kiln meshflip [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crease-deg degrees` | `60` | crease angle threshold in degrees \[0..180\] for normal recomputation |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `outward` | orientation mode: outward, inward or flip |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` |  | recalculate angle-weighted smooth/creased vertex normals after winding orientation |
+| `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for connected-shell adjacency (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
