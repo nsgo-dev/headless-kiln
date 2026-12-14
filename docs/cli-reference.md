@@ -15767,6 +15767,27 @@ kiln meshpyramid [flags]
 | `-tiers int` | `6` | number of stepped terrace courses (3..12) |
 | `-trim-color color` |  | trim, balustrade and cornice hex color (#RRGGBB); defaults to style palette |
 
+## kiln meshpagoda
+
+Generate procedural Japanese pagoda, Chinese octagonal tower, castle keep, stone stupa, and belltower GLBs.
+
+```sh
+kiln meshpagoda [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | total spire height in meters (1.0..80.0; 0 uses style default: 16.0, or 3.6 for stone) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate warm glowing shoji paper window panels on each tier |
+| `-o file` |  | output GLB file (required) |
+| `-roof-color color` |  | roof tile base color in #RRGGBB hex (empty uses style default) |
+| `-style style` | `japanese` | pagoda style: japanese, chinese, castle, stone, or belltower |
+| `-tiers tiers` |  | stacked roof tiers (2..7; 0 uses style default: 5 japanese/chinese, 3 castle/stone, 2 belltower) |
+| `-trim-color color` |  | pillar/railing/ridge trim color in #RRGGBB hex (empty uses style default) |
+| `-wall-color color` |  | wall/plaster base color in #RRGGBB hex (empty uses style default) |
+| `-width width` |  | base footprint width in meters (0.5..40.0; 0 uses style default: 6.0, or 1.6 for stone) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
