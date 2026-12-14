@@ -15653,6 +15653,31 @@ kiln meshgazebo [flags]
 | `-sides sides` |  | polygonal column sides (4..12; 0 uses style default: 8 for victorian/rotunda/bandstand, 6 for pavilion, 4 for pergola) |
 | `-style style` | `victorian` | gazebo style: victorian, pavilion, rotunda, pergola, or bandstand |
 
+## kiln texhologram
+
+Synthesize procedural sci-fi hologram scanline, hex energy shield, HUD radar, matrix data-stream, and wiregrid textures.
+
+```sh
+kiln texhologram [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` | `#FF3DF0` | secondary highlight and glitch #RRGGBB hex RGB \`color\` |
+| `-color #RRGGBB` | `#00E5FF` | primary hologram #RRGGBB hex RGB \`color\` |
+| `-density density` | `1` | line, cell, or column density multiplier (0.2..2.5) |
+| `-glitch intensity` | `0.2` | horizontal scanline tear and chromatic aberration intensity (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `rgba` | primary output mode (rgba, emissive, alpha) |
+| `-o file` |  | primary output hologram texture PNG file (required) |
+| `-out-alpha file` |  | optional auxiliary grayscale opacity/energy mask PNG file |
+| `-out-emissive file` |  | optional auxiliary opaque bloom-ready emissive PNG file |
+| `-phase phase` |  | animation scroll and pulse phase (0..1) |
+| `-seed seed` | `1` | deterministic integer seed for glitch bands, glyphs, and impact ripples |
+| `-style style` | `scanline` | hologram style (scanline, shield, hud, matrix, wiregrid) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
