@@ -9095,6 +9095,32 @@ kiln texcurves [flags] <input.png>
 | `-preset preset` |  | tone-curve preset: custom, s-curve, filmic, faded-film, cross-process, noir, or solarize (default s-curve, or custom when points are given) |
 | `-r points` |  | red channel control points as "x0:y0,x1:y1,..." applied on top of the master curve |
 
+## kiln animshift
+
+Shift spatial animation keyframe values (translation, rotation bias, scale) on matching nodes.
+
+```sh
+kiln animshift [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask substrings` |  | comma-separated case-insensitive node substrings (all nodes when omitted) |
+| `-o file` |  | output file (.glb), required |
+| `-rotate-order order` | `pre` | rotation composition order: pre (parent/world) or post (local) |
+| `-rx degrees` |  | XYZ Euler X rotation bias in degrees |
+| `-ry degrees` |  | XYZ Euler Y rotation bias in degrees |
+| `-rz degrees` |  | XYZ Euler Z rotation bias in degrees |
+| `-scale-translation` |  | also multiply translation keyframes by scale before adding translation offset |
+| `-sx factor` | `1` | multiplicative X scale factor (> 0) |
+| `-sy factor` | `1` | multiplicative Y scale factor (> 0) |
+| `-sz factor` | `1` | multiplicative Z scale factor (> 0) |
+| `-tx offset` |  | additive X translation offset in meters |
+| `-ty offset` |  | additive Y translation offset in meters |
+| `-tz offset` |  | additive Z translation offset in meters |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
