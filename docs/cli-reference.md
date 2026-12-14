@@ -14077,6 +14077,26 @@ kiln meshwindmill [flags]
 | `-style style` | `dutch` | windmill style: dutch, stone, farm, mediterranean, or turbine |
 | `-wall-color #RRGGBB` |  | optional tower wall/steel sRGB #RRGGBB colour override |
 
+## kiln meshlantern
+
+Generate a procedural handheld, paper, stone, hurricane, or wall-mounted lantern GLB with emissive core.
+
+```sh
+kiln meshlantern [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-frame-color #RRGGBB` |  | optional sRGB #RRGGBB override for the frame material |
+| `-glow-color #RRGGBB` |  | optional sRGB #RRGGBB override for the glowing glass/paper core material |
+| `-handle` | `true` | include top carrying bail ring, hanging chain hook, or roof finial ring |
+| `-height metres` |  | overall lantern height in metres (0 uses style default: 0.42m, or 1.4m for stone) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate the emissive glass/paper core material |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style string` | `medieval` | lantern style: medieval, paper, stone, hurricane, or wall |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
