@@ -61,6 +61,8 @@ type renderResult struct {
 	Format string `json:"format,omitempty"`
 	// Transparent is true when the background was left at alpha 0.
 	Transparent bool `json:"transparent,omitempty"`
+	// ShadowCatcher is true when -shadow-catcher composited a ground shadow plane.
+	ShadowCatcher bool `json:"shadowCatcher,omitempty"`
 	// Shading is "unlit", "depth", "normal" or "id" when not the default "lit".
 	Shading string `json:"shading,omitempty"`
 	// Panorama is "equirect" for a 360x180 equirectangular render.
@@ -96,11 +98,12 @@ type renderResult struct {
 	Stereo     string   `json:"stereo,omitempty"`
 	// Fast is true when -fast used the pure-Go multi-core preview rasterizer.
 	Fast bool `json:"fast,omitempty"`
-	// Renderer, SPP, Bounces and Seed are set when -renderer pathtrace is used.
-	Renderer string `json:"renderer,omitempty"`
-	SPP      int    `json:"spp,omitempty"`
-	Bounces  int    `json:"bounces,omitempty"`
-	Seed     uint64 `json:"seed,omitempty"`
+	// Renderer, SPP, Bounces, Seed and ClampRadiance are set when -renderer pathtrace is used.
+	Renderer      string  `json:"renderer,omitempty"`
+	SPP           int     `json:"spp,omitempty"`
+	Bounces       int     `json:"bounces,omitempty"`
+	Seed          uint64  `json:"seed,omitempty"`
+	ClampRadiance float64 `json:"clampRadiance,omitempty"`
 	// deviceDoc records the device the frame rendered on.
 	deviceDoc
 	// GOARCH is recorded because pixels are exact only within one architecture.
@@ -205,7 +208,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			result: result{Version: jsonVersion, Command: "render", BuildCache: in.buildCache, Diagnostics: in.ds},
 			Scene:  scenePath, Anim: c.anim, T: c.t,
 			Width: outW, Height: outH, SS: c.ss,
-			Format: o.format, Transparent: o.transparent, Panorama: o.panorama,
+			Format: o.format, Transparent: o.transparent, ShadowCatcher: o.shadowCatcher, Panorama: o.panorama,
 			MotionPath: o.motionPathIDs,
 			Region:     o.regionSlice(),
 			DepthRange: o.depthRangeSlice(),
@@ -229,7 +232,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if o.renderer == rendererPathtrace {
 			doc.AdaptiveError = o.adaptive
-			doc.Renderer, doc.SPP, doc.Bounces, doc.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
+			doc.Renderer, doc.SPP, doc.Bounces, doc.Seed, doc.ClampRadiance = rendererPathtrace, o.spp, o.bounces, o.seed, o.clampRadiance
 		}
 		if o.motionBlur > 1 {
 			doc.MotionBlur, doc.Shutter = o.motionBlur, o.shutter
@@ -427,7 +430,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				} else {
 					if o.wantsBeauty() {
-						if in.clip != nil && (o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
+						if in.clip != nil && (o.shadowCatcher || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
 							in.clip.Pose(t)
 						}
 						applyPostOverlays(sf, in.sc, c, o, tracks, fps, loop, poseFrameIndex(c, in.clip, t), scenePath, t.Seconds())
@@ -576,7 +579,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		} else {
 			if o.wantsBeauty() {
-				if in.clip != nil && (o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
+				if in.clip != nil && (o.shadowCatcher || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
 					in.clip.Pose(t)
 				}
 				var fps int

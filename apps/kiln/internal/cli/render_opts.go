@@ -36,140 +36,146 @@ const (
 // outputFlags holds the render-output flags shared by kiln render and kiln frames (but not check or inspect).
 type outputFlags struct {
 	// seedModel is whether -seed also seeds the sculpt or assembly input (kiln render), so the raster renderer takes it too.
-	seedModel           bool
-	transparent         bool
-	format              string
-	shading             string
-	renderer            string
-	spp                 int
-	adaptive            float64
-	bounces             int
-	seed                uint64
-	probes              string
-	motionBlur          int
-	shutter             float64
-	panorama            string
-	motionPath          string
-	motionPathIDs       []string
-	regionStr           string
-	region              image.Rectangle
-	depthRangeStr       string
-	depthNear           float32
-	depthFar            float32
-	passesStr           string
-	passes              []string
-	mistStart           float64
-	mistDepth           float64
-	mistFalloff         string
-	cavity              bool
-	cavityStrength      float64
-	freestyle           bool
-	freestyleColorStr   string
-	freestyleColor      color.RGBA
-	freestyleWidth      float64
-	onionSkin           int
-	wireframe           bool
-	wireframeColor      string
-	wireColor           color.RGBA
-	view                string
-	frameObject         string
-	exposureEV          float64
-	exposureSet         bool
-	tonemap             string
-	look                string
-	gamma               float64
-	grid                bool
-	bounds              bool
-	guides              bool
-	guideStyleStr       string
-	passepartout        float64
-	passepartoutSet     bool
-	guideOpts           media.GuideOptions
-	stamp               bool
-	skeleton            bool
-	gizmos              bool
-	colliders           bool
-	isolateStr          string
-	hideStr             string
-	isolateIDs          []string
-	hideIDs             []string
-	stereo              string
-	ipd                 float64
-	convergence         float64
-	studio              bool
-	studioPreset        string
-	studioRotate        float64
-	hdriPath            string
-	hdriRotate          float64
-	hdriStrength        float64
-	hdriStrengthSet     bool
-	bloom               float64
-	bloomThreshold      float64
-	bloomThresholdSet   bool
-	bloomRadius         float64
-	vignette            float64
-	liftStr             string
-	lift                [3]float64
-	liftSet             bool
-	gainStr             string
-	gain                [3]float64
-	gainSet             bool
-	saturation          float64
-	saturationSet       bool
-	sharpen             float64
-	chromaticAberration float64
-	lutPath             string
-	lut                 *render.LUT3D
-	orbitStr            string
-	orbitSet            bool
-	orbitAz             float32
-	orbitEl             float32
-	orbitDist           float32
-	camPosStr           string
-	camPosSet           bool
-	camPos              math3d.Vec3
-	lookAtStr           string
-	lookAtSet           bool
-	lookAt              math3d.Vec3
-	focalLength         float64
-	matcap              string
-	denoise             bool
-	bgColorStr          string
-	bgColorSet          bool
-	bgColor             color.RGBA
-	bgImagePath         string
-	bgImg               image.Image
-	fast                bool
+	seedModel            bool
+	transparent          bool
+	format               string
+	shading              string
+	renderer             string
+	spp                  int
+	adaptive             float64
+	bounces              int
+	seed                 uint64
+	probes               string
+	motionBlur           int
+	shutter              float64
+	panorama             string
+	motionPath           string
+	motionPathIDs        []string
+	regionStr            string
+	region               image.Rectangle
+	depthRangeStr        string
+	depthNear            float32
+	depthFar             float32
+	passesStr            string
+	passes               []string
+	mistStart            float64
+	mistDepth            float64
+	mistFalloff          string
+	cavity               bool
+	cavityStrength       float64
+	freestyle            bool
+	freestyleColorStr    string
+	freestyleColor       color.RGBA
+	freestyleWidth       float64
+	onionSkin            int
+	wireframe            bool
+	wireframeColor       string
+	wireColor            color.RGBA
+	view                 string
+	frameObject          string
+	exposureEV           float64
+	exposureSet          bool
+	tonemap              string
+	look                 string
+	gamma                float64
+	grid                 bool
+	bounds               bool
+	guides               bool
+	guideStyleStr        string
+	passepartout         float64
+	passepartoutSet      bool
+	guideOpts            media.GuideOptions
+	stamp                bool
+	skeleton             bool
+	gizmos               bool
+	colliders            bool
+	isolateStr           string
+	hideStr              string
+	isolateIDs           []string
+	hideIDs              []string
+	stereo               string
+	ipd                  float64
+	convergence          float64
+	studio               bool
+	studioPreset         string
+	studioRotate         float64
+	hdriPath             string
+	hdriRotate           float64
+	hdriStrength         float64
+	hdriStrengthSet      bool
+	bloom                float64
+	bloomThreshold       float64
+	bloomThresholdSet    bool
+	bloomRadius          float64
+	vignette             float64
+	liftStr              string
+	lift                 [3]float64
+	liftSet              bool
+	gainStr              string
+	gain                 [3]float64
+	gainSet              bool
+	saturation           float64
+	saturationSet        bool
+	sharpen              float64
+	chromaticAberration  float64
+	lutPath              string
+	lut                  *render.LUT3D
+	orbitStr             string
+	orbitSet             bool
+	orbitAz              float32
+	orbitEl              float32
+	orbitDist            float32
+	camPosStr            string
+	camPosSet            bool
+	camPos               math3d.Vec3
+	lookAtStr            string
+	lookAtSet            bool
+	lookAt               math3d.Vec3
+	focalLength          float64
+	matcap               string
+	denoise              bool
+	clampRadiance        float64
+	shadowCatcher        bool
+	shadowCatcherOpacity float64
+	bgColorStr           string
+	bgColorSet           bool
+	bgColor              color.RGBA
+	bgImagePath          string
+	bgImg                image.Image
+	fast                 bool
 }
 
 func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	o := &outputFlags{
-		format:         render.FormatPNG,
-		shading:        render.ShadingLit,
-		renderer:       rendererRaster,
-		spp:            64,
-		bounces:        3,
-		seed:           1,
-		probes:         "auto",
-		motionBlur:     1,
-		shutter:        render.DefaultShutter,
-		wireColor:      render.DefaultWireframeColor,
-		cavityStrength: float64(render.DefaultCavityStrength),
-		freestyleColor: render.DefaultFreestyleColor,
-		freestyleWidth: float64(render.DefaultFreestyleWidth),
-		ipd:            render.DefaultIPD,
-		hdriStrength:   1.0,
-		bloomThreshold: render.DefaultBloomThreshold,
-		bloomRadius:    render.DefaultBloomRadius,
-		saturation:     1.0,
-		passepartout:   media.DefaultPassepartoutOpacity,
+		format:               render.FormatPNG,
+		shading:              render.ShadingLit,
+		renderer:             rendererRaster,
+		spp:                  64,
+		bounces:              3,
+		seed:                 1,
+		probes:               "auto",
+		motionBlur:           1,
+		shutter:              render.DefaultShutter,
+		wireColor:            render.DefaultWireframeColor,
+		cavityStrength:       float64(render.DefaultCavityStrength),
+		freestyleColor:       render.DefaultFreestyleColor,
+		freestyleWidth:       float64(render.DefaultFreestyleWidth),
+		ipd:                  render.DefaultIPD,
+		hdriStrength:         1.0,
+		bloomThreshold:       render.DefaultBloomThreshold,
+		bloomRadius:          render.DefaultBloomRadius,
+		saturation:           1.0,
+		passepartout:         media.DefaultPassepartoutOpacity,
+		shadowCatcherOpacity: render.DefaultShadowCatcherOpacity,
 	}
 	fs.BoolVar(&o.transparent, "transparent", false, "write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL")
+	fs.BoolVar(&o.shadowCatcher, "shadow-catcher", false, "composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image)")
+	fs.Float64Var(&o.shadowCatcherOpacity, "shadow-catcher-opacity", render.DefaultShadowCatcherOpacity, "maximum shadow alpha in (0, 1] for -shadow-catcher (default 0.65; needs -shadow-catcher)")
 	fs.StringVar(&o.bgColorStr, "bg-color", "", "composite the render (with sky IBL preserved) over a solid `#rrggbb` backdrop colour; excludes -transparent and -bg-image")
 	fs.StringVar(&o.bgImagePath, "bg-image", "", "composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate `file`; excludes -transparent and -bg-color")
 	fs.StringVar(&o.format, "format", render.FormatPNG, "output image `format`: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr)")
 	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint)")
-	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
+	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap")
 	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading)")
 	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware)")
 	fs.Float64Var(&o.adaptive, "adaptive", 0, adaptiveHelp)
@@ -177,6 +183,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.IntVar(&o.bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
 	fs.BoolVar(&o.denoise, "denoise", false, "apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace)")
+	fs.Float64Var(&o.clampRadiance, "clamp-radiance", 0, "clamp linear HDR path-traced pixel luminance to `max` before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace)")
 	fs.StringVar(&o.probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto (bake at authored pose, cached by scene hash) or off")
 	fs.IntVar(&o.motionBlur, "motion-blur", 1, fmt.Sprintf("sub-frame motion-blur samples `N` per frame (1-%d, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly", render.MaxMotionBlurSamples))
 	fs.Float64Var(&o.shutter, "shutter", render.DefaultShutter, "shutter open fraction `F` of one frame interval (0 < F <= 1; needs -anim)")
@@ -261,7 +268,10 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	} else if _, err := render.ParseShading(o.shading); err != nil {
 		return usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", o.shading)
 	}
-	o.matcap = strings.ToLower(strings.TrimSpace(o.matcap))
+	o.matcap = strings.TrimSpace(o.matcap)
+	if render.IsMatcapPreset(o.matcap) {
+		o.matcap = strings.ToLower(o.matcap)
+	}
 	if o.matcap != "" {
 		if o.shading != render.ShadingMatcap {
 			return usagef("-matcap needs -shading matcap")
@@ -289,7 +299,7 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	}
 	switch o.renderer {
 	case rendererRaster:
-		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise"} {
+		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "clamp-radiance"} {
 			if set[name] && (name != "seed" || !o.seedModel) {
 				return usagef("-%s needs -renderer pathtrace", name)
 			}
@@ -320,6 +330,9 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		}
 		if o.seed == 0 {
 			return usagef("-seed must be positive")
+		}
+		if set["clamp-radiance"] && (math.IsNaN(o.clampRadiance) || math.IsInf(o.clampRadiance, 0) || o.clampRadiance < 0) {
+			return usagef("-clamp-radiance must be finite and non-negative, got %v", o.clampRadiance)
 		}
 		if c.size.W > lightbake.MaxCameraImageSize || c.size.H > lightbake.MaxCameraImageSize {
 			return usagef("-size must be at most %dx%d with -renderer pathtrace, got %s", lightbake.MaxCameraImageSize, lightbake.MaxCameraImageSize, c.size.String())
@@ -745,6 +758,22 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		}
 		o.bgImg = bgIm
 	}
+	if o.shadowCatcher {
+		if !o.transparent && !o.bgColorSet && o.bgImg == nil {
+			return usagef("-shadow-catcher needs -transparent, -bg-color or -bg-image")
+		}
+		if o.panorama != "" {
+			return usagef("-shadow-catcher cannot be used with -panorama")
+		}
+		if render.IsLinearFormat(o.format) {
+			return usagef("-shadow-catcher cannot be used with linear HDR -format %s", o.format)
+		}
+		if math.IsNaN(o.shadowCatcherOpacity) || math.IsInf(o.shadowCatcherOpacity, 0) || o.shadowCatcherOpacity <= 0 || o.shadowCatcherOpacity > 1 {
+			return usagef("-shadow-catcher-opacity must be in (0, 1], got %v", o.shadowCatcherOpacity)
+		}
+	} else if set["shadow-catcher-opacity"] {
+		return usagef("-shadow-catcher-opacity needs -shadow-catcher")
+	}
 	return nil
 }
 
@@ -883,7 +912,7 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 		return
 	}
 	compOpts := o.compositorOptions()
-	needCopy := compOpts.Active() || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guidesActive() || o.stamp
+	needCopy := compOpts.Active() || o.shadowCatcher || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guidesActive() || o.stamp
 	if !needCopy {
 		return
 	}
@@ -908,6 +937,16 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 		if sf.preview != nil && sf.preview != sf.img {
 			fn(sf.preview)
 		}
+	}
+	if o.shadowCatcher {
+		drawBoth(func(dst image.Image) {
+			render.ApplyShadowCatcher(dst, sc.Built, sf.cam, render.ShadowCatcherOptions{
+				Opacity: float32(o.shadowCatcherOpacity),
+				FullW:   c.size.W,
+				FullH:   c.size.H,
+				Region:  o.region,
+			})
+		})
 	}
 	if o.bgColorSet {
 		drawBoth(func(dst image.Image) {
@@ -1819,6 +1858,9 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 			samples := sampleTotal(ci.SamplePlan)
 			if mask != nil {
 				samples *= 2
+			}
+			if o.clampRadiance > 0 {
+				ci = render.ClampCameraImage(ci, float32(o.clampRadiance))
 			}
 			if o.denoise {
 				ci = render.DenoiseCameraImage(sc.Built, cam, c.size.W, c.size.H, o.region, ci)

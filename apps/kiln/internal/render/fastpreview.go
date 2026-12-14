@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -241,8 +242,18 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	if matcap == "" {
 		matcap = MatcapClay
 	}
-	if err := ValidateMatcap(matcap); err != nil {
-		return nil, Stats{}, fmt.Errorf("render: %w", err)
+	var mcTex *matcapTexture
+	if IsMatcapPreset(matcap) {
+		matcap = strings.ToLower(strings.TrimSpace(matcap))
+		if matcap == "" {
+			matcap = MatcapClay
+		}
+	} else {
+		var err error
+		mcTex, err = loadMatcapTexture(strings.TrimSpace(matcap))
+		if err != nil {
+			return nil, Stats{}, fmt.Errorf("render: matcap must be clay, pearl, chrome, normal or a readable PNG/JPEG image file, got %q: %w", matcap, err)
+		}
 	}
 
 	var anime animeFrame
@@ -1024,7 +1035,11 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			}
 			switch shading {
 			case ShadingMatcap:
-				c = sampleMatcap(vn, matcap)
+				if mcTex != nil {
+					c = mcTex.sample(vn)
+				} else {
+					c = sampleMatcap(vn, matcap)
+				}
 			case ShadingClay:
 				c = sampleFastClay(vn)
 			case ShadingNormal:

@@ -4,7 +4,12 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
+	_ "image/jpeg"
+	_ "image/png"
 	"math"
+	"os"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -26,14 +31,77 @@ const (
 	MatcapNormal = "normal"
 )
 
-// ValidateMatcap returns an error if name is not a supported MatCap preset (empty defaults to clay).
-func ValidateMatcap(name string) error {
-	switch name {
+// IsMatcapPreset reports whether name is empty or one of the built-in MatCap presets (case-insensitive).
+func IsMatcapPreset(name string) bool {
+	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "", MatcapClay, MatcapPearl, MatcapChrome, MatcapNormal:
-		return nil
+		return true
 	default:
-		return fmt.Errorf("matcap must be clay, pearl, chrome or normal, got %q", name)
+		return false
 	}
+}
+
+// ValidateMatcap returns an error if name is neither a supported MatCap preset nor a readable PNG/JPEG sphere-map image file (empty defaults to clay).
+func ValidateMatcap(name string) error {
+	if IsMatcapPreset(name) {
+		return nil
+	}
+	if _, err := loadMatcapTexture(strings.TrimSpace(name)); err != nil {
+		return fmt.Errorf("matcap must be clay, pearl, chrome, normal or a readable PNG/JPEG image file, got %q: %w", name, err)
+	}
+	return nil
+}
+
+// matcapTexture holds a decoded sphere-mapped MatCap image in straight 8-bit NRGBA for bilinear sampling.
+type matcapTexture struct {
+	w, h int
+	pix  []uint8
+}
+
+func loadMatcapTexture(path string) (*matcapTexture, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	src, _, err := image.Decode(f)
+	if err != nil {
+		return nil, err
+	}
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w <= 0 || h <= 0 {
+		return nil, fmt.Errorf("empty image %dx%d", w, h)
+	}
+	nrgba := image.NewNRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(nrgba, nrgba.Bounds(), src, b.Min, draw.Src)
+	return &matcapTexture{w: w, h: h, pix: nrgba.Pix}, nil
+}
+
+// sample bilinearly samples the sphere-mapped MatCap texture by view-space normal (u = nx*0.5+0.5, v = 0.5-ny*0.5).
+func (t *matcapTexture) sample(vn math3d.Vec3) color.RGBA {
+	u := math.Max(0, math.Min(1, float64(vn.X)*0.5+0.5))
+	v := math.Max(0, math.Min(1, 0.5-float64(vn.Y)*0.5))
+	fx := u * float64(t.w-1)
+	fy := v * float64(t.h-1)
+	x0 := int(math.Floor(fx))
+	y0 := int(math.Floor(fy))
+	x1 := min(x0+1, t.w-1)
+	y1 := min(y0+1, t.h-1)
+	tx := fx - float64(x0)
+	ty := fy - float64(y0)
+	i00 := (y0*t.w + x0) * 4
+	i10 := (y0*t.w + x1) * 4
+	i01 := (y1*t.w + x0) * 4
+	i11 := (y1*t.w + x1) * 4
+	w00 := (1 - tx) * (1 - ty)
+	w10 := tx * (1 - ty)
+	w01 := (1 - tx) * ty
+	w11 := tx * ty
+	r := w00*float64(t.pix[i00+0]) + w10*float64(t.pix[i10+0]) + w01*float64(t.pix[i01+0]) + w11*float64(t.pix[i11+0])
+	g := w00*float64(t.pix[i00+1]) + w10*float64(t.pix[i10+1]) + w01*float64(t.pix[i01+1]) + w11*float64(t.pix[i11+1])
+	bl := w00*float64(t.pix[i00+2]) + w10*float64(t.pix[i10+2]) + w01*float64(t.pix[i01+2]) + w11*float64(t.pix[i11+2])
+	return color.RGBA{R: clampByte(r), G: clampByte(g), B: clampByte(bl), A: 255}
 }
 
 // clipVertex holds clip-space position plus attributes carried through near-plane clipping.
@@ -290,6 +358,16 @@ func RenderTinted(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 }
 
 func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, preset string, tint TriangleTint) (*image.RGBA, bool) {
+	var mcTex *matcapTexture
+	preset = strings.TrimSpace(preset)
+	if tint == nil && !IsMatcapPreset(preset) {
+		if tex, err := loadMatcapTexture(preset); err == nil {
+			mcTex = tex
+		}
+	}
+	if IsMatcapPreset(preset) {
+		preset = strings.ToLower(preset)
+	}
 	if preset == "" {
 		preset = MatcapClay
 	}
@@ -403,6 +481,9 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 						}
 						if tint != nil {
 							return sampleTint(vn, tc)
+						}
+						if mcTex != nil {
+							return mcTex.sample(vn)
 						}
 						return sampleMatcap(vn, preset)
 					}) {
