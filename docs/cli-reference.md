@@ -7504,6 +7504,26 @@ kiln meshtangents [flags] <input.glb>
 | `-overwrite` | `true` | recompute TANGENT on primitives that already have per-vertex tangents |
 | `-recompute-normals` |  | regenerate smooth angle-weighted vertex normals before computing tangents |
 
+## kiln floristry
+
+Generate procedural boutique flower shop, tiered bloom stand, glass floral cooler and wrapping counter prop assets.
+
+```sh
+kiln floristry [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched boutique floral lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `parisian-pastel` | material and lighting style: parisian-pastel, provence-sage, terracotta-bloom, midnight-orchid |
+| `-type preset` | `bloom-stand` | floristry prop preset: bloom-stand, floral-cooler, wrapping-counter, flower-cart, potting-bench, ribbon-rack, arch-trellis, florist-boutique |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
