@@ -13962,6 +13962,29 @@ kiln meshbeacon [flags]
 | `-style style` | `scifi` | beacon style: scifi, radio, buoy, pylon, or signal |
 | `-trim-color color` |  | secondary frame/trim color in #RRGGBB hex (empty uses style default) |
 
+## kiln meshdock
+
+Generate a modular waterfront wooden pier, fishing jetty, T-dock, floating pontoon, or stone harbor quay GLB.
+
+```sh
+kiln meshdock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` | `#C2A678` | base sRGB #RRGGBB colour for ropes, bollards, rings, or bumpers |
+| `-bollards` | `true` | add mooring bollards, cleats, or iron rings along deck edges |
+| `-deck-height metres` | `1.4` | deck surface elevation above Y=0 in metres in \[0.4, 12.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `6` | dock span along Z in metres in \[1.0, 80.0\] |
+| `-o file` |  | output GLB file (required) |
+| `-piling-color #RRGGBB` | `#4E3D2E` | base sRGB #RRGGBB colour for pilings, framing, floats, or fenders |
+| `-ropes` | `true` | add catenary guard ropes between posts or coiled mooring rope accents |
+| `-seed seed` | `1` | deterministic seed for organic plank and piling variation |
+| `-style style` | `pier` | dock style: pier, jetty, tdock, pontoon, or quay |
+| `-width metres` | `2.4` | deck width along X in metres in \[0.8, 30.0\] |
+| `-wood-color #RRGGBB` | `#8B6B4A` | base sRGB #RRGGBB colour for deck planks or quay masonry |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
