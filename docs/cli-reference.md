@@ -13820,6 +13820,28 @@ kiln meshbarricade [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic bag/stake jitter |
 | `-style style` | `sandbag` | barricade style: sandbag, jersey, spikes, sawhorse, or scifi |
 
+## kiln meshbed
+
+Generate procedural RPG inn, canopy, bunk, bedroll, and sci-fi berth bed GLBs.
+
+```sh
+kiln meshbed [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blanket` | `true` | add draped folded blanket layer over the lower mattress |
+| `-blanket-color color` | `#7c2d2d` | blanket material color in #RRGGBB hex |
+| `-frame-color color` | `#6b4423` | frame material color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2` | bed length in meters (0.6..8.0) |
+| `-o file` |  | output GLB file (required) |
+| `-pillows pillows` | `1` | number of pillows (0..2) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle cushion variation |
+| `-sheet-color color` | `#e8e2d5` | sheet and pillow material color in #RRGGBB hex |
+| `-style style` | `inn` | bed style: inn, canopy, bunk, bedroll, or scifi |
+| `-width width` | `1.1` | bed width in meters (0.4..8.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
