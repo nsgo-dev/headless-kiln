@@ -1,0 +1,124 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var texfireCommand = &command{
+	name:    "texfire",
+	summary: "Synthesize procedural flame tongue, fireball, plasma thruster, and cel-shaded wisp VFX sprites",
+	define:  tfirDefine,
+}
+
+type tfirResult struct {
+	result
+	media.TexFireReport
+}
+
+func tfirDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		width      int
+		height     int
+		modeStr    string
+		paletteStr string
+		intensity  float64
+		turbulence float64
+		phase      float64
+		alpha      bool
+		seed       int64
+		out        string
+		asJSON     bool
+	)
+
+	fs.IntVar(&width, "width", media.DefaultTexFireWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", media.MinTexFireDim, media.MaxTexFireDim))
+	fs.IntVar(&height, "height", media.DefaultTexFireHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", media.MinTexFireDim, media.MaxTexFireDim))
+	fs.StringVar(&modeStr, "mode", string(media.DefaultTexFireMode), "fire VFX sprite `mode` ("+strings.Join(media.ListTexFireModes(), ", ")+")")
+	fs.StringVar(&paletteStr, "palette", string(media.DefaultTexFirePalette), "temperature color `palette` ("+strings.Join(media.ListTexFirePalettes(), ", ")+")")
+	fs.Float64Var(&intensity, "intensity", media.DefaultTexFireIntensity, fmt.Sprintf("brightness and core temperature `multiplier` (%g..%g)", media.MinTexFireIntensity, media.MaxTexFireIntensity))
+	fs.Float64Var(&turbulence, "turbulence", media.DefaultTexFireTurbulence, fmt.Sprintf("turbulent upward fBm curl `distortion` (%g..%g)", media.MinTexFireTurbulence, media.MaxTexFireTurbulence))
+	fs.Float64Var(&phase, "phase", media.DefaultTexFirePhase, "periodic rising turbulence `phase` in [0, 1) for seamless looping flipbooks")
+	fs.BoolVar(&alpha, "alpha", media.DefaultTexFireAlpha, "write density to alpha channel (false outputs additive RGB on opaque black)")
+	fs.Int64Var(&seed, "seed", media.DefaultTexFireSeed, "deterministic RNG `seed` for turbulence synthesis")
+	fs.StringVar(&out, "o", "", "output fire VFX sprite PNG `file` (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("texfire takes no positional arguments, got %d", len(args))
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("texfire requires -o <output.png>")
+		}
+
+		mode, err := media.ParseTexFireMode(modeStr)
+		if err != nil {
+			return usagef("-mode: %v", err)
+		}
+		palette, err := media.ParseTexFirePalette(paletteStr)
+		if err != nil {
+			return usagef("-palette: %v", err)
+		}
+		if err := tfirCheckIntRange("width", width, media.MinTexFireDim, media.MaxTexFireDim); err != nil {
+			return err
+		}
+		if err := tfirCheckIntRange("height", height, media.MinTexFireDim, media.MaxTexFireDim); err != nil {
+			return err
+		}
+		if err := tfirCheckFloatRange("intensity", intensity, media.MinTexFireIntensity, media.MaxTexFireIntensity); err != nil {
+			return err
+		}
+		if err := tfirCheckFloatRange("turbulence", turbulence, media.MinTexFireTurbulence, media.MaxTexFireTurbulence); err != nil {
+			return err
+		}
+		if math.IsNaN(phase) || math.IsInf(phase, 0) {
+			return usagef("-phase must be finite, got %v", phase)
+		}
+
+		opts := media.TexFireOptions{
+			Width:      width,
+			Height:     height,
+			Mode:       mode,
+			Palette:    palette,
+			Intensity:  intensity,
+			Turbulence: turbulence,
+			Phase:      phase,
+			Alpha:      alpha,
+			Seed:       seed,
+		}
+
+		report, err := media.GenerateTexFireFile(out, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := tfirResult{
+			result:        result{Version: jsonVersion, Command: "texfire"},
+			TexFireReport: report,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%dx%d, mode=%s, palette=%s, phase=%.4f, alpha=%t, mean=%.4f, peak=%.4f, borderMaxAlpha=%.4f)\n",
+				report.Output, report.Width, report.Height, report.Mode, report.Palette, report.Phase, report.Alpha,
+				report.MeanIntensity, report.PeakIntensity, report.BorderMaxAlpha)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func tfirCheckIntRange(name string, v, lo, hi int) error {
+	if v < lo || v > hi {
+		return usagef("-%s must be between %d and %d, got %d", name, lo, hi, v)
+	}
+	return nil
+}
+
+func tfirCheckFloatRange(name string, v, lo, hi float64) error {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
+		return usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
+	}
+	return nil
+}
