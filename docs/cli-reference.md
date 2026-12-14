@@ -7524,6 +7524,25 @@ kiln floristry [flags]
 | `-type preset` | `bloom-stand` | floristry prop preset: bloom-stand, floral-cooler, wrapping-counter, flower-cart, potting-bench, ribbon-rack, arch-trellis, florist-boutique |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texbilateral
+
+Apply an edge-preserving bilateral denoise and painterly paint-smoothing filter to a texture.
+
+```sh
+kiln texbilateral [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-iterations passes` | `1` | number of bilateral filter passes (1..8; 3-5 for stylized paint smoothing) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-preserve-alpha` | `true` | preserve the input alpha channel verbatim instead of filtering it |
+| `-radius radius` | `3` | spatial kernel radius in pixels (1..12) |
+| `-sigma-color sigma` | `0.15` | color range sigma in normalized \[0..1\] RGB distance ((0..1\]) |
+| `-sigma-space sigma` | `2` | spatial Gaussian sigma in pixels (>0) |
+| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
