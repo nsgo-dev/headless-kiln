@@ -11961,6 +11961,23 @@ kiln meshsymmetry [flags] <input.glb>
 | `-shift-uv offset` |  | optional U offset added to the mirrored half UVs (e.g. 1.0 for UDIM+1 baking) |
 | `-weld tolerance` | `0.0001` | center-plane snap tolerance in metres (>= 0) |
 
+## kiln meshoptimize
+
+Optimize GLB triangle order for GPU post-transform vertex-cache locality (Forsyth ACMR/ATVR), vertex-fetch order, and duplicate vertices.
+
+```sh
+kiln meshoptimize [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cache` | `true` | reorder triangles with Tom Forsyth linear-speed vertex-cache optimization |
+| `-cache-size N` | `32` | simulated GPU vertex-cache size N (8-64) |
+| `-dedup` | `true` | merge identical-attribute vertices and drop unreferenced vertices before cache optimization |
+| `-fetch` | `true` | reorder vertex buffers by first appearance for sequential GPU vertex-fetch reads |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
