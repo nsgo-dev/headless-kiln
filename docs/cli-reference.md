@@ -5850,6 +5850,30 @@ kiln dilate [flags] <input.png>
 | `-o file` |  | output PNG file (required) |
 | `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
 
+## kiln heightmap
+
+Convert an 8-bit or 16-bit PNG heightmap into a 3D terrain or relief mesh with optional albedo texture, edge skirts or solid slab base.
+
+```sh
+kiln heightmap [flags] <height.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-albedo .png` |  | optional albedo .png texture embedded as the glTF material's baseColorTexture |
+| `-color #RRGGBB` |  | optional sRGB hex fallback material colour #RRGGBB when -albedo is omitted (default #a8a298) |
+| `-depth metres` | `20` | terrain extent along Z in metres (> 0) |
+| `-height metres` | `5` | peak elevation in metres for luminance 1.0 (> 0) |
+| `-invert` |  | invert normalized height values (1 - h) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-resolution N` | `64` | subdivided grid cells N per axis (clamped 4-256) |
+| `-roughness f` | `0.85` | PBR roughness factor f in \[0, 1\] |
+| `-skirt metres` |  | downward vertical border skirt depth in metres (>= 0; mutually exclusive with -solid-base) |
+| `-smooth N` |  | Laplacian heightfield smoothing passes N before mesh emission (clamped 0-10) |
+| `-solid-base metres` |  | watertight relief slab base depth below y = 0 in metres (>= 0; mutually exclusive with -skirt) |
+| `-width metres` | `20` | terrain extent along X in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
