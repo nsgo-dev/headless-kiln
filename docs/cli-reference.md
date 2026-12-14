@@ -6272,6 +6272,26 @@ kiln texwave [flags]
 | `-type type` | `bands` | wave type (bands, rings) |
 | `-width pixels` | `512` | output width in pixels (16..2048) |
 
+## kiln magicshop
+
+Generate procedural fantasy magic shop, enchanting table and relic bazaar prop assets.
+
+```sh
+kiln magicshop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched arcane lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `arcane-violet` | material and lighting style: arcane-violet, gilded-ivory, eldritch-emerald, crimson-occult |
+| `-type preset` | `enchant-altar` | magic shop prop preset: enchant-altar, wand-display, crystal-orb-stand, scroll-counter, floating-candles, rune-portal, spellbook-case, arcane-emporium |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
