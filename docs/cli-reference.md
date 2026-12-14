@@ -7967,6 +7967,26 @@ kiln clocktower [flags]
 | `-type preset` | `clockface-dial` | clocktower prop preset: clockface-dial, gear-train-frame, belfry-bell-yoke, pendulum-shaft, escapement-wheel, catwalk-bridge, chime-console, clocktower-belfry |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln meshalign
+
+Snap GLB mesh vertices to a spatial grid and optionally quantize UVs to texel steps.
+
+```sh
+kiln meshalign [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axes axes` | `xyz` | spatial axes to snap: combination of x, y, z (case-insensitive) |
+| `-grid metres` | `0.05` | spatial vertex snap step in metres (0 disables position snapping when -uv-grid or -texel-size is set) |
+| `-ground` |  | shift the snapped mesh vertically so its minimum Y rests on y=0 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `nearest` | rounding mode: nearest, floor or ceil |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` |  | recompute smooth vertex normals after quantization |
+| `-texel-size resolution` |  | texture pixel resolution for UV snapping (sets UV step to 1/N; mutually exclusive with -uv-grid) |
+| `-uv-grid step` |  | UV coordinate snap step (0 disables UV snapping) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

@@ -1,0 +1,110 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshalignCommand = &command{
+	name:    "meshalign",
+	args:    "<input.glb>",
+	summary: "Snap GLB mesh vertices to a spatial grid and optionally quantize UVs to texel steps",
+	define:  malnDefine,
+}
+
+type malnResult struct {
+	result
+	author.MeshAlignReport
+}
+
+func malnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshAlignOptions()
+	var (
+		grid             float64
+		axesStr          string
+		modeStr          string
+		uvGrid           float64
+		texelSize        float64
+		ground           bool
+		recomputeNormals bool
+		outPath          string
+		asJSON           bool
+	)
+
+	fs.Float64Var(&grid, "grid", defaults.Grid, "spatial vertex snap step in `metres` (0 disables position snapping when -uv-grid or -texel-size is set)")
+	fs.StringVar(&axesStr, "axes", defaults.Axes, "spatial `axes` to snap: combination of x, y, z (case-insensitive)")
+	fs.StringVar(&modeStr, "mode", defaults.Mode, "rounding `mode`: nearest, floor or ceil")
+	fs.Float64Var(&uvGrid, "uv-grid", 0, "UV coordinate snap `step` (0 disables UV snapping)")
+	fs.Float64Var(&texelSize, "texel-size", 0, "texture pixel `resolution` for UV snapping (sets UV step to 1/N; mutually exclusive with -uv-grid)")
+	fs.BoolVar(&ground, "ground", false, "shift the snapped mesh vertically so its minimum Y rests on y=0")
+	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "recompute smooth vertex normals after quantization")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("meshalign takes one input GLB file, got %d arguments", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshalign needs -o <output.glb>")
+		}
+		if math.IsNaN(grid) || math.IsInf(grid, 0) || grid < 0 {
+			return usagef("-grid must be non-negative and finite, got %v", grid)
+		}
+		if math.IsNaN(uvGrid) || math.IsInf(uvGrid, 0) || uvGrid < 0 {
+			return usagef("-uv-grid must be non-negative and finite, got %v", uvGrid)
+		}
+		if math.IsNaN(texelSize) || math.IsInf(texelSize, 0) || texelSize < 0 {
+			return usagef("-texel-size must be non-negative and finite, got %v", texelSize)
+		}
+		if uvGrid > 0 && texelSize > 0 {
+			return usagef("-uv-grid and -texel-size are mutually exclusive")
+		}
+		effectiveUVGrid := uvGrid
+		if texelSize > 0 {
+			effectiveUVGrid = 1.0 / texelSize
+		}
+		if grid == 0 && effectiveUVGrid == 0 {
+			return usagef("-grid must be positive unless -uv-grid or -texel-size is set")
+		}
+
+		axes, err := author.ParseMeshAlignAxes(axesStr)
+		if err != nil {
+			return usagef("-axes: %v", err)
+		}
+		mode, err := author.ParseMeshAlignMode(modeStr)
+		if err != nil {
+			return usagef("-mode: %v", err)
+		}
+
+		opts := author.MeshAlignOptions{
+			Grid:             grid,
+			Axes:             axes,
+			Mode:             mode,
+			UVGrid:           effectiveUVGrid,
+			Ground:           ground,
+			RecomputeNormals: recomputeNormals,
+		}
+
+		rep, err := author.AlignMeshGLB(args[0], outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := malnResult{
+			result:          result{Version: jsonVersion, Command: "meshalign"},
+			MeshAlignReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d prims, %d verts snapped, %d uvs snapped, grid=%.4g, axes=%s, mode=%s, maxDisp=%.4g)\n",
+				rep.Output, rep.PrimitivesProcessed, rep.VerticesSnapped, rep.UVsSnapped,
+				rep.Grid, rep.Axes, rep.Mode, rep.MaxDisplacement)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
