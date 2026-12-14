@@ -15280,6 +15280,26 @@ kiln meshturret [flags]
 | `-style style` | `sentry` | turret style: sentry, gatling, missile, laser, or tesla |
 | `-yaw degrees` |  | turret head horizontal aim degrees (-180..180) |
 
+## kiln meshsolar
+
+Generate procedural base-building solar panel array, sun-tracking pedestal, rooftop rack, portable camp charger, and spacecraft solar wing GLBs.
+
+```sh
+kiln meshsolar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-color color` |  | concrete/steel/hull base color in #RRGGBB hex (empty uses style default) |
+| `-cell-color color` |  | photovoltaic silicon cell color in #RRGGBB hex (empty uses style default) |
+| `-frame-color color` |  | aluminum/frame rail color in #RRGGBB hex (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-panels modules` | `3` | number of side-by-side panel modules (1..6) |
+| `-style style` | `array` | solar generator style: array, tracker, rooftop, portable, or wing |
+| `-tilt angle` | `30` | panel pitch tilt angle in degrees (0..75) |
+| `-yaw rotation` |  | azimuth rotation in degrees for tracker style (-180..180) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
