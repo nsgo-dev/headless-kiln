@@ -10553,6 +10553,25 @@ kiln meshmatassign [flags] <input.glb>
 | `-rename name` |  | new name for matched material(s) or a created material |
 | `-roughness [0, 1]` | `0.5` | roughness factor override in \[0, 1\] |
 
+## kiln meshremesh
+
+Isotropically remesh GLB surfaces to uniform target edge lengths (split, collapse, flip, tangential relax).
+
+```sh
+kiln meshremesh [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-iterations passes` | `3` | number of split-collapse-flip-relax passes in \[1..12\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-triangles cap` | `50000` | safety triangle cap in \[100..250000\] during edge splitting |
+| `-o file` |  | output GLB file (required) |
+| `-preserve-borders` | `true` | lock open boundary vertices during collapse and smoothing |
+| `-recompute-normals` | `true` | recompute smooth weighted vertex normals after remeshing |
+| `-smooth weight` | `0.25` | tangential Laplacian smoothing weight per pass in \[0.0..0.8\] |
+| `-target-edge length` |  | target edge length in meters (>= 0; 0 uses 0.5 \* input mean edge length) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
