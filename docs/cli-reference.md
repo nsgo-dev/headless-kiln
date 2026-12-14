@@ -9212,6 +9212,27 @@ kiln texcamo [flags]
 | `-sharpness crispness` | `1` | edge crispness from soft spray (0) to hard paint (1) (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshflatten
+
+Flatten GLB mesh regions onto a plane along X, Y or Z with optional falloff and grounding.
+
+```sh
+kiln meshflatten [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | flattening plane normal axis: x, y or z (case-insensitive) |
+| `-falloff thickness` |  | smoothstep transition thickness (>= 0) outside the plane |
+| `-fraction fraction` | `0.15` | normalized bounding-box fraction in \[0, 1\] when -plane is not set |
+| `-ground` |  | shift mesh vertically so the flattened plane rests at y = 0 when -axis y and -side min |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-plane coordinate` |  | explicit plane coordinate in meters (overrides -fraction when set) |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after flattening |
+| `-side side` | `min` | which side of the plane to flatten: min, max or both |
+| `-strength strength` | `1` | blend strength toward the target plane in \[0, 1\] (1 = strictly planar) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
