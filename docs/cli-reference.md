@@ -7561,6 +7561,26 @@ kiln texinvert [flags] <input-image>
 | `-renormalize-normal` |  | renormalize RGB as a unit tangent-space normal with nz >= 0 after channel operations |
 | `-swizzle mapping` |  | 4-character output channel mapping from r,g,b,a,R,G,B,A,0,1 (uppercase inverts, e.g. rGb1, bgra, rrr1) |
 
+## kiln pottery
+
+Generate procedural ceramic pottery studio, kick-wheel, drying shelves, ceramic kiln and glaze station prop assets.
+
+```sh
+kiln pottery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched ceramic pottery studio lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `terracotta-warm` | material and lighting style: terracotta-warm, kyoto-celadon, cobalt-porcelain, stoneware-ash |
+| `-type preset` | `potter-wheel` | pottery prop preset: potter-wheel, ceramic-kiln, drying-rack, wedging-table, glaze-buckets, amphora-display, slab-roller, pottery-studio |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
