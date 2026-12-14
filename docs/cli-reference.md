@@ -6312,6 +6312,26 @@ kiln ranger [flags]
 | `-type preset` | `lookout-tower` | ranger prop preset: lookout-tower, ranger-cabin, trailhead-kiosk, fire-ring, canoe-rack, bear-locker, picnic-shelter, ranger-outpost |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln observatory
+
+Generate procedural astronomical observatory, brass telescope dome and star-chart study prop assets.
+
+```sh
+kiln observatory [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched observatory lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `victorian-brass` | material and lighting style: victorian-brass, royal-greenwich, modern-titanium, arcane-astral |
+| `-type preset` | `refractor-scope` | observatory prop preset: refractor-scope, orrery-stand, dome-arch, star-chart-desk, celestial-globe, lens-cabinet, astrolabe-pedestal, observatory-rotunda |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
