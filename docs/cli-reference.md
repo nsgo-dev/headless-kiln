@@ -5781,80 +5781,84 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln manifold
+## kiln heightbake
 
-Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
+Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
 
 ```sh
-kiln manifold [flags] <input.glb>
+kiln heightbake [flags] <heightmap-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
+| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
+| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
+| `-directx` |  | invert green channel for DirectX -Y normal convention |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
-| `-o file` |  | optional repaired output GLB file |
-| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
-| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
-| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
+| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
+| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
+| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
 
-## kiln marina
+## kiln texhist
 
-Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
+Compute texture histograms, audit PBR albedo limits and normalize levels.
 
 ```sh
-kiln marina [flags]
+kiln texhist [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-auto-levels` |  | stretch per-channel \[p01, p99\] range to \[0, 255\] when writing -o |
+| `-equalize` |  | apply luminance-preserving CDF histogram equalization when writing -o |
+| `-fix-pbr` |  | clamp out-of-range albedo RGB into \[pbr-min, pbr-max\] when writing -o |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `new-england-cedar` | regional material style: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
-| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-o file` |  | optional output PNG or JPEG file for the normalized texture |
+| `-pbr-max value` | `240` | maximum dielectric albedo sRGB value (1..255) |
+| `-pbr-min value` | `30` | minimum dielectric albedo sRGB value (0..254) |
+| `-strict` |  | exit non-zero when the PBR histogram audit fails |
+| `-type type` | `albedo` | PBR texture map type (albedo, roughness, metallic, ao or generic) |
 
-## kiln animphase
+## kiln circus
 
-Cyclically phase-shift a looping animation clip or generate staggered-phase crowd variants in a .glb.
+Generate procedural vintage big-top circus tents, arena rings, trapeze rigs, cannon props, performer wagons, pedestals, spotlights and circus grounds.
 
 ```sh
-kiln animphase [flags] <input.glb>
+kiln circus [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | target animation clip name (default the first clip) |
-| `-fps rate` | `30` | resampling frame rate in frames per second for cyclic evaluation (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-phase shift` |  | normalized cyclic phase shift in \[0, 1) wrapped modulo 1 (excludes -shift-sec) |
-| `-shift-sec seconds` |  | cyclic phase shift in seconds wrapped modulo clip duration (excludes -phase) |
-| `-variants N` |  | append N (>= 2) evenly staggered-phase variant clips named \<clip>\_p0..\<clip>\_p(N-1) |
-
-## kiln bunker
-
-Generate procedural underground fallout bunker and military command vault prop assets (blast doors, airlock hatches, comms consoles, supply racks, diesel generators, bunk alcoves, vent scrubbers and command bunker vignettes).
-
-```sh
-kiln bunker [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with underground vault and warning beacon lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with carnival arena lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `coldwar-olive` | material and lighting style: coldwar-olive, vault-cobalt, concrete-rust, red-alert |
-| `-type preset` | `blast-door` | underground bunker preset: blast-door, airlock-hatch, comms-console, supply-rack, generator-unit, bunk-alcove, vent-duct, command-bunker |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-style style` | `vintage-scarlet` | visual style: vintage-scarlet, royal-gold, midnight-troupe, faded-creepy |
+| `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
+## kiln monastery
+
+Generate procedural medieval cloister arches, stained windows, pipe organs, nave pews, bell towers, altar shrines, scriptorium desks and cloister courtyards.
+
+```sh
+kiln monastery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with cloister and sanctuary lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `gothic-limestone` | visual style: gothic-limestone, abbey-sandstone, candlelit-crypt, ruined-moss |
+| `-type preset` | `cloister-arch` | monastery preset: cloister-arch, stained-window, pipe-organ, pew-row, bell-tower, altar-shrine, scriptorium-desk, cloister-courtyard |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
