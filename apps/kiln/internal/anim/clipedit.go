@@ -400,7 +400,57 @@ func (p *rigPose) loop(c sampledClip, blend float64, hips int) (turn, move, trav
 			f[j].Scale = f[j].Scale.Add(scl[j].Scale(w))
 		}
 	}
+	// LINEAR playback uses the last two keys for the incoming velocity. Match the first interval in local space after closing the pose, including any retained hip travel.
+	if tail, ratio := loopTail(c.times, blend); tail != nil {
+		next, prev := c.frames[1], c.frames[len(c.frames)-2]
+		for j := range n {
+			dp := last[j].Pos.Sub(prev[j].Pos).Sub(next[j].Pos.Sub(first[j].Pos).Scale(ratio))
+			ds := last[j].Scale.Sub(prev[j].Scale).Sub(next[j].Scale.Sub(first[j].Scale).Scale(ratio))
+			step := math3d.QuatIdentity().Slerp(next[j].Rot.Mul(first[j].Rot.Inverse()), ratio)
+			dq := step.Inverse().Mul(last[j].Rot).Mul(prev[j].Rot.Inverse()).Norm()
+			for i, w := range tail {
+				f := &c.frames[len(c.frames)-2-i][j]
+				f.Pos = f.Pos.Add(dp.Scale(w))
+				f.Rot = math3d.QuatIdentity().Slerp(dq, w).Mul(f.Rot).Norm()
+				scale := f.Scale.Add(ds.Scale(w))
+				// A tangent correction must not collapse or mirror a joint.
+				if scale.X*f.Scale.X > 0 {
+					f.Scale.X = scale.X
+				}
+				if scale.Y*f.Scale.Y > 0 {
+					f.Scale.Y = scale.Y
+				}
+				if scale.Z*f.Scale.Z > 0 {
+					f.Scale.Z = scale.Z
+				}
+			}
+		}
+	}
 	return r6(turn), r6(move), r6(travel)
+}
+
+// The velocity correction starts at zero with zero slope and vanishes at the seam. Normalize at the penultimate key to match sampled velocities. Limit the reach to six intervals so a short last step or a long blend cannot amplify the correction without bound.
+func loopTail(times []float64, blend float64) ([]float32, float32) {
+	n := len(times) - 1
+	if n < 3 {
+		return nil, 0
+	}
+	end, prev := times[n], times[n-1]
+	step := end - prev
+	start := max(times[1], end-blend, end-6*step)
+	if prev <= start || step <= 0 || times[1] <= times[0] {
+		return nil, 0
+	}
+	// Store the active keys backwards from the penultimate frame.
+	tail := make([]float32, 0, 6)
+	for k := n - 1; k > 1 && times[k] > start; k-- {
+		t := times[k]
+		u := (t - start) / (prev - start)
+		// Ramp toward a linear response after the first third of the blend to distribute deceleration across the approach.
+		ramp := 3 * u * u / (1 + 2*u)
+		tail = append(tail, float32(ramp*(end-t)/step))
+	}
+	return tail, float32(step / (times[1] - times[0]))
 }
 
 // Compare model-space pose and travel at equal time intervals across the overlap. Remove horizontal offsets once per candidate so differences in stride speed still count.
@@ -714,11 +764,23 @@ func editMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, o EditO
 			if blend <= 0 {
 				blend = end / 4
 			}
-			for k, t := range times {
-				w := float32(smoothstep(end-blend, end, t))
-				for j := range width {
+			tail, ratio := loopTail(times, blend)
+			for j := range width {
+				lo, hi := float32(0), float32(1)
+				for k, t := range times {
 					i := k*width + j
+					lo, hi = min(lo, ch.Values[i]), max(hi, ch.Values[i])
+					w := float32(smoothstep(end-blend, end, t))
 					ch.Values[i] = math3d.Lerp(ch.Values[i], ch.Values[j], w)
+				}
+				if tail == nil {
+					continue
+				}
+				last := (len(times)-1)*width + j
+				delta := ch.Values[last] - ch.Values[last-width] - (ch.Values[width+j]-ch.Values[j])*ratio
+				for k, w := range tail {
+					i := last - (k+1)*width
+					ch.Values[i] = min(hi, max(lo, ch.Values[i]+w*delta))
 				}
 			}
 		}
