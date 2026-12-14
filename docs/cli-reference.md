@@ -14140,6 +14140,28 @@ kiln meshcannon [flags]
 | `-seed seed` |  | deterministic variation seed |
 | `-style style` | `naval` | artillery style: naval, field, mortar, fortress, or scifi |
 
+## kiln meshcatapult
+
+Generate a procedural medieval siege engine GLB (mangonel, trebuchet, onager, ram, or warwagon).
+
+```sh
+kiln meshcatapult [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm-angle degrees` | `25` | throwing arm or ram pose degrees \[0, 90\] |
+| `-height height` | `2.4` | overall frame height in metres \[0.5, 50\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `3.4` | overall chassis length in metres \[0.5, 50\] |
+| `-loaded` | `true` | place a faceted stone boulder projectile in the cup/sling (or ballast on ram) |
+| `-metal-color #RRGGBB` | `#3f4348` | sRGB #RRGGBB forged iron colour |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `42` | deterministic RNG seed for boulder faceting and timber variation |
+| `-stone-color #RRGGBB` | `#85827c` | sRGB #RRGGBB stone boulder colour |
+| `-style style` | `mangonel` | siege engine style: mangonel, trebuchet, onager, ram, or warwagon |
+| `-wood-color #RRGGBB` | `#6b472a` | sRGB #RRGGBB timber colour |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
