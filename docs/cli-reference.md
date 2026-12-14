@@ -9009,6 +9009,29 @@ kiln texlevels [flags] <input-image>
 | `-out-black [0..1]` |  | output black point in \[0..1\] |
 | `-out-white [0..1]` | `1` | output white point in \[0..1\] |
 
+## kiln texrust
+
+Synthesize seamless tileable procedural iron rust, peeling industrial paint, copper verdigris patina, and rain-streak corrosion PBR textures.
+
+```sh
+kiln texrust [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base #RRGGBB` |  | base metal or paint #RRGGBB hex color override (defaults to mode palette) |
+| `-coverage coverage` | `0.55` | rust or corrosion coverage fraction (0.05..0.95) |
+| `-drips intensity` | `0.35` | vertical downward streak bleeding intensity (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask` |  | output grayscale corrosion/roughness mask (0=clean metal/paint, 255=heavy corrosion) |
+| `-mode mode` | `iron-rust` | corrosion synthesis mode (iron-rust, peeling-paint, verdigris, rain-streaks) |
+| `-o file` |  | output rust texture PNG file (required) |
+| `-rust #RRGGBB` |  | primary oxide or patina #RRGGBB hex color override (defaults to mode palette) |
+| `-scale frequency` | `6` | base integer periodic frequency for seamless tiling (1..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
