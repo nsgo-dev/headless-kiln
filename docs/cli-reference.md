@@ -11207,6 +11207,29 @@ kiln texgrime [flags]
 | `-style style` | `streaks` | grime weathering style (streaks, ground, splatter or soot) |
 | `-width width` | `256` | output mask width in pixels when -in is not given (1..4096) |
 
+## kiln texwear
+
+Synthesize procedural or curvature-driven PBR edge-wear, paint-chipping, scuff, and scratch masks.
+
+```sh
+kiln texwear [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amount amount` | `0.45` | overall wear coverage amount (0..1) |
+| `-contrast contrast` | `0.75` | edge sharpness contrast (0=soft, 1=razor-sharp chips) |
+| `-height height` | `256` | output height in pixels when -in is omitted |
+| `-in file` |  | optional input curvature, AO, or height mask file |
+| `-invert` |  | invert the output wear mask |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output grayscale wear mask PNG file (required) |
+| `-scale scale` | `6` | grunge and chip feature frequency scale (>0) |
+| `-scratches float` | `0.25` | additive micro-scratch overlay weight (0..1) |
+| `-seed seed` | `1` | deterministic noise seed |
+| `-style style` | `chips` | wear style (chips, scuffs, scratches, or rust-edge) |
+| `-width width` | `256` | output width in pixels when -in is omitted |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
