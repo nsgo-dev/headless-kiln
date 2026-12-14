@@ -11396,6 +11396,25 @@ kiln meshcage [flags] <low.glb>
 | `-relative` |  | scale -push by the low-poly bounding box diagonal |
 | `-smooth-passes passes` | `2` | Laplacian smoothing passes on per-vertex push scalar (0-16) |
 
+## kiln animcrop
+
+Trim and extract a \[start, end\] time-range sub-clip from GLB animations with exact linear/SLERP boundary sampling.
+
+```sh
+kiln animcrop [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
+| `-drop-others` |  | drop all other animation clips when -clip is specified |
+| `-end seconds` | `-1` | crop window end time in seconds (> -start, or -1 for clip end duration) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), required |
+| `-rebase-zero` | `true` | subtract -start from cropped timestamps so the sub-clip starts at t=0 |
+| `-rename name` |  | new name for the cropped clip (valid when targeting a single clip) |
+| `-start seconds` |  | crop window start time in seconds (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
