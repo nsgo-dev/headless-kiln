@@ -12621,6 +12621,28 @@ kiln meshstairs [flags]
 | `-steps steps` | `12` | number of stair steps in \[2, 128\] |
 | `-width width` | `1.5` | stair tread width in metres (> 0) |
 
+## kiln texchannelmix
+
+Transform texture RGB channels with a 3x3 color matrix, bias offsets, row normalization, linear-light mode and presets.
+
+```sh
+kiln texchannelmix [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blue r,g,b` | `0,0,1` | output blue row weights r,g,b (overrides preset) |
+| `-green r,g,b` | `0,1,0` | output green row weights r,g,b (overrides preset) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-linear` |  | apply matrix multiply in IEC linear light instead of sRGB |
+| `-mix factor` | `1` | blend factor between original and matrix-mixed RGB (0..1) |
+| `-normalize-rows` |  | normalize each matrix row with non-zero sum to sum to 1.0 |
+| `-offset r,g,b` | `0,0,0` | additive RGB bias r,g,b (-1..1 per channel; overrides preset) |
+| `-out file` |  | output PNG or JPEG file (required) |
+| `-preset preset` | `custom` | color-matrix preset (custom, sepia, nightvision, infrared, cross-process, swap-rb, cyber-teal, warm-amber, bleached) |
+| `-red r,g,b` | `1,0,0` | output red row weights r,g,b (overrides preset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
