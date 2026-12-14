@@ -12454,6 +12454,23 @@ kiln meshuvtile [flags] <input.glb>
 | `-udim number` |  | UDIM tile number in 1001..1100 (0 disables) |
 | `-uv-channel index` |  | UV channel index: 0 for TEXCOORD\_0 or 1 for TEXCOORD\_1 |
 
+## kiln meshdouble
+
+Convert thin single-sided GLB meshes into double-sided assets via geometry duplication or material flags.
+
+```sh
+kiln meshdouble [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-flip-back-u` |  | mirror back-face U coordinate (1 - u) in geometry mode |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-match substring` |  | optional case-insensitive material name substring filter |
+| `-mode mode` | `geometry` | conversion mode: geometry (duplicate flipped back faces) or material (set glTF doubleSided=true) |
+| `-o file` |  | output GLB file (required) |
+| `-offset offset` |  | back-face separation offset in metres along -normal (>= 0, geometry mode) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
