@@ -8899,6 +8899,27 @@ kiln texmosaic [flags] <input.png>
 | `-shape shape` | `voronoi` | mosaic cell shape: voronoi, hex, triangle, or diamond |
 | `-wrap` |  | wrap cells periodically across image edges for seamless tileable textures |
 
+## kiln texmetal
+
+Synthesize seamless procedural brushed, diamond-plate, corrugated, riveted, and hex-mesh industrial metal PBR textures.
+
+```sh
+kiln texmetal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output metal texture PNG file (required) |
+| `-pattern pattern` | `brushed` | metal surface pattern (brushed, diamond-plate, corrugated, riveted, hex-mesh) |
+| `-preset preset` | `steel` | metal alloy color preset (steel, aluminum, copper, brass, gunmetal, rusted-iron) |
+| `-scale count` | `8` | integer tile repeat count across the texture (2..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-wear amount` | `0.25` | patina, rust, grime, and micro-scratch amount (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
