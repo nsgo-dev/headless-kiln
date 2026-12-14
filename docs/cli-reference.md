@@ -5719,6 +5719,28 @@ kiln unwrap [flags] <input.glb>
 | `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
 | `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
 
+## kiln bisect
+
+Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
+
+```sh
+kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
+| `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
+| `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bisected.glb) |
+| `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
+| `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
+| `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
+| `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
+| `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
