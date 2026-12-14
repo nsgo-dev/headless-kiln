@@ -16,8 +16,6 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
 )
 
 // ShadingSilhouette renders a high-contrast foreground/background silhouette in FastPreview.
@@ -66,7 +64,7 @@ type fpPartInfo struct {
 	terrain       *previewTerrain
 	anime         animeSurface
 	alpha, cutoff float32
-	albedo        *texsample.Sampler
+	albedo        *previewAlbedo
 	uvTransform   render3d.UVTransform
 	nmap          *lookdevNormalMap
 	baseColor     [3]float32
@@ -120,11 +118,18 @@ func (t *fpTri) perspective(w0, w1, w2 float32) (float32, float32, float32) {
 	return w0, w1, w2
 }
 
-func (part *fpPartInfo) sampleAlbedo(t *fpTri, a0, a1, a2 float32) [4]float64 {
+func (part *fpPartInfo) sampleAlbedo(t *fpTri, a0, a1, a2, w0, w1, w2 float32) [4]float64 {
 	uv := part.uvTransform
-	u := (t.u0*a0+t.u1*a1+t.u2*a2)*uv.Scale[0] + uv.Offset[0]
-	v := (t.v0*a0+t.v1*a1+t.v2*a2)*uv.Scale[1] + uv.Offset[1]
-	return part.albedo.Sample(float64(u), float64(v), true)
+	raw := math3d.Vec2{X: t.u0*a0 + t.u1*a1 + t.u2*a2, Y: t.v0*a0 + t.v1*a1 + t.v2*a2}
+	u := float64(raw.X*uv.Scale[0] + uv.Offset[0])
+	v := float64(raw.Y*uv.Scale[1] + uv.Offset[1])
+	// Keep cutout coverage and color on the same base texels in both camera and shadow passes.
+	if part.cutoff > 0 || part.albedo.filtered == nil {
+		return part.albedo.base.Sample(u, v, true)
+	}
+	dx, dy, _, _ := t.gradients(raw, w0, w1, w2)
+	scale := func(d math3d.Vec2) math3d.Vec2 { return math3d.Vec2{X: d.X * uv.Scale[0], Y: d.Y * uv.Scale[1]} }
+	return part.albedo.filtered.sample(u, v, scale(dx), scale(dy))
 }
 
 // Reject cutout fragments before updating depth so geometry behind a hole remains visible.
@@ -138,7 +143,7 @@ func (part *fpPartInfo) covered(t *fpTri, w0, w1, w2 float32) bool {
 		alpha *= t.alpha0*a0 + t.alpha1*a1 + t.alpha2*a2
 	}
 	if part.albedo != nil {
-		alpha *= float32(part.sampleAlbedo(t, a0, a1, a2)[3])
+		alpha *= float32(part.sampleAlbedo(t, a0, a1, a2, w0, w1, w2)[3])
 	}
 	return alpha >= part.cutoff
 }
@@ -296,8 +301,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	}
 
 	maps := lookdevNormalMaps{}
-	albedos := make(map[*scenemodel.Texture]*texsample.Sampler)
-	if target == nil && len(b.TerrainList) > 0 {
+	albedos := make(map[*scenemodel.Texture]*previewAlbedo)
+	if target == nil {
 		opts.TerrainCache.begin()
 	}
 	var parts []fpPartInfo
@@ -380,13 +385,13 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				nmap = maps.get(p)
 			}
 			hasNorm := len(m.Normals) == nv
-			var albedo *texsample.Sampler
+			var albedo *previewAlbedo
 			if tex := p.Material.BaseColorTexture; useColor && (target == nil || p.Material.AlphaMode == render3d.AlphaMask) && tex != nil && !p.Material.Triplanar && len(m.UVs) == nv {
 				var cached bool
 				albedo, cached = albedos[tex]
 				if !cached {
 					var err error
-					albedo, err = texsample.New(tex)
+					albedo, err = opts.TerrainCache.albedo(tex, target != nil)
 					if err != nil {
 						return nil, Stats{}, fmt.Errorf("render: %s base color: %w", d.Object, err)
 					}
@@ -1026,7 +1031,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 									bl *= t.b0*a0 + t.b1*a1 + t.b2*a2
 								}
 								if part.albedo != nil {
-									sample := part.sampleAlbedo(t, a0, a1, a2)
+									sample := part.sampleAlbedo(t, a0, a1, a2, w0, w1, w2)
 									r *= float32(sample[0])
 									g *= float32(sample[1])
 									bl *= float32(sample[2])

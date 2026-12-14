@@ -6,6 +6,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/ktx2"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -834,5 +835,127 @@ func TestFastPreviewTerrainGradients(t *testing.T) {
 	x, y := uv(20.01, 15).Sub(uv(19.99, 15)).Scale(50), uv(20, 15.01).Sub(uv(20, 14.99)).Scale(50)
 	if fp.dx.Sub(x).Len() > 1e-5 || fp.dy.Sub(y).Len() > 1e-5 || math.Abs(float64(fp.ndcX.Z-.002)) > 1e-6 || math.Abs(float64(fp.ndcY.Z-.008)) > 1e-6 {
 		t.Fatalf("footprint %+v, finite differences %v %v", fp, x, y)
+	}
+}
+
+func TestFastPreviewMeshMinification(t *testing.T) {
+	mesh := makeTestSphereMesh(48, 32, .8)
+	tex := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+	for y := range 64 {
+		for x := range 64 {
+			v := uint8((x + y) % 2 * 255)
+			tex.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
+		}
+	}
+	albedo := &scenemodel.Texture{Image: tex, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+	b := makeBuiltSceneFromMesh(mesh, scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: albedo})
+	uv := &b.Drawables[0].Parts[0].Material.UVTransform
+	uv.Scale = [2]float32{32, 32}
+	var cache TerrainTextureCache
+	mode := ShadingUnlit
+	draw := func(workers int) *image.RGBA {
+		t.Helper()
+		img, _, err := FastPreview(b, makeTestCamera(false, 1), FastPreviewOptions{W: 96, H: 96, Shading: mode, Workers: workers, TerrainCache: &cache})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	a := draw(4)
+	if PixelHash(a) != PixelHash(draw(1)) {
+		t.Fatal("mesh filtering changed across workers")
+	}
+	for y := 36; y < 60; y++ {
+		for x := 36; x < 60; x++ {
+			if c := a.RGBAAt(x, y); c.R < 186 || c.R > 190 {
+				t.Fatalf("minified checker at %d,%d = %v, want linear-light gray", x, y, c)
+			}
+		}
+	}
+	uv.Offset[0] = .5 / 64
+	if PixelHash(a) != PixelHash(draw(2)) {
+		t.Fatal("subtexel shift changed a fully minified checker")
+	}
+	for _, mode = range []string{ShadingLit, ShadingAnime} {
+		shifted := draw(1)
+		uv.Offset[0] = 0
+		if PixelHash(shifted) != PixelHash(draw(4)) {
+			t.Fatalf("%s minification changed with subtexel motion", mode)
+		}
+		uv.Offset[0] = .5 / 64
+	}
+	mode = ShadingUnlit
+	albedo.Mipmaps = false
+	if PixelHash(a) == PixelHash(draw(2)) {
+		t.Fatal("ignored disabled mipmaps")
+	}
+	albedo.Mipmaps = true
+	albedo.Sampler.MinFilter = gpu.FilterNearest
+	if PixelHash(a) == PixelHash(draw(2)) {
+		t.Fatal("nearest preview lost texel detail")
+	}
+	albedo.Sampler.MinFilter = gpu.FilterLinear
+	if PixelHash(a) != PixelHash(draw(4)) {
+		t.Fatal("did not restore trilinear filtering")
+	}
+	for i := 0; i < len(tex.Pix); i += 4 {
+		tex.Pix[i], tex.Pix[i+1], tex.Pix[i+2] = 255, 0, 0
+	}
+	if got := draw(2).RGBAAt(48, 48); got != (color.RGBA{R: 255, A: 255}) {
+		t.Fatalf("repaint reused stale mesh mipmaps: %v", got)
+	}
+	mat := &b.Drawables[0].Parts[0].Material
+	mat.AlphaMode, mat.AlphaCutoff = render3d.AlphaMask, .5
+	for y := range 64 {
+		for x := range 64 {
+			if (x+y)%2 == 0 {
+				tex.SetNRGBA(x, y, color.NRGBA{})
+			}
+		}
+	}
+	masked := draw(1)
+	albedo.Mipmaps = false
+	if PixelHash(masked) != PixelHash(draw(4)) {
+		t.Fatal("filtering changed cutout coverage or color")
+	}
+}
+
+func TestFastPreviewAuthoredMeshLevels(t *testing.T) {
+	data, err := ktx2.Encode(image.NewNRGBA(image.Rect(0, 0, 4, 4)), ktx2.Options{Format: ktx2.FormatRGBA8, SRGB: true, Mipmaps: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, levels, err := ktx2.DecodeHeader(data)
+	if err != nil || len(levels) != 3 || levels[2].ByteLength != 4 {
+		t.Fatalf("expected raw RGBA mip chain: %v %v", levels, err)
+	}
+	tex := &scenemodel.Texture{KTX2: &scenemodel.KTX2Data{Bytes: data}, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+	var cache TerrainTextureCache
+	read := func() *terrainTexture {
+		cache.begin()
+		a, err := cache.albedo(tex, false)
+		if err != nil || a.filtered == nil {
+			t.Fatalf("filtered KTX2: %v", err)
+		}
+		return a.filtered
+	}
+	copy(data[levels[2].ByteOffset:], []byte{255, 0, 0, 255})
+	first := read()
+	if first != read() {
+		t.Fatal("missed unchanged KTX2")
+	}
+	tex.Sampler.AddressV = gpu.AddressClampToEdge
+	wrapped := read()
+	if first == wrapped {
+		t.Fatal("shared different vertical wrap modes")
+	}
+	copy(data[levels[2].ByteOffset:], []byte{0, 255, 0, 255})
+	second := read()
+	if second == wrapped {
+		t.Fatal("missed a change to the final mip")
+	}
+	dx, dy := math3d.Vec2{X: 1}, math3d.Vec2{Y: 1}
+	if first.sample(0, 0, dx, dy)[0] != 1 || second.sample(0, 0, dx, dy)[1] != 1 {
+		t.Fatal("lost authored levels or missed an edit below the base level")
 	}
 }
