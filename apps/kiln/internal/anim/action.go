@@ -21,8 +21,10 @@ type action struct {
 	// both swings both arms alike, mirrored, from the swinging arm's fields; loop marks a cycle, whose last key is its first.
 	both, loop bool
 	// event names the event at key eventKey, the key snapped to a frame; none when empty.
-	event    string
-	eventKey int
+	event      string
+	eventKey   int
+	eventSpecs []actionEvent
+	inPlace    bool
 	// steps move a foot while it is in the air; outside them each foot stands where its last step put it.
 	steps []actionStep
 
@@ -43,13 +45,13 @@ type action struct {
 //
 // A key is a hold: the motion stops on it, easing out of the one before and into the one after. A flow key is passed through, the motion carrying on at the speed of the keys around it, which is how overshoot and follow-through settle. easeIn makes the span ending at the key accelerate into it, as a strike does.
 type actionKey struct {
-	t                                           float64
-	flex, abd, sweep, elbow, wrist              float64
-	oflex, oabd, oelbow, owrist                 float64
-	yaw, hipsYaw, roll, lean, drop, shift       float64
-	sway, headYaw, headPitch                    float64
-	hand, ohand, jaw, blink, lookYaw, lookPitch float64
-	easeIn, flow                                bool
+	t                                                float64
+	flex, abd, sweep, elbow, wrist                   float64
+	oflex, oabd, oelbow, owrist                      float64
+	yaw, hipsYaw, hipsPitch, roll, lean, drop, shift float64
+	sway, headYaw, headPitch                         float64
+	hand, ohand, jaw, blink, lookYaw, lookPitch      float64
+	easeIn, flow                                     bool
 }
 
 // actionStep lifts the foot on side, +1 left and -1 right, at lift and sets it down at plant, to leg lengths ahead of where it stood at rest; the times are fractions of the action until quantize makes them seconds on frames.
@@ -61,12 +63,12 @@ type actionStep struct {
 const stepLift = 0.07
 
 // keyFields is how many numbers an actionKey keys.
-const keyFields = 24
+const keyFields = 25
 
 // fields returns pointers to the key's numbers, in a fixed order.
 func (k *actionKey) fields() [keyFields]*float64 {
 	return [keyFields]*float64{&k.flex, &k.abd, &k.sweep, &k.elbow, &k.wrist, &k.oflex, &k.oabd, &k.oelbow, &k.owrist,
-		&k.yaw, &k.hipsYaw, &k.roll, &k.lean, &k.drop, &k.shift, &k.sway, &k.headYaw, &k.headPitch,
+		&k.yaw, &k.hipsYaw, &k.hipsPitch, &k.roll, &k.lean, &k.drop, &k.shift, &k.sway, &k.headYaw, &k.headPitch,
 		&k.hand, &k.ohand, &k.jaw, &k.blink, &k.lookYaw, &k.lookPitch}
 }
 
@@ -272,6 +274,10 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 			k := ground / (a.takeoff + a.duration)
 			a.crouchEnd, a.takeoff, a.absorbEnd, a.duration = k*a.crouchEnd, k*a.takeoff, k*a.absorbEnd, k*a.duration
 		}
+	default:
+		if isCombatAction(o.Kind) {
+			return newCombatAction(a, p, o, S, froude, arms, legs)
+		}
 	}
 	return a, p, nil
 }
@@ -291,6 +297,16 @@ func (a *action) quantize(fps float64) float64 {
 			at := snap(a.keys[a.eventKey].t)
 			a.keys[a.eventKey].t = at
 			a.events = []GaitEvent{{Time: r6(at), Name: a.event, Payload: a.sideName}}
+		}
+		for _, ev := range a.eventSpecs {
+			var at float64
+			if ev.key >= 0 {
+				at = snap(a.keys[ev.key].t)
+				a.keys[ev.key].t = at
+			} else {
+				at = snap(ev.frac * a.duration)
+			}
+			a.events = append(a.events, GaitEvent{Time: r6(at), Name: ev.name, Payload: ev.payload})
 		}
 		return a.duration
 	}
@@ -336,8 +352,14 @@ func (a *action) report(rep *GaitReport) {
 	rep.Intensity = r6(a.intensity)
 	rep.Events = a.events
 	if a.kind != GaitJump {
-		if !a.both && a.kind != GaitIdleAlt {
+		if !a.both && a.sideName != "" && a.kind != GaitIdleAlt {
 			rep.Side = a.sideName
+		}
+		if a.kind == GaitDodge {
+			rep.Distance = r6(a.distance)
+		}
+		if a.kind == GaitStrafeL || a.kind == GaitStrafeR {
+			rep.Stride = r6(a.distance)
 		}
 		return
 	}
@@ -411,7 +433,7 @@ func (a *action) at(t float64) actionKey {
 	return actionKey{t: t,
 		flex: k.flex * deg, abd: k.abd * deg, sweep: k.sweep * deg, elbow: elbow(k.elbow), wrist: k.wrist * deg,
 		oflex: k.oflex * deg, oabd: k.oabd * deg, oelbow: elbow(k.oelbow), owrist: k.owrist * deg,
-		yaw: k.yaw * deg, hipsYaw: k.hipsYaw * deg, roll: k.roll * deg, lean: k.lean * deg, drop: k.drop * S, shift: k.shift * S,
+		yaw: k.yaw * deg, hipsYaw: k.hipsYaw * deg, hipsPitch: k.hipsPitch * deg, roll: k.roll * deg, lean: k.lean * deg, drop: k.drop * S, shift: k.shift * S,
 		sway: k.sway * S, headYaw: k.headYaw * deg, headPitch: k.headPitch * deg,
 		hand: k.hand, ohand: k.ohand, jaw: k.jaw * deg, blink: min(1, max(0, k.blink)), lookYaw: k.lookYaw * math.Pi / 180, lookPitch: k.lookPitch * math.Pi / 180}
 }
@@ -445,13 +467,12 @@ func (a *action) lagged(t float64) actionKey {
 	return a.at(t - lag)
 }
 
-// pose returns the body and feet of the action at t, with the hips drop metres lower.
-func (a *action) pose(g *gaitPose, t, drop float64) (bodyPose, [2]footPose) {
+// poseKeyedBody builds the upper-body, arm and detail pose from the action's keyed timeline at t.
+func (a *action) poseKeyedBody(g *gaitPose, t float64) (bodyPose, [2]footPose) {
 	k := a.at(t)
 	h := a.lagged(t)
 	var b bodyPose
 	var feet [2]footPose
-	hips0 := g.rp.restG[g.hips].Pos
 	swinging := func(arm gaitArm) bool { return a.both || arm.side == a.side }
 	if a.kind == GaitJump {
 		rise := smoothstep(math.Pi/6, 2*math.Pi/3, k.flex)
@@ -497,9 +518,20 @@ func (a *action) pose(g *gaitPose, t, drop float64) (bodyPose, [2]footPose) {
 		d.yaw = k.lookYaw - 0.5*0.6*h.yaw
 		d.pitch = k.lookPitch + 0.5*0.6*h.lean
 	}
+	return b, feet
+}
+
+// pose returns the body and feet of the action at t, with the hips drop metres lower.
+func (a *action) pose(g *gaitPose, t, drop float64) (bodyPose, [2]footPose) {
+	if isCombatPose(a.kind) {
+		return a.poseCombat(g, t, drop)
+	}
+	k := a.at(t)
+	b, feet := a.poseKeyedBody(g, t)
+	hips0 := g.rp.restG[g.hips].Pos
 	if a.kind != GaitJump {
 		b.hipsPos = hips0.Add(math3d.Vec3{X: float32(k.sway), Y: float32(-drop - k.drop), Z: float32(k.shift)})
-		b.hipsRot = rotY(k.hipsYaw).Mul(rotZ(k.roll))
+		b.hipsRot = rotY(k.hipsYaw).Mul(rotX(k.hipsPitch)).Mul(rotZ(k.roll))
 		for i, l := range g.legs {
 			feet[i] = a.stepFoot(l, t)
 		}
