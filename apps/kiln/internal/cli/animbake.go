@@ -1,0 +1,141 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var animbakeCommand = &command{
+	name:    "animbake",
+	args:    "<model.glb>",
+	summary: "Compress and optimize skeletal and morph animations in a .glb via uniform resampling, Douglas-Peucker/SLERP keyframe decimation, and static-track pruning",
+	define:  defineAnimBake,
+}
+
+type animbakeResult struct {
+	result
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	*anim.AnimCompressReport
+}
+
+func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out         string
+		fps         float64
+		posTol      float64
+		rotTol      float64
+		scaleTol    float64
+		weightTol   float64
+		stripStatic bool
+		dropRest    bool
+		clipList    string
+		asJSON      bool
+	)
+	fs.StringVar(&out, "o", "", "output `file` (.glb), which may be the input (default <input stem>.baked.glb)")
+	fs.Float64Var(&fps, "fps", 0, "optional target uniform sample rate in `Hz` (e.g. 30 or 24); 0 keeps original timestamps")
+	fs.Float64Var(&posTol, "pos-tol", anim.DefaultCompressPosTol, "maximum translation error in `metres` for Douglas-Peucker keyframe decimation")
+	fs.Float64Var(&rotTol, "rot-tol", anim.DefaultCompressRotTolDeg, "maximum rotation error in `degrees` for SLERP Douglas-Peucker keyframe decimation")
+	fs.Float64Var(&scaleTol, "scale-tol", anim.DefaultCompressScaleTol, "maximum scale error `tolerance` for Douglas-Peucker keyframe decimation")
+	fs.Float64Var(&weightTol, "weight-tol", anim.DefaultCompressWeightTol, "maximum morph weight error `tolerance` for Douglas-Peucker keyframe decimation")
+	fs.BoolVar(&stripStatic, "strip-static", true, "collapse constant tracks down to a single 1-frame keyframe")
+	fs.BoolVar(&dropRest, "drop-rest", false, "drop constant tracks whose value matches the node's rest pose within tolerance")
+	fs.StringVar(&clipList, "clip", "", "optional comma-separated clip `names` to compress (default all clips)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("animbake takes one animated .glb file, got %d argument(s)", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return usagef("animbake input %q must be a .glb file", in)
+		}
+		if out == "" {
+			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".baked.glb"
+		} else if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+		if fps < 0 || math.IsNaN(fps) || math.IsInf(fps, 0) {
+			return usagef("-fps must be finite and >= 0, got %v", fps)
+		}
+		for _, tc := range []struct {
+			name string
+			val  float64
+		}{
+			{"-pos-tol", posTol},
+			{"-rot-tol", rotTol},
+			{"-scale-tol", scaleTol},
+			{"-weight-tol", weightTol},
+		} {
+			if tc.val < 0 || math.IsNaN(tc.val) || math.IsInf(tc.val, 0) {
+				return usagef("%s must be finite and >= 0, got %v", tc.name, tc.val)
+			}
+		}
+
+		var clips []string
+		if strings.TrimSpace(clipList) != "" {
+			for _, tok := range strings.Split(clipList, ",") {
+				name := strings.TrimSpace(tok)
+				if name != "" {
+					clips = append(clips, name)
+				}
+			}
+		}
+
+		doc := animbakeResult{
+			result: result{Version: jsonVersion, Command: "animbake"},
+			Input:  in,
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		glb, err := os.ReadFile(in)
+		if err != nil {
+			return fail(err)
+		}
+
+		outGLB, rep, err := anim.CompressGLBAnimations(glb, anim.AnimCompressOptions{
+			FPS:         fps,
+			PosTol:      posTol,
+			RotTolDeg:   rotTol,
+			ScaleTol:    scaleTol,
+			WeightTol:   weightTol,
+			StripStatic: stripStatic,
+			DropRest:    dropRest,
+			Clips:       clips,
+		})
+		if err != nil {
+			return fail(err)
+		}
+		if err := media.WriteFile(out, outGLB); err != nil {
+			return fail(err)
+		}
+
+		doc.Output = out
+		doc.AnimCompressReport = &rep
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "animbake: clips=%d keyframes=%d->%d (%.1f%%) bytes=%d->%d (%.1f%%) pruned=%d maxPos=%.5gm maxRot=%.4gdeg\n",
+				len(rep.Clips), rep.KeyframesBefore, rep.KeyframesAfter, rep.ReductionPercent,
+				rep.BytesBefore, rep.BytesAfter, rep.ByteReductionPercent,
+				rep.ChannelsPruned, rep.MaxPosError, rep.MaxRotErrorDeg)
+			for _, c := range rep.Clips {
+				fmt.Fprintf(a.stdout, "  clip %q: %.3fs keys=%d->%d (%.1f%%) ch=%d->%d pruned=%d maxPos=%.5gm maxRot=%.4gdeg\n",
+					c.Name, c.Duration, c.KeyframesBefore, c.KeyframesAfter, c.ReductionPercent,
+					c.ChannelsBefore, c.ChannelsAfter, c.ChannelsPruned, c.MaxPosError, c.MaxRotErrorDeg)
+			}
+			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
