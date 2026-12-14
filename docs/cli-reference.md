@@ -14811,6 +14811,27 @@ kiln meshtelescope [flags]
 | `-style style` | `brass` | telescope style: brass, spyglass, observatory, viewfinder, or scifi |
 | `-tube-color color` |  | optical tube base color in #RRGGBB hex (default depends on style) |
 
+## kiln meshscarecrow
+
+Generate grounded scarecrow, training dummy, armor stand, and archery target GLBs.
+
+```sh
+kiln meshscarecrow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | accent material base color in #RRGGBB hex (default depends on style) |
+| `-cloth-color color` |  | cloth or straw material base color in #RRGGBB hex (default depends on style) |
+| `-glow` |  | illuminate carved jack-o'-lantern eyes and mouth (default true for pumpkin) |
+| `-hat` | `true` | add wide-brimmed pointed hat (default true for farm and pumpkin) |
+| `-height height` | `1.9` | overall prop height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic seed for organic lean and straw variation |
+| `-style style` | `farm` | prop style: farm, pumpkin, dummy, armorstand, or archery |
+| `-wood-color color` | `#6b4c32` | timber material base color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
