@@ -13662,6 +13662,28 @@ kiln meshgrave [flags]
 | `-wear float` | `0.25` | deterministic corner chipping and weathering intensity (0..1) |
 | `-width meters` | `0.65` | monument width in meters |
 
+## kiln meshstatue
+
+Generate procedural RPG monument statue, runic monolith, bust, temple idol or sword-in-stone GLB.
+
+```sh
+kiln meshstatue [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` | `#c8a24a` | accent trim and rune sRGB #RRGGBB colour |
+| `-glow` |  | add subtle emissive glow on runes, eyes or gems |
+| `-height metres` | `2.4` | total monument height including plinth in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-plinth` | `true` | include stepped base pedestal under the sculpture |
+| `-plinth-color #RRGGBB` | `#5a5d60` | plinth pedestal sRGB #RRGGBB colour |
+| `-seed seed` | `1` | deterministic weathering seed |
+| `-statue-color #RRGGBB` | `#8a8d8f` | statue body sRGB #RRGGBB colour |
+| `-style style` | `knight` | monument style: knight, monolith, bust, idol, swordstone |
+| `-wear [0, 1]` | `0.15` | deterministic weathered stone chipping in \[0, 1\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
