@@ -9432,6 +9432,29 @@ kiln texice [flags]
 | `-surface-color #RRGGBB` |  | bright frost or fracture #RRGGBB hex color override (defaults to mode palette) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texlava
+
+Synthesize seamless tileable volcanic magma, cracked basalt crust, and emissive molten fissure textures.
+
+```sh
+kiln texlava [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crust thickness` | `0.5` | cooled dark basalt crust thickness (0.05..0.95) |
+| `-emissive` |  | output pure emissive map (black cooled crust, vivid glowing magma veins) |
+| `-heat intensity` | `0.55` | molten glow fraction and blackbody temperature intensity (0.05..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale heightmap (raised basalt plates, recessed molten fissures) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `cracked` | lava synthesis mode (cracked, flowing, embers, plasma) |
+| `-o file` |  | output lava texture PNG file (required) |
+| `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-warp turbulence` | `1.2` | organic domain-warp turbulence distorting crust plates (0..6) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
