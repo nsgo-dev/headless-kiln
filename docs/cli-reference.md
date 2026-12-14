@@ -5111,6 +5111,32 @@ kiln uvchecker [flags]
 | `-tiles N` | `8` | macro grid tiles per axis N (2-32) |
 | `-type style` | `color-grid` | UV diagnostic grid style: color-grid, uv-grid, radial, gradient |
 
+## kiln screw
+
+Generate Blender-style lathe rotational surfaces and helical screw coils from 2D profiles or presets.
+
+```sh
+kiln screw [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `360` | sweep angle per iteration in degrees (> 0; supports partial arcs like 180 or 270) |
+| `-axis axis` | `y` | revolution axis: y, x, or z |
+| `-cap-ends` | `true` | cap open top/bottom rings at r > 0 and partial-angle or helical end faces |
+| `-color #RRGGBB` |  | optional sRGB hex material tint #RRGGBB overriding the preset material colour |
+| `-hard-angle degrees` | `45` | profile corner crease angle threshold in degrees (0-180) when -smooth-normals is enabled |
+| `-iterations turns` | `1` | number of revolution turns (clamped 1-32; defaults to 4 for spring-coil) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic f` |  | optional PBR metallic factor f in \[0, 1\] overriding the preset material |
+| `-o .glb` |  | output .glb file (required) |
+| `-preset preset` | `chalice` | built-in lathe/helical profile preset (ignored when -profile is set): chalice, amphora, pillar, bottle, cannon, chess-pawn, nozzle, lamp-post, spring-coil |
+| `-profile r,y` |  | custom semicolon-separated 2D r,y profile points in metres (e.g. "0.5,0;0.3,0.5;0.4,1.0") |
+| `-roughness f` |  | optional PBR roughness factor f in \[0, 1\] overriding the preset material |
+| `-screw metres` |  | axial translation per turn in metres for helical coils/threads (defaults to 0.35 for spring-coil) |
+| `-smooth-normals` | `true` | smooth radial and profile normals with crease preservation at sharp profile corners |
+| `-steps N` | `24` | angular segments N per turn (clamped 3-128) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
