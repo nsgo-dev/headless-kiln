@@ -5716,25 +5716,25 @@ kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-poke-offset metres` |  | outward centroid offset in metres along each face normal (used by poke) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after topology or normal updates |
 
-## kiln bakery
+## kiln office
 
-Generate procedural bakery and kitchen interior prop assets (brick ovens, prep counters, bread racks, cauldron hearths, spice shelves, butcher blocks, pastry cases and bakery vignettes).
+Generate procedural modern office workstations, cubicle pods, conference tables, filing cabinets, water coolers, whiteboards, server cabinets and office floors.
 
 ```sh
-kiln bakery [flags]
+kiln office [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm hearth lighting and hero framing |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with office lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `rustic-stone` | material and finish style: rustic-stone, parisian-cafe, cottage-oak, modern-bistro |
-| `-type preset` | `brick-oven` | bakery interior preset: brick-oven, prep-counter, bread-rack, cauldron-hearth, spice-shelf, butcher-block, pastry-case, bakery-interior |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-style style` | `corporate-gray` | office material style: corporate-gray, startup-wood, minimal-white, night-ops |
+| `-type preset` | `workstation` | modern office prop preset: workstation, cubicle-pod, conference-table, filing-cabinet, water-cooler, whiteboard, server-cabinet, office-floor |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
