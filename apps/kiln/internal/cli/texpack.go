@@ -1,0 +1,343 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
+	"math"
+	"os"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var texpackCommand = &command{
+	name:    "texpack",
+	summary: "Pack PBR texture channels (ORM/RMA/Unity Mask/Albedo+Alpha), convert DirectX/OpenGL normal maps and dilate alpha seams",
+	define:  defineTexpack,
+}
+
+type texpackResult struct {
+	result
+	Mode           string            `json:"mode"`
+	Preset         string            `json:"preset,omitempty"`
+	File           string            `json:"file"`
+	Width          int               `json:"width"`
+	Height         int               `json:"height"`
+	POT            bool              `json:"pot,omitempty"`
+	Dilate         int               `json:"dilate,omitempty"`
+	FlipY          bool              `json:"flipY,omitempty"`
+	NormalStrength *float64          `json:"normalStrength,omitempty"`
+	Renormalize    bool              `json:"renormalize,omitempty"`
+	Channels       map[string]string `json:"channels,omitempty"`
+}
+
+func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out            string
+		rSpec          string
+		gSpec          string
+		bSpec          string
+		aSpec          string
+		preset         string
+		aoSpec         string
+		roughnessSpec  string
+		metallicSpec   string
+		detailSpec     string
+		albedoSpec     string
+		alphaSpec      string
+		normalPath     string
+		flipY          bool
+		normalStrength float64
+		renormalize    bool
+		inPath         string
+		targetSize     size
+		pot            bool
+		dilate         int
+		asJSON         bool
+	)
+	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
+	fs.StringVar(&rSpec, "r", "", "red channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1")
+	fs.StringVar(&gSpec, "g", "", "green channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1")
+	fs.StringVar(&bSpec, "b", "", "blue channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1")
+	fs.StringVar(&aSpec, "a", "", "alpha channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1 (defaults to 1.0)")
+	fs.StringVar(&preset, "preset", "", "PBR channel packing `preset`: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), unity-mask (R=Metallic, G=AO, B=Detail, A=~Roughness) or albedo-alpha (RGB=Albedo, A=Alpha)")
+	fs.StringVar(&aoSpec, "ao", "", "ambient occlusion `source` for -preset (defaults to 1.0)")
+	fs.StringVar(&roughnessSpec, "roughness", "", "roughness `source` for -preset (defaults to 1.0)")
+	fs.StringVar(&metallicSpec, "metallic", "", "metallic `source` for -preset (defaults to 0.0)")
+	fs.StringVar(&detailSpec, "detail", "", "detail mask `source` for -preset unity-mask (defaults to 1.0)")
+	fs.StringVar(&albedoSpec, "albedo", "", "albedo image `file` for -preset albedo-alpha")
+	fs.StringVar(&alphaSpec, "alpha", "", "alpha/opacity `source` for -preset albedo-alpha (defaults to 1.0)")
+	fs.StringVar(&normalPath, "normal", "", "input normal map `file` to convert (excludes channel packing flags and -preset)")
+	fs.BoolVar(&flipY, "flip-y", false, "invert green channel to convert between DirectX (-Y) and OpenGL/glTF (+Y) normal maps")
+	fs.Float64Var(&normalStrength, "normal-strength", 1.0, "scale normal XY tangent slope by `factor` (>= 0) and re-normalize; 0 flattens to (0,0,1)")
+	fs.BoolVar(&renormalize, "renormalize", false, "re-normalize every normal pixel to unit length 1.0")
+	fs.StringVar(&inPath, "in", "", "input image `file` for standalone -dilate, -size or -pot processing")
+	fs.Var(&targetSize, "size", "output size `WxH` (defaults to the largest input image size)")
+	fs.BoolVar(&pot, "pot", false, "round output width and height up to the next power of two")
+	fs.IntVar(&dilate, "dilate", 0, "extend non-transparent island RGB outward by `N` pixels into transparent background to prevent mipmap seams")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("texpack takes flags only, got unexpected positional argument %q", args[0])
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("texpack needs -o <out.png>")
+		}
+		if dilate < 0 {
+			return usagef("-dilate must be >= 0, got %d", dilate)
+		}
+
+		strengthSet := false
+		sizeSet := false
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "normal-strength":
+				strengthSet = true
+			case "size":
+				sizeSet = true
+			}
+		})
+		if strengthSet && (math.IsNaN(normalStrength) || math.IsInf(normalStrength, 0) || normalStrength < 0) {
+			return usagef("-normal-strength must be >= 0, got %v", normalStrength)
+		}
+
+		hasPackFlags := preset != "" || rSpec != "" || gSpec != "" || bSpec != "" || aSpec != "" ||
+			aoSpec != "" || roughnessSpec != "" || metallicSpec != "" || detailSpec != "" || albedoSpec != "" || alphaSpec != ""
+		hasNormal := normalPath != ""
+		hasIn := inPath != ""
+
+		modeCount := 0
+		if hasPackFlags {
+			modeCount++
+		}
+		if hasNormal {
+			modeCount++
+		}
+		if hasIn {
+			modeCount++
+		}
+		if modeCount == 0 {
+			return usagef("texpack needs channel sources (-r/-g/-b/-a or -preset), -normal, or -in")
+		}
+		if modeCount > 1 {
+			return usagef("-normal, -in, and channel packing flags (-r/-g/-b/-a/-preset) are mutually exclusive")
+		}
+		if !hasNormal && (flipY || strengthSet || renormalize) {
+			return usagef("-flip-y, -normal-strength and -renormalize require -normal <in.png>")
+		}
+
+		var w, h int
+		if sizeSet {
+			w, h = targetSize.W, targetSize.H
+		}
+
+		doc := texpackResult{
+			result: result{Version: jsonVersion, Command: "texpack"},
+			File:   out,
+			POT:    pot,
+			Dilate: dilate,
+		}
+
+		var resultImg *image.NRGBA
+		var err error
+
+		switch {
+		case hasNormal:
+			img, derr := decodeTextureImage(normalPath)
+			if derr != nil {
+				return derr
+			}
+			opts := media.NormalMapOptions{
+				FlipY:       flipY,
+				Strength:    normalStrength,
+				StrengthSet: strengthSet,
+				Renormalize: renormalize,
+				Width:       w,
+				Height:      h,
+				POT:         pot,
+				Dilate:      dilate,
+			}
+			resultImg, err = media.ConvertNormalMap(img, opts)
+			if err != nil {
+				return err
+			}
+			doc.Mode = "normal"
+			doc.FlipY = flipY
+			doc.Renormalize = renormalize
+			if strengthSet {
+				v := normalStrength
+				doc.NormalStrength = &v
+			}
+
+		case hasIn:
+			img, derr := decodeTextureImage(inPath)
+			if derr != nil {
+				return derr
+			}
+			tw, th := w, h
+			if tw <= 0 {
+				tw = img.Bounds().Dx()
+			}
+			if th <= 0 {
+				th = img.Bounds().Dy()
+			}
+			if pot {
+				tw = media.NextPowerOfTwo(tw)
+				th = media.NextPowerOfTwo(th)
+			}
+			resultImg = media.ResizeBilinearNRGBA(img, tw, th)
+			if dilate > 0 {
+				resultImg = media.DilateAlpha(resultImg, dilate, 0)
+			}
+			doc.Mode = "process"
+
+		default:
+			rRaw, gRaw, bRaw, aRaw, presetName, perr := resolveTexpackChannels(
+				preset, rSpec, gSpec, bSpec, aSpec,
+				aoSpec, roughnessSpec, metallicSpec, detailSpec, albedoSpec, alphaSpec,
+			)
+			if perr != nil {
+				return perr
+			}
+			rawSpecs := [4]string{rRaw, gRaw, bRaw, aRaw}
+			var sources [4]media.ChannelSource
+			imgCache := make(map[string]image.Image)
+			for i, raw := range rawSpecs {
+				spec, serr := media.ParseChannelSpec(raw)
+				if serr != nil {
+					return usagef("channel %s: %v", []string{"r", "g", "b", "a"}[i], serr)
+				}
+				if spec.Constant != nil {
+					sources[i] = media.ChannelSource{Constant: *spec.Constant}
+					continue
+				}
+				im, ok := imgCache[spec.Path]
+				if !ok {
+					im, err = decodeTextureImage(spec.Path)
+					if err != nil {
+						return err
+					}
+					imgCache[spec.Path] = im
+				}
+				sources[i] = media.ChannelSource{
+					Image:   im,
+					Channel: spec.Channel,
+					Invert:  spec.Invert,
+				}
+			}
+			resultImg, err = media.PackChannels(sources[0], sources[1], sources[2], sources[3], media.TexPackOptions{
+				Width:  w,
+				Height: h,
+				POT:    pot,
+				Dilate: dilate,
+			})
+			if err != nil {
+				return err
+			}
+			doc.Mode = "pack"
+			doc.Preset = presetName
+			doc.Channels = map[string]string{
+				"r": rRaw,
+				"g": gRaw,
+				"b": bRaw,
+				"a": aRaw,
+			}
+		}
+
+		if err := writePNGFile(out, resultImg); err != nil {
+			return err
+		}
+		doc.Width = resultImg.Bounds().Dx()
+		doc.Height = resultImg.Bounds().Dy()
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%dx%d, %s)\n", out, doc.Width, doc.Height, doc.Mode)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnessSpec, metallicSpec, detailSpec, albedoSpec, alphaSpec string) (r, g, b, a, presetName string, err error) {
+	p := strings.ToLower(strings.TrimSpace(preset))
+	switch p {
+	case "":
+		if aoSpec != "" || roughnessSpec != "" || metallicSpec != "" || detailSpec != "" || albedoSpec != "" || alphaSpec != "" {
+			return "", "", "", "", "", usagef("-ao, -roughness, -metallic, -detail, -albedo and -alpha require -preset")
+		}
+		r = firstChannelSpec(rSpec, "0.0")
+		g = firstChannelSpec(gSpec, "0.0")
+		b = firstChannelSpec(bSpec, "0.0")
+		a = firstChannelSpec(aSpec, "1.0")
+		return r, g, b, a, "", nil
+	case media.TexPackPresetORM:
+		r = firstChannelSpec(rSpec, aoSpec, "1.0")
+		g = firstChannelSpec(gSpec, roughnessSpec, "1.0")
+		b = firstChannelSpec(bSpec, metallicSpec, "0.0")
+		a = firstChannelSpec(aSpec, "1.0")
+		return r, g, b, a, p, nil
+	case media.TexPackPresetRMA:
+		r = firstChannelSpec(rSpec, roughnessSpec, "1.0")
+		g = firstChannelSpec(gSpec, metallicSpec, "0.0")
+		b = firstChannelSpec(bSpec, aoSpec, "1.0")
+		a = firstChannelSpec(aSpec, "1.0")
+		return r, g, b, a, p, nil
+	case media.TexPackPresetUnityMask:
+		r = firstChannelSpec(rSpec, metallicSpec, "0.0")
+		g = firstChannelSpec(gSpec, aoSpec, "1.0")
+		b = firstChannelSpec(bSpec, detailSpec, "1.0")
+		smooth := "0.0"
+		if roughnessSpec != "" {
+			smooth = invertSpecString(roughnessSpec)
+		}
+		a = firstChannelSpec(aSpec, smooth)
+		return r, g, b, a, p, nil
+	case media.TexPackPresetAlbedoAlpha:
+		albedo := strings.TrimSpace(albedoSpec)
+		rDef, gDef, bDef := "1.0", "1.0", "1.0"
+		if albedo != "" {
+			rDef = albedo + ":r"
+			gDef = albedo + ":g"
+			bDef = albedo + ":b"
+		}
+		r = firstChannelSpec(rSpec, rDef)
+		g = firstChannelSpec(gSpec, gDef)
+		b = firstChannelSpec(bSpec, bDef)
+		a = firstChannelSpec(aSpec, alphaSpec, "1.0")
+		return r, g, b, a, p, nil
+	default:
+		return "", "", "", "", "", usagef("-preset must be orm, rma, unity-mask or albedo-alpha, got %q", preset)
+	}
+}
+
+func firstChannelSpec(vals ...string) string {
+	for _, v := range vals {
+		if s := strings.TrimSpace(v); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func invertSpecString(s string) string {
+	s = strings.TrimSpace(s)
+	if strings.HasPrefix(s, "~") {
+		return strings.TrimSpace(s[1:])
+	}
+	return "~" + s
+}
+
+func decodeTextureImage(path string) (image.Image, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("decode %s: %w", path, err)
+	}
+	return img, nil
+}

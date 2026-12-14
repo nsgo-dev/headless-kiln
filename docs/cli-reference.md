@@ -496,6 +496,38 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-triplanar` |  | write uv: {triplanar: true, scale} into the \*.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs |
 | `-wear-color #rrggbb` |  | optional hex secondary/wear color override #rrggbb |
 
+## kiln texpack
+
+Pack PBR texture channels (ORM/RMA/Unity Mask/Albedo+Alpha), convert DirectX/OpenGL normal maps and dilate alpha seams.
+
+```sh
+kiln texpack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-a source` |  | alpha channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 (defaults to 1.0) |
+| `-albedo file` |  | albedo image file for -preset albedo-alpha |
+| `-alpha source` |  | alpha/opacity source for -preset albedo-alpha (defaults to 1.0) |
+| `-ao source` |  | ambient occlusion source for -preset (defaults to 1.0) |
+| `-b source` |  | blue channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
+| `-detail source` |  | detail mask source for -preset unity-mask (defaults to 1.0) |
+| `-dilate N` |  | extend non-transparent island RGB outward by N pixels into transparent background to prevent mipmap seams |
+| `-flip-y` |  | invert green channel to convert between DirectX (-Y) and OpenGL/glTF (+Y) normal maps |
+| `-g source` |  | green channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
+| `-in file` |  | input image file for standalone -dilate, -size or -pot processing |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic source` |  | metallic source for -preset (defaults to 0.0) |
+| `-normal file` |  | input normal map file to convert (excludes channel packing flags and -preset) |
+| `-normal-strength factor` | `1` | scale normal XY tangent slope by factor (>= 0) and re-normalize; 0 flattens to (0,0,1) |
+| `-o file` |  | output PNG file (required) |
+| `-pot` |  | round output width and height up to the next power of two |
+| `-preset preset` |  | PBR channel packing preset: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), unity-mask (R=Metallic, G=AO, B=Detail, A=~Roughness) or albedo-alpha (RGB=Albedo, A=Alpha) |
+| `-r source` |  | red channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
+| `-renormalize` |  | re-normalize every normal pixel to unit length 1.0 |
+| `-roughness source` |  | roughness source for -preset (defaults to 1.0) |
+| `-size WxH` |  | output size WxH (defaults to the largest input image size) |
+
 ## kiln batch
 
 Run a YAML queue of render jobs (multiple cameras, viewpoints, shading modes, lighting overrides or poses), reusing loaded scenes across jobs, and build jobs that build sculpt, assembly or CAD variants over params and seeds side by side and list them in a manifest.
