@@ -10054,6 +10054,28 @@ kiln texsmoke [flags]
 | `-turbulence turbulence` | `0.6` | curl/fBm billow turbulence distortion (0..2) |
 | `-width width` | `256` | output sprite width in pixels (32..4096) |
 
+## kiln texstone
+
+Synthesize seamless procedural cliff rock, sedimentary canyon wall, columnar basalt, and limestone cave PBR textures.
+
+```sh
+kiln texstone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `cliff` | geological rock mode (cliff, canyon, basalt, cave) |
+| `-moss coverage` |  | upper-ledge moss and lichen coverage (0..1; mossy-cliff defaults to 0.45 when unset) |
+| `-o file` |  | output stone texture PNG file (required) |
+| `-preset preset` | `alpine-granite` | natural stone color preset (alpine-granite, red-canyon, obsidian-basalt, mossy-cliff, limestone-cave, desert-ochre) |
+| `-scale frequency` | `6` | integer periodic rock/stratum frequency (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-sharpness sharpness` | `0.65` | rock facet and fracture ridge sharpness (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
