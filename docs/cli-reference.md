@@ -5515,6 +5515,32 @@ kiln arcade [flags]
 | `-type preset` | `arcade-cabinet` | retro arcade prop preset: arcade-cabinet, pinball-table, jukebox, claw-machine, vending-machine, diner-booth, crt-stack, arcade-room |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln extrude
+
+Extrude and bevel 2D polygon contours or game-art emblem presets into 3D meshes.
+
+```sh
+kiln extrude [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `z` | extrusion axis: z (upright emblem) or y (flat floor tile/coin) |
+| `-bevel metres` | `0.02` | front and back chamfer/bevel inset and height in metres (>= 0) |
+| `-bevel-steps N` | `2` | quarter-circle bevel profile steps N when -bevel > 0 (clamped 1-8) |
+| `-color #RRGGBB` | `#d9a441` | sRGB hex material colour #RRGGBB |
+| `-depth metres` | `0.2` | extrusion thickness in metres (> 0) |
+| `-emissive #RRGGBB` |  | optional sRGB hex emissive colour #RRGGBB |
+| `-ground` | `true` | snap minimum Y coordinate to y = 0 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic f` | `0.7` | PBR metallic factor f in \[0, 1\] |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,y` |  | custom semicolon-separated closed 2D polygon x,y coordinates in metres (e.g. "0,0;1,0;1,1;0,1") |
+| `-preset preset` | `star` | built-in 2D emblem/prop preset (ignored when -points is set): star, shield, gear, heart, bolt, arrow, crown, key, hex-tile, cross |
+| `-roughness f` | `0.3` | PBR roughness factor f in \[0, 1\] |
+| `-scale s` | `1` | uniform 2D contour scale factor s (> 0) |
+| `-teeth N` | `12` | gear tooth count N for -preset gear (clamped 4-48) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
