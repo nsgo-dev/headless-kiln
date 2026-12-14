@@ -15463,6 +15463,32 @@ kiln texceramic [flags]
 | `-wear wear` | `0.1` | grout grime and glaze crazing wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texknit
+
+Synthesize seamless procedural wool sweater knit (stockinette, rib, cable, nordic) and wicker basketweave PBR textures.
+
+```sh
+kiln texknit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 color` | `#9e382e` | primary yarn or reed hex RGB color (e.g. #9e382e) |
+| `-color2 color` | `#efe6d5` | secondary/accent yarn or weft hex RGB color (e.g. #efe6d5) |
+| `-cols cols` | `16` | horizontal stitch repeat cols across the tile (2..128) |
+| `-fuzz amount` | `0.35` | yarn micro-fiber fuzz and ply twist amount (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output channel mode (albedo, height, roughness, mask) |
+| `-o file` |  | primary output PNG file (required) |
+| `-out-height file` |  | optional companion seamless heightmap PNG file |
+| `-out-mask file` |  | optional companion yarn-loop-vs-gap mask PNG file |
+| `-out-roughness file` |  | optional companion roughness map PNG file |
+| `-rows rows` | `16` | vertical stitch repeat rows across the tile (2..128) |
+| `-seed seed` | `1` | deterministic integer seed for yarn fuzz and dye variation |
+| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
