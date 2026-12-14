@@ -10875,6 +10875,25 @@ kiln meshtangent [flags] <input.glb>
 | `-uv-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
 | `-weight mode` | `angle` | triangle tangent weighting mode: angle, area, or uniform |
 
+## kiln meshlod
+
+Generate a multi-level LOD GLB chain (LOD0..LODn) via QEM edge-collapse decimation and write a screen-height manifest.
+
+```sh
+kiln meshlod [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-manifest file` |  | optional JSON manifest output file path |
+| `-min-tris int` | `4` | minimum triangle count floor per LOD level (>= 1) |
+| `-out-dir directory` |  | output directory for generated \<prefix>\_LOD\<n>.glb files (required) |
+| `-prefix prefix` |  | output filename prefix (default derived from input filename stem) |
+| `-preserve-borders` | `true` | lock open boundary vertices so modular and terrain tiles never crack at lower LODs |
+| `-ratios ratios` | `1.0,0.5,0.25,0.12` | comma-separated non-increasing target triangle ratios in (0, 1\] |
+| `-recompute-normals` | `true` | recompute smooth weighted vertex normals on decimated LODs |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
