@@ -810,6 +810,35 @@ kiln assemble [flags] <file.assembly.yaml>
 | `-scene file` |  | optional standard NSGo Game \*.scene.yaml file referencing the exported .glb (needs a .glb -o) |
 | `-seed N` |  | replace a \*.sculpt.yaml or \*.assembly.yaml file's seed, which keys its rand, randint and jitter calls, with N |
 
+## kiln scatter
+
+Distribute instanced meshes across a surface with Poisson-disk sampling.
+
+```sh
+kiln scatter [flags] <surface>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count N` |  | target number N of placed instances (defaults to 100 when neither -count nor -density is set) |
+| `-density pts/m^2` |  | target instance density in pts/m^2 of eligible surface area (excludes -count) |
+| `-include-surface` |  | include the base surface mesh in the exported .glb |
+| `-instance file` |  | instance mesh files (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-height metres` |  | maximum surface Y elevation in metres |
+| `-max-slope degrees` | `90` | maximum surface slope from +Y in degrees (0-180) |
+| `-min-dist metres` |  | Poisson-disk minimum spacing in metres between placed instances |
+| `-min-height metres` |  | minimum surface Y elevation in metres |
+| `-normal-align float` |  | blend instance up-axis from world +Y (0) to surface normal (1) |
+| `-o .glb` |  | output .glb file (required unless -points-only) |
+| `-points-only` |  | compute and report placed transforms without exporting a .glb |
+| `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.8,1.3) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-sink metres` |  | embed each instance into the surface by metres along its negative aligned up-axis |
+| `-tilt-max degrees` |  | maximum random pitch/roll tilt jitter in degrees (0-180) |
+| `-weights weights` |  | comma-separated non-negative selection weights matching -instance (default: uniform) |
+| `-yaw-random` | `true` | random yaw rotation (0-360 deg) around the aligned up-axis |
+
 ## kiln draw
 
 Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
