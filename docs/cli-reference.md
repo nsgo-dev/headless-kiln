@@ -5742,42 +5742,43 @@ kiln texblur [flags] <input-image>
 | `-threshold threshold` |  | luma threshold for unsharp mode (0..1) |
 | `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
-## kiln texseam
+## kiln symmetrize
 
-Make textures seamlessly tileable or audit border seam error.
+Clip a GLB mesh along a symmetry plane, mirror the kept half with reversed winding and reflected normals, and weld seam vertices into a watertight symmetrical mesh.
 
 ```sh
-kiln texseam [flags] <input-image>
+kiln symmetrize [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-audit` |  | measure border seam error without writing an output image |
-| `-axis axis` | `xy` | tiling axis (xy, x or y) |
+| `-dir direction` | `x-to-neg-x` | symmetry direction: x-to-neg-x, neg-x-to-x, y-to-neg-y, neg-y-to-y, z-to-neg-z or neg-z-to-z |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `blend` | seamless synthesis mode (blend, mirror or edge) |
-| `-o file` |  | output PNG or JPEG file (required unless -audit) |
-| `-overlap fraction` | `0.25` | border feathering overlap fraction (0.05..0.5) |
+| `-mirror-uv` |  | flip UVs as u = 1 - u on the mirrored half (default false shares overlapping UV space) |
+| `-o file` |  | output GLB file (required) |
+| `-offset offset` |  | symmetry plane offset along the chosen axis in metres |
+| `-recalc-tangents` | `true` | recompute glTF tangents after symmetrizing |
+| `-weld-tol tolerance` | `0.0001` | seam snapping and welding tolerance in metres (>= 0) |
 
-## kiln bathhouse
+## kiln gym
 
-Generate procedural hot-spring onsen and traditional bathhouse props (steaming pools, bamboo fences, hinoki tubs, wash stations, lantern posts, stone basins, waterfall rocks and onsen courtyards).
+Generate procedural boxing rings, squat racks, treadmills, dumbbell racks, punching bags, bench presses, locker banks and fitness studio vignettes.
 
 ```sh
-kiln bathhouse [flags]
+kiln gym [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with thermal mist lighting and hero framing |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched gym lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `hinoki-natural` | material and atmosphere style: hinoki-natural, snow-onsen, roman-marble, twilight-lantern |
-| `-type preset` | `steaming-pool` | bathhouse preset: steaming-pool, bamboo-fence, hinoki-tub, wash-station, lantern-post, stone-basin, waterfall-rock, onsen-courtyard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-style style` | `oldschool-boxing` | visual style: oldschool-boxing, modern-chrome, neon-crossfit, underground-iron |
+| `-type preset` | `boxing-ring` | gym preset: boxing-ring, squat-rack, treadmill, dumbbell-rack, punching-bag, bench-press, locker-bank, fitness-studio |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
