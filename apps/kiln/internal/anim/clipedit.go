@@ -182,7 +182,13 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		if b, ok := m.Bones["Hips"]; ok {
 			hips, _ = rig.BoneIndex(b)
 		}
+		start := len(c.times) - 1
+		for start > 1 && c.times[start-1] > dur-blend+1e-7 {
+			start--
+		}
+		feet := rp.loopFeet(doc, m, c, start, hips)
 		rep.SeamTurn, rep.SeamMove, rep.Travel = rp.loop(c, blend, hips)
+		rp.clearLoopFeet(c, start, feet, hips)
 	}
 	an := rp.animation("", c)
 	editMorphs(&an, doc, ai, o, rep, c.times, at)
@@ -674,14 +680,7 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 			stride := end.Pos.Sub(from[swing.foot].Pos)
 			stride.Y = 0
 			free.Pos.Y += min(.1*stride.Len(), .08*max(0, p.restG[hips].Pos.Y)) * 4 * w * (1 - w)
-			g = p.globals(a)
-			thigh, knee, ankle := g[swing.upper], g[swing.lower], g[swing.foot]
-			_, _, upper, lower := anim3d.SolveTwoBoneIK(thigh.Pos, knee.Pos, ankle.Pos, free.Pos, knee.Pos)
-			a[swing.upper].Rot = p.parentG(g, swing.upper).Rot.Inverse().Mul(upper).Mul(thigh.Rot).Norm()
-			g = p.globals(a)
-			a[swing.lower].Rot = p.parentG(g, swing.lower).Rot.Inverse().Mul(lower).Mul(upper).Mul(knee.Rot).Norm()
-			g = p.globals(a)
-			a[swing.foot].Rot = p.parentG(g, swing.foot).Rot.Inverse().Mul(free.Rot).Norm()
+			p.placeFoot(a, swing, free)
 		}
 		return a
 	}
@@ -786,4 +785,16 @@ func editMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, o EditO
 		}
 		out.Channels = append(out.Channels, ch)
 	}
+}
+
+// placeFoot rotates the leg to reach a model-space ankle target while retaining the existing bend plane and the requested foot orientation.
+func (p *rigPose) placeFoot(a []math3d.Transform, swing gaitLeg, free math3d.Transform) {
+	g := p.globals(a)
+	thigh, knee, ankle := g[swing.upper], g[swing.lower], g[swing.foot]
+	_, _, upper, lower := anim3d.SolveTwoBoneIK(thigh.Pos, knee.Pos, ankle.Pos, free.Pos, knee.Pos)
+	a[swing.upper].Rot = p.parentG(g, swing.upper).Rot.Inverse().Mul(upper).Mul(thigh.Rot).Norm()
+	g = p.globals(a)
+	a[swing.lower].Rot = p.parentG(g, swing.lower).Rot.Inverse().Mul(lower).Mul(upper).Mul(knee.Rot).Norm()
+	g = p.globals(a)
+	a[swing.foot].Rot = p.parentG(g, swing.foot).Rot.Inverse().Mul(free.Rot).Norm()
 }
