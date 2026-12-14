@@ -1,13 +1,17 @@
 package render
 
 import (
+	"bytes"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"image"
 	"image/color"
+	"math"
 	"testing"
+	"testing/fstest"
 )
 
 func TestFastPreviewTransmission(t *testing.T) {
@@ -135,13 +139,21 @@ func TestTransmissionDeflection(t *testing.T) {
 	idx := 64*size + 64
 	f.depth[idx] = bg
 	normal := math3d.Vec3{X: .5, Z: .8660254}
-	u, v, _ := f.refract(64, 64, z, normal, 1.5)
+	u, v, _, _ := f.refract(64, 64, z, normal, 1.5, -1)
 	// A 30 degree incidence angle in air bends to asin(1/3) in glass. At one metre this moves the sample 0.186 metres left.
 	if u < 57.95 || u > 58.1 || v != 64 {
 		t.Fatalf("unexpected refraction %g,%g", u, v)
 	}
+	// The ray crosses a 0.2 m slab at cos(theta_t)=sqrt(8/9), then resumes its original direction.
+	u, v, _, path := f.refract(64, 64, z, normal, 1.5, .2)
+	if math.Abs(float64(path)-.2/math.Sqrt(8./9)) > 1e-5 || math.Abs(float64(u)-62.758) > 0.02 || v != 64 {
+		t.Fatalf("slab sample %g,%g over %g m", u, v, path)
+	}
+	if u, _, _, path := f.refract(64, 64, z, normal, 1.5, 0); u != 64 || path != 0 {
+		t.Fatal("zero thickness displaced the ray")
+	}
 	f.depth[idx] = 2
-	if u, v, _ := f.refract(64, 64, z, normal, 1.5); u != 64 || v != 64 {
+	if u, v, _, _ := f.refract(64, 64, z, normal, 1.5, -1); u != 64 || v != 64 {
 		t.Fatal("invented depth for sky")
 	}
 	f.background.SetRGBA(64, 64, color.RGBA{B: 255, A: 255})
@@ -279,4 +291,71 @@ func TestTransmissionLayerStack(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestTransmissionVolume(t *testing.T) {
+	white := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+	bg := glassPanel(-.8, -.8, white)
+	bg.Material.AlphaMode = render3d.AlphaOpaque
+	panel := glassPanel(0, 0, white)
+	panel.Material.AlphaMode = render3d.AlphaOpaque
+	panel.Material.Transmission = 1
+	panel.Material.IOR = 1
+	v := &panel.Material.Volume
+	*v = scenemodel.MaterialVolume{ThicknessFactor: .4, AttenuationDistance: .4, AttenuationColor: math3d.Vec3{X: .25, Y: .64, Z: 1}}
+	b := makeBuiltSceneFromMesh(bg.Mesh, bg.Material)
+	cam := scene3d.NewOrthographicCamera(math3d.Vec3{Z: 3.5}, 2.6, 1, .1, 20)
+	cam.LookAt(math3d.Vec3{}, math3d.Vec3{Y: 1})
+	off := false
+	opts := FastPreviewOptions{W: 96, H: 96, Shading: ShadingLit, Workers: 4, Cavity: &off}
+	draw := func(parts ...scenemodel.Part) color.RGBA {
+		t.Helper()
+		b.Drawables[0].Parts = parts
+		img, _, err := FastPreview(b, cam, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img.RGBAAt(48, 48)
+	}
+	check := func(label string, distance float64) {
+		t.Helper()
+		blank := draw(bg)
+		got := draw(bg, panel)
+		r, g := previewLinear[got.R]/previewLinear[blank.R], previewLinear[got.G]/previewLinear[blank.G]
+		if math.Abs(r-math.Pow(.25, distance)) > .012 || math.Abs(g-math.Pow(.64, distance)) > .012 || got.B != blank.B {
+			t.Errorf("%s: got %v over %v at %g attenuation lengths", label, got, blank, distance)
+		}
+	}
+	check("unit", 1)
+	node := b.Drawables[0].Node
+	node.SetScale(math3d.Vec3{X: 1, Y: 1, Z: 2})
+	check("scaled", 2)
+	node.SetScale(math3d.Vec3{X: 2, Y: 1, Z: 1})
+	check("tangent scale", 1)
+	mask := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	mask.SetNRGBA(0, 0, color.NRGBA{G: 128, A: 255})
+	panel.Material.ThicknessTexture = &scenemodel.Texture{Image: mask}
+	check("green channel", 128./255)
+	// Round-trip the mapped pane through an actual GLB before sampling it again.
+	model := makeBuiltSceneFromMesh(panel.Mesh, panel.Material)
+	var data bytes.Buffer
+	if err := scenemodel.ExportGLB(model, &data, scenemodel.ExportOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Layers: []sceneformat.LayerDoc{{Name: "world", Objects: []sceneformat.ObjectDoc{{ID: "pane", Model: "pane.glb"}}}}}
+	loaded, err := scenemodel.Build(doc, scene3d.NewScene().Root(), scenemodel.NewAssets(fstest.MapFS{"pane.glb": {Data: data.Bytes()}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := loaded.Drawables[0].Parts[0]
+	if got, want := draw(bg, restored), draw(bg, panel); got != want {
+		t.Fatalf("GLB changed attenuation: %v want %v", got, want)
+	}
+	mask.SetNRGBA(0, 0, color.NRGBA{R: 255, B: 255, A: 255})
+	check("thin", 0)
+	panel.Material.ThicknessTexture = nil
+	opts.Shading = ShadingAnime
+	check("anime", 1)
+	v.AttenuationDistance = float32(math.Inf(1))
+	check("unbounded", 0)
 }
