@@ -8282,6 +8282,27 @@ kiln animsnap [flags] <input.glb>
 | `-step frame` | `1` | snap to every N-th frame (1..12; 1=on 1s, 2=on 2s, 3=on 3s) |
 | `-stepped` |  | switch snapped sampler interpolation to glTF STEP (constant hold) |
 
+## kiln meshjitter
+
+Apply deterministic seam-welded organic vertex jitter to GLB meshes.
+
+```sh
+kiln meshjitter [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amount metres` | `0.05` | maximum displacement magnitude in metres (> 0) |
+| `-axes axes` | `xyz` | spatial axes mask: combination of x, y, z (case-insensitive) |
+| `-frequency frequency` | `2` | spatial frequency in cycles/metre for smooth noise (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-base` |  | lock vertices near minY so grounded meshes stay flush on the base plane |
+| `-mode mode` | `uniform` | displacement mode: uniform, normal or axes |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after jittering |
+| `-seed seed` | `1` | deterministic hash seed |
+| `-uniformity factor` |  | blend factor between per-vertex hash jitter (0) and smooth 3D value noise (1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
