@@ -1,0 +1,112 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// furnitureCommand generates ground-aligned procedural game interior furniture pieces.
+var furnitureCommand = &command{
+	name:    "furniture",
+	summary: "Generate procedural game interior furniture pieces across medieval, modern, scifi, and tavern styles",
+	define:  defineFurniture,
+}
+
+type furnitureResult struct {
+	result
+	Piece       string     `json:"piece"`
+	Style       string     `json:"style"`
+	Scale       float64    `json:"scale"`
+	Seed        int64      `json:"seed"`
+	File        string     `json:"file"`
+	Bytes       int        `json:"bytes"`
+	Meshes      int        `json:"meshes"`
+	Materials   []string   `json:"materials"`
+	Vertices    int        `json:"vertices"`
+	Triangles   int        `json:"triangles"`
+	Bounds      *scene.Box `json:"bounds"`
+	HasTangents bool       `json:"hasTangents"`
+}
+
+func defineFurniture(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		piece  string
+		style  string
+		scale  float64
+		seed   int64
+		out    string
+		asJSON bool
+	)
+	fs.StringVar(&piece, "piece", scene.DefaultFurniturePiece, "furniture `piece`: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug")
+	fs.StringVar(&style, "style", scene.DefaultFurnitureStyle, "visual `style`: medieval, modern, scifi, or tavern")
+	fs.Float64Var(&scale, "scale", scene.DefaultFurnitureScale, "uniform scale `factor` applied to the furniture piece")
+	fs.Int64Var(&seed, "seed", scene.DefaultFurnitureSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("furniture takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("furniture needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+
+		spec := scene.FurnitureSpec{
+			Piece: piece,
+			Style: style,
+			Scale: scale,
+			Seed:  seed,
+		}
+		builtScene, stats, err := scene.BuildFurniture(spec)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		bounds := stats.Bounds
+		doc := furnitureResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "furniture",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Piece:       stats.Piece,
+			Style:       stats.Style,
+			Scale:       stats.Scale,
+			Seed:        stats.Seed,
+			File:        out,
+			Bytes:       len(glbBytes),
+			Meshes:      report.Meshes,
+			Materials:   stats.Materials,
+			Vertices:    stats.Vertices,
+			Triangles:   stats.Triangles,
+			Bounds:      &bounds,
+			HasTangents: stats.HasTangents,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated furniture %s (%s, scale %.2f, seed %d, %d tris, materials: %s) -> %s (%d bytes)\n",
+				stats.Piece, stats.Style, stats.Scale, stats.Seed, stats.Triangles, strings.Join(stats.Materials, ","), out, len(glbBytes))
+		})
+	}
+}

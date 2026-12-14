@@ -3321,6 +3321,23 @@ kiln lighting [flags] [asset.glb | scene.yaml]
 | `-rim-kelvin Kelvin` | `6500` | rim light color temperature in Kelvin (1000-40000) |
 | `-style style` | `three-point` | studio light-rig style: three-point, rembrandt, product, silhouette, outdoor-sun, cyber-dual |
 
+## kiln furniture
+
+Generate procedural game interior furniture pieces across medieval, modern, scifi, and tavern styles.
+
+```sh
+kiln furniture [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-piece piece` | `table` | furniture piece: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug |
+| `-scale factor` | `1` | uniform scale factor applied to the furniture piece |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `medieval` | visual style: medieval, modern, scifi, or tavern |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
