@@ -8773,6 +8773,26 @@ kiln meshbend [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-recompute-normals` | `true` | recompute smooth vertex normals after bending |
 
+## kiln animstagger
+
+Stagger glTF/GLB bone-chain or node animation tracks by incremental delay or cyclic phase shift.
+
+```sh
+kiln animstagger [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels paths` | `all` | comma-separated paths to stagger: translation, rotation, scale, weights, or all |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask substrings` |  | comma-separated case-insensitive substrings filtering target node names |
+| `-o file` |  | output file (.glb), required |
+| `-order mode` | `hierarchy` | node ordering mode: hierarchy, name, or index |
+| `-reverse` |  | reverse the selected node ordering (e.g. tip-to-base wave) |
+| `-step seconds` | `0.05` | time delay increment per depth/order step in seconds (positive or negative) |
+| `-wrap mode` | `loop` | boundary wrap mode: loop (cyclic within duration) or shift (extend duration) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
