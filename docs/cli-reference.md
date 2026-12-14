@@ -6243,6 +6243,35 @@ kiln submarine [flags]
 | `-type preset` | `periscope-station` | submarine prop preset: periscope-station, helm-console, torpedo-rack, bulkhead-hatch, sonar-desk, bunk-bay, ballast-manifold, sub-bridge |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texwave
+
+Generate 2D-seamless procedural wave textures (wood grain, marble veins, sand dunes, ripples).
+
+```sh
+kiln texwave [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-a color` | `#000000` | low-value hex color (#RRGGBB) |
+| `-color-b color` | `#ffffff` | high-value hex color (#RRGGBB) |
+| `-detail octaves` | `3` | distortion fBM octaves (1..8) |
+| `-detail-roughness roughness` | `0.5` | distortion octave roughness (0..1) |
+| `-detail-scale multiplier` | `2` | integer distortion frequency multiplier (1..16) |
+| `-direction axis` | `x` | wave orientation axis (x, y, diagonal) |
+| `-distortion amount` | `4` | periodic fBM phase warp amount (0..32) |
+| `-height pixels` | `512` | output height in pixels (16..2048) |
+| `-invert` |  | invert output values (1 - x) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output wave PNG file (required) |
+| `-phase offset` |  | wave phase offset in radians |
+| `-profile profile` | `sin` | periodic wave profile (sin, saw, triangle) |
+| `-scale frequency` | `6` | integer periodic wave frequency (1..64) |
+| `-seed seed` | `1` | deterministic RNG seed for distortion |
+| `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..2048; overridden by -width/-height) |
+| `-type type` | `bands` | wave type (bands, rings) |
+| `-width pixels` | `512` | output width in pixels (16..2048) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
