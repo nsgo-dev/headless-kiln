@@ -8303,6 +8303,28 @@ kiln meshjitter [flags] <input.glb>
 | `-seed seed` | `1` | deterministic hash seed |
 | `-uniformity factor` |  | blend factor between per-vertex hash jitter (0) and smooth 3D value noise (1) |
 
+## kiln texglitch
+
+Apply deterministic cyberpunk, VHS, datamosh, or CRT glitch post-processing to a PNG image.
+
+```sh
+kiln texglitch [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-intensity strength` | `0.5` | overall glitch strength (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix factor` | `1` | blend factor with the original image (0..1) |
+| `-mode mode` | `cyber` | glitch mode: cyber, vhs, datamosh, or crt |
+| `-noise amount` | `0.1` | digital static snow and grain amount (0..1) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-rgb-split offset` | `4` | horizontal red/blue chromatic split offset in pixels (0..64) |
+| `-scanlines depth` | `0.25` | CRT scanline darkening depth (0..1) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-shift shift` | `12` | maximum horizontal tear shift in pixels (0..256) |
+| `-slices bands` | `12` | number of torn horizontal displacement bands (0..128) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
