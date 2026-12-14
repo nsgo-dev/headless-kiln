@@ -917,6 +917,26 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl>
 | `-o file` |  | output file (\`\*.ragdoll.yaml\` with \`-ragdoll\`, or \`.glb\` with \`-mode\`) |
 | `-ragdoll` |  | generate per-bone ragdoll colliders, mass distribution and anatomical joint limits for a rigged character |
 
+## kiln navmesh
+
+Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons) and export its pathfinding graph or overlay .glb.
+
+```sh
+kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent-height metres` | `1.8` | minimum vertical headroom clearance in metres (0 disables headroom raycasts) |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-glb .glb` |  | export a translucent visual walkable NavMesh .glb lifted by 0.02 m |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
+| `-max-step metres` | `0.4` | maximum vertical step height between adjacent walkable ledges in metres |
+| `-min-area m2` | `0.5` | minimum connected walkable region area in m2; smaller islands are pruned |
+| `-no-merge` |  | keep raw walkable triangles instead of merging coplanar faces into convex polygons |
+| `-o file` |  | output navigation polygon and adjacency graph JSON file |
+
 ## kiln stack
 
 Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf or .step.
