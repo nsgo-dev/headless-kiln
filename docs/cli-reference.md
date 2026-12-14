@@ -14772,6 +14772,25 @@ kiln meshclock [flags]
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `grandfather` | clock style: grandfather, street, wall, mantel, or alarm |
 
+## kiln meshbell
+
+Generate procedural acoustic bell, belfry, bonsho, ship, handbell, and desk call bell GLBs.
+
+```sh
+kiln meshbell [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bell-color color` |  | bell bronze/brass base color in #RRGGBB hex (default depends on style) |
+| `-frame` | `true` | include timber belfry/pavilion support frame for church and temple styles |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` |  | bell mouth outer radius in meters (0 uses style default: 0.45 church/temple, 0.16 ship, 0.06 handbell/desk) |
+| `-style style` | `church` | bell prop style: church, temple, ship, handbell, or desk |
+| `-swing angle` |  | bell swing tilt angle in degrees (-45 to 45) |
+| `-wood-color color` | `#5c3d24` | timber yoke, frame, and handle base color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
