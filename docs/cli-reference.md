@@ -748,6 +748,23 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-weighted-normal-mode mode` | `area` | weighting mode for -weighted-normal: area, angle or area-angle |
 | `-weld distance` |  | merge vertices within distance (metres) without hole filling or reorientation, remapping indices and dropping degenerate triangles |
 
+## kiln pivot
+
+Set model origin/pivot, bake node transforms into vertices and snap vertices to a modular grid.
+
+```sh
+kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-apply-transforms` |  | bake every drawable node's world translation, rotation and scale into its mesh vertices (with inverse-transpose normals and winding flip on negative determinant) and reset node transforms to identity |
+| `-cursor x,y,z` |  | world-space point x,y,z moved to (0, 0, 0) when -origin cursor is set |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-pivot.glb) |
+| `-origin mode` |  | origin mode moved to world (0, 0, 0): bounds-center, bottom-center, top-center, mass-center or cursor |
+| `-snap-grid step` |  | quantize vertex coordinates to the nearest multiple of step (metres, > 0) and recompute normals |
+
 ## kiln transfer
 
 Transfer vertex normals, UV0 coordinates or vertex colours from a source mesh or bounding ellipsoid onto a target mesh.
