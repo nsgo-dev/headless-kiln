@@ -13684,6 +13684,28 @@ kiln meshstatue [flags]
 | `-style style` | `knight` | monument style: knight, monolith, bust, idol, swordstone |
 | `-wear [0, 1]` | `0.15` | deterministic weathered stone chipping in \[0, 1\] |
 
+## kiln meshcrystal
+
+Generate procedural cave crystal clusters, mana spires, geodes, ore nodes and floating arcane shards.
+
+```sh
+kiln meshcrystal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base` | `true` | generate faceted bedrock or boulder base submesh |
+| `-base-color #RRGGBB` | `#3b3e47` | rock base #RRGGBB sRGB hex color |
+| `-crystal-color #RRGGBB` | `#4fd4ff` | crystal #RRGGBB sRGB hex color |
+| `-glow` | `true` | add emissive glow to the crystal material |
+| `-height metres` | `1.4` | overall height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for shard angles, heights and rock facets |
+| `-shards prisms` | `7` | number of crystal prisms or ore nuggets (1..24) |
+| `-sides sides` | `6` | prism cross-section sides (4..8) |
+| `-style style` | `cluster` | crystal style: cluster, spire, geode, ore or floating |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
