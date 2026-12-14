@@ -10608,6 +10608,27 @@ kiln meshcollider [flags] <input.glb>
 | `-segments segments` | `16` | tessellation segments for sphere, capsule, and cylinder (6..64) |
 | `-shape shape` | `hull` | collision proxy shape: hull, box, sphere, capsule, or cylinder |
 
+## kiln texheight2normal
+
+Convert a grayscale heightmap into a tangent-space normal map.
+
+```sh
+kiln texheight2normal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blur sigma` |  | optional Gaussian pre-smoothing sigma in pixels (>= 0) |
+| `-channel channel` | `luma` | height source channel: luma, r, g, b, or a |
+| `-filter filter` | `sobel` | gradient filter: sobel, scharr, prewitt, or central |
+| `-flip-y` |  | flip green channel from OpenGL (+Y up) to DirectX (-Y down) |
+| `-in file` |  | input heightmap file (PNG or JPEG, required) |
+| `-invert` |  | invert height values before differentiating |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output 8-bit RGBA PNG normal map file (required) |
+| `-strength multiplier` | `2` | slope multiplier before normalization (> 0) |
+| `-wrap` | `true` | wrap border sampling seamlessly for tileable heightmaps (clamp when false) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
