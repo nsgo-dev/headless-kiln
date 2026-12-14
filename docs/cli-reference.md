@@ -5558,6 +5558,26 @@ kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-reweld` | `true` | group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle |
 | `-split-uv-seams` |  | also split edges where UV coordinates are discontinuous across adjacent triangles |
 
+## kiln dojo
+
+Generate procedural East Asian dojo pavilions, arched bridges, stone lanterns, bamboo fences, zen gardens, katana stands and cherry blossom trees.
+
+```sh
+kiln dojo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with serene seasonal lighting |
+| `-season palette` | `spring` | seasonal palette: spring, autumn, winter, night |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `dojo-hall` | dojo preset: dojo-hall, arched-bridge, stone-lantern, bamboo-fence, zen-garden, katana-stand, cherry-tree, dojo-courtyard |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
