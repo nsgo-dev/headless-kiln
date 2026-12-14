@@ -1,0 +1,183 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var skinbindCommand = &command{
+	name:    "skinbind",
+	args:    "<model.glb|.gltf|.obj|.stl>",
+	summary: "Auto-fit a humanoid or spine skeleton (or copy one from -rig) and bind smooth heat-diffusion or distance skin weights into a skinned .glb",
+	define:  defineSkinbind,
+}
+
+type skinbindResult struct {
+	result
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	Rig    string `json:"rig,omitempty"`
+	Bytes  int    `json:"bytes,omitempty"`
+	author.SkinBindReport
+}
+
+func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		skeletonStr   string
+		bones         int
+		rigPath       string
+		methodStr     string
+		smoothIters   int
+		falloff       float64
+		maxInfluences int
+		outPath       string
+		asJSON        bool
+	)
+	fs.StringVar(&skeletonStr, "skeleton", string(author.SkinBindSkeletonHumanoid), "skeleton `preset` to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis)")
+	fs.IntVar(&bones, "bones", author.DefaultSkinBindBones, fmt.Sprintf("bone count `N` for -skeleton spine (1-%d)", author.MaxSkinBindBones))
+	fs.StringVar(&rigPath, "rig", "", "copy the skeleton hierarchy from an existing rigged `.glb` or `.gltf` `file` and bind the input mesh to it")
+	fs.StringVar(&methodStr, "method", string(author.SkinBindMethodHeat), "skin-weight solver `method`: heat (Laplacian mesh-graph heat diffusion) or distance (smooth inverse-distance envelope)")
+	fs.IntVar(&smoothIters, "smooth-iters", author.DefaultSkinBindSmoothIters, "Laplacian mesh-graph heat-diffusion passes `N` (>= 0)")
+	fs.Float64Var(&falloff, "falloff", author.DefaultSkinBindFalloff, "weight falloff exponent `f` (> 0)")
+	fs.IntVar(&maxInfluences, "max-influences", author.DefaultSkinBindMaxInfluences, "maximum bone influences per vertex `N` (1-4)")
+	fs.StringVar(&outPath, "o", "", "output skinned `.glb` `file` (default out/<name>-skinned.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("skinbind takes one model file, got %d arguments", len(args))
+		}
+		var skeletonSet, smoothSet, bonesSet bool
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "skeleton":
+				skeletonSet = true
+			case "smooth-iters":
+				smoothSet = true
+			case "bones":
+				bonesSet = true
+			}
+		})
+		if rigPath != "" && skeletonSet {
+			return usagef("-rig and -skeleton are mutually exclusive")
+		}
+		if rigPath != "" {
+			switch strings.ToLower(filepath.Ext(rigPath)) {
+			case ".glb", ".gltf":
+			default:
+				return usagef("-rig expects a .glb or .gltf file, got %q", rigPath)
+			}
+		}
+		skeleton, err := author.ParseSkinBindSkeleton(skeletonStr)
+		if err != nil {
+			return usagef("-skeleton: %v", err)
+		}
+		if bones < 1 || bones > author.MaxSkinBindBones {
+			return usagef("-bones must be between 1 and %d, got %d", author.MaxSkinBindBones, bones)
+		}
+		if bonesSet && (rigPath != "" || skeleton != author.SkinBindSkeletonSpine) {
+			return usagef("-bones applies only to -skeleton spine")
+		}
+		method, err := author.ParseSkinBindMethod(methodStr)
+		if err != nil {
+			return usagef("-method: %v", err)
+		}
+		if smoothIters < 0 {
+			return usagef("-smooth-iters must be >= 0, got %d", smoothIters)
+		}
+		if math.IsNaN(falloff) || math.IsInf(falloff, 0) || falloff <= 0 {
+			return usagef("-falloff must be > 0, got %v", falloff)
+		}
+		if maxInfluences < 1 || maxInfluences > 4 {
+			return usagef("-max-influences must be between 1 and 4, got %d", maxInfluences)
+		}
+
+		inPath := args[0]
+		switch strings.ToLower(filepath.Ext(inPath)) {
+		case ".glb", ".gltf", ".obj", ".stl":
+		default:
+			return usagef("skinbind takes a .glb, .gltf, .obj or .stl model, got %q", inPath)
+		}
+
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if outPath == "" {
+			outPath = filepath.Join("out", stem+"-skinned.glb")
+		}
+		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
+			return usagef("-o %q must end with .glb", outPath)
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		if ds == nil {
+			ds = []diag.Diagnostic{}
+		}
+		doc := skinbindResult{
+			result: result{Version: jsonVersion, Command: "skinbind", Diagnostics: ds},
+			Input:  inPath,
+			Rig:    rigPath,
+		}
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finishReport(asJSON, &doc, &doc.result, nil)
+		}
+
+		var rigBuilt *scenemodel.Built
+		if rigPath != "" {
+			rigScene, rigDS, err := loadMeshInput(rigPath)
+			if err != nil && rigScene == nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, rigDS...)
+			if diag.HasErrors(rigDS) || rigScene == nil || rigScene.Built == nil {
+				return a.finishReport(asJSON, &doc, &doc.result, nil)
+			}
+			rigBuilt = rigScene.Built
+		}
+
+		rep, err := author.BindSkin(sc.Built, author.SkinBindOptions{
+			Skeleton:       skeleton,
+			Bones:          bones,
+			RigSource:      rigBuilt,
+			Method:         method,
+			SmoothIters:    smoothIters,
+			SmoothItersSet: smoothSet,
+			Falloff:        falloff,
+			MaxInfluences:  maxInfluences,
+		})
+		if err != nil {
+			doc.Error = err.Error()
+			return a.finishReport(asJSON, &doc, &doc.result, nil)
+		}
+
+		data, err := scene.EncodeGLBFull(sc.Built, nil)
+		if err != nil {
+			doc.Error = err.Error()
+			return a.finishReport(asJSON, &doc, &doc.result, nil)
+		}
+		if err := media.WriteFile(outPath, data); err != nil {
+			doc.Error = err.Error()
+			return a.finishReport(asJSON, &doc, &doc.result, nil)
+		}
+
+		doc.Output = outPath
+		doc.Bytes = len(data)
+		doc.SkinBindReport = rep
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "%s (%s/%s: %d bones, %d vertices, avg %.2f / max %d influences, norm err %.2e)\n",
+				outPath, rep.Skeleton, rep.Method, rep.BoneCount, rep.VertexCount, rep.AvgInfluences, rep.MaxInfluences, rep.WeightNormMaxError)
+		})
+	}
+}
