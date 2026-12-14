@@ -12549,6 +12549,31 @@ kiln texworley [flags]
 | `-smoothness smoothness` | `0.25` | smooth-minimum smoothness for smooth-f1 mode (0..1) |
 | `-width width` | `256` | output texture width in pixels (16..4096) |
 
+## kiln meshpipe
+
+Sweep a twist-free 3D pipe, cable, duct, or hose along control points or a preset into a GLB mesh.
+
+```sh
+kiln meshpipe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cap` | `true` | cap open start and end circles (ignored when -closed is set) |
+| `-closed` |  | close the path seamlessly into a loop |
+| `-color color` | `#7a8490` | base PBR material hex color (#RRGGBB) |
+| `-end-radius radius` |  | optional end radius in meters for tapered pipes (0 uses -radius) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material name` | `pipe` | embedded PBR material name |
+| `-o file` |  | output GLB file (required) |
+| `-points x,y,z` |  | semicolon-separated 3D x,y,z control points in meters (e.g. "0,0,0;0,2,0;2,2,0") |
+| `-preset preset` | `l-bend` | built-in 3D path preset (ignored when -points is set): l-bend, u-bend, s-curve, arch, coil |
+| `-radius radius` | `0.1` | tube cross-section radius in meters (> 0) |
+| `-sides segments` | `12` | radial cross-section segments (3..64) |
+| `-smooth` | `true` | subdivide path with a centripetal Catmull-Rom spline |
+| `-steps steps` | `8` | spline subdivision steps per segment when -smooth is enabled (1..64) |
+| `-uv-tile-v scale` | `1` | UV V-coordinate scale per meter of arc length (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
