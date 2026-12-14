@@ -10719,6 +10719,25 @@ kiln meshscatter [flags]
 | `-sink metres` |  | offset along surface normal in metres (negative sinks prop into surface) |
 | `-surface file` |  | surface terrain or mesh GLB file to scatter onto (required) |
 
+## kiln texpad
+
+Dilate UV island border colors into empty texture gutters with iterative dilation or Voronoi bleed.
+
+```sh
+kiln texpad [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-threshold threshold` |  | alpha threshold in \[0..254\]: pixels with alpha > threshold are UV island foreground |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `dilate` | padding mode: dilate (iterative 8-neighbor RGB average) or voronoi (nearest valid pixel) |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-pixels pixels` | `16` | dilation margin in pixels (>=0; 0 fills the entire empty gutter) |
+| `-preserve-alpha` |  | keep original gutter alpha while writing bled RGB (false sets padded pixels to A=255) |
+| `-wrap` |  | wrap padding toroidally across opposite image borders |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
