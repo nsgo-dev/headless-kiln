@@ -14375,6 +14375,29 @@ kiln meshscaffolding [flags]
 | `-seed seed` |  | deterministic seed for subtle plank variation |
 | `-style style` | `steel` | scaffolding style: steel, timber, bamboo, rolling, or stage |
 
+## kiln meshchandelier
+
+Generate procedural overhead chandelier and candelabra lighting fixtures (wheel, gothic, crystal, candelabra, industrial) with PBR frame, wax, and emissive flame materials.
+
+```sh
+kiln meshchandelier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-candle-color #RRGGBB` | `#f2ead6` | wax candle or lamp diffuser sRGB #RRGGBB base color |
+| `-drop drop` | `1.4` | suspension drop height in metres (> 0; standing height for candelabra) |
+| `-frame-color #RRGGBB` |  | frame material sRGB #RRGGBB base color (empty uses style default) |
+| `-glow-color #RRGGBB` | `#ff9e3d` | emissive flame or bulb sRGB #RRGGBB glow color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lights lights` | `8` | number of candles or pendant lights around the fixture (4..16) |
+| `-lit` | `true` | generate glowing emissive flames or bulbs (false for unlit fixture) |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.9` | outer ring radius in metres (> 0) |
+| `-seed seed` | `1` | random seed for deterministic candle and cord height variation |
+| `-style style` | `wheel` | fixture style: wheel, gothic, crystal, candelabra, or industrial |
+| `-tiers tiers` | `1` | number of stacked rings for gothic and crystal tiers (1..3) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
