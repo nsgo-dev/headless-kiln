@@ -7217,6 +7217,33 @@ kiln broadcast [flags]
 | `-type preset` | `mixing-console` | broadcast studio prop preset: mixing-console, boom-mic-desk, reel-to-reel, studio-camera, on-air-sign, acoustic-panel, monitor-wall, broadcast-booth |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texspark
+
+Generate procedural game VFX particle, flare, shockwave, slash-arc, and magic-rune sprite textures.
+
+```sh
+kiln texspark [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | sprite rotation degrees |
+| `-arms arms` | `6` | spike or polygon arms for star and rune-ring (3..16) |
+| `-color #RRGGBB` | `#ff8822` | outer glow hex #RRGGBB color |
+| `-core-color #RRGGBB` | `#ffffff` | hot core hex #RRGGBB color |
+| `-height pixels` | `256` | output height in pixels (16..2048) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-noise amount` | `0.25` | fBM turbulence amount (0..1) |
+| `-o file` |  | output VFX sprite PNG file (required) |
+| `-opaque-bg` |  | render over opaque black background (alpha=255) for pure additive blending |
+| `-premultiply` |  | output premultiplied alpha RGB for additive/premul shaders |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-shape shape` | `flare` | VFX sprite shape (flare, star, ring, shockwave, puff, slash, rune-ring, spark) |
+| `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..2048; overridden by -width/-height) |
+| `-softness softness` | `0.35` | falloff softness (> 0..10) |
+| `-thickness thickness` | `0.15` | ring, slash, rune, or streak thickness (> 0..1) |
+| `-width pixels` | `256` | output width in pixels (16..2048) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
