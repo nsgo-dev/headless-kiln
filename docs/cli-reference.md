@@ -8440,6 +8440,26 @@ kiln texmarble [flags]
 | `-vein #RRGGBB` |  | optional vein or aggregate #RRGGBB hex color override |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln oilrig
+
+Generate procedural offshore oil rig derrick tower, pipe manifold, mud pump skid, offshore crane, flare stack, lifeboat davit, steel catwalk, and drilling deck assets.
+
+```sh
+kiln oilrig [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with marine atmospheric lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `north-sea-rust` | offshore industrial material style: north-sea-rust, gulf-yellow, arctic-slate, cyber-offshore |
+| `-type preset` | `derrick-tower` | offshore oil rig preset: derrick-tower, pipe-manifold, mud-pump-skid, offshore-crane, flare-stack, lifeboat-davit, steel-catwalk, oilrig-deck |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
