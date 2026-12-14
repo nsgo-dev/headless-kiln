@@ -11479,6 +11479,27 @@ kiln animinfo [flags] <input.glb>
 | `-require-clips` |  | fail if the GLB contains no animation clips |
 | `-require-loop` |  | fail if any inspected clip is not loopable within 1e-3 tolerance |
 
+## kiln texnormalfix
+
+Repair, renormalize, scale strength, flip OpenGL/DirectX axes, reconstruct BC5 Z, and unpack DXT5nm normal maps.
+
+```sh
+kiln texnormalfix [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clamp-z value` | `0.01` | minimum Z value in \[0, 1\] before renormalization |
+| `-flip-x` |  | negate normal X (red) channel |
+| `-flip-y` |  | negate normal Y (green) channel for OpenGL/DirectX conversion |
+| `-in file` |  | input tangent-space normal map PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output repaired normal map PNG or JPEG file (required) |
+| `-reconstruct-z` |  | reconstruct blue Z channel from RG via sqrt(max(0, 1 - x^2 - y^2)) for BC5/ATI2 maps |
+| `-renormalize` | `true` | normalize (nx, ny, nz) to unit length |
+| `-strength multiplier` | `1` | normal slope multiplier (>=0; 0 flattens to neutral 128,128,255) |
+| `-unpack-dxt5nm` |  | unpack DXT5nm AG->RG swizzled normal map and reconstruct Z |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

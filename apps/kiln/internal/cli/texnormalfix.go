@@ -1,0 +1,94 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var texnormalfixCommand = &command{
+	name:    "texnormalfix",
+	summary: "Repair, renormalize, scale strength, flip OpenGL/DirectX axes, reconstruct BC5 Z, and unpack DXT5nm normal maps",
+	define:  tnfxDefine,
+}
+
+type tnfxResult struct {
+	result
+	media.TexNormalFixReport
+}
+
+func tnfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := media.DefaultTexNormalFixOptions()
+	var (
+		inPath       string
+		outPath      string
+		strength     float64
+		flipX        bool
+		flipY        bool
+		reconstructZ bool
+		unpackDXT5nm bool
+		clampZ       float64
+		renormalize  bool
+		asJSON       bool
+	)
+
+	fs.StringVar(&inPath, "in", "", "input tangent-space normal map PNG or JPEG `file` (required)")
+	fs.StringVar(&outPath, "out", "", "output repaired normal map PNG or JPEG `file` (required)")
+	fs.Float64Var(&strength, "strength", defaults.Strength, "normal slope `multiplier` (>=0; 0 flattens to neutral 128,128,255)")
+	fs.BoolVar(&flipX, "flip-x", defaults.FlipX, "negate normal X (red) channel")
+	fs.BoolVar(&flipY, "flip-y", defaults.FlipY, "negate normal Y (green) channel for OpenGL/DirectX conversion")
+	fs.BoolVar(&reconstructZ, "reconstruct-z", defaults.ReconstructZ, "reconstruct blue Z channel from RG via sqrt(max(0, 1 - x^2 - y^2)) for BC5/ATI2 maps")
+	fs.BoolVar(&unpackDXT5nm, "unpack-dxt5nm", defaults.UnpackDXT5nm, "unpack DXT5nm AG->RG swizzled normal map and reconstruct Z")
+	fs.Float64Var(&clampZ, "clamp-z", defaults.ClampZ, "minimum Z `value` in [0, 1] before renormalization")
+	fs.BoolVar(&renormalize, "renormalize", defaults.Renormalize, "normalize (nx, ny, nz) to unit length")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("texnormalfix takes no positional arguments, got %d", len(args))
+		}
+		if strings.TrimSpace(inPath) == "" {
+			return usagef("texnormalfix requires -in <normal.png>")
+		}
+		if strings.TrimSpace(outPath) == "" {
+			return usagef("texnormalfix requires -out <fixed.png>")
+		}
+		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength < 0 {
+			return usagef("-strength must be finite and >= 0, got %v", strength)
+		}
+		if math.IsNaN(clampZ) || math.IsInf(clampZ, 0) || clampZ < 0 || clampZ > 1 {
+			return usagef("-clamp-z must be finite and between 0 and 1, got %v", clampZ)
+		}
+
+		opts := media.TexNormalFixOptions{
+			Strength:     strength,
+			FlipX:        flipX,
+			FlipY:        flipY,
+			ReconstructZ: reconstructZ,
+			UnpackDXT5nm: unpackDXT5nm,
+			ClampZ:       clampZ,
+			Renormalize:  renormalize,
+		}
+
+		report, err := media.TexNormalFixFile(inPath, outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := tnfxResult{
+			result:             result{Version: jsonVersion, Command: "texnormalfix"},
+			TexNormalFixReport: report,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%dx%d, strength=%.2f, flipX=%t, flipY=%t, reconstructZ=%t, unpackDxt5nm=%t, nonUnit=%d, negZ=%d, len=%.3f->%.3f, avgZ=%.3f)\n",
+				report.Output, report.Width, report.Height, report.Strength,
+				report.FlipX, report.FlipY, report.ReconstructZ, report.UnpackDXT5nm,
+				report.NonUnitBefore, report.NegativeZBefore,
+				report.AvgLenBefore, report.AvgLenAfter, report.AvgZAfter)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
