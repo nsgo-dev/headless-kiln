@@ -10796,6 +10796,25 @@ kiln meshbridge [flags] <input.glb>
 | `-smooth smooth` |  | cubic Hermite / bulge profile smooth factor in \[-1, 1\] (> 0 curves outward, \< 0 pinches inward) |
 | `-twist twist` |  | integer vertex twist offset around Loop B |
 
+## kiln texseamless
+
+Convert a texture into a seamlessly tileable game texture using half-offset cross-blend, mirror symmetry, or border feathering.
+
+```sh
+kiln texseamless [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-double-size` |  | output a 2W x 2H 4-quadrant mirror tile when -mode mirror is selected |
+| `-feather fraction` | `0.25` | blend or border feather width as a fraction of texture size in (0, 0.5\] |
+| `-high-pass float` |  | low-frequency lighting equalization (>= 0; 0 disables, 0..1 sets blend strength with auto radius, >1 sets blur radius in pixels) |
+| `-in file` |  | input image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `blend` | tiling synthesis mode: blend (half-offset cosine cross-blend), mirror (2x2 mirror fold), or edge (border feather) |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-sharpness sharpness` | `1` | mask transition curve sharpness (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
