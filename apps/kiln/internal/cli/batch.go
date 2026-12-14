@@ -614,7 +614,7 @@ func runBatchJob(
 			in.clip.Pose(poseT)
 		}
 		var ok bool
-		sf.cam, sf.track, ok = frameCamera(in.clip, poseT, sess)
+		sf.cam, sf.track, ok = resolveCamera(in.sc, in.clip, sess, poseT, float32(c.size.W)/float32(c.size.H), o)
 		sf.noCam = !ok
 	}
 	if sf.noCam {
@@ -626,17 +626,15 @@ func runBatchJob(
 
 	auxList := o.auxPasses()
 	var auxImgs map[string]*image.RGBA
+	var auxChans map[string][]render.PassChannel
 	if len(auxList) > 0 {
 		if in.clip != nil {
 			in.clip.Pose(poseT)
 		}
-		auxImgs = make(map[string]*image.RGBA, len(auxList))
-		for _, p := range auxList {
-			pImg, perr := sess.FramePass(sf.cam, p)
-			if perr != nil {
-				return batchJobResult{Name: name, Scene: scenePath}, perr
-			}
-			auxImgs[p] = pImg
+		var perr error
+		auxImgs, auxChans, perr = renderAuxPasses(in.sc, sess, sf.cam, auxList, c, o)
+		if perr != nil {
+			return batchJobResult{Name: name, Scene: scenePath}, perr
 		}
 	}
 
@@ -659,7 +657,7 @@ func runBatchJob(
 		res.Passes = make(map[string]string, len(o.passes))
 	}
 	if o.format == render.FormatEXR && len(o.passes) > 0 {
-		pixHash, werr := writeMultiLayerEXR(out, o, sf, auxImgs)
+		pixHash, werr := writeMultiLayerEXR(out, o, sf, auxImgs, auxChans)
 		if werr != nil {
 			return res, werr
 		}

@@ -78,6 +78,14 @@ type renderResult struct {
 	Passes map[string]string `json:"passes,omitempty"`
 	// IDMap maps "#rrggbb" hex colours to scene object IDs when the id pass is rendered.
 	IDMap map[string]string `json:"idMap,omitempty"`
+	// MaterialIDMap maps "#rrggbb" hex colours to material labels when the material-id pass is rendered.
+	MaterialIDMap map[string]string `json:"materialIDMap,omitempty"`
+	// Cavity is true when -cavity screen-space cavity shading was applied.
+	Cavity bool `json:"cavity,omitempty"`
+	// Freestyle is true when -freestyle edge-detected ink lines were composited.
+	Freestyle bool `json:"freestyle,omitempty"`
+	// OnionSkin records the number of previous/next ghost frames composited when -onion-skin > 0.
+	OnionSkin int `json:"onionSkin,omitempty"`
 	// Wireframe is true when -wireframe edges were drawn over the frame.
 	Wireframe bool `json:"wireframe,omitempty"`
 	// Color management overrides when explicitly set.
@@ -201,6 +209,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			MotionPath: o.motionPathIDs,
 			Region:     o.regionSlice(),
 			DepthRange: o.depthRangeSlice(),
+			Cavity:     o.cavity,
+			Freestyle:  o.freestyle,
+			OnionSkin:  o.onionSkin,
 			Wireframe:  o.wireframe,
 			ToneMap:    o.tonemap,
 			Look:       o.look,
@@ -319,6 +330,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			if o.wantsIDMap() {
 				doc.IDMap = render.ObjectIDMap(in.sc.Built)
 			}
+			if o.wantsMaterialIDMap() {
+				doc.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
+			}
 			auxList := o.auxPasses()
 			var fps int
 			var loop bool
@@ -352,7 +366,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 						in.clip.Pose(t)
 					}
 					var ok bool
-					sf.cam, sf.track, ok = frameCamera(in.clip, t, sess)
+					sf.cam, sf.track, ok = resolveCamera(in.sc, in.clip, sess, t, float32(c.size.W)/float32(c.size.H), o)
 					sf.noCam = !ok
 				}
 				if len(sf.extra) > 0 {
@@ -371,19 +385,19 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 					blank.add(0, camName, sf.preview)
 				}
 				var auxImgs map[string]*image.RGBA
+				var auxChans map[string][]render.PassChannel
 				if len(auxList) > 0 {
 					if in.clip != nil {
 						in.clip.Pose(t)
 					}
-					auxImgs = make(map[string]*image.RGBA, len(auxList))
-					for _, p := range auxList {
-						pImg, perr := sess.FramePass(sf.cam, p)
-						if perr != nil {
-							restoreCam()
+					var perr error
+					auxImgs, auxChans, perr = renderAuxPasses(in.sc, sess, sf.cam, auxList, c, o)
+					if perr != nil {
+						restoreCam()
+						if sess != nil {
 							_ = sess.Close()
-							return perr
 						}
-						auxImgs[p] = pImg
+						return perr
 					}
 				}
 				restoreCam()
@@ -397,7 +411,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 					cr.Passes = make(map[string]string, len(o.passes))
 				}
 				if o.format == render.FormatEXR && len(o.passes) > 0 {
-					pixHash, werr := writeMultiLayerEXR(camOut, o, sf, auxImgs)
+					pixHash, werr := writeMultiLayerEXR(camOut, o, sf, auxImgs, auxChans)
 					if werr != nil {
 						if sess != nil {
 							_ = sess.Close()
@@ -413,7 +427,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				} else {
 					if o.wantsBeauty() {
-						if in.clip != nil && (o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
+						if in.clip != nil && (o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
 							in.clip.Pose(t)
 						}
 						applyPostOverlays(sf, in.sc, c, o, tracks, fps, loop, poseFrameIndex(c, in.clip, t), scenePath, t.Seconds())
@@ -508,21 +522,30 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			blank.add(0, "", sf.preview)
 			doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
 		}
+		// Apply animation onion-skinning before closing sess so neighbor frames render through the same session.
+		if o.wantsBeauty() && o.onionSkin > 0 && in.clip != nil {
+			if err := applyOnionSkin(sf, in.sc, in.clip, sess, c, o, poseFrameIndex(c, in.clip, t), t, &warnedFOV); err != nil {
+				if sess != nil {
+					_ = sess.Close()
+				}
+				return err
+			}
+		}
 		// Render any auxiliary AOV passes on the same session before closing it.
 		auxList := o.auxPasses()
 		var auxImgs map[string]*image.RGBA
+		var auxChans map[string][]render.PassChannel
 		if len(auxList) > 0 {
 			if in.clip != nil {
 				in.clip.Pose(t)
 			}
-			auxImgs = make(map[string]*image.RGBA, len(auxList))
-			for _, p := range auxList {
-				pImg, perr := sess.FramePass(sf.cam, p)
-				if perr != nil {
+			var perr error
+			auxImgs, auxChans, perr = renderAuxPasses(in.sc, sess, sf.cam, auxList, c, o)
+			if perr != nil {
+				if sess != nil {
 					_ = sess.Close()
-					return perr
 				}
-				auxImgs[p] = pImg
+				return perr
 			}
 		}
 		if sess != nil {
@@ -533,11 +556,14 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.wantsIDMap() {
 			doc.IDMap = render.ObjectIDMap(in.sc.Built)
 		}
+		if o.wantsMaterialIDMap() {
+			doc.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
+		}
 		if len(o.passes) > 0 {
 			doc.Passes = make(map[string]string, len(o.passes))
 		}
 		if o.format == render.FormatEXR && len(o.passes) > 0 {
-			pixHash, err := writeMultiLayerEXR(out, o, sf, auxImgs)
+			pixHash, err := writeMultiLayerEXR(out, o, sf, auxImgs, auxChans)
 			if err != nil {
 				return err
 			}
@@ -550,7 +576,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		} else {
 			if o.wantsBeauty() {
-				if in.clip != nil && (o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
+				if in.clip != nil && (o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
 					in.clip.Pose(t)
 				}
 				var fps int

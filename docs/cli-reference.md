@@ -58,6 +58,8 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-cavity` |  | enable Blender Workbench screen-space cavity shading (brightens convex ridges, darkens concave valleys; applies to lit, clay and matcap shading) |
+| `-cavity-strength factor` | `1` | screen-space cavity shading intensity factor (positive; needs -cavity) |
 | `-chromatic-aberration px` |  | radial red/blue chromatic aberration shift in px at frame corners (non-negative; 0 disables) |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
@@ -72,6 +74,9 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
 | `-frame-object id` |  | auto-frame the camera tightly around object id and its descendants (like Blender Numpad .) |
+| `-freestyle` |  | composite Blender Freestyle-style edge-detected ink lines (silhouettes, object/material boundaries, and surface creases) over the render |
+| `-freestyle-color #rrggbb` |  | hex #rrggbb ink colour for -freestyle lines (default #12141a; needs -freestyle) |
+| `-freestyle-width pixels` | `1.5` | anti-aliased ink line width in pixels for -freestyle (default 1.5; needs -freestyle) |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
 | `-gain r,g,b` |  | Blender Color Balance highlight gain RGB r,g,b (default 1,1,1) |
 | `-gamma gamma` |  | display gamma override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value) |
@@ -91,15 +96,19 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-lut .cube` |  | apply a 3D .cube LUT \`file\` with trilinear interpolation |
 | `-matcap preset` |  | MatCap preset for -shading matcap: clay (default), pearl, chrome or normal |
+| `-mist-depth metres` |  | depth range in metres over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds) |
+| `-mist-falloff curve` | `quadratic` | mist AOV pass falloff curve: quadratic (default) or linear |
+| `-mist-start metres` |  | camera distance in metres where the mist AOV pass starts (0 auto-fits to scene bounds) |
 | `-motion-blur N` | `1` | sub-frame motion-blur samples N per frame (1-64, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly |
 | `-motion-path ids` |  | comma-separated object ids whose animated world-space path is drawn over the rendered image (needs -anim) |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
 | `-o file` |  | output PNG file (default out/\<scene name>.png), or output directory when -all-cameras is set |
+| `-onion-skin N` |  | composite N previous frames (blue-cyan) and \`N\` next frames (green-orange) behind the current frame with exponential opacity falloff (0 disables; needs -anim) |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
-| `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included |
+| `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap when id/material-id are included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
@@ -148,6 +157,8 @@ kiln frames [flags] <scene.yaml>
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-cavity` |  | enable Blender Workbench screen-space cavity shading (brightens convex ridges, darkens concave valleys; applies to lit, clay and matcap shading) |
+| `-cavity-strength factor` | `1` | screen-space cavity shading intensity factor (positive; needs -cavity) |
 | `-chromatic-aberration px` |  | radial red/blue chromatic aberration shift in px at frame corners (non-negative; 0 disables) |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
@@ -161,6 +172,9 @@ kiln frames [flags] <scene.yaml>
 | `-format format` | `png` | output image format: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr) |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-frame-object id` |  | auto-frame the camera tightly around object id and its descendants (like Blender Numpad .) |
+| `-freestyle` |  | composite Blender Freestyle-style edge-detected ink lines (silhouettes, object/material boundaries, and surface creases) over the render |
+| `-freestyle-color #rrggbb` |  | hex #rrggbb ink colour for -freestyle lines (default #12141a; needs -freestyle) |
+| `-freestyle-width pixels` | `1.5` | anti-aliased ink line width in pixels for -freestyle (default 1.5; needs -freestyle) |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
 | `-gain r,g,b` |  | Blender Color Balance highlight gain RGB r,g,b (default 1,1,1) |
 | `-gamma gamma` |  | display gamma override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value) |
@@ -181,15 +195,19 @@ kiln frames [flags] <scene.yaml>
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-lut .cube` |  | apply a 3D .cube LUT \`file\` with trilinear interpolation |
 | `-matcap preset` |  | MatCap preset for -shading matcap: clay (default), pearl, chrome or normal |
+| `-mist-depth metres` |  | depth range in metres over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds) |
+| `-mist-falloff curve` | `quadratic` | mist AOV pass falloff curve: quadratic (default) or linear |
+| `-mist-start metres` |  | camera distance in metres where the mist AOV pass starts (0 auto-fits to scene bounds) |
 | `-motion-blur N` | `1` | sub-frame motion-blur samples N per frame (1-64, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly |
 | `-motion-path ids` |  | comma-separated object ids whose animated world-space path is drawn over the rendered image (needs -anim) |
 | `-mp4` |  | also write anim.mp4 with ffmpeg, which must be on PATH; the frames must be consecutive |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-o dir` |  | output dir (default out/\<scene name>) |
+| `-onion-skin N` |  | composite N previous frames (blue-cyan) and \`N\` next frames (green-orange) behind the current frame with exponential opacity falloff (0 disables; needs -anim) |
 | `-only list` |  | render only the frames in this comma-separated list, such as 1,7,13, under their own numbers |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
-| `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included |
+| `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap when id/material-id are included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-range A:B` |  | render frames A:B only, 1-based and inclusive |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |

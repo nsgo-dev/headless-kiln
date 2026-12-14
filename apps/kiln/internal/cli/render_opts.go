@@ -58,6 +58,16 @@ type outputFlags struct {
 	depthFar            float32
 	passesStr           string
 	passes              []string
+	mistStart           float64
+	mistDepth           float64
+	mistFalloff         string
+	cavity              bool
+	cavityStrength      float64
+	freestyle           bool
+	freestyleColorStr   string
+	freestyleColor      color.RGBA
+	freestyleWidth      float64
+	onionSkin           int
 	wireframe           bool
 	wireframeColor      string
 	wireColor           color.RGBA
@@ -140,6 +150,9 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 		motionBlur:     1,
 		shutter:        render.DefaultShutter,
 		wireColor:      render.DefaultWireframeColor,
+		cavityStrength: float64(render.DefaultCavityStrength),
+		freestyleColor: render.DefaultFreestyleColor,
+		freestyleWidth: float64(render.DefaultFreestyleWidth),
 		ipd:            render.DefaultIPD,
 		hdriStrength:   1.0,
 		bloomThreshold: render.DefaultBloomThreshold,
@@ -166,7 +179,16 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.motionPath, "motion-path", "", "comma-separated object `ids` whose animated world-space path is drawn over the rendered image (needs -anim)")
 	fs.StringVar(&o.regionStr, "region", "", "crop render to sub-rectangle `X,Y,W,H` in output pixels (0 <= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows")
 	fs.StringVar(&o.depthRangeStr, "depth-range", "", "linear view-depth range `near,far` (0 < near < far) for -shading depth")
-	fs.StringVar(&o.passesStr, "passes", "", "comma-separated AOV `passes` to write in one run (beauty, unlit, depth, normal, id, ao, or all); writes <out>.<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included")
+	fs.StringVar(&o.passesStr, "passes", "", "comma-separated AOV `passes` to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, or all); writes <out>.<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap when id/material-id are included")
+	fs.Float64Var(&o.mistStart, "mist-start", 0, "camera distance in `metres` where the mist AOV pass starts (0 auto-fits to scene bounds)")
+	fs.Float64Var(&o.mistDepth, "mist-depth", 0, "depth range in `metres` over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds)")
+	fs.StringVar(&o.mistFalloff, "mist-falloff", render.MistFalloffQuadratic, "mist AOV pass falloff `curve`: quadratic (default) or linear")
+	fs.BoolVar(&o.cavity, "cavity", false, "enable Blender Workbench screen-space cavity shading (brightens convex ridges, darkens concave valleys; applies to lit, clay and matcap shading)")
+	fs.Float64Var(&o.cavityStrength, "cavity-strength", float64(render.DefaultCavityStrength), "screen-space cavity shading intensity `factor` (positive; needs -cavity)")
+	fs.BoolVar(&o.freestyle, "freestyle", false, "composite Blender Freestyle-style edge-detected ink lines (silhouettes, object/material boundaries, and surface creases) over the render")
+	fs.StringVar(&o.freestyleColorStr, "freestyle-color", "", "hex `#rrggbb` ink colour for -freestyle lines (default #12141a; needs -freestyle)")
+	fs.Float64Var(&o.freestyleWidth, "freestyle-width", float64(render.DefaultFreestyleWidth), "anti-aliased ink line width in `pixels` for -freestyle (default 1.5; needs -freestyle)")
+	fs.IntVar(&o.onionSkin, "onion-skin", 0, "composite `N` previous frames (blue-cyan) and `N` next frames (green-orange) behind the current frame with exponential opacity falloff (0 disables; needs -anim)")
 	fs.BoolVar(&o.wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss)")
 	fs.StringVar(&o.wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
 	fs.BoolVar(&o.grid, "grid", false, "overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue)")
@@ -249,7 +271,7 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		if o.format != render.FormatPNG {
 			return usagef("-fast requires -format png, got %q", o.format)
 		}
-		for _, name := range []string{"passes", "panorama", "stereo"} {
+		for _, name := range []string{"panorama", "stereo"} {
 			if set[name] {
 				return usagef("-%s cannot be used with -fast", name)
 			}
@@ -269,8 +291,11 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		if o.transparent && o.format != render.FormatPNG {
 			return usagef("transparent path tracing requires -format png")
 		}
-		for _, name := range []string{"msaa", "ss", "fxaa", "shading", "fog-shadow-samples", "bg-color", "bg-image", "panorama", "probes", "depth-range", "passes"} {
+		for _, name := range []string{"msaa", "ss", "fxaa", "shading", "fog-shadow-samples", "bg-color", "bg-image", "panorama", "probes", "depth-range"} {
 			if set[name] {
+				if name == "depth-range" && strings.TrimSpace(o.passesStr) != "" {
+					continue
+				}
 				return usagef("-%s does not apply to -renderer pathtrace", name)
 			}
 		}
@@ -375,6 +400,68 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 			return err
 		}
 		o.passes = passes
+	}
+	if set["mist-start"] && (math.IsNaN(o.mistStart) || math.IsInf(o.mistStart, 0) || o.mistStart < 0) {
+		return usagef("-mist-start must be non-negative, got %v", o.mistStart)
+	}
+	if set["mist-depth"] && (math.IsNaN(o.mistDepth) || math.IsInf(o.mistDepth, 0) || o.mistDepth <= 0) {
+		return usagef("-mist-depth must be positive, got %v", o.mistDepth)
+	}
+	o.mistFalloff = strings.ToLower(strings.TrimSpace(o.mistFalloff))
+	if err := render.ValidateMistFalloff(o.mistFalloff); err != nil {
+		return usagef("-%v", err)
+	}
+	if o.cavity {
+		if o.panorama != "" {
+			return usagef("-cavity cannot be used with -panorama")
+		}
+		if o.renderer != rendererPathtrace && o.shading != render.ShadingLit && o.shading != render.ShadingClay && o.shading != render.ShadingMatcap {
+			return usagef("-cavity requires -shading lit, clay or matcap, got %q", o.shading)
+		}
+		if math.IsNaN(o.cavityStrength) || math.IsInf(o.cavityStrength, 0) || o.cavityStrength <= 0 {
+			return usagef("-cavity-strength must be positive, got %v", o.cavityStrength)
+		}
+	} else if set["cavity-strength"] {
+		return usagef("-cavity-strength needs -cavity")
+	}
+	if o.freestyle {
+		if o.panorama != "" {
+			return usagef("-freestyle cannot be used with -panorama")
+		}
+		if render.IsLinearFormat(o.format) {
+			return usagef("-freestyle cannot be used with linear HDR -format %s", o.format)
+		}
+		if math.IsNaN(o.freestyleWidth) || math.IsInf(o.freestyleWidth, 0) || o.freestyleWidth <= 0 || o.freestyleWidth > 32 {
+			return usagef("-freestyle-width must be in (0, 32], got %v", o.freestyleWidth)
+		}
+	} else {
+		if strings.TrimSpace(o.freestyleColorStr) != "" {
+			return usagef("-freestyle-color needs -freestyle")
+		}
+		if set["freestyle-width"] {
+			return usagef("-freestyle-width needs -freestyle")
+		}
+	}
+	if strings.TrimSpace(o.freestyleColorStr) != "" {
+		col, err := parseNamedHexColor("-freestyle-color", o.freestyleColorStr)
+		if err != nil {
+			return err
+		}
+		o.freestyleColor = col
+	}
+	if o.onionSkin < 0 || o.onionSkin > 12 {
+		return usagef("-onion-skin must be between 0 and 12, got %d", o.onionSkin)
+	}
+	if o.onionSkin > 0 {
+		if c.anim == "" {
+			return usagef("-onion-skin needs -anim, whose frames it ghosts")
+		}
+		if o.panorama != "" {
+			return usagef("-onion-skin cannot be used with -panorama")
+		}
+		if render.IsLinearFormat(o.format) {
+			return usagef("-onion-skin cannot be used with linear HDR -format %s", o.format)
+		}
 	}
 	if o.wireframe {
 		if o.panorama != "" {
@@ -753,7 +840,7 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 		return
 	}
 	compOpts := o.compositorOptions()
-	needCopy := compOpts.Active() || o.bgColorSet || o.bgImg != nil || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guides || o.stamp
+	needCopy := compOpts.Active() || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guides || o.stamp
 	if !needCopy {
 		return
 	}
@@ -791,6 +878,17 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 	if compOpts.Active() {
 		drawBoth(func(dst image.Image) {
 			render.ApplyCompositor(dst, compOpts)
+		})
+	}
+	if o.freestyle {
+		drawBoth(func(dst image.Image) {
+			render.DrawFreestyle(dst, sc.Built, sf.cam, render.FreestyleOptions{
+				Color:  o.freestyleColor,
+				Width:  float32(o.freestyleWidth),
+				FullW:  c.size.W,
+				FullH:  c.size.H,
+				Region: o.region,
+			})
 		})
 	}
 	if o.grid || o.bounds {
@@ -911,7 +1009,7 @@ func parsePasses(s string) ([]string, error) {
 			continue
 		}
 		if !slices.Contains(render.AllPasses, p) {
-			return nil, usagef("-passes: unknown pass %q (want beauty, unlit, depth, normal, id, ao or all)", p)
+			return nil, usagef("-passes: unknown pass %q (want beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist or all)", p)
 		}
 		if !seen[p] {
 			seen[p] = true
@@ -937,6 +1035,117 @@ func (o *outputFlags) auxPasses() []string {
 
 func (o *outputFlags) wantsIDMap() bool {
 	return o.shading == render.ShadingID || slices.Contains(o.passes, render.PassID)
+}
+
+func (o *outputFlags) wantsMaterialIDMap() bool {
+	return slices.Contains(o.passes, render.PassMaterialID)
+}
+
+func (o *outputFlags) passOptions(c *common) render.PassOptions {
+	return render.PassOptions{
+		W:           c.size.W,
+		H:           c.size.H,
+		Region:      o.region,
+		DepthNear:   o.depthNear,
+		DepthFar:    o.depthFar,
+		MistStart:   float32(o.mistStart),
+		MistDepth:   float32(o.mistDepth),
+		MistFalloff: o.mistFalloff,
+	}
+}
+
+// renderAuxPasses renders all auxiliary AOV passes in auxList, using sess.FramePass for GPU passes when sess is non-nil and deterministic software G-buffer passes for extended passes (position, uv, material-id, mist, ao) or whenever sess is nil (-fast / -renderer pathtrace).
+func renderAuxPasses(sc *scene.Scene, sess *render.Session, cam *scene3d.Camera, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]render.PassChannel, error) {
+	if len(auxList) == 0 {
+		return nil, nil, nil
+	}
+	auxImgs := make(map[string]*image.RGBA, len(auxList))
+	var auxChans map[string][]render.PassChannel
+	var softList []string
+	for _, p := range auxList {
+		if sess == nil || render.IsExtraPass(p) || p == render.PassAO {
+			softList = append(softList, p)
+			continue
+		}
+		img, err := sess.FramePass(cam, p)
+		if err != nil {
+			return nil, nil, err
+		}
+		auxImgs[p] = img
+	}
+	if len(softList) > 0 {
+		sImgs, sChans, err := render.RenderSoftwarePasses(sc.Built, cam, softList, o.passOptions(c))
+		if err != nil {
+			return nil, nil, err
+		}
+		for p, img := range sImgs {
+			auxImgs[p] = img
+		}
+		auxChans = sChans
+	}
+	return auxImgs, auxChans, nil
+}
+
+// applyOnionSkin renders N previous and N next animation frames and composites tinted ghosts behind sf.
+func applyOnionSkin(sf *sampledFrame, sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *common, o *outputFlags, curFrame int, curT time.Duration, warnedFOV *bool) error {
+	if o.onionSkin <= 0 || clip == nil || sf == nil || sf.preview == nil || curFrame <= 0 {
+		return nil
+	}
+	// Copy current frame pixels before rendering neighbor frames (which may reuse sess's surface buffer).
+	curCopy := image.NewRGBA(sf.preview.Bounds())
+	copy(curCopy.Pix, sf.preview.Pix)
+
+	var prevImgs, nextImgs []*image.RGBA
+	renderGhost := func(frameIdx int) (*image.RGBA, error) {
+		gsf, err := renderSampledFrame(sc, clip, sess, nil, c, o, clip.Time(frameIdx), warnedFOV)
+		if err != nil && !errors.Is(err, render.ErrEmptyRender) {
+			return nil, err
+		}
+		if gsf == nil || gsf.preview == nil {
+			return nil, nil
+		}
+		cp := image.NewRGBA(gsf.preview.Bounds())
+		copy(cp.Pix, gsf.preview.Pix)
+		return cp, nil
+	}
+
+	for k := 1; k <= o.onionSkin; k++ {
+		f := curFrame - k
+		if f < 1 {
+			if clip.Loop && clip.Frames > 0 {
+				f = ((f-1)%clip.Frames+clip.Frames)%clip.Frames + 1
+			} else {
+				continue
+			}
+		}
+		img, err := renderGhost(f)
+		if err != nil {
+			return err
+		}
+		prevImgs = append(prevImgs, img)
+	}
+	for k := 1; k <= o.onionSkin; k++ {
+		f := curFrame + k
+		if f > clip.Frames {
+			if clip.Loop && clip.Frames > 0 {
+				f = ((f - 1) % clip.Frames) + 1
+			} else {
+				continue
+			}
+		}
+		img, err := renderGhost(f)
+		if err != nil {
+			return err
+		}
+		nextImgs = append(nextImgs, img)
+	}
+	// Restore scene pose to the current frame so subsequent overlays and AOV passes see the current pose.
+	clip.Pose(curT)
+
+	composed := media.ComposeOnionSkin(curCopy, prevImgs, nextImgs, media.DefaultOnionSkinOptions())
+	sf.img = composed
+	sf.preview = composed
+	return nil
 }
 
 // passOutputPath derives "<dir>/<stem>.<pass>.png" from basePath (for example "out/scene.png" -> "out/scene.depth.png").
@@ -1113,6 +1322,8 @@ func (o *outputFlags) sessionOptions(c *common) render.Options {
 	opts.Matcap = o.matcap
 	opts.Region = o.region
 	opts.DepthNear, opts.DepthFar = o.depthNear, o.depthFar
+	opts.MistStart, opts.MistDepth, opts.MistFalloff = float32(o.mistStart), float32(o.mistDepth), o.mistFalloff
+	opts.Cavity, opts.CavityStrength = o.cavity, float32(o.cavityStrength)
 	opts.ExposureSet, opts.ExposureEV = o.exposureSet, float32(o.exposureEV)
 	opts.ToneMap = o.tonemap
 	opts.Gamma = float32(o.gamma)
@@ -1230,7 +1441,7 @@ func srgbByteToLinear(v uint8) float32 {
 }
 
 // writeMultiLayerEXR packs the beauty linear image (when requested) and all auxiliary AOV passes into a single multi-layer OpenEXR file.
-func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs map[string]*image.RGBA) (string, error) {
+func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs map[string]*image.RGBA, auxChans map[string][]render.PassChannel) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", err
 	}
@@ -1268,6 +1479,12 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 		}
 		if hash == "" {
 			hash = render.PixelHashImage(img)
+		}
+		if fch := auxChans[p]; len(fch) > 0 {
+			for _, ch := range fch {
+				channels = append(channels, media.EXRChannel{Name: ch.Name, Data: ch.Data})
+			}
+			continue
 		}
 		n := w * h
 		switch p {
@@ -1325,6 +1542,51 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				yCh[i] = float32(img.Pix[i*4]) / 255.0
 			}
 			channels = append(channels, media.EXRChannel{Name: "ao.Y", Data: yCh})
+		case render.PassMaterialID:
+			rCh := make([]float32, n)
+			gCh := make([]float32, n)
+			bCh := make([]float32, n)
+			for i := range n {
+				rCh[i] = float32(img.Pix[i*4]) / 255.0
+				gCh[i] = float32(img.Pix[i*4+1]) / 255.0
+				bCh[i] = float32(img.Pix[i*4+2]) / 255.0
+			}
+			channels = append(channels,
+				media.EXRChannel{Name: "material-id.R", Data: rCh},
+				media.EXRChannel{Name: "material-id.G", Data: gCh},
+				media.EXRChannel{Name: "material-id.B", Data: bCh},
+			)
+		case render.PassPosition:
+			xCh := make([]float32, n)
+			yCh := make([]float32, n)
+			zCh := make([]float32, n)
+			for i := range n {
+				xCh[i] = float32(img.Pix[i*4]) / 255.0
+				yCh[i] = float32(img.Pix[i*4+1]) / 255.0
+				zCh[i] = float32(img.Pix[i*4+2]) / 255.0
+			}
+			channels = append(channels,
+				media.EXRChannel{Name: "position.X", Data: xCh},
+				media.EXRChannel{Name: "position.Y", Data: yCh},
+				media.EXRChannel{Name: "position.Z", Data: zCh},
+			)
+		case render.PassUV:
+			uCh := make([]float32, n)
+			vCh := make([]float32, n)
+			for i := range n {
+				uCh[i] = float32(img.Pix[i*4]) / 255.0
+				vCh[i] = float32(img.Pix[i*4+1]) / 255.0
+			}
+			channels = append(channels,
+				media.EXRChannel{Name: "uv.U", Data: uCh},
+				media.EXRChannel{Name: "uv.V", Data: vCh},
+			)
+		case render.PassMist:
+			yCh := make([]float32, n)
+			for i := range n {
+				yCh[i] = float32(img.Pix[i*4]) / 255.0
+			}
+			channels = append(channels, media.EXRChannel{Name: "mist.Y", Data: yCh})
 		}
 	}
 	if err := media.WriteMultiLayerEXR(path, w, h, channels); err != nil {
@@ -1459,6 +1721,9 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				Matcap:       o.matcap,
 				Transparent:  o.transparent || o.bgColorSet || o.bgImg != nil,
 			})
+			if err == nil && o.cavity && (o.shading == render.ShadingLit || o.shading == render.ShadingClay || o.shading == render.ShadingMatcap) {
+				render.ApplyCavity(img, sc.Built, cam, c.size.W, c.size.H, o.region, float32(o.cavityStrength))
+			}
 			return img, nil, img, st, err
 		}
 		if o.renderer == rendererPathtrace {

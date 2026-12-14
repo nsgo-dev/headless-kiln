@@ -56,6 +56,10 @@ type Manifest struct {
 	DepthRange       []float32         `json:"depthRange,omitempty"`
 	Passes           []string          `json:"passes,omitempty"`
 	IDMap            map[string]string `json:"idMap,omitempty"`
+	MaterialIDMap    map[string]string `json:"materialIDMap,omitempty"`
+	Cavity           bool              `json:"cavity,omitempty"`
+	Freestyle        bool              `json:"freestyle,omitempty"`
+	OnionSkin        int               `json:"onionSkin,omitempty"`
 	Wireframe        bool              `json:"wireframe,omitempty"`
 	ToneMap          string            `json:"tonemap,omitempty"`
 	ExposureEV       *float64          `json:"exposureEv,omitempty"`

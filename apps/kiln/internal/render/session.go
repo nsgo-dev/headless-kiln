@@ -103,6 +103,12 @@ type Options struct {
 	Region image.Rectangle
 	// DepthNear and DepthFar optionally override the linear depth range of ShadingDepth (both zero means use the camera's near and far planes).
 	DepthNear, DepthFar float32
+	// MistStart, MistDepth and MistFalloff configure the mist AOV pass (zero MistDepth auto-fits to camera/scene bounds).
+	MistStart, MistDepth float32
+	MistFalloff          string
+	// Cavity enables Blender Workbench screen-space cavity shading (convex ridge brightening and concave valley darkening) for lit, clay and matcap shading.
+	Cavity         bool
+	CavityStrength float32
 	// ExposureSet / ExposureEV, ToneMap ("none", "reinhard", "aces", "neutral", "agx", "falsecolor") and Gamma optionally override scene Color Management without editing the scene file.
 	ExposureSet bool
 	ExposureEV  float32
@@ -176,6 +182,12 @@ func (o Options) normalized() (Options, error) {
 		if o.DepthNear <= 0 || o.DepthFar <= o.DepthNear {
 			return o, fmt.Errorf("render: depth range [%g, %g] must satisfy 0 < near < far", o.DepthNear, o.DepthFar)
 		}
+	}
+	if err := ValidateMistFalloff(o.MistFalloff); err != nil {
+		return o, fmt.Errorf("render: %w", err)
+	}
+	if o.CavityStrength < 0 || math.IsNaN(float64(o.CavityStrength)) || math.IsInf(float64(o.CavityStrength), 0) {
+		return o, fmt.Errorf("render: cavity strength %g must be non-negative", o.CavityStrength)
 	}
 	if o.ToneMap != "" {
 		if _, _, err := ParseToneMap(o.ToneMap); err != nil {
@@ -563,6 +575,9 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 			img, empty = RenderUVChecker(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
 		case ShadingMatcap:
 			img, empty = RenderMatcap(s.built, cam, s.opts.W, s.opts.H, s.opts.Region, s.opts.Matcap)
+			if s.opts.Cavity && !empty {
+				ApplyCavity(img, s.built, cam, s.opts.W, s.opts.H, s.opts.Region, s.opts.CavityStrength)
+			}
 		case ShadingAO:
 			img, empty = RenderAO(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
 		case ShadingWeights:
@@ -643,6 +658,14 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 		if img, err = s.built.ApplyScreenEffects(img); err != nil {
 			return nil, Stats{}, fmt.Errorf("render: screen effects: %w", err)
 		}
+	}
+	if s.opts.Cavity && (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay) && !empty {
+		if img == raw {
+			cp := image.NewRGBA(raw.Bounds())
+			copy(cp.Pix, raw.Pix)
+			img = cp
+		}
+		ApplyCavity(img, s.built, cam, s.opts.W, s.opts.H, s.opts.Region, s.opts.CavityStrength)
 	}
 	if s.opts.FXAA == FXAAOn {
 		img = render3d.ApplyFXAA(img, render3d.DefaultFXAAOptions())
