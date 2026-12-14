@@ -8116,6 +8116,29 @@ kiln animsmooth [flags] <input.glb>
 | `-strength factor` | `1` | blend factor in (0, 1\] between original and smoothed keyframes |
 | `-window size` | `5` | odd smoothing window size >= 3 (e.g. 3, 5, 7, 9) |
 
+## kiln texhalftone
+
+Apply stylized comic or manga halftone dot, line-screen, diamond, or CMYK rosette screening to a texture.
+
+```sh
+kiln texhalftone [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` | `45` | base screen rotation angle in degrees |
+| `-cell-size pitch` | `8` | halftone screen cell pitch in pixels (2..128) |
+| `-contrast contrast` | `1` | tonal contrast curve applied before dot sizing (0.1..4.0) |
+| `-ink #RRGGBB` | `#111111` | foreground ink #RRGGBB hex color in mono mode |
+| `-invert` |  | invert luminance (light dots on dark ink) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix factor` | `1` | blend factor with the original image (0..1) |
+| `-mode mode` | `mono` | halftone screening mode: mono, cmyk, or color |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-paper #RRGGBB` | `#F6F2E8` | background paper #RRGGBB hex color in mono mode |
+| `-shape shape` | `circle` | halftone dot shape: circle, diamond, line, or square |
+| `-softness softness` | `0.15` | anti-alias edge softness of halftone dots (0..1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
