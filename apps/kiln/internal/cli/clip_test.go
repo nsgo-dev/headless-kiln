@@ -359,10 +359,14 @@ func TestClipEdits(t *testing.T) {
 			t.Errorf("%s displacement jumped from %g to %g metres per frame", name, incoming, outgoing)
 		}
 		// Check the entire blend so the discontinuity cannot simply move one frame earlier.
+		limit := .080
+		if name == "foot_r" {
+			limit = .041
+		}
 		prev, cur := foot(14./30), foot(15./30)
 		for k := 16; k <= 21; k++ {
 			next := foot(float64(k) / 30)
-			if math.Abs(float64(next-2*cur+prev)) > .087 {
+			if math.Abs(float64(next-2*cur+prev)) > limit {
 				t.Errorf("%s displacement changed too abruptly at frame %d", name, k-1)
 			}
 			prev, cur = cur, next
@@ -1179,5 +1183,59 @@ tracks:
 	writeTestFile(t, graph, strings.ReplaceAll(heroGraph, "resting", "other"))
 	if c, ds, _ := anim.Load(file, sc, anim.Options{}); c != nil || !diag.HasErrors(ds) {
 		t.Fatal("unknown graph state accepted")
+	}
+}
+
+// Exercise actual skinned vertices between exported LINEAR keys. A clear ankle can still put the heel below the ground.
+func TestClipLoopFootClearance(t *testing.T) {
+	for _, travel := range []bool{false, true} {
+		dir := clipRig(t)
+		args := []string{"walk", "-cadence", "120"}
+		if !travel {
+			args = append(args, "-in-place")
+		}
+		clipRun(t, dir, args...)
+		clipRun(t, dir, "retime", "-clip", "walk", "-trim", "0,0.8", "-name", "short")
+		rep := clipRun(t, dir, "loop", "-clip", "short", "-blend", "0.2", "-name", "cycle").Edit
+		if (rep.Travel > 0) != travel {
+			t.Fatalf("unexpected travel %g for travel=%v", rep.Travel, travel)
+		}
+		_, sc, c := playClip(t, dir, "cycle", 800*time.Millisecond)
+		for k := 72; k <= 96; k++ {
+			c.Pose(time.Duration(k) * time.Second / 120)
+			low, swing := math.Inf(1), math.Inf(1)
+			for _, mesh := range scene.WorldMeshes(sc) {
+				if mesh.Object != "hero" {
+					continue
+				}
+				for _, v := range mesh.Verts {
+					low = min(low, v[1])
+					if v[0] > 0 {
+						swing = min(swing, v[1])
+					}
+				}
+			}
+			if low < 0 || low > .012 {
+				t.Fatalf("travel=%v at %d/120 s: lowest vertex %g m", travel, k, low)
+			}
+			if k == 84 && (swing < .035 || swing > .1) {
+				t.Fatalf("travel=%v: swing foot clearance %g m", travel, swing)
+			}
+		}
+		g := newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+		for _, at := range []float64{0, .6, .65, .7, .75, .8} {
+			src, dst := g.pose(t, "short", at), g.pose(t, "cycle", at)
+			if math.Abs(float64(src["pelvis"].Z-dst["pelvis"].Z)) > .01 && travel {
+				t.Errorf("root travel changed at %g", at)
+			}
+			for _, side := range []string{"_l", "_r"} {
+				for _, pair := range [][2]string{{"thigh", "shin"}, {"shin", "foot"}} {
+					length := func(p map[string]math3d.Vec3) float32 { return p[pair[0]+side].Sub(p[pair[1]+side]).Len() }
+					if math.Abs(float64(length(src)-length(dst))) > 1e-5 {
+						t.Fatalf("stretched %s%s at %g", pair[0], side, at)
+					}
+				}
+			}
+		}
 	}
 }

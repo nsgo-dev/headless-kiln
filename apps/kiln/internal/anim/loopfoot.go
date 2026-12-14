@@ -1,0 +1,211 @@
+package anim
+
+import (
+	"math"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
+)
+
+// Track each sole sample in the frame of its dominant foot or toe joint.
+type loopFoot struct {
+	leg    gaitLeg
+	points map[int][]math3d.Vec3
+}
+
+func (foot *loopFoot) low(g []math3d.Transform) float32 {
+	low := float32(math.MaxFloat32)
+	for j, pts := range foot.points {
+		m := g[j].ToMat4()
+		for _, pt := range pts {
+			low = min(low, m.TransformPoint(pt).Y)
+		}
+	}
+	return low
+}
+
+// Infer a common lower bound from the unedited feet at the seam and in the source blend. Do not assume that the character stands at world height zero.
+func (p *rigPose) loopFeet(doc *gltf.Document, m *anim3d.BoneMap, c sampledClip, start, hips int) []loopFoot {
+	if hips < 0 || start >= len(c.times)-1 {
+		return nil
+	}
+	var feet []loopFoot
+	for _, side := range []string{"Left", "Right"} {
+		upper, u := p.rig.BoneIndex(m.Bones[side+"UpperLeg"])
+		lower, l := p.rig.BoneIndex(m.Bones[side+"LowerLeg"])
+		foot, f := p.rig.BoneIndex(m.Bones[side+"Foot"])
+		if !u || !l || !f || !p.rig.IsDescendant(hips, upper) || !p.rig.IsDescendant(upper, lower) || !p.rig.IsDescendant(lower, foot) {
+			continue
+		}
+		feet = append(feet, loopFoot{leg: gaitLeg{upper: upper, lower: lower, foot: foot}, points: make(map[int][]math3d.Vec3)})
+	}
+	if len(feet) == 0 {
+		return nil
+	}
+	type binding struct {
+		inv  math3d.Mat4
+		foot *loopFoot
+	}
+	bindings := map[int]binding{}
+	for j := range p.restG {
+		for i := range feet {
+			foot := &feet[i]
+			if j == foot.leg.foot || p.rig.IsDescendant(foot.leg.foot, j) {
+				if mat, ok := p.restG[j].InverseMat4(); ok {
+					bindings[j] = binding{mat, foot}
+				}
+			}
+		}
+	}
+	restSkin(doc, p, func(pos math3d.Vec3, j int, w float32) {
+		if b, ok := bindings[j]; ok && w > .5 {
+			b.foot.points[j] = append(b.foot.points[j], b.inv.TransformPoint(pos))
+		}
+	})
+	floor := float32(math.MaxFloat32)
+	first := p.globals(c.frames[0])
+	for i := range feet {
+		floor = min(floor, feet[i].low(first))
+	}
+	for k := start - 1; k < len(c.frames); k++ {
+		g := p.globals(c.frames[k])
+		for i := range feet {
+			floor = min(floor, feet[i].low(g))
+		}
+	}
+	if floor == math.MaxFloat32 {
+		return nil
+	}
+	for i := range feet {
+		feet[i].leg.soleY = floor
+	}
+	return feet
+}
+
+func (p *rigPose) clearLoopFeet(c sampledClip, start int, feet []loopFoot, hips int) {
+	if len(feet) == 0 {
+		return
+	}
+	n := len(c.times) - 1
+	// Estimate swing travel relative to the velocity at the start of the next cycle. This removes constant root motion for both treadmill and travelling clips.
+	a, b := p.globals(c.frames[start-1]), p.globals(c.frames[n])
+	first, next := p.globals(c.frames[0]), p.globals(c.frames[1])
+	swing := -1
+	var stride float32
+	duration := c.times[n] - c.times[start-1]
+	for i, foot := range feet {
+		if len(foot.points) == 0 {
+			continue
+		}
+		j := foot.leg.foot
+		relative := func(g []math3d.Transform) math3d.Vec3 { return g[j].Pos.Sub(g[hips].Pos) }
+		velocity := relative(next).Sub(relative(first)).Scale(float32(duration / c.times[1]))
+		d := relative(b).Sub(relative(a)).Sub(velocity)
+		d.Y = 0
+		if d.Len() > stride {
+			stride, swing = d.Len(), i
+		}
+	}
+	for i := range feet {
+		foot := &feet[i]
+		if len(foot.points) == 0 {
+			continue
+		}
+		j := foot.leg.foot
+		floor := foot.leg.soleY
+		lift := make([]float32, n+1)
+		path := make([]math3d.Vec3, n+1)
+		var depth float32
+		for k := start; k < n; k++ {
+			g := p.globals(c.frames[k])
+			lift[k] = floor - foot.low(g)
+			path[k] = g[j].Pos
+			depth = max(depth, lift[k])
+		}
+		if depth <= 1e-5 {
+			continue
+		}
+		if start >= 2 && n-start >= 3 {
+			path[start-2] = p.globals(c.frames[start-2])[j].Pos
+			path[start-1] = a[j].Pos
+			path[n] = b[j].Pos
+			smoothFootPath(path[start-2:], c.times[start-2:], .05*max(0, first[hips].Pos.Y-floor))
+		}
+		for k := start; k < n; k++ {
+			if i == swing && len(feet) == 2 && len(feet[1-i].points) > 0 && k < n-1 {
+				u := float32(smoothstep(c.times[start-1], c.times[n-1], c.times[k]))
+				height := min(.1*stride, .08*max(0, first[hips].Pos.Y-floor), 2*depth)
+				lift[k] += height * 4 * u * (1 - u)
+			}
+			target := p.globals(c.frames[k])[j]
+			if lift[k] > 1e-5 || path[k] != target.Pos {
+				target.Pos = path[k]
+				target.Pos.Y += max(0, lift[k])
+				p.placeFoot(c.frames[k], foot.leg, target)
+			}
+		}
+		// Interpolating the joint rotations can lower the sole between clear keys. Measure that arc before distributing the missing clearance to its editable endpoints.
+		clear(lift)
+		mid := make([]math3d.Transform, len(first))
+		for k := start; k <= n; k++ {
+			for j := range mid {
+				mid[j] = c.frames[k-1][j].Lerp(c.frames[k][j], .5)
+			}
+			dy := floor - foot.low(p.globals(mid))
+			if k == start || k == n {
+				dy *= 2
+			}
+			lift[k-1] = max(lift[k-1], dy)
+			lift[k] = max(lift[k], dy)
+		}
+		for k := start; k < n; k++ {
+			if lift[k] > 1e-5 {
+				target := p.globals(c.frames[k])[j]
+				target.Pos.Y += lift[k]
+				p.placeFoot(c.frames[k], foot.leg, target)
+			}
+		}
+	}
+}
+
+// Redistribute the horizontal displacement with a triangular velocity pulse. Keep the two keys at each end, including the matched seam velocity, and reject changes that increase peak acceleration or deviate too far from the authored path.
+func smoothFootPath(path []math3d.Vec3, times []float64, limit float32) {
+	n := len(path) - 1
+	step := float32(times[1] - times[0])
+	velocity := func(k int) math3d.Vec3 {
+		d := path[k].Sub(path[k-1])
+		d.Y = 0
+		return d.Scale(step / float32(times[k]-times[k-1]))
+	}
+	from, to := velocity(1), velocity(n)
+	var peak, sum float32
+	prev := from
+	var residual math3d.Vec3
+	for k := 2; k < n; k++ {
+		v := velocity(k)
+		peak = max(peak, v.Sub(prev).Len())
+		prev = v
+		u := float32(k-1) / float32(n-1)
+		residual = residual.Add(v.Sub(from.Lerp(to, u)))
+		sum += min(u, 1-u)
+	}
+	peak = max(peak, to.Sub(prev).Len())
+	pulse := residual.Scale(1 / sum)
+	if pulse.Len()+to.Sub(from).Len() >= peak*float32(n-1) {
+		return
+	}
+	pos := path[1]
+	candidate := make([]math3d.Vec3, n)
+	for k := 2; k < n-1; k++ {
+		u := float32(k-1) / float32(n-1)
+		pos = pos.Add(from.Lerp(to, u)).Add(pulse.Scale(min(u, 1-u)))
+		pos.Y = path[k].Y
+		if pos.Sub(path[k]).Len() > limit {
+			return
+		}
+		// Retain half of the authored timing to avoid concentrating the stride into the middle frame.
+		candidate[k] = path[k].Lerp(pos, .5)
+	}
+	copy(path[2:n-1], candidate[2:n-1])
+}
