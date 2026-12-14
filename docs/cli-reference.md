@@ -8814,6 +8814,26 @@ kiln meshshear [flags] <input.glb>
 | `-recompute-normals` | `true` | recompute smooth vertex normals after shearing |
 | `-shear-axis axis` |  | displacement axis: x, y or z (default: auto perpendicular axis) |
 
+## kiln lumberyard
+
+Generate procedural industrial timber and logging lumberyard log crib, plank rack, gantry hoist, sawdust hopper, lumber pallet, sawbuck horse, tally shed, and yard bay assets.
+
+```sh
+kiln lumberyard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with lumberyard daylight lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `pacific-cedar` | regional timber and steel material style: pacific-cedar, nordic-pine, redwood-mill, industrial-steel |
+| `-type preset` | `log-crib` | industrial lumberyard preset: log-crib, plank-rack, gantry-hoist, sawdust-hopper, lumber-pallet, sawbuck-horse, tally-shed, lumberyard-bay |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
