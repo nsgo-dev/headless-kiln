@@ -8876,6 +8876,29 @@ kiln meshwave [flags] <input.glb>
 | `-wave-axis axis` |  | propagation axis for linear mode: x, y, or z (default perpendicular to -axis) |
 | `-wavelength metres` | `1` | wave crest-to-crest period in metres (> 0) |
 
+## kiln texmosaic
+
+Stylize a texture into stained-glass, Voronoi crystal, hexagonal honeycomb, triangular, or diamond mosaic cells.
+
+```sh
+kiln texmosaic [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel strength` | `0.2` | directional glass-facet shading strength across each cell (0..1) |
+| `-border width` | `1.5` | stained-glass leading / grout width in pixels (0..16; 0 disables borders) |
+| `-border-color #RRGGBB` | `#141418` | leading / grout #RRGGBB hex color |
+| `-cell-size pixels` | `16` | mosaic cell pitch in pixels (3..256) |
+| `-jitter jitter` | `0.75` | Voronoi cell seed jitter (0..1; 0 is a square grid, 1 is full organic Voronoi) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix factor` | `1` | blend factor between original image and mosaic output (0..1) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-sample mode` | `average` | cell color sampling mode: average or center |
+| `-seed seed` | `1` | deterministic RNG seed for Voronoi jitter |
+| `-shape shape` | `voronoi` | mosaic cell shape: voronoi, hex, triangle, or diamond |
+| `-wrap` |  | wrap cells periodically across image edges for seamless tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
