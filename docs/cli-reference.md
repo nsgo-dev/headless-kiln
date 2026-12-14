@@ -10590,6 +10590,24 @@ kiln meshdecimate [flags] <input.glb>
 | `-recompute-normals` | `true` | recompute smooth weighted vertex normals after decimation |
 | `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
 
+## kiln meshcollider
+
+Generate watertight low-poly physics collision proxy meshes from a GLB.
+
+```sh
+kiln meshcollider [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | primary axis (x, y, z) for capsule and cylinder |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin margin` |  | uniform outward collision padding margin in meters (>= 0) |
+| `-name name` | `UCX_collider` | collider node and mesh name inside the exported GLB (e.g. UCX\_prop) |
+| `-o file` |  | output GLB file (required) |
+| `-segments segments` | `16` | tessellation segments for sphere, capsule, and cylinder (6..64) |
+| `-shape shape` | `hull` | collision proxy shape: hull, box, sphere, capsule, or cylinder |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
