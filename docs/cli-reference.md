@@ -3701,6 +3701,28 @@ kiln turret [flags]
 | `-type type` | `gun-turret` | turret type: gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon |
 | `-yaw degrees` |  | preview yaw aiming angle in degrees applied to turret\_yaw around +Y |
 
+## kiln lodpack
+
+Package a game-engine asset shipping bundle with repaired LODs, physics collider, 2D icon and asset.json manifest.
+
+```sh
+kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-budget profile` | `indie` | target engine budget profile: mobile, indie or aaa |
+| `-collider mode` | `vhacd` | physics collider mode: vhacd, boxes, capsules or none |
+| `-icon-size pixels` | `256` | square icon width and height in pixels for icon.png (16-4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lods N` | `3` | number of LOD levels N to generate (1-8); ignored when -ratios is set |
+| `-max-hulls N` | `4` | maximum number of compound physics colliders N (1-64) |
+| `-name name` |  | logical asset name recorded in asset.json and collider node prefixes (default input file stem) |
+| `-out-dir directory` |  | output bundle directory for mesh\_lod\*.glb, collider.glb, icon.png and asset.json (default out/\<name>-bundle) |
+| `-ratios ratios` |  | explicit comma-separated decreasing triangle ratios in (0, 1\], such as 1.0,0.5,0.25 |
+| `-repair` | `true` | run mesh hygiene (seam welding, degenerate/duplicate removal, hole filling, outward normals and face-weighted normals) before LOD generation |
+| `-skip-icon` |  | omit rendering icon.png |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

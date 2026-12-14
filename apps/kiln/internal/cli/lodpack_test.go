@@ -1,0 +1,304 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+)
+
+func TestLODPackCLI_EndToEndBundle(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "relic_orb.glb")
+	outDir := filepath.Join(dir, "bundle")
+
+	writeTransformedTestGLB(t, inPath, "relic_orb", makeCLILODSphereMesh(16, 24, 1.0), math3d.TransformIdentity())
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{
+		"lodpack", inPath,
+		"-out-dir", outDir,
+		"-name", "relic_orb",
+		"-lods", "3",
+		"-collider", "vhacd",
+		"-max-hulls", "4",
+		"-icon-size", "64",
+		"-budget", "indie",
+		"-json",
+	}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("kiln lodpack exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc lodpackResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json stdout: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "lodpack" || doc.Asset == nil {
+		t.Fatalf("unexpected result envelope: %+v", doc)
+	}
+
+	// Read and verify asset.json on disk.
+	manifestBytes, err := os.ReadFile(filepath.Join(outDir, "asset.json"))
+	if err != nil {
+		t.Fatalf("read asset.json: %v", err)
+	}
+	var m lodpackManifest
+	if err := json.Unmarshal(manifestBytes, &m); err != nil {
+		t.Fatalf("unmarshal asset.json: %v", err)
+	}
+	if m.Name != "relic_orb" {
+		t.Errorf("name = %q, want relic_orb", m.Name)
+	}
+	if !strings.HasPrefix(m.SourceHash, "sha256:") || len(m.SourceHash) != len("sha256:")+64 {
+		t.Errorf("unexpected sourceHash = %q", m.SourceHash)
+	}
+	if m.BoundingSphere.Radius <= 0 {
+		t.Errorf("expected positive bounding sphere radius, got %v", m.BoundingSphere.Radius)
+	}
+	if m.Bounds.Size[0] <= 0 || m.Bounds.Size[1] <= 0 || m.Bounds.Size[2] <= 0 {
+		t.Errorf("expected positive world bounds size, got %+v", m.Bounds)
+	}
+	if len(m.Materials) == 0 {
+		t.Errorf("expected at least one material in asset.json")
+	}
+	if m.Repair == nil || !m.Repair.Enabled {
+		t.Errorf("expected repair summary enabled, got %+v", m.Repair)
+	}
+
+	// Verify 3 LOD files with strictly decreasing triangle counts and screen-size thresholds.
+	if len(m.LODs) != 3 {
+		t.Fatalf("expected 3 LODs, got %d", len(m.LODs))
+	}
+	wantFiles := []string{"mesh_lod0.glb", "mesh_lod1.glb", "mesh_lod2.glb"}
+	for i, lv := range m.LODs {
+		if lv.File != wantFiles[i] {
+			t.Errorf("LOD%d file = %q, want %q", i, lv.File, wantFiles[i])
+		}
+		p := filepath.Join(outDir, lv.File)
+		sc, ds, err := loadMeshInput(p)
+		if err != nil || sc == nil || sc.Built == nil {
+			t.Fatalf("reload %s failed: err=%v diags=%v", lv.File, err, ds)
+		}
+		if lv.Triangles <= 0 || lv.Vertices <= 0 || lv.Bytes <= 0 {
+			t.Errorf("LOD%d has non-positive stats: %+v", i, lv)
+		}
+		if i > 0 {
+			prev := m.LODs[i-1]
+			if lv.Triangles >= prev.Triangles {
+				t.Errorf("LOD%d tris (%d) >= LOD%d tris (%d)", i, lv.Triangles, i-1, prev.Triangles)
+			}
+			if lv.ScreenSize <= 0 || lv.ScreenSize >= prev.ScreenSize {
+				t.Errorf("LOD%d screenSize (%g) not strictly < LOD%d (%g)", i, lv.ScreenSize, i-1, prev.ScreenSize)
+			}
+		}
+	}
+
+	// Verify collider.glb.
+	if m.Collider == nil {
+		t.Fatalf("expected collider info in asset.json")
+	}
+	if m.Collider.File != "collider.glb" || m.Collider.Mode != "vhacd" {
+		t.Errorf("unexpected collider metadata: %+v", m.Collider)
+	}
+	if m.Collider.HullCount < 1 || m.Collider.HullCount > 4 || m.Collider.TotalVolume <= 0 {
+		t.Errorf("unexpected collider stats: %+v", m.Collider)
+	}
+	csc, cds, err := loadMeshInput(filepath.Join(outDir, "collider.glb"))
+	if err != nil || csc == nil || csc.Built == nil {
+		t.Fatalf("reload collider.glb failed: err=%v diags=%v", err, cds)
+	}
+	if len(csc.Built.Drawables) != m.Collider.HullCount {
+		t.Errorf("collider.glb drawables = %d, want %d", len(csc.Built.Drawables), m.Collider.HullCount)
+	}
+
+	// Verify icon.png is a valid 64x64 PNG.
+	if m.Icon == nil || m.Icon.File != "icon.png" || m.Icon.Size != 64 || m.Icon.PixelHash == "" {
+		t.Fatalf("unexpected icon info: %+v", m.Icon)
+	}
+	iconBytes, err := os.ReadFile(filepath.Join(outDir, "icon.png"))
+	if err != nil {
+		t.Fatalf("read icon.png: %v", err)
+	}
+	cfg, err := png.DecodeConfig(bytes.NewReader(iconBytes))
+	if err != nil {
+		t.Fatalf("decode icon.png: %v", err)
+	}
+	if cfg.Width != 64 || cfg.Height != 64 {
+		t.Errorf("icon.png dimensions = %dx%d, want 64x64", cfg.Width, cfg.Height)
+	}
+
+	// Verify budget pass.
+	if m.Budget.Profile != "indie" || !m.Budget.Passed || len(m.Budget.Violations) != 0 {
+		t.Errorf("expected indie budget pass, got %+v", m.Budget)
+	}
+}
+
+func TestLODPackCLI_BudgetPassAndFail(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "dense_orb.glb")
+	// 56*60*2 - 2*60 = 6600 triangles -> exceeds mobile (5000), passes indie (20000).
+	writeTransformedTestGLB(t, inPath, "dense_orb", makeCLILODSphereMesh(56, 60, 1.0), math3d.TransformIdentity())
+
+	// Mobile budget should fail.
+	outMobile := filepath.Join(dir, "mobile")
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{
+		"lodpack", inPath,
+		"-out-dir", outMobile,
+		"-lods", "2",
+		"-collider", "none",
+		"-skip-icon",
+		"-budget", "mobile",
+		"-json",
+	}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("mobile lodpack exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var mobileDoc lodpackResult
+	if err := json.Unmarshal(stdout.Bytes(), &mobileDoc); err != nil {
+		t.Fatalf("unmarshal mobile json: %v", err)
+	}
+	if mobileDoc.Asset.Budget.Passed {
+		t.Fatalf("expected mobile budget failure for %d tris, got pass", mobileDoc.Asset.Budget.ActualTriangles)
+	}
+	if len(mobileDoc.Asset.Budget.Violations) == 0 {
+		t.Fatalf("expected non-empty budget violations")
+	}
+
+	// Indie budget should pass.
+	outIndie := filepath.Join(dir, "indie")
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{
+		"lodpack", inPath,
+		"-out-dir", outIndie,
+		"-lods", "2",
+		"-collider", "none",
+		"-skip-icon",
+		"-budget", "indie",
+		"-json",
+	}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("indie lodpack exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var indieDoc lodpackResult
+	if err := json.Unmarshal(stdout.Bytes(), &indieDoc); err != nil {
+		t.Fatalf("unmarshal indie json: %v", err)
+	}
+	if !indieDoc.Asset.Budget.Passed {
+		t.Fatalf("expected indie budget pass, got violations: %v", indieDoc.Asset.Budget.Violations)
+	}
+}
+
+func TestLODPackCLI_SkipIconColliderNoneAndNoRepair(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "prop.glb")
+	outDir := filepath.Join(dir, "bundle")
+
+	writeTransformedTestGLB(t, inPath, "prop", makeCLILODSphereMesh(12, 16, 0.5), math3d.TransformIdentity())
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{
+		"lodpack", inPath,
+		"-out-dir", outDir,
+		"-ratios", "1.0,0.5,0.25,0.1",
+		"-collider", "none",
+		"-repair=false",
+		"-skip-icon",
+		"-budget", "aaa",
+		"-json",
+	}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("lodpack exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc lodpackResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v", err)
+	}
+	if len(doc.Asset.LODs) != 4 {
+		t.Fatalf("expected 4 LODs from custom -ratios, got %d", len(doc.Asset.LODs))
+	}
+	if doc.Asset.Icon != nil {
+		t.Errorf("expected nil icon with -skip-icon, got %+v", doc.Asset.Icon)
+	}
+	if _, err := os.Stat(filepath.Join(outDir, "icon.png")); !os.IsNotExist(err) {
+		t.Errorf("icon.png should not exist when -skip-icon is set")
+	}
+	if doc.Asset.Collider != nil {
+		t.Errorf("expected nil collider with -collider none, got %+v", doc.Asset.Collider)
+	}
+	if _, err := os.Stat(filepath.Join(outDir, "collider.glb")); !os.IsNotExist(err) {
+		t.Errorf("collider.glb should not exist when -collider none is set")
+	}
+	if doc.Asset.Repair != nil {
+		t.Errorf("expected nil repair summary with -repair=false, got %+v", doc.Asset.Repair)
+	}
+}
+
+func TestLODPackCLI_Determinism(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "det_orb.glb")
+	outA := filepath.Join(dir, "bundleA")
+	outB := filepath.Join(dir, "bundleB")
+
+	writeTransformedTestGLB(t, inPath, "det_orb", makeCLILODSphereMesh(14, 20, 0.8), math3d.TransformIdentity())
+
+	for _, out := range []string{outA, outB} {
+		var stdout, stderr bytes.Buffer
+		code := Run([]string{
+			"lodpack", inPath,
+			"-out-dir", out,
+			"-lods", "3",
+			"-collider", "boxes",
+			"-max-hulls", "4",
+			"-icon-size", "48",
+			"-budget", "indie",
+		}, nil, &stdout, &stderr)
+		if code != ExitOK {
+			t.Fatalf("lodpack %s failed (exit=%d): stderr=%s", out, code, stderr.String())
+		}
+	}
+
+	files := []string{"mesh_lod0.glb", "mesh_lod1.glb", "mesh_lod2.glb", "collider.glb", "icon.png", "asset.json"}
+	for _, f := range files {
+		a, err := os.ReadFile(filepath.Join(outA, f))
+		if err != nil {
+			t.Fatalf("read A/%s: %v", f, err)
+		}
+		b, err := os.ReadFile(filepath.Join(outB, f))
+		if err != nil {
+			t.Fatalf("read B/%s: %v", f, err)
+		}
+		if !bytes.Equal(a, b) {
+			t.Errorf("file %s is not deterministic across runs (%d vs %d bytes)", f, len(a), len(b))
+		}
+	}
+}
+
+func TestLODPackCLI_UsageErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{"missing arg", []string{"lodpack"}},
+		{"bad budget", []string{"lodpack", "a.glb", "-budget", "ultra"}},
+		{"bad collider", []string{"lodpack", "a.glb", "-collider", "mesh"}},
+		{"lods ratios mismatch", []string{"lodpack", "a.glb", "-lods", "2", "-ratios", "1.0,0.5,0.25"}},
+		{"bad lods", []string{"lodpack", "a.glb", "-lods", "0"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := Run(tc.args, nil, &stdout, &stderr); code != ExitUsage {
+				t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", tc.args, code, ExitUsage, stderr.String())
+			}
+		})
+	}
+}
