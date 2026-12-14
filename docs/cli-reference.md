@@ -13522,6 +13522,28 @@ kiln meshtable [flags]
 | `-top-color #RRGGBB` |  | optional sRGB #RRGGBB override for the tabletop material |
 | `-width width` | `0.9` | overall table width along Z in metres |
 
+## kiln meshanvil
+
+Generate procedural RPG blacksmith anvils, stump forge blocks, dwarven runic anvils, and stake anvils.
+
+```sh
+kiln meshanvil [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-face-color #rrggbb` | `#b8bfc8` | polished hardened steel top face sRGB #rrggbb colour |
+| `-hammer` |  | place a resting blacksmith cross-peen hammer on the anvil face |
+| `-height metres` |  | total prop height in metres (0 uses 0.35 bare or 0.85 with stand/stump/stake) |
+| `-iron-color #rrggbb` | `#34383e` | forged iron body sRGB #rrggbb colour |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `0.72` | overall horn-to-heel anvil length in metres (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for subtle organic variation |
+| `-stand` |  | mount the anvil on a banded wooden tree-stump stand block |
+| `-style style` | `london` | anvil style: london, continental, dwarven, stump, or stake |
+| `-wood-color #rrggbb` | `#6b472a` | timber stump and hammer handle sRGB #rrggbb colour |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
