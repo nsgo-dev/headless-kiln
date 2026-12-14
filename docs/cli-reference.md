@@ -5921,6 +5921,26 @@ kiln texcomic [flags] <input-image>
 | `-preserve-alpha` | `true` | keep the original alpha channel unmodified |
 | `-saturation multiplier` | `1.15` | comic color pop saturation multiplier (0..2.5) |
 
+## kiln bookstore
+
+Generate procedural vintage bookstore, coffee-roastery and antique shop prop assets (book islands, espresso bars, antique curio cabinets, reading nooks, vinyl racks, cash counters, ladder shelving and cozy bookshop vignettes).
+
+```sh
+kiln bookstore [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with bookshop window light and brass lamp lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `london-walnut` | interior material style: london-walnut, parisian-cream, nordic-birch, midnight-cafe |
+| `-type preset` | `book-island` | bookstore preset: book-island, espresso-bar, antique-curio, reading-nook, vinyl-rack, cash-counter, ladder-shelving, cozy-bookshop |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
