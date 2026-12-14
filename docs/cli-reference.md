@@ -5415,6 +5415,33 @@ kiln coral [flags]
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 | `-zone zone` | `tropical` | underwater biome zone: tropical, kelp-cold, abyssal, bleached |
 
+## kiln wave
+
+Deform meshes with a Blender-style Wave modifier (radial ripples, linear swells, or steepened Gerstner ocean waves) while keeping UV seams watertight.
+
+```sh
+kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amplitude metres` | `0.15` | peak wave height in metres |
+| `-axis axis` | `y` | displacement axis: y, x, z or normal |
+| `-damping rate` |  | exponential distance decay rate (>= 0, exp(-damping\*d)) |
+| `-dir direction` | `+x` | travel direction for linear and gerstner modes (+x, -x, z, -z, xz or x,y,z) |
+| `-dir-angle angle` |  | travel angle in degrees within the plane perpendicular to -axis (overrides -dir) |
+| `-falloff-radius radius` |  | smoothstep cutoff radius in metres (>= 0, 0 = unlimited) |
+| `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `radial` | wave propagation mode: radial, linear or gerstner |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-wave.glb) |
+| `-origin x,y,z` |  | optional wave source x,y,z in metres (default mesh bounding-box center) |
+| `-phase radians` |  | phase offset in radians for stepping wave frames |
+| `-pin-boundaries` |  | keep open mesh boundary edges fixed at their original positions |
+| `-recalc-normals` | `true` | recompute unit normals and glTF tangents after deformation |
+| `-steepness steepness` | `0.5` | horizontal crest-pinching steepness in \[0, 1\] for -mode gerstner |
+| `-wavelength metres` | `2` | distance between consecutive crests in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
