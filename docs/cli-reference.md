@@ -12778,6 +12778,26 @@ kiln meshrock [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-style style` | `boulder` | rock style: boulder, cliff, crystal, stalagmite, or lowpoly |
 
+## kiln meshfence
+
+Generate modular picket, wrought-iron, ranch-rail, stone-wall, and roadblock barrier GLBs.
+
+```sh
+kiln meshfence [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `#9e7b56` | panel or body material color in #RRGGBB hex |
+| `-height height` | `1.2` | fence height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `3` | segment length along X in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-pickets int` | `10` | pickets or bars per bay for picket/iron styles (2..64) |
+| `-post-color color` | `#5c4632` | post or trim material color in #RRGGBB hex |
+| `-segments bays` | `1` | number of repeated fence bays (1..32) |
+| `-style style` | `picket` | fence style: picket, iron, rail, stone, or barrier |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
