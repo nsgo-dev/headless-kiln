@@ -7543,6 +7543,24 @@ kiln texbilateral [flags] <input-image>
 | `-sigma-space sigma` | `2` | spatial Gaussian sigma in pixels (>0) |
 | `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
 
+## kiln texinvert
+
+Invert selected RGBA channels, flip OpenGL/DirectX normal map Y, or swizzle PBR texture channels.
+
+```sh
+kiln texinvert [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels string` |  | channels to invert as a subset of r,g,b,a (e.g. g, rgb, a, rgba; defaults to rgb when -preset is custom and -swizzle is empty) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-linear` |  | invert RGB channels in linear space using sRGB transfer curves |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-preset preset` | `custom` | inversion preset: custom, normal-y (OpenGL\<->DirectX Y-flip), rough-to-gloss, gloss-to-rough, alpha, rgb, or rgba |
+| `-renormalize-normal` |  | renormalize RGB as a unit tangent-space normal with nz >= 0 after channel operations |
+| `-swizzle mapping` |  | 4-character output channel mapping from r,g,b,a,R,G,B,A,0,1 (uppercase inverts, e.g. rGb1, bgra, rrr1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
