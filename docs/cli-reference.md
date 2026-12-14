@@ -1685,6 +1685,32 @@ kiln arch [flags]
 | `-window-height metres` |  | window opening height in metres (0 uses default) |
 | `-window-width metres` |  | window opening width in metres (0 uses default) |
 
+## kiln building
+
+Generate procedural multi-story game buildings or street-aligned city blocks.
+
+```sh
+kiln building [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-block NxM` | `0x0` | city block grid NxM (e.g. 3x2) of varied seeded buildings; 0x0 generates a single building |
+| `-depth metres` | `6` | building footprint depth along Z in metres |
+| `-facade-color #rrggbb` |  | facade material base sRGB #rrggbb color (empty uses style default) |
+| `-floor-height metres` | `3.2` | height per story in metres |
+| `-floors N` | `4` | number of stories N (1-12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (single building or combined city block) |
+| `-out-dir directory` |  | output directory for individual building \`.glb\` files in -block mode |
+| `-roof type` |  | roof type: flat, gable, hip, or spire (empty uses the style default) |
+| `-roof-color #rrggbb` |  | roof material base sRGB #rrggbb color (empty uses style default) |
+| `-seed seed` | `1` | deterministic RNG seed for facade, lighting, and block variations |
+| `-spacing metres` | `2` | street/alley spacing between buildings in -block mode in metres |
+| `-style style` | `modern` | building style: medieval, modern, scifi, warehouse, tower, or mixed (with -block) |
+| `-trim-color #rrggbb` |  | trim material base sRGB #rrggbb color (empty uses style default) |
+| `-width metres` | `8` | building footprint width along X in metres |
+
 ## kiln dungeon
 
 Generate a procedural BSP or ASCII tilemap-to-3D game dungeon level.
