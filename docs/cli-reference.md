@@ -12117,6 +12117,28 @@ kiln meshvcolor [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-power exponent` | `1` | gradient curve exponent (> 0) |
 
+## kiln texmetal2spec
+
+Convert PBR Metallic/Roughness or packed ORM textures into Specular/Glossiness diffuse, specular, and glossiness maps.
+
+```sh
+kiln texmetal2spec [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-basecolor file` |  | input sRGB BaseColor PNG/JPEG file (required) |
+| `-default-metallic metallic` |  | fallback scalar metallic in \[0, 1\] when no metallic/ORM map is supplied |
+| `-default-roughness roughness` | `0.5` | fallback scalar roughness in \[0, 1\] when no roughness/ORM map is supplied |
+| `-f0 f0` | `0.04` | linear dielectric specular reflectance f0 in \[0, 1\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic file` |  | optional linear Metallic PNG/JPEG file (overrides -orm blue channel) |
+| `-orm file` |  | optional packed glTF ORM PNG/JPEG file (G=roughness, B=metallic) |
+| `-out-dir directory` |  | output directory for diffuse.png, specular.png, and glossiness.png (required) |
+| `-pack-gloss-alpha` |  | pack glossiness into specular.png alpha channel |
+| `-prefix prefix` |  | optional filename prefix prepended to output PNGs |
+| `-roughness file` |  | optional linear Roughness PNG/JPEG file (overrides -orm green channel) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
