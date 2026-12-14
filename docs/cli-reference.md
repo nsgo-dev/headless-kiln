@@ -5874,29 +5874,25 @@ kiln heightmap [flags] <height.png>
 | `-solid-base metres` |  | watertight relief slab base depth below y = 0 in metres (>= 0; mutually exclusive with -skirt) |
 | `-width metres` | `20` | terrain extent along X in metres (> 0) |
 
-## kiln texgrade
+## kiln animresamp
 
-Color-grade PBR textures with HSV, levels, brightness/contrast, gamma, temperature, tint and invert.
+Resample glTF animation clips to a uniform frame rate and simplify keyframes with error-bounded RDP decimation.
 
 ```sh
-kiln texgrade [flags] <input-image>
+kiln animresamp [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-brightness offset` |  | additive brightness offset (-1..1) |
-| `-contrast multiplier` | `1` | contrast multiplier pivoted around 0.5 (0..3) |
-| `-gamma exponent` | `1` | gamma exponent pow(c, gamma) (0.1..5; >1 darkens, \<1 brightens) |
-| `-hue degrees` |  | hue rotation in degrees (-180..180) |
-| `-invert` |  | invert RGB channels while preserving alpha |
+| `-clip name` |  | target animation clip name to resample (default all clips) |
+| `-fps Hz` |  | uniform resample frame rate in Hz (> 0 resamples at 1/fps keeping exact first and last timestamps; 0 keeps original timestamps) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels-in min,max` | `0,1` | input levels remap min,max in 0..1 |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-saturation multiplier` | `1` | HSV saturation multiplier (0..3) |
-| `-temp shift` |  | color temperature shift (-1 cool .. +1 warm) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex multiply tint |
-| `-tint-strength strength` | `0.5` | tint blend strength (0..1) |
-| `-value multiplier` | `1` | HSV value multiplier (0..3) |
+| `-o file` |  | output file (.glb), required |
+| `-pos-tol meters` | `0.001` | maximum translation error in meters for curve simplification |
+| `-rot-tol-deg degrees` | `0.25` | maximum rotation error in degrees for curve simplification |
+| `-scale-tol delta` | `0.001` | maximum scale error delta for curve simplification |
+| `-simplify` | `true` | apply error-bounded Ramer-Douglas-Peucker curve simplification after optional resampling |
+| `-weight-tol delta` | `0.002` | maximum morph weight error delta for curve simplification |
 
 ## kiln skill
 
