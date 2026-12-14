@@ -1,0 +1,193 @@
+package cli
+
+import (
+	"bytes"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/physics3d"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
+)
+
+// TestCollisionRagdollHumanoid rigs the humanoid fixture, exports a ragdoll YAML and embedded-collider GLB with kiln collision -ragdoll, checks determinism, anatomical limits, mass distribution and NSGo Game's glTF physics loader, and rejects invalid invocations.
+func TestCollisionRagdollHumanoid(t *testing.T) {
+	dir := t.TempDir()
+	rigged, rr := rigModel(t, dir, rigHuman)
+
+	var yamlOuts, glbOuts [][]byte
+	var res collisionCommandResult
+	for run := range 2 {
+		yamlPath := filepath.Join(dir, []string{"human.ragdoll.yaml", "human2.ragdoll.yaml"}[run])
+		glbPath := filepath.Join(dir, []string{"human-ragdoll.glb", "human-ragdoll2.glb"}[run])
+		code, stdout, stderr := runCapture(t, "collision", rigged, "-ragdoll", "-mass", "75", "-o", yamlPath, "-glb", glbPath, "-json")
+		if code != ExitOK {
+			t.Fatalf("kiln collision -ragdoll (run %d): exit %d\nstdout=%s\nstderr=%s", run, code, stdout, stderr)
+		}
+		decodeOne(t, stdout, &res)
+		yb, err := os.ReadFile(yamlPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gb, err := os.ReadFile(glbPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		yamlOuts = append(yamlOuts, yb)
+		glbOuts = append(glbOuts, gb)
+	}
+	if !bytes.Equal(yamlOuts[0], yamlOuts[1]) {
+		t.Error("two runs wrote different ragdoll YAML files")
+	}
+	if !bytes.Equal(glbOuts[0], glbOuts[1]) {
+		t.Error("two runs wrote different ragdoll GLB files")
+	}
+
+	var parsed collision.Ragdoll
+	if err := yaml.Unmarshal(yamlOuts[0], &parsed); err != nil {
+		t.Fatalf("unmarshal ragdoll yaml: %v", err)
+	}
+	if parsed.Version != collision.RagdollVersion || parsed.TotalMass != 75 {
+		t.Fatalf("header version=%d totalMass=%g, want 1 and 75", parsed.Version, parsed.TotalMass)
+	}
+	if len(parsed.Bodies) != len(rr.Bones) {
+		t.Fatalf("bodies=%d, want %d", len(parsed.Bodies), len(rr.Bones))
+	}
+	if len(parsed.Joints) != len(rr.Bones)-1 || len(parsed.IgnorePairs) != len(parsed.Joints) {
+		t.Fatalf("joints=%d ignorePairs=%d, want %d", len(parsed.Joints), len(parsed.IgnorePairs), len(rr.Bones)-1)
+	}
+
+	massSum := 0.0
+	bodyByBone := map[string]collision.RagdollBody{}
+	for _, b := range parsed.Bodies {
+		massSum += b.Mass
+		bodyByBone[b.Bone] = b
+	}
+	if math.Abs(massSum-75) > 1e-6 {
+		t.Errorf("mass sum = %.9f, want 75", massSum)
+	}
+	if bodyByBone["Head"].Shape != collision.Sphere {
+		t.Errorf("Head shape = %q, want sphere", bodyByBone["Head"].Shape)
+	}
+	if bodyByBone["Hips"].Shape != collision.Box || bodyByBone["Chest"].Shape != collision.Box {
+		t.Errorf("Hips=%q Chest=%q, want box", bodyByBone["Hips"].Shape, bodyByBone["Chest"].Shape)
+	}
+	if bodyByBone["LeftUpperArm"].Shape != collision.Capsule || bodyByBone["LeftLowerLeg"].Shape != collision.Capsule {
+		t.Errorf("LeftUpperArm=%q LeftLowerLeg=%q, want capsule", bodyByBone["LeftUpperArm"].Shape, bodyByBone["LeftLowerLeg"].Shape)
+	}
+
+	jointByChild := map[string]collision.RagdollJoint{}
+	for _, j := range parsed.Joints {
+		jointByChild[j.Child] = j
+	}
+	if j := jointByChild["LeftLowerLeg"]; j.Type != collision.JointHinge || j.Swing1Deg != 135 {
+		t.Errorf("LeftLowerLeg joint = %+v, want hinge 135", j)
+	}
+	if j := jointByChild["RightLowerArm"]; j.Type != collision.JointHinge || j.Swing1Deg != 145 {
+		t.Errorf("RightLowerArm joint = %+v, want hinge 145", j)
+	}
+	if j := jointByChild["LeftUpperArm"]; j.Type != collision.JointConeTwist || j.Swing1Deg != 85 || j.Swing2Deg != 60 {
+		t.Errorf("LeftUpperArm joint = %+v, want cone-twist 85/60", j)
+	}
+	if j := jointByChild["Neck"]; j.Type != collision.JointConeTwist || j.Swing1Deg != 45 || j.Swing2Deg != 35 {
+		t.Errorf("Neck joint = %+v, want cone-twist 45/35", j)
+	}
+
+	if res.Collision == nil || res.Collision.Coverage < 0.90 {
+		t.Errorf("ragdoll collider coverage = %+v, want >= 0.90", res.Collision)
+	}
+
+	// Verify the embedded GLB colliders load cleanly in NSGo Game's glTF and physics3d loaders.
+	doc := loadGLTF(t, filepath.Join(dir, "human-ragdoll.glb"))
+	ncs, err := doc.ColliderNodes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ncs) != len(parsed.Bodies) {
+		t.Fatalf("GLB collider nodes = %d, want %d", len(ncs), len(parsed.Bodies))
+	}
+	built, err := physics3d.BuildGLTFColliders(doc, physics3d.GLTFColliderOptions{})
+	if err != nil {
+		t.Fatalf("BuildGLTFColliders: %v", err)
+	}
+	if len(built.Bodies) != len(parsed.Bodies) {
+		t.Errorf("physics3d bodies = %d, want %d", len(built.Bodies), len(parsed.Bodies))
+	}
+	// Each bone collider must be parented under its joint node.
+	parented := 0
+	for _, n := range doc.Nodes {
+		for _, suffix := range []string{"-capsulecolonly", "-boxcolonly", "-spherecolonly"} {
+			if bone, ok := strings.CutSuffix(n.Name, suffix); ok {
+				if n.Parent < 0 || doc.Nodes[n.Parent].Name != bone {
+					t.Errorf("collider %q parent is not joint %q", n.Name, bone)
+				}
+				parented++
+			}
+		}
+	}
+	if parented != len(parsed.Bodies) {
+		t.Errorf("parented bone colliders = %d, want %d", parented, len(parsed.Bodies))
+	}
+
+	// Text output (default mass 70 kg).
+	textYAML := filepath.Join(dir, "text.ragdoll.yaml")
+	code, stdout, stderr := runCapture(t, "collision", rigged, "-ragdoll", "-o", textYAML)
+	if code != ExitOK || !strings.Contains(stdout, "ragdoll:") || !strings.Contains(stdout, "70.0 kg") {
+		t.Errorf("text output: exit %d, stdout=%q stderr=%q", code, stdout, stderr)
+	}
+
+	// Error / usage checks.
+	for _, tc := range []struct {
+		args []string
+		code int
+		want string
+	}{
+		{[]string{rigged}, ExitUsage, "-ragdoll or -mode"},
+		{[]string{rigged, "-ragdoll", "-mass", "-10", "-json"}, ExitUsage, "finite and positive"},
+		{[]string{rigged, "-ragdoll"}, ExitUsage, "needs -o"},
+		{[]string{rigHuman, "-ragdoll", "-json"}, ExitFailed, "needs a skinned model"},
+	} {
+		code, stdout, stderr := runCapture(t, append([]string{"collision"}, tc.args...)...)
+		if code != tc.code || !strings.Contains(stdout+stderr, tc.want) {
+			t.Errorf("collision %v: exit %d (want %d), out=%q err=%q, want %q", tc.args, code, tc.code, stdout, stderr, tc.want)
+		}
+	}
+}
+
+// TestCollisionRagdollQuadruped rigs the dog quadruped fixture and verifies that kiln collision -ragdoll generates valid quadruped colliders and joint limits.
+func TestCollisionRagdollQuadruped(t *testing.T) {
+	dir := t.TempDir()
+	dogOBJ := filepath.Join("..", "autorig", "testdata", "dog.obj")
+	rigged, _ := rigModel(t, dir, dogOBJ, "-template", "quadruped")
+
+	yamlPath := filepath.Join(dir, "dog.ragdoll.yaml")
+	code, stdout, stderr := runCapture(t, "collision", rigged, "-ragdoll", "-mass", "25", "-o", yamlPath, "-json")
+	if code != ExitOK {
+		t.Fatalf("quadruped collision -ragdoll: exit %d\nstdout=%s\nstderr=%s", code, stdout, stderr)
+	}
+	var res collisionCommandResult
+	decodeOne(t, stdout, &res)
+	if res.Ragdoll == nil || len(res.Ragdoll.Bodies) < 15 || len(res.Ragdoll.Joints) != len(res.Ragdoll.Bodies)-1 {
+		t.Fatalf("quadruped ragdoll = %+v", res.Ragdoll)
+	}
+	massSum := 0.0
+	for _, b := range res.Ragdoll.Bodies {
+		massSum += b.Mass
+	}
+	if math.Abs(massSum-25) > 1e-6 {
+		t.Errorf("quadruped mass sum = %.9f, want 25", massSum)
+	}
+	hinges := 0
+	for _, j := range res.Ragdoll.Joints {
+		if j.Type == collision.JointHinge {
+			hinges++
+		}
+	}
+	if hinges < 4 {
+		t.Errorf("quadruped hinge joints = %d, want at least 4 (elbows/knees)", hinges)
+	}
+}

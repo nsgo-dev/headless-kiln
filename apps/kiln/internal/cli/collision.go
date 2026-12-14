@@ -2,26 +2,50 @@ package cli
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"image/color"
 	"io"
+	"math"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
+
+var collisionCommand = &command{
+	name:    "collision",
+	args:    "<model.glb|.gltf|.obj|.stl>",
+	summary: "Fit physics colliders or a ragdoll rig (per-bone colliders, mass distribution and anatomical joint limits) to a model",
+	define:  defineCollision,
+}
+
+type collisionCommandResult struct {
+	result
+	Input     string             `json:"input"`
+	Output    string             `json:"output,omitempty"`
+	GLB       string             `json:"glb,omitempty"`
+	Ragdoll   *collision.Ragdoll `json:"ragdoll,omitempty"`
+	Collision *collisionReport   `json:"collision,omitempty"`
+}
 
 const collisionUsage = "add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: `shape` hull (one convex hull), box (an oriented box), capsule, decompose[:N] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones[:capsule|box] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named <bone>-capsulecolonly or <bone>-boxcolonly); every hull keeps at most 256 corners"
 
 // colliderSuffix is the glTF node-name suffix by which NSGo Game's gltf.ParseNodeCollider knows a collision-only node of each shape.
 var colliderSuffix = map[collision.Kind]string{
 	collision.Box:     "-boxcolonly",
+	collision.Sphere:  "-spherecolonly",
 	collision.Capsule: "-capsulecolonly",
 	collision.Convex:  "-convcolonly",
 }
@@ -200,4 +224,206 @@ func parseCollisionFlag(s string) (*collision.Mode, error) {
 		return nil, usagef("-collision: %v", err)
 	}
 	return &m, nil
+}
+
+func defineCollision(a *app, fs *flag.FlagSet) func(args []string) error {
+	ragdoll := fs.Bool("ragdoll", false, "generate per-bone ragdoll colliders, mass distribution and anatomical joint limits for a rigged character")
+	out := fs.String("o", "", "output `file` (`*.ragdoll.yaml` with `-ragdoll`, or `.glb` with `-mode`)")
+	mass := fs.Float64("mass", collision.DefaultRagdollMass, "total character mass in `kg` for `-ragdoll` segment mass distribution")
+	glbOut := fs.String("glb", "", "optional `.glb` `file` to write with fitted ragdoll bone colliders embedded as collision-only nodes")
+	modeStr := fs.String("mode", "", "collider `mode` for `.glb` export: hull, box, capsule, decompose[:N] or bones[:capsule|box]")
+	jsonOut := fs.Bool("json", false, "write a JSON report to stdout")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("collision takes one model file")
+		}
+		inPath := args[0]
+		if *ragdoll && *modeStr != "" {
+			return usagef("-ragdoll and -mode cannot be combined")
+		}
+		if !*ragdoll && *modeStr == "" {
+			return usagef("collision needs -ragdoll or -mode <hull|box|capsule|decompose[:N]|bones[:capsule|box]>")
+		}
+		if *ragdoll {
+			return runCollisionRagdoll(a, inPath, *out, *glbOut, *mass, *jsonOut)
+		}
+		return runCollisionMode(a, inPath, *modeStr, *out, *jsonOut)
+	}
+}
+
+func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float64, jsonOut bool) error {
+	if mass <= 0 || math.IsNaN(mass) || math.IsInf(mass, 0) {
+		return usagef("-mass must be finite and positive")
+	}
+	if outPath == "" && glbOutPath == "" && !jsonOut {
+		return usagef("collision -ragdoll needs -o <file.ragdoll.yaml>, -glb <file.glb>, or -json")
+	}
+	if glbOutPath != "" && !strings.EqualFold(filepath.Ext(glbOutPath), ".glb") {
+		return usagef("-glb needs a .glb output path")
+	}
+	if glbOutPath != "" && !strings.EqualFold(filepath.Ext(inPath), ".glb") {
+		return usagef("-glb needs a .glb input model")
+	}
+
+	sc, ds, _, err := loadModelGLB(inPath, modelVars{})
+	if err != nil {
+		return err
+	}
+	rep := collisionCommandResult{
+		result: result{Version: jsonVersion, Command: "collision", Diagnostics: ds},
+		Input:  inPath,
+		Output: outPath,
+		GLB:    glbOutPath,
+	}
+	if diag.HasErrors(ds) {
+		return a.finishReport(jsonOut, &rep, &rep.result, nil)
+	}
+
+	groups := scene.BoneVertexGroups(sc.Built)
+	if len(groups) == 0 {
+		return fmt.Errorf("-ragdoll needs a skinned model; rig it with kiln rig or give the sculpt bones")
+	}
+
+	nameByNode := make(map[*scene3d.Node]string, len(groups))
+	for i, g := range groups {
+		name := g.Joint.Name
+		if name == "" {
+			name = fmt.Sprintf("bone%d", i)
+		}
+		nameByNode[g.Joint] = name
+	}
+
+	ragBones := make([]collision.RagdollBone, 0, len(groups))
+	for _, g := range groups {
+		parentName := ""
+		for p := g.Joint.Parent(); p != nil; p = p.Parent() {
+			if n, ok := nameByNode[p]; ok {
+				parentName = n
+				break
+			}
+		}
+		wp := g.Joint.WorldTransform().Pos
+		pts := make([]cad.Vec3, len(g.Points))
+		for k, p := range g.Points {
+			pts[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+		}
+		ragBones = append(ragBones, collision.RagdollBone{
+			Name:     nameByNode[g.Joint],
+			Parent:   parentName,
+			JointPos: cad.Vec3{X: float64(wp.X), Y: float64(wp.Y), Z: float64(wp.Z)},
+			Points:   pts,
+		})
+	}
+
+	rag, err := collision.BuildRagdoll(ragBones, collision.RagdollOptions{TotalMass: mass})
+	if errors.Is(err, collision.ErrNoVolume) {
+		return fmt.Errorf("-ragdoll: no bone dominates enough vertices to span a volume")
+	}
+	if err != nil {
+		return err
+	}
+
+	colOut := ragdollCollisionOutput(rag, visualTriangles(sc))
+
+	if outPath != "" {
+		yamlBytes, err := yaml.Marshal(rag)
+		if err != nil {
+			return fmt.Errorf("encode ragdoll yaml: %w", err)
+		}
+		if err := media.WriteFile(outPath, yamlBytes); err != nil {
+			return err
+		}
+	}
+	if glbOutPath != "" {
+		srcGLB, err := os.ReadFile(inPath)
+		if err != nil {
+			return err
+		}
+		outGLB, err := colOut.apply(srcGLB)
+		if err != nil {
+			return err
+		}
+		if err := media.WriteFile(glbOutPath, outGLB); err != nil {
+			return err
+		}
+	}
+
+	rep.Ragdoll = rag
+	rep.Collision = &colOut.report
+	return a.finishReport(jsonOut, &rep, &rep.result, func(w io.Writer) {
+		fmt.Fprintf(w, "ragdoll: %d bodies (%.1f kg), %d joints, %d ignore pairs\n", len(rag.Bodies), rag.TotalMass, len(rag.Joints), len(rag.IgnorePairs))
+		colOut.summary(w)
+		if outPath != "" {
+			fmt.Fprintf(w, "wrote %s\n", outPath)
+		}
+		if glbOutPath != "" {
+			fmt.Fprintf(w, "wrote %s\n", glbOutPath)
+		}
+	})
+}
+
+func ragdollCollisionOutput(rag *collision.Ragdoll, tris [][3]cad.Vec3) *collisionOutput {
+	out := &collisionOutput{}
+	taken := map[string]int{}
+	for _, b := range rag.Bodies {
+		s := b.FittedShape()
+		base := b.Bone + colliderSuffix[s.Kind]
+		name := base
+		if n := taken[base]; n > 0 {
+			name = fmt.Sprintf("%s.%03d", base, n)
+		}
+		taken[base]++
+		out.shapes = append(out.shapes, namedShape{Name: name, Shape: s})
+		out.parents = append(out.parents, b.Bone)
+	}
+	out.report = measureColliders(tris, out.shapes)
+	out.report.Mode = "ragdoll"
+	out.report.SkippedBones = rag.SkippedBones
+	return out
+}
+
+func runCollisionMode(a *app, inPath, modeStr, outPath string, jsonOut bool) error {
+	mode, err := parseCollisionFlag(modeStr)
+	if err != nil {
+		return err
+	}
+	if outPath == "" || !strings.EqualFold(filepath.Ext(outPath), ".glb") {
+		return usagef("collision -mode needs -o <file.glb>")
+	}
+	if !strings.EqualFold(filepath.Ext(inPath), ".glb") {
+		return usagef("collision -mode needs a .glb input model")
+	}
+	sc, ds, _, err := loadModelGLB(inPath, modelVars{})
+	if err != nil {
+		return err
+	}
+	rep := collisionCommandResult{
+		result: result{Version: jsonVersion, Command: "collision", Diagnostics: ds},
+		Input:  inPath,
+		Output: outPath,
+	}
+	if diag.HasErrors(ds) {
+		return a.finishReport(jsonOut, &rep, &rep.result, nil)
+	}
+	colOut, err := fitCollision(sc, *mode, sceneBase(inPath))
+	if err != nil {
+		return err
+	}
+	srcGLB, err := os.ReadFile(inPath)
+	if err != nil {
+		return err
+	}
+	outGLB, err := colOut.apply(srcGLB)
+	if err != nil {
+		return err
+	}
+	if err := media.WriteFile(outPath, outGLB); err != nil {
+		return err
+	}
+	rep.Collision = &colOut.report
+	return a.finishReport(jsonOut, &rep, &rep.result, func(w io.Writer) {
+		colOut.summary(w)
+		fmt.Fprintf(w, "wrote %s\n", outPath)
+	})
 }
