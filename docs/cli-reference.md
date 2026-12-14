@@ -15590,6 +15590,26 @@ kiln meshship [flags]
 | `-style style` | `galleon` | ship style: galleon, caravel, freighter, patrol, starfighter |
 | `-trim-color #RRGGBB` |  | trim, mast or thruster sRGB #RRGGBB colour (empty uses style default) |
 
+## kiln meshantenna
+
+Generate procedural rooftop Yagi, cellular, military, broadcast, and sci-fi antenna GLBs.
+
+```sh
+kiln meshantenna [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-elements int` | `6` | number of Yagi cross-rods, sector panels, radials, dipole bays, or emitter rings (3..12) |
+| `-glow-color color` |  | beacon/signal light material color in #RRGGBB hex (empty uses style default) |
+| `-height height` |  | overall antenna mast height in meters (0 uses style default: 3.5 yagi/military, 10.0 cell/broadcast, 6.0 scifi; range 0.8..60.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate top aviation/signal beacon light |
+| `-mast-color color` |  | mast/structure material base color in #RRGGBB hex (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-panel-color color` |  | panel/radome material base color in #RRGGBB hex (empty uses style default) |
+| `-style style` | `yagi` | antenna style: yagi, cell, military, broadcast, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
