@@ -11632,6 +11632,26 @@ kiln texpaletteswap [flags]
 | `-to-palette #RRGGBB` |  | comma-separated target #RRGGBB hex colors (paired with -from-palette) |
 | `-tolerance tolerance` | `0.05` | Euclidean RGB match tolerance in \[0..1.74\] for exact and preserve-luma modes |
 
+## kiln texcubemap
+
+Convert between 2:1 equirectangular skyboxes and 6-face cubemaps (horizontal cross, vertical cross, strip, or face PNGs).
+
+```sh
+kiln texcubemap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-face-size pixels` |  | cubemap face pixels (0 = auto, or 16..2048) |
+| `-filter filter` | `bilinear` | resampling filter: nearest or bilinear |
+| `-in file` |  | input equirectangular or cubemap image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `hcross` | output layout: hcross, vcross, strip, faces, or equirect |
+| `-out file` |  | output PNG file (required for hcross, vcross, strip, equirect) |
+| `-out-dir directory` |  | output directory for 6 face PNGs (required for faces) |
+| `-prefix prefix` | `sky` | filename prefix for faces layout (\<prefix>\_px.png, ...) |
+| `-yaw degrees` |  | horizontal skybox rotation in degrees |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
