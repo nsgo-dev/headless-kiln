@@ -13544,6 +13544,30 @@ kiln meshanvil [flags]
 | `-style style` | `london` | anvil style: london, continental, dwarven, stump, or stake |
 | `-wood-color #rrggbb` | `#6b472a` | timber stump and hammer handle sRGB #rrggbb colour |
 
+## kiln meshchair
+
+Generate procedural tavern chairs, pub stools, royal thrones, armchairs, and sci-fi command seats.
+
+```sh
+kiln meshchair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | trim/metal/emissive accent color in #RRGGBB hex (default: style preset) |
+| `-armrests` |  | include armrests (default: false for tavern/stool, true for throne/armchair/scifi) |
+| `-back-height height` | `0.95` | total chair height including backrest in meters (0.15..4) |
+| `-cushion` |  | include upholstered cushion submesh (default: false for tavern/stool, true for throne/armchair/scifi) |
+| `-cushion-color color` |  | upholstery cushion color in #RRGGBB hex (default: style preset) |
+| `-depth depth` | `0.5` | seat footprint depth in meters (0.15..4) |
+| `-frame-color color` |  | primary frame color in #RRGGBB hex (default: style preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seat-height height` | `0.46` | seat height above floor in meters (0.15..4) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle variations |
+| `-style style` | `tavern` | chair style: tavern, stool, throne, armchair, or scifi |
+| `-width width` | `0.5` | seat footprint width in meters (0.15..4) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
