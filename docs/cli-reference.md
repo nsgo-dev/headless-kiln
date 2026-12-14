@@ -9056,6 +9056,26 @@ kiln texstripes [flags]
 | `-wear amount` |  | painted-wear chipping and tire-scuff grime amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln animextract
+
+Extract a clip or bone/channel subset into a standalone (optionally skeleton-only) GLB.
+
+```sh
+kiln animextract [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels paths` | `all` | comma-separated property paths to keep: translation, rotation, scale, weights, or all |
+| `-clip clip` |  | named animation clip to extract (default extracts all clips) |
+| `-invert-mask` |  | exclude nodes matching -mask instead of keeping them |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask substrings` |  | comma-separated case-insensitive substrings matching target node names (e.g. 'Spine,Arm,Hand,Head') |
+| `-o file` |  | output file (.glb), required |
+| `-rename name` |  | new name for the extracted clip (valid when extracting a single clip) |
+| `-strip-meshes` |  | strip meshes, materials, textures, and images while preserving nodes, skins, and animations |
+| `-zero-start` |  | shift extracted clip timestamps so the earliest keyframe starts at t=0.0 |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
