@@ -7907,6 +7907,26 @@ kiln animcopy [flags] <input.glb>
 | `-o file` |  | output file (.glb), required |
 | `-sort` |  | sort resulting clips alphabetically by output name |
 
+## kiln boathouse
+
+Generate procedural lakeside rowing boathouse, racing scull rack, timber pier, oar wall and mooring hoist prop assets.
+
+```sh
+kiln boathouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched lakeside boathouse lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `oxford-cedar` | material and lighting style: oxford-cedar, new-england-white, nordic-pine, regatta-navy |
+| `-type preset` | `scull-rack` | boathouse prop preset: scull-rack, oar-wall, timber-pier, boat-hoist, rowboat-cradle, life-ring-post, regatta-bench, lake-boathouse |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
