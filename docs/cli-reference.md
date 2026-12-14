@@ -5076,6 +5076,23 @@ kiln loot [flags]
 | `-type preset` | `treasure-chest` | dungeon loot preset: treasure-chest, mimic-chest, alchemy-table, bookshelf, weapon-rack, brazier, iron-cage, treasure-vault |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln planar
+
+Dissolve coplanar interior edges and collinear boundary vertices (Blender Planar Decimate).
+
+```sh
+kiln planar [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `5` | maximum dihedral angle in degrees (0-180) between coplanar triangles |
+| `-collinear-angle degrees` | `1` | maximum boundary turning angle in degrees (0-180) for dissolving collinear boundary vertices |
+| `-delimit-uv` | `true` | preserve UV seams and non-linear UV boundaries across planar regions |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-planar.glb) |
+| `-recalc-normals` |  | recompute area-weighted vertex normals after planar decimation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
