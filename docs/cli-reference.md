@@ -416,6 +416,35 @@ kiln material [flags] [file.material.yaml]
 | `-tex-size N\|WxH` | `512` | procedural texture size N\|WxH in texels, each side a power of two in 64..4096 (needs -preset) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor |
 
+## kiln matops
+
+Audit, deduplicate, edit and assign GLB material slots and join rigid parts sharing a material to reduce draw calls.
+
+```sh
+kiln matops [flags] list <model.glb> | merge <model.glb> | edit <model.glb> | assign <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha mode` |  | edit: alpha mode: opaque, mask or blend |
+| `-basecolor-tex file` |  | edit: PNG or JPEG base color texture file to embed |
+| `-color #rrggbb` |  | edit: sRGB base color override #rrggbb or \`#rrggbbaa\` |
+| `-double-sided flag` |  | edit: double-sided shading flag: true or false |
+| `-emissive #rrggbb` |  | edit: sRGB emissive color override #rrggbb |
+| `-emissive-intensity multiplier` | `-1` | edit: emissive intensity multiplier (>= 0) |
+| `-join-parts` |  | merge: concatenate compatible static rigid parts sharing a material to reduce draw calls |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-match name` |  | edit: material slot name or glob pattern (such as "\*" or "Steel\_\*") |
+| `-material *.material.yaml` |  | assign: \*.material.yaml file or existing material slot name |
+| `-metallic [0, 1]` | `-1` | edit: metalness override in \[0, 1\] |
+| `-normal-tex file` |  | edit: PNG or JPEG tangent-space normal map file to embed |
+| `-o file` |  | output GLB file for merge, edit or assign |
+| `-orm-tex file` |  | edit: PNG or JPEG ORM (occlusion/roughness/metallic) texture file to embed |
+| `-part name` |  | assign: part or node name or glob pattern (such as "Armor\_\*") |
+| `-rename name` |  | edit: new name for matched material slot |
+| `-roughness [0, 1]` | `-1` | edit: perceptual roughness override in \[0, 1\] |
+| `-tol tolerance` | `0.01` | merge: per-channel PBR parameter tolerance (>= 0) |
+
 ## kiln texture
 
 Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack, or apply them onto a 3D model .glb.
