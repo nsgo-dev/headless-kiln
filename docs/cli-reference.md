@@ -13348,6 +13348,29 @@ kiln meshwell [flags]
 | `-wall-height height` | `0.85` | stone wellhead height in meters (0.25..4.0) |
 | `-wood-color color` |  | timber base color in #RRGGBB hex (empty uses style default) |
 
+## kiln meshchest
+
+Generate procedural hinged treasure, pirate, coffer, footlocker, and sci-fi chest GLBs.
+
+```sh
+kiln meshchest [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | override body wood/hull color in #RRGGBB hex |
+| `-depth depth` | `0.55` | overall chest depth in meters (0.05..50) |
+| `-height height` | `0.6` | overall closed chest height in meters (0.05..50) |
+| `-hollow` | `true` | build hollow interior cavity inside the base and lid |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-color color` |  | override lock/clasp or emissive accent color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-open-angle angle` |  | hinged lid opening angle in degrees (0..120) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
+| `-style style` | `treasure` | chest style: treasure, pirate, coffer, footlocker, or scifi |
+| `-trim-color color` |  | override metal straps/trim color in #RRGGBB hex |
+| `-width width` | `0.9` | overall chest width in meters (0.05..50) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
