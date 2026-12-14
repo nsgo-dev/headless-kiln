@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
@@ -28,7 +29,7 @@ import (
 var meshCommand = &command{
 	name:    "mesh",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Run geometry modifiers (repair, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop",
+	summary: "Run geometry modifiers (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop",
 	define:  defineMesh,
 }
 
@@ -146,54 +147,66 @@ var meshSkipFix = map[string]string{
 
 func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out           string
-		onlyStr       string
-		repair        bool
-		subdivide     int
-		decimate      float64
-		targetTris    int
-		lodsStr       string
-		lodShapes     int
-		maxError      float64
-		mirrorAxis    string
-		smoothIters   int
-		taperStr      string
-		twistStr      string
-		bendStr       string
-		unwrapUV      bool
-		uvSize        int
-		center        bool
-		ground        bool
-		normalizeSize float64
-		normHeight    float64
-		axes          meshAxisFlags
-		clipMode      string
-		collisionStr  string
-		protectStr    string
-		cleanupStr    string
-		minIsland     float64
-		reportPath    string
-		freeSeams     bool
-		keepSeams     bool
-		lodLayout     string
-		textures      textureFlags
-		addShapes     shapeFlag
-		presetsStr    string
-		facePartsPath string
-		faceBlush     bool
-		hairPartsPath string
-		hairKinds     string
-		hairFrom      string
-		keepSurface   bool
-		toon          bool
-		toonFace      float64
-		toonRing      float64
-		toonLines     float64
-		toonFlat      float64
-		toonFlatKeep  string
-		toonDebug     bool
-		toonShadow    bool
-		asJSON        bool
+		out                string
+		onlyStr            string
+		repair             bool
+		subdivide          int
+		decimate           float64
+		targetTris         int
+		lodsStr            string
+		lodShapes          int
+		maxError           float64
+		mirrorAxis         string
+		smoothIters        int
+		taperStr           string
+		twistStr           string
+		bendStr            string
+		weldDist           float64
+		displaceStr        string
+		shrinkwrapTarget   string
+		shrinkwrapOffset   float64
+		solidifyThickness  float64
+		solidifyOffset     float64
+		arrayCount         int
+		arrayOffsetStr     string
+		arrayRadialStr     string
+		edgeSplitDeg       float64
+		weightedNormal     bool
+		weightedNormalMode string
+		unwrapUV           bool
+		uvSize             int
+		center             bool
+		ground             bool
+		normalizeSize      float64
+		normHeight         float64
+		axes               meshAxisFlags
+		clipMode           string
+		collisionStr       string
+		protectStr         string
+		cleanupStr         string
+		minIsland          float64
+		reportPath         string
+		freeSeams          bool
+		keepSeams          bool
+		lodLayout          string
+		textures           textureFlags
+		addShapes          shapeFlag
+		presetsStr         string
+		facePartsPath      string
+		faceBlush          bool
+		hairPartsPath      string
+		hairKinds          string
+		hairFrom           string
+		keepSurface        bool
+		toon               bool
+		toonFace           float64
+		toonRing           float64
+		toonLines          float64
+		toonFlat           float64
+		toonFlatKeep       string
+		toonDebug          bool
+		toonShadow         bool
+		asJSON             bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb, or out/<name>-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to process from a scene file")
@@ -209,6 +222,18 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&taperStr, "taper", "", "linearly taper cross-section along `axis:factor` (e.g. y:-0.4 narrows top to 60%, y:0.5 flares top to 150%)")
 	fs.StringVar(&twistStr, "twist", "", "twist geometry smoothly around `axis:degrees` (e.g. y:90)")
 	fs.StringVar(&bendStr, "bend", "", "bend geometry into an arc along `axis:degrees` (e.g. y:45)")
+	fs.Float64Var(&weldDist, "weld", 0, "merge vertices within `distance` (metres) without hole filling or reorientation, remapping indices and dropping degenerate triangles")
+	fs.StringVar(&displaceStr, "displace", "", "displace vertices along smoothed normals using deterministic procedural noise `type:strength[:scale]` (type is fbm, voronoi or wave; strength in metres; default scale 1)")
+	fs.StringVar(&shrinkwrapTarget, "shrinkwrap", "", "project vertices onto the nearest surface point of target mesh `file` (.glb, .gltf, .obj or .stl)")
+	fs.Float64Var(&shrinkwrapOffset, "shrinkwrap-offset", 0, "with -shrinkwrap, offset projected vertices along the target surface normal by `distance` (metres)")
+	fs.Float64Var(&solidifyThickness, "solidify", 0, "add shell `thickness` (metres) along smoothed vertex normals with a reversed inner shell and stitched rim quads")
+	fs.Float64Var(&solidifyOffset, "solidify-offset", -1, "with -solidify, shell placement `offset` in [-1, 1] (-1 inward, 0 centered, 1 outward)")
+	fs.IntVar(&arrayCount, "array", 0, "instance each visible part `count` times (>= 2) merged into the part, linearly (-array-offset) or radially (-array-radial)")
+	fs.StringVar(&arrayOffsetStr, "array-offset", "", "with -array, per-copy linear translation `x,y,z` in metres (defaults to X bounding extent when omitted without -array-radial)")
+	fs.StringVar(&arrayRadialStr, "array-radial", "", "with -array, per-copy rotation around `axis:degrees` (e.g. y:60 with -array 6 places 6 copies around 360 degrees)")
+	fs.Float64Var(&edgeSplitDeg, "edge-split", -1, "split vertices along sharp edges whose dihedral angle exceeds `degrees` in [0, 180] and recompute per-group normals")
+	fs.BoolVar(&weightedNormal, "weighted-normal", false, "recompute vertex normals weighted by face area and/or corner angle within each smoothing group")
+	fs.StringVar(&weightedNormalMode, "weighted-normal-mode", "area", "weighting `mode` for -weighted-normal: area, angle or area-angle")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts and replace UVs/UV2s; refused on parts whose material samples texture maps through UVs")
 	fs.IntVar(&uvSize, "uv-size", defaultUVSize, uvSizeUsage)
 	fs.BoolVar(&center, "center", false, "center world-space geometry at X=0, Z=0 (and Y=0 unless -ground)")
@@ -333,6 +358,11 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return perr
 			}
 			orgOpts.BendAxis, orgOpts.BendDeg = ax, float32(val)
+		}
+
+		modOpts, merr := parseMeshModifierFlags(fs, weldDist, displaceStr, shrinkwrapTarget, shrinkwrapOffset, solidifyThickness, solidifyOffset, arrayCount, arrayOffsetStr, arrayRadialStr, edgeSplitDeg, weightedNormal, weightedNormalMode)
+		if merr != nil {
+			return merr
 		}
 
 		inPath := args[0]
@@ -801,6 +831,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				Cleanup:         cleanup,
 				SubdivideLevels: subdivide,
 				Organic:         orgOpts,
+				Modifiers:       modOpts,
 				UnwrapUV:        unwrapUV,
 				UnwrapAtlasSize: uvSize,
 				UnwrapAtlasMax:  uvSize,
@@ -926,6 +957,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			FreeSeams:       freeSeams,
 			JoinParts:       toon,
 			Organic:         orgOpts,
+			Modifiers:       modOpts,
 			UnwrapUV:        unwrapUV,
 			UnwrapAtlasSize: uvSize,
 			UnwrapAtlasMax:  uvSize,
@@ -1019,6 +1051,162 @@ func parseAxisValue(flagName, s string) (string, float64, error) {
 		return "", 0, usagef("%s value must be finite, got %q", flagName, parts[1])
 	}
 	return ax, v, nil
+}
+
+func parseMeshModifierFlags(
+	fs *flag.FlagSet,
+	weldDist float64,
+	displaceStr string,
+	shrinkwrapTarget string,
+	shrinkwrapOffset float64,
+	solidifyThickness float64,
+	solidifyOffset float64,
+	arrayCount int,
+	arrayOffsetStr string,
+	arrayRadialStr string,
+	edgeSplitDeg float64,
+	weightedNormal bool,
+	weightedNormalMode string,
+) (scene.MeshModifiersOptions, error) {
+	var opts scene.MeshModifiersOptions
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+	if set["weld"] || weldDist != 0 {
+		if math.IsNaN(weldDist) || math.IsInf(weldDist, 0) || weldDist <= 0 {
+			return opts, usagef("-weld distance must be positive and finite, got %v", weldDist)
+		}
+		opts.WeldDistance = weldDist
+	}
+
+	if strings.TrimSpace(displaceStr) != "" {
+		kind, strength, scale, err := parseDisplaceFlag(displaceStr)
+		if err != nil {
+			return opts, err
+		}
+		opts.DisplaceType = kind
+		opts.DisplaceStrength = strength
+		opts.DisplaceScale = scale
+	}
+
+	shrinkwrapTarget = strings.TrimSpace(shrinkwrapTarget)
+	if math.IsNaN(shrinkwrapOffset) || math.IsInf(shrinkwrapOffset, 0) {
+		return opts, usagef("-shrinkwrap-offset must be finite, got %v", shrinkwrapOffset)
+	}
+	if set["shrinkwrap-offset"] && shrinkwrapTarget == "" {
+		return opts, usagef("-shrinkwrap-offset needs -shrinkwrap")
+	}
+	if shrinkwrapTarget != "" {
+		opts.ShrinkwrapTarget = shrinkwrapTarget
+		opts.ShrinkwrapOffset = shrinkwrapOffset
+	}
+
+	if set["solidify"] || solidifyThickness != 0 {
+		if math.IsNaN(solidifyThickness) || math.IsInf(solidifyThickness, 0) || solidifyThickness <= 0 {
+			return opts, usagef("-solidify thickness must be positive and finite, got %v", solidifyThickness)
+		}
+		opts.SolidifyThickness = solidifyThickness
+	}
+	if math.IsNaN(solidifyOffset) || math.IsInf(solidifyOffset, 0) || solidifyOffset < -1 || solidifyOffset > 1 {
+		return opts, usagef("-solidify-offset must be in [-1, 1], got %v", solidifyOffset)
+	}
+	if set["solidify-offset"] && opts.SolidifyThickness <= 0 {
+		return opts, usagef("-solidify-offset needs -solidify")
+	}
+	opts.SolidifyOffset = solidifyOffset
+
+	if set["array"] || arrayCount != 0 {
+		if arrayCount < 2 {
+			return opts, usagef("-array count must be at least 2, got %d", arrayCount)
+		}
+		opts.ArrayCount = arrayCount
+	}
+	arrayOffsetStr = strings.TrimSpace(arrayOffsetStr)
+	arrayRadialStr = strings.TrimSpace(arrayRadialStr)
+	if arrayOffsetStr != "" && arrayRadialStr != "" {
+		return opts, usagef("-array-offset and -array-radial cannot be used together")
+	}
+	if (arrayOffsetStr != "" || arrayRadialStr != "") && opts.ArrayCount < 2 {
+		return opts, usagef("-array-offset and -array-radial need -array")
+	}
+	if arrayOffsetStr != "" {
+		v, err := parseArrayOffsetFlag("-array-offset", arrayOffsetStr)
+		if err != nil {
+			return opts, err
+		}
+		opts.ArrayOffset = v
+		opts.ArrayOffsetSet = true
+	}
+	if arrayRadialStr != "" {
+		ax, deg, err := parseAxisValue("-array-radial", arrayRadialStr)
+		if err != nil {
+			return opts, err
+		}
+		opts.ArrayRadialAxis = ax
+		opts.ArrayRadialDeg = deg
+	}
+
+	if set["edge-split"] || edgeSplitDeg != -1 {
+		if math.IsNaN(edgeSplitDeg) || math.IsInf(edgeSplitDeg, 0) || edgeSplitDeg < 0 || edgeSplitDeg > 180 {
+			return opts, usagef("-edge-split angle must be in [0, 180], got %v", edgeSplitDeg)
+		}
+		opts.EdgeSplit = true
+		opts.EdgeSplitAngle = edgeSplitDeg
+	}
+
+	mode := scene.WeightedNormalMode(strings.ToLower(strings.TrimSpace(weightedNormalMode)))
+	switch mode {
+	case scene.WeightedNormalArea, scene.WeightedNormalAngle, scene.WeightedNormalAreaAngle:
+	default:
+		return opts, usagef("-weighted-normal-mode must be area, angle or area-angle, got %q", weightedNormalMode)
+	}
+	if weightedNormal || set["weighted-normal-mode"] {
+		opts.WeightedNormal = true
+		opts.WeightedNormalMode = mode
+	}
+
+	return opts, nil
+}
+
+func parseDisplaceFlag(s string) (scene.DisplaceKind, float64, float64, error) {
+	parts := strings.Split(strings.TrimSpace(s), ":")
+	if len(parts) < 2 || len(parts) > 3 {
+		return "", 0, 0, usagef("-displace expects type:strength[:scale] (e.g. fbm:0.05:2), got %q", s)
+	}
+	kind := scene.DisplaceKind(strings.ToLower(strings.TrimSpace(parts[0])))
+	switch kind {
+	case scene.DisplaceFBM, scene.DisplaceVoronoi, scene.DisplaceWave:
+	default:
+		return "", 0, 0, usagef("-displace type must be fbm, voronoi or wave, got %q", parts[0])
+	}
+	strength, err := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if err != nil || math.IsNaN(strength) || math.IsInf(strength, 0) {
+		return "", 0, 0, usagef("-displace strength must be finite, got %q", parts[1])
+	}
+	scale := 1.0
+	if len(parts) == 3 {
+		scale, err = strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+		if err != nil || math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+			return "", 0, 0, usagef("-displace scale must be positive and finite, got %q", parts[2])
+		}
+	}
+	return kind, strength, scale, nil
+}
+
+func parseArrayOffsetFlag(flagName, s string) (math3d.Vec3, error) {
+	parts := strings.Split(strings.TrimSpace(s), ",")
+	if len(parts) != 3 {
+		return math3d.Vec3{}, usagef("%s expects x,y,z (e.g. 1,0,0), got %q", flagName, s)
+	}
+	var vals [3]float32
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return math3d.Vec3{}, usagef("%s expects finite numbers, got %q", flagName, s)
+		}
+		vals[i] = float32(v)
+	}
+	return math3d.Vec3{X: vals[0], Y: vals[1], Z: vals[2]}, nil
 }
 
 // defaultUVSize is the texture size -unwrap-uv pads its charts for unless -uv-size says otherwise.
