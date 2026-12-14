@@ -4759,6 +4759,27 @@ kiln perf [flags] <scene.yaml|asset.glb>
 | `-target preset` | `desktop` | target platform budget preset: mobile, web, vr, console or desktop |
 | `-top N` | `5` | number of top offenders to list per category N |
 
+## kiln tavern
+
+Generate procedural medieval tavern and inn interior assets (bar counters, hearths, feast tables, wine racks, chandeliers, booths, keg stands, and tavern hall dioramas).
+
+```sh
+kiln tavern [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clutter density` | `0.7` | prop clutter density in \[0, 1\] (tankards, bottles, candles, plates, casks) |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm hearth and candlelight framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `rustic` | material and wood style: rustic, noble, nordic, coastal |
+| `-type preset` | `bar-counter` | tavern interior preset: bar-counter, hearth-fireplace, feast-table, wine-rack, wheel-chandelier, tavern-booth, keg-stand, tavern-hall |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
