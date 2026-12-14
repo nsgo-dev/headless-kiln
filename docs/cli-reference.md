@@ -5699,43 +5699,22 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
 | `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
 
-## kiln unwrap
+## kiln topo
 
-Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
+Apply Blender Edit Mode mesh topology and shading operations (subdivide, poke, flat, smooth, flip).
 
 ```sh
-kiln unwrap [flags] <input.glb>
+kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-axis axis` | `y` | projection axis: y, x, or z |
-| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (required) |
-| `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
-| `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
-| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
-| `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
-
-## kiln animloop
-
-Close animation loop seams smoothly across a tail blend window and optionally repeat cycles.
-
-```sh
-kiln animloop [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blend-pct fraction` | `0.2` | tail blend window fraction of clip duration in \[0.05, 0.5\] |
-| `-check` |  | audit loop seam error without writing an output .glb |
-| `-clip name` |  | target animation clip name (default first clip) |
-| `-cycles cycles` | `1` | number of seamless loop cycles to emit (>= 1) |
-| `-fps rate` |  | optional uniform resample rate in frames per second (0 keeps original keyframes) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required unless -check is set |
+| `-levels count` | `1` | subdivision level count (1-4, used by subdivide) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-topo.glb) |
+| `-op op` | `subdivide` | topology or shading op: subdivide, poke, flat, smooth or flip |
+| `-poke-offset metres` |  | outward centroid offset in metres along each face normal (used by poke) |
+| `-recalc-tangents` | `true` | recompute glTF tangents after topology or normal updates |
 
 ## kiln skill
 
