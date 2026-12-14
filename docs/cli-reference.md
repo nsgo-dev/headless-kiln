@@ -12861,6 +12861,27 @@ kiln texnebula [flags]
 | `-star-density multiplier` | `1` | starfield density multiplier (0..5; 0 disables stars) |
 | `-width pixels` | `512` | output width in pixels (32..4096) |
 
+## kiln texwaternormal
+
+Synthesize seamless, loop-animatable Gerstner-wave and capillary ripple tangent-space water normal maps.
+
+```sh
+kiln texwaternormal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-flip-y` |  | negate green Y channel for DirectX -Y normal convention |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output tangent-space water normal map PNG or JPEG file (required) |
+| `-phase phase` |  | looping animation phase in \[0, 1) where 0 and 1 match identically |
+| `-preset preset` | `ocean` | water surface preset (ocean, pond, rain, river) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size size` | `256` | square output texture size in pixels (32..2048) |
+| `-strength intensity` | `1` | normal slope intensity (> 0) |
+| `-waves drops` | `12` | number of harmonic wave components or rain drops (2..48) |
+| `-wind-angle angle` | `30` | dominant wave travel angle in degrees |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
