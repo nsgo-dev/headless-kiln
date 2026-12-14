@@ -66,6 +66,8 @@ type fpPartInfo struct {
 	projection    *meshProjection
 	anime         animeSurface
 	alpha, cutoff float32
+	blended       bool
+	blend         scenemodel.MaterialBlend
 	albedo        *previewAlbedo
 	uvTransform   render3d.UVTransform
 	nmap          *lookdevNormalMap
@@ -369,6 +371,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		tint, tinted := d.ObjectColor()
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
+			if target != nil && p.Material.AlphaMode == render3d.AlphaBlend {
+				continue
+			}
 			m := p.Mesh
 			nv := len(m.Positions)
 			if nv < 3 {
@@ -456,6 +461,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				anime:       animeSurface{tag: tag, metallic: p.Material.Metallic, roughness: p.Material.Roughness, emissive: p.Material.Emissive},
 				nmap:        nmap,
 				alpha:       p.Material.BaseColor.W,
+				blended:     useColor && p.Material.AlphaMode == render3d.AlphaBlend,
+				blend:       p.Material.Blend,
 				cutoff:      cutoff,
 				albedo:      albedo,
 				uvTransform: p.Material.UVTransform.Normalized(),
@@ -861,6 +868,115 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		}
 	}
 
+	// Both passes use the same material evaluation at the fragment's own depth.
+	shade := func(triID int32, z, w0, w1 float32, x, y int) (color.RGBA, math3d.Vec3, float32) {
+		t := &tris[triID]
+		alpha := parts[t.partIdx].alpha
+		w2 := 1 - w0 - w1
+
+		a0, a1, a2 := t.perspective(w0, w1, w2)
+		var c color.RGBA
+		var vn math3d.Vec3
+
+		if shading == ShadingSilhouette {
+			c = color.RGBA{R: 232, G: 236, B: 244, A: 255}
+		} else if shading == ShadingDepth {
+			// Invert NDC depth [0..1] so nearer surfaces are brighter.
+			g := clampByte(float64(1-z) * 255)
+			c = color.RGBA{R: g, G: g, B: g, A: 255}
+		} else {
+			norm := math3d.Vec3{
+				X: t.nx0*a0 + t.nx1*a1 + t.nx2*a2,
+				Y: t.ny0*a0 + t.ny1*a1 + t.ny2*a2,
+				Z: t.nz0*a0 + t.nz1*a1 + t.nz2*a2,
+			}
+			if norm.LenSq() > 1e-12 {
+				norm = norm.Norm()
+			}
+			part := &parts[t.partIdx]
+			var surface render3d.TerrainEvalResult
+			if part.terrain != nil {
+				uv := math3d.Vec2{X: t.u0*a0 + t.u1*a1 + t.u2*a2, Y: t.v0*a0 + t.v1*a1 + t.v2*a2}
+				ndc := math3d.Vec3{X: 2*(float32(x)+offX+.5)/fw - 1, Y: 1 - 2*(float32(y)+offY+.5)/fh, Z: z}
+				surface = part.terrain.evaluate(uv, norm, ndc, t.terrainFootprint(uv, w0, w1, w2, fw, fh))
+				norm = surface.Normal
+			}
+			if proj := part.projection; proj != nil && proj.normal != nil && !proj.skinned {
+				local := proj.perturb(t.localPosition(a0, a1, a2), t.localNormal(a0, a1, a2), part.uvTransform)
+				if wn := mulNormMat(proj.normalMatrix, local); wn.LenSq() > 1e-12 {
+					norm = wn.Norm()
+				}
+			}
+			if part.nmap != nil {
+				uv := math3d.Vec2{
+					X: t.u0*a0 + t.u1*a1 + t.u2*a2,
+					Y: t.v0*a0 + t.v1*a1 + t.v2*a2,
+				}
+				tan := math3d.Vec4{
+					X: t.tx0*a0 + t.tx1*a1 + t.tx2*a2,
+					Y: t.ty0*a0 + t.ty1*a1 + t.ty2*a2,
+					Z: t.tz0*a0 + t.tz1*a1 + t.tz2*a2,
+					W: t.tw0*a0 + t.tw1*a1 + t.tw2*a2,
+				}
+				norm = part.nmap.perturb(norm, tan, uv)
+			}
+			vn = math3d.Vec3{
+				X: norm.Dot(camRight),
+				Y: norm.Dot(camUp),
+				Z: norm.Dot(camBack),
+			}
+			if vn.LenSq() > 1e-12 {
+				vn = vn.Norm()
+			}
+			switch shading {
+			case ShadingMatcap:
+				c = sampleMatcap(vn, matcap)
+			case ShadingClay:
+				c = sampleFastClay(vn)
+			case ShadingNormal:
+				c = color.RGBA{
+					R: clampByte((float64(norm.X)*0.5 + 0.5) * 255),
+					G: clampByte((float64(norm.Y)*0.5 + 0.5) * 255),
+					B: clampByte((float64(norm.Z)*0.5 + 0.5) * 255),
+					A: 255,
+				}
+			case ShadingUnlit, ShadingLit, ShadingAnime:
+				r, g, bl := part.baseColor[0], part.baseColor[1], part.baseColor[2]
+				if part.terrain != nil {
+					r *= surface.BaseColor.X
+					g *= surface.BaseColor.Y
+					bl *= surface.BaseColor.Z
+				}
+				if part.hasVCol {
+					alpha *= t.alpha0*a0 + t.alpha1*a1 + t.alpha2*a2
+					r *= t.r0*a0 + t.r1*a1 + t.r2*a2
+					g *= t.g0*a0 + t.g1*a1 + t.g2*a2
+					bl *= t.b0*a0 + t.b1*a1 + t.b2*a2
+				}
+				if part.albedo != nil {
+					sample := part.sampleAlbedo(t, a0, a1, a2, w0, w1, w2)
+					alpha *= float32(sample[3])
+					r *= float32(sample[0])
+					g *= float32(sample[1])
+					bl *= float32(sample[2])
+				}
+				if shading == ShadingAnime {
+					paint := part.anime
+					if part.terrain != nil {
+						paint.metallic, paint.roughness = surface.Metallic, surface.Roughness
+					}
+					c = anime.shade(float32(x)+offX, float32(y)+offY, z, norm, math3d.Vec3{X: r, Y: g, Z: bl}, paint)
+				} else if shading == ShadingUnlit {
+					c = linearToSRGB8(r, g, bl)
+				} else {
+					c = sampleFastLit(vn, r, g, bl)
+				}
+			}
+		}
+
+		return c, vn, alpha
+	}
+
 	// Stage 3: Parallel deferred tile rasterization.
 	var nextTile atomic.Int32
 	var anyDrew atomic.Bool
@@ -872,6 +988,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		go func() {
 			defer wg.Done()
 			var (
+				layers  *fpLayers
 				tileZ   [fastTilePixels]float32
 				tileTri [fastTilePixels]int32
 				tileW0  [fastTilePixels]float32
@@ -952,7 +1069,14 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 									if z >= 0 && z <= 1 {
 										li := rowOff + (x - xStart)
 										// Strict '<' preserves deterministic tie-breaking by triangle order.
-										if z < tileZ[li] && parts[t.partIdx].covered(t, w0, w1, w2) {
+										if parts[t.partIdx].blended {
+											if z < tileZ[li] && t.ownsSample(float32(x+region.Min.X)+.5, float32(y+region.Min.Y)+.5) {
+												if layers == nil {
+													layers = new(fpLayers)
+												}
+												layers[li] = append(layers[li], fpLayer{triID, z, w0, w1})
+											}
+										} else if z < tileZ[li] && parts[t.partIdx].covered(t, w0, w1, w2) {
 											tileZ[li] = z
 											tileTri[li] = triID
 											tileW0[li] = w0
@@ -982,7 +1106,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					}
 					continue
 				}
-				// Deferred shading pass: shade each visible pixel at most once.
+				// Shade the nearest opaque surface first, then the visible transparent fragments from back to front.
 				for ly := range th {
 					y := yStart + ly
 					lRow := ly * tw
@@ -990,121 +1114,47 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					bufRow := y * w
 					for lx := range tw {
 						li := lRow + lx
-						triID := tileTri[li]
-						if triID < 0 {
+						var visible []fpLayer
+						if layers != nil {
+							visible = layers.visible(li, tileZ[li])
+						}
+						if tileTri[li] < 0 && len(visible) == 0 {
 							continue
 						}
-						localDrew = localDrew || shading != ShadingAnime || crop.Empty() || image.Pt(xStart+lx, y).Add(region.Min).In(crop)
-						t := &tris[triID]
-						w0 := tileW0[li]
-						w1 := tileW1[li]
-						w2 := 1 - w0 - w1
-
-						a0, a1, a2 := t.perspective(w0, w1, w2)
-						var c color.RGBA
-						var vn math3d.Vec3
-
-						if shading == ShadingSilhouette {
-							c = color.RGBA{R: 232, G: 236, B: 244, A: 255}
-						} else if shading == ShadingDepth {
-							// Invert NDC depth [0..1] so nearer surfaces are brighter.
-							g := clampByte(float64(1-tileZ[li]) * 255)
-							c = color.RGBA{R: g, G: g, B: g, A: 255}
-						} else {
-							norm := math3d.Vec3{
-								X: t.nx0*a0 + t.nx1*a1 + t.nx2*a2,
-								Y: t.ny0*a0 + t.ny1*a1 + t.ny2*a2,
-								Z: t.nz0*a0 + t.nz1*a1 + t.nz2*a2,
-							}
-							if norm.LenSq() > 1e-12 {
-								norm = norm.Norm()
-							}
-							part := &parts[t.partIdx]
-							var surface render3d.TerrainEvalResult
-							if part.terrain != nil {
-								uv := math3d.Vec2{X: t.u0*a0 + t.u1*a1 + t.u2*a2, Y: t.v0*a0 + t.v1*a1 + t.v2*a2}
-								ndc := math3d.Vec3{X: 2*(float32(xStart+lx)+offX+.5)/fw - 1, Y: 1 - 2*(float32(y)+offY+.5)/fh, Z: tileZ[li]}
-								surface = part.terrain.evaluate(uv, norm, ndc, t.terrainFootprint(uv, w0, w1, w2, fw, fh))
-								norm = surface.Normal
-							}
-							if proj := part.projection; proj != nil && proj.normal != nil && !proj.skinned {
-								local := proj.perturb(t.localPosition(a0, a1, a2), t.localNormal(a0, a1, a2), part.uvTransform)
-								if wn := mulNormMat(proj.normalMatrix, local); wn.LenSq() > 1e-12 {
-									norm = wn.Norm()
-								}
-							}
-							if part.nmap != nil {
-								uv := math3d.Vec2{
-									X: t.u0*a0 + t.u1*a1 + t.u2*a2,
-									Y: t.v0*a0 + t.v1*a1 + t.v2*a2,
-								}
-								tan := math3d.Vec4{
-									X: t.tx0*a0 + t.tx1*a1 + t.tx2*a2,
-									Y: t.ty0*a0 + t.ty1*a1 + t.ty2*a2,
-									Z: t.tz0*a0 + t.tz1*a1 + t.tz2*a2,
-									W: t.tw0*a0 + t.tw1*a1 + t.tw2*a2,
-								}
-								norm = part.nmap.perturb(norm, tan, uv)
-							}
-							vn = math3d.Vec3{
-								X: norm.Dot(camRight),
-								Y: norm.Dot(camUp),
-								Z: norm.Dot(camBack),
-							}
-							if vn.LenSq() > 1e-12 {
-								vn = vn.Norm()
-							}
-							switch shading {
-							case ShadingMatcap:
-								c = sampleMatcap(vn, matcap)
-							case ShadingClay:
-								c = sampleFastClay(vn)
-							case ShadingNormal:
-								c = color.RGBA{
-									R: clampByte((float64(norm.X)*0.5 + 0.5) * 255),
-									G: clampByte((float64(norm.Y)*0.5 + 0.5) * 255),
-									B: clampByte((float64(norm.Z)*0.5 + 0.5) * 255),
-									A: 255,
-								}
-							case ShadingUnlit, ShadingLit, ShadingAnime:
-								r, g, bl := part.baseColor[0], part.baseColor[1], part.baseColor[2]
-								if part.terrain != nil {
-									r *= surface.BaseColor.X
-									g *= surface.BaseColor.Y
-									bl *= surface.BaseColor.Z
-								}
-								if part.hasVCol {
-									r *= t.r0*a0 + t.r1*a1 + t.r2*a2
-									g *= t.g0*a0 + t.g1*a1 + t.g2*a2
-									bl *= t.b0*a0 + t.b1*a1 + t.b2*a2
-								}
-								if part.albedo != nil {
-									sample := part.sampleAlbedo(t, a0, a1, a2, w0, w1, w2)
-									r *= float32(sample[0])
-									g *= float32(sample[1])
-									bl *= float32(sample[2])
-								}
-								if shading == ShadingAnime {
-									paint := part.anime
-									if part.terrain != nil {
-										paint.metallic, paint.roughness = surface.Metallic, surface.Roughness
-									}
-									c = anime.shade(float32(xStart+lx)+offX, float32(y)+offY, tileZ[li], norm, math3d.Vec3{X: r, Y: g, Z: bl}, paint)
-								} else if shading == ShadingUnlit {
-									c = linearToSRGB8(r, g, bl)
-								} else {
-									c = sampleFastLit(vn, r, g, bl)
-								}
-							}
-						}
-
 						x := xStart + lx
 						off := imgRow + x*4
-						out.Pix[off+0], out.Pix[off+1], out.Pix[off+2], out.Pix[off+3] = c.R, c.G, c.B, c.A
-						if useCavity {
-							bi := bufRow + x
-							zFull[bi] = tileZ[li]
-							vnFull[bi] = [3]float32{vn.X, vn.Y, vn.Z}
+						var c color.RGBA
+						var vn math3d.Vec3
+						z := tileZ[li]
+						drew := tileTri[li] >= 0
+						if drew {
+							c, vn, _ = shade(tileTri[li], z, tileW0[li], tileW1[li], x, y)
+						}
+						if len(visible) > 0 {
+							if !drew {
+								c = out.RGBAAt(x, y)
+							}
+							var composite fpComposite
+							composite.over(c, float64(c.A)/255, scenemodel.MaterialBlendNormal)
+							for _, f := range visible {
+								src, n, alpha := shade(f.tri, f.z, f.w0, f.w1, x, y)
+								mode := parts[tris[f.tri].partIdx].blend
+								if !(alpha > 0) && mode != scenemodel.MaterialBlendMultiply && mode != scenemodel.MaterialBlendScreen {
+									continue
+								}
+								composite.over(src, float64(max(0, min(1, alpha))), mode)
+								z, vn, drew = f.z, n, true
+							}
+							c = composite.rgba()
+						}
+						if drew {
+							out.Pix[off+0], out.Pix[off+1], out.Pix[off+2], out.Pix[off+3] = c.R, c.G, c.B, c.A
+							if useCavity {
+								bi := bufRow + x
+								zFull[bi] = z
+								vnFull[bi] = [3]float32{vn.X, vn.Y, vn.Z}
+							}
+							localDrew = localDrew || shading != ShadingAnime || crop.Empty() || image.Pt(x, y).Add(region.Min).In(crop)
 						}
 					}
 				}
@@ -1190,8 +1240,7 @@ func linearToSRGB8(r, g, b float32) color.RGBA {
 	return color.RGBA{R: previewChannel(r), G: previewChannel(g), B: previewChannel(b), A: 255}
 }
 
-// applyFastCavity modulates shaded pixels with a lightweight 4-neighbor screen-space
-// ridge/valley cavity and depth-silhouette accent so bevels, creases, and silhouettes read clearly.
+// Keep cavity highlights within the premultiplied alpha of the composited surface.
 func applyFastCavity(out *image.RGBA, zbuf []float32, vn [][3]float32, w, h, workers int) {
 	if w < 3 || h < 3 {
 		return
@@ -1265,9 +1314,9 @@ func applyFastCavity(out *image.RGBA, zbuf []float32, vn [][3]float32, w, h, wor
 					continue
 				}
 				off := imgRow + x*4
-				out.Pix[off+0] = clampByte(float64(out.Pix[off+0]) * float64(mul))
-				out.Pix[off+1] = clampByte(float64(out.Pix[off+1]) * float64(mul))
-				out.Pix[off+2] = clampByte(float64(out.Pix[off+2]) * float64(mul))
+				out.Pix[off+0] = min(out.Pix[off+3], clampByte(float64(out.Pix[off+0])*float64(mul)))
+				out.Pix[off+1] = min(out.Pix[off+3], clampByte(float64(out.Pix[off+1])*float64(mul)))
+				out.Pix[off+2] = min(out.Pix[off+3], clampByte(float64(out.Pix[off+2])*float64(mul)))
 			}
 		}
 	}
