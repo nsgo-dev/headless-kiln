@@ -11942,6 +11942,25 @@ kiln meshskinfix [flags] <input.glb>
 | `-prune threshold` | `0.001` | prune bone weights strictly below threshold in \[0, 0.5\] |
 | `-sort` | `true` | sort each vertex's (joint, weight) pairs descending by weight |
 
+## kiln meshsymmetry
+
+Clip and symmetrize a mesh across an X, Y or Z plane with center-seam snapping and UV options.
+
+```sh
+kiln meshsymmetry [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-direction direction` | `+x-to--x` | symmetry direction: +x-to--x, -x-to-+x, +y-to--y, -y-to-+y, +z-to--z or -z-to-+z |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mirror-uv` |  | mirror TEXCOORD\_0.u -> 1 - u on the mirrored half |
+| `-o file` |  | output GLB file (required) |
+| `-offset coordinate` |  | symmetry plane coordinate along the chosen axis in metres |
+| `-recompute-normals` |  | recompute smooth area-weighted normals across the welded center seam |
+| `-shift-uv offset` |  | optional U offset added to the mirrored half UVs (e.g. 1.0 for UDIM+1 baking) |
+| `-weld tolerance` | `0.0001` | center-plane snap tolerance in metres (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
