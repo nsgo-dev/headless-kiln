@@ -6372,6 +6372,31 @@ kiln courtroom [flags]
 | `-type preset` | `judge-bench` | courtroom prop preset: judge-bench, witness-stand, jury-box, counsel-table, gallery-pew, gavel-lectern, scales-seal, courtroom-hall |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln vtxcolor
+
+Paint procedural vertex color attributes (height, radial, slope, noise, solid, checker) into glTF COLOR\_0 for game shaders, wind weights and blend masks.
+
+```sh
+kiln vtxcolor [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis name` | `y` | axis name for height, radial and slope modes: x, y or z |
+| `-blend mode` | `replace` | blend mode against existing COLOR\_0: replace, multiply, add or lerp |
+| `-channel channel` | `rgba` | target COLOR\_0 channel: rgba, rgb, r, g, b or a |
+| `-color-a color` | `#000000` | hex color at mask t=0 (#RGB, #RGBA, #RRGGBB or #RRGGBBAA) |
+| `-color-b color` | `#ffffff` | hex color at mask t=1 (#RGB, #RGBA, #RRGGBB or #RRGGBBAA) |
+| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (>= 0) |
+| `-invert` |  | invert mask values (1 - t) before power and contrast |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `height` | procedural mask mode: height, radial, slope, noise, solid or checker |
+| `-o file` |  | output GLB file (required) |
+| `-opacity opacity` | `1` | blend opacity in \[0, 1\] |
+| `-power exponent` | `1` | gamma curve exponent (> 0) applied to the mask |
+| `-scale scale` | `1` | spatial frequency scale (> 0) for noise and checker modes |
+| `-seed seed` | `1` | deterministic seed for -mode noise |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
