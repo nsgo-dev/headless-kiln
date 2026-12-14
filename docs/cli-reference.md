@@ -10481,6 +10481,33 @@ kiln animdedup [flags] <input.glb>
 | `-scale-tol error` | `0.0001` | maximum scale component error (>= 0) |
 | `-weight-tol error` | `0.0001` | maximum morph target weight error (>= 0) |
 
+## kiln meshuvtransform
+
+Scale, offset, rotate, flip or normalize TEXCOORD\_0/TEXCOORD\_1 UVs in a GLB.
+
+```sh
+kiln meshuvtransform [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channel index` |  | UV channel index: 0 for TEXCOORD\_0 or 1 for TEXCOORD\_1 |
+| `-flip-u` |  | mirror U coordinates (1 - u) |
+| `-flip-v` |  | mirror V coordinates (1 - v) for OpenGL/DirectX conversion |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-aspect` | `true` | preserve UV aspect ratio when -normalize is enabled |
+| `-margin fraction` |  | border padding fraction in \[0, 0.25\] when -normalize is enabled |
+| `-normalize` |  | fit transformed UVs into \[margin, 1-margin\]^2 |
+| `-o file` |  | output GLB file (required) |
+| `-offset-u offset` |  | horizontal UV translation offset |
+| `-offset-v offset` |  | vertical UV translation offset |
+| `-pivot-u coordinate` | `0.5` | horizontal pivot coordinate for scale and rotation |
+| `-pivot-v coordinate` | `0.5` | vertical pivot coordinate for scale and rotation |
+| `-recompute-tangents` |  | refresh vertex TANGENT vectors after UV transformation |
+| `-rotate degrees` |  | counter-clockwise UV rotation in degrees around the pivot |
+| `-scale-u factor` | `1` | horizontal UV tiling factor (non-zero) |
+| `-scale-v factor` | `1` | vertical UV tiling factor (non-zero) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
