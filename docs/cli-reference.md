@@ -5541,6 +5541,23 @@ kiln extrude [flags]
 | `-scale s` | `1` | uniform 2D contour scale factor s (> 0) |
 | `-teeth N` | `12` | gear tooth count N for -preset gear (clamped 4-48) |
 
+## kiln edgesplit
+
+Split sharp edges exceeding a dihedral angle threshold (and optional UV seams) into per-smoothing-group normals and glTF tangents.
+
+```sh
+kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `30` | dihedral crease angle threshold in degrees (0-180); edges sharper than this are split |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-edgesplit.glb) |
+| `-recalc-tangents` | `true` | recompute glTF tangents after splitting and smooth-group normal calculation |
+| `-reweld` | `true` | group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle |
+| `-split-uv-seams` |  | also split edges where UV coordinates are discontinuous across adjacent triangles |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
