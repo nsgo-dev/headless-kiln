@@ -14097,6 +14097,28 @@ kiln meshlantern [flags]
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style string` | `medieval` | lantern style: medieval, paper, stone, hurricane, or wall |
 
+## kiln meshballista
+
+Generate a procedural medieval siege ballista, Roman scorpion, rampart turret, harpoon launcher, or elven repeating ballista GLB.
+
+```sh
+kiln meshballista [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-elevation angle` | `10` | aim pitch angle in degrees (in \[-15, 45\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.2` | firing rail length in metres (in \[0.4, 20\]) |
+| `-loaded` | `true` | draw the bowstring back and place a bolt or harpoon on the rail |
+| `-metal-color #RRGGBB` | `#4a4f55` | sRGB #RRGGBB colour for iron/brass fittings and bolt heads |
+| `-o file` |  | output GLB file (required) |
+| `-rope-color #RRGGBB` | `#b89c6f` | sRGB #RRGGBB colour for torsion skeins, bowstring, and rope coils |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-span wingspan` | `2` | bow-arm tip-to-tip wingspan in metres (in \[0.4, 20\]) |
+| `-style style` | `siege` | ballista style: siege, scorpion, rampart, harpoon, or elven |
+| `-wood-color #RRGGBB` | `#6b4423` | sRGB #RRGGBB colour for timber frame components |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
