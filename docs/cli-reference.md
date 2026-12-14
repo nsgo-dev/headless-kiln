@@ -7138,6 +7138,25 @@ kiln vineyard [flags]
 | `-type preset` | `grape-trellis` | vineyard prop preset: grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table, tuscan-vineyard |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln animdecimate
+
+Decimate animation keyframes with error-bounded Ramer-Douglas-Peucker simplification.
+
+```sh
+kiln animdecimate [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-collapse-constant` |  | collapse constant channels down to 1 keyframe instead of 2 endpoint keyframes |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), required |
+| `-pos-tol meters` | `0.001` | maximum translation Euclidean error in meters |
+| `-rot-tol-deg degrees` | `0.25` | maximum rotation geodesic angular error in degrees |
+| `-scale-tol tolerance` | `0.001` | maximum scale Euclidean error tolerance |
+| `-weight-tol tolerance` | `0.001` | maximum morph-weight per-target absolute error tolerance |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
