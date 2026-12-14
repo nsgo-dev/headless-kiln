@@ -1,0 +1,175 @@
+package render
+
+import (
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
+	"image"
+	"image/color"
+	"math"
+)
+
+type previewGlass struct {
+	factor, ior float32
+	mask        *texsample.Sampler
+	alphaBlend  bool
+}
+
+func transmits(m *scenemodel.Material) bool {
+	return m.Transmission > 0 && !m.Unlit && m.Shader == nil && m.Metallic < 1
+}
+
+func hasPreviewGlass(b *scenemodel.Built) bool {
+	if b != nil {
+		for _, d := range b.Drawables {
+			if d == nil {
+				continue
+			}
+			for i := range d.Parts {
+				if transmits(&d.Parts[i].Material) {
+					return true
+				}
+			}
+		}
+		for _, terrain := range b.TerrainList {
+			if terrain == nil {
+				continue
+			}
+			for _, layer := range terrain.Foliage {
+				if layer == nil {
+					continue
+				}
+				for i := range layer.Parts {
+					if transmits(&layer.Parts[i].Material) {
+						return true
+					}
+				}
+			}
+		}
+
+	}
+	return false
+}
+
+func (p *fpPartInfo) transmissionAt(t *fpTri, a, b, c float32) float32 {
+	g := p.glass
+	if g.mask == nil {
+		return clamp01f32(g.factor)
+	}
+	sample := func(u, v float32) float32 {
+		uv := p.uvTransform
+		return float32(g.mask.Sample(float64(u*uv.Scale[0]+uv.Offset[0]), float64(v*uv.Scale[1]+uv.Offset[1]), false)[0])
+	}
+	pos := t.localPosition(a, b, c)
+	if p.projection == nil {
+		return clamp01f32(g.factor * sample(pos.X, pos.Y))
+	}
+	w := render3d.EvaluateTerrainTriplanarWeights(t.localNormal(a, b, c), render3d.DefaultTerrainTriplanarSharp)
+	return clamp01f32(g.factor * (w.X*sample(pos.Z, -pos.Y) + w.Y*sample(pos.X, pos.Z) + w.Z*sample(pos.X, -pos.Y)))
+}
+
+// The second pass reads an immutable, opaque color and depth buffer across tile boundaries.
+type transmissionFrame struct {
+	background *image.RGBA
+	depth      []float32
+	proj, inv  math3d.Mat4
+	ortho      bool
+}
+
+func newTransmissionFrame(cam *scene3d.Camera, w, h int) *transmissionFrame {
+	proj := cam.ProjMatrix()
+	inv, ok := proj.Inverse()
+	if !ok {
+		return nil
+	}
+	f := &transmissionFrame{depth: make([]float32, w*h), proj: proj, inv: inv, ortho: cam.Projection.Kind == scene3d.ProjectionOrthographic}
+	for i := range f.depth {
+		f.depth[i] = 2
+	}
+	return f
+}
+
+// Refract at the visible interface and intersect the view-space plane of the opaque sample. No exit interface or off-screen geometry is available in this preview.
+func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior float32) (float32, float32, float32) {
+	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
+	px, py := float32(x), float32(y)
+	ndc := math3d.Vec3{X: 2*(px+.5)/float32(w) - 1, Y: 1 - 2*(py+.5)/float32(h), Z: z}
+	pos := f.inv.TransformPoint(ndc)
+	ray := math3d.Vec3{Z: -1}
+	if !f.ortho {
+		ray = pos.Norm()
+	}
+	cos := -n.Dot(ray)
+	if cos < 0 {
+		n = n.Scale(-1)
+		cos = -cos
+	}
+	cos = clamp01f32(cos)
+	bg := f.depth[y*w+x]
+	if bg > 1 || bg <= z || ior == 1 {
+		return px, py, cos
+	}
+	eta := 1 / ior
+	k := 1 - eta*eta*(1-cos*cos)
+	if k <= 0 {
+		return px, py, 0
+	}
+	dir := ray.Scale(eta).Add(n.Scale(eta*cos - float32(math.Sqrt(float64(k)))))
+	if dir.Z >= -1e-5 {
+		return px, py, cos
+	}
+	ndc.Z = bg
+	travel := (f.inv.TransformPoint(ndc).Z - pos.Z) / dir.Z
+	hit := f.proj.TransformPoint(pos.Add(dir.Scale(travel)))
+	if !(hit.X >= -1 && hit.X <= 1 && hit.Y >= -1 && hit.Y <= 1) {
+		return px, py, cos
+	}
+	return (hit.X+1)*.5*float32(w) - .5, (1-hit.Y)*.5*float32(h) - .5, cos
+}
+
+func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, p *fpPartInfo, amount float32) color.RGBA {
+	if amount <= 0 {
+		return src
+	}
+	ior := max(1, p.glass.ior)
+	u, v, cos := f.refract(x, y, z, n, ior)
+	metal := clamp01f32(p.anime.metallic)
+	r := (ior - 1) / (ior + 1)
+	m := 1 - cos
+	through := amount * (1 - metal) * (1 - m*m*m*m*m)
+	bg := f.sample(u, v, z, x, y, clamp01f32(p.anime.roughness))
+	channel := func(c uint8, tint, behind float32) uint8 {
+		f0 := r*r*(1-metal) + tint*metal
+		weight := through * (1 - clamp01f32(f0))
+		return previewChannel(float32(previewLinear[c])*(1-weight) + weight*tint*behind)
+	}
+	return color.RGBA{R: channel(src.R, base.X, bg.X), G: channel(src.G, base.Y, bg.Y), B: channel(src.B, base.Z, bg.Z), A: 255}
+}
+
+func (f *transmissionFrame) sample(u, v, z float32, x, y int, roughness float32) math3d.Vec3 {
+	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
+	read := func(i, j int) math3d.Vec3 {
+		i, j = min(w-1, max(0, i)), min(h-1, max(0, j))
+		// Do not pull a foreground object through the glass.
+		if f.depth[j*w+i] <= z {
+			i, j = x, y
+		}
+		c := f.background.RGBAAt(i, j)
+		return math3d.Vec3{X: float32(previewLinear[c.R]), Y: float32(previewLinear[c.G]), Z: float32(previewLinear[c.B])}
+	}
+	tap := func(a, b float32) math3d.Vec3 {
+		i, j := int(math.Floor(float64(a))), int(math.Floor(float64(b)))
+		tx, ty := a-float32(i), b-float32(j)
+		upper := read(i, j).Scale(1 - tx).Add(read(i+1, j).Scale(tx))
+		lower := read(i, j+1).Scale(1 - tx).Add(read(i+1, j+1).Scale(tx))
+		return upper.Scale(1 - ty).Add(lower.Scale(ty))
+	}
+	center := tap(u, v)
+	if roughness <= .08 {
+		return center
+	}
+	d := roughness * roughness * 3
+	return center.Scale(2).Add(tap(u+d, v)).Add(tap(u-d, v)).Add(tap(u, v+d)).Add(tap(u, v-d)).Scale(1. / 6)
+}
