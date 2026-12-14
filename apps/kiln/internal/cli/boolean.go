@@ -1,0 +1,203 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var booleanCommand = &command{
+	name:    "boolean",
+	args:    "<base.glb> <cutter.glb>",
+	summary: "Run a Blender-style two-mesh boolean modifier (difference, union, intersect) with cutter placement, cut-face material transfer, auto-UV and creased outward normals",
+	define:  defineBoolean,
+}
+
+type booleanResult struct {
+	result
+	Base     string   `json:"base"`
+	Cutter   string   `json:"cutter"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.MeshBooleanReport
+}
+
+func defineBoolean(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		opStr         string
+		offsetStr     string
+		rotStr        string
+		scaleStr      string
+		cutMaterial   string
+		cutColor      string
+		autoUV        bool
+		uvScale       float64
+		recalcNormals bool
+		hardAngleDeg  float64
+		repair        bool
+		out           string
+		asJSON        bool
+	)
+	fs.StringVar(&opStr, "op", string(author.MeshBooleanDifference), "boolean `operation`: difference, union or intersect")
+	fs.StringVar(&offsetStr, "offset", "", "cutter translation `x,y,z` in metres before applying the boolean")
+	fs.StringVar(&rotStr, "rot", "", "cutter Euler rotation `rx,ry,rz` in degrees before applying the boolean")
+	fs.StringVar(&scaleStr, "scale", "", "cutter scale `sx,sy,sz` or uniform float `s` before applying the boolean")
+	fs.StringVar(&cutMaterial, "cut-material", "", "material slot `name` assigned to faces originating from the cutter surface")
+	fs.StringVar(&cutColor, "cut-color", "", "sRGB hex color `#RRGGBB` for the cut-face material")
+	fs.BoolVar(&autoUV, "auto-uv", true, "generate world-scale triplanar UVs on cut faces (and faces without UVs)")
+	fs.Float64Var(&uvScale, "uv-scale", author.DefaultBooleanUVScale, "world-scale triplanar UV tiling factor in `units/metre` for -auto-uv")
+	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute creased outward normals and glTF tangents on the result")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultBooleanHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.BoolVar(&repair, "repair", true, "automatically weld, orient and close non-watertight input meshes before boolean")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<base>-<op>.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 2 {
+			return usagef("boolean takes two mesh files (<base.glb> <cutter.glb>), got %d arguments", len(args))
+		}
+		basePath := args[0]
+		cutterPath := args[1]
+
+		op, err := author.ParseMeshBooleanOp(opStr)
+		if err != nil {
+			return usagef("-op: %v", err)
+		}
+
+		var offset [3]float64
+		if strings.TrimSpace(offsetStr) != "" {
+			offset, err = author.ParseBooleanVec3(offsetStr)
+			if err != nil {
+				return usagef("-offset: %v", err)
+			}
+		}
+		var rotDeg [3]float64
+		if strings.TrimSpace(rotStr) != "" {
+			rotDeg, err = author.ParseBooleanVec3(rotStr)
+			if err != nil {
+				return usagef("-rot: %v", err)
+			}
+		}
+		scale := [3]float64{1, 1, 1}
+		if strings.TrimSpace(scaleStr) != "" {
+			scale, err = author.ParseBooleanScale(scaleStr)
+			if err != nil {
+				return usagef("-scale: %v", err)
+			}
+		}
+		if strings.TrimSpace(cutColor) != "" {
+			if _, err := author.ParseBooleanHexColor(cutColor); err != nil {
+				return usagef("-cut-color: %v", err)
+			}
+		}
+		if math.IsNaN(uvScale) || math.IsInf(uvScale, 0) || uvScale <= 0 {
+			return usagef("-uv-scale must be > 0, got %v", uvScale)
+		}
+		if math.IsNaN(hardAngleDeg) || math.IsInf(hardAngleDeg, 0) || hardAngleDeg < 0 || hardAngleDeg > 180 {
+			return usagef("-hard-angle must be in [0, 180], got %v", hardAngleDeg)
+		}
+
+		stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(basePath), filepath.Ext(basePath)))
+		if out == "" {
+			out = filepath.Join("out", stem+"-"+string(op)+".glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := booleanResult{
+			result: result{Version: jsonVersion, Command: "boolean"},
+			Base:   basePath,
+			Cutter: cutterPath,
+			Format: format,
+		}
+
+		baseSc, baseDs, err := loadMeshInput(basePath)
+		if err != nil && baseSc == nil {
+			return fmt.Errorf("base %s: %w", basePath, err)
+		}
+		doc.Diagnostics = append(doc.Diagnostics, baseDs...)
+		if diag.HasErrors(baseDs) || baseSc == nil || baseSc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		cutterSc, cutterDs, err := loadMeshInput(cutterPath)
+		if err != nil && cutterSc == nil {
+			return fmt.Errorf("cutter %s: %w", cutterPath, err)
+		}
+		doc.Diagnostics = append(doc.Diagnostics, cutterDs...)
+		if diag.HasErrors(cutterDs) || cutterSc == nil || cutterSc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		resSc, rep, err := author.ApplyMeshBoolean(baseSc, cutterSc, author.MeshBooleanOptions{
+			Op:            op,
+			Offset:        offset,
+			RotDeg:        rotDeg,
+			Scale:         scale,
+			CutMaterial:   cutMaterial,
+			CutColor:      cutColor,
+			AutoUV:        autoUV,
+			UVScale:       uvScale,
+			RecalcNormals: recalcNormals,
+			HardAngleDeg:  hardAngleDeg,
+			RepairInputs:  repair,
+			Name:          stem,
+		})
+		if err != nil {
+			return err
+		}
+		doc.MeshBooleanReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			outBytes, err = scene.EncodeGLBFull(resSc.Built, nil)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(resSc.Built, format, basePath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%s, %d triangles, %d cut-face triangles, volume=%.6g, watertight=%v, %d bytes)\n",
+				out, rep.Op, rep.ResultTriangles, rep.CutFaceTriangles, rep.ResultVolume, rep.Watertight, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}

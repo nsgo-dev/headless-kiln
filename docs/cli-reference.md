@@ -4224,6 +4224,30 @@ kiln animbake [flags] <model.glb>
 | `-strip-static` | `true` | collapse constant tracks down to a single 1-frame keyframe |
 | `-weight-tol tolerance` | `0.002` | maximum morph weight error tolerance for Douglas-Peucker keyframe decimation |
 
+## kiln boolean
+
+Run a Blender-style two-mesh boolean modifier (difference, union, intersect) with cutter placement, cut-face material transfer, auto-UV and creased outward normals.
+
+```sh
+kiln boolean [flags] <base.glb> <cutter.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auto-uv` | `true` | generate world-scale triplanar UVs on cut faces (and faces without UVs) |
+| `-cut-color #RRGGBB` |  | sRGB hex color #RRGGBB for the cut-face material |
+| `-cut-material name` |  | material slot name assigned to faces originating from the cutter surface |
+| `-hard-angle degrees` | `45` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<base>-\<op>.glb) |
+| `-offset x,y,z` |  | cutter translation x,y,z in metres before applying the boolean |
+| `-op operation` | `difference` | boolean operation: difference, union or intersect |
+| `-recalc-normals` | `true` | recompute creased outward normals and glTF tangents on the result |
+| `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before boolean |
+| `-rot rx,ry,rz` |  | cutter Euler rotation rx,ry,rz in degrees before applying the boolean |
+| `-scale sx,sy,sz` |  | cutter scale sx,sy,sz or uniform float \`s\` before applying the boolean |
+| `-uv-scale units/metre` | `1` | world-scale triplanar UV tiling factor in units/metre for -auto-uv |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
