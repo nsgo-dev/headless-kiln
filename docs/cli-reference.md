@@ -7844,6 +7844,31 @@ kiln texposter [flags] <input-image>
 | `-palette mode` | `levels` | palette mode: levels (uniform channel steps), gameboy, pico8, sweetie16, cga, sepia, or custom |
 | `-pixel-size size` | `1` | macro-pixel block size in pixels before palette mapping (>=1) |
 
+## kiln texcrop
+
+Auto-trim sprite margins, crop an explicit sub-rectangle, and pad to square or power-of-two canvases.
+
+```sh
+kiln texcrop [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align alignment` | `center` | sprite alignment inside padded canvas: center, top-left, or bottom-center |
+| `-auto` | `true` | auto-trim empty margins (default true unless an explicit -x/-y/-width/-height crop rectangle is given) |
+| `-bg color` | `transparent` | padded margin fill color: transparent, #RRGGBB, or #RRGGBBAA |
+| `-height pixels` |  | explicit crop height in pixels (>0; disables -auto) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-pad pixels` |  | safety margin pixels added on each side of the cropped sprite (>=0) |
+| `-pot` |  | pad the output canvas to the next power-of-two dimensions |
+| `-square` |  | pad the output canvas into a square (max(w, h) x max(w, h)) |
+| `-threshold cutoff` | `0.01` | auto-trim cutoff in \[0..1\] |
+| `-trim-by mode` | `alpha` | auto-trim mode: alpha (alpha > threshold) or corner (RGB distance from top-left pixel > threshold) |
+| `-width pixels` |  | explicit crop width in pixels (>0; disables -auto) |
+| `-x pixels` |  | explicit crop origin X in pixels (>=0) |
+| `-y pixels` |  | explicit crop origin Y in pixels (>=0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
