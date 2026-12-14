@@ -12434,6 +12434,26 @@ kiln texwarp [flags]
 | `-seed seed` | `1` | deterministic RNG seed for turbulence mode |
 | `-strength strength` | `0.05` | distortion strength in \[-2..2\] (negative pinches in bulge mode) |
 
+## kiln meshuvtile
+
+Calibrate UV texel density (px/m), apply repeat tiling, or offset UVs into a UDIM tile.
+
+```sh
+kiln meshuvtile [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-match substring` |  | optional case-insensitive material name substring filter |
+| `-o file` |  | output GLB file (required) |
+| `-repeat-u multiplier` | `1` | horizontal UV tiling multiplier (non-zero) |
+| `-repeat-v multiplier` | `1` | vertical UV tiling multiplier (non-zero) |
+| `-tex-size pixels` | `1024` | reference square texture pixels for texel density (>= 16) |
+| `-texel-density px/m` |  | target area-weighted texel density in px/m (0 disables) |
+| `-udim number` |  | UDIM tile number in 1001..1100 (0 disables) |
+| `-uv-channel index` |  | UV channel index: 0 for TEXCOORD\_0 or 1 for TEXCOORD\_1 |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

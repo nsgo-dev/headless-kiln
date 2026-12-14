@@ -1,0 +1,102 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshuvtileCommand = &command{
+	name:    "meshuvtile",
+	args:    "<input.glb>",
+	summary: "Calibrate UV texel density (px/m), apply repeat tiling, or offset UVs into a UDIM tile",
+	define:  muvtlDefine,
+}
+
+type muvtlResult struct {
+	result
+	author.MeshUVTileReport
+}
+
+func muvtlDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshUVTileOptions()
+	var (
+		uvChannel          int
+		targetTexelDensity float64
+		textureSize        int
+		repeatU            float64
+		repeatV            float64
+		udim               int
+		match              string
+		outPath            string
+		asJSON             bool
+	)
+
+	fs.IntVar(&uvChannel, "uv-channel", defaults.UVChannel, "UV channel `index`: 0 for TEXCOORD_0 or 1 for TEXCOORD_1")
+	fs.Float64Var(&targetTexelDensity, "texel-density", defaults.TargetTexelDensity, "target area-weighted texel density in `px/m` (0 disables)")
+	fs.IntVar(&textureSize, "tex-size", defaults.TextureSize, "reference square texture `pixels` for texel density (>= 16)")
+	fs.Float64Var(&repeatU, "repeat-u", defaults.RepeatU, "horizontal UV tiling `multiplier` (non-zero)")
+	fs.Float64Var(&repeatV, "repeat-v", defaults.RepeatV, "vertical UV tiling `multiplier` (non-zero)")
+	fs.IntVar(&udim, "udim", defaults.UDIM, "UDIM tile `number` in 1001..1100 (0 disables)")
+	fs.StringVar(&match, "match", defaults.Match, "optional case-insensitive material name `substring` filter")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("meshuvtile takes one input GLB file, got %d arguments", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshuvtile needs -o <output.glb>")
+		}
+		if uvChannel != 0 && uvChannel != 1 {
+			return usagef("-uv-channel must be 0 or 1, got %d", uvChannel)
+		}
+		if math.IsNaN(targetTexelDensity) || math.IsInf(targetTexelDensity, 0) || targetTexelDensity < 0 {
+			return usagef("-texel-density must be finite and >= 0, got %v", targetTexelDensity)
+		}
+		if textureSize < 16 {
+			return usagef("-tex-size must be >= 16, got %d", textureSize)
+		}
+		if math.IsNaN(repeatU) || math.IsInf(repeatU, 0) || repeatU == 0 {
+			return usagef("-repeat-u must be finite and non-zero, got %v", repeatU)
+		}
+		if math.IsNaN(repeatV) || math.IsInf(repeatV, 0) || repeatV == 0 {
+			return usagef("-repeat-v must be finite and non-zero, got %v", repeatV)
+		}
+		if udim != 0 && (udim < 1001 || udim > 1100) {
+			return usagef("-udim must be 0 or in [1001, 1100], got %d", udim)
+		}
+
+		opts := author.MeshUVTileOptions{
+			UVChannel:          uvChannel,
+			TargetTexelDensity: targetTexelDensity,
+			TextureSize:        textureSize,
+			RepeatU:            repeatU,
+			RepeatV:            repeatV,
+			UDIM:               udim,
+			Match:              match,
+		}
+
+		rep, err := author.TileMeshUVGLB(args[0], outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := muvtlResult{
+			result:           result{Version: jsonVersion, Command: "meshuvtile"},
+			MeshUVTileReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d verts, %d tris, ch=%d, td=%.4g->%.4g px/m, scale=%.4g, udim=%d, uv=[%.4g,%.4g]..[%.4g,%.4g])\n",
+				rep.Output, rep.Vertices, rep.Triangles, rep.UVChannel,
+				rep.TexelDensityBefore, rep.TexelDensityAfter, rep.ScaleFactorApplied, rep.UDIM,
+				rep.UVMin[0], rep.UVMin[1], rep.UVMax[0], rep.UVMax[1])
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
