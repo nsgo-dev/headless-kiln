@@ -10989,6 +10989,31 @@ kiln texunpack [flags]
 | `-preset preset` | `rgba` | channel naming preset: rgba, orm (ao/roughness/metallic), maskmap (metallic/ao/detail/smoothness), or mra (metallic/roughness/ao) |
 | `-skip-opaque-alpha` | `true` | skip writing alpha PNG when all pixels have A=255 (unless a is in -channels or -preset is maskmap) |
 
+## kiln texemissive
+
+Extract a PBR emissive map and optional Gaussian glow halo from an albedo texture using luminance, chroma, or color keying.
+
+```sh
+kiln texemissive [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #RRGGBB` | `#00ffff` | target key #RRGGBB hex color for color mode |
+| `-glow-radius radius` |  | optional separable Gaussian halo radius in pixels (>= 0) |
+| `-glow-strength strength` | `0.5` | additive Gaussian glow strength (>= 0) |
+| `-in file` |  | input albedo image file (required) |
+| `-intensity multiplier` | `1` | emissive gain multiplier (> 0) applied before clamping to \[0, 1\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-sat threshold` | `0.4` | minimum HSV saturation threshold in \[0, 1\] for chroma mode |
+| `-mode mode` | `luma` | extraction mode (luma, chroma or color) |
+| `-out file` |  | output opaque RGBA PNG emissive map file (required) |
+| `-softness width` | `0.1` | smooth knee feather width in \[0, 1\] |
+| `-threshold threshold` | `0.75` | Rec.709 luminance threshold in \[0, 1\] for luma and chroma modes |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex tint multiplied onto extracted emissive pixels |
+| `-tolerance tolerance` | `0.25` | Euclidean RGB distance tolerance in (0, 1.74\] for color mode |
+| `-wrap` | `true` | wrap glow blur seamlessly across image borders for tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
