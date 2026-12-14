@@ -9879,6 +9879,29 @@ kiln meshvoxel [flags] <input.glb>
 | `-solid` | `true` | fill enclosed interior volume via Z-column parity for a solid block hull |
 | `-voxel-size length` |  | explicit cubic voxel edge length in meters (> 0 overrides -resolution, max 128 cells per axis) |
 
+## kiln texrune
+
+Synthesize procedural arcane magic circle, eldritch sigil, sci-fi holo-ring, and alchemy floor rune decals.
+
+```sh
+kiln texrune [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg #RRGGBB` | `#000000` | background #RRGGBB hex color used when -transparent=false |
+| `-color #RRGGBB` | `#38BDF8` | emissive rune #RRGGBB hex color (hot white core with tinted glow) |
+| `-glow radius` | `6` | soft outer emissive glow halo radius in pixels (0..24) |
+| `-height height` | `512` | output decal height in pixels (64..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-line-width thickness` | `3` | primary stroke thickness in pixels (1..16) |
+| `-o file` |  | output rune decal PNG file (required) |
+| `-points order` | `6` | inscribed star/polygon symmetry order (3..12) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural rune glyphs and arc gaps |
+| `-style style` | `arcane` | rune decal style (arcane, eldritch, holo, alchemy) |
+| `-transparent` | `true` | transparent alpha background for floor decals (false renders opaque background for additive blending) |
+| `-width width` | `512` | output decal width in pixels (64..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
