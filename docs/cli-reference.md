@@ -11074,6 +11074,30 @@ kiln meshtransform [flags] <input.glb>
 | `-translate x,y,z` | `0,0,0` | translation x,y,z applied after scale and rotation |
 | `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm or inch-to-m |
 
+## kiln texflowmap
+
+Synthesize RG-encoded 2D UV flowmaps (curl, swirl, radial, river, waves) for water, lava, and VFX shaders.
+
+```sh
+kiln texflowmap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | flow direction degrees for river mode |
+| `-encode-speed` | `true` | encode normalized flow speed in blue channel (false writes 128) |
+| `-flip-y` |  | negate green-channel Y velocity for DirectX/Unreal UV convention |
+| `-height height` | `256` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `curl` | flow pattern mode (curl, swirl, radial, river, waves) |
+| `-octaves octaves` | `3` | periodic FBM octaves (1..8) |
+| `-out file` |  | output flowmap PNG file (required) |
+| `-scale scale` | `4` | noise/wave frequency scale (> 0, rounded to integer periods) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-strength strength` | `1` | flow velocity strength (-4..4, non-zero) |
+| `-turbulence amount` | `0.35` | periodic curl turbulence amount for river mode (0..1) |
+| `-width width` | `256` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
