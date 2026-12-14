@@ -15142,6 +15142,27 @@ kiln meshdoghouse [flags]
 | `-wall-color color` |  | wall base color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | structure width in meters (0 uses style default; otherwise 0.3..6.0) |
 
+## kiln meshfurnace
+
+Generate procedural survival stone smelter, brick kiln, blast furnace, crucible, or dwarven furnace GLB stations.
+
+```sh
+kiln meshfurnace [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` | `#6f6a63` | primary stone, brick, or steel body sRGB #RRGGBB color |
+| `-fire-color #RRGGBB` | `#ff5a14` | glowing molten core and embers sRGB #RRGGBB color |
+| `-height height` | `2.2` | overall furnace height in metres (\[0.5, 12.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate glowing emissive molten core and coals inside the firebox |
+| `-metal-color #RRGGBB` | `#34383f` | iron trim, bands, pipes, and grate sRGB #RRGGBB color |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.75` | base furnace radius in metres (\[0.2, 5.0\]) |
+| `-seed seed` | `1` | deterministic RNG seed for organic stone, brick, and coal variation |
+| `-style style` | `stone` | furnace style: stone, kiln, blast, crucible, or dwarven |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
