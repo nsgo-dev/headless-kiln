@@ -1,0 +1,151 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// treeCommand generates a procedural game tree (bark tubes, double-sided foliage leaf cards
+// with outward spherical canopy normals, and wind-sway vertex colors) into a dual-material GLB.
+var treeCommand = &command{
+	name:    "tree",
+	summary: "Generate a procedural game tree with bark tubes, canopy-normal leaf cards and wind weights",
+	define:  defineTree,
+}
+
+type treeResult struct {
+	result
+	File          string    `json:"file"`
+	Bytes         int       `json:"bytes"`
+	Meshes        int       `json:"meshes"`
+	Materials     int       `json:"materials"`
+	Preset        string    `json:"preset"`
+	Seed          int64     `json:"seed"`
+	Levels        int       `json:"levels"`
+	Branches      int       `json:"branches"`
+	LeafCards     int       `json:"leafCards"`
+	BarkVertices  int       `json:"barkVertices"`
+	BarkTriangles int       `json:"barkTriangles"`
+	LeafVertices  int       `json:"leafVertices"`
+	LeafTriangles int       `json:"leafTriangles"`
+	Bounds        scene.Box `json:"bounds"`
+	HasTangents   bool      `json:"hasTangents"`
+	HasWindColors bool      `json:"hasWindColors"`
+}
+
+func defineTree(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		preset      string
+		seed        int64
+		height      float64
+		trunkRadius float64
+		levels      int
+		branches    int
+		gnarl       float64
+		leafDensity float64
+		leafSize    float64
+		barkColor   string
+		leafColor   string
+		out         string
+		asJSON      bool
+	)
+	fs.StringVar(&preset, "preset", scene.TreePresetOak, "tree species `preset`: oak, pine, birch, dead or bush")
+	fs.Int64Var(&seed, "seed", scene.DefaultTreeSeed, "deterministic RNG `seed`")
+	fs.Float64Var(&height, "height", 0, "target tree height in `metres` (0 uses preset default)")
+	fs.Float64Var(&trunkRadius, "trunk-radius", 0, "base trunk radius in `metres` (0 scales with preset and height)")
+	fs.IntVar(&levels, "levels", 0, fmt.Sprintf("branching recursion depth `N` (%d-%d; 0 uses preset default)", scene.MinTreeLevels, scene.MaxTreeLevels))
+	fs.IntVar(&branches, "branches", 0, "primary child branch count `N` (1-64; 0 uses preset default)")
+	fs.Float64Var(&gnarl, "gnarl", 0, "branch curvature and organic jitter `factor` (>= 0; omit for preset default)")
+	fs.Float64Var(&leafDensity, "leaf-density", 0, "foliage leaf-card density `multiplier` (>= 0, 0 strips leaves; omit for preset default)")
+	fs.Float64Var(&leafSize, "leaf-size", 0, "leaf card size in `metres` (0 scales with preset and height)")
+	fs.StringVar(&barkColor, "bark-color", "", "bark material base sRGB `#rrggbb` color (empty uses preset default)")
+	fs.StringVar(&leafColor, "leaf-color", "", "foliage material base sRGB `#rrggbb` color (empty uses preset default)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("tree takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("tree needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+		spec := scene.TreeSpec{
+			Preset:      preset,
+			Seed:        seed,
+			Height:      height,
+			TrunkRadius: trunkRadius,
+			Levels:      levels,
+			Branches:    branches,
+			LeafSize:    leafSize,
+			BarkColor:   barkColor,
+			LeafColor:   leafColor,
+		}
+		if set["gnarl"] {
+			v := gnarl
+			spec.Gnarl = &v
+		}
+		if set["leaf-density"] {
+			v := leafDensity
+			spec.LeafDensity = &v
+		}
+
+		builtScene, stats, err := scene.BuildTree(spec)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		doc := treeResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "tree",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			File:          out,
+			Bytes:         len(glbBytes),
+			Meshes:        report.Meshes,
+			Materials:     report.Materials,
+			Preset:        stats.Preset,
+			Seed:          stats.Seed,
+			Levels:        stats.Levels,
+			Branches:      stats.Branches,
+			LeafCards:     stats.LeafCards,
+			BarkVertices:  stats.BarkVertices,
+			BarkTriangles: stats.BarkTriangles,
+			LeafVertices:  stats.LeafVertices,
+			LeafTriangles: stats.LeafTriangles,
+			Bounds:        stats.Bounds,
+			HasTangents:   stats.HasTangents,
+			HasWindColors: stats.HasWindColors,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated %s tree (seed %d, %d branches, %d leaf cards, %d bark tris, %d leaf tris) -> %s (%d bytes)\n",
+				stats.Preset, stats.Seed, stats.Branches, stats.LeafCards, stats.BarkTriangles, stats.LeafTriangles, out, len(glbBytes))
+		})
+	}
+}

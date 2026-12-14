@@ -1257,6 +1257,30 @@ kiln skinmesh [flags] [spec.skin.yaml]
 | `-smooth N` |  | Taubin volume-preserving smoothing passes N (>= 0) |
 | `-subdivide N` |  | Loop subdivision levels N (0-3) |
 
+## kiln tree
+
+Generate a procedural game tree with bark tubes, canopy-normal leaf cards and wind weights.
+
+```sh
+kiln tree [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bark-color #rrggbb` |  | bark material base sRGB #rrggbb color (empty uses preset default) |
+| `-branches N` |  | primary child branch count N (1-64; 0 uses preset default) |
+| `-gnarl factor` |  | branch curvature and organic jitter factor (>= 0; omit for preset default) |
+| `-height metres` |  | target tree height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leaf-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses preset default) |
+| `-leaf-density multiplier` |  | foliage leaf-card density multiplier (>= 0, 0 strips leaves; omit for preset default) |
+| `-leaf-size metres` |  | leaf card size in metres (0 scales with preset and height) |
+| `-levels N` |  | branching recursion depth N (1-4; 0 uses preset default) |
+| `-o .glb` |  | output .glb file (required) |
+| `-preset preset` | `oak` | tree species preset: oak, pine, birch, dead or bush |
+| `-seed seed` | `42` | deterministic RNG seed |
+| `-trunk-radius metres` |  | base trunk radius in metres (0 scales with preset and height) |
+
 ## kiln decal
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
