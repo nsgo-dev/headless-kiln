@@ -12492,6 +12492,23 @@ kiln texnormal2ao [flags]
 | `-strength strength` | `1.2` | ambient occlusion strength multiplier (>0) |
 | `-wrap` | `true` | wrap border sampling toroidally for seamless tiling |
 
+## kiln texcolorblind
+
+Simulate color vision deficiency (protanopia, deuteranopia, tritanopia, achromatopsia) or apply Daltonize correction in linear RGB.
+
+```sh
+kiln texcolorblind [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `simulate` | processing mode: simulate (CVD preview) or daltonize (error-redistribution correction) |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-severity severity` | `1` | deficiency or correction severity in \[0..1\] |
+| `-type type` | `deuteranopia` | deficiency type: protanopia, deuteranopia, tritanopia, or achromatopsia |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
