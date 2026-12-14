@@ -6819,6 +6819,23 @@ kiln texmetallic [flags] <albedo-image>
 | `-threshold threshold` | `0.5` | luminance threshold for threshold mode (0..1) |
 | `-tile` | `true` | enable periodic toroidal wrapping for tileable game textures |
 
+## kiln animreverse
+
+Reverse animation clips in time or build seamless 2x ping-pong loops in a GLB.
+
+```sh
+kiln animreverse [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-append` |  | keep original clips intact and append the reversed or ping-pong clip(s) |
+| `-clip name` |  | target animation clip name (empty processes all clips) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` |  | output clip name when targeting a single clip (default preserves name or adds \_reverse/\_pingpong with -append) |
+| `-o file` |  | output file (.glb), required |
+| `-pingpong` |  | append the reversed clip onto the forward clip without duplicating the turnaround keyframe for a 2x seamless loop |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
