@@ -4165,6 +4165,26 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split) |
 | `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
 
+## kiln fortress
+
+Generate procedural medieval castle keeps, gatehouses, towers, curtain walls, barbicans and walled citadels.
+
+```sh
+kiln fortress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-piece piece` | `fortress` | fortress piece: keep, gatehouse, corner-tower, curtain-wall, barbican, fortress |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-size metres` |  | primary footprint or citadel span in metres (0 uses piece default) |
+| `-theme theme` | `stone` | material theme: stone, sandstone, obsidian, snow |
+| `-tower-height metres` |  | tower or keep height in metres (0 uses piece default) |
+| `-wall-height metres` |  | curtain wall rampart height in metres (0 uses default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
