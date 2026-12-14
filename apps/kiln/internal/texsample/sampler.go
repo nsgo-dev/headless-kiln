@@ -112,6 +112,23 @@ func texelIndex(i, n int, mode gpu.AddressMode) int {
 	return i
 }
 
+// Interior neighbours need no per-tap wrapping, including after repeat coordinates have been reduced to one period.
+func neighbours(i, n int, mode gpu.AddressMode) (int, int) {
+	if uint(i) < uint(n-1) {
+		return i, i + 1
+	}
+	return texelIndex(i, n, mode), texelIndex(i+1, n, mode)
+}
+
+var normalized, decoded = func() ([256]float64, [256]float64) {
+	var raw, rgb [256]float64
+	for i := range raw {
+		raw[i] = float64(i) / 255
+		rgb[i] = float64(Linear(uint8(i)))
+	}
+	return raw, rgb
+}()
+
 // Sample samples the texture at glTF UV (u, v) as its sampler does: wrapped by its address modes, reading the nearest texel when it magnifies by nearest and else blending the four nearest.
 // If srgb is true, RGB channels are decoded from sRGB to linear.
 func (t *Sampler) Sample(u, v float64, srgb bool) [4]float64 {
@@ -130,22 +147,22 @@ func (t *Sampler) Sample(u, v float64, srgb bool) [4]float64 {
 	y0 := int(math.Floor(fy))
 	tx := fx - float64(x0)
 	ty := fy - float64(y0)
-	ix0, ix1 := texelIndex(x0, t.Width, t.addrU), texelIndex(x0+1, t.Width, t.addrU)
-	iy0, iy1 := texelIndex(y0, t.Height, t.addrV), texelIndex(y0+1, t.Height, t.addrV)
-
-	c00 := t.read(ix0, iy0, srgb)
-	c10 := t.read(ix1, iy0, srgb)
-	c01 := t.read(ix0, iy1, srgb)
-	c11 := t.read(ix1, iy1, srgb)
-	var out [4]float64
-	w00 := (1 - tx) * (1 - ty)
-	w10 := tx * (1 - ty)
-	w01 := (1 - tx) * ty
-	w11 := tx * ty
-	for k := range 4 {
-		out[k] = w00*c00[k] + w10*c10[k] + w01*c01[k] + w11*c11[k]
+	ix0, ix1 := neighbours(x0, t.Width, t.addrU)
+	iy0, iy1 := neighbours(y0, t.Height, t.addrV)
+	row0, row1 := iy0*t.Width, iy1*t.Width
+	a, b, c, d := (row0+ix0)*4, (row0+ix1)*4, (row1+ix0)*4, (row1+ix1)*4
+	p := t.Pixels
+	w00, w10, w01, w11 := (1-tx)*(1-ty), tx*(1-ty), (1-tx)*ty, tx*ty
+	rgb := &normalized
+	if srgb {
+		rgb = &decoded
 	}
-	return out
+	// Read one channel at a time to avoid materialising four complete floating-point colours per sample.
+	blend := func(k int, lut *[256]float64) float64 {
+		// Round the first product before the multiply-adds, as in the four-texel loop.
+		return float64(w00*lut[p[a+k]]) + w10*lut[p[b+k]] + w01*lut[p[c+k]] + w11*lut[p[d+k]]
+	}
+	return [4]float64{blend(0, rgb), blend(1, rgb), blend(2, rgb), blend(3, &normalized)}
 }
 
 // read returns texel (x, y), its RGB decoded from sRGB to linear when srgb is true.

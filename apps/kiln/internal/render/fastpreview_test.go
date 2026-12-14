@@ -376,6 +376,41 @@ func make200kTestScene() (*scenemodel.Built, *scene3d.Camera) {
 	return b, cam
 }
 
+// A receding tiled surface exercises magnification and oblique minification in the same frame.
+func BenchmarkFastPreviewTiledAlbedo(b *testing.B) {
+	tex := image.NewNRGBA(image.Rect(0, 0, 128, 128))
+	for y := range 128 {
+		for x := range 128 {
+			u := (x + y/16%2*16) % 32
+			c := color.NRGBA{R: 186, G: 107, B: 72, A: 255}
+			if (x+y/16%2*16)/32%2 == y/16%2 {
+				c = color.NRGBA{R: 226, G: 165, B: 89, A: 255}
+			}
+			if u < 2 || y%16 < 2 {
+				c = color.NRGBA{R: 45, G: 44, B: 51, A: 255}
+			}
+			tex.SetNRGBA(x, y, c)
+		}
+	}
+	m := render3d.Mesh{Positions: []math3d.Vec3{{X: -16, Z: 2}, {X: 16, Z: 2}, {X: 16, Z: -30}, {X: -16, Z: -30}}, UVs: []math3d.Vec2{{}, {X: 1}, {X: 1, Y: 1}, {Y: 1}}, Indices: []uint32{0, 1, 2, 0, 2, 3}}
+	for range 4 {
+		m.Normals = append(m.Normals, math3d.Vec3{Y: 1})
+	}
+	sc := makeBuiltSceneFromMesh(m, scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: &scenemodel.Texture{Image: tex, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}, UVTransform: render3d.UVTransform{Scale: [2]float32{42, 42}}})
+	cam := scene3d.NewPerspectiveCamera(math3d.Vec3{X: 0, Y: 1.4, Z: 3}, .90, 1.8, .05, 60)
+	cam.LookAt(math3d.Vec3{X: .87, Z: -.6}, math3d.Vec3{Y: 1})
+	var cache TerrainTextureCache
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		_, _, err := FastPreview(sc, cam, FastPreviewOptions{W: 720, H: 400, Shading: ShadingUnlit, Workers: 4, TerrainCache: &cache})
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func BenchmarkFastPreview200kMatcap(b *testing.B) {
 	sc, cam := make200kTestScene()
 	opts := FastPreviewOptions{W: 480, H: 270, Shading: ShadingMatcap, Matcap: MatcapClay}
@@ -957,5 +992,23 @@ func TestFastPreviewAuthoredMeshLevels(t *testing.T) {
 	dx, dy := math3d.Vec2{X: 1}, math3d.Vec2{Y: 1}
 	if first.sample(0, 0, dx, dy)[0] != 1 || second.sample(0, 0, dx, dy)[1] != 1 {
 		t.Fatal("lost authored levels or missed an edit below the base level")
+	}
+}
+
+func TestPreviewColorRounding(t *testing.T) {
+	check := func(x float32) {
+		want := clampByte(math.Pow(math.Max(0, math.Min(1, float64(x))), 1/2.2) * 255)
+		if c := linearToSRGB8(x, x, x); c != (color.RGBA{R: want, G: want, B: want, A: 255}) {
+			t.Fatalf("channel %g: got %v want %d", x, c, want)
+		}
+	}
+	for i := -1; i <= 65537; i++ {
+		check(float32(i) / 65536)
+	}
+	for i := range 255 {
+		x := float32(math.Pow((float64(i)+.5)/255, 2.2))
+		check(math.Nextafter32(x, 0))
+		check(x)
+		check(math.Nextafter32(x, 1))
 	}
 }

@@ -1115,13 +1115,31 @@ func sampleFastLit(vn math3d.Vec3, br, bg, bb float32) color.RGBA {
 	return linearToSRGB8(float32(lr), float32(lg), float32(lb))
 }
 
-func linearToSRGB8(r, g, b float32) color.RGBA {
-	return color.RGBA{
-		R: clampByte(math.Pow(math.Max(0, math.Min(1, float64(r))), 1/2.2) * 255),
-		G: clampByte(math.Pow(math.Max(0, math.Min(1, float64(g))), 1/2.2) * 255),
-		B: clampByte(math.Pow(math.Max(0, math.Min(1, float64(b))), 1/2.2) * 255),
-		A: 255,
+// A monotone transfer curve rounds to a single byte throughout any interval whose endpoints agree.
+var previewGamma = func() [4097]uint8 {
+	var table [4097]uint8
+	for i := range table {
+		table[i] = clampByte(math.Pow(float64(i)/4096, 1/2.2) * 255)
 	}
+	return table
+}()
+
+func previewChannel(x float32) uint8 {
+	if !(x > 0) {
+		return 0
+	}
+	if x >= 1 {
+		return 255
+	}
+	i := int(x * 4096)
+	if c := previewGamma[i]; c == previewGamma[i+1] {
+		return c
+	}
+	return clampByte(math.Pow(float64(x), 1/2.2) * 255)
+}
+
+func linearToSRGB8(r, g, b float32) color.RGBA {
+	return color.RGBA{R: previewChannel(r), G: previewChannel(g), B: previewChannel(b), A: 255}
 }
 
 // applyFastCavity modulates shaded pixels with a lightweight 4-neighbor screen-space
