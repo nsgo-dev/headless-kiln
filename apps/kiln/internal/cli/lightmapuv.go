@@ -1,0 +1,130 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var lightmapuvCommand = &command{
+	name:    "lightmapuv",
+	args:    "<input.glb>",
+	summary: "Generate strictly non-overlapping, gutter-padded, texel-proportional TEXCOORD_1 (UV2) lightmap coordinates while keeping TEXCOORD_0 untouched",
+	define:  defineLightmapUV,
+}
+
+type lightmapuvResult struct {
+	result
+	Input string `json:"input"`
+	File  string `json:"file,omitempty"`
+	Bytes int    `json:"bytes,omitempty"`
+	author.LightmapUVReport
+}
+
+func defineLightmapUV(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		resolution int
+		margin     int
+		angle      float64
+		overwrite  bool
+		out        string
+		asJSON     bool
+	)
+
+	fs.IntVar(&resolution, "resolution", author.DefaultLightmapUVResolution, "target lightmap atlas `pixels` per side (8-16384)")
+	fs.IntVar(&margin, "margin", author.DefaultLightmapUVMarginPx, "gutter padding in `pixels` between charts and along the [0,1] border (>= 0)")
+	fs.Float64Var(&angle, "angle", author.DefaultLightmapUVAngleDeg, "normal angle threshold in `degrees` in (0, 90) for planar chart partitioning")
+	fs.BoolVar(&overwrite, "overwrite", true, "overwrite existing TEXCOORD_1 coordinates (set false to skip primitives that already have TEXCOORD_1)")
+	fs.StringVar(&out, "o", "", "output GLB `file` (required, must end with .glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("lightmapuv takes one input GLB file, got %d arguments", len(args))
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("lightmapuv requires -o <output.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+		if resolution < 8 || resolution > 16384 {
+			return usagef("-resolution must be between 8 and 16384, got %d", resolution)
+		}
+		if margin < 0 || margin*2 >= resolution {
+			return usagef("-margin must be in [0, %d) for %dpx resolution, got %d", resolution/2, resolution, margin)
+		}
+		if math.IsNaN(angle) || math.IsInf(angle, 0) || angle <= 0 || angle >= 90 {
+			return usagef("-angle must be in (0, 90) degrees, got %v", angle)
+		}
+
+		inputPath := args[0]
+		sc, ds, err := loadMeshInput(inputPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc := lightmapuvResult{
+			result: result{Version: jsonVersion, Command: "lightmapuv", Diagnostics: ds},
+			Input:  inputPath,
+		}
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		opts := author.LightmapUVOptions{
+			Resolution: resolution,
+			MarginPx:   margin,
+			HasMargin:  true,
+			AngleDeg:   angle,
+			Overwrite:  overwrite,
+		}
+		rep, err := author.GenerateLightmapUV2(sc.Built, opts)
+		if err != nil {
+			return err
+		}
+
+		var modelAnims []scenemodel.GLBAnimation
+		if modelClips, err := scene.ModelClips(sc.Built, 30); err == nil {
+			for _, mc := range modelClips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+		}
+
+		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		if err != nil {
+			return fmt.Errorf("lightmapuv export: %w", err)
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+		doc.LightmapUVReport = rep
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout,
+				"%s (charts=%d res=%dpx margin=%dpx angle=%.1fdeg coverage=%.1f%% minGap=%.2fpx verts %d->%d tris=%d, %d bytes)\n",
+				out,
+				rep.Charts, rep.Resolution, rep.MarginPx, rep.AngleDeg,
+				rep.Coverage*100, rep.MinChartTexelGapPx,
+				rep.VerticesBefore, rep.VerticesAfter, rep.Triangles,
+				len(outBytes),
+			)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
