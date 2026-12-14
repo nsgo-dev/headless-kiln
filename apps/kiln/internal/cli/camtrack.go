@@ -1,0 +1,253 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// camtrackCommand generates a Blender-style Follow-Path + Track-To 3D camera timeline cutscene (*.cutscene.yaml).
+var camtrackCommand = &command{
+	name:    "camtrack",
+	args:    "[scene.yaml | model]",
+	summary: "Generate a cinematic Follow-Path + Track-To camera cutscene (*.cutscene.yaml)",
+	define:  defineCamTrack,
+}
+
+type camTrackResult struct {
+	result
+	File      string     `json:"file"`
+	Preset    string     `json:"preset"`
+	Camera    string     `json:"camera"`
+	Duration  float64    `json:"duration"`
+	FPS       int        `json:"fps"`
+	Ease      string     `json:"ease"`
+	Keyframes int        `json:"keyframes"`
+	Target    [3]float64 `json:"target"`
+	Radius    float64    `json:"radius"`
+	Loop      bool       `json:"loop,omitempty"`
+	Shake     float64    `json:"shake,omitempty"`
+}
+
+func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
+	assetRoot := fs.String("asset-root", "", assetRootUsage)
+	var (
+		out        string
+		preset     string
+		cameraID   string
+		duration   float64
+		fps        int
+		ease       string
+		targetStr  string
+		radius     float64
+		angleDeg   float64
+		startAngle float64
+		elevation  float64
+		fov        float64
+		pointsStr  string
+		shake      float64
+		seed       int64
+		loop       bool
+		asJSON     bool
+	)
+	fs.StringVar(&out, "o", "", "output timeline cutscene `file` (*.cutscene.yaml, required)")
+	fs.StringVar(&preset, "preset", anim.CamPresetOrbit, "camera rig preset `name`: "+strings.Join(anim.AllCamPresets, ", "))
+	fs.StringVar(&cameraID, "camera", "", "camera track `id` (defaults to the scene's active camera or main_camera)")
+	fs.Float64Var(&duration, "duration", anim.DefaultCamDuration, "cutscene duration in `seconds`")
+	fs.IntVar(&fps, "fps", anim.DefaultCamFPS, fmt.Sprintf("keyframe sampling rate in `frames` per second (1-%d)", anim.MaxFPS))
+	fs.StringVar(&ease, "ease", anim.DefaultCamEase, "Blender easing `curve` (e.g. linear, sine-in-out, quad-in-out, cubic-out, expo-in-out, back-out)")
+	fs.StringVar(&targetStr, "target", "", "explicit 3D look-at point `x,y,z` (defaults to scene/model world bounds center)")
+	fs.Float64Var(&radius, "radius", 0, "camera distance `r` from target (0 auto-frames from scene/model bounds)")
+	fs.Float64Var(&angleDeg, "angle-deg", anim.DefaultCamAngleDeg, "orbit sweep angle in `degrees` (orbit preset)")
+	fs.Float64Var(&startAngle, "start-angle", 0, "starting azimuth angle in `degrees` around +Y (0=+Z, 90=+X)")
+	fs.Float64Var(&elevation, "elevation", anim.DefaultCamElevation, "camera elevation angle in `degrees` (-85 to 85)")
+	fs.Float64Var(&fov, "fov", anim.DefaultCamFOV, "vertical field of view in `degrees` (1 to 179)")
+	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D Catmull-Rom control points `x,y,z;...` (flythrough preset)")
+	fs.Float64Var(&shake, "shake", 0, "Perlin camera shake amplitude in world `units` (0 disables shake except handheld default)")
+	fs.Int64Var(&seed, "seed", 0, "deterministic `seed` for handheld breathing and camera shake Perlin noise")
+	fs.BoolVar(&loop, "loop", false, "make the camera motion repeat seamlessly (t=duration matches t=0)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 1 {
+			return usagef("camtrack takes at most one scene or model argument, got %d", len(args))
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("-o is required")
+		}
+
+		elevSet := false
+		angleSet := false
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "elevation":
+				elevSet = true
+			case "angle-deg":
+				angleSet = true
+			}
+		})
+
+		opts := anim.CameraTrackOptions{
+			Preset:        preset,
+			Camera:        cameraID,
+			Duration:      duration,
+			FPS:           fps,
+			Ease:          ease,
+			Radius:        radius,
+			AngleDeg:      angleDeg,
+			HasAngle:      angleSet,
+			StartAngleDeg: startAngle,
+			ElevationDeg:  elevation,
+			HasElevation:  elevSet,
+			FOV:           fov,
+			Shake:         shake,
+			Seed:          seed,
+			Loop:          loop,
+		}
+
+		if strings.TrimSpace(targetStr) != "" {
+			v, err := anim.ParseVec3(targetStr)
+			if err != nil {
+				return usagef("-target: %v", err)
+			}
+			opts.Target = v
+			opts.HasTarget = true
+		}
+
+		if strings.TrimSpace(pointsStr) != "" {
+			pts, err := anim.ParsePoints(pointsStr)
+			if err != nil {
+				return usagef("-points: %v", err)
+			}
+			opts.Points = pts
+		}
+
+		var (
+			sc         *scene.Scene
+			isSceneArg bool
+			allDiags   []diag.Diagnostic
+		)
+
+		doc := camTrackResult{
+			result: result{Version: jsonVersion, Command: "camtrack"},
+			File:   out,
+		}
+
+		if len(args) == 1 {
+			inPath := args[0]
+			if isModelFile(inPath) {
+				var err error
+				sc, allDiags, _, err = loadModelGLB(inPath, modelVars{})
+				if err != nil {
+					return err
+				}
+				doc.Diagnostics = allDiags
+				if diag.HasErrors(allDiags) || sc == nil || sc.Built == nil {
+					return a.finish(asJSON, &doc, &doc.result)
+				}
+			} else {
+				var err error
+				sc, allDiags, err = scene.Load(inPath, scene.LoadOptions{AssetRoot: *assetRoot})
+				if err != nil {
+					return err
+				}
+				doc.Diagnostics = allDiags
+				if diag.HasErrors(allDiags) || sc == nil || sc.Built == nil {
+					return a.finish(asJSON, &doc, &doc.result)
+				}
+				isSceneArg = true
+				opts.Scene = relativeSceneRef(out, inPath)
+			}
+
+			if bounds, ok, err := scene.SubjectBounds(sc.Built, ""); err == nil && ok {
+				b := bounds
+				opts.Bounds = &b
+			}
+			if opts.Camera == "" {
+				if detected := activeCameraID(sc.Built); detected != "" {
+					opts.Camera = detected
+				}
+			}
+		}
+
+		built, err := anim.BuildCameraTrack(opts)
+		if err != nil {
+			return usagef("%v", err)
+		}
+
+		if err := writeBytesAtomic(out, built.YAML); err != nil {
+			return err
+		}
+
+		// Validate the generated cutscene against the loaded 3D scene when one was supplied.
+		if isSceneArg && sc != nil && sc.Built != nil {
+			_, loadDiags, err := anim.Load(out, sc, anim.Options{FPS: built.Report.FPS, Loop: built.Report.Loop})
+			if err != nil {
+				return fmt.Errorf("validate generated cutscene: %w", err)
+			}
+			allDiags = append(allDiags, loadDiags...)
+			doc.Diagnostics = allDiags
+			if diag.HasErrors(loadDiags) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		doc.Diagnostics = allDiags
+		doc.Preset = built.Report.Preset
+		doc.Camera = built.Report.Camera
+		doc.Duration = built.Report.Duration
+		doc.FPS = built.Report.FPS
+		doc.Ease = built.Report.Ease
+		doc.Keyframes = built.Report.Keyframes
+		doc.Target = built.Report.Target
+		doc.Radius = built.Report.Radius
+		doc.Loop = built.Report.Loop
+		doc.Shake = built.Report.Shake
+
+		if asJSON {
+			return a.finish(true, &doc, &doc.result)
+		}
+
+		fmt.Fprintf(a.stdout, "wrote %s (%s, camera=%s, %.2fs @ %d fps, %d keyframes, target=[%.3g, %.3g, %.3g], radius=%.3g)\n",
+			out, built.Report.Preset, built.Report.Camera, built.Report.Duration, built.Report.FPS,
+			built.Report.Keyframes, built.Report.Target[0], built.Report.Target[1], built.Report.Target[2], built.Report.Radius)
+		return a.finish(false, &doc, &doc.result)
+	}
+}
+
+// activeCameraID returns the active camera's object ID from b, falling back to the first camera ID or "".
+func activeCameraID(b *scenemodel.Built) string {
+	if b == nil || len(b.Cameras) == 0 {
+		return ""
+	}
+	for _, c := range b.Cameras {
+		if c != nil && c.Doc.Current && c.Object != "" {
+			return c.Object
+		}
+	}
+	for _, c := range b.Cameras {
+		if c != nil && c.Object != "" {
+			return c.Object
+		}
+	}
+	return ""
+}
+
+// relativeSceneRef computes the slash-separated path to scenePath relative to outCutscene's directory.
+func relativeSceneRef(outCutscene, scenePath string) string {
+	outDir, err1 := filepath.Abs(filepath.Dir(outCutscene))
+	absScene, err2 := filepath.Abs(scenePath)
+	if err1 == nil && err2 == nil {
+		if rel, err := filepath.Rel(outDir, absScene); err == nil {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.ToSlash(filepath.Base(scenePath))
+}

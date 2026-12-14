@@ -353,6 +353,35 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each frame |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
 
+## kiln camtrack
+
+Generate a cinematic Follow-Path + Track-To camera cutscene (\*.cutscene.yaml).
+
+```sh
+kiln camtrack [flags] [scene.yaml | model]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle-deg degrees` | `360` | orbit sweep angle in degrees (orbit preset) |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-camera id` |  | camera track id (defaults to the scene's active camera or main\_camera) |
+| `-duration seconds` | `4` | cutscene duration in seconds |
+| `-ease curve` | `quad-in-out` | Blender easing curve (e.g. linear, sine-in-out, quad-in-out, cubic-out, expo-in-out, back-out) |
+| `-elevation degrees` | `18` | camera elevation angle in degrees (-85 to 85) |
+| `-fov degrees` | `45` | vertical field of view in degrees (1 to 179) |
+| `-fps frames` | `24` | keyframe sampling rate in frames per second (1-240) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | make the camera motion repeat seamlessly (t=duration matches t=0) |
+| `-o file` |  | output timeline cutscene file (\*.cutscene.yaml, required) |
+| `-points x,y,z;...` |  | semicolon-separated 3D Catmull-Rom control points x,y,z;... (flythrough preset) |
+| `-preset name` | `orbit` | camera rig preset name: orbit, dolly, crane, flythrough, handheld, zoom-reveal |
+| `-radius r` |  | camera distance r from target (0 auto-frames from scene/model bounds) |
+| `-seed seed` |  | deterministic seed for handheld breathing and camera shake Perlin noise |
+| `-shake units` |  | Perlin camera shake amplitude in world units (0 disables shake except handheld default) |
+| `-start-angle degrees` |  | starting azimuth angle in degrees around +Y (0=+Z, 90=+X) |
+| `-target x,y,z` |  | explicit 3D look-at point x,y,z (defaults to scene/model world bounds center) |
+
 ## kiln sprite
 
 Bake 3D scenes (static or animated) into a multi-direction transparent spritesheet PNG and an engine-ready JSON atlas for 2D/2.5D games.
