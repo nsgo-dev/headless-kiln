@@ -5840,12 +5840,12 @@ kiln circus [flags]
 | `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln gasstation
+## kiln pyramid
 
-Generate procedural roadside gas-station fuel pumps, canopy bays, tire stacks, hydraulic lifts, tool chests, price pylons, oil drum racks and service stations.
+Generate procedural Ancient Egyptian pyramids, obelisks, sarcophagi, Anubis statues, lotus pillars, canopic altars, hieroglyph steles and tomb chambers.
 
 ```sh
-kiln gasstation [flags]
+kiln pyramid [flags]
 ```
 
 | Flag | Default | Description |
@@ -5854,10 +5854,10 @@ kiln gasstation [flags]
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with highway forecourt lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert sun or tomb chamber lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `route66-retro` | visual style: route66-retro, modern-highway, neon-midnight, wasteland-rust |
-| `-type preset` | `fuel-pump` | gasstation preset: fuel-pump, canopy-bay, tire-stack, hydraulic-lift, tool-chest, price-pylon, oil-drum-rack, service-station |
+| `-style style` | `sandstone-sun` | visual style: sandstone-sun, royal-lapis, obsidian-curse, alabaster-temple |
+| `-type preset` | `stepped-pyramid` | pyramid preset: stepped-pyramid, granite-obelisk, sarcophagus, anubis-statue, lotus-pillar, canopic-altar, hieroglyph-stele, tomb-chamber |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
