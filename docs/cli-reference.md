@@ -9349,6 +9349,28 @@ kiln texknurl [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshdisplace
+
+Displace GLB mesh vertices from a PNG heightmap along welded normals or an axis.
+
+```sh
+kiln meshdisplace [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channel channel` | `luma` | heightmap channel: luma, r, g, b, or a |
+| `-direction direction` | `normal` | displacement direction: normal, x, y, or z |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map file` |  | heightmap PNG file (required) |
+| `-midlevel value` | `0.5` | heightmap value in \[0, 1\] producing zero displacement |
+| `-o file` |  | output GLB file (required) |
+| `-pin-borders` |  | lock open boundary edges to zero displacement |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after displacement |
+| `-strength metres` | `0.1` | signed displacement scale in metres (negative carves inward) |
+| `-uv-scale scale` | `1` | UV tiling scale multiplier (> 0) |
+| `-wrap` | `true` | wrap UVs modulo 1.0 for seamless tiling (false clamps to \[0, 1\]) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
