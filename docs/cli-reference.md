@@ -13071,6 +13071,25 @@ kiln meshsword [flags]
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `broadsword` | weapon style: broadsword, katana, greatsword, dagger, or scifi |
 
+## kiln meshsign
+
+Generate grounded game signage props (waypost, tavern, noticeboard, roadsign, billboard) with \[0, 1\] panel UVs.
+
+```sh
+kiln meshsign [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-boards boards` | `3` | number of directional arrow boards for waypost style (1..6) |
+| `-height height` |  | total sign height in meters (0 uses style default: 2.4 waypost/tavern/roadsign, 2.2 noticeboard, 4.5 billboard) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-panel-color color` | `#c4a47c` | sign panel base color in #RRGGBB hex |
+| `-post-color color` | `#5a422e` | post/frame base color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for board angle and roadsign shape variation |
+| `-style style` | `waypost` | sign style: waypost, tavern, noticeboard, roadsign, or billboard |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
