@@ -3116,6 +3116,35 @@ kiln crowd [flags] <model.glb>
 | `-val-jitter delta` | `0.12` | max +/- HSV value delta (0-1) |
 | `-width-range min,max` | `0.94,1.06` | width/bulk XZ scale min,max |
 
+## kiln lightbake
+
+Bake direct directional sun shadows and hemisphere sky/ground AO lightmap textures onto UV2.
+
+```sh
+kiln lightbake [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ao file` |  | optional standalone grayscale ambient occlusion PNG file |
+| `-ao-radius units` |  | maximum AO ray distance in units (0 auto-computes 50% of scene bounding-box diagonal) |
+| `-ao-samples N` | `32` | cosine-weighted hemisphere AO/sky ray samples per texel N (0..256; 0 disables AO/hemisphere bounce) |
+| `-auto-uv2` |  | generate non-overlapping UV2 (TEXCOORD\_1) lightmap charts before baking |
+| `-dilate pixels` | `4` | UV chart edge dilation radius in pixels (0..64) |
+| `-direct file` |  | optional standalone direct sun shadow map PNG file |
+| `-ground-color #rrggbb` | `#3b352e` | lower hemisphere ground bounce sRGB color #rrggbb |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-linear` |  | write linear HDR-clamped RGB instead of sRGB-encoded PNG |
+| `-o file` |  | output lightmap PNG file (default out/\<name>-lightmap.png) |
+| `-samples N` | `16` | jittered shadow ray samples per texel N (1..256) |
+| `-seed seed` | `1` | deterministic RNG seed for shadow and hemisphere sampling |
+| `-size pixels` | `512` | square lightmap resolution in pixels (16..4096) |
+| `-sky-color #rrggbb` | `#8eb4e6` | upper hemisphere sky sRGB color #rrggbb |
+| `-sun-angle degrees` | `2` | sun disc angular radius in degrees for soft shadow penumbras (0..45) |
+| `-sun-color #rrggbb` | `#fff6e5` | direct sun light sRGB color #rrggbb |
+| `-sun-dir x,y,z` | `0.4,0.85,0.35` | world-space direction vector pointing toward the sun x,y,z |
+| `-sun-intensity scale` | `1.2` | direct directional sun intensity scale (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
