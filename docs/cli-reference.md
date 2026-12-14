@@ -4054,6 +4054,37 @@ kiln street [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-theme theme` | `modern` | visual theme: modern, vintage, cyberpunk, or industrial |
 
+## kiln array
+
+Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental rotation/scale, UV offset, seam welding or separate nodes.
+
+```sh
+kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align` | `true` | rotate each copy around -axis to face outward/tangent in radial and spiral modes |
+| `-axis axis` | `y` | primary rotation/helix axis (x, y or z) for radial and spiral modes |
+| `-count N` | `3` | number of copies N (>= 1) for linear, radial and spiral modes |
+| `-grid nx,ny,nz` | `2,1,2` | 2D/3D lattice counts nx,ny,nz for grid mode |
+| `-height metres` | `1` | total axial displacement in metres for spiral mode |
+| `-jitter metres` |  | random translation jitter amplitude in metres (>= 0) for grid mode |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-merge eps` |  | weld touching seam vertices between adjacent copies within eps metres (> 0, ignored with -separate-nodes) |
+| `-mode mode` | `linear` | array mode: linear, radial, grid or spiral |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-array.glb) |
+| `-offset dx,dy,dz` |  | constant translation step dx,dy,dz in metres for linear and grid modes |
+| `-radius metres` |  | radial distance in metres from -axis for radial and spiral modes |
+| `-relative rx,ry,rz` |  | bounding-box-relative translation step rx,ry,rz for linear and grid modes (default 1,0,0 for linear and 1,1,1 for grid when neither -offset nor -relative is set) |
+| `-rot-step rx,ry,rz` |  | incremental Euler rotation rx,ry,rz in degrees applied per step |
+| `-scale-step sx,sy,sz` |  | incremental scale multiplier sx,sy,sz applied per step (default 1,1,1) |
+| `-seed seed` | `1` | deterministic PRNG seed for grid -jitter |
+| `-separate-nodes` |  | export each copy as a named glTF node (copy\_000, copy\_001, ...) instead of merging into one mesh |
+| `-sweep degrees` | `360` | total angular sweep in degrees for radial mode (360 distributes copies evenly around a full circle; partial arcs span \[0, sweep\]) |
+| `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral mode |
+| `-uv-offset du,dv` |  | per-copy UV shift du,dv added to TEXCOORD\_0 |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

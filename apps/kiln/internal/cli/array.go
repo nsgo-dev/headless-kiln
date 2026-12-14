@@ -1,0 +1,307 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var arrayCommand = &command{
+	name:    "array",
+	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental rotation/scale, UV offset, seam welding or separate nodes",
+	define:  defineArray,
+}
+
+type arrayResult struct {
+	result
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.MeshArrayReport
+}
+
+func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		modeStr       string
+		count         int
+		offsetStr     string
+		relativeStr   string
+		rotStepStr    string
+		scaleStepStr  string
+		axisStr       string
+		radius        float64
+		sweepDeg      float64
+		align         bool
+		gridStr       string
+		jitter        float64
+		seed          int64
+		turns         float64
+		height        float64
+		uvOffsetStr   string
+		mergeEps      float64
+		separateNodes bool
+		out           string
+		asJSON        bool
+	)
+
+	fs.StringVar(&modeStr, "mode", string(author.ArrayModeLinear), "array `mode`: linear, radial, grid or spiral")
+	fs.IntVar(&count, "count", author.DefaultArrayCount, "number of copies `N` (>= 1) for linear, radial and spiral modes")
+	fs.StringVar(&offsetStr, "offset", "", "constant translation step `dx,dy,dz` in metres for linear and grid modes")
+	fs.StringVar(&relativeStr, "relative", "", "bounding-box-relative translation step `rx,ry,rz` for linear and grid modes (default 1,0,0 for linear and 1,1,1 for grid when neither -offset nor -relative is set)")
+	fs.StringVar(&rotStepStr, "rot-step", "", "incremental Euler rotation `rx,ry,rz` in degrees applied per step")
+	fs.StringVar(&scaleStepStr, "scale-step", "", "incremental scale multiplier `sx,sy,sz` applied per step (default 1,1,1)")
+	fs.StringVar(&axisStr, "axis", string(author.ArrayAxisY), "primary rotation/helix `axis` (x, y or z) for radial and spiral modes")
+	fs.Float64Var(&radius, "radius", 0, "radial distance in `metres` from -axis for radial and spiral modes")
+	fs.Float64Var(&sweepDeg, "sweep", author.DefaultArraySweepDeg, "total angular sweep in `degrees` for radial mode (360 distributes copies evenly around a full circle; partial arcs span [0, sweep])")
+	fs.BoolVar(&align, "align", true, "rotate each copy around -axis to face outward/tangent in radial and spiral modes")
+	fs.StringVar(&gridStr, "grid", "2,1,2", "2D/3D lattice counts `nx,ny,nz` for grid mode")
+	fs.Float64Var(&jitter, "jitter", 0, "random translation jitter amplitude in `metres` (>= 0) for grid mode")
+	fs.Int64Var(&seed, "seed", author.DefaultArraySeed, "deterministic PRNG `seed` for grid -jitter")
+	fs.Float64Var(&turns, "turns", author.DefaultArrayTurns, "number of full 360-degree `revolutions` for spiral mode")
+	fs.Float64Var(&height, "height", author.DefaultArrayHeight, "total axial displacement in `metres` for spiral mode")
+	fs.StringVar(&uvOffsetStr, "uv-offset", "", "per-copy UV shift `du,dv` added to TEXCOORD_0")
+	fs.Float64Var(&mergeEps, "merge", 0, "weld touching seam vertices between adjacent copies within `eps` metres (> 0, ignored with -separate-nodes)")
+	fs.BoolVar(&separateNodes, "separate-nodes", false, "export each copy as a named glTF node (copy_000, copy_001, ...) instead of merging into one mesh")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-array.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("array takes one model or scene file, got %d arguments", len(args))
+		}
+
+		visited := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) {
+			visited[f.Name] = true
+		})
+
+		mode, err := author.ParseArrayMode(modeStr)
+		if err != nil {
+			return usagef("-mode: %v", err)
+		}
+		axis, err := author.ParseArrayAxis(axisStr)
+		if err != nil {
+			return usagef("-axis: %v", err)
+		}
+		if mode != author.ArrayModeGrid && count < 1 {
+			return usagef("-count must be >= 1, got %d", count)
+		}
+
+		opts := author.MeshArrayOptions{
+			Mode:          mode,
+			Count:         count,
+			Axis:          axis,
+			Radius:        radius,
+			SweepDeg:      sweepDeg,
+			HasSweep:      visited["sweep"],
+			Align:         &align,
+			Jitter:        jitter,
+			Seed:          seed,
+			Turns:         turns,
+			HasTurns:      visited["turns"],
+			Height:        height,
+			HasHeight:     visited["height"],
+			MergeEps:      mergeEps,
+			SeparateNodes: separateNodes,
+		}
+
+		if visited["offset"] || strings.TrimSpace(offsetStr) != "" {
+			v, err := parseArrayVec3(offsetStr)
+			if err != nil {
+				return usagef("-offset: %v", err)
+			}
+			opts.Offset = v
+			opts.HasOffset = true
+		}
+		if visited["relative"] || strings.TrimSpace(relativeStr) != "" {
+			v, err := parseArrayVec3(relativeStr)
+			if err != nil {
+				return usagef("-relative: %v", err)
+			}
+			opts.Relative = v
+			opts.HasRelative = true
+		}
+		if visited["rot-step"] || strings.TrimSpace(rotStepStr) != "" {
+			v, err := parseArrayVec3(rotStepStr)
+			if err != nil {
+				return usagef("-rot-step: %v", err)
+			}
+			opts.RotStep = v
+		}
+		if visited["scale-step"] || strings.TrimSpace(scaleStepStr) != "" {
+			v, err := parseArrayVec3(scaleStepStr)
+			if err != nil {
+				return usagef("-scale-step: %v", err)
+			}
+			opts.ScaleStep = v
+			opts.HasScaleStep = true
+		}
+		if mode == author.ArrayModeGrid || visited["grid"] {
+			g, err := parseArrayGrid(gridStr)
+			if err != nil {
+				return usagef("-grid: %v", err)
+			}
+			opts.Grid = g
+		}
+		if visited["uv-offset"] || strings.TrimSpace(uvOffsetStr) != "" {
+			uv, err := parseArrayVec2(uvOffsetStr)
+			if err != nil {
+				return usagef("-uv-offset: %v", err)
+			}
+			opts.UVOffset = uv
+		}
+		if math.IsNaN(radius) || math.IsInf(radius, 0) {
+			return usagef("-radius must be finite, got %v", radius)
+		}
+		if math.IsNaN(sweepDeg) || math.IsInf(sweepDeg, 0) {
+			return usagef("-sweep must be finite, got %v", sweepDeg)
+		}
+		if math.IsNaN(jitter) || math.IsInf(jitter, 0) || jitter < 0 {
+			return usagef("-jitter must be finite and >= 0, got %v", jitter)
+		}
+		if math.IsNaN(turns) || math.IsInf(turns, 0) {
+			return usagef("-turns must be finite, got %v", turns)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) {
+			return usagef("-height must be finite, got %v", height)
+		}
+		if math.IsNaN(mergeEps) || math.IsInf(mergeEps, 0) || mergeEps < 0 {
+			return usagef("-merge must be finite and >= 0, got %v", mergeEps)
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-array.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := arrayResult{
+			result: result{Version: jsonVersion, Command: "array"},
+			Input:  inPath,
+			Format: format,
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		built, rep, err := author.BuildMeshArray(sc.Built, opts)
+		if err != nil {
+			return err
+		}
+		doc.MeshArrayReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			outBytes, _, err = scene.ExportGLB(built, nil)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout,
+				"%s (mode=%s, copies=%d, verts=%d, tris=%d, merged=%d, nodes=%d, %d bytes)\n",
+				out, rep.Mode, rep.Copies, rep.Vertices, rep.Triangles, rep.MergedVertices, rep.Nodes, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func parseArrayVec3(s string) ([3]float64, error) {
+	parts := strings.Split(strings.TrimSpace(s), ",")
+	if len(parts) != 3 {
+		return [3]float64{}, fmt.Errorf("want x,y,z with three numbers, got %q", s)
+	}
+	var out [3]float64
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return [3]float64{}, fmt.Errorf("want finite number for component %d, got %q", i+1, p)
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+func parseArrayVec2(s string) ([2]float64, error) {
+	parts := strings.Split(strings.TrimSpace(s), ",")
+	if len(parts) != 2 {
+		return [2]float64{}, fmt.Errorf("want u,v with two numbers, got %q", s)
+	}
+	var out [2]float64
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return [2]float64{}, fmt.Errorf("want finite number for component %d, got %q", i+1, p)
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+func parseArrayGrid(s string) ([3]int, error) {
+	parts := strings.Split(strings.TrimSpace(s), ",")
+	if len(parts) != 3 {
+		return [3]int{}, fmt.Errorf("want nx,ny,nz with three positive integers, got %q", s)
+	}
+	var out [3]int
+	for i, p := range parts {
+		v, err := strconv.Atoi(strings.TrimSpace(p))
+		if err != nil || v < 1 {
+			return [3]int{}, fmt.Errorf("want positive integer for component %d, got %q", i+1, p)
+		}
+		out[i] = v
+	}
+	return out, nil
+}
