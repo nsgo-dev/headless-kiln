@@ -113,11 +113,13 @@ type renderResult struct {
 	// deviceDoc records the device the frame rendered on.
 	deviceDoc
 	// GOARCH is recorded because pixels are exact only within one architecture.
-	GOARCH      string               `json:"goarch"`
-	PixelSHA256 string               `json:"pixelSha256,omitempty"`
-	MS          int64                `json:"ms"`
-	Render      *renderStats         `json:"render,omitempty"`
-	Cameras     []cameraRenderResult `json:"cameras,omitempty"`
+	GOARCH       string                    `json:"goarch"`
+	PixelSHA256  string                    `json:"pixelSha256,omitempty"`
+	MS           int64                     `json:"ms"`
+	Render       *renderStats              `json:"render,omitempty"`
+	TexelDensity *render.TexelDensityStats `json:"texelDensity,omitempty"`
+	Overdraw     *render.OverdrawStats     `json:"overdraw,omitempty"`
+	Cameras      []cameraRenderResult      `json:"cameras,omitempty"`
 }
 
 // cameraRenderResult records one camera's output when -all-cameras is set.
@@ -126,12 +128,14 @@ type cameraRenderResult struct {
 	GPULightSamples uint64 `json:"gpuLightSamples,omitempty"`
 	SamplesTraced   uint64 `json:"samplesTraced,omitempty"`
 
-	Camera      string             `json:"camera"`
-	File        string             `json:"file"`
-	PixelSHA256 string             `json:"pixelSha256,omitempty"`
-	Passes      map[string]string  `json:"passes,omitempty"`
-	LightGroups []lightGroupResult `json:"lightGroups,omitempty"`
-	MS          int64              `json:"ms"`
+	Camera       string                    `json:"camera"`
+	File         string                    `json:"file"`
+	PixelSHA256  string                    `json:"pixelSha256,omitempty"`
+	Passes       map[string]string         `json:"passes,omitempty"`
+	LightGroups  []lightGroupResult        `json:"lightGroups,omitempty"`
+	TexelDensity *render.TexelDensityStats `json:"texelDensity,omitempty"`
+	Overdraw     *render.OverdrawStats     `json:"overdraw,omitempty"`
+	MS           int64                     `json:"ms"`
 }
 
 // lightGroupResult records one per-light direct-lighting output written by -light-groups.
@@ -427,7 +431,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.SamplesTraced += sf.stats.SamplesTraced
 				doc.GPUReadbacks += sf.stats.GPUReadbacks
 				doc.GPULightSamples += sf.stats.GPULightSamples
-				cr := cameraRenderResult{GPUReadbacks: sf.stats.GPUReadbacks, GPULightSamples: sf.stats.GPULightSamples, SamplesTraced: sf.stats.SamplesTraced, Camera: camName, File: camOut, MS: sf.stats.Elapsed.Milliseconds()}
+				cr := cameraRenderResult{GPUReadbacks: sf.stats.GPUReadbacks, GPULightSamples: sf.stats.GPULightSamples, SamplesTraced: sf.stats.SamplesTraced, Camera: camName, File: camOut, TexelDensity: sf.stats.TexelDensity, Overdraw: sf.stats.Overdraw, MS: sf.stats.Elapsed.Milliseconds()}
 				if len(o.passes) > 0 {
 					cr.Passes = make(map[string]string, len(o.passes))
 				}
@@ -529,6 +533,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.SamplesTraced = sf.stats.SamplesTraced
 		doc.GPUReadbacks, doc.GPULightSamples = sf.stats.GPUReadbacks, sf.stats.GPULightSamples
+		doc.TexelDensity, doc.Overdraw = sf.stats.TexelDensity, sf.stats.Overdraw
 		doc.CameraTrack = sf.track
 		if len(sf.extra) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
