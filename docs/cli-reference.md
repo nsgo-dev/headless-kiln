@@ -1453,6 +1453,36 @@ kiln terrain [flags]
 | `-splatmap .png` |  | optional output RGBA splatmap .png (R=grass, G=rock, B=sand, A=snow) |
 | `-uv-scale factor` | `1` | UV0 scale factor across the terrain (> 0; 1 maps \[0,1\] 1:1 to splatmap) |
 
+## kiln road
+
+Generate a terrain-conforming spline road, path or river and carve terrain corridors.
+
+```sh
+kiln road [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend-width metres` | `2` | smoothstep shoulder blend width in metres for terrain carving (>= 0) |
+| `-carve-depth metres` |  | vertical carve depth in metres below road centerline (defaults to 0 for road/path, 0.8 for river) |
+| `-carve-out .glb` |  | optional output .glb for the carved/flattened terrain mesh (requires -terrain) |
+| `-closed` |  | close the spline into a seamless loop |
+| `-color #rrggbb` |  | optional base sRGB #rrggbb color override (defaults per mode) |
+| `-curb-height metres` | `0.12` | raised curb height in metres (>= 0; defaults to 0.12 for road, 0 for path/river) |
+| `-include-terrain -o` |  | output both carved terrain and road together in -o (requires -terrain) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lift metres` | `0.03` | vertical lift above terrain in metres to prevent Z-fighting |
+| `-mode mode` | `road` | cross-section mode: road, path, river |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,z` |  | semicolon-separated 2D x,z or 3D \`x,y,z\` Catmull-Rom control points (required) |
+| `-roughness roughness` |  | optional material roughness override in \[0,1\] (defaults per mode) |
+| `-segments N` |  | uniform arc-length segments N (0 auto-spaces every 0.5 m) |
+| `-shoulder metres` | `0.6` | shoulder width per side in metres (>= 0; defaults per mode) |
+| `-smooth-grade iterations` | `4` | longitudinal elevation smoothing iterations for driveable grades (>= 0) |
+| `-terrain .glb` |  | optional input terrain .glb/\`.gltf\`/\`.obj\`/\`.stl\` mesh for vertical projection and carving |
+| `-uv-scale scale` | `1` | V texture tiling scale multiplier along arcLength/width (> 0) |
+| `-width metres` | `4` | main road, path or river surface width in metres (> 0) |
+
 ## kiln water
 
 Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps.
