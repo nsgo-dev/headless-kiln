@@ -5287,6 +5287,28 @@ kiln split [flags] <input.glb>
 | `-prefix prefix` |  | filename prefix for emitted GLB parts (default input basename) |
 | `-recenter` |  | shift each part pivot to its own bottom-center (X/Z=0, minY=0) and record originalOffset |
 
+## kiln animclip
+
+Inspect, split, trim, retime, reverse, and rename animation clips in a .glb.
+
+```sh
+kiln animclip [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | target animation clip name to edit (default the first clip) |
+| `-end seconds` |  | trim end time in seconds (default clip end) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-source` |  | keep the original unsliced clip alongside newly split sub-clips |
+| `-list` |  | list animation clips (index, name, duration, channels, keyframes) without writing output |
+| `-o file` |  | output file (.glb), required unless -list is set |
+| `-rename name` |  | new name for the target animation clip |
+| `-reverse` |  | mirror keyframe timestamps and reverse keyframe order |
+| `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration) |
+| `-split name:start-end` |  | comma-separated name:start-end clip ranges in seconds (e.g. idle:0-1.5,walk:1.5-2.5,attack:2.5-3.4) |
+| `-start seconds` |  | trim start time in seconds |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
