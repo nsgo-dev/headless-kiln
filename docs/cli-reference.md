@@ -5736,24 +5736,24 @@ kiln bakery [flags]
 | `-type preset` | `brick-oven` | bakery interior preset: brick-oven, prep-counter, bread-rack, cauldron-hearth, spice-shelf, butcher-block, pastry-case, bakery-interior |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln animsplit
+## kiln mataudit
 
-Split a monolithic glTF animation timeline into multiple named clips with exact boundary interpolation.
+Audit GLB materials for real-time game issues and optionally auto-fix.
 
 ```sh
-kiln animsplit [flags] <input.glb>
+kiln mataudit [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | source animation clip name to split (default the first clip) |
-| `-fps Hz` | `30` | frame rate in Hz used to convert -frames ranges to seconds |
-| `-frames name:start-end` |  | comma-separated name:start-end frame ranges converted using -fps (e.g. idle:0-36,walk:36-60); excludes -ranges |
+| `-clamp-roughness floor` |  | minimum roughness floor in \[0, 1\] (e.g. 0.04) applied when writing -o |
+| `-dedupe` |  | merge identical materials and remap primitive indices when writing -o |
+| `-fix-opaque-blend` |  | convert BLEND materials with alpha >= 0.999 and no baseColorTexture to OPAQUE when writing -o |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-source` |  | keep the original monolithic clip alongside the newly split clips |
-| `-o file` |  | output file (.glb), required |
-| `-ranges name:start-end` |  | comma-separated name:start-end clip ranges in seconds (e.g. idle:0-1.2,walk:1.2-2.0,attack:2.0-2.8); excludes -frames |
-| `-zero-start` | `true` | shift each split clip's timestamps to start at 0.0 seconds |
+| `-max-materials count` | `16` | maximum material slot count before warning |
+| `-o file` |  | optional output GLB file; when set, writes the fixed GLB |
+| `-prune-unused` |  | remove unreferenced materials and remap indices when writing -o |
+| `-strict` |  | exit non-zero if any warning or error issue is reported |
 
 ## kiln skill
 
