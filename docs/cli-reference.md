@@ -3145,6 +3145,26 @@ kiln lightbake [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-sun-dir x,y,z` | `0.4,0.85,0.35` | world-space direction vector pointing toward the sun x,y,z |
 | `-sun-intensity scale` | `1.2` | direct directional sun intensity scale (>= 0) |
 
+## kiln portal
+
+Generate a conservative occlusion culling proxy mesh, room visibility cells, doorway portals and a PVS matrix.
+
+```sh
+kiln portal [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-cell-size metres` | `0.5` | voxelization cell edge size in metres |
+| `-debug-mesh .glb` |  | export translucent color-coded room AABBs and glowing portal quads .glb \`file\` |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-portal-width metres` | `4` | maximum doorway/portal opening width in metres |
+| `-min-portal-width metres` | `0.6` | minimum doorway/portal opening width in metres |
+| `-o file` |  | output room zones, doorway portals and PVS matrix JSON file |
+| `-occluder .glb` |  | export greedy-meshed conservative occluder proxy .glb \`file\` |
+| `-shrink metres` | `0.05` | conservative inward erosion margin for the occluder proxy in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
