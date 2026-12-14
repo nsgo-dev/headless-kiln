@@ -7638,6 +7638,28 @@ kiln recordshop [flags]
 | `-type preset` | `vinyl-bin` | recordshop prop preset: vinyl-bin, listening-station, dj-counter, speaker-stack, cassette-wall, turntable-stand, poster-rack, record-shop |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln animfilter
+
+Filter animation tracks by node mask, hierarchy subtree, and property path.
+
+```sh
+kiln animfilter [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-allow-empty` |  | allow producing a 0-channel filtered clip |
+| `-append` |  | keep original clip(s) and append filtered clip(s) |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-exclude patterns` |  | comma-separated case-insensitive glob patterns (\*, ?) for target node names to remove |
+| `-exclude-descendants` |  | exclude descendants of nodes matching -exclude |
+| `-include patterns` |  | comma-separated case-insensitive glob patterns (\*, ?) for target node names to keep |
+| `-include-descendants` |  | include descendants of nodes matching -include |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` |  | output clip name (single-clip mode; default \<clip>\_filtered with -append) |
+| `-o file` |  | output file (.glb), required |
+| `-paths paths` | `translation,rotation,scale,weights` | comma-separated target paths to keep: translation,rotation,scale,weights |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
