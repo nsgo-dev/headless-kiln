@@ -11862,6 +11862,27 @@ kiln texmedian [flags]
 | `-threshold threshold` |  | despeckle RGB difference threshold in \[0, 1\] (>0 replaces only outlier fireflies) |
 | `-wrap` | `true` | enable toroidal border wrapping for seamless tileable textures |
 
+## kiln texoutline2d
+
+Generate pixel-perfect (4-way/8-way), smooth Euclidean round, or inner-rim stroke outlines for transparent 2D sprites.
+
+```sh
+kiln texoutline2d [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-threshold cutoff` | `128` | alpha cutoff in \[1..255\] defining the sprite silhouette |
+| `-color color` | `#000000` | outline stroke hex color (#RRGGBB or #RRGGBBAA) |
+| `-expand` |  | expand output canvas by ceil(thickness+feather) on all four sides to avoid clipping outer strokes |
+| `-feather pixels` | `0.5` | anti-aliasing softness in pixels in \[0..8\] for round mode (0 is hard edge) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `round` | outline mode: round (smooth Euclidean SDF), pixel4 (4-connected Manhattan), pixel8 (8-connected Chebyshev), or inner (interior rim) |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-outline-only` |  | output only the stroke ring without the original sprite interior |
+| `-thickness pixels` | `2` | outline stroke width in pixels (>0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
