@@ -4460,6 +4460,26 @@ kiln wire [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-skip-diagonals` | `true` | reconstruct coplanar quads and skip internal coplanar quad diagonals |
 | `-thickness metres` | `0.015` | strut cross-section radius in metres (> 0) |
 
+## kiln texfilter
+
+Post-process and convert PBR texture maps (normal, curvature, AO, seamless, blur, sharpen, roughness, desaturate).
+
+```sh
+kiln texfilter [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amount amount` | `1` | desaturation amount for desaturate (0..1) |
+| `-blend-width fraction` | `0.2` | border cross-blend fraction for seamless-blend (0.05..0.45) |
+| `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output PNG file (required) |
+| `-op operation` |  | filter operation (required): height-to-normal, normal-to-curvature, normal-invert-y, ao-from-height, seamless-blend, sharpen, blur, roughness-invert or desaturate |
+| `-radius pixels` |  | filter radius in pixels (defaults: 1.0 for normal-to-curvature and sharpen; 2.0 for blur; 8.0 for ao-from-height) |
+| `-strength strength` |  | effect strength (defaults: 2.0 for height-to-normal; 1.0 for normal-to-curvature, ao-from-height and sharpen) |
+| `-wrap` |  | wrap texture coordinates periodically across borders for seamless tiling |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
