@@ -818,6 +818,38 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
 | `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees (azimuth 0 = +Z, 90 = +X; elevation -89 to 89), instead of the studio camera at 32,22 |
 
+## kiln shape
+
+Inspect, mix, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB.
+
+```sh
+kiln shape [flags] list|mix|split|mirror|prune|rename|normalize|corrective <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim name` |  | corrective: embedded glTF animation clip name or animation YAML \`file\` to pose the rig |
+| `-bake` |  | mix: bake blended morph deltas into the base mesh instead of adding a new morph target |
+| `-drop names` |  | prune: comma-separated morph target names to remove |
+| `-falloff metres` |  | split: half-width in metres of the smooth midline falloff band around X=0 (0 for a hard cut) |
+| `-fps N` | `30` | corrective: frames per second N for -frame |
+| `-frame frame` |  | corrective: 1-based animation frame at -fps to pose the rig (excludes -t) |
+| `-joint name=rx,ry,rz` |  | corrective: extra local Euler XYZ rotation name=rx,ry,rz in degrees applied to a joint; repeatable |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map old=new` |  | rename: comma-separated old=new target name mappings |
+| `-max-delta metres` |  | normalize: clamp each vertex delta magnitude to at most metres |
+| `-mode mode` | `cosine` | split: midline falloff curve mode: cosine or linear |
+| `-name name` |  | mix, mirror, corrective: output morph target name |
+| `-o file` |  | output GLB file (default out/\<name>-\<op>.glb) |
+| `-scale factor` | `1` | normalize: multiply morph target deltas by factor |
+| `-sculpt file` |  | corrective: sculpted target mesh file (.glb, .gltf, .obj or .stl) in posed world space |
+| `-suffix-l name` | `_L` | split: suffix for the +X (left) morph target name |
+| `-suffix-r name` | `_R` | split: suffix for the -X (right) morph target name |
+| `-t seconds` |  | corrective: animation time in seconds to pose the rig (excludes -frame) |
+| `-target name` |  | split, mirror: source morph target name; normalize: optional comma-separated target names (empty affects all) |
+| `-threshold metres` |  | prune: remove morph targets whose max vertex delta is \<= metres |
+| `-weights name=weight` |  | mix: comma-separated name=weight pairs to blend (e.g. smile=0.6,browUp=0.4) |
+
 ## kiln cad
 
 Build a watertight parametric polyhedral hard-surface assembly from a \*.cad.yaml file and export to .glb, .obj, .stl, .3mf or .step.
