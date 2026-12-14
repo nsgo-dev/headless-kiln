@@ -6179,6 +6179,24 @@ kiln viking [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln skatepark
+
+Generate procedural urban skatepark, half-pipe and street-sport prop assets.
+
+```sh
+kiln skatepark [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses kind default) |
+| `-height metres` |  | override prop height in metres (0 uses kind default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kind kind` | `half-pipe` | skatepark prop kind: half-pipe, quarter-ramp, grind-rail, funbox-ledge, bowl-corner, graffiti-wall, bleacher-bench, skate-plaza |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-width metres` |  | override prop width in metres (0 uses kind default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
