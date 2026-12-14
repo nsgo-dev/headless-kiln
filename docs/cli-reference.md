@@ -10912,6 +10912,23 @@ kiln meshmerge [flags] <in1.glb> <in2.glb> [in3.glb ...]
 | `-recompute-normals` |  | recompute smooth area-weighted vertex normals after merging |
 | `-spacing metres` |  | optional horizontal +X gap in metres between consecutive input bounding boxes (>= 0) |
 
+## kiln meshsplit
+
+Split a GLB mesh into separate GLB files by loose parts, material, or submesh.
+
+```sh
+kiln meshsplit [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-tris count` | `1` | minimum triangle count to keep a split part (>= 1) |
+| `-mode mode` | `loose` | split mode: loose, material, or submesh |
+| `-out-dir directory` |  | output directory for split GLB files (required) |
+| `-prefix prefix` |  | output filename prefix (defaults to input filename stem) |
+| `-recenter` |  | recenter each split part's pivot to X/Z center = 0, Y-min = 0 |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
