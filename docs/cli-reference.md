@@ -4437,6 +4437,29 @@ kiln shrinkwrap [flags] <source.glb> <target.glb>
 | `-recalc-normals` |  | recompute smooth/creased normals and tangents after wrapping |
 | `-transfer-normals` |  | blend/copy target surface normals at hit points onto wrapped vertices |
 
+## kiln wire
+
+Convert mesh edges into 3D wireframe struts, trusses and cages.
+
+```sh
+kiln wire [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #RRGGBB` | `#b8c4d0` | wireframe material sRGB hex colour #RRGGBB |
+| `-emissive f` |  | wireframe emissive intensity multiplier f (>= 0) scaled by -color for glowing hologram wireframes |
+| `-joints` | `true` | place spherical joint hubs at every vertex where struts meet so angled junctions have no gaps |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic f` | `0.6` | wireframe material PBR metallic factor f in \[0, 1\] |
+| `-min-angle degrees` |  | optional crease angle filter in degrees (0-180): only turn edges sharper than this angle into struts |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-wire.glb) |
+| `-replace` | `true` | replace the original surface with the 3D wireframe; false keeps the surface underneath with a distinct wireframe material slot |
+| `-roughness f` | `0.35` | wireframe material PBR roughness factor f in \[0, 1\] |
+| `-sides N` | `6` | cross-section side count N (3-32: 4 square beams, 6 hexagonal struts, 8 smooth pipes) |
+| `-skip-diagonals` | `true` | reconstruct coplanar quads and skip internal coplanar quad diagonals |
+| `-thickness metres` | `0.015` | strut cross-section radius in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
