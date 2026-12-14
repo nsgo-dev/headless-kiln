@@ -1,0 +1,271 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// clothsimCommand simulates draped cloth and wind-blown flags or banners with Position-Based Dynamics
+// and exports either a static draped GLB or a morph-target animated GLB.
+var clothsimCommand = &command{
+	name:    "clothsim",
+	args:    "[input]",
+	summary: "Simulate draped cloth and wind-blown flags or banners with PBD",
+	define:  defineClothSim,
+}
+
+type clothSimResult struct {
+	result
+	Input   string               `json:"input,omitempty"`
+	Collide string               `json:"collide,omitempty"`
+	File    string               `json:"file,omitempty"`
+	Bytes   int                  `json:"bytes,omitempty"`
+	Stats   *scene.ClothSimStats `json:"stats,omitempty"`
+}
+
+func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		preset     string
+		sizeStr    string
+		resStr     string
+		colorHex   string
+		stiffness  float64
+		damping    float64
+		substeps   int
+		gravity    float64
+		pin        string
+		windStr    string
+		turbulence float64
+		seed       int64
+		collide    string
+		floorYStr  string
+		thickness  float64
+		frames     int
+		fps        int
+		animate    bool
+		loop       bool
+		out        string
+		asJSON     bool
+	)
+
+	fs.StringVar(&preset, "preset", "", fmt.Sprintf("built-in cloth sheet `preset`: %s (default %s when no input mesh is given)", strings.Join(scene.ClothPresets(), ", "), scene.DefaultClothPreset))
+	fs.StringVar(&sizeStr, "size", "", "cloth sheet `W,H` in metres for built-in presets (empty uses preset default)")
+	fs.StringVar(&resStr, "res", fmt.Sprintf("%d,%d", scene.DefaultClothResX, scene.DefaultClothResY), fmt.Sprintf("grid subdivisions `NX,NY` (%d-%d per axis) for built-in presets", scene.MinClothRes, scene.MaxClothRes))
+	fs.StringVar(&colorHex, "color", "", "double-sided PBR base color `#rrggbb` (empty uses preset default or input material)")
+	fs.Float64Var(&stiffness, "stiffness", scene.DefaultClothStiffness, "PBD constraint `stiffness` in [0, 1]")
+	fs.Float64Var(&damping, "damping", scene.DefaultClothDamping, fmt.Sprintf("per-frame velocity `damping` in [%g, %g]", scene.MinClothDamping, scene.MaxClothDamping))
+	fs.IntVar(&substeps, "substeps", scene.DefaultClothSubsteps, fmt.Sprintf("PBD solver `substeps` per frame (1-%d)", scene.MaxClothSubsteps))
+	fs.Float64Var(&gravity, "gravity", scene.DefaultClothGravity, "vertical `gravity` acceleration in m/s^2")
+	fs.StringVar(&pin, "pin", "", fmt.Sprintf("pinned vertices `mode`: %s (empty uses preset default)", strings.Join(scene.ClothPinModes(), ", ")))
+	fs.StringVar(&windStr, "wind", "0,0,0", "wind velocity vector `vx,vy,vz` in m/s")
+	fs.Float64Var(&turbulence, "turbulence", scene.DefaultClothTurbulence, "Perlin wind `turbulence` intensity (>= 0, relative to wind speed)")
+	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for wind Perlin turbulence")
+	fs.StringVar(&collide, "collide", "", "optional collision obstacle mesh `file` (.glb, .gltf, .obj or .stl)")
+	fs.StringVar(&floorYStr, "floor-y", "", "optional horizontal floor plane `Y` coordinate in metres")
+	fs.Float64Var(&thickness, "thickness", scene.DefaultClothThickness, "collision surface offset `thickness` in metres (>= 0)")
+	fs.IntVar(&frames, "frames", 0, fmt.Sprintf("simulation `frames` (0 uses %d static or %d with -animate; max %d)", scene.DefaultClothStaticFrames, scene.DefaultClothAnimFrames, scene.MaxClothFrames))
+	fs.IntVar(&fps, "fps", scene.DefaultClothFPS, fmt.Sprintf("simulation and animation `fps` (1-%d)", scene.MaxClothFPS))
+	fs.BoolVar(&animate, "animate", false, "bake frames as morph-target keyframe animation with a glTF weights channel")
+	fs.BoolVar(&loop, "loop", false, "smoothly blend the last 25% of frames into frame 0 for a seamless loop (needs -animate)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 1 {
+			return usagef("clothsim takes at most one input mesh file, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("clothsim needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+		if loop && !animate {
+			return usagef("-loop requires -animate")
+		}
+
+		var inputPath string
+		if len(args) == 1 {
+			inputPath = args[0]
+			if strings.TrimSpace(preset) != "" {
+				return usagef("-preset cannot be combined with an input mesh file")
+			}
+		}
+
+		resX, resY, err := parseClothPairInt(resStr)
+		if err != nil {
+			return usagef("-res: %v", err)
+		}
+		var sizeW, sizeH float64
+		if strings.TrimSpace(sizeStr) != "" {
+			sizeW, sizeH, err = parseClothPairFloat(sizeStr)
+			if err != nil {
+				return usagef("-size: %v", err)
+			}
+		}
+		wind, err := parseVec3CSV(windStr)
+		if err != nil {
+			return usagef("-wind: %v", err)
+		}
+		var hasFloorY bool
+		var floorY float64
+		if strings.TrimSpace(floorYStr) != "" {
+			v, perr := strconv.ParseFloat(strings.TrimSpace(floorYStr), 64)
+			if perr != nil {
+				return usagef("-floor-y: want a number in metres, got %q", floorYStr)
+			}
+			hasFloorY = true
+			floorY = v
+		}
+
+		doc := clothSimResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "clothsim",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Input:   inputPath,
+			Collide: collide,
+			File:    out,
+		}
+
+		var inputScene *scene.Scene
+		if inputPath != "" {
+			sc, ds, _, err := loadBakeInput(inputPath)
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if diag.HasErrors(ds) {
+				return a.finishReport(asJSON, &doc, &doc.result, nil)
+			}
+			inputScene = sc
+		}
+
+		var collideScene *scene.Scene
+		if strings.TrimSpace(collide) != "" {
+			sc, ds, _, err := loadBakeInput(collide)
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if diag.HasErrors(ds) {
+				return a.finishReport(asJSON, &doc, &doc.result, nil)
+			}
+			collideScene = sc
+		}
+
+		simRes, err := scene.SimulateCloth(scene.ClothSimOptions{
+			Name:         strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
+			InputScene:   inputScene,
+			Preset:       scene.ClothPreset(preset),
+			SizeW:        sizeW,
+			SizeH:        sizeH,
+			ResX:         resX,
+			ResY:         resY,
+			Color:        colorHex,
+			Stiffness:    &stiffness,
+			Damping:      &damping,
+			Substeps:     substeps,
+			Gravity:      &gravity,
+			Pin:          scene.ClothPinMode(pin),
+			Wind:         wind,
+			Turbulence:   &turbulence,
+			Seed:         seed,
+			CollideScene: collideScene,
+			HasFloorY:    hasFloorY,
+			FloorY:       floorY,
+			Thickness:    &thickness,
+			Frames:       frames,
+			FPS:          fps,
+			Animate:      animate,
+			Loop:         loop,
+		})
+		if err != nil {
+			return err
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, simRes.GLB); err != nil {
+			return err
+		}
+
+		statsCopy := simRes.Stats
+		doc.Bytes = len(simRes.GLB)
+		doc.Stats = &statsCopy
+
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			mode := "static"
+			if simRes.Stats.Animated {
+				if simRes.Stats.Loop {
+					mode = fmt.Sprintf("animated loop (%d morph targets @ %d fps)", simRes.Stats.MorphTargets, simRes.Stats.FPS)
+				} else {
+					mode = fmt.Sprintf("animated (%d morph targets @ %d fps)", simRes.Stats.MorphTargets, simRes.Stats.FPS)
+				}
+			}
+			fmt.Fprintf(w, "clothsim: wrote %s (%d bytes, %s, %d verts, %d tris, %d frames, pin=%s)\n",
+				out, len(simRes.GLB), mode, simRes.Stats.Vertices, simRes.Stats.Triangles, simRes.Stats.Frames, simRes.Stats.Pin)
+		})
+	}
+}
+
+func parseClothPairInt(raw string) (int, int, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, 0, fmt.Errorf("empty resolution")
+	}
+	sep := ","
+	if !strings.Contains(s, ",") && strings.ContainsAny(s, "xX") {
+		s = strings.ReplaceAll(s, "X", "x")
+		sep = "x"
+	}
+	if a, b, ok := strings.Cut(s, sep); ok {
+		x, errX := strconv.Atoi(strings.TrimSpace(a))
+		y, errY := strconv.Atoi(strings.TrimSpace(b))
+		if errX != nil || errY != nil {
+			return 0, 0, fmt.Errorf("want NX,NY integers, got %q", raw)
+		}
+		return x, y, nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, 0, fmt.Errorf("want NX,NY integers, got %q", raw)
+	}
+	return n, n, nil
+}
+
+func parseClothPairFloat(raw string) (float64, float64, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, 0, fmt.Errorf("empty size")
+	}
+	sep := ","
+	if !strings.Contains(s, ",") && strings.ContainsAny(s, "xX") {
+		s = strings.ReplaceAll(s, "X", "x")
+		sep = "x"
+	}
+	if a, b, ok := strings.Cut(s, sep); ok {
+		w, errW := strconv.ParseFloat(strings.TrimSpace(a), 64)
+		h, errH := strconv.ParseFloat(strings.TrimSpace(b), 64)
+		if errW != nil || errH != nil {
+			return 0, 0, fmt.Errorf("want W,H numbers, got %q", raw)
+		}
+		return w, h, nil
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0, 0, fmt.Errorf("want W,H numbers, got %q", raw)
+	}
+	return v, v, nil
+}
