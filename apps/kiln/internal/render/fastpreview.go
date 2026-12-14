@@ -64,6 +64,7 @@ func ValidateFastShading(s string) error {
 type fpPartInfo struct {
 	terrain       *previewTerrain
 	projection    *meshProjection
+	glass         *previewGlass
 	anime         animeSurface
 	alpha, cutoff float32
 	blended       bool
@@ -184,11 +185,18 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 	// Keep the same tile origins and one neighbouring pixel for the ink edge filter when cropping.
 	frame := image.Rect(0, 0, opts.W, opts.H)
 	crop := opts.Region
-	if opts.Shading != ShadingAnime || crop.Empty() || crop == frame || !crop.In(frame) {
+	if crop.Empty() || crop == frame || !crop.In(frame) {
 		return fastRaster(b, cam, opts, nil, crop)
 	}
-	opts.Region = crop.Inset(-1).Intersect(frame)
-	opts.Region.Min = opts.Region.Min.Div(fastTileSize).Mul(fastTileSize)
+	if (opts.Shading == "" || opts.Shading == ShadingLit || opts.Shading == ShadingAnime) && hasPreviewGlass(b) {
+		// A refracted ray can sample outside the crop.
+		opts.Region = frame
+	} else if opts.Shading == ShadingAnime {
+		opts.Region = crop.Inset(-1).Intersect(frame)
+		opts.Region.Min = opts.Region.Min.Div(fastTileSize).Mul(fastTileSize)
+	} else {
+		return fastRaster(b, cam, opts, nil, crop)
+	}
 	img, stats, err := fastRaster(b, cam, opts, nil, crop)
 	if img == nil {
 		return nil, stats, err
@@ -312,6 +320,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	}
 
 	maps := lookdevNormalMaps{}
+	var transmission *transmissionFrame
+	transmissionMaps := make(map[*scenemodel.Texture]*texsample.Sampler)
 	projectedNormals := make(map[*scenemodel.Texture]*texsample.Sampler)
 	albedos := make(map[*scenemodel.Texture]*previewAlbedo)
 	if target == nil {
@@ -415,7 +425,29 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					albedos[tex] = albedo
 				}
 			}
-			hasUV := !triplanar && (nmap != nil || albedo != nil || terrain != nil) && len(m.UVs) == nv
+			var glass *previewGlass
+			if lit && transmits(&p.Material) {
+				if transmission == nil {
+					transmission = newTransmissionFrame(cam, w, h)
+					if transmission == nil {
+						return nil, Stats{}, fmt.Errorf("render: transmission requires an invertible camera projection")
+					}
+				}
+				glass = &previewGlass{factor: p.Material.Transmission, ior: p.Material.EffectiveIOR(), alphaBlend: p.Material.AlphaMode == render3d.AlphaBlend}
+				if tex := p.Material.TransmissionTexture; tex != nil {
+					mask, ok := transmissionMaps[tex]
+					if !ok {
+						var err error
+						mask, err = texsample.New(tex)
+						if err != nil {
+							return nil, Stats{}, fmt.Errorf("render: %s transmission: %w", d.Object, err)
+						}
+						transmissionMaps[tex] = mask
+					}
+					glass.mask = mask
+				}
+			}
+			hasUV := !triplanar && (nmap != nil || albedo != nil || terrain != nil || glass != nil) && len(m.UVs) == nv
 			hasTan := nmap != nil && len(m.Tangents) == nv
 			hasVCol := useColor && len(p.VertexColors) == nv
 			skinned := d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
@@ -461,7 +493,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				anime:       animeSurface{tag: tag, metallic: p.Material.Metallic, roughness: p.Material.Roughness, emissive: p.Material.Emissive},
 				nmap:        nmap,
 				alpha:       p.Material.BaseColor.W,
-				blended:     useColor && p.Material.AlphaMode == render3d.AlphaBlend,
+				glass:       glass,
+				blended:     glass != nil || useColor && p.Material.AlphaMode == render3d.AlphaBlend,
 				blend:       p.Material.Blend,
 				cutoff:      cutoff,
 				albedo:      albedo,
@@ -971,6 +1004,12 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				} else {
 					c = sampleFastLit(vn, r, g, bl)
 				}
+				if part.glass != nil {
+					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part, part.transmissionAt(t, a0, a1, a2))
+					if !part.glass.alphaBlend {
+						alpha = 1
+					}
+				}
 			}
 		}
 
@@ -978,14 +1017,14 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	}
 
 	// Stage 3: Parallel deferred tile rasterization.
-	var nextTile atomic.Int32
 	var anyDrew atomic.Bool
+	raster := func(backgroundOnly bool) {
+		var nextTile atomic.Int32
 
-	rasterWorkers := min(workers, numTiles)
-	var wg sync.WaitGroup
-	wg.Add(rasterWorkers)
-	for range rasterWorkers {
-		go func() {
+		rasterWorkers := min(workers, numTiles)
+		var wg sync.WaitGroup
+		wg.Add(rasterWorkers)
+		worker := func() {
 			defer wg.Done()
 			var (
 				layers  *fpLayers
@@ -1022,6 +1061,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 
 				for i := range th * tw {
 					tileZ[i] = 2.0
+					if transmission != nil && !backgroundOnly {
+						tileZ[i] = transmission.depth[(yStart+i/tw)*w+xStart+i%tw]
+					}
 					tileTri[i] = -1
 				}
 
@@ -1033,6 +1075,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					}
 					for _, triID := range bins[tIdx] {
 						t := &tris[triID]
+						if transmission != nil && parts[t.partIdx].blended == backgroundOnly {
+							continue
+						}
 						minX := max(xStart, int(t.minX))
 						maxX := min(xEnd-1, int(t.maxX))
 						minY := max(yStart, int(t.minY))
@@ -1070,7 +1115,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 										li := rowOff + (x - xStart)
 										// Strict '<' preserves deterministic tie-breaking by triangle order.
 										if parts[t.partIdx].blended {
-											if z < tileZ[li] && t.ownsSample(float32(x+region.Min.X)+.5, float32(y+region.Min.Y)+.5) {
+											if z < tileZ[li] && t.ownsSample(float32(x+region.Min.X)+.5, float32(y+region.Min.Y)+.5) && parts[t.partIdx].covered(t, w0, w1, w2) {
 												if layers == nil {
 													layers = new(fpLayers)
 												}
@@ -1154,7 +1199,10 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 								zFull[bi] = z
 								vnFull[bi] = [3]float32{vn.X, vn.Y, vn.Z}
 							}
-							localDrew = localDrew || shading != ShadingAnime || crop.Empty() || image.Pt(x, y).Add(region.Min).In(crop)
+							if backgroundOnly {
+								transmission.depth[bufRow+x] = z
+							}
+							localDrew = localDrew || crop.Empty() || image.Pt(x, y).Add(region.Min).In(crop)
 						}
 					}
 				}
@@ -1162,9 +1210,18 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			if localDrew {
 				anyDrew.Store(true)
 			}
-		}()
+		}
+		for range rasterWorkers {
+			go worker()
+		}
+		wg.Wait()
 	}
-	wg.Wait()
+	if transmission != nil {
+		raster(true)
+		transmission.background = image.NewRGBA(out.Bounds())
+		copy(transmission.background.Pix, out.Pix)
+	}
+	raster(false)
 
 	if !anyDrew.Load() {
 		stats.Elapsed = time.Since(start)
