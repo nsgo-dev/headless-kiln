@@ -14203,6 +14203,26 @@ kiln meshbow [flags]
 | `-string-color #RRGGBB` |  | override sRGB #RRGGBB bowstring/plasma material colour |
 | `-style style` | `recurve` | bow style: recurve, longbow, compound, crossbow, or scifi |
 
+## kiln meshstaff
+
+Generate a procedural RPG caster staff or scepter GLB with grip-centered origin and emissive crystal focus.
+
+```sh
+kiln meshstaff [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-gem-color #RRGGBB` |  | optional sRGB #RRGGBB override for the crystal/orb focus |
+| `-glow` | `true` | illuminate the crystal/orb focus material with emissive output |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | total staff length in metres (0 uses style default: 1.75m, or 0.65m for scepter) |
+| `-metal-color #RRGGBB` |  | optional sRGB #RRGGBB override for metallic hardware and prongs |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic seed for organic gnarl and crystal facet variation |
+| `-shaft-color #RRGGBB` |  | optional sRGB #RRGGBB override for the shaft material |
+| `-style string` | `arcane` | staff archetype: arcane, druid, cleric, crescent, or scepter |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
