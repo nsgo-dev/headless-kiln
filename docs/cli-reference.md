@@ -10952,6 +10952,24 @@ kiln texroughness [flags]
 | `-variance weight` | `0.3` | local micro-variance blend weight in \[0, 1\] (overrides preset when set) |
 | `-wrap` | `true` | wrap neighborhood sampling toroidally for tileable textures |
 
+## kiln meshnormal
+
+Edit vertex normals (face-weighted, auto-smooth, flat, smooth, radial) and triangle winding.
+
+```sh
+kiln meshnormal [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `35` | dihedral angle threshold in degrees (0..180) for autosmooth |
+| `-flip` |  | reverse triangle winding and negate normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode string` | `weighted` | normal mode: weighted, smooth, flat, autosmooth, or radial |
+| `-o file` |  | output GLB file (required) |
+| `-recalc-outside` |  | flip closed connected components with negative signed volume so normals point outward |
+| `-weight-power float` | `2` | face-area weight exponent (0..10) for weighted and autosmooth |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
