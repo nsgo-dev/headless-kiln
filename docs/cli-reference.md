@@ -3743,6 +3743,28 @@ kiln ruins [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-type type` | `broken-pillar` | ruin type: broken-pillar, ruined-arch, obelisk, altar, stone-circle, collapsed-wall, brazier |
 
+## kiln camera
+
+Build a calibrated game-genre camera rig, frustum and controller manifest for a GLB asset or scene YAML.
+
+```sh
+kiln camera [flags] [asset.glb | scene.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-aspect ratio` | `1.7777777777777777` | viewport ratio width/height (default 16/9) |
+| `-distance metres` |  | override camera boom/framing distance in metres (0 auto-frames from target bounds) |
+| `-fov degrees` |  | override vertical field of view in degrees (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list available game-genre camera presets and exit |
+| `-o file` |  | output scene YAML file (default \<dir>/\<stem>-\<preset>.scene.yaml for assets, out/\<stem>-\<preset>.scene.yaml for scenes; '-' writes YAML to stdout) |
+| `-pitch degrees` |  | override camera elevation angle in degrees (positive looks down, negative looks up) |
+| `-preset preset` | `third-person` | game-genre camera preset: third-person, first-person, isometric, top-down, side-scroller, dialogue-ots, boss-arena, racing-chase |
+| `-shoulder metres` |  | override horizontal right-shoulder offset in metres |
+| `-spec file` |  | optional engine-ready camera controller manifest JSON file (position, target, FOV, clamps, damping, frustum corners, screen-fill) |
+| `-yaw degrees` |  | override camera azimuth angle around +Y in degrees |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
