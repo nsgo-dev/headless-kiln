@@ -2733,6 +2733,40 @@ kiln spec [cad|sculpt|assembly|reference|texture|character|batch|scene|material|
 
 No flags.
 
+## kiln billboard
+
+Bake octahedral impostor atlases (albedo, normal, depth and JSON) or cross-card far-LOD billboard GLB meshes.
+
+```sh
+kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-cutoff cutoff` | `0.5` | alpha mask cutoff in \[0, 1\] for generated billboard/impostor GLB materials |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-atlas-size pixels` | `1024` | target atlas width in pixels (16-4096) |
+| `-depth` | `true` | bake a pixel-aligned linear normalized depth atlas (depth.png) in -mode octahedral |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-grid N` | `8` | octahedral grid resolution N (2-32, produces NxN views) for -mode octahedral |
+| `-hemi` | `true` | bake upper-hemisphere octahedral directions (ground-based props/trees); set -hemi=false for full-sphere assets |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mesh .glb` |  | optional single-quad impostor card .glb file to write in -mode octahedral, sized to the bounding sphere |
+| `-mode mode` | `octahedral` | far-LOD bake mode: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris) or quad (1 card = 2 tris) |
+| `-msaa N` | `4` | multisample count N, 1 or 4 |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-normal-space space` | `tangent` | normal atlas coordinate space for -mode octahedral: tangent (camera/tangent space) or world (world space) |
+| `-normals` | `true` | bake a pixel-aligned normal atlas (normal.png in octahedral mode, or \<stem>\_normal.png + embedded NormalTexture in cross-card modes) |
+| `-o directory` |  | output directory for -mode octahedral (default out/\<name>-impostor) or output \`.glb\` file for -mode cross\|tri\|quad (default out/\<name>-billboard.glb) |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-studio` |  | override scene lighting with a studio lighting rig |
+| `-studio-preset preset` | `product` | studio lighting preset when -studio is enabled |
+| `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
+| `-unlit` |  | mark generated billboard/impostor GLB materials as unlit |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
