@@ -5478,6 +5478,22 @@ kiln texresize [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-pow2` |  | snap resized texture dimensions down to powers of two |
 
+## kiln animmerge
+
+Combine animation clips from multiple .glb files onto a single base rigged .glb.
+
+```sh
+kiln animmerge [flags] <base.glb> <anim1.glb> [anim2.glb...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | source animation .glb file to merge onto the base skeleton (repeatable; alternative to positional animation arguments) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-base-clips` | `true` | keep animations already present in the base .glb (false replaces them with merged clips) |
+| `-o file` |  | output file (.glb), required |
+| `-rename-from-file` |  | name single-clip source files after their filename stem |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
