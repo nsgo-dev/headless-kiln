@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
@@ -383,5 +384,165 @@ root:
 				break
 			}
 		}
+	}
+}
+
+// TestAnimGraphCLIDirectoryAndMermaid verifies kiln animgraph on a directory of separate
+// locomotion + combat .glb files: speed-ordered 1D blendspace, combat states, -o animgraph.json,
+// -mermaid stateDiagram-v2 export, and byte-exact determinism.
+func TestAnimGraphCLIDirectoryAndMermaid(t *testing.T) {
+	baseDir := clipRig(t)
+	rigPath := filepath.Join(baseDir, "rig.glb")
+	clipsDir := filepath.Join(t.TempDir(), "clips")
+	if err := os.MkdirAll(clipsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Generate separate .glb clip files in clipsDir using kiln clip.
+	genClip := func(op, filename string, extra ...string) {
+		t.Helper()
+		args := append([]string{"clip", op, rigPath, "-o", filepath.Join(clipsDir, filename)}, extra...)
+		code, _, errOut := runCapture(t, args...)
+		if code != ExitOK {
+			t.Fatalf("kiln %v failed (exit %d): %s", args, code, errOut)
+		}
+	}
+	genClip("idle", "idle.glb", "-duration", "2")
+	genClip("walk", "walk.glb")
+	genClip("run", "run.glb")
+	genClip("jump", "jump.glb")
+	genClip("attack", "attack.glb")
+	genClip("block", "block.glb")
+	genClip("dodge", "dodge.glb")
+	genClip("death", "death.glb")
+
+	outJSON1 := filepath.Join(t.TempDir(), "animgraph1.json")
+	outMMD1 := filepath.Join(t.TempDir(), "graph1.mmd")
+	code, st, errOut := runCapture(t, "animgraph", clipsDir, "-template", "full", "-o", outJSON1, "-mermaid", outMMD1, "-strict", "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln animgraph failed (exit %d): stderr=%s stdout=%s", code, errOut, st)
+	}
+	var res animgraphResult
+	decodeOne(t, st, &res)
+	if !res.OK || res.AnimGraphDocument == nil {
+		t.Fatalf("expected ok result, got %+v", res)
+	}
+	if !res.Validation.Valid || res.Validation.ErrorCount != 0 {
+		t.Fatalf("expected valid clip set, got issues: %+v", res.Validation.Issues)
+	}
+	if res.Entry != "locomotion" {
+		t.Fatalf("entry = %q, want locomotion", res.Entry)
+	}
+	if len(res.BlendSpaces) != 1 || res.BlendSpaces[0].Type != "1d" {
+		t.Fatalf("expected 1D blendspace, got %+v", res.BlendSpaces)
+	}
+	samples := res.BlendSpaces[0].Samples
+	if len(samples) != 3 || samples[0].Clip != "idle" || samples[1].Clip != "walk" || samples[2].Clip != "run" {
+		t.Fatalf("expected speed-ordered [idle, walk, run], got %+v", samples)
+	}
+	if !(samples[0].Threshold < samples[1].Threshold && samples[1].Threshold < samples[2].Threshold) {
+		t.Fatalf("expected strictly ascending measured speeds, got %+v", samples)
+	}
+
+	// Verify exported JSON and Mermaid files exist and are valid.
+	jsonBytes1, err := os.ReadFile(outJSON1)
+	if err != nil {
+		t.Fatalf("read %s: %v", outJSON1, err)
+	}
+	var exported map[string]any
+	if err := json.Unmarshal(jsonBytes1, &exported); err != nil {
+		t.Fatalf("exported JSON invalid: %v", err)
+	}
+	mmdBytes1, err := os.ReadFile(outMMD1)
+	if err != nil {
+		t.Fatalf("read %s: %v", outMMD1, err)
+	}
+	mmdStr := string(mmdBytes1)
+	for _, want := range []string{"stateDiagram-v2", "[*] --> locomotion", "locomotion --> attack", "locomotion --> jump", "any_state --> death", "death --> [*]"} {
+		if !strings.Contains(mmdStr, want) {
+			t.Errorf("mermaid output missing %q:\n%s", want, mmdStr)
+		}
+	}
+
+	// Determinism check: second run must produce byte-identical JSON and Mermaid.
+	outJSON2 := filepath.Join(t.TempDir(), "animgraph2.json")
+	outMMD2 := filepath.Join(t.TempDir(), "graph2.mmd")
+	code, _, errOut = runCapture(t, "animgraph", clipsDir, "-template", "full", "-o", outJSON2, "-mermaid", outMMD2, "-strict")
+	if code != ExitOK {
+		t.Fatalf("second run failed (exit %d): %s", code, errOut)
+	}
+	jsonBytes2, _ := os.ReadFile(outJSON2)
+	mmdBytes2, _ := os.ReadFile(outMMD2)
+	if string(jsonBytes1) != string(jsonBytes2) {
+		t.Fatalf("exported animgraph.json is not deterministic")
+	}
+	if string(mmdBytes1) != string(mmdBytes2) {
+		t.Fatalf("exported mermaid diagram is not deterministic")
+	}
+}
+
+// TestAnimGraphCLIStrictLoopAndSkeletonMismatch verifies that kiln animgraph flags
+// non-seamless cyclic clips and skeleton mismatches, and exits non-zero under -strict.
+func TestAnimGraphCLIStrictLoopAndSkeletonMismatch(t *testing.T) {
+	dir := clipRig(t)
+	rigPath := filepath.Join(dir, "rig.glb")
+
+	// Build a valid idle clip and a broken (trimmed mid-cycle) walk clip in separate files.
+	idlePath := filepath.Join(dir, "idle.glb")
+	walkRawPath := filepath.Join(dir, "walk_raw.glb")
+	walkBrokenPath := filepath.Join(dir, "walk.glb")
+
+	if code, _, errOut := runCapture(t, "clip", "idle", rigPath, "-duration", "2", "-o", idlePath); code != ExitOK {
+		t.Fatalf("clip idle failed: %s", errOut)
+	}
+	if code, _, errOut := runCapture(t, "clip", "walk", rigPath, "-in-place", "-o", walkRawPath); code != ExitOK {
+		t.Fatalf("clip walk failed: %s", errOut)
+	}
+	// Trim walk to [0, 0.35] so its end pose does not match its start pose.
+	if code, _, errOut := runCapture(t, "clip", "retime", walkRawPath, "-clip", "walk", "-trim", "0,0.35", "-name", "walk", "-o", walkBrokenPath); code != ExitOK {
+		t.Fatalf("clip retime failed: %s", errOut)
+	}
+
+	// Without -strict: succeeds (exit 0) while reporting the loop-discontinuity error.
+	code, st, errOut := runCapture(t, "animgraph", idlePath, walkBrokenPath, "-loop-tol", "0.05", "-json")
+	if code != ExitOK {
+		t.Fatalf("non-strict animgraph exited %d: %s", code, errOut)
+	}
+	var res animgraphResult
+	decodeOne(t, st, &res)
+	if !res.OK || res.Validation.Valid || res.Validation.ErrorCount == 0 {
+		t.Fatalf("expected validation error in non-strict mode, got %+v", res.Validation)
+	}
+
+	// With -strict: exits ExitFailed (1) and writes one JSON doc with ok=false.
+	code, st, _ = runCapture(t, "animgraph", idlePath, walkBrokenPath, "-loop-tol", "0.05", "-strict", "-json")
+	if code != ExitFailed {
+		t.Fatalf("strict animgraph exited %d, want ExitFailed (%d)", code, ExitFailed)
+	}
+	var strictRes animgraphResult
+	decodeOne(t, st, &strictRes)
+	if strictRes.OK || strictRes.Error == "" {
+		t.Fatalf("expected ok=false and error in strict mode, got %+v", strictRes.result)
+	}
+
+	// Skeleton mismatch: rename joints on walk_raw to mixamo convention and compare against idle.
+	mixamoWalk := filepath.Join(dir, "walk_mixamo.glb")
+	if code, _, errOut := runCapture(t, "retargetmap", walkRawPath, "-to", "mixamo", "-o", mixamoWalk); code != ExitOK {
+		t.Fatalf("retargetmap -to mixamo failed: %s", errOut)
+	}
+	code, st, _ = runCapture(t, "animgraph", idlePath, mixamoWalk, "-strict", "-json")
+	if code != ExitFailed {
+		t.Fatalf("strict animgraph with skeleton mismatch exited %d, want ExitFailed", code)
+	}
+	var mismatchRes animgraphResult
+	decodeOne(t, st, &mismatchRes)
+	foundMismatch := false
+	for _, iss := range mismatchRes.Validation.Issues {
+		if iss.Code == "skeleton-mismatch" && iss.Severity == "error" {
+			foundMismatch = true
+		}
+	}
+	if !foundMismatch {
+		t.Fatalf("expected skeleton-mismatch issue, got %+v", mismatchRes.Validation.Issues)
 	}
 }
