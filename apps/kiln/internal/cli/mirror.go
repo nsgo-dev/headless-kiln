@@ -1,0 +1,238 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var mirrorCommand = &command{
+	name:    "mirror",
+	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Mirror and bisect-symmetrize a mesh across an axis plane with centerline seam welding, or audit bilateral vertex symmetry",
+	define:  defineMirror,
+}
+
+type mirrorOpResult struct {
+	result
+	Input    string   `json:"input"`
+	Mode     string   `json:"mode"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.MirrorReport
+}
+
+type mirrorAuditResult struct {
+	result
+	Input string `json:"input"`
+	Mode  string `json:"mode"`
+	author.SymmetryAuditReport
+}
+
+func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		axisStr     string
+		sideStr     string
+		planeOffset float64
+		bisect      bool
+		weldEps     float64
+		flipU       bool
+		uvOffsetU   float64
+		audit       bool
+		tol         float64
+		out         string
+		asJSON      bool
+	)
+	fs.StringVar(&axisStr, "axis", string(author.MirrorAxisX), "symmetry plane normal `axis`: x, y or z")
+	fs.StringVar(&sideStr, "side", string(author.MirrorSidePositive), "kept `side` of the symmetry plane when bisecting: + or -")
+	fs.Float64Var(&planeOffset, "plane-offset", 0, "symmetry plane `offset` along -axis in metres")
+	fs.BoolVar(&bisect, "bisect", false, "clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles")
+	fs.Float64Var(&weldEps, "weld-eps", author.DefaultMirrorWeldEpsilon, "weld centerline seam vertices within `eps` metres (negative disables centerline welding)")
+	fs.BoolVar(&flipU, "flip-u", false, "flip mirrored UV.u coordinate as 1 - u")
+	fs.Float64Var(&uvOffsetU, "uv-offset-u", 0, "add `offset` to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts)")
+	fs.BoolVar(&audit, "audit", false, "audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol")
+	fs.Float64Var(&tol, "tol", author.DefaultMirrorAuditTolerance, "maximum vertex pairing asymmetry `tolerance` in metres for -audit")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-mirrored.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("mirror takes one model or scene file, got %d arguments", len(args))
+		}
+		axis, err := author.ParseMirrorAxis(axisStr)
+		if err != nil {
+			return usagef("-axis: %v", err)
+		}
+		side, err := author.ParseMirrorSide(sideStr)
+		if err != nil {
+			return usagef("-side: %v", err)
+		}
+		if math.IsNaN(planeOffset) || math.IsInf(planeOffset, 0) {
+			return usagef("-plane-offset must be a finite number, got %v", planeOffset)
+		}
+		if math.IsNaN(weldEps) || math.IsInf(weldEps, 0) {
+			return usagef("-weld-eps must be a finite number, got %v", weldEps)
+		}
+		if math.IsNaN(uvOffsetU) || math.IsInf(uvOffsetU, 0) {
+			return usagef("-uv-offset-u must be a finite number, got %v", uvOffsetU)
+		}
+		if math.IsNaN(tol) || math.IsInf(tol, 0) || tol < 0 {
+			return usagef("-tol must be >= 0, got %v", tol)
+		}
+		if audit && out != "" {
+			return usagef("-o cannot be combined with -audit")
+		}
+
+		inPath := args[0]
+
+		if audit {
+			doc := mirrorAuditResult{
+				result: result{Version: jsonVersion, Command: "mirror"},
+				Input:  inPath,
+				Mode:   "audit",
+			}
+			sc, ds, err := loadMeshInput(inPath)
+			if err != nil && sc == nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+
+			rep, err := author.AuditBuiltSymmetry(sc.Built, author.SymmetryAuditOptions{
+				Axis:        axis,
+				PlaneOffset: planeOffset,
+				Tolerance:   tol,
+			})
+			if err != nil {
+				return err
+			}
+			doc.SymmetryAuditReport = rep
+			if !rep.Passed {
+				doc.Error = fmt.Sprintf(
+					"symmetry audit failed across %s=%.6g: %.2f%% symmetric (%d/%d unmatched), max %.6f m exceeds -tol %.6f m",
+					rep.Axis, rep.PlaneOffset, rep.SymmetricVertexPercent, rep.UnmatchedVertices, rep.TotalVertices, rep.MaxAsymmetry, rep.Tolerance,
+				)
+			}
+
+			if !asJSON {
+				status := "PASS"
+				if !rep.Passed {
+					status = "FAIL"
+				}
+				fmt.Fprintf(a.stdout,
+					"%s [%s] axis=%s offset=%.6g symmetric=%.2f%% (%d/%d matched, %d unmatched) max=%.6f m mean=%.6f m tol=%.6f m\n",
+					inPath, status, rep.Axis, rep.PlaneOffset,
+					rep.SymmetricVertexPercent, rep.MatchedVertices, rep.TotalVertices, rep.UnmatchedVertices,
+					rep.MaxAsymmetry, rep.MeanAsymmetry, rep.Tolerance,
+				)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-mirrored.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := mirrorOpResult{
+			result: result{Version: jsonVersion, Command: "mirror"},
+			Input:  inPath,
+			Mode:   "mirror",
+			Format: format,
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := author.MirrorBuilt(sc.Built, author.MirrorOptions{
+			Axis:        axis,
+			Side:        side,
+			PlaneOffset: planeOffset,
+			Bisect:      bisect,
+			WeldEpsilon: weldEps,
+			FlipU:       flipU,
+			UVOffsetU:   uvOffsetU,
+		})
+		if err != nil {
+			return err
+		}
+		doc.MirrorReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(sc.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout,
+				"%s (axis=%s side=%s bisect=%t, verts %d->%d, tris %d->%d, boundary %d->%d, clipped %d, discarded %d, mirrored %d, welded %d, %d bytes)\n",
+				out, rep.Axis, rep.Side, rep.Bisect,
+				rep.Before.Vertices, rep.After.Vertices,
+				rep.Before.Triangles, rep.After.Triangles,
+				rep.Before.BoundaryEdges, rep.After.BoundaryEdges,
+				rep.ClippedTriangles, rep.DiscardedTriangles, rep.MirroredTriangles, rep.WeldedVertices, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}

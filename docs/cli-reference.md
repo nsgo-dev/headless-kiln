@@ -3956,6 +3956,28 @@ kiln deform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-radius radius` |  | target sphere radius in metres for spherify (0 uses the mesh bounding sphere radius) |
 | `-seed seed` | `1` | deterministic RNG seed for noise |
 
+## kiln mirror
+
+Mirror and bisect-symmetrize a mesh across an axis plane with centerline seam welding, or audit bilateral vertex symmetry.
+
+```sh
+kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-audit` |  | audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol |
+| `-axis axis` | `x` | symmetry plane normal axis: x, y or z |
+| `-bisect` |  | clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles |
+| `-flip-u` |  | flip mirrored UV.u coordinate as 1 - u |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-mirrored.glb) |
+| `-plane-offset offset` |  | symmetry plane offset along -axis in metres |
+| `-side side` | `+` | kept side of the symmetry plane when bisecting: + or - |
+| `-tol tolerance` | `0.001` | maximum vertex pairing asymmetry tolerance in metres for -audit |
+| `-uv-offset-u offset` |  | add offset to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts) |
+| `-weld-eps eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
