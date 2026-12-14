@@ -6397,6 +6397,28 @@ kiln vtxcolor [flags] <input.glb>
 | `-scale scale` | `1` | spatial frequency scale (> 0) for noise and checker modes |
 | `-seed seed` | `1` | deterministic seed for -mode noise |
 
+## kiln animtrim
+
+Trim static lead-in/tail dead air or crop animation clips to an exact time range.
+
+```sh
+kiln animtrim [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auto` |  | automatically trim static lead-in and tail dead air (default true when neither -start nor -end is set) |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-end seconds` | `-1` | explicit crop end time in seconds (negative means clip duration) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-offset` |  | preserve original keyframe timestamps instead of rebasing to t=0 |
+| `-o file` |  | output file (.glb), required |
+| `-pad seconds` |  | safety padding in seconds kept on each side when auto-trimming |
+| `-pos-eps meters` | `0.0001` | translation deviation threshold in meters for auto-trim |
+| `-rot-eps degrees` | `0.1` | rotation deviation threshold in degrees for auto-trim |
+| `-scale-eps threshold` | `0.0001` | scale and morph-weight deviation threshold for auto-trim |
+| `-start seconds` |  | explicit crop start time in seconds |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
