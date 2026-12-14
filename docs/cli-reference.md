@@ -3046,6 +3046,29 @@ kiln armor [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-side side` |  | attachment side: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces |
 
+## kiln spline
+
+Extrude architectural and terrain cross-section profiles along a 3D Catmull-Rom spline.
+
+```sh
+kiln spline [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bank degrees` |  | maximum curvature-based roll banking in degrees |
+| `-cap` | `true` | add flat UV-mapped start and end caps when open |
+| `-closed` |  | close the spline into a seamless loop without end caps |
+| `-height metres` |  | cross-section height in metres (0 uses profile default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,y,z` |  | semicolon-separated 3D x,y,z Catmull-Rom spline control points (required) |
+| `-profile profile` | `curb` | cross-section profile: curb, guardrail, track, pipe, trench, arch-tunnel, molding, custom |
+| `-profile-points x,y` |  | semicolon-separated 2D x,y cross-section points for -profile custom |
+| `-subdiv N` | `16` | Catmull-Rom samples N per control-point span |
+| `-uv-scale scale` | `1` | world-meter arc-length UV tiling scale |
+| `-width metres` |  | cross-section width in metres (0 uses profile default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
