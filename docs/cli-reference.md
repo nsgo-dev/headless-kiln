@@ -8179,6 +8179,29 @@ kiln sushi [flags]
 | `-type preset` | `hinoki-counter` | sushi bar prop preset: hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, tatami-booth, lantern-rack, sushi-izakaya |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texbloom
+
+Apply Blender Compositor-style fog-glow, anamorphic streaks, or starburst bloom to a texture.
+
+```sh
+kiln texbloom [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` |  | streak or starburst rotation angle in degrees |
+| `-bloom-only` |  | output only the extracted bloom pass for additive engine compositing |
+| `-intensity strength` | `0.85` | additive bloom strength (0..5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `fog-glow` | bloom mode (fog-glow, streaks or star) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-radius radius` | `8` | bloom spread radius in pixels (1..128) |
+| `-soft-knee width` | `0.25` | quadratic soft-knee width around threshold (0..1) |
+| `-streaks rays` | `4` | number of glare rays for star mode (1..8) |
+| `-threshold threshold` | `0.75` | luminance threshold above which pixels emit bloom (0..1) |
+| `-tint hex` | `#FFFFFF` | bloom color hex tint (#RGB or #RRGGBB) |
+| `-wrap` |  | wrap coordinates seamlessly across borders for tileable emissive textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
