@@ -3765,6 +3765,24 @@ kiln camera [flags] [asset.glb | scene.yaml]
 | `-spec file` |  | optional engine-ready camera controller manifest JSON file (position, target, FOV, clamps, damping, frustum corners, screen-fill) |
 | `-yaw degrees` |  | override camera azimuth angle around +Y in degrees |
 
+## kiln creature
+
+Generate procedural stylized game monsters and creature base meshes.
+
+```sh
+kiln creature [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `forest` | elemental color palette: forest, fire, ice, shadow, poison, arcane, or bone |
+| `-scale factor` | `1` | uniform scale factor applied to the creature |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-spikiness level` | `0.4` | spikiness level in \[0, 1\] controlling horns, dorsal spikes, and armored plates |
+| `-type archetype` | `quadruped` | creature archetype: quadruped, spider, slime, golem, wyvern, mimic, skeleton-minion, or floating-eye |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
