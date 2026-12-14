@@ -931,20 +931,30 @@ kiln vrm [flags] <rigged.glb>
 
 ## kiln uv
 
-Export a 2D \[0,1\] UV wireframe layout PNG and audit UV coverage, overlaps, out-of-bounds and zero-area UV triangles.
+Project, pack and audit 2D \[0,1\] UVs (Smart UV Project, box/cylinder/sphere/unfold, texel-density packing, coverage and stretch heatmap).
 
 ```sh
-kiln uv [flags] <scene.yaml>
+kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart |
+| `-axis axis` | `y` | symmetry axis (x, y or z) for -project cylinder and -project sphere |
+| `-heatmap mode` | `coverage` | UV PNG visualization mode: coverage or stretch |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output UV layout PNG file (default out/\<scene name>-uv.png) |
-| `-object id` |  | optional object id (and descendants) to inspect instead of the whole scene |
-| `-size pixels` | `512` | square output image size in pixels (64-4096) |
+| `-margin margin` | `4` | pixel margin between packed UV islands and atlas border (0-256) |
+| `-no-rotate` |  | lock UV island orientation during packing |
+| `-o file` |  | output UV layout PNG or UV-modified GLB file (default out/\<name>-uv.png, or out/\<name>-uv.glb with -project or -pack) |
+| `-object id` |  | optional object id (and descendants) to inspect or modify instead of the whole scene |
+| `-pack` |  | repack UV islands into \[0,1\]^2 with uniform world-scale texel density |
+| `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere or unfold |
+| `-size pixels` | `512` | square output PNG image size in pixels (64-4096) |
+| `-stretch` |  | render stretch heatmap PNG (shorthand for -heatmap stretch) |
+| `-texel-density px/m` |  | target texel density in px/m for packing (0 maximizes atlas fill) |
+| `-uv-size pixels` | `1024` | target atlas size in pixels (64-4096) for packing and texel density calculation |
 
 ## kiln scopes
 

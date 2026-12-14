@@ -3,15 +3,35 @@ package scene
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
 // uvPackPadding is how many texels the tight packer keeps between two charts and between a chart and the texture's border: twice projectDilation, so neighbouring charts grown by a projection bake never reach each other.
 const uvPackPadding = 2 * projectDilation
+
+// DefaultUVPackMargin is the default pixel margin between packed UV islands for kiln uv -pack.
+const DefaultUVPackMargin = 4
+
+// UVPackOptions controls how PackUVCharts and PackBuiltUVs pack UV islands into a square atlas.
+type UVPackOptions struct {
+	// Size is the target texture size in pixels per side (defaults to DefaultUVSize = 1024 when <= 0).
+	Size int
+	// Margin is the pixel padding between adjacent islands and around the border (clamped to >= 0).
+	Margin int
+	// TexelDensity is an optional target texel density in pixels per metre; 0 maximizes atlas fill while keeping uniform world-scale texel density across all islands.
+	TexelDensity float64
+	// NoRotate locks each island's UV orientation instead of rotating to its minimum-area bounding box or quarter-turning during skyline packing.
+	NoRotate bool
+	// DensityScale optionally multiplies individual meshes' relative texel density (indexed by mesh).
+	DensityScale []float64
+}
 
 // uvPackChart is one UV island the tight packer moves as a whole: the part it belongs to, its vertices, and their positions in metres on the island's plane, turned so the island's smallest-area bounding rectangle is axis-aligned with its corner at the origin.
 type uvPackChart struct {
@@ -22,36 +42,76 @@ type uvPackChart struct {
 	area  float64 // the island's UV triangles' area in metres squared
 }
 
-// UVPackReport is what repackUVCharts did: how many charts it packed and the share of the texture their triangles cover.
+// UVPackReport is what repackUVCharts / PackBuiltUVs did: how many charts it packed, the share of the texture their triangles cover, and the achieved texel density in px/m.
 type UVPackReport struct {
-	Charts   int     `json:"charts"`
-	Coverage float64 `json:"coverage"`
+	Charts       int     `json:"charts"`
+	Coverage     float64 `json:"coverage"`
+	TexelDensity float64 `json:"texelDensity,omitempty"`
 }
 
 // repackUVCharts packs the UV islands of meshes, positioned in world space by pos (one world position per vertex of each mesh), into one size x size texture, rewriting the meshes' UVs (and UV2s when present) in place, so islands of separate parts share one atlas without overlapping. An island is the triangles linked through a shared vertex or an identical UV: what an unwrap that splits vertices along chart seams writes. Each island keeps its shape but is scaled to one texel density shared by every island, so parts that were packed into textures of their own get texels by world area, times density[mesh] for a mesh that should get more (or fewer) texels per metre than the rest when density is not nil, such as a character's face; it is turned to its smallest-area bounding rectangle (rotating calipers over its convex hull) and packed by a bottom-left skyline that may turn a rectangle by a quarter turn, at the largest density that fits, with uvPackPadding texels between rectangles. Vertex counts never change, so skins, morph targets and colours stay valid. It runs in a fixed order, so the UVs depend only on the inputs.
 func repackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, size int, density []float64) (UVPackReport, error) {
+	return PackUVCharts(meshes, pos, UVPackOptions{
+		Size:         size,
+		Margin:       uvPackPadding,
+		DensityScale: density,
+	})
+}
+
+// PackUVCharts packs the existing UV islands of meshes, positioned in world space by pos, into one square atlas according to opts, rewriting UVs (and UV2s when present) in place without changing vertex counts.
+func PackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, opts UVPackOptions) (UVPackReport, error) {
 	var charts []uvPackChart
 	for mi, m := range meshes {
-		cs, err := uvIslands(m, pos[mi], mi)
+		cs, err := uvIslandsOpts(m, pos[mi], mi, !opts.NoRotate)
 		if err != nil {
 			return UVPackReport{}, err
 		}
-		if mi < len(density) && density[mi] > 0 && density[mi] != 1 {
-			// A denser chart is packed as if it were that much larger in metres.
-			d := density[mi]
-			for ci := range cs {
-				c := &cs[ci]
+		charts = append(charts, cs...)
+	}
+	return packExplicitCharts(meshes, charts, opts, false)
+}
+
+// packExplicitCharts packs pre-built charts (in world metres) for meshes according to opts. When orient is true, each chart's points are oriented (or translated to origin when NoRotate is set) before packing.
+func packExplicitCharts(meshes []*render3d.Mesh, charts []uvPackChart, opts UVPackOptions, orient bool) (UVPackReport, error) {
+	size := opts.Size
+	if size <= 0 {
+		size = DefaultUVSize
+	}
+	margin := max(opts.Margin, 0)
+	if margin*2 >= size {
+		return UVPackReport{}, fmt.Errorf("uv pack: margin %d is too large for %dpx atlas", margin, size)
+	}
+	if opts.TexelDensity < 0 || math.IsNaN(opts.TexelDensity) || math.IsInf(opts.TexelDensity, 0) {
+		return UVPackReport{}, fmt.Errorf("uv pack: invalid texel density %v", opts.TexelDensity)
+	}
+	if len(charts) == 0 {
+		return UVPackReport{}, errors.New("uv pack: the meshes have no UV triangles")
+	}
+
+	if orient {
+		for ci := range charts {
+			c := &charts[ci]
+			if opts.NoRotate {
+				c.pts, c.w, c.h = translateToOrigin(c.pts)
+			} else {
+				c.pts, c.w, c.h = orientMinRect(c.pts)
+			}
+		}
+	}
+
+	if len(opts.DensityScale) > 0 {
+		for ci := range charts {
+			c := &charts[ci]
+			if c.part < len(opts.DensityScale) && opts.DensityScale[c.part] > 0 && opts.DensityScale[c.part] != 1 {
+				d := opts.DensityScale[c.part]
 				for k := range c.pts {
 					c.pts[k] = [2]float64{c.pts[k][0] * d, c.pts[k][1] * d}
 				}
 				c.w, c.h, c.area = c.w*d, c.h*d, c.area*d*d
 			}
 		}
-		charts = append(charts, cs...)
 	}
-	if len(charts) == 0 {
-		return UVPackReport{}, errors.New("uv pack: the meshes have no UV triangles")
-	}
+
 	total := 0.0
 	for _, c := range charts {
 		total += c.area
@@ -59,37 +119,65 @@ func repackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, size int, densi
 	if !(total > 0) {
 		return UVPackReport{}, errors.New("uv pack: the UV islands have no area")
 	}
-	// Bisect the density, in texels per metre, between one that surely fits and one no packing can reach.
-	hi := float64(size) / math.Sqrt(total)
-	lo := hi / 64
-	var best []uvPlacement
-	for range 64 {
-		if pl, ok := skylinePack(charts, lo, size); ok {
-			best = pl
-			break
+
+	allowRotate := !opts.NoRotate
+	var (
+		density float64
+		best    []uvPlacement
+	)
+
+	maxFitDensity := func() (float64, []uvPlacement, bool) {
+		hi := float64(size) / math.Sqrt(total)
+		lo := hi / 64
+		var fit []uvPlacement
+		for range 64 {
+			if pl, ok := skylinePackOpts(charts, lo, size, margin, allowRotate); ok {
+				fit = pl
+				break
+			}
+			lo /= 2
 		}
-		lo /= 2
+		if fit == nil {
+			return 0, nil, false
+		}
+		for range 24 {
+			mid := (lo + hi) / 2
+			if pl, ok := skylinePackOpts(charts, mid, size, margin, allowRotate); ok {
+				lo, fit = mid, pl
+			} else {
+				hi = mid
+			}
+		}
+		return lo, fit, true
 	}
-	if best == nil {
-		return UVPackReport{}, errors.New("uv pack: the UV islands do not fit the texture even at a minimal density")
-	}
-	for range 24 {
-		mid := (lo + hi) / 2
-		if pl, ok := skylinePack(charts, mid, size); ok {
-			lo, best = mid, pl
+
+	if opts.TexelDensity > 0 {
+		if pl, ok := skylinePackOpts(charts, opts.TexelDensity, size, margin, allowRotate); ok {
+			density, best = opts.TexelDensity, pl
 		} else {
-			hi = mid
+			maxD, _, ok := maxFitDensity()
+			if ok {
+				return UVPackReport{}, fmt.Errorf("uv pack: %d UV islands do not fit %dx%d atlas with %dpx margin at %.1f px/m (max fitting density: %.1f px/m)", len(charts), size, size, margin, opts.TexelDensity, maxD)
+			}
+			return UVPackReport{}, fmt.Errorf("uv pack: %d UV islands do not fit %dx%d atlas with %dpx margin at %.1f px/m", len(charts), size, size, margin, opts.TexelDensity)
+		}
+	} else {
+		var ok bool
+		density, best, ok = maxFitDensity()
+		if !ok {
+			return UVPackReport{}, errors.New("uv pack: the UV islands do not fit the texture even at a minimal density")
 		}
 	}
+
 	fs := float64(size)
 	covered := 0.0
 	for ci, c := range charts {
 		pl := best[ci]
 		m := meshes[c.part]
 		for k, v := range c.verts {
-			x, y := c.pts[k][0]*lo, c.pts[k][1]*lo
+			x, y := c.pts[k][0]*density, c.pts[k][1]*density
 			if pl.turned {
-				x, y = c.h*lo-y, x
+				x, y = c.h*density-y, x
 			}
 			uv := math3d.Vec2{X: float32((pl.x + x) / fs), Y: float32((pl.y + y) / fs)}
 			m.UVs[v] = uv
@@ -97,13 +185,139 @@ func repackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, size int, densi
 				m.UV2s[v] = uv
 			}
 		}
-		covered += c.area * lo * lo
+		covered += c.area * density * density
 	}
-	return UVPackReport{Charts: len(charts), Coverage: round4Topo(covered / (fs * fs))}, nil
+	return UVPackReport{
+		Charts:       len(charts),
+		Coverage:     round4Topo(covered / (fs * fs)),
+		TexelDensity: round4Topo(density),
+	}, nil
+}
+
+// PackBuiltUVs repacks existing UV islands across visible drawables in b (or objectID and its descendants when non-empty), equalizing texel density and regenerating tangents on modified parts.
+func PackBuiltUVs(b *scenemodel.Built, objectID string, opts UVPackOptions) (UVPackReport, error) {
+	if b == nil {
+		return UVPackReport{}, errors.New("uv pack: nil built scene")
+	}
+	var root *scene3d.Node
+	if objectID != "" {
+		root = b.Objects[objectID]
+		if root == nil {
+			return UVPackReport{}, fmt.Errorf("unknown object id %q", objectID)
+		}
+	}
+	type partRef struct {
+		d  *scenemodel.Drawable
+		pi int
+	}
+	var (
+		refs   []partRef
+		meshes []*render3d.Mesh
+		pos    [][][3]float64
+	)
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		if root != nil && !isDescendantOrSelf(d.Node, root) {
+			continue
+		}
+		wm := d.Node.WorldMatrix()
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if len(p.Mesh.Positions) < 3 {
+				continue
+			}
+			wpos := uvPartWorldPos(d, p, wm, jms)
+			refs = append(refs, partRef{d: d, pi: pi})
+			meshes = append(meshes, &p.Mesh)
+			pos = append(pos, wpos)
+		}
+	}
+	if len(meshes) == 0 {
+		return UVPackReport{}, errors.New("uv pack: no visible mesh parts to pack")
+	}
+	rep, err := PackUVCharts(meshes, pos, opts)
+	if err != nil {
+		return UVPackReport{}, err
+	}
+	for _, ref := range refs {
+		if err := regeneratePartTangents(&ref.d.Parts[ref.pi].Mesh); err != nil {
+			return UVPackReport{}, fmt.Errorf("%s part %d tangents: %w", ref.d.Object, ref.pi, err)
+		}
+	}
+	return rep, nil
+}
+
+// uvPartWorldPos returns world-space vertex positions for p in metres, evaluating rest bind pose for skinned parts.
+func uvPartWorldPos(d *scenemodel.Drawable, p *scenemodel.Part, wm math3d.Mat4, jms map[*scenemodel.Skin][]math3d.Mat4) [][3]float64 {
+	n := len(p.Mesh.Positions)
+	out := make([][3]float64, n)
+	if partSkinned(d, p) {
+		if d.Skin.WorldSpace {
+			for i, v := range p.Mesh.Positions {
+				out[i] = [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}
+			}
+			return out
+		}
+		jm, ok := jms[d.Skin]
+		if !ok {
+			jm = skinRestJointMatrices(d.Skin)
+			jms[d.Skin] = jm
+		}
+		for i, v := range p.Mesh.Positions {
+			w := blendRestMatrix(p.Skin.Joints[i], p.Skin.Weights[i], jm).TransformPoint(v)
+			out[i] = [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
+		}
+		return out
+	}
+	for i, v := range p.Mesh.Positions {
+		w := wm.TransformPoint(v)
+		out[i] = [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
+	}
+	return out
+}
+
+// regeneratePartTangents rebuilds glTF-convention tangents on m after its UVs changed.
+func regeneratePartTangents(m *render3d.Mesh) error {
+	n := len(m.Positions)
+	if n == 0 || len(m.UVs) != n {
+		return nil
+	}
+	hadNormals := len(m.Normals) == n
+	if err := gltfTangents(m); err != nil {
+		return err
+	}
+	if !hadNormals {
+		m.Normals = nil
+	}
+	return nil
+}
+
+// translateToOrigin shifts pts so their bounding box lower corner sits at (0, 0) without rotating them.
+func translateToOrigin(pts [][2]float64) ([][2]float64, float64, float64) {
+	if len(pts) == 0 {
+		return nil, 0, 0
+	}
+	x0, x1, y0, y1 := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+	for _, p := range pts {
+		x0, x1 = min(x0, p[0]), max(x1, p[0])
+		y0, y1 = min(y0, p[1]), max(y1, p[1])
+	}
+	out := make([][2]float64, len(pts))
+	for k, p := range pts {
+		out[k] = [2]float64{p[0] - x0, p[1] - y0}
+	}
+	return out, max(x1-x0, 0), max(y1-y0, 0)
 }
 
 // uvIslands splits mesh m of part into its UV islands, with each island's vertices placed on its plane in metres: its UVs scaled by the square root of its world area over its UV area.
 func uvIslands(m *render3d.Mesh, pos [][3]float64, part int) ([]uvPackChart, error) {
+	return uvIslandsOpts(m, pos, part, true)
+}
+
+func uvIslandsOpts(m *render3d.Mesh, pos [][3]float64, part int, allowRotate bool) ([]uvPackChart, error) {
 	n := len(m.Positions)
 	if len(m.UVs) != n || len(pos) != n {
 		return nil, errors.New("uv pack: a mesh has no UV per vertex")
@@ -190,7 +404,11 @@ func uvIslands(m *render3d.Mesh, pos [][3]float64, part int) ([]uvPackChart, err
 		for k, v := range c.verts {
 			pts[k] = [2]float64{float64(m.UVs[v].X) * scale, float64(m.UVs[v].Y) * scale}
 		}
-		c.pts, c.w, c.h = orientMinRect(pts)
+		if allowRotate {
+			c.pts, c.w, c.h = orientMinRect(pts)
+		} else {
+			c.pts, c.w, c.h = translateToOrigin(pts)
+		}
 	}
 	return charts, nil
 }
@@ -270,24 +488,24 @@ type uvPlacement struct {
 	turned bool
 }
 
-// skylinePack places every chart at density texels per metre in a size x size texture, largest first in the first of three orders that fits them all, each at the bottom-left skyline position that keeps its top lowest, in either orientation, and reports false when one does not fit. A chart's cell is its rectangle rounded up to whole texels plus uvPackPadding, the chart sitting at the cell's far corner, and the cells fill the texture less uvPackPadding at its far edges, so every chart keeps uvPackPadding texels from the border.
-func skylinePack(charts []uvPackChart, density float64, size int) ([]uvPlacement, bool) {
+// skylinePackOpts places every chart at density texels per metre in a size x size texture with padding texels between charts and around the border, largest first in the first of three orders that fits them all, each at the bottom-left skyline position that keeps its top lowest (trying a quarter turn when allowRotate is true), and reports false when one does not fit.
+func skylinePackOpts(charts []uvPackChart, density float64, size, padding int, allowRotate bool) ([]uvPlacement, bool) {
 	for order := range 3 {
-		if pl, ok := skylinePackOrdered(charts, density, size, order); ok {
+		if pl, ok := skylinePackOrdered(charts, density, size, padding, allowRotate, order); ok {
 			return pl, true
 		}
 	}
 	return nil, false
 }
 
-// skylinePackOrdered is skylinePack with the cells taken in one order: by longer side (0), shorter side (1) or area (2), largest first, ties by the next key and then input order.
-func skylinePackOrdered(charts []uvPackChart, density float64, size, order int) ([]uvPlacement, bool) {
+// skylinePackOrdered is skylinePackOpts with the cells taken in one order: by longer side (0), shorter side (1) or area (2), largest first, ties by the next key and then input order.
+func skylinePackOrdered(charts []uvPackChart, density float64, size, padding int, allowRotate bool, order int) ([]uvPlacement, bool) {
 	type cell struct {
 		i, w, h int
 	}
 	cells := make([]cell, len(charts))
 	for i, c := range charts {
-		cells[i] = cell{i, max(int(math.Ceil(c.w*density)), 1) + uvPackPadding, max(int(math.Ceil(c.h*density)), 1) + uvPackPadding}
+		cells[i] = cell{i, max(int(math.Ceil(c.w*density)), 1) + padding, max(int(math.Ceil(c.h*density)), 1) + padding}
 	}
 	slices.SortStableFunc(cells, func(a, b cell) int {
 		ka := [3]int{max(a.w, a.h), min(a.w, a.h), a.w * a.h}
@@ -299,7 +517,10 @@ func skylinePackOrdered(charts []uvPackChart, density float64, size, order int) 
 		}
 		return 0
 	})
-	inner := size - uvPackPadding
+	inner := size - padding
+	if inner <= 0 {
+		return nil, false
+	}
 	type seg struct{ x, y, w int }
 	sky := []seg{{0, 0, inner}}
 	// fit is the height a w-wide cell starting at segment i rests at, or -1 when it runs past the right edge.
@@ -314,10 +535,14 @@ func skylinePackOrdered(charts []uvPackChart, density float64, size, order int) 
 		}
 		return y
 	}
+	orientCount := 1
+	if allowRotate {
+		orientCount = 2
+	}
 	out := make([]uvPlacement, len(charts))
 	for _, c := range cells {
 		bestI, bestY, bestTop, turned := -1, 0, math.MaxInt, false
-		for o := range 2 {
+		for o := range orientCount {
 			w, h := c.w, c.h
 			if o == 1 {
 				if w == h {
@@ -343,7 +568,7 @@ func skylinePackOrdered(charts []uvPackChart, density float64, size, order int) 
 			w, h = h, w
 		}
 		x := sky[bestI].x
-		out[c.i] = uvPlacement{x: float64(x + uvPackPadding), y: float64(bestY + uvPackPadding), turned: turned}
+		out[c.i] = uvPlacement{x: float64(x + padding), y: float64(bestY + padding), turned: turned}
 		// The cell's top replaces the skyline over [x, x+w).
 		var next []seg
 		next = append(next, sky[:bestI]...)
