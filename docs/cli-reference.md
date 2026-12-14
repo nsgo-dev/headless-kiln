@@ -13325,6 +13325,29 @@ kiln meshbarrel [flags]
 | `-segments segments` | `20` | radial segments (6..128) |
 | `-style style` | `wooden` | barrel style: wooden, oildrum, explosive, keg, or scifi |
 
+## kiln meshwell
+
+Generate procedural RPG wishing well, stone cistern, oriental basin, desert well, and ruined wellhead GLBs.
+
+```sh
+kiln meshwell [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bucket` | `true` | include crank/pulley, hanging rope, and suspended bucket or clay jar |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.75` | outer wellhead radius in meters (0.25..5.0) |
+| `-roof` | `true` | include overhead roof/canopy (default true for village/oriental, false for stone/desert/ruined) |
+| `-roof-color color` |  | roof/shingle base color in #RRGGBB hex (empty uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic stone jitter and ruin breakage |
+| `-segments segments` | `16` | radial segments for circular wellhead (6..64) |
+| `-stone-color color` |  | masonry base color in #RRGGBB hex (empty uses style default) |
+| `-style style` | `village` | well style: village, stone, oriental, desert, or ruined |
+| `-wall-height height` | `0.85` | stone wellhead height in meters (0.25..4.0) |
+| `-wood-color color` |  | timber base color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
