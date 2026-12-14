@@ -15300,6 +15300,31 @@ kiln meshsolar [flags]
 | `-tilt angle` | `30` | panel pitch tilt angle in degrees (0..75) |
 | `-yaw rotation` |  | azimuth rotation in degrees for tracker style (-180..180) |
 
+## kiln texterrazzo
+
+Synthesize seamless procedural Venetian, modern, dark, pastel, and brass-inlay terrazzo PBR textures.
+
+```sh
+kiln texterrazzo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-color #RRGGBB` |  | optional #RRGGBB hex override for cement binder color |
+| `-chip-scale scale` | `1` | stone chip size scale multiplier (0.4..2.5) |
+| `-density density` | `1` | stone chip scatter density multiplier (0.2..2) |
+| `-grid count` | `2` | brass divider strip panel count per tile axis for brass style (1..16) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-o file` |  | primary output texture PNG file (required) |
+| `-out-height file` |  | optional companion grayscale heightmap PNG file |
+| `-out-mask file` |  | optional companion chip-vs-binder mask PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness PNG file |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `venetian` | terrazzo style (venetian, modern, dark, pastel, brass) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
