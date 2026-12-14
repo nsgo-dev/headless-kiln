@@ -11442,6 +11442,26 @@ kiln meshbillboard [flags]
 | `-width width` | `1` | card width in meters (> 0) |
 | `-wind-colors` | `true` | write COLOR\_0 root-to-tip wind-sway gradient (0 at root to 1 at tips) |
 
+## kiln meshground
+
+Snap or conform a GLB prop onto a flat ground plane or target terrain GLB surface.
+
+```sh
+kiln meshground [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align-slope factor` |  | slope normal alignment factor in \[0, 1\] (drop mode with -terrain) |
+| `-center-xz` |  | center XZ bounding box to (0, 0) before grounding (when no -terrain) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `drop` | grounding mode: drop or conform |
+| `-o file` |  | output GLB file (required) |
+| `-per-component` |  | ground each loose connected component independently |
+| `-sink offset` |  | vertical offset in metres after grounding (negative sinks base into ground) |
+| `-terrain file` |  | optional target terrain GLB file (flat plane at -y when empty) |
+| `-y elevation` |  | target flat ground elevation in metres (fallback height outside terrain) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
