@@ -34,6 +34,33 @@ type MeshModifiersOptions struct {
 	// WeldDistance merges vertices within this Euclidean distance (> 0), remapping indices and dropping degenerate triangles.
 	WeldDistance float64
 
+	// LatticePath loads a YAML 3D FFD lattice grid mapped onto the mesh's world bounds.
+	// Lattice lets Go callers supply a LatticeSpec directly instead of loading a file.
+	LatticePath string
+	Lattice     *LatticeSpec
+
+	// CastShape morphs vertices toward a sphere, cylinder, or cuboid of CastRadius (<= 0 auto-computed from bounds) with blend CastFactor in [-1, 2].
+	CastShape  CastShape
+	CastFactor float64
+	CastRadius float64
+
+	// WaveHeight, WaveWidth (> 0), WaveSpeed, WaveOffset and WaveAxis apply radial or directional sine-wave displacement along +Y.
+	WaveHeight   float64
+	WaveWidth    float64
+	WaveSpeed    float64
+	WaveSpeedSet bool
+	WaveOffset   float64
+	WaveAxis     WaveAxis
+
+	// ShearAxis, ShearDir and ShearAmount linearly shear vertices along ShearDir proportional to normalized position along ShearAxis.
+	ShearAxis   string
+	ShearDir    string
+	ShearAmount float64
+
+	// StretchAxis and StretchFactor apply volume-preserving squash-and-stretch along StretchAxis.
+	StretchAxis   string
+	StretchFactor float64
+
 	// DisplaceType, DisplaceStrength and DisplaceScale apply deterministic procedural displacement along smoothed vertex normals.
 	DisplaceType     DisplaceKind
 	DisplaceStrength float64
@@ -70,6 +97,30 @@ func (o MeshModifiersOptions) hasWeld() bool {
 	return o.WeldDistance > 0
 }
 
+func (o MeshModifiersOptions) hasLattice() bool {
+	return o.LatticePath != "" || o.Lattice != nil
+}
+
+func (o MeshModifiersOptions) hasCast() bool {
+	return o.CastShape != "" && o.CastFactor != 0
+}
+
+func (o MeshModifiersOptions) hasWave() bool {
+	return o.WaveHeight != 0 && o.WaveWidth > 0
+}
+
+func (o MeshModifiersOptions) hasShear() bool {
+	return o.ShearAxis != "" && o.ShearDir != "" && o.ShearAxis != o.ShearDir && o.ShearAmount != 0
+}
+
+func (o MeshModifiersOptions) hasStretch() bool {
+	return o.StretchAxis != "" && o.StretchFactor != 0
+}
+
+func (o MeshModifiersOptions) hasExtraDeformers() bool {
+	return o.hasLattice() || o.hasCast() || o.hasWave() || o.hasShear() || o.hasStretch()
+}
+
 func (o MeshModifiersOptions) hasDisplace() bool {
 	return o.DisplaceType != "" && o.DisplaceStrength != 0
 }
@@ -87,7 +138,7 @@ func (o MeshModifiersOptions) hasArray() bool {
 }
 
 func (o MeshModifiersOptions) hasDeformOrTopology() bool {
-	return o.hasDisplace() || o.hasShrinkwrap() || o.hasSolidify() || o.hasArray()
+	return o.hasExtraDeformers() || o.hasDisplace() || o.hasShrinkwrap() || o.hasSolidify() || o.hasArray()
 }
 
 func (o MeshModifiersOptions) hasShading() bool {
@@ -99,6 +150,16 @@ func (o MeshModifiersOptions) morphRefused() string {
 	switch {
 	case o.hasWeld():
 		return "-weld"
+	case o.hasLattice():
+		return "-lattice"
+	case o.hasCast():
+		return "-cast"
+	case o.hasWave():
+		return "-wave"
+	case o.hasShear():
+		return "-shear"
+	case o.hasStretch():
+		return "-stretch"
 	case o.hasDisplace():
 		return "-displace"
 	case o.hasShrinkwrap():
@@ -118,6 +179,16 @@ func (o MeshModifiersOptions) firstLabel() string {
 	switch {
 	case o.hasWeld():
 		return "-weld"
+	case o.hasLattice():
+		return "-lattice"
+	case o.hasCast():
+		return "-cast"
+	case o.hasWave():
+		return "-wave"
+	case o.hasShear():
+		return "-shear"
+	case o.hasStretch():
+		return "-stretch"
 	case o.hasDisplace():
 		return "-displace"
 	case o.hasShrinkwrap():
@@ -441,11 +512,30 @@ func applyDeformAndTopologyModifiers(ctx context.Context, b *scenemodel.Built, o
 	if !opts.hasDeformOrTopology() {
 		return nil
 	}
-	// Displace and shrinkwrap preserve vertex counts, so they run together in a single world-space pass that supports skinned parts cleanly.
-	if opts.hasDisplace() || opts.hasShrinkwrap() {
-		label := "-displace"
-		if !opts.hasDisplace() {
-			label = "-shrinkwrap"
+	// Vertex-count-preserving deformers (lattice, cast, wave, shear, stretch, displace, shrinkwrap) run together in a single world-space pass that supports skinned parts cleanly.
+	if opts.hasExtraDeformers() || opts.hasDisplace() || opts.hasShrinkwrap() {
+		label := opts.firstLabel()
+		if label == "" || label == "-weld" {
+			switch {
+			case opts.hasLattice():
+				label = "-lattice"
+			case opts.hasCast():
+				label = "-cast"
+			case opts.hasWave():
+				label = "-wave"
+			case opts.hasShear():
+				label = "-shear"
+			case opts.hasStretch():
+				label = "-stretch"
+			case opts.hasDisplace():
+				label = "-displace"
+			default:
+				label = "-shrinkwrap"
+			}
+		}
+		cl, err := resolveLattice(opts)
+		if err != nil {
+			return err
 		}
 		var bvh *surfaceBVH
 		if opts.hasShrinkwrap() {
@@ -469,6 +559,11 @@ func applyDeformAndTopologyModifiers(ctx context.Context, b *scenemodel.Built, o
 		ws, err := enterWorldSpace(b, mm, label)
 		if err != nil {
 			return err
+		}
+		if opts.hasExtraDeformers() {
+			if err := applyExtraDeformers(ctx, b, opts, cl, mm); err != nil {
+				return err
+			}
 		}
 		if opts.hasDisplace() {
 			scale := opts.DisplaceScale
