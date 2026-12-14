@@ -4,12 +4,18 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const (
@@ -525,4 +531,672 @@ func sdefRefreshTangents(sm *seamMesh) {
 	if len(sm.tangents) > 0 {
 		sm.tangents = nil
 	}
+}
+
+// --- kiln meshbend: arc-length-preserving circular bend deformer ---
+
+const (
+	mbndArcDefaultAxis     = "x"
+	mbndArcDefaultAngleDeg = 90.0
+	mbndArcDefaultLimitMin = 0.0
+	mbndArcDefaultLimitMax = 1.0
+	mbndArcMinAngleDeg     = -360.0
+	mbndArcMaxAngleDeg     = 360.0
+	mbndArcAngleEps        = 1e-6
+	mbndArcEps             = 1e-12
+	mbndArcWeldScale       = 1e5
+)
+
+// MeshBendOptions configures BendMeshBuilt and BendMeshGLB.
+type MeshBendOptions struct {
+	// Axis is the longitudinal axis along which the mesh stretches: "x", "y", or "z" (case-insensitive, default "x").
+	Axis string
+	// BendAxis is the transverse direction toward which the mesh curves: "x", "y", or "z" (must differ from Axis; default auto-chosen perpendicular axis).
+	BendAxis string
+	// Angle is the total bend arc angle in degrees across the active deform span [-360, 360] (default 90).
+	Angle float64
+	// LimitMin is the normalized lower deform limit along Axis in [0, 1) (default 0).
+	LimitMin float64
+	// LimitMax is the normalized upper deform limit along Axis in (0, 1] with LimitMin < LimitMax (default 1).
+	LimitMax float64
+	// RecomputeNormals recomputes smooth vertex normals (and refreshes tangents when present) after bending.
+	RecomputeNormals bool
+}
+
+// DefaultMeshBendOptions returns the default circular arc bend options.
+func DefaultMeshBendOptions() MeshBendOptions {
+	return MeshBendOptions{
+		Axis:             mbndArcDefaultAxis,
+		BendAxis:         mbndArcDefaultBendAxis(mbndArcDefaultAxis),
+		Angle:            mbndArcDefaultAngleDeg,
+		LimitMin:         mbndArcDefaultLimitMin,
+		LimitMax:         mbndArcDefaultLimitMax,
+		RecomputeNormals: true,
+	}
+}
+
+// ParseMeshBendAxis validates and normalizes an axis name ("x", "y", or "z").
+func ParseMeshBendAxis(s string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "x":
+		return "x", nil
+	case "y":
+		return "y", nil
+	case "z":
+		return "z", nil
+	default:
+		return "", fmt.Errorf("meshbend: axis %q must be x, y or z", s)
+	}
+}
+
+// MeshBendReport summarizes a BendMeshBuilt or BendMeshGLB run.
+type MeshBendReport struct {
+	Input               string     `json:"input,omitempty"`
+	Output              string     `json:"output,omitempty"`
+	PrimitivesProcessed int        `json:"primitivesProcessed"`
+	VerticesProcessed   int        `json:"verticesProcessed"`
+	Axis                string     `json:"axis"`
+	BendAxis            string     `json:"bendAxis"`
+	AngleDeg            float64    `json:"angleDeg"`
+	Radius              float64    `json:"radius"`
+	LimitMin            float64    `json:"limitMin"`
+	LimitMax            float64    `json:"limitMax"`
+	MaxDisplacement     float64    `json:"maxDisplacement"`
+	BoundsMin           [3]float64 `json:"boundsMin"`
+	BoundsMax           [3]float64 `json:"boundsMax"`
+}
+
+type mbndArcPosKey struct {
+	x, y, z int64
+}
+
+type mbndArcPartRef struct {
+	mesh        *render3d.Mesh
+	wm          math3d.Mat4
+	invWM       math3d.Mat4
+	isIdentity  bool
+	isLOD       bool
+	worldPos    [][3]float64
+	needTangent bool
+}
+
+func mbndArcDefaultBendAxis(axis string) string {
+	switch axis {
+	case "x":
+		return "y"
+	case "y":
+		return "z"
+	default: // "z"
+		return "y"
+	}
+}
+
+func mbndArcAxisIndex(axis string) int {
+	switch axis {
+	case "x":
+		return 0
+	case "y":
+		return 1
+	default: // "z"
+		return 2
+	}
+}
+
+func mbndArcNormalizeOptions(o *MeshBendOptions) (axisIdx, bendIdx int, err error) {
+	if strings.TrimSpace(o.Axis) == "" {
+		o.Axis = mbndArcDefaultAxis
+	} else {
+		ax, err := ParseMeshBendAxis(o.Axis)
+		if err != nil {
+			return 0, 0, err
+		}
+		o.Axis = ax
+	}
+
+	if strings.TrimSpace(o.BendAxis) == "" {
+		o.BendAxis = mbndArcDefaultBendAxis(o.Axis)
+	} else {
+		bax, err := ParseMeshBendAxis(o.BendAxis)
+		if err != nil {
+			return 0, 0, err
+		}
+		o.BendAxis = bax
+	}
+
+	if o.Axis == o.BendAxis {
+		return 0, 0, fmt.Errorf("meshbend: bend-axis %q must differ from axis %q", o.BendAxis, o.Axis)
+	}
+
+	if !mbndArcIsFiniteFloat(o.Angle) || o.Angle < mbndArcMinAngleDeg || o.Angle > mbndArcMaxAngleDeg {
+		return 0, 0, fmt.Errorf("meshbend: angle must be in [%v, %v], got %v", mbndArcMinAngleDeg, mbndArcMaxAngleDeg, o.Angle)
+	}
+
+	if !mbndArcIsFiniteFloat(o.LimitMin) || !mbndArcIsFiniteFloat(o.LimitMax) ||
+		o.LimitMin < 0 || o.LimitMax > 1 || o.LimitMin >= o.LimitMax {
+		return 0, 0, fmt.Errorf("meshbend: limits must satisfy 0 <= limit-min < limit-max <= 1, got [%v, %v]", o.LimitMin, o.LimitMax)
+	}
+
+	return mbndArcAxisIndex(o.Axis), mbndArcAxisIndex(o.BendAxis), nil
+}
+
+// BendMeshBuilt applies an arc-length-preserving circular bend deformation to all
+// visible drawable parts in b in place. Vertices outside [LimitMin, LimitMax] remain
+// rigidly tangent to the arc end caps.
+func BendMeshBuilt(b *scenemodel.Built, opts MeshBendOptions) (MeshBendReport, error) {
+	if b == nil {
+		return MeshBendReport{}, errors.New("meshbend: nil built scene")
+	}
+	axisIdx, bendIdx, err := mbndArcNormalizeOptions(&opts)
+	if err != nil {
+		return MeshBendReport{}, err
+	}
+
+	rep := MeshBendReport{
+		Axis:     opts.Axis,
+		BendAxis: opts.BendAxis,
+		AngleDeg: mbndArcCleanZero64(opts.Angle),
+		LimitMin: mbndArcCleanZero64(opts.LimitMin),
+		LimitMax: mbndArcCleanZero64(opts.LimitMax),
+	}
+
+	ident := math3d.Mat4Identity()
+	refs := make([]mbndArcPartRef, 0)
+	primaryPrims := 0
+
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		if d.Node != nil && !mbndArcNodeVisible(d.Node) {
+			continue
+		}
+		wm := ident
+		invWM := ident
+		isIdent := true
+		if d.Node != nil {
+			wm = d.Node.WorldMatrix()
+			isIdent = wm == ident
+			if !isIdent {
+				if inv, ok := wm.Inverse(); ok {
+					invWM = inv
+				} else {
+					wm = ident
+					invWM = ident
+					isIdent = true
+				}
+			}
+		}
+
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if len(p.Mesh.Positions) == 0 {
+				continue
+			}
+			primaryPrims++
+			needTan := len(p.Mesh.Tangents) == len(p.Mesh.Positions) && len(p.Mesh.Tangents) > 0
+			refs = append(refs, mbndArcPartRef{
+				mesh:        &p.Mesh,
+				wm:          wm,
+				invWM:       invWM,
+				isIdentity:  isIdent,
+				isLOD:       false,
+				needTangent: needTan,
+			})
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				if len(lod.Mesh.Positions) == 0 {
+					continue
+				}
+				lodNeedTan := len(lod.Mesh.Tangents) == len(lod.Mesh.Positions) && len(lod.Mesh.Tangents) > 0
+				refs = append(refs, mbndArcPartRef{
+					mesh:        &lod.Mesh,
+					wm:          wm,
+					invWM:       invWM,
+					isIdentity:  isIdent,
+					isLOD:       true,
+					needTangent: lodNeedTan,
+				})
+			}
+		}
+	}
+
+	rep.PrimitivesProcessed = primaryPrims
+	if len(refs) == 0 {
+		return rep, nil
+	}
+
+	// Pass 1: gather world-space positions and compute primary world-space bounds.
+	var origMin, origMax [3]float64
+	hasOrigBounds := false
+
+	for ri := range refs {
+		ref := &refs[ri]
+		m := ref.mesh
+		n := len(m.Positions)
+		ref.worldPos = make([][3]float64, n)
+		for i, pos := range m.Positions {
+			wp := pos
+			if !ref.isIdentity {
+				wp = ref.wm.TransformPoint(pos)
+			}
+			w64 := [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
+			ref.worldPos[i] = w64
+			if !ref.isLOD && mbndArcIsFiniteVec3(wp) {
+				mbndArcIncludeBounds(w64, &origMin, &origMax, &hasOrigBounds)
+			}
+		}
+		if !ref.isLOD {
+			rep.VerticesProcessed += n
+		}
+	}
+
+	if !hasOrigBounds {
+		return rep, nil
+	}
+
+	span := origMax[axisIdx] - origMin[axisIdx]
+	minLim := origMin[axisIdx] + opts.LimitMin*span
+	maxLim := origMin[axisIdx] + opts.LimitMax*span
+	activeLen := maxLim - minLim
+	centerAxis := 0.5 * (minLim + maxLim)
+	centerBend := 0.5 * (origMin[bendIdx] + origMax[bendIdx])
+	halfL := 0.5 * activeLen
+	theta := opts.Angle * (math.Pi / 180.0)
+
+	applyBend := math.Abs(theta) >= mbndArcAngleEps && activeLen >= mbndArcEps
+	var k, R float64
+	if applyBend {
+		k = theta / activeLen
+		R = 1.0 / k
+		rep.Radius = mbndArcCleanZero64(math.Abs(R))
+	}
+
+	// Pass 2: apply circular bend deformation, recompute normals if requested, and collect metrics.
+	var finalMin, finalMax [3]float64
+	hasFinalBounds := false
+	var maxDisp float64
+
+	for ri := range refs {
+		ref := &refs[ri]
+		m := ref.mesh
+
+		if applyBend {
+			for i, ow := range ref.worldPos {
+				nw := mbndArcDeformPoint(ow, axisIdx, bendIdx, centerAxis, centerBend, halfL, k, R)
+				lp := math3d.Vec3{
+					X: mbndArcCleanZero32(float32(nw[0])),
+					Y: mbndArcCleanZero32(float32(nw[1])),
+					Z: mbndArcCleanZero32(float32(nw[2])),
+				}
+				if !ref.isIdentity {
+					lp = ref.invWM.TransformPoint(lp)
+					lp = math3d.Vec3{
+						X: mbndArcCleanZero32(lp.X),
+						Y: mbndArcCleanZero32(lp.Y),
+						Z: mbndArcCleanZero32(lp.Z),
+					}
+				}
+				m.Positions[i] = lp
+			}
+		}
+
+		if opts.RecomputeNormals && applyBend {
+			mbndArcRecalcSmoothNormals(m)
+			if ref.needTangent {
+				mbndArcRefreshTangents(m)
+			}
+		}
+
+		if !ref.isLOD {
+			for i, pos := range m.Positions {
+				wp := pos
+				if !ref.isIdentity {
+					wp = ref.wm.TransformPoint(pos)
+				}
+				if mbndArcIsFiniteVec3(wp) {
+					w64 := [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
+					mbndArcIncludeBounds(w64, &finalMin, &finalMax, &hasFinalBounds)
+					ow := ref.worldPos[i]
+					dx, dy, dz := w64[0]-ow[0], w64[1]-ow[1], w64[2]-ow[2]
+					dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
+					if dist > maxDisp {
+						maxDisp = dist
+					}
+				}
+			}
+		}
+	}
+
+	rep.MaxDisplacement = mbndArcCleanZero64(maxDisp)
+	if hasFinalBounds {
+		rep.BoundsMin = mbndArcCleanVec3_64(finalMin)
+		rep.BoundsMax = mbndArcCleanVec3_64(finalMax)
+	}
+	return rep, nil
+}
+
+// BendMeshGLB loads inPath, applies arc-length-preserving circular bend deformation,
+// updates bounds and optionally recomputes normals, and writes the resulting GLB
+// atomically to outPath.
+func BendMeshGLB(inPath, outPath string, opts MeshBendOptions) (MeshBendReport, error) {
+	if strings.TrimSpace(inPath) == "" {
+		return MeshBendReport{}, errors.New("meshbend: input path is required")
+	}
+	if strings.TrimSpace(outPath) == "" {
+		return MeshBendReport{}, errors.New("meshbend: output path is required")
+	}
+	if _, _, err := mbndArcNormalizeOptions(&opts); err != nil {
+		return MeshBendReport{}, err
+	}
+
+	absIn, err := filepath.Abs(inPath)
+	if err != nil {
+		return MeshBendReport{}, fmt.Errorf("meshbend: resolve %s: %w", inPath, err)
+	}
+	if _, err := os.Stat(absIn); err != nil {
+		return MeshBendReport{}, fmt.Errorf("meshbend: %w", err)
+	}
+
+	sc, ds, err := scene.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scene.ImportOptions{})
+	if err != nil {
+		return MeshBendReport{}, fmt.Errorf("meshbend: load %s: %w", inPath, err)
+	}
+	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		for _, d := range ds {
+			if d.Severity == diag.Error {
+				return MeshBendReport{}, fmt.Errorf("meshbend: load %s: %s", inPath, d.Message)
+			}
+		}
+		return MeshBendReport{}, fmt.Errorf("meshbend: load %s: empty scene", inPath)
+	}
+
+	var modelAnims []scenemodel.GLBAnimation
+	clips, _ := scene.ModelClips(sc.Built, 30)
+	for _, mc := range clips {
+		modelAnims = append(modelAnims, mc.Animation)
+	}
+
+	rep, err := BendMeshBuilt(sc.Built, opts)
+	if err != nil {
+		return MeshBendReport{}, err
+	}
+
+	glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	if err != nil {
+		return MeshBendReport{}, fmt.Errorf("meshbend: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return MeshBendReport{}, fmt.Errorf("meshbend: mkdir: %w", err)
+	}
+	if err := mbndArcWriteFileAtomic(outPath, glbBytes); err != nil {
+		return MeshBendReport{}, fmt.Errorf("meshbend: write %s: %w", outPath, err)
+	}
+
+	rep.Input = inPath
+	rep.Output = outPath
+	return rep, nil
+}
+
+func mbndArcDeformPoint(
+	p [3]float64,
+	axisIdx, bendIdx int,
+	centerAxis, centerBend, halfL, k, R float64,
+) [3]float64 {
+	u := p[axisIdx] - centerAxis
+	v := p[bendIdx] - centerBend
+
+	uClamped := u
+	excess := 0.0
+	if u < -halfL {
+		uClamped = -halfL
+		excess = u + halfL
+	} else if u > halfL {
+		uClamped = halfL
+		excess = u - halfL
+	}
+
+	phi := k * uClamped
+	r := R - v
+	sinPhi, cosPhi := math.Sin(phi), math.Cos(phi)
+	newU := r*sinPhi + excess*cosPhi
+	newV := R - r*cosPhi + excess*sinPhi
+
+	out := p
+	out[axisIdx] = centerAxis + newU
+	out[bendIdx] = centerBend + newV
+	return out
+}
+
+func mbndArcNodeVisible(n *scene3d.Node) bool {
+	for cur := n; cur != nil; cur = cur.Parent() {
+		if !cur.Visible {
+			return false
+		}
+	}
+	return true
+}
+
+func mbndArcQuantizePos(x, y, z float64) mbndArcPosKey {
+	return mbndArcPosKey{
+		x: int64(math.Round(x * mbndArcWeldScale)),
+		y: int64(math.Round(y * mbndArcWeldScale)),
+		z: int64(math.Round(z * mbndArcWeldScale)),
+	}
+}
+
+func mbndArcExtractTriangles(m *render3d.Mesh) [][3]int {
+	n := len(m.Positions)
+	if len(m.Indices) >= 3 {
+		tris := make([][3]int, 0, len(m.Indices)/3)
+		for i := 0; i+2 < len(m.Indices); i += 3 {
+			i0, i1, i2 := int(m.Indices[i]), int(m.Indices[i+1]), int(m.Indices[i+2])
+			if i0 >= 0 && i0 < n && i1 >= 0 && i1 < n && i2 >= 0 && i2 < n {
+				tris = append(tris, [3]int{i0, i1, i2})
+			}
+		}
+		return tris
+	}
+	tris := make([][3]int, 0, n/3)
+	for i := 0; i+2 < n; i += 3 {
+		tris = append(tris, [3]int{i, i + 1, i + 2})
+	}
+	return tris
+}
+
+func mbndArcTriangleNormalArea(p0, p1, p2 [3]float64) ([3]float64, float64) {
+	e1x, e1y, e1z := p1[0]-p0[0], p1[1]-p0[1], p1[2]-p0[2]
+	e2x, e2y, e2z := p2[0]-p0[0], p2[1]-p0[1], p2[2]-p0[2]
+	cx := e1y*e2z - e1z*e2y
+	cy := e1z*e2x - e1x*e2z
+	cz := e1x*e2y - e1y*e2x
+	l := math.Sqrt(cx*cx + cy*cy + cz*cz)
+	if l <= mbndArcEps || !mbndArcIsFiniteFloat(l) {
+		return [3]float64{}, 0
+	}
+	return [3]float64{cx / l, cy / l, cz / l}, 0.5 * l
+}
+
+func mbndArcCornerAngle(a, b, c [3]float64) float64 {
+	ux, uy, uz := b[0]-a[0], b[1]-a[1], b[2]-a[2]
+	vx, vy, vz := c[0]-a[0], c[1]-a[1], c[2]-a[2]
+	lu := math.Sqrt(ux*ux + uy*uy + uz*uz)
+	lv := math.Sqrt(vx*vx + vy*vy + vz*vz)
+	if lu <= mbndArcEps || lv <= mbndArcEps {
+		return 0
+	}
+	dot := (ux*vx + uy*vy + uz*vz) / (lu * lv)
+	if dot < -1 {
+		dot = -1
+	} else if dot > 1 {
+		dot = 1
+	}
+	return math.Acos(dot)
+}
+
+func mbndArcRecalcSmoothNormals(m *render3d.Mesh) {
+	tris := mbndArcExtractTriangles(m)
+	n := len(m.Positions)
+	if n == 0 || len(tris) == 0 {
+		return
+	}
+
+	vertToSpatial := make([]int, n)
+	keyToSpatial := make(map[mbndArcPosKey]int, n)
+	nextSpatial := 0
+	for i, p := range m.Positions {
+		key := mbndArcQuantizePos(float64(p.X), float64(p.Y), float64(p.Z))
+		if sid, ok := keyToSpatial[key]; ok {
+			vertToSpatial[i] = sid
+		} else {
+			keyToSpatial[key] = nextSpatial
+			vertToSpatial[i] = nextSpatial
+			nextSpatial++
+		}
+	}
+
+	acc := make([][3]float64, nextSpatial)
+	fallback := make([][3]float64, nextSpatial)
+	hasFallback := make([]bool, nextSpatial)
+
+	for _, tri := range tris {
+		p0 := [3]float64{float64(m.Positions[tri[0]].X), float64(m.Positions[tri[0]].Y), float64(m.Positions[tri[0]].Z)}
+		p1 := [3]float64{float64(m.Positions[tri[1]].X), float64(m.Positions[tri[1]].Y), float64(m.Positions[tri[1]].Z)}
+		p2 := [3]float64{float64(m.Positions[tri[2]].X), float64(m.Positions[tri[2]].Y), float64(m.Positions[tri[2]].Z)}
+		fn, area := mbndArcTriangleNormalArea(p0, p1, p2)
+		if area <= 0 {
+			continue
+		}
+		angles := [3]float64{
+			mbndArcCornerAngle(p0, p1, p2),
+			mbndArcCornerAngle(p1, p2, p0),
+			mbndArcCornerAngle(p2, p0, p1),
+		}
+		for c := range 3 {
+			s := vertToSpatial[tri[c]]
+			w := area * angles[c]
+			if w <= 1e-18 {
+				w = angles[c]
+			}
+			if w <= 1e-18 {
+				w = area
+			}
+			acc[s][0] += fn[0] * w
+			acc[s][1] += fn[1] * w
+			acc[s][2] += fn[2] * w
+			if !hasFallback[s] {
+				fallback[s] = fn
+				hasFallback[s] = true
+			}
+		}
+	}
+
+	groupNorm := make([]math3d.Vec3, nextSpatial)
+	for s := range nextSpatial {
+		sx, sy, sz := acc[s][0], acc[s][1], acc[s][2]
+		if l := math.Sqrt(sx*sx + sy*sy + sz*sz); l > mbndArcEps {
+			groupNorm[s] = math3d.Vec3{
+				X: mbndArcCleanZero32(float32(sx / l)),
+				Y: mbndArcCleanZero32(float32(sy / l)),
+				Z: mbndArcCleanZero32(float32(sz / l)),
+			}
+		} else if hasFallback[s] {
+			fn := fallback[s]
+			groupNorm[s] = math3d.Vec3{
+				X: mbndArcCleanZero32(float32(fn[0])),
+				Y: mbndArcCleanZero32(float32(fn[1])),
+				Z: mbndArcCleanZero32(float32(fn[2])),
+			}
+		} else {
+			groupNorm[s] = math3d.Vec3{Y: 1}
+		}
+	}
+
+	outNorm := make([]math3d.Vec3, n)
+	for i := range n {
+		outNorm[i] = groupNorm[vertToSpatial[i]]
+	}
+	m.Normals = outNorm
+}
+
+func mbndArcRefreshTangents(m *render3d.Mesh) {
+	n := len(m.Positions)
+	if len(m.UVs) == n && len(m.Normals) == n {
+		if err := m.GenerateTangents(); err == nil && len(m.Tangents) == n {
+			return
+		}
+	}
+}
+
+func mbndArcIsFiniteFloat(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+func mbndArcIsFiniteVec3(v math3d.Vec3) bool {
+	return mbndArcIsFiniteFloat(float64(v.X)) &&
+		mbndArcIsFiniteFloat(float64(v.Y)) &&
+		mbndArcIsFiniteFloat(float64(v.Z))
+}
+
+func mbndArcCleanZero32(v float32) float32 {
+	if v == 0 {
+		return 0
+	}
+	return v
+}
+
+func mbndArcCleanZero64(v float64) float64 {
+	if v == 0 {
+		return 0
+	}
+	return v
+}
+
+func mbndArcCleanVec3_64(v [3]float64) [3]float64 {
+	return [3]float64{
+		mbndArcCleanZero64(v[0]),
+		mbndArcCleanZero64(v[1]),
+		mbndArcCleanZero64(v[2]),
+	}
+}
+
+func mbndArcIncludeBounds(p [3]float64, bMin, bMax *[3]float64, hasBounds *bool) {
+	if !*hasBounds {
+		*bMin = p
+		*bMax = p
+		*hasBounds = true
+		return
+	}
+	bMin[0] = min(bMin[0], p[0])
+	bMin[1] = min(bMin[1], p[1])
+	bMin[2] = min(bMin[2], p[2])
+	bMax[0] = max(bMax[0], p[0])
+	bMax[1] = max(bMax[1], p[1])
+	bMax[2] = max(bMax[2], p[2])
+}
+
+func mbndArcWriteFileAtomic(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".meshbend-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
 }
