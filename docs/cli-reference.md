@@ -8345,6 +8345,30 @@ kiln texpixelate [flags] <input.png>
 | `-outline` |  | draw a 1-block silhouette outline around opaque sprite blocks |
 | `-outline-color #RRGGBB` | `#141013` | silhouette outline #RRGGBB hex color when -outline is set |
 
+## kiln texcaustic
+
+Synthesize seamless tileable underwater and glass light-caustics textures with optional RGB chromatic dispersion.
+
+```sh
+kiln texcaustic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg #RRGGBB` | `#000000` | deep water background #RRGGBB hex color |
+| `-brightness multiplier` | `1` | caustic intensity multiplier (0.1..4) |
+| `-cells count` | `8` | periodic cell grid count for seamless tiling (2..64) |
+| `-color #RRGGBB` | `#B8F2FF` | caustic light #RRGGBB hex tint |
+| `-dispersion offset` | `0.015` | RGB chromatic offset used in prism mode (0..0.1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `water` | caustic synthesis mode (water, prism, ripples) |
+| `-o file` |  | output caustic texture PNG file (required) |
+| `-phase phase` |  | periodic animation phase in \[0, 1) where 0 and 1 match identically |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-sharpness exponent` | `3.5` | caustic filament contrast exponent (0.5..16) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
