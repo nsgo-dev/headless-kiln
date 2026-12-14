@@ -11098,6 +11098,27 @@ kiln texflowmap [flags]
 | `-turbulence amount` | `0.35` | periodic curl turbulence amount for river mode (0..1) |
 | `-width width` | `256` | output texture width in pixels (16..4096) |
 
+## kiln texquantize
+
+Quantize a sprite or texture to an N-color median-cut, retro preset, or custom palette with optional dithering.
+
+```sh
+kiln texquantize [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-threshold value` | `128` | minimum alpha value included in quantization and binary cutout (0..255) |
+| `-binary-alpha` |  | snap output alpha to 0 or 255 at -alpha-threshold instead of preserving alpha |
+| `-colors count` | `16` | target palette color count for median-cut or grayscale (2..256) |
+| `-dither mode` | `none` | dithering mode: none, bayer4, or floyd |
+| `-dither-strength strength` | `0.5` | dithering strength (0..1) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-palette colors` |  | comma-separated #RRGGBB hex colors when -preset custom |
+| `-preset preset` | `median-cut` | palette preset: median-cut, gameboy, pico8, cga, grayscale, or custom |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
