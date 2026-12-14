@@ -9677,6 +9677,28 @@ kiln texleather [flags]
 | `-wear wear` | `0.25` | distress creases, scuff lightening, and patina wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texplaster
+
+Synthesize seamless tileable procedural Venetian stucco, rough adobe plaster, painted drywall, and peeling antique wallpaper PBR/height textures.
+
+```sh
+kiln texplaster [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-damage intensity` | `0.2` | hairline cracks, water-stain mottling, and peeling intensity (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map (trowel ridges bright, pits/cracks/peeled-undercoat dark) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `stucco` | plaster synthesis mode (stucco, adobe, drywall, peeling) |
+| `-o file` |  | output plaster texture PNG file (required) |
+| `-preset preset` | `warm-cream` | architectural plaster palette preset (warm-cream, terracotta-adobe, sage-stucco, aged-ochre, haunted-teal, gallery-white) |
+| `-roughness amplitude` | `0.4` | surface troweling and grit bump amplitude (0..1) |
+| `-scale frequency` | `4` | base integer periodic frequency for seamless tiling (1..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
