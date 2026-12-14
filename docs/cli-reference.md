@@ -11184,6 +11184,29 @@ kiln texshadow [flags]
 | `-shadow-only` |  | output only the shadow layer without compositing the sprite on top |
 | `-spread pixels` |  | circular alpha dilation radius in pixels applied before blurring (>= 0) |
 
+## kiln texgrime
+
+Synthesize procedural dirt, vertical drip streaks, ground splash, splatter, and soot grime masks or composite them onto an albedo texture.
+
+```sh
+kiln texgrime [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amount amount` | `0.5` | grime coverage and intensity amount (0..1) |
+| `-color #RRGGBB` | `#3a3228` | grime tint #RRGGBB hex color when compositing onto -in |
+| `-height height` | `256` | output mask height in pixels when -in is not given (1..4096) |
+| `-in file` |  | optional base albedo PNG or JPEG file to composite grime onto |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask-only` |  | output grayscale grime mask even when -in is provided |
+| `-out file` |  | output grime mask or composited PNG file (required) |
+| `-scale scale` | `6` | procedural pattern frequency scale (>0) |
+| `-seed seed` | `1` | deterministic noise seed |
+| `-streak-length factor` | `0.7` | vertical drip elongation factor for streaks style (0..1) |
+| `-style style` | `streaks` | grime weathering style (streaks, ground, splatter or soot) |
+| `-width width` | `256` | output mask width in pixels when -in is not given (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
