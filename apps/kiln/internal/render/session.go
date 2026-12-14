@@ -221,6 +221,7 @@ type Stats struct {
 
 // Session renders frames of one built scene on one device and scene renderer: every frame, pass and sub-frame of a session renders on the same device. A Session is not safe for concurrent use.
 type Session struct {
+	terrainCache TerrainTextureCache
 	built        *scenemodel.Built
 	opts         Options
 	info         DeviceInfo
@@ -540,7 +541,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 		region := s.opts.Region
 		region.Min = region.Min.Mul(ss)
 		region.Max = region.Max.Mul(ss)
-		img, st, err := FastPreview(s.built, cam, FastPreviewOptions{W: s.opts.W * ss, H: s.opts.H * ss, Region: region, Shading: ShadingAnime, Transparent: s.opts.Transparent})
+		img, st, err := FastPreview(s.built, cam, FastPreviewOptions{W: s.opts.W * ss, H: s.opts.H * ss, Region: region, Shading: ShadingAnime, TerrainCache: &s.terrainCache, Transparent: s.opts.Transparent})
 		if img != nil {
 			img = downsample(img, ss)
 		}
@@ -853,6 +854,7 @@ func (s *Session) Close() error {
 		return nil
 	}
 	s.closed = true
+	s.terrainCache = TerrainTextureCache{}
 	var err error
 	if s.r != nil {
 		err = errors.Join(err, s.r.Close())

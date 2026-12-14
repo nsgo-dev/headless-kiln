@@ -1221,6 +1221,7 @@ func renderSampledFrame(
 // sampleRenderer returns the functions renderSampledFrame renders one sample with and picks a sample's camera with, bound to one scene, its clip and its session (nil for the path tracer).
 func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *common, o *outputFlags) (sampleFunc, cameraFunc) {
 	isLinear := render.IsLinearFormat(o.format)
+	var terrainCache render.TerrainTextureCache
 	renderOne := func(cam *scene3d.Camera) (image.Image, *render.LinearImage, *image.RGBA, render.Stats, error) {
 		if o.fast {
 			if o.shading == render.ShadingAnime && o.exposureSet {
@@ -1228,12 +1229,13 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				defer restore()
 			}
 			img, st, err := render.FastPreview(sc.Built, cam, render.FastPreviewOptions{
-				W:           c.size.W,
-				H:           c.size.H,
-				Region:      o.region,
-				Shading:     o.shading,
-				Matcap:      o.matcap,
-				Transparent: o.transparent || o.bgColorSet || o.bgImg != nil,
+				TerrainCache: &terrainCache,
+				W:            c.size.W,
+				H:            c.size.H,
+				Region:       o.region,
+				Shading:      o.shading,
+				Matcap:       o.matcap,
+				Transparent:  o.transparent || o.bgColorSet || o.bgImg != nil,
 			})
 			return img, nil, img, st, err
 		}

@@ -231,6 +231,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		aspect := float32(c.size.W) / float32(c.size.H)
 		tiles := make([]*image.RGBA, 0, len(viewList))
 		labels := make([]string, 0, len(viewList))
+		var terrainCache render.TerrainTextureCache
 		for _, v := range viewList {
 			cam, err := scene.ViewCamera(bounds, v, aspect)
 			if err != nil {
@@ -243,10 +244,11 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			)
 			if fast {
 				img, st, ferr = render.FastPreview(in.sc.Built, cam, render.FastPreviewOptions{
-					W:       c.size.W,
-					H:       c.size.H,
-					Shading: shading,
-					Matcap:  matcap,
+					TerrainCache: &terrainCache,
+					W:            c.size.W,
+					H:            c.size.H,
+					Shading:      shading,
+					Matcap:       matcap,
 				})
 			} else {
 				img, st, ferr = sess.Frame(cam)

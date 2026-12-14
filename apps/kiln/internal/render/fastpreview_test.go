@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/world3d"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 // makeTestSphereMesh builds an indexed UV sphere with normals, UVs, and tangents.
@@ -662,11 +663,11 @@ func TestFastPreviewTerrainLayerMaps(t *testing.T) {
 	weights.SetNRGBA(0, 0, color.NRGBA{R: 255})
 	mat := render3d.TerrainMaterial{Layers: layers, SplatMap1: weights, Triplanar: render3d.DefaultTerrainTriplanar()}
 	mat.Triplanar.Scale = 1
-	terrain := newPreviewTerrain(mat, math3d.Mat4Identity())
+	terrain := newPreviewTerrain(mat, math3d.Mat4Identity(), nil)
 	uv := math3d.Vec2{X: .25, Y: .5}
 	pos := math3d.Vec3{Z: .75}
-	flat := terrain.evaluate(uv, math3d.Vec3{Y: 1}, pos)
-	steep := terrain.evaluate(uv, math3d.Vec3{X: 1}, pos)
+	flat := terrain.evaluate(uv, math3d.Vec3{Y: 1}, pos, terrainFootprint{})
+	steep := terrain.evaluate(uv, math3d.Vec3{X: 1}, pos, terrainFootprint{})
 	if flat.BaseColor.X < .99 || flat.BaseColor.Z > .01 || steep.BaseColor.X > .01 || steep.BaseColor.Z < .99 {
 		t.Fatalf("fifth layer projections: flat %v, steep %v", flat.BaseColor, steep.BaseColor)
 	}
@@ -742,5 +743,58 @@ func TestFastPreviewFoliage(t *testing.T) {
 	node.SetVisible(false)
 	if _, _, err := FastPreview(b, cam, opts); err != ErrEmptyRender {
 		t.Fatalf("hidden terrain: %v", err)
+	}
+}
+
+func TestFastPreviewTerrainMinification(t *testing.T) {
+	tex := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+	for y := range 64 {
+		for x := range 64 {
+			c := uint8((x + y) % 2 * 255)
+			tex.SetNRGBA(x, y, color.NRGBA{R: c, G: c, B: c, A: 255})
+		}
+	}
+	var cache TerrainTextureCache
+	cache.begin()
+	a := cache.texture(tex, gpu.AddressRepeat, true)
+	if got := a.sample(.5/64, .5/64, math3d.Vec2{}, math3d.Vec2{}); got[0] != 0 || a.levels != nil {
+		t.Fatal("magnification must read the original texel")
+	}
+	dx, dy := math3d.Vec2{X: .125}, math3d.Vec2{Y: .125}
+	for i := range 32 {
+		got := a.sample(float64(i)/93, .2, dx, dy)
+		if math.Abs(got[0]-.5) > .01 || got[3] != 1 {
+			t.Fatalf("checker average in linear light: %v", got)
+		}
+	}
+	cache.begin()
+	if cache.texture(tex, gpu.AddressRepeat, true) != a {
+		t.Fatal("identical frame rebuilt mip chain")
+	}
+	if cache.texture(tex, gpu.AddressRepeat, false) == a {
+		t.Fatal("splat data must not share sRGB levels")
+	}
+	clear(tex.Pix)
+	cache.begin()
+	fresh := cache.texture(tex, gpu.AddressRepeat, true)
+	if fresh == a || fresh.sample(.4, .4, dx, dy)[0] != 0 || a.sample(1.5/64, .5/64, math3d.Vec2{}, math3d.Vec2{})[0] != 1 {
+		t.Fatal("in-place edits reused stale or aliased levels")
+	}
+	cache.begin()
+	if len(cache.previous) != 1 || len(cache.current) != 0 {
+		t.Fatal("stale entries retained")
+	}
+}
+
+func TestFastPreviewTerrainGradients(t *testing.T) {
+	tri := fpTri{x1: 100, y2: 50, area: 5000, invW0: 1, invW1: .5, invW2: .25, u1: 1, v2: 1, z0: .2, z1: .4, z2: .6}
+	uv := func(x, y float32) math3d.Vec2 {
+		_, u, v := tri.perspective(1-x/100-y/50, x/100, y/50)
+		return math3d.Vec2{X: u, Y: v}
+	}
+	fp := tri.terrainFootprint(uv(20, 15), .5, .2, .3, 100, 50)
+	x, y := uv(20.01, 15).Sub(uv(19.99, 15)).Scale(50), uv(20, 15.01).Sub(uv(20, 14.99)).Scale(50)
+	if fp.dx.Sub(x).Len() > 1e-5 || fp.dy.Sub(y).Len() > 1e-5 || math.Abs(float64(fp.ndcX.Z-.002)) > 1e-6 || math.Abs(float64(fp.ndcY.Z-.008)) > 1e-6 {
+		t.Fatalf("footprint %+v, finite differences %v %v", fp, x, y)
 	}
 }

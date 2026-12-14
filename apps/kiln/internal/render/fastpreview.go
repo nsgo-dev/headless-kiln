@@ -48,6 +48,8 @@ type FastPreviewOptions struct {
 	Cavity *bool
 	// Workers sets the parallel worker count; <= 0 uses runtime.GOMAXPROCS(0).
 	Workers int
+	// TerrainCache optionally retains mip levels across sequential views.
+	TerrainCache *TerrainTextureCache
 }
 
 // ValidateFastShading reports whether s is a shading mode accepted by FastPreview.
@@ -295,6 +297,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 
 	maps := lookdevNormalMaps{}
 	albedos := make(map[*scenemodel.Texture]*texsample.Sampler)
+	if target == nil && len(b.TerrainList) > 0 {
+		opts.TerrainCache.begin()
+	}
 	var parts []fpPartInfo
 	var tris []fpTri
 	var jointMats []math3d.Mat4
@@ -344,7 +349,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 
 		var terrain *previewTerrain
 		if t := b.Terrains[d.Object]; !item.foliage && t != nil && target == nil && (useColor || useNormalMap) {
-			terrain = newPreviewTerrain(t.Material, vp)
+			terrain = newPreviewTerrain(t.Material, vp, opts.TerrainCache)
 		}
 		tint, tinted := d.ObjectColor()
 		for pi := range d.Parts {
@@ -969,7 +974,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 							if part.terrain != nil {
 								uv := math3d.Vec2{X: t.u0*a0 + t.u1*a1 + t.u2*a2, Y: t.v0*a0 + t.v1*a1 + t.v2*a2}
 								ndc := math3d.Vec3{X: 2*(float32(xStart+lx)+offX+.5)/fw - 1, Y: 1 - 2*(float32(y)+offY+.5)/fh, Z: tileZ[li]}
-								surface = part.terrain.evaluate(uv, norm, ndc)
+								surface = part.terrain.evaluate(uv, norm, ndc, t.terrainFootprint(uv, w0, w1, w2, fw, fh))
 								norm = surface.Normal
 							}
 							if part.nmap != nil {
