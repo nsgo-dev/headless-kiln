@@ -11014,6 +11014,27 @@ kiln texemissive [flags]
 | `-tolerance tolerance` | `0.25` | Euclidean RGB distance tolerance in (0, 1.74\] for color mode |
 | `-wrap` | `true` | wrap glow blur seamlessly across image borders for tileable textures |
 
+## kiln meshrepair
+
+Clean and repair GLB mesh geometry: weld vertices preserving UV seams, drop degenerate/duplicate triangles, compact unused vertices, fix invalid normals, and orient closed shells outward.
+
+```sh
+kiln meshrepair [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-area-eps m^2` | `1e-10` | minimum triangle area in m^2 kept by -drop-degenerate (>= 0) |
+| `-compact-unused` | `true` | remove unreferenced orphan vertices and remap indices densely |
+| `-drop-degenerate` | `true` | remove triangles with repeated vertex indices or area below -area-eps |
+| `-drop-duplicate-tris` | `true` | remove exact duplicate triangles sharing the same unordered vertex triple |
+| `-fix-normals` | `true` | replace NaN/Inf/near-zero normals (\|n\| \< 1e-6) with incident smooth normals and normalize all normals |
+| `-fix-winding` | `true` | flip closed connected components (0 boundary edges) with negative signed volume outward |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preserve-uv-seams` | `true` | preserve UV seams (UV distance > 1e-4) when welding coincident vertices |
+| `-weld metres` | `1e-05` | spatial vertex weld distance in metres (>= 0; 0 disables welding) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
