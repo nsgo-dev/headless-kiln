@@ -791,6 +791,23 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-weighted-normal-mode mode` | `area` | weighting mode for -weighted-normal: area, angle or area-angle |
 | `-weld distance` |  | merge vertices within distance (metres) without hole filling or reorientation, remapping indices and dropping degenerate triangles |
 
+## kiln collision
+
+Fit physics colliders or a ragdoll rig (per-bone colliders, mass distribution and anatomical joint limits) to a model.
+
+```sh
+kiln collision [flags] <model.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glb .glb` |  | optional .glb \`file\` to write with fitted ragdoll bone colliders embedded as collision-only nodes |
+| `-json` |  | write a JSON report to stdout |
+| `-mass kg` | `70` | total character mass in kg for \`-ragdoll\` segment mass distribution |
+| `-mode mode` |  | collider mode for \`.glb\` export: hull, box, capsule, decompose\[:N\] or bones\[:capsule\|box\] |
+| `-o file` |  | output file (\`\*.ragdoll.yaml\` with \`-ragdoll\`, or \`.glb\` with \`-mode\`) |
+| `-ragdoll` |  | generate per-bone ragdoll colliders, mass distribution and anatomical joint limits for a rigged character |
+
 ## kiln stack
 
 Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf or .step.

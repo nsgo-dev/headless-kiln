@@ -109,7 +109,7 @@ func Fit(tris [][3]cad.Vec3, mode Mode) ([]Shape, error) {
 	return nil, fmt.Errorf("collision: unknown mode %q", mode.Kind)
 }
 
-// FitPoints returns the Capsule or Box kind fits around pts, as Fit fits it around a mesh.
+// FitPoints returns the Capsule, Box or Sphere kind fits around pts, as Fit fits it around a mesh.
 func FitPoints(pts []cad.Vec3, kind Kind) (Shape, error) {
 	h, err := makeHull(pts)
 	if err != nil {
@@ -120,6 +120,8 @@ func FitPoints(pts []cad.Vec3, kind Kind) (Shape, error) {
 		return fitCapsule(h), nil
 	case Box:
 		return fitBox(h), nil
+	case Sphere:
+		return fitSphere(h), nil
 	}
 	return Shape{}, fmt.Errorf("collision: cannot fit %q to points", kind)
 }
@@ -202,6 +204,55 @@ func fitCapsule(h hull) Shape {
 	hh := max(0, (top-bot)/2)
 	c := box.Center.Add(u.Scale(cc.X)).Add(v.Scale(cc.Y)).Add(d.Scale(mid))
 	return Shape{Kind: Capsule, Center: c, Axes: [3]cad.Vec3{u, d, u.Cross(d).Norm()}, Radius: r, HalfHeight: hh}
+}
+
+// fitSphere returns a tight enclosing sphere around h: the smaller of Ritter's sphere from h's extreme vertices and the sphere centred at fitBox's centre, expanded so every hull vertex lies inside.
+func fitSphere(h hull) Shape {
+	box := fitBox(h)
+	boxR := 0.0
+	for _, p := range h.verts {
+		boxR = max(boxR, p.Sub(box.Center).Len())
+	}
+	var lo, hi [3]int
+	for a := range 3 {
+		lo[a], hi[a] = 0, 0
+		for i, p := range h.verts {
+			if p.Axis(a) < h.verts[lo[a]].Axis(a) {
+				lo[a] = i
+			}
+			if p.Axis(a) > h.verts[hi[a]].Axis(a) {
+				hi[a] = i
+			}
+		}
+	}
+	bestD2 := -1.0
+	bestA, bestB := 0, 0
+	for a := range 3 {
+		d2 := h.verts[hi[a]].Sub(h.verts[lo[a]]).LenSq()
+		if d2 > bestD2 {
+			bestD2, bestA, bestB = d2, lo[a], hi[a]
+		}
+	}
+	c := h.verts[bestA].Add(h.verts[bestB]).Scale(0.5)
+	r := math.Sqrt(bestD2) * 0.5
+	for range 2 {
+		for _, p := range h.verts {
+			d := p.Sub(c).Len()
+			if d > r {
+				newR := (r + d) * 0.5
+				c = c.Add(p.Sub(c).Scale((newR - r) / d))
+				r = newR
+			}
+		}
+	}
+	r = 0
+	for _, p := range h.verts {
+		r = max(r, p.Sub(c).Len())
+	}
+	if boxR < r {
+		c, r = box.Center, boxR
+	}
+	return Shape{Kind: Sphere, Center: c, Axes: [3]cad.Vec3{{X: 1}, {Y: 1}, {Z: 1}}, Radius: r}
 }
 
 // canonicalAxes signs each axis so its largest component is positive, then flips the third if needed to keep the frame right-handed.
