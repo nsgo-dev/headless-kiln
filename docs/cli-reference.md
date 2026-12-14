@@ -5781,80 +5781,111 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln manifold
+## kiln textransform
 
-Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
+Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
 
 ```sh
-kiln manifold [flags] <input.glb>
+kiln textransform [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
+| `-flip-h` |  | flip image horizontally |
+| `-flip-v` |  | flip image vertically |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
-| `-o file` |  | optional repaired output GLB file |
-| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
-| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
-| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
+| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
+| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
+| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
+| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
 
-## kiln marina
+## kiln islands
 
-Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
+Decompose a GLB into connected geometric shells, filter debris, or export loose parts.
 
 ```sh
-kiln marina [flags]
+kiln islands [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-center-each` |  | recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `new-england-cedar` | regional material style: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
-| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-largest-only` |  | keep only the single largest passing shell by triangle count |
+| `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
+| `-min-tris N` | `1` | drop shells with fewer than N triangles |
+| `-o file` |  | output file (.glb) containing all kept shells merged together |
+| `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
+| `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
 
-## kiln collider
+## kiln planetarium
 
-Fit lightweight game-engine physics collider primitives (aabb, obb, sphere, capsule, multi-box) to a mesh.
+Generate procedural planetarium, space-museum and rocket-launch prop assets.
 
 ```sh
-kiln collider [flags] <input.glb>
+kiln planetarium [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-json-out .json` |  | optional engine-ready collider descriptor .json output file |
-| `-margin metres` |  | outward inflation margin in metres (>= 0) |
-| `-max-boxes N` | `8` | maximum number of boxes N for multi-box decomposition (>= 1) |
-| `-o .glb` |  | optional visual collider preview .glb output file |
-| `-segments segments` | `16` | radial tessellation segments for sphere and capsule preview meshes (>= 4) |
-| `-shape shape` | `aabb` | collider shape: aabb, obb, sphere, capsule, multi-box |
-
-## kiln jungle
-
-Generate procedural Mesoamerican jungle temple, overgrown ziggurat and ancient relic prop assets (step ziggurats, jaguar statues, vine pillars, sun altars, rope bridges, stone totems, cenote pools and jungle sanctum vignettes).
-
-```sh
-kiln jungle [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with jungle canopy sky and temple brazier lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched observatory lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `mossy-mayan` | atmospheric material style: mossy-mayan, golden-eldorado, obsidian-aztec, twilight-jade |
-| `-type preset` | `step-ziggurat` | jungle temple preset: step-ziggurat, jaguar-statue, vine-pillar, sun-altar, rope-bridge, stone-totem, cenote-pool, jungle-sanctum |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-style style` | `apollo-retro` | material and lighting style: apollo-retro, deep-cosmos, modern-white, brass-orrery |
+| `-type preset` | `star-projector` | planetarium prop preset: star-projector, dome-seating, rocket-gantry, lunar-lander, satellite-dish, mission-desk, planet-mobile, space-exhibit |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
+## kiln glbbudget
+
+Audit GLB file size, VRAM, draw calls and rigging against game platform budgets.
+
+```sh
+kiln glbbudget [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-bones count` |  | override maximum skin joint count (0 uses profile) |
+| `-max-draw-calls count` |  | override maximum draw call count (0 uses profile) |
+| `-max-file-mb MB` |  | override maximum GLB file size in MB (0 uses profile) |
+| `-max-materials count` |  | override maximum material count (0 uses profile) |
+| `-max-tex-dim pixels` |  | override maximum texture dimension in pixels (0 uses profile) |
+| `-max-tris count` |  | override maximum triangle count (0 uses profile) |
+| `-max-vram-mb MB` |  | override maximum total VRAM budget in MB (0 uses profile) |
+| `-profile profile` | `web` | target platform budget profile: mobile, web, desktop or hero |
+| `-strict` |  | return a non-zero exit code when any budget limit is exceeded |
+
+## kiln texoutline
+
+Add solid antialiased outline, radial outer glow and blurred drop shadow to transparent sprites or icons.
+
+```sh
+kiln texoutline [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-cutoff value` | `128` | minimum alpha value (0..255) treated as foreground |
+| `-expand` |  | auto-pad the canvas so outline, glow and shadow never clip |
+| `-glow-color color` | `#ffdd44` | outer glow hex color (#RRGGBB or #RRGGBBAA) |
+| `-glow-intensity intensity` | `0.8` | outer glow intensity multiplier (0..2) |
+| `-glow-radius pixels` |  | outer radial glow radius in pixels (0..64) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output PNG file (required) |
+| `-outline-color color` | `#000000` | outline hex color (#RRGGBB or #RRGGBBAA) |
+| `-outline-width pixels` | `2` | solid outline width in pixels (0..64) |
+| `-shadow-blur pixels` |  | drop shadow Gaussian blur radius in pixels (0..32) |
+| `-shadow-color color` | `#000000` | drop shadow hex color (#RRGGBB or #RRGGBBAA) |
+| `-shadow-dx pixels` |  | drop shadow horizontal offset in pixels |
+| `-shadow-dy pixels` |  | drop shadow vertical offset in pixels |
+| `-shadow-opacity opacity` | `0.5` | drop shadow opacity (0..1) |
 
 ## kiln skill
 
