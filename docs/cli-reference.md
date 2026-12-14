@@ -4880,6 +4880,25 @@ kiln temple [flags]
 | `-weathered amount` | `0.3` | moss tint, age darkening and stone roughness variation amount (0..1) |
 | `-width metres` |  | override temple width in metres (0 uses preset default) |
 
+## kiln texel
+
+Audit, equalize, or scale UV island texel density (px/m) to a target resolution.
+
+```sh
+kiln texel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `check` | texel density mode: check, equalize or set |
+| `-o file` |  | output GLB file for -mode equalize or set (default out/\<name>-texel.glb) |
+| `-repack` |  | with -mode equalize or set, translate scaled islands into a non-overlapping shelf layout without changing their texel density |
+| `-strict` |  | in -mode check with -target > 0, exit non-zero if any non-degenerate island is outside -tolerance |
+| `-target px/m` |  | target texel density in px/m (required for -mode set and -strict) |
+| `-tex-size pixels` | `1024` | reference texture pixels per side (e.g. 512, 1024, 2048, 4096) |
+| `-tolerance tolerance` | `0.2` | relative tolerance in \[0, 1) around -target (default 0.2 = ±20%) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
