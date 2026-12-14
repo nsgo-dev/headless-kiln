@@ -9719,6 +9719,28 @@ kiln meshextrude [flags] <input.glb>
 | `-seed seed` | `1` | deterministic RNG seed for -select random and -jitter |
 | `-select filter` | `all` | face filter: all, up, down, sides, or random |
 
+## kiln texsnow
+
+Synthesize seamless tileable procedural fresh powder snow, wind-swept alpine drifts, packed trail footprints, and road slush PBR or height textures.
+
+```sh
+kiln texsnow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth contrast` | `0.5` | shadow and height relief contrast (0.05..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map (drift crests bright, shadow troughs and footprints dark) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `powder` | snow surface synthesis mode (powder, drifts, packed, slush) |
+| `-o file` |  | output snow texture PNG file (required) |
+| `-preset preset` | `alpine-blue` | snow lighting and color preset (alpine-blue, sunset-pink, overcast-gray, arctic-teal, urban-slush) |
+| `-scale frequency` | `6` | integer periodic drift frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-sparkle density` | `0.3` | crystalline ice-glint sparkle density (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
