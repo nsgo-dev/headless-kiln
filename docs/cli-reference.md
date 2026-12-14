@@ -14730,6 +14730,27 @@ kiln meshmailbox [flags]
 | `-seed seed` |  | deterministic variation seed (0 disables variation) |
 | `-style style` | `suburban` | mailbox style: suburban, pillar, street, japanese, or wall |
 
+## kiln meshhourglass
+
+Generate grounded hourglass and sand-clock prop GLBs with translucent glass and progress-posed sand.
+
+```sh
+kiln meshhourglass [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-frame-color color` |  | frame material base color in #RRGGBB hex (default depends on style) |
+| `-glass-color color` | `#cfe8f5` | glass tint color in #RRGGBB hex |
+| `-glow` |  | illuminate sand with emissive arcane glow (defaults to true for gothic) |
+| `-height height` |  | overall hourglass height in meters (0 uses style default: 2.2 giant, 0.28 others) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pillars pillars` | `4` | number of vertical frame pillars (3 to 6) |
+| `-progress fraction` | `0.35` | sand elapsed fraction from 0 (upper bulb full) to 1 (lower bulb full) |
+| `-sand-color color` |  | sand material base color in #RRGGBB hex (default depends on style) |
+| `-style style` | `brass` | hourglass style: brass, wood, gothic, giant, or modern |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
