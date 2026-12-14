@@ -11722,6 +11722,22 @@ kiln texcontactsheet [flags] [frame1.png frame2.png ...]
 | `-padding pixels` |  | gap in pixels between adjacent cells (>=0) |
 | `-pot` |  | pad output canvas up to power-of-two dimensions (top-left anchored) |
 
+## kiln meshskincheck
+
+Validate rigged GLB bone weights, joint index bounds, influence counts, unused joints, and GPU skinning joint budgets.
+
+```sh
+kiln meshskincheck [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-joints N` |  | fail if total joint count exceeds N (0 disables) |
+| `-require-skin` |  | fail if the GLB has no skins |
+| `-strict-weights` | `true` | fail on unnormalized, zero, negative, NaN weights or out-of-range joint indices |
+| `-tolerance float` | `0.001` | maximum allowed \|sum(weights) - 1.0\| per skinned vertex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
