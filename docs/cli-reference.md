@@ -15033,6 +15033,26 @@ kiln meshsofa [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cushion and pillow angle variation |
 | `-style style` | `modern` | sofa style: modern, chesterfield, sectional, loveseat, or daybed |
 
+## kiln meshbirdhouse
+
+Generate procedural cottage birdhouse, dovecote, feeder, birdbath, and gourd nestbox GLBs.
+
+```sh
+kiln meshbirdhouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | body/basin base color in #RRGGBB hex (empty uses style default) |
+| `-height height` |  | overall height in meters (0 uses style default; else 0.15..10.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-post` | `true` | mount cottage, feeder, or gourd atop a tall grounded wooden garden post |
+| `-post-color color` |  | post/pedestal/perch base color in #RRGGBB hex (empty uses style default) |
+| `-roof-color color` |  | roof/cap/trim base color in #RRGGBB hex (empty uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle organic variation |
+| `-style style` | `cottage` | birdhouse style: cottage, dovecote, feeder, birdbath, or gourd |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
