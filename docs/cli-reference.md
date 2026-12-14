@@ -15529,6 +15529,25 @@ kiln meshforge [flags]
 | `-style style` | `grindstone` | station style: grindstone, quench, weaponrack, tanning, or alchemy |
 | `-wood-color color` |  | timber base color in #RRGGBB hex (empty uses style default) |
 
+## kiln meshsubmarine
+
+Generate procedural research, naval, nautilus, bathyscaphe, and sci-fi submarine GLBs.
+
+```sh
+kiln meshsubmarine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glass-color color` |  | viewport glass color in #RRGGBB hex (empty uses style default) |
+| `-hull-color color` |  | hull material color in #RRGGBB hex (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall hull length in meters (0 uses style default: 5.5 for research/scifi, 18 for naval/nautilus, 4 for bathyscaphe) |
+| `-lit` | `true` | illuminate front floodlights and viewport glow |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `research` | submarine style: research, naval, nautilus, bathyscaphe, or scifi |
+| `-trim-color color` |  | trim and hardware color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
