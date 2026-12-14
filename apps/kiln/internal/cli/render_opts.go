@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
@@ -104,6 +105,13 @@ type outputFlags struct {
 	hdriRotate           float64
 	hdriStrength         float64
 	hdriStrengthSet      bool
+	sky                  string
+	skyPreset            string
+	sunElevation         float64
+	sunElevationSet      bool
+	sunAzimuth           float64
+	sunAzimuthSet        bool
+	skySun               bool
 	bloom                float64
 	bloomThreshold       float64
 	bloomThresholdSet    bool
@@ -166,6 +174,9 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 		freestyleWidth:       float64(render.DefaultFreestyleWidth),
 		ipd:                  render.DefaultIPD,
 		hdriStrength:         1.0,
+		sunElevation:         render.DefaultNishitaOptions().SunElevationDeg,
+		sunAzimuth:           render.DefaultNishitaOptions().SunAzimuthDeg,
+		skySun:               true,
 		bloomThreshold:       render.DefaultBloomThreshold,
 		bloomRadius:          render.DefaultBloomRadius,
 		saturation:           1.0,
@@ -238,6 +249,11 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.hdriPath, "hdri", "", "override the scene sky and IBL with an equirectangular `.hdr` or `.exr` `file`")
 	fs.Float64Var(&o.hdriRotate, "hdri-rotate", 0, "rotate the -hdri sky and IBL around world Y in `degrees` (needs -hdri)")
 	fs.Float64Var(&o.hdriStrength, "hdri-strength", 1.0, "IBL intensity multiplier for -hdri (non-negative, default 1; needs -hdri)")
+	fs.StringVar(&o.sky, "sky", "", "override the scene sky and IBL with a procedural physical sky `model`: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri")
+	fs.StringVar(&o.skyPreset, "sky-preset", "", "Nishita physical sky `preset`: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita)")
+	fs.Float64Var(&o.sunElevation, "sun-elevation", render.DefaultNishitaOptions().SunElevationDeg, "sun elevation angle in `degrees` (-5..90, default 25; needs -sky nishita or -sky-preset)")
+	fs.Float64Var(&o.sunAzimuth, "sun-azimuth", render.DefaultNishitaOptions().SunAzimuthDeg, "sun azimuth angle in `degrees` (0..360, default 135; needs -sky nishita or -sky-preset)")
+	fs.BoolVar(&o.skySun, "sky-sun", true, "add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset)")
 	fs.Float64Var(&o.bloom, "bloom", 0, "fog-glow bloom `intensity` on bright highlights (non-negative; 0 disables)")
 	fs.Float64Var(&o.bloomThreshold, "bloom-threshold", render.DefaultBloomThreshold, "linear luminance `threshold` for -bloom (non-negative, default 0.8; needs -bloom)")
 	fs.Float64Var(&o.bloomRadius, "bloom-radius", render.DefaultBloomRadius, "Gaussian blur `radius` in pixels for -bloom (positive, default 12; needs -bloom)")
@@ -621,6 +637,42 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 			return usagef("-hdri-strength must be finite and non-negative, got %v", o.hdriStrength)
 		}
 	}
+	o.sky = strings.ToLower(strings.TrimSpace(o.sky))
+	if o.sky != "" && o.sky != "nishita" {
+		return usagef("-sky must be nishita, got %q", o.sky)
+	}
+	if strings.TrimSpace(o.skyPreset) != "" {
+		p, err := render.ParseNishitaPreset(o.skyPreset)
+		if err != nil {
+			return usagef("-%v", err)
+		}
+		o.skyPreset = p
+		o.sky = "nishita"
+	}
+	o.sunElevationSet = set["sun-elevation"]
+	o.sunAzimuthSet = set["sun-azimuth"]
+	if !o.skyActive() {
+		if o.sunElevationSet {
+			return usagef("-sun-elevation needs -sky nishita or -sky-preset")
+		}
+		if o.sunAzimuthSet {
+			return usagef("-sun-azimuth needs -sky nishita or -sky-preset")
+		}
+		if set["sky-sun"] {
+			return usagef("-sky-sun needs -sky nishita or -sky-preset")
+		}
+	} else {
+		if o.hdriPath != "" {
+			return usagef("-sky and -hdri cannot be used together")
+		}
+		opts, err := o.nishitaOptions()
+		if err != nil {
+			return usagef("%v", err)
+		}
+		if err := opts.Validate(); err != nil {
+			return usagef("%v", err)
+		}
+	}
 	if set["bloom"] && (math.IsNaN(o.bloom) || math.IsInf(o.bloom, 0) || o.bloom < 0) {
 		return usagef("-bloom must be finite and non-negative, got %v", o.bloom)
 	}
@@ -874,13 +926,40 @@ func (o *outputFlags) effectiveGuideOptions() media.GuideOptions {
 	return media.GuideOptions{}
 }
 
-func (o *outputFlags) lightingActive() bool {
-	return o.studioActive() || o.hdriPath != ""
+func (o *outputFlags) skyActive() bool {
+	return o.sky != "" || o.skyPreset != ""
 }
 
-// applyLightingOverrides applies -studio / -studio-preset / -studio-rotate and -hdri overrides to b, returning a single restore closure.
+func (o *outputFlags) nishitaOptions() (render.NishitaOptions, error) {
+	opts := render.DefaultNishitaOptions()
+	if o.skyPreset != "" {
+		var err error
+		opts, err = render.NishitaPresetOptions(o.skyPreset)
+		if err != nil {
+			return render.NishitaOptions{}, err
+		}
+	}
+	if o.sunElevationSet {
+		opts.SunElevationDeg = o.sunElevation
+	}
+	if o.sunAzimuthSet {
+		opts.SunAzimuthDeg = o.sunAzimuth
+	}
+	return opts, nil
+}
+
+func (o *outputFlags) lightingActive() bool {
+	return o.studioActive() || o.hdriPath != "" || o.skyActive()
+}
+
+// applyLightingOverrides applies -studio / -studio-preset / -studio-rotate, -hdri, and -sky nishita overrides to b, returning a single restore closure.
 func (o *outputFlags) applyLightingOverrides(b *scenemodel.Built) (func(), error) {
 	var restores []func()
+	rollback := func() {
+		for i := len(restores) - 1; i >= 0; i-- {
+			restores[i]()
+		}
+	}
 	if o.studioActive() {
 		restores = append(restores, scene.ApplyStudioLightingWith(b, scene.StudioOptions{
 			Preset:    o.studioPreset,
@@ -895,18 +974,107 @@ func (o *outputFlags) applyLightingOverrides(b *scenemodel.Built) (func(), error
 			StrengthSet: o.hdriStrengthSet,
 		})
 		if err != nil {
-			for i := len(restores) - 1; i >= 0; i-- {
-				restores[i]()
-			}
+			rollback()
 			return nil, err
 		}
 		restores = append(restores, r)
 	}
-	return func() {
-		for i := len(restores) - 1; i >= 0; i-- {
-			restores[i]()
+	if o.skyActive() {
+		r, err := o.applyNishitaSky(b)
+		if err != nil {
+			rollback()
+			return nil, err
 		}
+		restores = append(restores, r)
+	}
+	return rollback, nil
+}
+
+func (o *outputFlags) applyNishitaSky(b *scenemodel.Built) (func(), error) {
+	opts, err := o.nishitaOptions()
+	if err != nil {
+		return nil, err
+	}
+	res, err := render.GenerateNishitaSky(opts, 512, 256)
+	if err != nil {
+		return nil, err
+	}
+	var hdrBuf bytes.Buffer
+	if err := render.EncodeHDR(&hdrBuf, res.Image); err != nil {
+		return nil, err
+	}
+	tmp, err := os.CreateTemp("", "kiln-nishita-*.hdr")
+	if err != nil {
+		return nil, err
+	}
+	tmpPath := tmp.Name()
+	defer os.Remove(tmpPath)
+	if _, err := tmp.Write(hdrBuf.Bytes()); err != nil {
+		_ = tmp.Close()
+		return nil, err
+	}
+	if err := tmp.Close(); err != nil {
+		return nil, err
+	}
+	restoreHDRI, err := scene.ApplyHDRIOverride(b, scene.HDRIOptions{
+		Path: tmpPath,
+	})
+	if err != nil {
+		return nil, err
+	}
+	origLights := b.Lights
+	if o.skySun && res.SunIntensity > 0 {
+		lightDir := math3d.Vec3{
+			X: res.LightDirection[0],
+			Y: res.LightDirection[1],
+			Z: res.LightDirection[2],
+		}.Norm()
+		up := math3d.Vec3Up()
+		if math.Abs(float64(lightDir.Y)) > 0.999 {
+			up = math3d.Vec3{Z: 1}
+		}
+		n := scene3d.NewNode("_nishita_sun")
+		n.SetRotation(math3d.LookRotation(lightDir, up))
+		intensity := res.SunIntensity
+		sunLight := &scenemodel.Light{
+			Node:   n,
+			Object: "_nishita_sun",
+			Doc: sceneformat.LightDoc{
+				Kind:      sceneformat.LightDirectional,
+				Color:     linearRGBToHex(res.SunColor),
+				Intensity: &intensity,
+				Shadows:   true,
+			},
+		}
+		lights := make([]*scenemodel.Light, len(origLights)+1)
+		copy(lights, origLights)
+		lights[len(origLights)] = sunLight
+		b.Lights = lights
+	}
+	return func() {
+		b.Lights = origLights
+		restoreHDRI()
 	}, nil
+}
+
+func linearRGBToHex(rgb [3]float32) string {
+	toByte := func(v float32) uint8 {
+		c := float64(v)
+		if c <= 0 {
+			return 0
+		}
+		if c >= 1 {
+			return 255
+		}
+		var s float64
+		if c <= 0.0031308 {
+			s = 12.92 * c
+		} else {
+			s = 1.055*math.Pow(c, 1.0/2.4) - 0.055
+		}
+		return uint8(math.Round(s * 255.0))
+	}
+	return fmt.Sprintf("#%02x%02x%02x", toByte(rgb[0]), toByte(rgb[1]), toByte(rgb[2]))
 }
 
 func (o *outputFlags) compositorOptions() render.CompositorOptions {

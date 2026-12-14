@@ -128,6 +128,9 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
+| `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
+| `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
+| `-sky-sun` | `true` | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
@@ -135,6 +138,8 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
 | `-studio-preset preset` |  | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio) |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees (needs -studio or -studio-preset) |
+| `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360, default 135; needs -sky nishita or -sky-preset) |
+| `-sun-elevation degrees` | `25` | sun elevation angle in degrees (-5..90, default 25; needs -sky nishita or -sky-preset) |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
@@ -238,6 +243,9 @@ kiln frames [flags] <scene.yaml>
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
+| `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
+| `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
+| `-sky-sun` | `true` | add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset) |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
@@ -245,6 +253,8 @@ kiln frames [flags] <scene.yaml>
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
 | `-studio-preset preset` |  | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio) |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees (needs -studio or -studio-preset) |
+| `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360, default 135; needs -sky nishita or -sky-preset) |
+| `-sun-elevation degrees` | `25` | sun elevation angle in degrees (-5..90, default 25; needs -sky nishita or -sky-preset) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
 | `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
@@ -390,6 +400,33 @@ kiln sprite [flags] [<scene.yaml>]
 | `-transparent` | `true` | write background as alpha 0 in the spritesheet PNG |
 | `-trim` |  | crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim |
 | `-workers N` |  | cells rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8; 1 renders them one after another); the sheet is the same for every N |
+
+## kiln sky
+
+Generate a Cycles-style Nishita physical atmosphere equirectangular skybox (.hdr, .exr or .png).
+
+```sh
+kiln sky [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-air-density multiplier` | `1` | Rayleigh air molecule density multiplier (0..10) |
+| `-altitude metres` |  | observer altitude above sea level in metres (0..60000) |
+| `-dust-density multiplier` | `1` | Mie aerosol and dust density multiplier (0..10) |
+| `-exposure EV` |  | exposure compensation in EV stops for .png tone-mapping |
+| `-ground-albedo r,g,b` |  | below-horizon diffuse ground bounce RGB r,g,b in \[0,1\] (default 0.18,0.16,0.14) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output equirectangular skybox file (.hdr, .exr or .png; required) |
+| `-ozone-density multiplier` | `1` | stratospheric ozone absorption density multiplier (0..10) |
+| `-preset preset` |  | sky atmosphere preset: noon, golden-hour, sunset, overcast or twilight (explicit sun/atmosphere flags override) |
+| `-size WxH` | `512x256` | output skybox size WxH (default 512x256) |
+| `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360; 0=+X, 90=+Z) |
+| `-sun-disc` | `true` | render the visible solar disc with limb darkening |
+| `-sun-elevation degrees` | `25` | sun elevation angle above the horizon in degrees (-5..90) |
+| `-sun-intensity scale` | `1` | direct solar disc and sun intensity scale (non-negative) |
+| `-sun-size degrees` | `0.545` | angular diameter of the solar disc in degrees (default 0.545) |
+| `-tonemap curve` | `aces` | tone-mapping curve for .png output: none, reinhard, aces, neutral, agx or falsecolor |
 
 ## kiln material
 
