@@ -9631,6 +9631,31 @@ kiln texconcrete [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texwater
+
+Synthesize seamless tileable water surface textures, wave heightmaps, and tangent-space normal maps.
+
+```sh
+kiln texwater [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-choppiness sharpness` | `0.6` | wave crest steepness and ridge sharpness (0..1) |
+| `-deep-color #RRGGBB` |  | optional deep water #RRGGBB hex override |
+| `-foam coverage` | `0.25` | whitecap and stylized foam coverage (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale wave heightfield instead of shaded albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `ocean` | water surface synthesis mode (ocean, pond, toon, rapids) |
+| `-normal-map` |  | output tangent-space RGB normal map derived from the periodic wave heightfield |
+| `-o file` |  | output water texture PNG file (required) |
+| `-phase phase` |  | periodic animation phase in \[0, 1) where 0 and 1 match identically |
+| `-scale frequency` | `6` | periodic integer wave frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-shallow-color #RRGGBB` |  | optional shallow water #RRGGBB hex override |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
