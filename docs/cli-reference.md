@@ -8579,6 +8579,26 @@ kiln solarfarm [flags]
 | `-type preset` | `solar-tracker` | solarfarm prop preset: solar-tracker, battery-bank, inverter-skid, heliostat-mirror, combiner-box, solar-carport, pyranometer-post, solarfarm-bay |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln windfarm
+
+Generate procedural wind turbine, substation transformer, met-mast and windfarm prop assets.
+
+```sh
+kiln windfarm [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched windfarm lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `nordic-white` | material and lighting style: nordic-white, offshore-yellow, desert-sand, industrial-slate |
+| `-type preset` | `wind-turbine` | windfarm prop preset: wind-turbine, transformer-pad, met-mast, blade-cradle, switchgear-box, turbine-base, warning-signpost, windfarm-bay |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
