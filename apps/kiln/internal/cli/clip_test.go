@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -395,6 +396,7 @@ func TestClipEdits(t *testing.T) {
 		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "0.01", rig}, ExitFailed, "two frame intervals"},
 		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "NaN", rig}, ExitUsage, "-blend"},
 		{[]string{"walk", "-clip", "walk", rig}, ExitUsage, "does not take -clip"},
+		{[]string{"loop", "-clip", "walk", "-anchor", "right", rig}, ExitFailed, "travelling clip"},
 		{[]string{"loop", "-clip", "nope", rig}, ExitFailed, `no clip "nope"`},
 		{[]string{"retime", "-clip", "walk", "-trim", "0.5,2", rig}, ExitFailed, "0 <= start < end <= 1"},
 		{[]string{"walk", "-stride", "3", rig}, ExitFailed, "lower -stride"},
@@ -1237,5 +1239,46 @@ func TestClipLoopFootClearance(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestClipLoopAnchor(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120")
+	clipRun(t, dir, "retime", "-clip", "walk", "-trim", "0,0.8", "-name", "short")
+	plain := clipRun(t, dir, "loop", "-clip", "short", "-blend", "0.2", "-name", "plain").Edit
+	_, beforeScene, beforeClip := playClip(t, dir, "plain", 800*time.Millisecond)
+	before, _ := groundContact(t, beforeScene, beforeClip)
+	for _, mode := range []string{"auto", "right"} {
+		rep := clipRun(t, dir, "loop", "-clip", "short", "-blend", "0.2", "-anchor", mode, "-name", "locked").Edit
+		if rep.Anchor != "right" || rep.Travel != plain.Travel || rep.Duration != plain.Duration || !reflect.DeepEqual(rep.Events, plain.Events) {
+			t.Fatalf("anchor, timing or travel changed: %+v", rep)
+		}
+		_, sc, c := playClip(t, dir, "locked", 800*time.Millisecond)
+		slip, low := groundContact(t, sc, c)
+		g := newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+		for k := 0; k <= 24; k++ {
+			at := float64(k) / 30
+			src, dst := g.pose(t, "plain", at), g.pose(t, "locked", at)
+			for _, joint := range []string{"pelvis", "foot_l", "shin_l", "head"} {
+				if src[joint] != dst[joint] {
+					t.Fatalf("%s changed %s at %g", mode, joint, at)
+				}
+			}
+		}
+		if slip > .005 || slip >= before*.1 || low < 0 {
+			t.Errorf("%s slip %.4f m, floor %.4f m", mode, slip, low)
+		}
+	}
+
+	clipRun(t, dir, "mirror", "-clip", "short", "-name", "mirrored")
+	left := clipRun(t, dir, "loop", "-clip", "mirrored", "-anchor", "auto", "-blend", "0.2", "-name", "left").Edit
+	if left.Anchor != "left" {
+		t.Errorf("mirrored support = %s", left.Anchor)
+	}
+	clipRun(t, dir, "walk", "-cadence", "120", "-in-place", "-name", "treadmill")
+	fallback := clipRun(t, dir, "loop", "-clip", "treadmill", "-anchor", "auto", "-name", "stationary").Edit
+	if fallback.Anchor != "hips" || fallback.Travel != 0 {
+		t.Errorf("unexpected in-place anchor: %+v", fallback)
 	}
 }

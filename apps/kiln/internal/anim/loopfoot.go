@@ -1,7 +1,10 @@
 package anim
 
 import (
+	"maps"
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -10,6 +13,7 @@ import (
 
 // Track each sole sample in the frame of its dominant foot or toe joint.
 type loopFoot struct {
+	side   string
 	leg    gaitLeg
 	points map[int][]math3d.Vec3
 }
@@ -38,7 +42,7 @@ func (p *rigPose) loopFeet(doc *gltf.Document, m *anim3d.BoneMap, c sampledClip,
 		if !u || !l || !f || !p.rig.IsDescendant(hips, upper) || !p.rig.IsDescendant(upper, lower) || !p.rig.IsDescendant(lower, foot) {
 			continue
 		}
-		feet = append(feet, loopFoot{leg: gaitLeg{upper: upper, lower: lower, foot: foot}, points: make(map[int][]math3d.Vec3)})
+		feet = append(feet, loopFoot{side: strings.ToLower(side), leg: gaitLeg{upper: upper, lower: lower, foot: foot}, points: make(map[int][]math3d.Vec3)})
 	}
 	if len(feet) == 0 {
 		return nil
@@ -208,4 +212,113 @@ func smoothFootPath(path []math3d.Vec3, times []float64, limit float32) {
 		candidate[k] = path[k].Lerp(pos, .5)
 	}
 	copy(path[2:n-1], candidate[2:n-1])
+}
+
+// anchorLoop works backwards from the fixed seam. A travelling cut can end on a different footprint than the one planted before the blend. Move that landing during the preceding swing, leaving the root track and the other leg alone.
+func (p *rigPose) anchorLoop(c sampledClip, start int, feet []loopFoot, hips int, requested string) string {
+	n := len(c.times) - 1
+	if start >= n {
+		return "hips"
+	}
+	end := p.globals(c.frames[n])
+	var support *loopFoot
+	mid := p.globals(c.frames[(start+n-1)/2])
+	for i := range feet {
+		f := &feet[i]
+		if requested != "auto" && f.side != requested {
+			continue
+		}
+		height := end[hips].Pos.Y - f.leg.soleY
+		if height <= 0 || f.low(end)-f.leg.soleY > .015*height {
+			continue
+		}
+
+		if f.low(mid)-f.leg.soleY > .02*height {
+			continue
+		}
+		if support != nil {
+			return "hips"
+		}
+		support = f
+	}
+	if support == nil {
+		return "hips"
+	}
+	j := support.leg.foot
+	floor := support.leg.soleY
+	height := end[hips].Pos.Y - floor
+	contact := .015 * height
+	landing := n
+	next := end
+	// Keep summation order stable for rigs with independently animated toes.
+	joints := slices.Sorted(maps.Keys(support.points))
+	var maxShift float32
+	offsets := make([]math3d.Vec3, n+1)
+	for k := n - 1; k > 0; k-- {
+		g := p.globals(c.frames[k])
+		if support.low(g) > floor+contact {
+			break
+		}
+		// Match the same patch of sole on both frames. The patch can change as contact rolls from heel to toe.
+		var delta math3d.Vec3
+		var count int
+		for _, joint := range joints {
+			pts := support.points[joint]
+			a, b := g[joint].ToMat4(), next[joint].ToMat4()
+			for _, pt := range pts {
+				x, y := a.TransformPoint(pt), b.TransformPoint(pt)
+				if max(x.Y, y.Y) <= floor+contact {
+					delta = delta.Add(y.Sub(x))
+					count++
+				}
+			}
+		}
+		if count == 0 {
+			return "hips"
+		}
+		landing = k
+		delta.Y = 0
+		offsets[k] = offsets[k+1].Add(delta.Scale(1 / float32(count)))
+		maxShift = max(maxShift, offsets[k].Len())
+		next = g
+	}
+	if landing > start || landing < 3 {
+		return "hips"
+	}
+	// Preserve already planted cycles instead of re-solving for sub-contact noise.
+	if maxShift < .01*height {
+		if requested == "auto" {
+			return "hips"
+		}
+		return support.side
+	}
+	takeoff := landing - 1
+	for takeoff > 0 && support.low(p.globals(c.frames[takeoff])) > floor+contact {
+		takeoff--
+	}
+	if landing-takeoff < 3 {
+		return "hips"
+	}
+	for k := takeoff + 1; k < landing; k++ {
+		u := smoothstep(c.times[takeoff], c.times[landing-1], c.times[k])
+		offsets[k] = offsets[landing].Scale(float32(u))
+	}
+	adjusted := make([][]math3d.Transform, 0, n-takeoff-1)
+	for k := takeoff + 1; k < n; k++ {
+		pose := slices.Clone(c.frames[k])
+		g := p.globals(pose)
+		target := g[j]
+		target.Pos = target.Pos.Add(offsets[k])
+		// Leave a small clearance for rotation interpolation while keeping the planted sole close to the floor.
+		if k >= landing {
+			target.Pos.Y += min(0, floor+.001*height-support.low(g))
+		}
+		p.placeFoot(pose, support.leg, target)
+		if p.globals(pose)[j].Pos.Sub(target.Pos).Len() > .002*height {
+			return "hips"
+		}
+		adjusted = append(adjusted, pose)
+	}
+	copy(c.frames[takeoff+1:n], adjusted)
+	return support.side
 }
