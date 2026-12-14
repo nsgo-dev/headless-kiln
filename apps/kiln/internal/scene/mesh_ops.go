@@ -29,6 +29,7 @@ type MeshProcessOptions struct {
 	// FreeSeams decimates parts with UVs across their UV seams and maps the result back into the source's charts (reprojectUVs), so a part cut into many charts reaches small budgets with the texture it has.
 	FreeSeams     bool
 	Organic       OrganicDeformOptions
+	Modifiers     MeshModifiersOptions
 	UnwrapUV      bool    // generate non-overlapping planar UV charts via lightbake.UnwrapMesh
 	Center        bool    // shift X/Z (or X/Y/Z if !Ground) bounds center to origin
 	Ground        bool    // shift Y so bounds minY == 0
@@ -190,6 +191,8 @@ func (opts MeshProcessOptions) firstModifier() string {
 		return "-ground"
 	case opts.UnwrapUV:
 		return "-unwrap-uv"
+	case opts.Modifiers.firstLabel() != "":
+		return opts.Modifiers.firstLabel()
 	}
 	return ""
 }
@@ -207,6 +210,8 @@ func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 		morphRefused = "-repair"
 	case opts.Organic.active():
 		morphRefused = opts.Organic.label()
+	case opts.Modifiers.morphRefused() != "":
+		morphRefused = opts.Modifiers.morphRefused()
 	}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -222,6 +227,9 @@ func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 			}
 			if p.Skin != nil && opts.Organic.MirrorAxis != "" {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-mirror", Msg: "the part is skinned, and its joint influences cannot be mirrored without a map from left to right joints"}
+			}
+			if p.Skin != nil && opts.Modifiers.hasArray() {
+				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-array", Msg: "the part is skinned, and instanced copies have no corresponding duplicated joints"}
 			}
 			if morphRefused != "" && len(d.MorphTargetNames()) > 0 {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: morphRefused, Msg: "the part has morph targets, which " + morphRefused + " cannot carry; deform the model before its shapes are added"}
@@ -316,6 +324,13 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 		rep.Cleanup = &r
 	}
 
+	// 0c. Standalone vertex welding by distance before subdivision, deformations or decimation.
+	if opts.Modifiers.hasWeld() {
+		if err := applyWeldModifier(ctx, b, opts.Modifiers.WeldDistance, mm); err != nil {
+			return rep, err
+		}
+	}
+
 	// 1. Subdivide each visible part in local space.
 	if opts.SubdivideLevels > 0 {
 		for _, d := range b.Drawables {
@@ -348,6 +363,13 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 	// 1b. Apply organic symmetry, Taubin smoothing, and taper/twist/bend deformations before decimating, so -mirror cannot double a -target-tris or -decimate budget and smoothing works on the full-resolution surface (the order the -lods path already uses).
 	if opts.Organic.active() {
 		if err := applyOrganicModifiersCtx(ctx, b, opts.Organic, mm); err != nil {
+			return rep, err
+		}
+	}
+
+	// 1b2. Apply procedural displacement, shrinkwrap, solidify, and array modifiers before decimation.
+	if opts.Modifiers.hasDeformOrTopology() {
+		if err := applyDeformAndTopologyModifiers(ctx, b, opts.Modifiers, mm); err != nil {
 			return rep, err
 		}
 	}
@@ -596,6 +618,13 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 
 	if err := carry.transfer(); err != nil {
 		return rep, err
+	}
+
+	// 3b. Finalize shading normals (edge split and weighted normals) after decimation, transforms and UV unwrapping, before tangent regeneration.
+	if opts.Modifiers.hasShading() {
+		if err := applyShadingModifiers(ctx, b, opts.Modifiers, mm); err != nil {
+			return rep, err
+		}
 	}
 
 	// 4. Regenerate tangents, which follow positions, normals and UVs, on every changed part that had them or whose normal map needs them.
