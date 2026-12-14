@@ -1,0 +1,237 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// grassCommand generates procedural game grass, wheat, fern, wildflower and moss clumps
+// (or a full 5-clump kit) with blended upward canopy normals, glTF tangents and wind vertex colors.
+var grassCommand = &command{
+	name:    "grass",
+	summary: "Generate procedural game grass, wheat, fern, wildflower or moss clumps with wind weights",
+	define:  defineGrass,
+}
+
+type grassItemOutput struct {
+	Preset        string    `json:"preset"`
+	File          string    `json:"file"`
+	Bytes         int       `json:"bytes"`
+	Meshes        int       `json:"meshes"`
+	Materials     []string  `json:"materials"`
+	Blades        int       `json:"blades"`
+	Flowers       int       `json:"flowers,omitempty"`
+	Vertices      int       `json:"vertices"`
+	Triangles     int       `json:"triangles"`
+	Bounds        scene.Box `json:"bounds"`
+	HasTangents   bool      `json:"hasTangents"`
+	HasWindColors bool      `json:"hasWindColors"`
+}
+
+type grassResult struct {
+	result
+	Preset        string            `json:"preset"`
+	Seed          int64             `json:"seed"`
+	File          string            `json:"file,omitempty"`
+	OutDir        string            `json:"outDir,omitempty"`
+	Bytes         int               `json:"bytes,omitempty"`
+	Meshes        int               `json:"meshes,omitempty"`
+	Materials     []string          `json:"materials,omitempty"`
+	Blades        int               `json:"blades,omitempty"`
+	Flowers       int               `json:"flowers,omitempty"`
+	Vertices      int               `json:"vertices,omitempty"`
+	Triangles     int               `json:"triangles,omitempty"`
+	Bounds        *scene.Box        `json:"bounds,omitempty"`
+	HasTangents   bool              `json:"hasTangents,omitempty"`
+	HasWindColors bool              `json:"hasWindColors,omitempty"`
+	Clumps        []grassItemOutput `json:"clumps,omitempty"`
+}
+
+func defineGrass(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		preset      string
+		blades      int
+		height      float64
+		width       float64
+		radius      float64
+		droop       float64
+		seed        int64
+		color       string
+		flowerColor string
+		out         string
+		outDir      string
+		asJSON      bool
+	)
+	fs.StringVar(&preset, "preset", scene.GrassPresetTuft, "groundcover `preset`: tuft, wheat, fern, flower, moss, or kit (all 5 presets)")
+	fs.IntVar(&blades, "blades", 0, fmt.Sprintf("blade, stalk, frond or leaf count `N` (%d-%d; 0 uses preset default, 18 for tuft)", scene.MinGrassBlades, scene.MaxGrassBlades))
+	fs.Float64Var(&height, "height", 0, "clump height in `metres` (0 uses preset default, 0.45 for tuft)")
+	fs.Float64Var(&width, "width", 0, "blade or frond width in `metres` (0 scales with preset and height)")
+	fs.Float64Var(&radius, "radius", 0, "clump footprint radius in `metres` (0 uses preset default, 0.25 for tuft)")
+	fs.Float64Var(&droop, "droop", 0, "blade arch and gravity droop `factor` (>= 0; omit for preset default)")
+	fs.Int64Var(&seed, "seed", scene.DefaultGrassSeed, "deterministic RNG `seed`")
+	fs.StringVar(&color, "color", "", "foliage material base sRGB `#rrggbb` color (empty uses preset default)")
+	fs.StringVar(&flowerColor, "flower-color", "", "blossom material base sRGB `#rrggbb` color for the flower preset (empty uses preset default)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-preset export)")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -preset kit batch export")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("grass takes no positional arguments, got %d", len(args))
+		}
+		presetNorm := strings.ToLower(strings.TrimSpace(preset))
+		if presetNorm == "" {
+			presetNorm = scene.GrassPresetTuft
+		}
+
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+		baseSpec := scene.GrassSpec{
+			Seed:        seed,
+			Blades:      blades,
+			Height:      height,
+			Width:       width,
+			Radius:      radius,
+			Color:       color,
+			FlowerColor: flowerColor,
+		}
+		if set["droop"] {
+			v := droop
+			baseSpec.Droop = &v
+		}
+
+		if presetNorm == "kit" {
+			if outDir == "" {
+				return usagef("grass -preset kit needs -out-dir <dir>")
+			}
+			if out != "" {
+				return usagef("grass -preset kit uses -out-dir, not -o")
+			}
+			if err := os.MkdirAll(outDir, 0o755); err != nil {
+				return err
+			}
+
+			kitPresets := scene.GrassKitPresets()
+			outputs := make([]grassItemOutput, 0, len(kitPresets))
+			totalBytes := 0
+			totalVerts := 0
+			totalTris := 0
+
+			for _, p := range kitPresets {
+				spec := baseSpec
+				spec.Preset = p
+				builtScene, stats, err := scene.BuildGrass(spec)
+				if err != nil {
+					return usagef("%v", err)
+				}
+				glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+				if err != nil {
+					return err
+				}
+				filePath := filepath.Join(outDir, p+".glb")
+				if err := media.WriteFile(filePath, glbBytes); err != nil {
+					return err
+				}
+				totalBytes += len(glbBytes)
+				totalVerts += stats.Vertices
+				totalTris += stats.Triangles
+				outputs = append(outputs, grassItemOutput{
+					Preset:        stats.Preset,
+					File:          filePath,
+					Bytes:         len(glbBytes),
+					Meshes:        report.Meshes,
+					Materials:     stats.Materials,
+					Blades:        stats.Blades,
+					Flowers:       stats.Flowers,
+					Vertices:      stats.Vertices,
+					Triangles:     stats.Triangles,
+					Bounds:        stats.Bounds,
+					HasTangents:   stats.HasTangents,
+					HasWindColors: stats.HasWindColors,
+				})
+			}
+
+			doc := grassResult{
+				result: result{
+					Version:     jsonVersion,
+					Command:     "grass",
+					Diagnostics: []diag.Diagnostic{},
+				},
+				Preset:    "kit",
+				Seed:      seed,
+				OutDir:    outDir,
+				Bytes:     totalBytes,
+				Vertices:  totalVerts,
+				Triangles: totalTris,
+				Clumps:    outputs,
+			}
+			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+				fmt.Fprintf(w, "generated %d-clump groundcover kit (seed %d, %d total tris) -> %s (%d bytes)\n",
+					len(outputs), seed, totalTris, outDir, totalBytes)
+			})
+		}
+
+		// Single-preset export.
+		if outDir != "" {
+			return usagef("-out-dir is only valid with -preset kit; use -o <out.glb> for a single clump")
+		}
+		if out == "" {
+			return usagef("grass needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+
+		spec := baseSpec
+		spec.Preset = presetNorm
+		builtScene, stats, err := scene.BuildGrass(spec)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		bounds := stats.Bounds
+		doc := grassResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "grass",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Preset:        stats.Preset,
+			Seed:          stats.Seed,
+			File:          out,
+			Bytes:         len(glbBytes),
+			Meshes:        report.Meshes,
+			Materials:     stats.Materials,
+			Blades:        stats.Blades,
+			Flowers:       stats.Flowers,
+			Vertices:      stats.Vertices,
+			Triangles:     stats.Triangles,
+			Bounds:        &bounds,
+			HasTangents:   stats.HasTangents,
+			HasWindColors: stats.HasWindColors,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated %s grass clump (seed %d, %d blades, %d tris, materials: %s) -> %s (%d bytes)\n",
+				stats.Preset, stats.Seed, stats.Blades, stats.Triangles, strings.Join(stats.Materials, ","), out, len(glbBytes))
+		})
+	}
+}
