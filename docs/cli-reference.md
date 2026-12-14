@@ -13153,6 +13153,26 @@ kiln texminimap [flags]
 | `-sun-azimuth azimuth` | `315` | sun light azimuth in degrees (\`315\` = NW) |
 | `-water-level threshold` | `0.25` | sea-level elevation threshold in \`\[0..1\]\` |
 
+## kiln meshfootbridge
+
+Generate modular game footbridges and catwalks (wood, stone, rope, catwalk, japanese).
+
+```sh
+kiln meshfootbridge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arch-height height` | `0.6` | mid-span arch rise or rope sag height in meters (0..3) |
+| `-deck-color color` |  | optional deck material color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `6` | bridge span length along X in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-rail-color color` |  | optional railing material color in #RRGGBB hex |
+| `-railings` | `true` | include side railings or parapet walls |
+| `-style style` | `wood` | bridge style: wood, stone, rope, catwalk, or japanese |
+| `-width width` | `2` | walkable deck width along Z in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
