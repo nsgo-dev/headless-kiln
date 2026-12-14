@@ -19,28 +19,31 @@ import (
 var uvCommand = &command{
 	name:    "uv",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Project, unwrap, rectify, pack, transform, UDIM-pack and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, coverage and stretch heatmap)",
+	summary: "Project, unwrap, rectify, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap)",
 	define:  defineUV,
 }
 
 type uvResult struct {
 	result
-	Scene       string                         `json:"scene"`
-	Object      string                         `json:"object,omitempty"`
-	File        string                         `json:"file,omitempty"`
-	Format      string                         `json:"format,omitempty"`
-	Bytes       int                            `json:"bytes,omitempty"`
-	Project     string                         `json:"project,omitempty"`
-	Seams       string                         `json:"seams,omitempty"`
-	Rectified   bool                           `json:"rectified,omitempty"`
-	Packed      bool                           `json:"packed,omitempty"`
-	Transformed bool                           `json:"transformed,omitempty"`
-	Charts      int                            `json:"charts,omitempty"`
-	UDIMTiles   []int                          `json:"udimTiles,omitempty"`
-	Heatmap     string                         `json:"heatmap,omitempty"`
-	Size        int                            `json:"size,omitempty"`
-	PixelSHA256 string                         `json:"pixelSha256,omitempty"`
-	Objects     map[string]scene.UVObjectStats `json:"objects,omitempty"`
+	Scene        string                         `json:"scene"`
+	Object       string                         `json:"object,omitempty"`
+	File         string                         `json:"file,omitempty"`
+	Format       string                         `json:"format,omitempty"`
+	Bytes        int                            `json:"bytes,omitempty"`
+	Channel      int                            `json:"channel,omitempty"`
+	Project      string                         `json:"project,omitempty"`
+	Seams        string                         `json:"seams,omitempty"`
+	Rectified    bool                           `json:"rectified,omitempty"`
+	Packed       bool                           `json:"packed,omitempty"`
+	Transformed  bool                           `json:"transformed,omitempty"`
+	GeneratedUV2 bool                           `json:"generatedUV2,omitempty"`
+	ChannelOp    string                         `json:"channelOp,omitempty"`
+	Charts       int                            `json:"charts,omitempty"`
+	UDIMTiles    []int                          `json:"udimTiles,omitempty"`
+	Heatmap      string                         `json:"heatmap,omitempty"`
+	Size         int                            `json:"size,omitempty"`
+	PixelSHA256  string                         `json:"pixelSha256,omitempty"`
+	Objects      map[string]scene.UVObjectStats `json:"objects,omitempty"`
 }
 
 func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -68,6 +71,15 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		normalizeUV    bool
 		udimTiles      int
 		udimByMaterial bool
+		generateUV2    bool
+		uv2Margin      int
+		uv2Size        int
+		uv2Angle       float64
+		copyUVStr      string
+		swapUV         bool
+		dropUV2        bool
+		channel        int
+		auditUV2       bool
 		stretchFlag    bool
 		heatmap        string
 		asJSON         bool
@@ -95,6 +107,15 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&normalizeUV, "normalize-uv", false, "fit all UVs tightly into [0,1]^2 preserving aspect ratio (respects -margin and -uv-size)")
 	fs.IntVar(&udimTiles, "udim", 0, "pack UV islands across `N` UDIM tiles (1001, 1002, ...) balanced by island area")
 	fs.BoolVar(&udimByMaterial, "udim-by-material", false, "pack UV islands into one UDIM tile per material (1001, 1002, ...)")
+	fs.BoolVar(&generateUV2, "generate-uv2", false, "generate non-overlapping [0,1]^2 lightmap UVs in TEXCOORD_1 (UV2s), preserving TEXCOORD_0 (UVs) intact")
+	fs.IntVar(&uv2Margin, "uv2-margin", scene.DefaultUV2Margin, "pixel `margin` between packed lightmap UV2 charts and atlas border (0-256)")
+	fs.IntVar(&uv2Size, "uv2-size", scene.DefaultUV2Size, "target lightmap atlas size in `pixels` (64-4096) for -generate-uv2 and UV2 auditing")
+	fs.Float64Var(&uv2Angle, "uv2-angle", scene.DefaultUV2AngleLimit, "face angle limit in `degrees` (0-90) for -generate-uv2 Smart UV charting")
+	fs.StringVar(&copyUVStr, "copy-uv", "", "copy UV channel `src:dst` (0:1 or 1:0)")
+	fs.BoolVar(&swapUV, "swap-uv", false, "swap UV0 (TEXCOORD_0) and UV1 (TEXCOORD_1) and regenerate tangents for the new UV0")
+	fs.BoolVar(&dropUV2, "drop-uv2", false, "strip TEXCOORD_1 (UV2s) from meshes to save VRAM")
+	fs.IntVar(&channel, "channel", 0, "UV channel to audit and render (`0` = TEXCOORD_0, `1` = TEXCOORD_1)")
+	fs.BoolVar(&auditUV2, "audit-uv2", false, "audit TEXCOORD_1 (UV2s) lightmap readiness (shorthand for -channel 1)")
 	fs.BoolVar(&stretchFlag, "stretch", false, "render stretch heatmap PNG (shorthand for -heatmap stretch)")
 	fs.StringVar(&heatmap, "heatmap", "coverage", "UV PNG visualization `mode`: coverage or stretch")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -110,6 +131,18 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if margin < 0 || margin > 256 {
 			return usagef("-margin must be between 0 and 256, got %d", margin)
+		}
+		if uv2Size < 64 || uv2Size > 4096 {
+			return usagef("-uv2-size must be between 64 and 4096, got %d", uv2Size)
+		}
+		if uv2Margin < 0 || uv2Margin > 256 {
+			return usagef("-uv2-margin must be between 0 and 256, got %d", uv2Margin)
+		}
+		if math.IsNaN(uv2Angle) || math.IsInf(uv2Angle, 0) || uv2Angle <= 0 || uv2Angle >= 90 {
+			return usagef("-uv2-angle must be in (0, 90) degrees, got %v", uv2Angle)
+		}
+		if channel != 0 && channel != 1 {
+			return usagef("-channel must be 0 or 1, got %d", channel)
 		}
 		if math.IsNaN(texelDensity) || math.IsInf(texelDensity, 0) || texelDensity < 0 {
 			return usagef("-texel-density must be >= 0, got %v", texelDensity)
@@ -137,6 +170,9 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		heatmapSet := false
 		udimSet := false
 		marginSet := false
+		channelSet := false
+		uvSizeSet := false
+		uv2SizeSet := false
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
 			case "heatmap":
@@ -145,8 +181,55 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				udimSet = true
 			case "margin":
 				marginSet = true
+			case "channel":
+				channelSet = true
+			case "uv-size":
+				uvSizeSet = true
+			case "uv2-size":
+				uv2SizeSet = true
 			}
 		})
+		if auditUV2 {
+			if channelSet && channel != 1 {
+				return usagef("-audit-uv2 cannot be combined with -channel %d", channel)
+			}
+			channel = 1
+			channelSet = true
+		}
+		copyUVStr = strings.TrimSpace(copyUVStr)
+		var copySrc, copyDst int
+		if copyUVStr != "" {
+			switch copyUVStr {
+			case "0:1":
+				copySrc, copyDst = 0, 1
+			case "1:0":
+				copySrc, copyDst = 1, 0
+			default:
+				return usagef("-copy-uv must be 0:1 or 1:0, got %q", copyUVStr)
+			}
+		}
+		chanOps := 0
+		if copyUVStr != "" {
+			chanOps++
+		}
+		if swapUV {
+			chanOps++
+		}
+		if dropUV2 {
+			chanOps++
+		}
+		if chanOps > 1 {
+			return usagef("-copy-uv, -swap-uv and -drop-uv2 cannot be used together")
+		}
+		if generateUV2 && dropUV2 {
+			return usagef("-generate-uv2 and -drop-uv2 cannot be used together")
+		}
+		if generateUV2 && copyUVStr == "0:1" {
+			return usagef("-generate-uv2 and -copy-uv 0:1 cannot be used together")
+		}
+		if generateUV2 && !channelSet {
+			channel = 1
+		}
 		if stretchFlag && !heatmapSet {
 			heatmap = "stretch"
 		}
@@ -192,7 +275,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		hasTransform := uvScaleSet || uvOffsetSet || uvRotate != 0 || flipU || flipV || normalizeUV
 		hasUDIM := udimTiles > 0 || udimByMaterial
-		modifying := projectMode != "" || rectifyFlag || packFlag || hasTransform || hasUDIM
+		modifying := projectMode != "" || rectifyFlag || packFlag || hasTransform || hasUDIM || generateUV2 || copyUVStr != "" || swapUV || dropUV2
 		scenePath := args[0]
 		if out == "" {
 			if modifying {
@@ -206,7 +289,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .png or .glb, got %q", out)
 		}
 		if ext == ".glb" && !modifying {
-			return usagef("-o ending in .glb requires -project, -rectify, -pack, -udim, -udim-by-material, or a UV transform flag")
+			return usagef("-o ending in .glb requires -project, -rectify, -pack, -udim, -udim-by-material, -generate-uv2, -copy-uv, -swap-uv, -drop-uv2, or a UV transform flag")
 		}
 
 		sc, ds, err := loadMeshInput(scenePath)
@@ -292,15 +375,51 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Transformed = true
 		}
+		if generateUV2 {
+			uv2Rep, err := scene.GenerateBuiltUV2(sc.Built, objectID, scene.UV2GenerateOptions{
+				Size:       uv2Size,
+				Margin:     uv2Margin,
+				AngleLimit: uv2Angle,
+				NoRotate:   noRotate,
+			})
+			if err != nil {
+				return err
+			}
+			doc.GeneratedUV2 = true
+			doc.Charts = uv2Rep.Charts
+		}
+		switch {
+		case copyUVStr != "":
+			if _, err := scene.CopyBuiltUVChannel(sc.Built, objectID, copySrc, copyDst); err != nil {
+				return err
+			}
+			doc.ChannelOp = "copy:" + copyUVStr
+		case swapUV:
+			if _, err := scene.SwapBuiltUVChannels(sc.Built, objectID); err != nil {
+				return err
+			}
+			doc.ChannelOp = "swap"
+		case dropUV2:
+			if _, err := scene.DropBuiltUV2(sc.Built, objectID); err != nil {
+				return err
+			}
+			doc.ChannelOp = "drop-uv2"
+		}
 
+		auditUVSize := uvSize
+		if channel == 1 && (uv2SizeSet || (generateUV2 && !uvSizeSet)) {
+			auditUVSize = uv2Size
+		}
 		img, stats, err := scene.RenderUVLayoutWithOptions(sc, objectID, scene.UVLayoutOptions{
 			Size:    sz,
-			UVSize:  uvSize,
+			UVSize:  auditUVSize,
 			Heatmap: heatmap,
+			Channel: channel,
 		})
 		if err != nil {
 			return usagef("%v", err)
 		}
+		doc.Channel = channel
 
 		if ext == ".glb" {
 			var modelAnims []scenemodel.GLBAnimation
@@ -338,9 +457,16 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				if len(st.UDIMTiles) > 1 {
 					udimSuffix = fmt.Sprintf(", udim %v", st.UDIMTiles)
 				}
-				fmt.Fprintf(a.stdout, "uv %s: hasUV %v, coverage %.1f%%, overlap %.1f%%, oob %d, zero-area %d, area-stretch %.3f, angle-dist %.3f, texel-density %.1f px/m%s\n",
-					id, st.HasUV, st.Coverage*100, st.OverlapRatio*100, st.OutOfBoundsTriangles, st.ZeroAreaUVTriangles,
-					st.AreaStretch, st.AngleDistortion, st.TexelDensity, udimSuffix)
+				if channel == 1 {
+					ready := st.LightmapReady != nil && *st.LightmapReady
+					fmt.Fprintf(a.stdout, "uv2 %s: hasUV %v, charts %d, coverage %.1f%%, overlap %.1f%%, oob %d, zero-area %d, min-margin %.1f px, lightmap-ready %v, area-stretch %.3f, angle-dist %.3f, texel-density %.1f px/m%s\n",
+						id, st.HasUV, st.Charts, st.Coverage*100, st.OverlapRatio*100, st.OutOfBoundsTriangles, st.ZeroAreaUVTriangles,
+						st.MinChartMarginPx, ready, st.AreaStretch, st.AngleDistortion, st.TexelDensity, udimSuffix)
+				} else {
+					fmt.Fprintf(a.stdout, "uv %s: hasUV %v, coverage %.1f%%, overlap %.1f%%, oob %d, zero-area %d, area-stretch %.3f, angle-dist %.3f, texel-density %.1f px/m%s\n",
+						id, st.HasUV, st.Coverage*100, st.OverlapRatio*100, st.OutOfBoundsTriangles, st.ZeroAreaUVTriangles,
+						st.AreaStretch, st.AngleDistortion, st.TexelDensity, udimSuffix)
+				}
 			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)

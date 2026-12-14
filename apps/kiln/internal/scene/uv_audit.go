@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 )
 
@@ -21,6 +22,9 @@ type UVObjectStats struct {
 	AreaStretch          float64     `json:"areaStretch"`
 	AngleDistortion      float64     `json:"angleDistortion"`
 	TexelDensity         float64     `json:"texelDensity"`
+	Charts               int         `json:"charts,omitempty"`
+	MinChartMarginPx     float64     `json:"minChartMarginPx,omitempty"`
+	LightmapReady        *bool       `json:"lightmapReady,omitempty"`
 	Bounds               *[4]float64 `json:"bounds,omitempty"`
 	UDIMTiles            []int       `json:"udimTiles,omitempty"`
 }
@@ -29,10 +33,12 @@ type UVObjectStats struct {
 type UVLayoutOptions struct {
 	// Size is the output square PNG size in pixels (min 16).
 	Size int
-	// UVSize is the reference texture size in pixels per side used to report TexelDensity in px/m (defaults to DefaultUVSize = 1024).
+	// UVSize is the reference texture size in pixels per side used to report TexelDensity in px/m and MinChartMarginPx (defaults to DefaultUVSize = 1024).
 	UVSize int
 	// Heatmap selects the fill visualization: "" or "coverage" (default coverage/overlap), or "stretch" (Blender-style blue-to-red stretch heatmap).
 	Heatmap string
+	// Channel selects which UV attribute to audit and render: 0 for TEXCOORD_0 (UVs, default) or 1 for TEXCOORD_1 (UV2s).
+	Channel int
 }
 
 // RenderUVLayout renders the 2D [0,1]x[0,1] UV wireframe layout of s (or objectID and its descendants when non-empty) to a square size x size RGBA image and computes per-object UV audit statistics.
@@ -63,6 +69,9 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 	}
 	if heatmap != "coverage" && heatmap != "stretch" {
 		return nil, nil, fmt.Errorf("unknown heatmap mode %q (want coverage or stretch)", heatmap)
+	}
+	if opts.Channel != 0 && opts.Channel != 1 {
+		return nil, nil, fmt.Errorf("unknown UV channel %d (want 0 or 1)", opts.Channel)
 	}
 	var root *scene3d.Node
 	if objectID != "" {
@@ -122,6 +131,7 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 		stretchTris []uvStretchTri
 		drawTris    []uvTriDraw
 		udimSet     map[int]struct{}
+		uv2Meshes   []render3d.Mesh
 	}
 	byObj := make(map[string]*uvAcc)
 	var objOrder []string
@@ -158,9 +168,16 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 			if indexed {
 				triCount = len(m.Indices) / 3
 			}
-			hasUV := len(m.UVs) == len(m.Positions)
+			uvSlice := m.UVs
+			if opts.Channel == 1 {
+				uvSlice = m.UV2s
+			}
+			hasUV := len(uvSlice) == len(m.Positions) && len(uvSlice) > 0
 			if hasUV {
 				st.hasUV = true
+				if opts.Channel == 1 {
+					st.uv2Meshes = append(st.uv2Meshes, m)
+				}
 			}
 			for ti := range triCount {
 				var i0, i1, i2 int
@@ -186,7 +203,7 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 					st.stretchTris = append(st.stretchTris, sTri)
 					continue
 				}
-				uv0, uv1, uv2 := m.UVs[i0], m.UVs[i1], m.UVs[i2]
+				uv0, uv1, uv2 := uvSlice[i0], uvSlice[i1], uvSlice[i2]
 				u0, v0 := float64(uv0.X), float64(uv0.Y)
 				u1, v1 := float64(uv1.X), float64(uv1.Y)
 				u2, v2 := float64(uv2.X), float64(uv2.Y)
@@ -360,6 +377,15 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 			AreaStretch:          round4Topo(ms.AreaStretch),
 			AngleDistortion:      round4Topo(ms.AngleDistortion),
 			TexelDensity:         round4Topo(texelDensity),
+		}
+		if opts.Channel == 1 {
+			if st.hasUV {
+				charts, minMargin := auditUV2ChartMetrics(st.uv2Meshes, uvSize)
+				info.Charts = charts
+				info.MinChartMarginPx = minMargin
+			}
+			ready := st.hasUV && st.oob == 0 && st.zero == 0 && info.OverlapRatio <= 0.01
+			info.LightmapReady = &ready
 		}
 		if st.haveB {
 			b := [4]float64{round4Topo(st.minU), round4Topo(st.minV), round4Topo(st.maxU), round4Topo(st.maxV)}

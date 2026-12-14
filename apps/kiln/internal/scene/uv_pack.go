@@ -71,8 +71,13 @@ func PackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, opts UVPackOption
 	return packExplicitCharts(meshes, charts, opts, false)
 }
 
-// packExplicitCharts packs pre-built charts (in world metres) for meshes according to opts. When orient is true, each chart's points are oriented (or translated to origin when NoRotate is set) before packing.
+// packExplicitCharts packs pre-built charts (in world metres) for meshes according to opts, writing to UV0 (and UV2 when present). When orient is true, each chart's points are oriented (or translated to origin when NoRotate is set) before packing.
 func packExplicitCharts(meshes []*render3d.Mesh, charts []uvPackChart, opts UVPackOptions, orient bool) (UVPackReport, error) {
+	return packExplicitChartsChannel(meshes, charts, opts, orient, 0)
+}
+
+// packExplicitChartsChannel packs pre-built charts into targetChannel (0 for UVs + synced UV2s, 1 for UV2s only without modifying UVs).
+func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, opts UVPackOptions, orient bool, targetChannel int) (UVPackReport, error) {
 	size := opts.Size
 	if size <= 0 {
 		size = DefaultUVSize
@@ -180,9 +185,13 @@ func packExplicitCharts(meshes []*render3d.Mesh, charts []uvPackChart, opts UVPa
 				x, y = c.h*density-y, x
 			}
 			uv := math3d.Vec2{X: float32((pl.x + x) / fs), Y: float32((pl.y + y) / fs)}
-			m.UVs[v] = uv
-			if len(m.UV2s) == len(m.UVs) {
+			if targetChannel == 1 {
 				m.UV2s[v] = uv
+			} else {
+				m.UVs[v] = uv
+				if len(m.UV2s) == len(m.UVs) {
+					m.UV2s[v] = uv
+				}
 			}
 		}
 		covered += c.area * density * density
