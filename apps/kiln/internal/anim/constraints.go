@@ -113,7 +113,7 @@ type yamlBoneConstraint struct {
 	TargetPos   *[3]float64 `yaml:"targetPos"`
 	Space       string      `yaml:"space"`
 	Axes        string      `yaml:"axes"`
-	Offset      *yaml.Node  `yaml:"offset"`
+	Offset      yaml.Node   `yaml:"offset"`
 	UseOffset   bool        `yaml:"useOffset"`
 	FloorOffset *float64    `yaml:"floorOffset"`
 	FloorAxis   string      `yaml:"floorAxis"`
@@ -202,7 +202,7 @@ func (r yamlBoneConstraint) toConstraint() (BoneConstraint, error) {
 	if r.FloorOffset != nil {
 		c.FloorOffset = *r.FloorOffset
 	}
-	if r.Offset != nil {
+	if r.Offset.Kind != 0 {
 		switch c.Type {
 		case ConstraintCopyLocation:
 			var b bool
