@@ -4127,6 +4127,27 @@ kiln cloud [flags]
 | `-type type` | `cumulus` | cloud type: cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank |
 | `-width metres` |  | target cloud width or ring diameter in metres (0 uses type default) |
 
+## kiln bevel
+
+Apply Blender-style hard-surface edge bevel, shell solidify and face-weighted normals.
+
+```sh
+kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `30` | dihedral angle threshold in degrees (0-180) above which sharp manifold edges are beveled |
+| `-clamp-overlap` | `true` | clamp bevel width per part so beveled edges never self-intersect on short edges |
+| `-fill-rim` | `true` | with -solidify, stitch open boundary loops with UV-mapped rim quads |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-beveled.glb) |
+| `-offset f` | `-1` | solidify offset bias f in \[-1, 1\] (-1 inward, 0 centered, 1 outward) |
+| `-segments N` | `1` | bevel profile segments N (1-4: 1 flat chamfer, 2-4 rounded circular arc) |
+| `-solidify metres` |  | shell solidify thickness in metres (0 disables; > 0 thickens open sheets into closed solid volumes before beveling) |
+| `-weighted-normals` | `true` | apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly |
+| `-width metres` | `0.02` | bevel offset width in metres (0 disables edge beveling) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
