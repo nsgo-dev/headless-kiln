@@ -5798,55 +5798,84 @@ kiln skinprune [flags] <input.glb>
 | `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
 | `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
 
-## kiln trimtex
+## kiln orm
 
-Generate horizontally-seamless procedural PBR trim-sheet texture sets and UV band layout.
+Pack or unpack game-engine PBR channel maps (glTF ORM, Unity HDRP/URP, MRAO, albedo-alpha, custom).
 
 ```sh
-kiln trimtex [flags]
+kiln orm [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-directx` |  | flip normal map green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
+| `-a expr` |  | alpha channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-albedo file` |  | albedo RGB PNG file (albedo-alpha preset) |
+| `-alpha file` |  | alpha grayscale PNG file (albedo-alpha preset) |
+| `-ao file` |  | ambient occlusion grayscale PNG file |
+| `-b expr` |  | blue channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-detail file` |  | detail mask grayscale PNG file (unity-hdrp B channel) |
+| `-emit-roughness` |  | also write roughness.png (inverted smoothness) when unpacking unity-hdrp or unity-urp |
+| `-g expr` |  | green channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-height file` |  | height grayscale PNG file (fallback for unity-hdrp B channel when -detail is unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for PBR maps and trimsheet.json (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture resolution in pixels (64..2048) |
-| `-theme theme` | `scifi-panel` | trim-sheet theme: scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
-| `-wear amount` | `0.3` | edge wear, grime, and roughness variation amount (0..1) |
+| `-metallic file` |  | metallic grayscale PNG file |
+| `-o file` |  | output packed RGBA PNG file (pack mode) |
+| `-out-dir directory` |  | output directory for unpacked PNG maps (unpack mode) |
+| `-preset preset` | `gltf` | packing preset: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom |
+| `-r expr` |  | red channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-roughness file` |  | roughness grayscale PNG file (auto-inverted to smoothness for unity-hdrp/unity-urp) |
+| `-size WxH` |  | target output WxH or square \`N\` in pixels (defaults to largest input map) |
+| `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
+| `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
 
-## kiln fitscale
+## kiln dilate
 
-Calibrate real-world scale, bounding-box fit, axis orientation, grounding and centering of a GLB asset.
+Extend UV island colors into empty margins (Blender bake padding and alpha bleed).
 
 ```sh
-kiln fitscale [flags] <input.glb>
+kiln dilate [flags] <input.png>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-center-xz` | `true` | translate X and Z so centerX and centerZ equal 0 |
-| `-center-y` |  | translate Y so centerY equals 0 (mutually exclusive with -ground) |
-| `-depth metres` |  | uniformly scale so resulting Z depth equals metres (> 0) |
-| `-fit metres` |  | uniformly scale so max(X, Y, Z) extent equals metres (> 0) |
-| `-fit-box W,H,D` |  | fit inside target W,H,D bounding box in metres (uniform unless -stretch is set) |
-| `-ground` | `true` | translate Y so minY equals 0 (mutually exclusive with -center-y) |
-| `-height metres` |  | uniformly scale so resulting Y height equals metres (> 0) |
+| `-alpha-threshold 0..254` |  | alpha threshold 0..254 for alpha mode (pixels with A > threshold are foreground) |
+| `-bg color` | `#000000` | background gutter hex color (#RRGGBB) for color mode |
+| `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg for color mode |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-scale factor` |  | explicit uniform scale factor when no target dimension is set (> 0; 0 defaults to 1.0) |
-| `-stretch` |  | allow non-uniform per-axis scaling with -fit-box |
-| `-width metres` |  | uniformly scale so resulting X width equals metres (> 0) |
-| `-yaw degrees` |  | rotate around the Y axis by degrees before measuring and scaling |
-| `-zup-to-yup` |  | rotate -90 degrees around X to convert Blender/CAD Z-up to glTF Y-up before measuring and scaling |
+| `-keep-alpha` | `true` | preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes) |
+| `-margin pixels` | `16` | dilation margin in pixels (0 fills the entire image) |
+| `-mask file` |  | foreground mask PNG file for mask mode (luminance > 0.5 is foreground) |
+| `-method method` | `diffusion` | color propagation method: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi) |
+| `-mode mode` | `alpha` | foreground detection mode: alpha, color or mask |
+| `-o file` |  | output PNG file (required) |
+| `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
 
-## kiln museum
+## kiln pbrtex
 
-Generate procedural museum, art gallery, and exhibition hall prop assets (pedestal cases, framed paintings, velvet stanchions, fossil skeletons, marble busts, info plaques, gallery benches and exhibition halls).
+Generate strictly 2D-seamless procedural PBR texture sets (albedo, normal, roughness, metallic, ao, height, orm).
 
 ```sh
-kiln museum [flags]
+kiln pbrtex [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for the 7 PNG maps (required) |
+| `-preset preset` | `brick` | material preset: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi |
+| `-scale count` | `4` | integer pattern repeat count (1-16) preserving exact 2D periodicity |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-size pixels` | `512` | square texture pixels (64-2048) |
+| `-tint #RRGGBB` |  | optional hex RGB albedo tint multiplier (#RRGGBB or \`#RGB\`) |
+| `-wear amount` | `0.3` | weathering, grime and edge-wear amount (0..1) |
+
+## kiln greenhouse
+
+Generate procedural botanical greenhouse and conservatory prop assets (glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, and conservatory).
+
+```sh
+kiln greenhouse [flags]
 ```
 
 | Flag | Default | Description |
@@ -5855,11 +5884,30 @@ kiln museum [flags]
 | `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with gallery lighting and hero framing |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with botanical lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `classical-marble` | curatorial material style: classical-marble, modern-minimal, egyptian-gold, nocturne-heist |
-| `-type preset` | `pedestal-case` | museum prop preset: pedestal-case, framed-painting, velvet-stanchion, fossil-skeleton, marble-bust, info-plaque, gallery-bench, exhibition-hall |
+| `-style style` | `victorian-iron` | botanical material style: victorian-iron, cottage-cedar, botanical-white, hydro-scifi |
+| `-type preset` | `glass-house` | botanical greenhouse preset: glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, conservatory |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
+## kiln mipchain
+
+Generate a mipmap chain with linear-light sRGB, normal-map renormalization and alpha-coverage preservation.
+
+```sh
+kiln mipchain [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-cutoff cutoff` |  | alpha-test cutoff in \[0, 1\] (> 0 scales lower-mip alpha to preserve mip-0 coverage) |
+| `-colorspace space` | `srgb` | color space: srgb (linear-light), linear (data maps) or normal (renormalized XYZ) |
+| `-filter filter` | `box` | downsampling filter: box, bilinear or lanczos |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-levels levels` |  | maximum mip levels to generate (0 generates full chain down to -min-size) |
+| `-min-size pixels` | `1` | minimum mip dimension in pixels (>= 1) |
+| `-out-dir directory` |  | output directory for mip\_00.png, ..., mipchain.json (required) |
+| `-strip file` |  | optional PNG file for a horizontal contact sheet of all mip levels |
 
 ## kiln skill
 
