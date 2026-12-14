@@ -4148,6 +4148,23 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-weighted-normals` | `true` | apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly |
 | `-width metres` | `0.02` | bevel offset width in metres (0 disables edge beveling) |
 
+## kiln subdiv
+
+Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle preservation and optional Taubin volume-preserving smoothing.
+
+```sh
+kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crease-angle degrees` | `180` | dihedral angle threshold in degrees (0-180) above which edges are marked as sharp creases; 180 smooths all edges |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels levels` | `1` | subdivision levels (1-4) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-subdiv.glb) |
+| `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split) |
+| `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
