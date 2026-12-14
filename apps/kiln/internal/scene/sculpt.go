@@ -70,6 +70,8 @@ type SculptDoc struct {
 	Profiles []SculptTubeProfile `yaml:"profiles"`
 	// Detail moves the whole sculpt's folded surface by noise, cellular patterns or stripes evaluated in sculpt space (sculpt_detail.go).
 	Detail []SculptDetail `yaml:"detail"`
+	// Deform warps the whole sculpt's domain by twist, bend, taper or wave (sculpt_deform.go).
+	Deform []SculptDeform `yaml:"deform"`
 	// Shapes are named shape keys, each a change to frames and primitives that kiln sculpt writes as a morph target of the mesh (sculpt_shape.go).
 	Shapes []SculptShape `yaml:"shapes"`
 	// Pose names the entry of Poses CompileSculpt applies ("" for none), set by kiln sculpt -pose rather than by the file.
@@ -99,6 +101,8 @@ type SculptGroup struct {
 	Blend      bool   `yaml:"blend"`
 	// Detail moves the group's whole surface by noise or stripes evaluated in sculpt space (sculpt_detail.go).
 	Detail []SculptDetail `yaml:"detail"`
+	// Deform warps the group's domain before it joins the sculpt (sculpt_deform.go).
+	Deform []SculptDeform `yaml:"deform"`
 }
 
 // SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty), both in the coordinates of Frame when set. Orient "bone" turns the joint's rest axes to the bone (see boneRestRotation); the default, "world", leaves them on the sculpt's axes.
@@ -289,6 +293,8 @@ type compiledGroup struct {
 	smooth                     int
 	// detail is the group's surface detail, applied to its folded field before it joins the sculpt; nil for none.
 	detail *compiledDetail
+	// deform is the group's domain warp, applied to its folded field before it joins the sculpt; nil for none.
+	deform *compiledDeform
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -479,6 +485,8 @@ type SculptField struct {
 	sharp []sculptSharpPrim
 	// detail is the document's surface detail, applied to the whole folded field in sculpt space; nil for none.
 	detail *compiledDetail
+	// deform is the document's domain warp, applied to the whole folded field in sculpt space; nil for none.
+	deform *compiledDeform
 	// noDetail leaves every detail layer out of the field, its intervals and its bounds: the field a snap reads, which targets the base surface.
 	noDetail bool
 	// normalLayers adds the `layer: normal` detail layers to the field and its bounds: the field BakeSculptNormals reads, on a copy of the meshed one.
@@ -753,6 +761,12 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 	srcs := make([]int, 0, len(expanded))
 	minB := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	maxB := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	groupMin := make([][3]float64, len(groups))
+	groupMax := make([][3]float64, len(groups))
+	for gi := range groups {
+		groupMin[gi] = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+		groupMax[gi] = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	}
 	maxK := defaultK
 	tubeSegs := 0
 	var snaps []SculptSnapUse
@@ -1113,6 +1127,19 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 			}
 		}
 
+		if cp.group >= 0 && op == "union" {
+			gi := cp.group
+			for c := range 3 {
+				groupMin[gi][c] = math.Min(groupMin[gi][c], lo[c])
+				groupMax[gi][c] = math.Max(groupMax[gi][c], hi[c])
+			}
+			if mAxis != "" {
+				ax := axisIdx(mAxis)
+				groupMin[gi][ax] = math.Min(groupMin[gi][ax], -hi[ax])
+				groupMax[gi][ax] = math.Max(groupMax[gi][ax], -lo[ax])
+			}
+		}
+
 		if op == "union" && groupOp == "union" && !sep {
 			expandBounds(lo, hi)
 			if mAxis != "" {
@@ -1128,6 +1155,16 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 		prims = append(prims, cp)
 		paths = append(paths, e.path)
 		srcs = append(srcs, e.src)
+	}
+	for gi := range groups {
+		if len(doc.Groups[gi].Deform) == 0 || groupMin[gi][0] > groupMax[gi][0] {
+			continue
+		}
+		groups[gi].deform = compileSculptDeforms(doc.Groups[gi].Deform, groupMin[gi], groupMax[gi])
+		if !groups[gi].separate && groups[gi].op == "union" && groups[gi].deform != nil {
+			dlo, dhi := groups[gi].deform.bounds(groupMin[gi], groupMax[gi])
+			expandBounds(dlo, dhi)
+		}
 	}
 	order := make([]int32, 0, len(prims))
 	placed := make([]bool, len(groups))
@@ -1155,6 +1192,9 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 	if err != nil {
 		return nil, err
 	}
+	if err := validateSculptDeforms("", doc.Deform); err != nil {
+		return nil, err
+	}
 	if noMain {
 		// Every solid primitive is in a separate group: the main grid, which then samples nothing, spans them all so the reported resolution and voxel stay meaningful.
 		minB, maxB = shellBounds(prims, groups, docDetail, func(int32) bool { return true }, true)
@@ -1164,12 +1204,16 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 			maxB[c] += docDetail.amp
 		}
 	}
+	docDeform := compileSculptDeforms(doc.Deform, minB, maxB)
+	if docDeform != nil {
+		minB, maxB = docDeform.bounds(minB, maxB)
+	}
 	dims := sizeSculptGrid(minB, maxB, maxK, res, mirAx)
 	skinBlend := math.Max(defaultK, 2*dims.voxel)
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, tags: sculptPrimitiveTags(doc, names), noMain: noMain, detail: docDetail, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings}
+	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, tags: sculptPrimitiveTags(doc, names), noMain: noMain, detail: docDetail, deform: docDeform, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings}
 	for k := range f.snaps {
 		f.snaps[k].Field = labelSculptPath(f.snaps[k].Field, names)
 	}
@@ -1269,6 +1313,9 @@ func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64, frame
 			fr.fold = axisIdx(docMirror)
 		}
 		if cg.detail, err = compileDetail(loaderr.Path("groups", i), g.Detail, fr, 0, nil); err != nil {
+			return nil, nil, err
+		}
+		if err = validateSculptDeforms(loaderr.Path("groups", i), g.Deform); err != nil {
 			return nil, nil, err
 		}
 		if g.K != nil {
@@ -1776,6 +1823,9 @@ func paintShare(dp, band float64) float64 {
 // blendOf is Blend folding only the primitives keep lists, and of each tube only the sub-segments it lists, or every primitive when keep is nil. colorBound returns a keep inside whose ball blendOf's colour weights (minK 0, weights false) equal Blend's exactly; mirrored is written only for the kept primitives.
 func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, mode blendMode) {
 	clear(w)
+	if f.deform != nil {
+		x, y, z = f.deform.inv(x, y, z)
+	}
 	n := f.foldLen(keep)
 	d, gd := 1e9, 0.0
 	// top is the highest index of a primitive the sculpt's fold holds weight for, so scaling the earlier weights visits w[:top+1]; the primitives it has not reached hold 0.
@@ -1784,7 +1834,13 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
 		cp := &f.prims[i]
-		dp, mir := f.primDistanceSegs(i, segs, x, y, z)
+		px, py, pz := x, y, z
+		if cp.group >= 0 {
+			if gdef := f.groups[cp.group].deform; gdef != nil {
+				px, py, pz = gdef.inv(x, y, z)
+			}
+		}
+		dp, mir := f.primDistanceSegs(i, segs, px, py, pz)
 		if mirrored != nil {
 			mirrored[i] = mir
 		}
@@ -1811,7 +1867,7 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 				if cp.op == "subtract" {
 					b = -dp
 				}
-				k := f.joinK(cp, gd, x, y, z)
+				k := f.joinK(cp, gd, px, py, pz)
 				// A union member owns the group's surface where it wins, whether or not it paints, so it takes its share here and joinGroup hands the share of one that does not paint (or weigh) back to the solid before the group; a cut inside the group takes one only when it contributes, keeping the colour of what it cuts as a plain cut does.
 				if cp.op == "union" || contributes(cp) {
 					band := cp.cb
@@ -1833,7 +1889,10 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 			if !f.groupEnds(keep, kn) {
 				continue
 			}
-			gd = f.groupDetail(g, gd, x, y, z)
+			gd = f.groupDetail(g, gd, px, py, pz)
+			if g.deform != nil {
+				gd *= g.deform.scale
+			}
 			f.joinGroup(g, d, gd, top, minK, w, mode)
 			if g.members[0] == 0 {
 				d = gd

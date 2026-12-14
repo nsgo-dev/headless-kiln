@@ -206,6 +206,18 @@ func (f *SculptField) colorBound(x, y, z, r float64, keep *sculptKeep) (lo, hi f
 //
 // A blend group is one operand of the sculpt's fold: its members' intervals fold into the group's interval, each member dropped only when it cannot change the group's field in the ball, and the whole group is dropped, with every member it kept, only when the group's field cannot change the sculpt's there.
 func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color bool) (lo, hi float64) {
+	ox, oy, oz, or := x, y, z, r
+	if f.deform != nil {
+		qx, qy, qz, qr, ok := f.deform.invBound(x, y, z, r)
+		if !ok {
+			for _, idx := range f.order {
+				keep.prims = append(keep.prims, idx)
+				keep.span = append(keep.span, [2]int32{0, 0})
+			}
+			return -1e9, 1e9
+		}
+		x, y, z, r = qx, qy, qz, qr
+	}
 	// The fold starts from the same far-away solid sdfOf starts from, which the first operand replaces exactly when it is not the first primitive, as in a separate shell's field or a main solid whose first primitives make shells.
 	lo, hi = 1e9, 1e9
 	// clo and chi bound the field of the group a blend shell is cut to.
@@ -254,28 +266,45 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 		g := &f.groups[cp.group]
 		n += len(g.members)
 		prims, segs := len(keep.prims), len(keep.segs)
+		gx, gy, gz, gr := x, y, z, r
+		groupOK := true
+		if g.deform != nil {
+			gx, gy, gz, gr, groupOK = g.deform.invBound(x, y, z, r)
+		}
 		var glo, ghi float64
-		for mi, m := range g.members {
-			mcp := &f.prims[m]
-			if mi != 0 && f.tubeDrops(int(m), x, y, z, r, ghi, dropBand(mcp.k, mcp.cb, color && (mcp.paints || mcp.op == "union"))) {
-				continue
+		if !groupOK {
+			for _, m := range g.members {
+				keep.prims = append(keep.prims, m)
+				keep.span = append(keep.span, [2]int32{0, 0})
 			}
-			start := int32(len(keep.segs))
-			plo, phi := f.primDistanceInterval(int(m), x, y, z, r, &keep.segs)
-			if mi == 0 {
-				glo, ghi = plo, phi
-			} else {
-				var drop bool
-				if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, dropBand(mcp.k, mcp.cb, color && (mcp.paints || mcp.op == "union"))); drop {
-					keep.segs = keep.segs[:start]
+			glo, ghi = -1e9, 1e9
+		} else {
+			for mi, m := range g.members {
+				mcp := &f.prims[m]
+				if mi != 0 && f.tubeDrops(int(m), gx, gy, gz, gr, ghi, dropBand(mcp.k, mcp.cb, color && (mcp.paints || mcp.op == "union"))) {
 					continue
 				}
+				start := int32(len(keep.segs))
+				plo, phi := f.primDistanceInterval(int(m), gx, gy, gz, gr, &keep.segs)
+				if mi == 0 {
+					glo, ghi = plo, phi
+				} else {
+					var drop bool
+					if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, dropBand(mcp.k, mcp.cb, color && (mcp.paints || mcp.op == "union"))); drop {
+						keep.segs = keep.segs[:start]
+						continue
+					}
+				}
+				keep.prims = append(keep.prims, m)
+				keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
 			}
-			keep.prims = append(keep.prims, m)
-			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
-		}
-		if a := f.groupDetailReach(g, x, y, z, r); a > 0 {
-			glo, ghi = glo-a, ghi+a
+			if a := f.groupDetailReach(g, gx, gy, gz, gr); a > 0 {
+				glo, ghi = glo-a, ghi+a
+			}
+			if g.deform != nil {
+				glo *= g.deform.scale
+				ghi *= g.deform.scale
+			}
 		}
 		clip := int(cp.group) == f.clip-1
 		if clip {
@@ -294,11 +323,17 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 	if a := f.docDetailReach(x, y, z, r); a > 0 {
 		lo, hi = lo-a, hi+a
 	}
+	if f.deform != nil {
+		lo *= f.deform.scale
+		hi *= f.deform.scale
+		clo *= f.deform.scale
+		chi *= f.deform.scale
+	}
 	if f.clip == 0 {
 		return lo, hi
 	}
-	bd := f.clipBox(x, y, z)
-	return f.clipTo(lo, clo, bd-r), f.clipTo(hi, chi, bd+r)
+	bd := f.clipBox(ox, oy, oz)
+	return f.clipTo(lo, clo, bd-or), f.clipTo(hi, chi, bd+or)
 }
 
 // dropBand is how far an operand blended over k, and over the colour band cb when painted, must lose for dropping it to leave both the field and the colour weights exactly as they are.
@@ -333,7 +368,10 @@ func foldInterval(lo, hi, plo, phi float64, op string, k, band float64) (drop bo
 
 // sdfOf is SDF folding only the primitives keep lists, and of each tube only the sub-segments it lists, which bound returns for a region; inside that region it equals SDF exactly. A nil keep folds every primitive.
 func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
-
+	ox, oy, oz := x, y, z
+	if f.deform != nil {
+		x, y, z = f.deform.inv(x, y, z)
+	}
 	d, gd := 1e9, 0.0
 	// cd is the field of the group a blend shell is cut to (clipTo); every keep the bounds give keeps that group.
 	cd := 1e9
@@ -345,18 +383,27 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 			// A paint primitive colours the surface and never moves it.
 			continue
 		}
-		dp := f.primDistanceOf(i, segs, x, y, z)
+		px, py, pz := x, y, z
+		if cp.group >= 0 {
+			if gdef := f.groups[cp.group].deform; gdef != nil {
+				px, py, pz = gdef.inv(x, y, z)
+			}
+		}
+		dp := f.primDistanceOf(i, segs, px, py, pz)
 		if cp.group >= 0 {
 			g := &f.groups[cp.group]
 			if int32(i) == g.members[0] {
 				gd = dp
 			} else {
-				gd = sculptCombine(gd, dp, cp.op, f.joinK(cp, gd, x, y, z))
+				gd = sculptCombine(gd, dp, cp.op, f.joinK(cp, gd, px, py, pz))
 			}
 			if !f.groupEnds(keep, kn) {
 				continue
 			}
-			gd = f.groupDetail(g, gd, x, y, z)
+			gd = f.groupDetail(g, gd, px, py, pz)
+			if g.deform != nil {
+				gd *= g.deform.scale
+			}
 			if int(cp.group) == f.clip-1 {
 				cd = gd
 			}
@@ -373,10 +420,15 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 		}
 		d = sculptCombine(d, dp, cp.op, f.joinK(cp, d, x, y, z))
 	}
-	if f.clip == 0 {
-		return f.docDetail(d, x, y, z)
+	d = f.docDetail(d, x, y, z)
+	if f.deform != nil {
+		d *= f.deform.scale
+		cd *= f.deform.scale
 	}
-	return f.clipTo(f.docDetail(d, x, y, z), cd, f.clipBox(x, y, z))
+	if f.clip == 0 {
+		return d
+	}
+	return f.clipTo(d, cd, f.clipBox(ox, oy, oz))
 }
 
 // clipTo is the field d of a blend shell cut, by a hard intersection, to where the field gd of its group is within the group's k and inside its grid by the box distance bd (clipBox). Where gd reaches k the fused fold's fillet with the main solid has ended, so the cut meets the main solid's surface tangentially and is hidden inside it everywhere else; the box keeps the shell closed where a distance estimate, such as a thin ellipsoid's, stays within k further out than the grid reaches, which happens only inside the main solid or under the fillet's last fraction of k. Any other field is d itself.
@@ -780,8 +832,24 @@ func (g *sculptGrid) sampledTrianglesCtx(ctx context.Context) (int, error) {
 
 // boundIn is bound over the ball of radius r about (x, y, z), folding only what parent keeps: the primitives of parent, and of each kept tube only its kept sub-segments. parent must be what bound or boundIn kept for a region holding every point the caller samples with keep; there the field parent folds equals the sculpt's, so the bound and keep this returns are exact for those points, as bound's are for its whole ball, while costing only the primitives and sub-segments parent kept. Paint primitives are never kept.
 func (f *SculptField) boundIn(parent *sculptKeep, x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
-
 	keep.reset()
+	ox, oy, oz, or := x, y, z, r
+	if f.deform != nil {
+		qx, qy, qz, qr, ok := f.deform.invBound(x, y, z, r)
+		if !ok {
+			for kn := range len(parent.prims) {
+				start := int32(len(keep.segs))
+				if segs := parent.tubeSegs(kn); len(segs) > 0 {
+					keep.segs = append(keep.segs, segs...)
+				}
+				keep.prims = append(keep.prims, parent.prims[kn])
+				keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+			}
+			return -1e9, 1e9
+		}
+		x, y, z, r = qx, qy, qz, qr
+	}
+	lo, hi = 1e9, 1e9
 	clo, chi := 1e9, 1e9
 	n := len(parent.prims)
 	for kn := 0; kn < n; {
@@ -808,28 +876,50 @@ func (f *SculptField) boundIn(parent *sculptKeep, x, y, z, r float64, keep *scul
 		}
 		g := &f.groups[cp.group]
 		prims, segs := len(keep.prims), len(keep.segs)
-		var glo, ghi float64
-		// The group's kept members follow one another in parent, its first member always among them.
-		for first := true; kn < n && f.prims[parent.prims[kn]].group == cp.group; first = false {
-			m := parent.prims[kn]
-			mcp := &f.prims[m]
-			start := int32(len(keep.segs))
-			plo, phi := f.primIntervalIn(int(m), parent.tubeSegs(kn), x, y, z, r, &keep.segs, &keep.los)
-			kn++
-			if first {
-				glo, ghi = plo, phi
-			} else {
-				var drop bool
-				if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, sminTerm(mcp.k)); drop {
-					keep.segs = keep.segs[:start]
-					continue
-				}
-			}
-			keep.prims = append(keep.prims, m)
-			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+		gx, gy, gz, gr := x, y, z, r
+		groupOK := true
+		if g.deform != nil {
+			gx, gy, gz, gr, groupOK = g.deform.invBound(x, y, z, r)
 		}
-		if a := f.groupDetailReach(g, x, y, z, r); a > 0 {
-			glo, ghi = glo-a, ghi+a
+		var glo, ghi float64
+		if !groupOK {
+			for kn < n && f.prims[parent.prims[kn]].group == cp.group {
+				start := int32(len(keep.segs))
+				if ts := parent.tubeSegs(kn); len(ts) > 0 {
+					keep.segs = append(keep.segs, ts...)
+				}
+				keep.prims = append(keep.prims, parent.prims[kn])
+				keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+				kn++
+			}
+			glo, ghi = -1e9, 1e9
+		} else {
+			// The group's kept members follow one another in parent, its first member always among them.
+			for first := true; kn < n && f.prims[parent.prims[kn]].group == cp.group; first = false {
+				m := parent.prims[kn]
+				mcp := &f.prims[m]
+				start := int32(len(keep.segs))
+				plo, phi := f.primIntervalIn(int(m), parent.tubeSegs(kn), gx, gy, gz, gr, &keep.segs, &keep.los)
+				kn++
+				if first {
+					glo, ghi = plo, phi
+				} else {
+					var drop bool
+					if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, sminTerm(mcp.k)); drop {
+						keep.segs = keep.segs[:start]
+						continue
+					}
+				}
+				keep.prims = append(keep.prims, m)
+				keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+			}
+			if a := f.groupDetailReach(g, gx, gy, gz, gr); a > 0 {
+				glo, ghi = glo-a, ghi+a
+			}
+			if g.deform != nil {
+				glo *= g.deform.scale
+				ghi *= g.deform.scale
+			}
 		}
 		clip := int(cp.group) == f.clip-1
 		if clip {
@@ -847,11 +937,17 @@ func (f *SculptField) boundIn(parent *sculptKeep, x, y, z, r float64, keep *scul
 	if a := f.docDetailReach(x, y, z, r); a > 0 {
 		lo, hi = lo-a, hi+a
 	}
+	if f.deform != nil {
+		lo *= f.deform.scale
+		hi *= f.deform.scale
+		clo *= f.deform.scale
+		chi *= f.deform.scale
+	}
 	if f.clip == 0 {
 		return lo, hi
 	}
-	bd := f.clipBox(x, y, z)
-	return f.clipTo(lo, clo, bd-r), f.clipTo(hi, chi, bd+r)
+	bd := f.clipBox(ox, oy, oz)
+	return f.clipTo(lo, clo, bd-or), f.clipTo(hi, chi, bd+or)
 }
 
 // primIntervalIn is primDistanceInterval over the ball of radius r about (x, y, z), a tube's taken over only the sub-segments within lists, of which it appends to segs those that can be the nearest in the ball; los is scratch space for their lower bounds. Every other shape ignores within.

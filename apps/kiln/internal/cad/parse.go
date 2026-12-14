@@ -344,10 +344,13 @@ type OpDecl struct {
 	// remesh
 	Resolution Expr
 
-	// draft
+	// draft / deform
 	Angle    Expr
 	AngleDeg Expr
 	Neutral  Expr
+	Axis     string
+	Dir      string
+	Factor   Expr
 
 	// boolean (union, subtract, intersect) and hull tools; Clearance grows boolean tools.
 	Parts     []PartDecl
@@ -1701,6 +1704,26 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 			op.AngleDeg = p.parseExpr(vn, kf)
 		case "neutral":
 			op.Neutral = p.parseExpr(vn, kf)
+		case "axis":
+			if s, ok := p.parseString(vn, kf); ok {
+				l := strings.ToLower(strings.TrimSpace(s))
+				if !slices.Contains(axisNames, l) {
+					p.schemaErr(vn, kf, fmt.Sprintf("invalid axis %q; expected x, y or z", s), "")
+				} else {
+					op.Axis = l
+				}
+			}
+		case "dir":
+			if s, ok := p.parseString(vn, kf); ok {
+				l := strings.ToLower(strings.TrimSpace(s))
+				if !slices.Contains(axisNames, l) {
+					p.schemaErr(vn, kf, fmt.Sprintf("invalid dir %q; expected x, y or z", s), "")
+				} else {
+					op.Dir = l
+				}
+			}
+		case "factor":
+			op.Factor = p.parseExpr(vn, kf)
 		case "clearance":
 			op.Clearance = p.parseExpr(vn, kf)
 		case "frame":
@@ -1745,6 +1768,26 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 		if op.Angle.Set == op.AngleDeg.Set {
 			p.schemaErr(n, loaderr.Join(field, "angleDeg"), "draft requires one of angle or angleDeg", "")
 		}
+	case "bend":
+		if op.Angle.Set == op.AngleDeg.Set {
+			p.schemaErr(n, loaderr.Join(field, "angleDeg"), "bend requires one of angle or angleDeg", "")
+		}
+	case "twist":
+		if op.Angle.Set == op.AngleDeg.Set {
+			p.schemaErr(n, loaderr.Join(field, "angleDeg"), "twist requires one of angle or angleDeg", "")
+		}
+	case "taper":
+		if !op.Factor.Set {
+			p.schemaErr(n, loaderr.Join(field, "factor"), "taper requires factor", "")
+		}
+	case "shear":
+		if !op.Amount.Set {
+			p.schemaErr(n, loaderr.Join(field, "amount"), "shear requires amount", "")
+		}
+	case "wireframe":
+		if !op.Thickness.Set {
+			p.schemaErr(n, loaderr.Join(field, "thickness"), "wireframe requires thickness", "")
+		}
 	case "hull":
 		// tools are optional: the part alone is hulled
 	case "union", "subtract", "intersect":
@@ -1752,15 +1795,27 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 			p.schemaErr(n, loaderr.Join(field, "parts"), op.Op+" requires part: or parts:", "")
 		}
 	case "":
-		p.schemaErr(n, loaderr.Join(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, remesh, draft, hull, union, subtract, intersect)", "")
+		p.schemaErr(n, loaderr.Join(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, remesh, draft, bend, twist, taper, shear, wireframe, hull, union, subtract, intersect)", "")
 	default:
-		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, remesh, draft, hull, union, subtract or intersect")
+		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, remesh, draft, bend, twist, taper, shear, wireframe, hull, union, subtract or intersect")
 	}
 	if op.Clearance.Set && op.Op != "union" && op.Op != "subtract" && op.Op != "intersect" {
 		p.schemaErr(n, loaderr.Join(field, "clearance"), "clearance grows the tools of union, subtract or intersect", "")
 	}
-	if (op.Angle.Set || op.AngleDeg.Set || op.Neutral.Set) && op.Op != "draft" {
-		p.schemaErr(n, field, "angle, angleDeg and neutral belong to draft", "")
+	if (op.Angle.Set || op.AngleDeg.Set) && op.Op != "draft" && op.Op != "bend" && op.Op != "twist" {
+		p.schemaErr(n, field, "angle and angleDeg belong to draft, bend or twist", "")
+	}
+	if op.Neutral.Set && op.Op != "draft" {
+		p.schemaErr(n, loaderr.Join(field, "neutral"), "neutral belongs to draft", "")
+	}
+	if op.Factor.Set && op.Op != "taper" {
+		p.schemaErr(n, loaderr.Join(field, "factor"), "factor belongs to taper", "")
+	}
+	if op.Axis != "" && op.Op != "bend" && op.Op != "twist" && op.Op != "taper" && op.Op != "shear" {
+		p.schemaErr(n, loaderr.Join(field, "axis"), "axis belongs to bend, twist, taper or shear", "")
+	}
+	if op.Dir != "" && op.Op != "bend" && op.Op != "shear" {
+		p.schemaErr(n, loaderr.Join(field, "dir"), "dir belongs to bend or shear", "")
 	}
 	return op, true
 }

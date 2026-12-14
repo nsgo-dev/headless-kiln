@@ -161,6 +161,7 @@ func init() {
 		key("material", s()), key("sideMaterial", s()),
 		key("levels", e()), key("crease", formspec.Bool()), key("smooth", formspec.Bool()), key("resolution", e()),
 		key("angle", e()), key("angleDeg", e()), key("neutral", e()), key("clearance", e()),
+		key("axis", formspec.Enum(axisNames...)), key("dir", formspec.Enum(axisNames...)), key("factor", e()),
 		key("part", formspec.Ref(cadPartObj)).Alias("target"),
 		key("parts", formspec.List(formspec.Ref(cadPartObj))).Alias("targets"),
 	}, Variants: []formspec.Variant{
@@ -171,6 +172,11 @@ func init() {
 		{Name: "subsurf", Params: []formspec.Param{{Name: "levels", Default: "1", Doc: "1..4"}, formspec.Param{Name: "crease", Default: "true", Doc: "keep sharp"}, formspec.P("smooth", "true")}, Doc: "Catmull-Clark"},
 		{Name: "remesh", Params: []formspec.Param{{Name: "resolution", Default: "64", Doc: "cells, longest side"}}},
 		{Name: "draft", Params: []formspec.Param{formspec.P("faces", "sides"), {Name: "angle|angleDeg", Required: true, Doc: ">0 narrows up"}, {Name: "neutral", Default: "bottom"}}},
+		{Name: "bend", Params: []formspec.Param{formspec.P("axis", "y"), formspec.P("dir", ""), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}},
+		{Name: "twist", Params: []formspec.Param{formspec.P("axis", "y"), formspec.PReq("angle|angleDeg"), formspec.P("segments", "16")}},
+		{Name: "taper", Params: []formspec.Param{formspec.P("axis", "y"), formspec.PReq("factor")}},
+		{Name: "shear", Params: []formspec.Param{formspec.P("axis", "y"), formspec.P("dir", ""), formspec.PReq("amount")}},
+		{Name: "wireframe", Params: []formspec.Param{formspec.PReq("thickness"), formspec.P("edges", "all"), formspec.P("segments", "8"), formspec.P("material", "")}},
 		{Name: "hull", Doc: "with part|parts"},
 		{Name: "union", Aliases: []string{"subtract", "intersect"}, Params: toolParams},
 	}}
@@ -222,7 +228,7 @@ func init() {
 		{Name: "extrude2d", Params: []formspec.Param{{Name: "profile", Required: true, Doc: "[x,y] seen from above, +y back"}, formspec.P("holes", ""), formspec.P("height", "1")}, Doc: "extruded up"},
 		{Name: "revolve", Aliases: []string{"lathe"}, Params: []formspec.Param{{Name: "profile", Required: true, Doc: "[r,h]; r=0 closes a pole"}, formspec.P("segments", "32"), {Name: "angle|angleDeg", Default: "full"}}, Doc: "about up"},
 		{Name: "loft", Params: []formspec.Param{{Name: "sections", Required: true, Doc: "closed loops"}, formspec.P("closed", "false")}},
-		{Name: "sweep", Params: []formspec.Param{formspec.P("profile", ""), {Name: "radius", Doc: "or: circle"}, formspec.P("segments", "16"), {Name: "path", Required: true}, formspec.P("endScale", "1"), {Name: "sag", Default: "0", Doc: "parabolic midpoint drop between two endpoints along negative up, in file units"}, {Name: "pathScales", Doc: "XY per point, replaces endScale"}, {Name: "profileAxis", Doc: "initial X"}, formspec.P("twist|twistDeg", "0"), {Name: "closed", Default: "false"}}},
+		{Name: "sweep", Params: []formspec.Param{formspec.P("profile", ""), {Name: "radius", Doc: "or: circle"}, formspec.P("segments", "16"), {Name: "path", Required: true}, formspec.P("endScale", "1"), {Name: "sag", Default: "0", Doc: "midpoint drop (-up)"}, {Name: "pathScales", Doc: "XY/pt, replaces endScale"}, {Name: "profileAxis", Doc: "init X"}, formspec.P("twist|twistDeg", "0"), {Name: "closed", Default: "false"}}},
 		{Name: "gear", Params: []formspec.Param{{Name: "teeth", Default: "12", Doc: ">=4"}, {Name: "module", Default: "0.02"}, {Name: "thickness", Default: "0.05", Doc: "or height"}, formspec.P("pressureAngle|pressureAngleDeg", "20deg"), formspec.P("boreRadius", "0"), formspec.P("boreSegments", "24")}, Doc: "involute spur"},
 		{Name: "mesh", Params: []formspec.Param{formspec.PReq("file"), formspec.P("repair", "false")}},
 		{Name: "thread", Params: []formspec.Param{{Name: "size", Doc: "ISO M", Type: e()}, {Name: "radius", Default: "0.05", Doc: "major"}, formspec.P("turns", "4"), {Name: "depth", Default: "0", Doc: "0: 0.54*pitch"}, {Name: "pitch", Default: "0.015", Doc: "ISO: coarse"}, {Name: "length", Doc: "ISO: 2size"}, formspec.P("internal", "false"), formspec.P("hand", "right"), {Name: "chamfer", Doc: "ISO: true"}, {Name: "segments", Default: "24", Doc: "ISO: 48"}, formspec.P("axis", "")}, Doc: "helical"},
@@ -243,10 +249,10 @@ func init() {
 		Name:  "cad",
 		Title: "kiln cad: *.cad.yaml, exact watertight polyhedral solids; kiln cad <file> -o out.glb",
 		Notes: []string{
-			"+Y up (up: z for +Z), +Z front, +X right. Right-handed rotations. revolve, loft, sweep, mesh keep coordinates, others centre at origin along axis or up. One mesh per root part.",
-			"Types: s string, b bool, i integer, n number, e number or expression over params ('w/2+1'; + - * / % ^, " + strings.Join(exprConsts, " ") + ", " + exprFuncText() + "), v2 [e,e], v3 [e,e,e]; variant keys are e unless typed. Angles rad, *Deg degrees. ! required, =default, a|b alias or choice.",
-			"Order: local ops (per child), scale, mirror, rot, move, on, align, ops from first frame: world, pattern. on/align use earlier siblings. Boolean tools union. Cut past faces.",
-			"Selectors: name, list (OR), mapping (AND). top/bottom face up/down, sides vertical. top_rim/bottom_rim border top/bottom, outer_rim an outer side. Cut walls are inner.",
+			"+Y up (up:z +Z), +Z front, +X right; RH rot. revolve/loft/sweep/mesh keep coords, others centre at origin. 1 mesh/root part.",
+			"Types: s str, b bool, i int, n num, e expr over params ('w/2+1'; + - * / % ^, " + strings.Join(exprConsts, " ") + ", " + exprFuncText() + "), v2 [e,e], v3 [e,e,e]; variant keys e unless typed. rad/*Deg. ! req, =def, a|b alias/choice.",
+			"Order: local ops, scale, mirror, rot, move, on, align, world ops, pattern. on/align use earlier siblings. Booleans union tools.",
+			"Selectors: name, list(OR), map(AND). top/bottom ±up, sides vertical, *_rim borders, cut walls inner.",
 		},
 		Root: cadDocObj,
 		Example: `version: 1
