@@ -999,6 +999,36 @@ kiln scatter [flags] <surface>
 | `-weights weights` |  | comma-separated non-negative selection weights matching -instance (default: uniform) |
 | `-yaw-random` | `true` | random yaw rotation (0-360 deg) around the aligned up-axis |
 
+## kiln curve
+
+Generate a 3D mesh by sweeping a bevel profile along a spline curve.
+
+```sh
+kiln curve [flags] [curve.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-caps` | `true` | cap the start and end of closed profiles on open curves |
+| `-closed` |  | close the curve into a seamless loop |
+| `-color #rrggbb` | `#b8b8b8` | material base sRGB #rrggbb color |
+| `-double-sided` |  | mark the material double-sided (defaults to true for -profile ribbon) |
+| `-height metres` | `0.1` | cross-section height in metres for -profile rect |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,y,z` |  | semicolon-separated x,y,z control points (e.g. "0,0,0;1,0.5,0;2,0,0") |
+| `-profile profile` | `circle` | bevel cross-section profile: circle, rect, ribbon or custom |
+| `-profile-segments N` | `12` | radial segments N for -profile circle |
+| `-radius metres` | `0.05` | tube radius in metres for -profile circle |
+| `-sag metres` |  | catenary gravity droop in metres along -Y between control points |
+| `-segments N` | `16` | subdivisions N per control-point span |
+| `-spline type` | `catmull-rom` | spline interpolation type: catmull-rom, bezier or polyline |
+| `-taper factor` | `1` | end profile scale factor linearly interpolated from 1 at start to factor at end |
+| `-twist degrees` |  | total axial twist in degrees from start to end of the curve |
+| `-uv-scale repeats` | `1` | V texture tiling repeats per metre of cumulative arc length |
+| `-vertex-color-t` |  | write normalized arc-length t in \[0,1\] to vertex color R (and profile u to G) |
+| `-width metres` | `0.2` | cross-section width in metres for -profile rect or ribbon |
+
 ## kiln draw
 
 Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
