@@ -9476,6 +9476,37 @@ kiln texbark [flags]
 | `-species species` | `oak` | tree bark species (oak, birch, pine, redwood, charred) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln mesharray
+
+Duplicate a GLB mesh in a linear row, radial ring, or 2D grid (Blender Array modifier).
+
+```sh
+kiln mesharray [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align-tangent` | `true` | rotate each radial copy to face outward/tangentially around the ring |
+| `-arc degrees` | `360` | angular sweep in degrees for radial mode (-360..360, non-zero) |
+| `-axis axis` | `y` | rotation axis for radial mode: x, y, or z |
+| `-cols columns` | `3` | grid columns along X for grid mode (1..64) |
+| `-count count` | `4` | copy count for linear and radial modes (1..256) |
+| `-jitter metres` |  | seeded random position jitter amplitude in metres (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `linear` | array mode: linear, radial, or grid |
+| `-o file` |  | output GLB file (required) |
+| `-ox metres` |  | constant X offset per copy in metres |
+| `-oy metres` |  | constant Y offset per copy in metres |
+| `-oz metres` |  | constant Z offset per copy in metres |
+| `-radius metres` | `2` | circle radius in metres for radial mode (>= 0) |
+| `-rows rows` | `3` | grid rows along Z for grid mode (1..64) |
+| `-rx factor` |  | bounding-box-relative X factor (defaults to 1 in linear/grid when all offsets are 0) |
+| `-ry factor` |  | bounding-box-relative Y factor |
+| `-rz factor` |  | bounding-box-relative Z factor (defaults to 1 in grid when all offsets are 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for jitter |
+| `-step-rot-y degrees` |  | incremental Y rotation in degrees per linear step |
+| `-step-scale scale` | `1` | incremental uniform scale multiplier per linear step (0.1..5.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
