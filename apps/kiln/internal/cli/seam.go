@@ -1,0 +1,205 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var seamCommand = &command{
+	name:    "seam",
+	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Weld close seams, clean degenerates/duplicates, fill boundary holes, recalculate outward winding and compute Blender-style face-weighted normals",
+	define:  defineSeam,
+}
+
+type seamResult struct {
+	result
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.SeamRepairReport
+}
+
+func defineSeam(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out             string
+		all             bool
+		weldEps         float64
+		keepUVSeams     bool
+		clean           bool
+		fillHoles       bool
+		maxHoleEdges    int
+		recalcNormals   bool
+		weightedNormals bool
+		hardAngleDeg    float64
+		weightModeStr   string
+		weightPower     float64
+		asJSON          bool
+	)
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-repaired.glb)")
+	fs.BoolVar(&all, "all", false, "run full game-mesh cleanup: weld, clean, fill-holes, recalc-normals and weighted-normals")
+	fs.Float64Var(&weldEps, "weld", -1, "weld vertices within `eps` (metres) using spatial hashing (0 welds exact duplicates; negative disables unless -all is set)")
+	fs.BoolVar(&keepUVSeams, "keep-uv-seams", false, "with -weld, preserve UV seam boundaries by only merging vertices whose UVs also match")
+	fs.BoolVar(&clean, "clean", false, "remove zero-area/sliver triangles, duplicate faces and unreferenced loose vertices")
+	fs.BoolVar(&fillHoles, "fill-holes", false, "detect open boundary edge loops up to -max-hole-edges and cap them via ear-clipping or centroid fan")
+	fs.IntVar(&maxHoleEdges, "max-hole-edges", author.DefaultSeamMaxHoleEdges, "maximum boundary edge count `N` for a hole loop to be filled by -fill-holes")
+	fs.BoolVar(&recalcNormals, "recalc-normals", false, "propagate consistent winding per connected shell and flip closed shells to point strictly outward")
+	fs.BoolVar(&weightedNormals, "weighted-normals", false, "compute Blender-style face-weighted vertex normals with sharp-edge splitting above -hard-angle")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultSeamHardAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which -weighted-normals splits sharp edges")
+	fs.StringVar(&weightModeStr, "weight-mode", string(author.SeamWeightArea), "face weighting `mode` for -weighted-normals: area, angle or combined")
+	fs.Float64Var(&weightPower, "weight-power", author.DefaultSeamWeightPower, "exponent `f` (> 0) applied to face weights for -weighted-normals; higher values favor large flat faces")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("seam takes one model or scene file, got %d arguments", len(args))
+		}
+		weldFlagSet := false
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "weld" {
+				weldFlagSet = true
+			}
+		})
+		if weldFlagSet && (math.IsNaN(weldEps) || math.IsInf(weldEps, 0) || weldEps < 0) {
+			return usagef("-weld must be non-negative, got %v", weldEps)
+		}
+		if maxHoleEdges < 3 {
+			return usagef("-max-hole-edges must be at least 3, got %d", maxHoleEdges)
+		}
+		if math.IsNaN(hardAngleDeg) || math.IsInf(hardAngleDeg, 0) || hardAngleDeg < 0 || hardAngleDeg > 180 {
+			return usagef("-hard-angle must be in [0, 180], got %v", hardAngleDeg)
+		}
+		weightMode, err := author.ParseSeamWeightMode(weightModeStr)
+		if err != nil {
+			return usagef("-weight-mode: %v", err)
+		}
+		if math.IsNaN(weightPower) || math.IsInf(weightPower, 0) || weightPower <= 0 {
+			return usagef("-weight-power must be > 0, got %v", weightPower)
+		}
+
+		doWeld := weldFlagSet || all
+		effectiveWeldEps := weldEps
+		if doWeld && !weldFlagSet {
+			effectiveWeldEps = author.DefaultSeamWeldEpsilon
+		}
+		doClean := clean || all
+		doFillHoles := fillHoles || all
+		doRecalcNormals := recalcNormals || all
+		doWeightedNormals := weightedNormals || all
+
+		if !doWeld && !doClean && !doFillHoles && !doRecalcNormals && !doWeightedNormals {
+			return usagef("seam needs -all or at least one operation (-weld, -clean, -fill-holes, -recalc-normals, -weighted-normals)")
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-repaired.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := seamResult{
+			result: result{Version: jsonVersion, Command: "seam"},
+			Input:  inPath,
+			Format: format,
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := author.RepairBuiltSeams(sc.Built, author.SeamRepairOptions{
+			Weld:            doWeld,
+			WeldEpsilon:     effectiveWeldEps,
+			KeepUVSeams:     keepUVSeams,
+			Clean:           doClean,
+			FillHoles:       doFillHoles,
+			MaxHoleEdges:    maxHoleEdges,
+			RecalcNormals:   doRecalcNormals,
+			WeightedNormals: doWeightedNormals,
+			HardAngleDeg:    hardAngleDeg,
+			WeightMode:      weightMode,
+			WeightPower:     weightPower,
+		})
+		if err != nil {
+			return err
+		}
+		doc.SeamRepairReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(sc.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout,
+				"%s (verts %d->%d, tris %d->%d, boundary %d->%d, non-manifold %d->%d, welded %d, degen %d, dup %d, holes %d, flipped %d, hard-edges %d, %d bytes)\n",
+				out,
+				rep.Before.Vertices, rep.After.Vertices,
+				rep.Before.Triangles, rep.After.Triangles,
+				rep.Before.BoundaryEdges, rep.After.BoundaryEdges,
+				rep.Before.NonManifoldEdges, rep.After.NonManifoldEdges,
+				rep.WeldedVertices, rep.DegenerateRemoved, rep.DuplicateFacesRemoved,
+				rep.HolesFilled, rep.FlippedFaces, rep.HardEdgesSplit, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}

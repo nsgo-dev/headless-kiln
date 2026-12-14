@@ -2792,6 +2792,30 @@ kiln fence [flags]
 | `-style style` | `wooden-fence` | fence style: stone-wall, wooden-fence, iron-railing, chainlink, palisade, scifi-barrier, hedge |
 | `-thickness metres` | `0.25` | wall or post thickness in metres (>= 0.04) |
 
+## kiln seam
+
+Weld close seams, clean degenerates/duplicates, fill boundary holes, recalculate outward winding and compute Blender-style face-weighted normals.
+
+```sh
+kiln seam [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-all` |  | run full game-mesh cleanup: weld, clean, fill-holes, recalc-normals and weighted-normals |
+| `-clean` |  | remove zero-area/sliver triangles, duplicate faces and unreferenced loose vertices |
+| `-fill-holes` |  | detect open boundary edge loops up to -max-hole-edges and cap them via ear-clipping or centroid fan |
+| `-hard-angle degrees` | `45` | dihedral angle threshold in degrees (0-180) above which -weighted-normals splits sharp edges |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-uv-seams` |  | with -weld, preserve UV seam boundaries by only merging vertices whose UVs also match |
+| `-max-hole-edges N` | `32` | maximum boundary edge count N for a hole loop to be filled by -fill-holes |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-repaired.glb) |
+| `-recalc-normals` |  | propagate consistent winding per connected shell and flip closed shells to point strictly outward |
+| `-weight-mode mode` | `area` | face weighting mode for -weighted-normals: area, angle or combined |
+| `-weight-power f` | `1` | exponent f (> 0) applied to face weights for -weighted-normals; higher values favor large flat faces |
+| `-weighted-normals` |  | compute Blender-style face-weighted vertex normals with sharp-edge splitting above -hard-angle |
+| `-weld eps` | `-1` | weld vertices within eps (metres) using spatial hashing (0 welds exact duplicates; negative disables unless -all is set) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
