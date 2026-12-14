@@ -3804,6 +3804,24 @@ kiln texaudit [flags] <dir|image.png|image.jpg|model.glb>
 | `-strict` |  | fail if any texture has non-power-of-2 dimensions or exceeds -max-size |
 | `-strip-alpha` |  | strip fully opaque alpha channels to 24-bit RGB PNG when -fix is set |
 
+## kiln camp
+
+Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles.
+
+```sh
+kiln camp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing emissive campfire and ember beds |
+| `-o .glb` |  | output .glb file (required) |
+| `-piece piece` | `tent` | campsite piece: tent, campfire, cooking-pot, bedroll, woodpile, watchtower, barricade, well, or campsite |
+| `-scale factor` | `1` | uniform scale factor applied to the campsite prop |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `medieval` | visual style: medieval, frontier, military, or nomad |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
