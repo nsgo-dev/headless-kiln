@@ -39,36 +39,37 @@ type Manifest struct {
 	Length float64 `json:"length"`
 	Loop   bool    `json:"loop"`
 	// Width and Height are the output size; SS is the supersampling factor the frames were rendered at before the box downsample, MSAA the multisample count, FXAA whether the FXAA pass ran, FogShadowSamples the directional shadow samples per fog-volume ray, Format the PNG format ("png" or "png16"), and Transparent whether the background was left at alpha 0.
-	Width            int               `json:"width"`
-	Height           int               `json:"height"`
-	SS               int               `json:"ss"`
-	MSAA             int               `json:"msaa"`
-	FXAA             bool              `json:"fxaa"`
-	FogShadowSamples int               `json:"fogShadowSamples"`
-	Format           string            `json:"format,omitempty"`
-	Transparent      bool              `json:"transparent,omitempty"`
-	Shading          string            `json:"shading,omitempty"`
-	Panorama         string            `json:"panorama,omitempty"`
-	MotionBlur       int               `json:"motionBlur,omitempty"`
-	Shutter          float64           `json:"shutter,omitempty"`
-	MotionPath       []string          `json:"motionPath,omitempty"`
-	Region           []int             `json:"region,omitempty"`
-	DepthRange       []float32         `json:"depthRange,omitempty"`
-	Passes           []string          `json:"passes,omitempty"`
-	IDMap            map[string]string `json:"idMap,omitempty"`
-	MaterialIDMap    map[string]string `json:"materialIDMap,omitempty"`
-	Cavity           bool              `json:"cavity,omitempty"`
-	Freestyle        bool              `json:"freestyle,omitempty"`
-	OnionSkin        int               `json:"onionSkin,omitempty"`
-	Wireframe        bool              `json:"wireframe,omitempty"`
-	ToneMap          string            `json:"tonemap,omitempty"`
-	ExposureEV       *float64          `json:"exposureEv,omitempty"`
-	Gamma            float64           `json:"gamma,omitempty"`
-	Stereo           string            `json:"stereo,omitempty"`
-	AdaptiveError    float64           `json:"adaptiveError,omitempty"`
-	SPP              int               `json:"spp,omitempty"`
-	Bounces          int               `json:"bounces,omitempty"`
-	Seed             uint64            `json:"seed,omitempty"`
+	Width               int               `json:"width"`
+	Height              int               `json:"height"`
+	SS                  int               `json:"ss"`
+	MSAA                int               `json:"msaa"`
+	FXAA                bool              `json:"fxaa"`
+	FogShadowSamples    int               `json:"fogShadowSamples"`
+	Format              string            `json:"format,omitempty"`
+	Transparent         bool              `json:"transparent,omitempty"`
+	Shading             string            `json:"shading,omitempty"`
+	Panorama            string            `json:"panorama,omitempty"`
+	MotionBlur          int               `json:"motionBlur,omitempty"`
+	Shutter             float64           `json:"shutter,omitempty"`
+	MotionPath          []string          `json:"motionPath,omitempty"`
+	Region              []int             `json:"region,omitempty"`
+	DepthRange          []float32         `json:"depthRange,omitempty"`
+	Passes              []string          `json:"passes,omitempty"`
+	IDMap               map[string]string `json:"idMap,omitempty"`
+	MaterialIDMap       map[string]string `json:"materialIDMap,omitempty"`
+	CryptomatteManifest map[string]string `json:"cryptomatteManifest,omitempty"`
+	Cavity              bool              `json:"cavity,omitempty"`
+	Freestyle           bool              `json:"freestyle,omitempty"`
+	OnionSkin           int               `json:"onionSkin,omitempty"`
+	Wireframe           bool              `json:"wireframe,omitempty"`
+	ToneMap             string            `json:"tonemap,omitempty"`
+	ExposureEV          *float64          `json:"exposureEv,omitempty"`
+	Gamma               float64           `json:"gamma,omitempty"`
+	Stereo              string            `json:"stereo,omitempty"`
+	AdaptiveError       float64           `json:"adaptiveError,omitempty"`
+	SPP                 int               `json:"spp,omitempty"`
+	Bounces             int               `json:"bounces,omitempty"`
+	Seed                uint64            `json:"seed,omitempty"`
 	// Renderer, Device, GOARCH and GoVersion identify what produced the pixels. Device is cpu (NSGo's software GPU, or a CPU renderer Renderer names) or gpu (NSGo's hardware renderer); DeviceBackend is software, metal, direct3d11 or opengl, DeviceAdapter the GPU's name when its backend reports one, and DeviceFallback why a -device gpu or auto run rendered on the cpu. Every frame of a manifest renders on one device.
 	Renderer       string `json:"renderer"`
 	Device         string `json:"device"`

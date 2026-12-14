@@ -196,6 +196,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.wantsMaterialIDMap() {
 			m.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
 		}
+		if o.wantsCryptomatteManifest() {
+			m.CryptomatteManifest = render.CryptomatteManifest(in.sc.Built)
+		}
 		if o.motionBlur > 1 {
 			m.MotionBlur, m.Shutter = o.motionBlur, o.shutter
 		}
