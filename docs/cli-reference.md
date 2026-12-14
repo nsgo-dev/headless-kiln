@@ -11573,6 +11573,24 @@ kiln meshshadow [flags] <input.glb>
 | `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
 | `-weld meters` | `0.0001` | spatial vertex weld radius in meters (>= 0) |
 
+## kiln animloopfix
+
+Close start/end pose seams in glTF/GLB animation clips via tail cross-fade, symmetric midpoint blending, or snapping.
+
+```sh
+kiln animloopfix [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend fraction` | `0.15` | blend window fraction of clip duration in (0, 0.5\] |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-root-translation` |  | skip loop-closing on root node translation channels |
+| `-mode mode` | `tail` | loop-closing mode: tail, symmetric, or snap |
+| `-o file` |  | output file (.glb), required |
+| `-root-node name` |  | root node name for -keep-root-translation (auto-detects root nodes when omitted) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
