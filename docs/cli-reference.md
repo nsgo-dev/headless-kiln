@@ -2998,6 +2998,35 @@ kiln trimpack [flags]
 | `-style style` | `scifi` | trim-sheet preset style: scifi, medieval, industrial, wood |
 | `-width meters` | `1` | world-space U=1 width in meters recorded in trimsheet.json for kiln trim (> 0) |
 
+## kiln stairs
+
+Generate procedural game stairs, spiral staircases, ramps, ladders and landings.
+
+```sh
+kiln stairs [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bottom-landing metres` |  | optional bottom landing depth in metres |
+| `-collision .glb` |  | optional output .glb path for simplified smooth-slope collision proxy mesh |
+| `-height metres` | `3` | total floor-to-floor rise in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | horizontal run length in metres for ramps (0 uses ~12 degree accessible slope) |
+| `-o .glb` |  | output .glb file |
+| `-radius radius` | `1.5` | outer radius in metres for spiral stairs |
+| `-railing-height metres` | `1` | handrail height above tread or landing surface in metres |
+| `-railings mode` | `both` | railing placement mode: both, left, right, or none |
+| `-step-depth metres` | `0.28` | tread run depth in metres |
+| `-step-height metres` | `0.18` | maximum riser height in metres for character-controller step-up compliance |
+| `-style style` | `stone` | material style: stone, wood, metal, scifi, or concrete |
+| `-tilt degrees` |  | tilt angle from vertical in degrees for ladders (0-25) |
+| `-top-landing metres` |  | optional top landing depth in metres |
+| `-turn direction` | `right` | turn direction for l-shaped, u-shaped, and spiral stairs: left or right |
+| `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral stairs |
+| `-type type` | `straight` | traversal type: straight, l-shaped, u-shaped, spiral, ramp, or ladder |
+| `-width metres` | `1.5` | flight, ramp, or ladder width in metres (0.55m default for ladders unless set) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
