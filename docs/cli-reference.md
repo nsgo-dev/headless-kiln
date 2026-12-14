@@ -11699,6 +11699,29 @@ kiln tex9slice [flags]
 | `-top pixels` |  | top slice inset in pixels (>=0) |
 | `-width width` |  | target output panel width in pixels (>0, required) |
 
+## kiln texcontactsheet
+
+Assemble PNG/JPEG frames into a uniform flipbook or contact-sheet grid.
+
+```sh
+kiln texcontactsheet [flags] [frame1.png frame2.png ...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align alignment` | `center` | frame alignment inside each cell: center, top-left or bottom-center |
+| `-bg-color color` | `transparent` | background color: transparent, #RRGGBB or #RRGGBBAA |
+| `-cell-height height` |  | cell height in pixels (0 = auto max frame height, >=0) |
+| `-cell-width width` |  | cell width in pixels (0 = auto max frame width, >=0) |
+| `-cols columns` |  | grid columns (0 = auto ceil(sqrt(N)), >=0) |
+| `-in-dir directory` |  | input directory of PNG/JPEG frames sorted by filename |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-manifest file` |  | optional output JSON manifest file with cell coordinates and UVs |
+| `-margin pixels` |  | outer border margin in pixels (>=0) |
+| `-out file` |  | output contact-sheet PNG file (required) |
+| `-padding pixels` |  | gap in pixels between adjacent cells (>=0) |
+| `-pot` |  | pad output canvas up to power-of-two dimensions (top-left anchored) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
