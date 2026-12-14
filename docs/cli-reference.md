@@ -9922,6 +9922,28 @@ kiln texfoliage [flags]
 | `-type type` | `branch` | foliage card type (branch, fern, grass-tuft, palm, ivy) |
 | `-width width` | `512` | output foliage card width in pixels (64..4096) |
 
+## kiln texfire
+
+Synthesize procedural flame tongue, fireball, plasma thruster, and cel-shaded wisp VFX sprites.
+
+```sh
+kiln texfire [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha` | `true` | write density to alpha channel (false outputs additive RGB on opaque black) |
+| `-height height` | `256` | output sprite height in pixels (32..4096) |
+| `-intensity multiplier` | `1` | brightness and core temperature multiplier (0.2..3) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `flame` | fire VFX sprite mode (flame, fireball, thruster, wisp) |
+| `-o file` |  | output fire VFX sprite PNG file (required) |
+| `-palette palette` | `fire` | temperature color palette (fire, plasma, fel, soul) |
+| `-phase phase` |  | periodic rising turbulence phase in \[0, 1) for seamless looping flipbooks |
+| `-seed seed` | `1` | deterministic RNG seed for turbulence synthesis |
+| `-turbulence distortion` | `0.6` | turbulent upward fBm curl distortion (0..2) |
+| `-width width` | `256` | output sprite width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
