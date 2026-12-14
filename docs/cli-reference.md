@@ -806,6 +806,23 @@ kiln bakemaps [flags] <high-poly-file>
 | `-thickness-distance metres` |  | maximum inward ray length in metres for thickness maps (0 auto-computes 50% of diagonal) |
 | `-unwrap-uv` |  | generate non-overlapping packed UV charts on an explicit -low mesh |
 
+## kiln cage
+
+Generate a topology-exact smooth-normal baking cage mesh (optionally auto-fitted to enclose a high-poly mesh) for kiln bakemaps -cage.
+
+```sh
+kiln cage [flags] <low-poly-file>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-high file` |  | optional high-poly mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) to auto-fit the cage envelope around |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output cage mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-cage.glb) |
+| `-offset metres` |  | base outward extrusion distance along averaged smooth normals in metres (0 defaults to 2% of diagonal without -high, or local auto-fit with -high) |
+| `-padding metres` | `0.005` | extra outward safety margin in metres added when auto-fitting to -high |
+| `-smooth passes` | `2` | envelope-preserving Laplacian smoothing passes on the per-vertex offset field (0 disables) |
+
 ## kiln vat
 
 Bake a skinned or morph-animated clip into a Vertex Animation Texture (VAT) bundle (position/normal PNGs, static rest-pose GLB with UV2 lookup coordinates, and shader metadata JSON).
