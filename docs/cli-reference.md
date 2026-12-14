@@ -13916,6 +13916,30 @@ kiln texchainmail [flags]
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 | `-wire ratio` | `0.24` | wire or ring thickness ratio (0.1..0.45) |
 
+## kiln meshaltar
+
+Generate procedural RPG temple altars, enchanting pedestals, gothic shrines and runic slabs.
+
+```sh
+kiln meshaltar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#D4AF37` | trim metal and emissive glow hex color (#RRGGBB) |
+| `-candles` | `true` | add wax pillar candles with flame tips at the altar corners |
+| `-cloth-color color` | `#7A1F2B` | altar cloth or offering wood hex color (#RRGGBB) |
+| `-depth metres` | `0.9` | overall altar depth in metres |
+| `-glow` | `true` | enable emissive glow on runes, flames and arcane focus |
+| `-height metres` | `1.05` | overall altar height in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for stone and candle variation |
+| `-steps` | `true` | add a stepped stone dais base underneath the altar |
+| `-stone-color color` | `#8A867E` | primary carved stone hex color (#RRGGBB) |
+| `-style style` | `temple` | altar preset style: temple, runic, enchant, shrine, gothic |
+| `-width metres` | `1.8` | overall altar width in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
