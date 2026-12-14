@@ -5781,29 +5781,52 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln manifold
+## kiln textransform
 
-Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
+Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
 
 ```sh
-kiln manifold [flags] <input.glb>
+kiln textransform [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
+| `-flip-h` |  | flip image horizontally |
+| `-flip-v` |  | flip image vertically |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
-| `-o file` |  | optional repaired output GLB file |
-| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
-| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
-| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
+| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
+| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
+| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
+| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
 
-## kiln marina
+## kiln islands
 
-Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
+Decompose a GLB into connected geometric shells, filter debris, or export loose parts.
 
 ```sh
-kiln marina [flags]
+kiln islands [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center-each` |  | recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-largest-only` |  | keep only the single largest passing shell by triangle count |
+| `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
+| `-min-tris N` | `1` | drop shells with fewer than N triangles |
+| `-o file` |  | output file (.glb) containing all kept shells merged together |
+| `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
+| `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
+
+## kiln sawmill
+
+Generate procedural band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hopper, and sawmill yard assets.
+
+```sh
+kiln sawmill [flags]
 ```
 
 | Flag | Default | Description |
@@ -5812,29 +5835,11 @@ kiln marina [flags]
 | `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with forest-clearing sunlight and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `new-england-cedar` | regional material style: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
-| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
+| `-style style` | `pacific-pine` | timber and industrial material style: pacific-pine, redwood-rust, nordic-birch, industrial-steel |
+| `-type preset` | `band-sawmill` | sawmill and lumberyard preset: band-sawmill, log-pile, lumber-cart, timber-crane, wood-splitter, planks-stack, sawdust-hopper, sawmill-yard |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln animphase
-
-Cyclically phase-shift a looping animation clip or generate staggered-phase crowd variants in a .glb.
-
-```sh
-kiln animphase [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name (default the first clip) |
-| `-fps rate` | `30` | resampling frame rate in frames per second for cyclic evaluation (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-phase shift` |  | normalized cyclic phase shift in \[0, 1) wrapped modulo 1 (excludes -shift-sec) |
-| `-shift-sec seconds` |  | cyclic phase shift in seconds wrapped modulo clip duration (excludes -phase) |
-| `-variants N` |  | append N (>= 2) evenly staggered-phase variant clips named \<clip>\_p0..\<clip>\_p(N-1) |
 
 ## kiln skill
 
