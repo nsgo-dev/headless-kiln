@@ -4780,6 +4780,26 @@ kiln tavern [flags]
 | `-type preset` | `bar-counter` | tavern interior preset: bar-counter, hearth-fireplace, feast-table, wine-rack, wheel-chandelier, tavern-booth, keg-stand, tavern-hall |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln crystal
+
+Generate procedural fantasy crystal clusters, geodes, runestones, magic portals and arcane props.
+
+```sh
+kiln crystal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `amethyst` | mineral and arcane color: amethyst, azure, emerald, crimson, amber, frost, void |
+| `-glow intensity` | `1.2` | emissive glow intensity (0..3; 0 disables crystal core, rune, and vortex glow) |
+| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with moody arcane cavern lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-shards spires` | `7` | number of crystal spires or orbiting shards (1..64) |
+| `-type preset` | `cluster` | crystal or arcane prop preset: cluster, geode, runestone, magic-portal, floating-obelisk, mana-lantern, ley-pylon |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
