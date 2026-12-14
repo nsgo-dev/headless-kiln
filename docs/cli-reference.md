@@ -5781,45 +5781,63 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln textransform
+## kiln heightbake
 
-Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
+Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
 
 ```sh
-kiln textransform [flags] <input-image>
+kiln heightbake [flags] <heightmap-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
-| `-flip-h` |  | flip image horizontally |
-| `-flip-v` |  | flip image vertically |
+| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
+| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
+| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
+| `-directx` |  | invert green channel for DirectX -Y normal convention |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
-| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
-| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
-| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
-| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
+| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
+| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
+| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
 
-## kiln islands
+## kiln texhist
 
-Decompose a GLB into connected geometric shells, filter debris, or export loose parts.
+Compute texture histograms, audit PBR albedo limits and normalize levels.
 
 ```sh
-kiln islands [flags] <input.glb>
+kiln texhist [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-center-each` |  | recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir |
+| `-auto-levels` |  | stretch per-channel \[p01, p99\] range to \[0, 255\] when writing -o |
+| `-equalize` |  | apply luminance-preserving CDF histogram equalization when writing -o |
+| `-fix-pbr` |  | clamp out-of-range albedo RGB into \[pbr-min, pbr-max\] when writing -o |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-largest-only` |  | keep only the single largest passing shell by triangle count |
-| `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
-| `-min-tris N` | `1` | drop shells with fewer than N triangles |
-| `-o file` |  | output file (.glb) containing all kept shells merged together |
-| `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
-| `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
+| `-o file` |  | optional output PNG or JPEG file for the normalized texture |
+| `-pbr-max value` | `240` | maximum dielectric albedo sRGB value (1..255) |
+| `-pbr-min value` | `30` | minimum dielectric albedo sRGB value (0..254) |
+| `-strict` |  | exit non-zero when the PBR histogram audit fails |
+| `-type type` | `albedo` | PBR texture map type (albedo, roughness, metallic, ao or generic) |
+
+## kiln texlut
+
+Generate or apply game-engine horizontal strip 3D color grading LUTs.
+
+```sh
+kiln texlut [flags] [input-image]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lut file` |  | horizontal strip 3D LUT PNG file for -mode apply |
+| `-mode mode` | `apply` | operation mode (gen or apply) |
+| `-o file` |  | output image file (required; .png for gen, .png/.jpg/.jpeg for apply) |
+| `-preserve-alpha` | `true` | keep the original alpha channel unmodified in -mode apply |
+| `-preset preset` |  | LUT look preset (identity, teal-orange, noir-bw, vintage-warm, cyber-magenta, bleach-bypass, forest-emerald or horror-desat; defaults to identity in gen mode) |
+| `-size N` | `16` | LUT cube dimension N for -mode gen (8, 16 or 32; outputs N\*N x N strip PNG) |
+| `-strength strength` | `1` | LUT blend strength for -mode apply (0..1) |
 
 ## kiln skill
 
