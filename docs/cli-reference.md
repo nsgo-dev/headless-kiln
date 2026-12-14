@@ -14419,6 +14419,33 @@ kiln meshcrane [flags]
 | `-style style` | `tower` | crane style: tower, harbor, gantry, jib, or derrick |
 | `-yaw degrees` |  | upper jib/spreader slew rotation degrees around +Y |
 
+## kiln texcircuitry
+
+Synthesize seamless procedural sci-fi PCB, cyberpunk glowing traces, IC chip pads, and alien circuitry PBR textures.
+
+```sh
+kiln texcircuitry [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg-color #RRGGBB` |  | optional substrate #RRGGBB hex color override |
+| `-chips packages` | `4` | number of IC chip packages (0..16) |
+| `-density density` | `0.7` | trace fill density (0.2..1) |
+| `-grid count` | `24` | routing grid cell count (8..64) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR mode (albedo, emissive, height, metallic) |
+| `-o file` |  | output circuitry texture PNG file for -mode (required) |
+| `-out-emissive file` |  | optional companion emissive mask PNG file |
+| `-out-height file` |  | optional companion heightmap PNG file |
+| `-out-metallic file` |  | optional companion metallic mask PNG file |
+| `-pad-color #RRGGBB` |  | optional via pad #RRGGBB hex color override |
+| `-seed seed` | `42` | deterministic routing and chip layout seed |
+| `-style style` | `pcb` | circuitry visual style (pcb, cyberpunk, gold, blueprint, alien) |
+| `-trace-color #RRGGBB` |  | optional conductive trace #RRGGBB hex color override |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
