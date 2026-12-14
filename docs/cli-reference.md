@@ -8854,6 +8854,28 @@ kiln meshspherize [flags] <input.glb>
 | `-recompute-normals` | `true` | recompute smooth vertex normals after projection |
 | `-shape shape` | `sphere` | target projection shape: sphere, cylinder or cuboid |
 
+## kiln meshwave
+
+Deform GLB meshes with radial, linear, or crossed sinusoidal waves (Blender Wave modifier).
+
+```sh
+kiln meshwave [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amplitude metres` | `0.15` | wave peak amplitude in metres |
+| `-axis axis` | `y` | displacement axis: x, y, or z (case-insensitive) |
+| `-falloff metres` |  | radial attenuation cutoff radius in metres (>= 0; 0 disables falloff) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `radial` | wave mode: radial, linear, or crossed |
+| `-o file` |  | output GLB file (required) |
+| `-phase cycles` |  | phase offset in cycles (0..1 wraps seamlessly) |
+| `-pin-borders` |  | lock perimeter vertices near transverse bounding-box edges to zero displacement |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after wave deformation |
+| `-wave-axis axis` |  | propagation axis for linear mode: x, y, or z (default perpendicular to -axis) |
+| `-wavelength metres` | `1` | wave crest-to-crest period in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
