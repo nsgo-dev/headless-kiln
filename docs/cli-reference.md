@@ -6794,6 +6794,31 @@ kiln spaceport [flags]
 | `-type preset` | `landing-beacon` | spaceport prop preset: landing-beacon, cryo-container, customs-gate, boarding-gantry, fuel-pylon, flight-kiosk, cargo-hoverbed, spaceport-pad |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texmetallic
+
+Synthesize a PBR metallic and bare-metal edge-wear mask from an albedo texture.
+
+```sh
+kiln texmetallic [flags] <albedo-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-binary` |  | snap output strictly to 0 or 255 for binary metallic/dielectric masks |
+| `-edge-wear strength` | `0.6` | bare-metal edge-wear chip strength (0..1) |
+| `-invert` |  | invert the resulting metallic mask |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-luma-min floor` | `0.35` | minimum luminance floor for metallic classification (0..1) |
+| `-mode mode` | `luma-sat` | synthesis mode (luma-sat, edge-wear, painted or threshold) |
+| `-o file` |  | output grayscale RGBA PNG or JPEG file |
+| `-rust-cut strength` | `0.5` | rust-hue dielectric suppression strength in painted mode (0..1) |
+| `-sat-max ceiling` | `0.35` | maximum saturation ceiling for metallic classification (0..1) |
+| `-scale scale` | `1` | procedural wear noise frequency scale (>0) |
+| `-seed seed` | `1` | deterministic wear noise seed |
+| `-softness softness` | `0.1` | smoothstep transition softness (0..1) |
+| `-threshold threshold` | `0.5` | luminance threshold for threshold mode (0..1) |
+| `-tile` | `true` | enable periodic toroidal wrapping for tileable game textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
