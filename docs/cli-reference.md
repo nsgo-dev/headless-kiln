@@ -8754,6 +8754,25 @@ kiln texradial [flags]
 | `-twist twist` | `3` | spiral twist factor for vortex (-20..20) |
 | `-width width` | `256` | output sprite width in pixels (16..4096) |
 
+## kiln meshbend
+
+Bend GLB meshes smoothly into circular arcs along a configurable axis and direction.
+
+```sh
+kiln meshbend [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` | `90` | total bend arc angle in degrees across the active deform span \[-360, 360\] |
+| `-axis axis` | `x` | longitudinal axis along which the mesh stretches: x, y or z |
+| `-bend-axis axis` |  | transverse axis toward which the mesh curves: x, y or z (default: y for x/z, z for y) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-limit-max fraction` | `1` | upper deform limit fraction in (0, 1\] along -axis |
+| `-limit-min fraction` |  | lower deform limit fraction in \[0, 1) along -axis |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after bending |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

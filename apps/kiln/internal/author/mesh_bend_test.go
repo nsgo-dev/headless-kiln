@@ -3,10 +3,13 @@ package author
 import (
 	"bytes"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
@@ -379,6 +382,401 @@ func TestSimpleDeformValidationErrors(t *testing.T) {
 	}
 	for i, tc := range cases {
 		if _, _, err := BendMesh(pillar, tc); err == nil {
+			t.Errorf("case %d (%+v): expected error, got nil", i, tc)
+		}
+	}
+}
+
+// --- kiln meshbend tests ---
+
+// mbndMakeStripBuilt builds a subdivided rectangular strip along axisIdx in [-halfLen, +halfLen]
+// with cross-section thickness in [-thick/2, +thick/2] on the other two axes.
+// Vertex index layout: for segment s in [0..segs], 4 corners in order (b-,c-), (b+,c-), (b+,c+), (b-,c+).
+func mbndMakeStripBuilt(axisIdx int, length, thick float64, segs int) *scenemodel.Built {
+	halfL := 0.5 * length
+	halfT := 0.5 * thick
+	bIdx := (axisIdx + 1) % 3
+	cIdx := (axisIdx + 2) % 3
+
+	positions := make([]math3d.Vec3, 0, (segs+1)*4)
+	for s := 0; s <= segs; s++ {
+		t := float64(s) / float64(segs)
+		coordA := -halfL + t*length
+		corners := [4][2]float64{
+			{-halfT, -halfT},
+			{+halfT, -halfT},
+			{+halfT, +halfT},
+			{-halfT, +halfT},
+		}
+		for _, cr := range corners {
+			var v [3]float64
+			v[axisIdx] = coordA
+			v[bIdx] = cr[0]
+			v[cIdx] = cr[1]
+			positions = append(positions, math3d.Vec3{
+				X: float32(v[0]),
+				Y: float32(v[1]),
+				Z: float32(v[2]),
+			})
+		}
+	}
+
+	var indices []uint32
+	for s := 0; s < segs; s++ {
+		base0 := uint32(s * 4)
+		base1 := uint32((s + 1) * 4)
+		for side := uint32(0); side < 4; side++ {
+			next := (side + 1) % 4
+			a0, a1 := base0+side, base0+next
+			b0, b1 := base1+side, base1+next
+			indices = append(indices, a0, b0, b1, a0, b1, a1)
+		}
+	}
+
+	root := scene3d.NewNode("root")
+	node := scene3d.NewNode("strip")
+	root.AddChild(node)
+	return &scenemodel.Built{
+		Layers:  map[string]*scene3d.Node{"main": root},
+		Objects: map[string]*scene3d.Node{"strip": node},
+		Drawables: []*scenemodel.Drawable{
+			{
+				Node:   node,
+				Object: "strip",
+				Parts: []scenemodel.Part{
+					{
+						Mesh: render3d.Mesh{
+							Positions: positions,
+							Indices:   indices,
+						},
+						MeshID:     0,
+						MaterialID: 0,
+						Material: scenemodel.Material{
+							Name:      "road",
+							BaseColor: math3d.Vec4{X: 0.4, Y: 0.4, Z: 0.4, W: 1},
+							Roughness: 0.8,
+						},
+					},
+				},
+			},
+		},
+		Meshes:    1,
+		Materials: 1,
+	}
+}
+
+func mbndRingCenter(positions []math3d.Vec3, seg int) [3]float64 {
+	var sum [3]float64
+	base := seg * 4
+	for k := range 4 {
+		p := positions[base+k]
+		sum[0] += float64(p.X)
+		sum[1] += float64(p.Y)
+		sum[2] += float64(p.Z)
+	}
+	return [3]float64{sum[0] / 4, sum[1] / 4, sum[2] / 4}
+}
+
+func TestMeshBend90And180Arcs(t *testing.T) {
+	const (
+		length = 4.0
+		thick  = 0.2
+		segs   = 64
+	)
+
+	for _, angle := range []float64{90, 180, -90} {
+		built := mbndMakeStripBuilt(0, length, thick, segs)
+		opts := DefaultMeshBendOptions()
+		opts.Axis = "x"
+		opts.BendAxis = "y"
+		opts.Angle = angle
+
+		rep, err := BendMeshBuilt(built, opts)
+		if err != nil {
+			t.Fatalf("angle=%.0f: BendMeshBuilt: %v", angle, err)
+		}
+		if rep.PrimitivesProcessed != 1 || rep.VerticesProcessed != (segs+1)*4 {
+			t.Fatalf("angle=%.0f: unexpected counts: %+v", angle, rep)
+		}
+		if rep.Axis != "x" || rep.BendAxis != "y" || rep.AngleDeg != angle {
+			t.Fatalf("angle=%.0f: unexpected report header: %+v", angle, rep)
+		}
+
+		theta := angle * (math.Pi / 180.0)
+		expectedR := length / theta
+		if math.Abs(rep.Radius-math.Abs(expectedR)) > 1e-4 {
+			t.Fatalf("angle=%.0f: radius got %.6f want %.6f", angle, rep.Radius, math.Abs(expectedR))
+		}
+
+		pos := built.Drawables[0].Parts[0].Mesh.Positions
+		// Measure polyline arc length along the centerline.
+		arcLen := 0.0
+		prev := mbndRingCenter(pos, 0)
+		for s := 1; s <= segs; s++ {
+			cur := mbndRingCenter(pos, s)
+			dx, dy, dz := cur[0]-prev[0], cur[1]-prev[1], cur[2]-prev[2]
+			arcLen += math.Sqrt(dx*dx + dy*dy + dz*dz)
+			prev = cur
+		}
+		if math.Abs(arcLen-length) > 0.01 {
+			t.Fatalf("angle=%.0f: centerline arc length got %.5f want %.5f", angle, arcLen, length)
+		}
+
+		// Verify endpoints curve cleanly toward +Y (angle > 0) or -Y (angle < 0).
+		endPos := mbndRingCenter(pos, segs)
+		wantX := expectedR * math.Sin(theta/2)
+		wantY := expectedR * (1 - math.Cos(theta/2))
+		if math.Abs(endPos[0]-wantX) > 1e-3 || math.Abs(endPos[1]-wantY) > 1e-3 {
+			t.Fatalf("angle=%.0f: +end got (%.4f, %.4f) want (%.4f, %.4f)", angle, endPos[0], endPos[1], wantX, wantY)
+		}
+
+		startPos := mbndRingCenter(pos, 0)
+		if math.Abs(startPos[0]+wantX) > 1e-3 || math.Abs(startPos[1]-wantY) > 1e-3 {
+			t.Fatalf("angle=%.0f: -end got (%.4f, %.4f) want (%.4f, %.4f)", angle, startPos[0], startPos[1], -wantX, wantY)
+		}
+
+		// Verify recomputed normals are unit-length.
+		normals := built.Drawables[0].Parts[0].Mesh.Normals
+		if len(normals) != len(pos) {
+			t.Fatalf("angle=%.0f: expected %d normals, got %d", angle, len(pos), len(normals))
+		}
+		for i, n := range normals {
+			l := math.Sqrt(float64(n.X*n.X + n.Y*n.Y + n.Z*n.Z))
+			if math.Abs(l-1.0) > 1e-3 {
+				t.Fatalf("angle=%.0f: vertex %d normal not unit: len=%.5f", angle, i, l)
+			}
+		}
+	}
+}
+
+func TestMeshBendZeroAngleIdentity(t *testing.T) {
+	built := mbndMakeStripBuilt(0, 4.0, 0.2, 16)
+	orig := append([]math3d.Vec3(nil), built.Drawables[0].Parts[0].Mesh.Positions...)
+
+	opts := DefaultMeshBendOptions()
+	opts.Angle = 0
+	rep, err := BendMeshBuilt(built, opts)
+	if err != nil {
+		t.Fatalf("BendMeshBuilt zero angle: %v", err)
+	}
+	if rep.MaxDisplacement != 0 || rep.Radius != 0 {
+		t.Fatalf("expected zero displacement and radius for Angle=0, got %+v", rep)
+	}
+	got := built.Drawables[0].Parts[0].Mesh.Positions
+	for i := range orig {
+		if got[i] != orig[i] {
+			t.Fatalf("vertex %d changed at Angle=0: orig=%v got=%v", i, orig[i], got[i])
+		}
+	}
+}
+
+func TestMeshBendLimitsTangentEnds(t *testing.T) {
+	const (
+		length = 4.0
+		thick  = 0.2
+		segs   = 40
+	)
+	built := mbndMakeStripBuilt(0, length, thick, segs)
+	opts := DefaultMeshBendOptions()
+	opts.Axis = "x"
+	opts.BendAxis = "y"
+	opts.Angle = 90
+	opts.LimitMin = 0.25
+	opts.LimitMax = 0.75
+
+	rep, err := BendMeshBuilt(built, opts)
+	if err != nil {
+		t.Fatalf("BendMeshBuilt limits: %v", err)
+	}
+
+	activeLen := length * (opts.LimitMax - opts.LimitMin) // 2.0
+	theta := opts.Angle * (math.Pi / 180.0)
+	expectedR := activeLen / theta
+	if math.Abs(rep.Radius-expectedR) > 1e-4 {
+		t.Fatalf("radius got %.6f want %.6f", rep.Radius, expectedR)
+	}
+
+	pos := built.Drawables[0].Parts[0].Mesh.Positions
+	// Segments 30..40 are beyond LimitMax (u in [1.0, 2.0]), so they must form a straight line
+	// along the unit tangent (cos(pi/4), sin(pi/4)).
+	capPos := mbndRingCenter(pos, 30)
+	endPos := mbndRingCenter(pos, 40)
+	dx := endPos[0] - capPos[0]
+	dy := endPos[1] - capPos[1]
+	segLen := math.Hypot(dx, dy)
+	if math.Abs(segLen-1.0) > 1e-3 {
+		t.Fatalf("upper straight extension length got %.5f want 1.0", segLen)
+	}
+	wantDir := math.Sqrt(0.5)
+	if math.Abs(dx/segLen-wantDir) > 1e-3 || math.Abs(dy/segLen-wantDir) > 1e-3 {
+		t.Fatalf("upper extension direction got (%.4f, %.4f) want (%.4f, %.4f)", dx/segLen, dy/segLen, wantDir, wantDir)
+	}
+
+	// Midpoint of upper straight extension must lie strictly on the straight line between capPos and endPos.
+	midExt := mbndRingCenter(pos, 35)
+	wantMidX := 0.5 * (capPos[0] + endPos[0])
+	wantMidY := 0.5 * (capPos[1] + endPos[1])
+	if math.Abs(midExt[0]-wantMidX) > 1e-3 || math.Abs(midExt[1]-wantMidY) > 1e-3 {
+		t.Fatalf("upper extension not straight: mid=(%.4f,%.4f) want=(%.4f,%.4f)", midExt[0], midExt[1], wantMidX, wantMidY)
+	}
+
+	// Segments 0..10 are before LimitMin (u in [-2.0, -1.0]) and must form a symmetric straight extension.
+	loStart := mbndRingCenter(pos, 0)
+	loCap := mbndRingCenter(pos, 10)
+	loDx := loCap[0] - loStart[0]
+	loDy := loCap[1] - loStart[1]
+	loLen := math.Hypot(loDx, loDy)
+	if math.Abs(loLen-1.0) > 1e-3 {
+		t.Fatalf("lower straight extension length got %.5f want 1.0", loLen)
+	}
+	if math.Abs(loDx/loLen-wantDir) > 1e-3 || math.Abs(loDy/loLen+wantDir) > 1e-3 {
+		t.Fatalf("lower extension direction got (%.4f, %.4f) want (%.4f, %.4f)", loDx/loLen, loDy/loLen, wantDir, -wantDir)
+	}
+}
+
+func TestMeshBendAllAxisPairs(t *testing.T) {
+	cases := []struct {
+		axis     string
+		bendAxis string
+		wantBend string
+		axisIdx  int
+		bendIdx  int
+		thirdIdx int
+	}{
+		{axis: "x", bendAxis: "y", wantBend: "y", axisIdx: 0, bendIdx: 1, thirdIdx: 2},
+		{axis: "x", bendAxis: "z", wantBend: "z", axisIdx: 0, bendIdx: 2, thirdIdx: 1},
+		{axis: "y", bendAxis: "z", wantBend: "z", axisIdx: 1, bendIdx: 2, thirdIdx: 0},
+		{axis: "X", bendAxis: "", wantBend: "y", axisIdx: 0, bendIdx: 1, thirdIdx: 2},
+		{axis: "Y", bendAxis: "", wantBend: "z", axisIdx: 1, bendIdx: 2, thirdIdx: 0},
+		{axis: "Z", bendAxis: "", wantBend: "y", axisIdx: 2, bendIdx: 1, thirdIdx: 0},
+	}
+
+	for _, tc := range cases {
+		built := mbndMakeStripBuilt(tc.axisIdx, 4.0, 0.2, 32)
+		origPos := append([]math3d.Vec3(nil), built.Drawables[0].Parts[0].Mesh.Positions...)
+
+		opts := DefaultMeshBendOptions()
+		opts.Axis = tc.axis
+		opts.BendAxis = tc.bendAxis
+		opts.Angle = 90
+
+		rep, err := BendMeshBuilt(built, opts)
+		if err != nil {
+			t.Fatalf("pair %s->%s: %v", tc.axis, tc.bendAxis, err)
+		}
+		if rep.BendAxis != tc.wantBend {
+			t.Fatalf("pair %s->%q: bendAxis got %q want %q", tc.axis, tc.bendAxis, rep.BendAxis, tc.wantBend)
+		}
+		if rep.MaxDisplacement < 0.5 {
+			t.Fatalf("pair %s->%s: expected displacement > 0.5, got %.4f", tc.axis, rep.BendAxis, rep.MaxDisplacement)
+		}
+
+		// The third (unchanged) axis must remain untouched for every vertex.
+		gotPos := built.Drawables[0].Parts[0].Mesh.Positions
+		for i := range origPos {
+			o := [3]float32{origPos[i].X, origPos[i].Y, origPos[i].Z}
+			g := [3]float32{gotPos[i].X, gotPos[i].Y, gotPos[i].Z}
+			if math.Abs(float64(g[tc.thirdIdx]-o[tc.thirdIdx])) > 1e-5 {
+				t.Fatalf("pair %s->%s: vertex %d third axis %d changed: %.5f -> %.5f",
+					tc.axis, rep.BendAxis, i, tc.thirdIdx, o[tc.thirdIdx], g[tc.thirdIdx])
+			}
+		}
+	}
+}
+
+func TestMeshBendDeterminismAndGLB(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "road.glb")
+	out1 := filepath.Join(dir, "road-bent-1.glb")
+	out2 := filepath.Join(dir, "road-bent-2.glb")
+
+	built := mbndMakeStripBuilt(0, 6.0, 0.3, 32)
+	inBytes, _, err := scene.ExportGLB(built, nil)
+	if err != nil {
+		t.Fatalf("export input glb: %v", err)
+	}
+	if err := os.WriteFile(inPath, inBytes, 0o644); err != nil {
+		t.Fatalf("write input glb: %v", err)
+	}
+
+	opts := DefaultMeshBendOptions()
+	opts.Axis = "x"
+	opts.BendAxis = "z"
+	opts.Angle = 90
+
+	rep1, err := BendMeshGLB(inPath, out1, opts)
+	if err != nil {
+		t.Fatalf("BendMeshGLB 1: %v", err)
+	}
+	rep2, err := BendMeshGLB(inPath, out2, opts)
+	if err != nil {
+		t.Fatalf("BendMeshGLB 2: %v", err)
+	}
+
+	rep1Cmp, rep2Cmp := rep1, rep2
+	rep1Cmp.Output, rep2Cmp.Output = "", ""
+	if rep1Cmp != rep2Cmp {
+		t.Fatalf("reports differ:\n  1: %+v\n  2: %+v", rep1Cmp, rep2Cmp)
+	}
+
+	b1, err := os.ReadFile(out1)
+	if err != nil {
+		t.Fatalf("read out1: %v", err)
+	}
+	b2, err := os.ReadFile(out2)
+	if err != nil {
+		t.Fatalf("read out2: %v", err)
+	}
+	if !bytes.Equal(b1, b2) {
+		t.Fatalf("GLB output is not deterministic (%d vs %d bytes)", len(b1), len(b2))
+	}
+
+	doc, err := gltf.Load(b1, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load output: %v", err)
+	}
+	if len(doc.Meshes) == 0 || len(doc.Meshes[0].Primitives) == 0 {
+		t.Fatalf("output GLB has no mesh primitives")
+	}
+	posAccIdx, ok := doc.Meshes[0].Primitives[0].Attributes["POSITION"]
+	if !ok {
+		t.Fatalf("output GLB primitive missing POSITION attribute")
+	}
+	acc := doc.Accessors[posAccIdx]
+	if len(acc.Min) != 3 || len(acc.Max) != 3 {
+		t.Fatalf("output GLB POSITION accessor missing Min/Max bounds")
+	}
+	for k := range 3 {
+		if math.Abs(float64(acc.Min[k])-rep1.BoundsMin[k]) > 1e-3 || math.Abs(float64(acc.Max[k])-rep1.BoundsMax[k]) > 1e-3 {
+			t.Fatalf("accessor bounds[%d] = [%.4f, %.4f], report = [%.4f, %.4f]",
+				k, acc.Min[k], acc.Max[k], rep1.BoundsMin[k], rep1.BoundsMax[k])
+		}
+	}
+}
+
+func TestMeshBendValidationErrors(t *testing.T) {
+	built := mbndMakeStripBuilt(0, 2.0, 0.2, 4)
+
+	if _, err := BendMeshBuilt(nil, DefaultMeshBendOptions()); err == nil {
+		t.Error("expected error for nil built scene")
+	}
+
+	badCases := []MeshBendOptions{
+		{Axis: "x", BendAxis: "x", Angle: 90, LimitMin: 0, LimitMax: 1},
+		{Axis: "y", BendAxis: "y", Angle: 90, LimitMin: 0, LimitMax: 1},
+		{Axis: "w", BendAxis: "y", Angle: 90, LimitMin: 0, LimitMax: 1},
+		{Axis: "x", BendAxis: "w", Angle: 90, LimitMin: 0, LimitMax: 1},
+		{Axis: "x", BendAxis: "y", Angle: 361, LimitMin: 0, LimitMax: 1},
+		{Axis: "x", BendAxis: "y", Angle: -361, LimitMin: 0, LimitMax: 1},
+		{Axis: "x", BendAxis: "y", Angle: math.NaN(), LimitMin: 0, LimitMax: 1},
+		{Axis: "x", BendAxis: "y", Angle: math.Inf(1), LimitMin: 0, LimitMax: 1},
+		{Axis: "x", BendAxis: "y", Angle: 90, LimitMin: 0.5, LimitMax: 0.5},
+		{Axis: "x", BendAxis: "y", Angle: 90, LimitMin: 0.8, LimitMax: 0.2},
+		{Axis: "x", BendAxis: "y", Angle: 90, LimitMin: -0.1, LimitMax: 1.0},
+		{Axis: "x", BendAxis: "y", Angle: 90, LimitMin: 0.0, LimitMax: 1.1},
+	}
+	for i, tc := range badCases {
+		if _, err := BendMeshBuilt(built, tc); err == nil {
 			t.Errorf("case %d (%+v): expected error, got nil", i, tc)
 		}
 	}
