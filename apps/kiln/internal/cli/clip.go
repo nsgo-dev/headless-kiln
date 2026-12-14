@@ -23,8 +23,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|springs|graph|face <model.glb>",
-	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|springs|graph|face <model.glb>",
+	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation), bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -45,6 +45,9 @@ var clipFlags = map[string][]string{
 	anim.EditRetime:  {"clip", "speed", "trim"},
 	anim.EditLoop:    {"clip", "map", "blend", "anchor"},
 	anim.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
+	anim.EditLayer:   {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat"},
+	anim.EditMix:     {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat"},
+	anim.EditCurve:   {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
 	clipSprings:      {"clip", "map"},
 	clipFace:         {},
 	clipGraph:        {"graph", "state", "set", "duration"},
@@ -65,15 +68,17 @@ var clipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop", 
 
 type clipResult struct {
 	result
-	Op          string            `json:"op"`
-	Input       string            `json:"input"`
-	Output      string            `json:"output,omitempty"`
-	Clip        string            `json:"clip,omitempty"`
-	Replaced    []string          `json:"replaced,omitempty"`
-	Expressions int               `json:"expressions,omitempty"`
-	Gait        *anim.GaitReport  `json:"gait,omitempty"`
-	Edit        *anim.EditReport  `json:"edit,omitempty"`
-	Graph       *anim.GraphReport `json:"graph,omitempty"`
+	Op          string             `json:"op"`
+	Input       string             `json:"input"`
+	Output      string             `json:"output,omitempty"`
+	Clip        string             `json:"clip,omitempty"`
+	Replaced    []string           `json:"replaced,omitempty"`
+	Expressions int                `json:"expressions,omitempty"`
+	Gait        *anim.GaitReport   `json:"gait,omitempty"`
+	Edit        *anim.EditReport   `json:"edit,omitempty"`
+	NLA         *anim.NLAReport    `json:"nla,omitempty"`
+	FCurve      *anim.FCurveReport `json:"fcurve,omitempty"`
+	Graph       *anim.GraphReport  `json:"graph,omitempty"`
 	// Springs is what the spring bake simulated, absent when the rig has no chains or -springs is off.
 	Springs *anim.SpringReport `json:"springs,omitempty"`
 }
@@ -84,16 +89,38 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		graphFile, state, expressions     string
 		groundScene, ground, platformAnim string
 		springs, springLoop               string
+		mask, limitRot                    string
+		maskChildren                      bool
 		sets                              graphSettings
 		fps, cycles                       int
 		g                                 anim.GaitOptions
 		e                                 anim.EditOptions
+		nla                               anim.NLAOptions
+		fc                                anim.FCurveOptions
 		asJSON                            bool
 	)
 	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or alone with clip face")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's)")
-	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join: the rig's clip `name` to edit")
+	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join, layer, mix, curve: the rig's clip `name` to edit")
+	fs.StringVar(&nla.Overlay, "overlay", "", "layer, mix: overlay clip `name` layered onto -clip")
+	fs.StringVar(&nla.Mode, "mode", anim.NLAModeReplace, "layer, mix: blend mode, `replace` or add")
+	fs.StringVar(&nla.AddRef, "add-ref", anim.NLAAddRefFirst, "layer, mix (-mode add): additive delta reference pose, `first` (overlay frame 0) or rest (rig rest pose)")
+	fs.StringVar(&mask, "mask", "", "layer, mix, curve: bone mask preset (upper_body, lower_body, arms, head, spine, all) or comma-separated bone `names`")
+	fs.BoolVar(&maskChildren, "mask-children", true, "layer, mix, curve: expand explicit bones in -mask to their hierarchy descendants")
+	fs.Float64Var(&nla.Offset, "offset", 0, "layer, mix: overlay start time in `seconds`")
+	fs.Float64Var(&nla.Weight, "weight", 1, "layer, mix: layer influence in `0..1`")
+	fs.Float64Var(&nla.EaseIn, "ease-in", 0, "layer, mix: overlay ease-in duration in `seconds`")
+	fs.Float64Var(&nla.EaseOut, "ease-out", 0, "layer, mix: overlay ease-out duration in `seconds`")
+	fs.IntVar(&nla.Repeat, "repeat", 1, "layer, mix: number of consecutive overlay `repeats`")
+	fs.IntVar(&fc.Step, "step", 0, "curve: quantize sampling to `N`-frame holds with STEP interpolation")
+	fs.Float64Var(&fc.Noise, "noise", 0, "curve: deterministic fractal noise `amplitude` (degrees for rotation, scaled metres for root/translating bones)")
+	fs.Float64Var(&fc.NoiseFreq, "noise-freq", 2, "curve: fractal noise frequency in `Hz`")
+	fs.Int64Var(&fc.NoiseSeed, "noise-seed", 0, "curve: deterministic noise `seed`")
+	fs.IntVar(&fc.Smooth, "smooth", 0, "curve: Gaussian smoothing `iterations` over sampled channels")
+	fs.IntVar(&fc.SmoothWindow, "smooth-window", 5, "curve: Gaussian smoothing kernel width in `frames`")
+	fs.Float64Var(&fc.Simplify, "simplify", 0, "curve: Ramer-Douglas-Peucker keyframe decimation `tolerance` (degrees for rotation, units for translation/scale/morph)")
+	fs.StringVar(&limitRot, "limit-rot", "", "curve: clamp masked bones' Euler XYZ angles to `minX,maxX,minY,maxY,minZ,maxZ` degrees")
 	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing")
 	fs.Float64Var(&e.Match, "match", 0, "join: search up to `seconds` into the next clip for the closest pose and motion, trimming earlier keys and events")
 	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
@@ -213,6 +240,64 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if op == anim.EditJoin && e.Next == "" {
 			return usagef("clip join needs -next, the second clip")
 		}
+		isLayer := op == anim.EditLayer || op == anim.EditMix
+		isCurve := op == anim.EditCurve
+		if isLayer {
+			if nla.Overlay == "" {
+				return usagef("clip %s needs -overlay, the overlay clip", op)
+			}
+			if nla.Mode != anim.NLAModeReplace && nla.Mode != anim.NLAModeAdd {
+				return usagef("-mode must be replace or add, got %q", nla.Mode)
+			}
+			if nla.AddRef != anim.NLAAddRefFirst && nla.AddRef != anim.NLAAddRefRest {
+				return usagef("-add-ref must be first or rest, got %q", nla.AddRef)
+			}
+			if nla.Weight < 0 || nla.Weight > 1 || math.IsNaN(nla.Weight) || math.IsInf(nla.Weight, 0) {
+				return usagef("-weight must be in 0..1, got %g", nla.Weight)
+			}
+			if nla.Offset < 0 || math.IsNaN(nla.Offset) || math.IsInf(nla.Offset, 0) {
+				return usagef("-offset must be finite and nonnegative, got %g", nla.Offset)
+			}
+			if nla.EaseIn < 0 || math.IsNaN(nla.EaseIn) || math.IsInf(nla.EaseIn, 0) {
+				return usagef("-ease-in must be finite and nonnegative, got %g", nla.EaseIn)
+			}
+			if nla.EaseOut < 0 || math.IsNaN(nla.EaseOut) || math.IsInf(nla.EaseOut, 0) {
+				return usagef("-ease-out must be finite and nonnegative, got %g", nla.EaseOut)
+			}
+			if nla.Repeat < 1 {
+				return usagef("-repeat must be at least 1, got %d", nla.Repeat)
+			}
+		}
+		if isCurve {
+			if fc.Step < 0 {
+				return usagef("-step must not be negative, got %d", fc.Step)
+			}
+			if fc.Noise < 0 || math.IsNaN(fc.Noise) || math.IsInf(fc.Noise, 0) {
+				return usagef("-noise must be finite and nonnegative, got %g", fc.Noise)
+			}
+			if fc.NoiseFreq <= 0 || math.IsNaN(fc.NoiseFreq) || math.IsInf(fc.NoiseFreq, 0) {
+				return usagef("-noise-freq must be positive and finite, got %g", fc.NoiseFreq)
+			}
+			if fc.Smooth < 0 {
+				return usagef("-smooth must not be negative, got %d", fc.Smooth)
+			}
+			if fc.SmoothWindow < 1 {
+				return usagef("-smooth-window must be at least 1, got %d", fc.SmoothWindow)
+			}
+			if fc.Simplify < 0 || math.IsNaN(fc.Simplify) || math.IsInf(fc.Simplify, 0) {
+				return usagef("-simplify must be finite and nonnegative, got %g", fc.Simplify)
+			}
+			if limitRot != "" {
+				lim, err := anim.ParseRotLimits(limitRot)
+				if err != nil {
+					return usagef("%v", err)
+				}
+				fc.LimitRot = &lim
+			}
+			if fc.Step <= 1 && fc.Noise == 0 && fc.Smooth == 0 && fc.Simplify == 0 && fc.LimitRot == nil {
+				return usagef("clip curve needs at least one modifier (-step > 1, -noise, -smooth, -simplify or -limit-rot)")
+			}
+		}
 		if math.IsNaN(e.Blend) || math.IsInf(e.Blend, 0) {
 			return usagef("-blend must be finite")
 		}
@@ -278,6 +363,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				name = op
 			case op == anim.EditJoin:
 				name = src + "_" + e.Next
+			case isLayer:
+				name = src + "_" + nla.Overlay
 			case graph && state != "":
 				name = state
 			case graph:
@@ -386,6 +473,30 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				if !rep.InPlace {
 					summary += fmt.Sprintf(", %.4g m/s", rep.Speed)
 				}
+			}
+		case isLayer:
+			nla.Base, nla.Mask, nla.MaskChildren, nla.Map, nla.FPS = src, mask, maskChildren, bm, fps
+			var rep anim.NLAReport
+			an, rep, err = anim.LayerClips(model, nla)
+			if err != nil {
+				return fail(err)
+			}
+			doc.NLA = &rep
+			summary = fmt.Sprintf("%s %s onto %s (%s, weight %.3g), %.4g s, %d frames", op, rep.Overlay, rep.Base, rep.Mode, rep.Weight, rep.Duration, rep.Frames)
+			for _, ev := range rep.Events {
+				summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
+			}
+		case isCurve:
+			fc.Clip, fc.Mask, fc.MaskChildren, fc.Map, fc.FPS = src, mask, maskChildren, bm, fps
+			var rep anim.FCurveReport
+			an, rep, err = anim.ApplyFCurve(model, fc)
+			if err != nil {
+				return fail(err)
+			}
+			doc.FCurve = &rep
+			summary = fmt.Sprintf("curve of %s, %.4g s, %d frames, keys %d -> %d", rep.Source, rep.Duration, rep.Frames, rep.KeysBefore, rep.KeysAfter)
+			for _, ev := range rep.Events {
+				summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
 			}
 		default:
 			e.Op, e.Clip, e.Map, e.FPS = op, src, bm, fps
