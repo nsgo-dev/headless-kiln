@@ -7720,6 +7720,30 @@ kiln vetclinic [flags]
 | `-type preset` | `exam-table` | vetclinic prop preset: exam-table, kennel-bank, xray-lightbox, supply-cart, pet-scale, reception-desk, grooming-tub, vet-exam-room |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texvignette
+
+Apply a radial, box, or superellipse vignette, alpha border fade, or decal falloff mask to a texture.
+
+```sh
+kiln texvignette [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center-x center` | `0.5` | normalized horizontal center in \[0..1\] |
+| `-center-y center` | `0.5` | normalized vertical center in \[0..1\] |
+| `-color color` | `#000000` | target hex color (#RGB or #RRGGBB) used when -mode is color |
+| `-invert` |  | invert falloff to fade the center instead of the outer edges |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `alpha` | vignette mode: alpha (fade border alpha), darken (darken RGB toward black), or color (blend RGB toward -color) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-power exponent` | `1` | falloff curve exponent (>0; higher values push fade closer to the edge) |
+| `-radius radius` | `0.65` | inner untouched radius in \[0..1\] before falloff begins |
+| `-roundness exponent` | `4` | superellipse Lp exponent (>=1; 2 matches circle, higher values approach box) |
+| `-shape shape` | `circle` | falloff shape: circle (elliptical radial), box (rectangular Chebyshev), or superellipse (rounded-rect Lp norm) |
+| `-softness width` | `0.35` | transition width in (0..1\] from inner radius to full falloff |
+| `-strength strength` | `1` | maximum falloff strength in \[0..1\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
