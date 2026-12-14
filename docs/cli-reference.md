@@ -5841,25 +5841,25 @@ kiln fitscale [flags] <input.glb>
 | `-yaw degrees` |  | rotate around the Y axis by degrees before measuring and scaling |
 | `-zup-to-yup` |  | rotate -90 degrees around X to convert Blender/CAD Z-up to glTF Y-up before measuring and scaling |
 
-## kiln pagoda
+## kiln museum
 
-Generate procedural East-Asian pagodas, stone lanterns, bamboo fountains, tea pavilions, moon bridges, zen gardens and incense censers.
+Generate procedural museum, art gallery, and exhibition hall prop assets (pedestal cases, framed paintings, velvet stanchions, fossil skeletons, marble busts, info plaques, gallery benches and exhibition halls).
 
 ```sh
-kiln pagoda [flags]
+kiln museum [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with tranquil style-matched lighting |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with gallery lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `vermilion-classic` | material and lighting style: vermilion-classic, cedar-zen, autumn-gold, mist-jade |
-| `-type preset` | `tiered-pagoda` | pagoda or zen garden preset: tiered-pagoda, stone-lantern, bamboo-fountain, tea-pavilion, moon-bridge, zen-garden, incense-censer, zen-courtyard |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
+| `-style style` | `classical-marble` | curatorial material style: classical-marble, modern-minimal, egyptian-gold, nocturne-heist |
+| `-type preset` | `pedestal-case` | museum prop preset: pedestal-case, framed-painting, velvet-stanchion, fossil-skeleton, marble-bust, info-plaque, gallery-bench, exhibition-hall |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
 
