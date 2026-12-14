@@ -590,6 +590,25 @@ kiln matops [flags] list <model.glb> | merge <model.glb> | edit <model.glb> | as
 | `-roughness [0, 1]` | `-1` | edit: perceptual roughness override in \[0, 1\] |
 | `-tol tolerance` | `0.01` | merge: per-channel PBR parameter tolerance (>= 0) |
 
+## kiln parts
+
+List, split by part/material/island, merge and filter GLB model parts.
+
+```sh
+kiln parts [flags] list <model.glb> | split <model.glb> | merge <a.glb> <b.glb> [...] | filter <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-by mode` | `part` | split: separation mode: part, material or island |
+| `-center-pivot mode` | `none` | split: recenter each split piece's origin (mode: none, bottom or center) |
+| `-drop globs` |  | filter: comma-separated part name globs to drop (such as "\*\_Collider,\*\_Helper") |
+| `-join-same-material` |  | merge: deduplicate identical materials and join compatible rigid parts sharing a material |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep globs` |  | filter: comma-separated part name globs to keep (such as "Head\*,Torso\*") |
+| `-o file` |  | merge, filter: output GLB file |
+| `-out-dir directory` |  | split: output directory for separated .glb files (default out/\<name>-parts) |
+
 ## kiln atlas
 
 Combine multiple GLB materials into a single packed PBR texture atlas and merge static parts into one draw call.
