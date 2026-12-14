@@ -3461,6 +3461,48 @@ kiln vfxtrail [flags]
 | `-type type` |  | trail VFX type: slash-arc, spin-vortex, thrust-cone, projectile-ribbon, claw-swipe or shockwave-ring (required) |
 | `-with-texture` |  | embed procedural streak/alpha-gradient PNG textures in the GLB |
 
+## kiln track
+
+Generate a procedural banked racetrack, speedway or circuit with kerbs, barriers, gantry and AI waypoints.
+
+```sh
+kiln track [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bank degrees` | `12` | maximum corner banking angle in degrees (0-45) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `gp` | circuit layout: oval, gp, figure8, rally, kart, custom |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,y,z` |  | semicolon-separated 3D x,y,z control points for -layout custom (at least 3 points) |
+| `-samples samples` |  | uniform arc-length loop samples (0 chooses automatically) |
+| `-scale scale` | `1` | uniform circuit scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `asphalt` | surface theme: asphalt, dirt, futuristic |
+| `-waypoints .json` |  | optional output .json file for dense AI racing-line and checkpoint waypoints |
+| `-width metres` | `12` | drivable track surface width in metres (default 12.0) |
+
+## kiln pickup
+
+Generate procedural RPG and shooter game pickups, collectibles and loot containers.
+
+```sh
+kiln pickup [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-emissive multiplier` | `2.5` | emissive glow intensity multiplier (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-open fraction` |  | lid opening fraction in \[0, 1\] for treasure-chest |
+| `-pivot mode` | `bottom` | origin mode: bottom (rests flush on Y=0) or center (geometric center at origin for hovering/spinning) |
+| `-rarity tier` | `common` | rarity tier tuning trim metal and emissive glow: common, uncommon, rare, epic, or legendary |
+| `-scale factor` | `1` | uniform scale factor applied to the pickup |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `health-potion` | pickup type: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
