@@ -350,6 +350,25 @@ func TestClipEdits(t *testing.T) {
 	}
 	same("loop seam", g.pose(t, "part_loop", 0.7), g.pose(t, "part_loop", 0))
 
+	// Use the exported GLB player to check the foot velocity across the wrap, including parent rotations.
+	for _, name := range []string{"foot_l", "foot_r"} {
+		foot := func(at float64) float32 { return g.pose(t, "part_loop", at)[name].Z }
+		incoming := foot(.7) - foot(.7-1./30)
+		outgoing := foot(1./30) - foot(0)
+		if outgoing >= -.02 || math.Abs(float64(incoming-outgoing)) > .002 {
+			t.Errorf("%s displacement jumped from %g to %g metres per frame", name, incoming, outgoing)
+		}
+		// Check the entire blend so the discontinuity cannot simply move one frame earlier.
+		prev, cur := foot(14./30), foot(15./30)
+		for k := 16; k <= 21; k++ {
+			next := foot(float64(k) / 30)
+			if math.Abs(float64(next-2*cur+prev)) > .087 {
+				t.Errorf("%s displacement changed too abruptly at frame %d", name, k-1)
+			}
+			prev, cur = cur, next
+		}
+	}
+
 	// Refusals.
 	rig := filepath.Join(dir, "rig.glb")
 	for _, c := range []struct {
