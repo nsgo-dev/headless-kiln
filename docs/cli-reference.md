@@ -7177,6 +7177,26 @@ kiln barbershop [flags]
 | `-type preset` | `barber-chair` | barbershop prop preset: barber-chair, barber-pole, mirror-station, towel-warmer, waiting-sofa, shampoo-basin, coat-rack, classic-barbershop |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln teahouse
+
+Generate procedural traditional Japanese teahouse, engawa veranda, stone lantern and chashitsu prop assets.
+
+```sh
+kiln teahouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched teahouse lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `kyoto-cedar` | material and lighting style: kyoto-cedar, autumn-maple, moss-granite, snow-hinoki |
+| `-type preset` | `tea-table` | teahouse prop preset: tea-table, stone-lantern, bamboo-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge, zen-teahouse |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
