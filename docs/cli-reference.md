@@ -14265,6 +14265,27 @@ kiln meshpotion [flags]
 | `-seed seed` | `1` | deterministic RNG seed for subtle glass and bubble variation |
 | `-style style` | `round` | potion bottle style: round, conical, vial, square, or elixir |
 
+## kiln meshtorch
+
+Generate procedural dungeon wall sconce, handheld wood, iron cage brazier, tiki, and arcane crystal torches with optional emissive flame and wall bracket.
+
+```sh
+kiln meshtorch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bracket` | `true` | add wrought-iron wall mounting plate and ring holder (defaults true for sconce and cage, false for others unless set) |
+| `-flame-color #RRGGBB` | `#ff7b1c` | emissive flame/crystal sRGB #RRGGBB base color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | torch shaft length in metres (0 uses style default: 0.65m, or 1.5m for tiki) |
+| `-lit` | `true` | generate sculpted emissive flame or glowing crystal submesh |
+| `-metal-color #RRGGBB` | `#3b3e42` | iron/metal fittings sRGB #RRGGBB base color |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic seed for organic flame and wood variation |
+| `-style style` | `sconce` | torch style: sconce, handheld, cage, tiki, or arcane |
+| `-wood-color #RRGGBB` | `#5c3a21` | wood shaft sRGB #RRGGBB base color |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
