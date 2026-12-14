@@ -567,7 +567,7 @@ func (p *rigPose) supportAnchor(m *anim3d.BoneMap, hips int, blend float64, outg
 	return "right"
 }
 
-// Align hips at mid-blend or match a foot at the two boundaries. Translating the root preserves the bone lengths.
+// Align hips at mid-blend, integrate hip velocities or match a foot at the two boundaries. Translating the root preserves the bone lengths.
 func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first func(float64) []math3d.Transform, rep *EditReport) (func(float64) []math3d.Transform, float64, []scene.GLBClipEvent, error) {
 	idx := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == o.Next })
 	if idx < 0 || o.Next == "" {
@@ -629,7 +629,9 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 	anchor := hips
 	var swing gaitLeg
 	rep.Anchor = "hips"
-	if o.Anchor != "" && o.Anchor != "hips" {
+	if o.Anchor == "velocity" {
+		rep.Anchor = "velocity"
+	} else if o.Anchor != "" && o.Anchor != "hips" {
 		role := map[string]string{"left": "LeftFoot", "right": "RightFoot"}[o.Anchor]
 		anchor, ok = p.rig.BoneIndex(m.Bones[role])
 		if !ok || role == "" || !p.rig.IsDescendant(hips, anchor) {
@@ -660,6 +662,12 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 	to := p.globals(sampleNext(blend * (1 - phase)))
 	delta := from[anchor].Pos.Sub(to[anchor].Pos)
 	delta.Y = 0
+	var path func(float64) math3d.Vec3
+	if o.Anchor == "velocity" {
+		path = p.joinHipPath(first, sampleNext, hips, start, src, o.FPS)
+		delta = path(src).Sub(p.globals(sampleNext(blend))[hips].Pos)
+		delta.Y = 0
+	}
 	sample := func(t float64) []math3d.Transform {
 		if t <= start {
 			return first(t)
@@ -674,6 +682,11 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 		w := u * u * (3 - 2*u)
 		for j := range a {
 			a[j] = a[j].Lerp(b[j], w)
+		}
+		if path != nil {
+			correction := path(t).Sub(p.globals(a)[hips].Pos)
+			correction.Y = 0
+			a[root].Pos = a[root].Pos.Add(correction)
 		}
 		if anchor != hips {
 			// Interpolating local angles moves a planted foot in an arc. Restore its model-space path and orientation without stretching bones.
@@ -701,6 +714,38 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 		}
 	}
 	return sample, start + length, events, nil
+}
+
+// joinHipPath blends displacements instead of positions so a speed change cannot introduce a backwards step. Include both overlap boundaries even when they fall between output keys.
+func (p *rigPose) joinHipPath(first, second func(float64) []math3d.Transform, hips int, start, end float64, fps int) func(float64) math3d.Vec3 {
+	times := []float64{start}
+	for k := int(math.Floor(start*float64(fps))) + 1; float64(k)/float64(fps) < end; k++ {
+		times = append(times, float64(k)/float64(fps))
+	}
+	times = append(times, end)
+	a, b := p.globals(first(start))[hips].Pos, p.globals(second(0))[hips].Pos
+	path := make([]math3d.Vec3, len(times))
+	path[0] = a
+	for i := 1; i < len(times); i++ {
+		t := times[i]
+		x, y := p.globals(first(t))[hips].Pos, p.globals(second(t - start))[hips].Pos
+		// Average smoothstep over the interval so partial frames do not bias a constant-speed stop.
+		u, v := (times[i-1]-start)/(end-start), (t-start)/(end-start)
+		mid := (u + v) / 2
+		w := float32(smoothstep(0, 1, mid) + (1-2*mid)*(v-u)*(v-u)/4)
+		path[i] = path[i-1].Add(x.Sub(a).Lerp(y.Sub(b), w))
+		a, b = x, y
+	}
+	return func(t float64) math3d.Vec3 {
+		i, exact := slices.BinarySearch(times, t)
+		if exact || i == 0 {
+			return path[i]
+		}
+		if i == len(times) {
+			return path[i-1]
+		}
+		return path[i-1].Lerp(path[i], float32((t-times[i-1])/(times[i]-times[i-1])))
+	}
 }
 
 // editMorphs samples facial and other shape keys on the same time grid as the bones. An absent join partner contributes the node's default weights.

@@ -396,6 +396,7 @@ func TestClipEdits(t *testing.T) {
 		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "0.01", rig}, ExitFailed, "two frame intervals"},
 		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "NaN", rig}, ExitUsage, "-blend"},
 		{[]string{"walk", "-clip", "walk", rig}, ExitUsage, "does not take -clip"},
+		{[]string{"loop", "-clip", "walk", "-anchor", "velocity", rig}, ExitUsage, "-anchor"},
 		{[]string{"loop", "-clip", "walk", "-anchor", "right", rig}, ExitFailed, "travelling clip"},
 		{[]string{"loop", "-clip", "nope", rig}, ExitFailed, `no clip "nope"`},
 		{[]string{"retime", "-clip", "walk", "-trim", "0.5,2", rig}, ExitFailed, "0 <= start < end <= 1"},
@@ -1304,6 +1305,49 @@ func TestClipLoopSupportTransfer(t *testing.T) {
 		}
 		if low < 0 || low > .007 {
 			t.Fatalf("lost floor contact at %d/120 s: %g m", k, low)
+		}
+	}
+}
+
+func TestClipJoinVelocity(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120")
+	clipRun(t, dir, "idle", "-duration", "1")
+	clipRun(t, dir, "reverse", "-clip", "walk", "-name", "back")
+	for _, pair := range [][3]string{{"walk", "idle", "0.4"}, {"idle", "walk", "0.4"}, {"walk", "back", "0.4"}, {"walk", "idle", "0.37"}} {
+		args := []string{"join", "-clip", pair[0], "-next", pair[1], "-blend", pair[2]}
+		base := clipRun(t, dir, args...)
+		out := clipRun(t, dir, append(args, "-anchor", "velocity", "-name", "smooth")...)
+		if out.Edit.Anchor != "velocity" || out.Edit.Duration != base.Edit.Duration || !reflect.DeepEqual(out.Edit.Events, base.Edit.Events) {
+			t.Fatalf("%v: unexpected join report %+v", pair, out.Edit)
+		}
+		g := newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+		var prev, speed float32
+		for i := 17; i <= 31; i++ {
+			at := float64(i) / 30
+			pos := g.pose(t, "smooth", at)["pelvis"]
+			ref := g.pose(t, base.Clip, at)["pelvis"]
+			if math.Abs(float64(ref.Y-pos.Y)) > 1e-5 || i == 17 && !pos.ApproxEqual(ref, .0001) || i == 31 && math.Abs(float64(pos.Z-ref.Z)) > .0001 {
+				t.Fatalf("%v at %g: got %v, original %v", pair, at, pos, ref)
+			}
+			v := (pos.Z - prev) * 30
+			if i > 18 && (pair[0] == "idle" && v < speed-.0001 || pair[0] == "walk" && v > speed+.0001) {
+				t.Fatalf("%v at %g: speed %g after %g", pair, at, v, speed)
+			}
+			speed, prev = v, pos.Z
+		}
+		offset := g.pose(t, "smooth", 1)["pelvis"].Sub(g.pose(t, base.Clip, 1)["pelvis"])
+		for _, at := range []float64{.633333, .8, .966667, 1, 1.25, 1.6} {
+			got, want := g.pose(t, "smooth", at), g.pose(t, base.Clip, at)
+			delta := got["pelvis"].Sub(want["pelvis"])
+			if at >= 1 && !delta.ApproxEqual(offset, 1e-5) {
+				t.Fatalf("%v: downstream offset changed at %g", pair, at)
+			}
+			for _, name := range clipJoints {
+				if !got[name].ApproxEqual(want[name].Add(delta), 1e-5) {
+					t.Fatalf("%v: changed relative pose of %s at %g", pair, name, at)
+				}
+			}
 		}
 	}
 }
