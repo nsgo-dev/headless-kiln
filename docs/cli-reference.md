@@ -7000,6 +7000,26 @@ kiln meshscale [flags] <input.glb>
 | `-sz factor` |  | optional Z-axis scale factor overriding -scale |
 | `-unit preset` | `none` | physical unit conversion preset: none, cm-to-m, mm-to-m, inch-to-m, ft-to-m, m-to-cm or m-to-mm |
 
+## kiln animoffset
+
+Phase-shift and time-offset cyclic animation clips with exact periodic wrap-around.
+
+```sh
+kiln animoffset [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-append` |  | keep original clips and append shifted clip(s) instead of replacing in place |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-count N` | `1` | number of evenly staggered phase-offset variants N (>= 1; names \<orig>\_p1..\_pN when > 1) |
+| `-fps fps` | `30` | uniform resampling fps (0 preserves keyframe density) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` |  | output clip name (or base name when -count > 1; requires a single target clip) |
+| `-o file` |  | output file (.glb), required |
+| `-phase [0,1)` |  | normalized cyclic phase offset in \[0,1) (wrapped modulo 1; excludes -shift-sec) |
+| `-shift-sec seconds` |  | cyclic time offset in seconds (wrapped modulo clip duration; excludes -phase) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
