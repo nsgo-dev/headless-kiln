@@ -1,0 +1,184 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var wireCommand = &command{
+	name:    "wire",
+	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Convert mesh edges into 3D wireframe struts, trusses and cages",
+	define:  defineWire,
+}
+
+type wireResult struct {
+	result
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.WireframeReport
+}
+
+func defineWire(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out           string
+		thickness     float64
+		sides         int
+		skipDiagonals bool
+		minAngle      float64
+		joints        bool
+		replace       bool
+		colorHex      string
+		metallic      float64
+		roughness     float64
+		emissive      float64
+		asJSON        bool
+	)
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-wire.glb)")
+	fs.Float64Var(&thickness, "thickness", author.DefaultWireThickness, "strut cross-section radius in `metres` (> 0)")
+	fs.IntVar(&sides, "sides", author.DefaultWireSides, fmt.Sprintf("cross-section side count `N` (%d-%d: 4 square beams, 6 hexagonal struts, 8 smooth pipes)", author.MinWireSides, author.MaxWireSides))
+	fs.BoolVar(&skipDiagonals, "skip-diagonals", true, "reconstruct coplanar quads and skip internal coplanar quad diagonals")
+	fs.Float64Var(&minAngle, "min-angle", 0, "optional crease angle filter in `degrees` (0-180): only turn edges sharper than this angle into struts")
+	fs.BoolVar(&joints, "joints", true, "place spherical joint hubs at every vertex where struts meet so angled junctions have no gaps")
+	fs.BoolVar(&replace, "replace", true, "replace the original surface with the 3D wireframe; false keeps the surface underneath with a distinct wireframe material slot")
+	fs.StringVar(&colorHex, "color", author.DefaultWireColor, "wireframe material sRGB hex colour `#RRGGBB`")
+	fs.Float64Var(&metallic, "metallic", author.DefaultWireMetallic, "wireframe material PBR metallic factor `f` in [0, 1]")
+	fs.Float64Var(&roughness, "roughness", author.DefaultWireRoughness, "wireframe material PBR roughness factor `f` in [0, 1]")
+	fs.Float64Var(&emissive, "emissive", author.DefaultWireEmissive, "wireframe emissive intensity multiplier `f` (>= 0) scaled by -color for glowing hologram wireframes")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("wire takes one model or scene file, got %d arguments", len(args))
+		}
+		if math.IsNaN(thickness) || math.IsInf(thickness, 0) || thickness <= 0 {
+			return usagef("-thickness must be > 0, got %v", thickness)
+		}
+		if sides < author.MinWireSides || sides > author.MaxWireSides {
+			return usagef("-sides must be between %d and %d, got %d", author.MinWireSides, author.MaxWireSides, sides)
+		}
+		if math.IsNaN(minAngle) || math.IsInf(minAngle, 0) || minAngle < 0 || minAngle > 180 {
+			return usagef("-min-angle must be in [0, 180], got %v", minAngle)
+		}
+		if math.IsNaN(metallic) || math.IsInf(metallic, 0) || metallic < 0 || metallic > 1 {
+			return usagef("-metallic must be in [0, 1], got %v", metallic)
+		}
+		if math.IsNaN(roughness) || math.IsInf(roughness, 0) || roughness < 0 || roughness > 1 {
+			return usagef("-roughness must be in [0, 1], got %v", roughness)
+		}
+		if math.IsNaN(emissive) || math.IsInf(emissive, 0) || emissive < 0 {
+			return usagef("-emissive must be >= 0, got %v", emissive)
+		}
+		if _, err := author.ParseWireframeColor(colorHex); err != nil {
+			return usagef("-color %q must be a 6-digit hex colour (#RRGGBB)", colorHex)
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-wire.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := wireResult{
+			result: result{Version: jsonVersion, Command: "wire"},
+			Input:  inPath,
+			Format: format,
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := author.WireframeBuilt(sc.Built, author.WireframeOptions{
+			Thickness:     thickness,
+			Sides:         sides,
+			SkipDiagonals: skipDiagonals,
+			MinAngleDeg:   minAngle,
+			Joints:        joints,
+			Replace:       replace,
+			Color:         colorHex,
+			Metallic:      metallic,
+			Roughness:     roughness,
+			Emissive:      emissive,
+		})
+		if err != nil {
+			return err
+		}
+		doc.WireframeReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(sc.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout,
+				"%s (verts %d->%d, tris %d->%d, struts %d, joints %d, skipped-diagonals %d, %d bytes)\n",
+				out,
+				rep.Before.Vertices, rep.After.Vertices,
+				rep.Before.Triangles, rep.After.Triangles,
+				rep.Struts, rep.Joints, rep.SkippedDiagonals, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
