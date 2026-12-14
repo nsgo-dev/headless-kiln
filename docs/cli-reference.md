@@ -10372,6 +10372,29 @@ kiln meshweld [flags] <input.glb>
 | `-respect-uvs` | `true` | only weld vertices whose TEXCOORD\_0 coordinates match within -uv-threshold |
 | `-uv-threshold float` | `0.0001` | 2D UV distance tolerance when -respect-uvs is enabled (>= 0) |
 
+## kiln texmud
+
+Synthesize seamless tileable wet swamp mud, tire-rut dirt road, forest humus soil, and rain-puddled clay PBR albedo, height, and roughness textures.
+
+```sh
+kiln texmud [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (32..4096) |
+| `-heightmap` |  | output grayscale height/bump map (puddle basins flat-dark, mud ridges bright) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `wet-mud` | mud terrain synthesis mode (wet-mud, tire-ruts, forest-soil, red-clay) |
+| `-o file` |  | output mud texture PNG file (required) |
+| `-pebbles density` | `0.25` | embedded stone and grit density (0..1) |
+| `-preset preset` | `peat-brown` | soil color preset (peat-brown, trench-dark, red-laterite, marsh-olive, pale-silt) |
+| `-roughness-map` |  | output grayscale PBR roughness map (water puddles smooth/dark, dry soil rough/bright) |
+| `-scale frequency` | `6` | integer periodic lump or rut frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-wetness level` | `0.45` | water puddle flood level (0..1) |
+| `-width width` | `512` | output texture width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
