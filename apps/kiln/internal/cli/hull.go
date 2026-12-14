@@ -1,0 +1,159 @@
+package cli
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var hullCommand = &command{
+	name:    "hull",
+	args:    "<model.glb|.gltf|.obj|.stl>",
+	summary: "Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest",
+	define:  defineHull,
+}
+
+type hullCommandResult struct {
+	result
+	Input        string `json:"input"`
+	Output       string `json:"output,omitempty"`
+	ManifestPath string `json:"manifestPath,omitempty"`
+	Bytes        int    `json:"bytes,omitempty"`
+	author.PhysicsHullReport
+}
+
+func defineHull(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		modeStr      string
+		resolution   int
+		maxBoxes     int
+		margin       float64
+		perPart      bool
+		name         string
+		manifestPath string
+		outPath      string
+		jsonOut      bool
+	)
+	fs.StringVar(&modeStr, "mode", string(author.PhysicsHullModeConvex), "collider `mode`: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere)")
+	fs.IntVar(&resolution, "resolution", author.DefaultPhysicsHullResolution, fmt.Sprintf("voxel grid resolution `N` along the longest axis for boxes mode (%d-%d)", author.MinPhysicsHullResolution, author.MaxPhysicsHullResolution))
+	fs.IntVar(&maxBoxes, "max-boxes", author.DefaultPhysicsHullMaxBoxes, fmt.Sprintf("maximum number of axis-aligned boxes `N` for boxes mode (1-%d)", author.MaxPhysicsHullBoxes))
+	fs.Float64Var(&margin, "margin", 0, "physics skin margin in `metres` (>= 0) inflating colliders outward")
+	fs.BoolVar(&perPart, "per-part", false, "generate separate colliders per disconnected mesh part")
+	fs.StringVar(&name, "name", author.DefaultPhysicsHullName, "base `name` for exported glTF collider nodes (e.g. UCX_<name>_00, UBX_<name>_00, UCP_<name>_00, USP_<name>_00)")
+	fs.StringVar(&manifestPath, "manifest", "", "optional output engine-ready collider manifest JSON `file` (e.g. colliders.json)")
+	fs.StringVar(&outPath, "o", "", "output multi-node collider `.glb` `file` (default out/<name>-hull.glb)")
+	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("hull takes one model file, got %d arguments", len(args))
+		}
+		mode, err := author.ParsePhysicsHullMode(modeStr)
+		if err != nil {
+			return usagef("-mode: %v", err)
+		}
+		if resolution < author.MinPhysicsHullResolution || resolution > author.MaxPhysicsHullResolution {
+			return usagef("-resolution must be between %d and %d, got %d", author.MinPhysicsHullResolution, author.MaxPhysicsHullResolution, resolution)
+		}
+		if maxBoxes < 1 || maxBoxes > author.MaxPhysicsHullBoxes {
+			return usagef("-max-boxes must be between 1 and %d, got %d", author.MaxPhysicsHullBoxes, maxBoxes)
+		}
+		if math.IsNaN(margin) || math.IsInf(margin, 0) || margin < 0 {
+			return usagef("-margin must be >= 0, got %v", margin)
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if outPath == "" {
+			outPath = filepath.Join("out", stem+"-hull.glb")
+		}
+		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
+			return usagef("-o expects a .glb output path, got %q", outPath)
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		if ds == nil {
+			ds = []diag.Diagnostic{}
+		}
+		rep := hullCommandResult{
+			result:       result{Version: jsonVersion, Command: "hull", Diagnostics: ds},
+			Input:        inPath,
+			Output:       outPath,
+			ManifestPath: manifestPath,
+		}
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finishReport(jsonOut, &rep, &rep.result, nil)
+		}
+
+		res, err := author.GeneratePhysicsHull(sc, author.PhysicsHullOptions{
+			Mode:       mode,
+			Resolution: resolution,
+			MaxBoxes:   maxBoxes,
+			Margin:     margin,
+			PerPart:    perPart,
+			Name:       name,
+		})
+		if err != nil {
+			return err
+		}
+
+		glb, err := author.EncodePhysicsHullGLB(res)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(outPath, glb); err != nil {
+			return err
+		}
+
+		if manifestPath != "" {
+			data, err := json.MarshalIndent(res.Report, "", "  ")
+			if err != nil {
+				return fmt.Errorf("encode hull manifest json: %w", err)
+			}
+			data = append(data, '\n')
+			if err := os.MkdirAll(filepath.Dir(manifestPath), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(manifestPath, data); err != nil {
+				return err
+			}
+		}
+
+		rep.Bytes = len(glb)
+		rep.PhysicsHullReport = res.Report
+		return a.finishReport(jsonOut, &rep, &rep.result, func(w io.Writer) {
+			r := res.Report
+			fmt.Fprintf(w, "hull %s: %d collider(s), %d input tris -> %d collider tris, volume %.4g\n",
+				r.Mode, r.HullsCount, r.InputTriangles, r.ColliderTriangles, r.ColliderVolume)
+			tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
+			fmt.Fprintln(tw, "NAME\tTYPE\tVERTS\tTRIS\tVOLUME")
+			for _, h := range r.Hulls {
+				fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%.4g\n", h.Name, h.Type, h.Vertices, h.Triangles, h.Volume)
+			}
+			_ = tw.Flush()
+			fmt.Fprintf(w, "wrote %s (%d bytes)\n", outPath, len(glb))
+			if manifestPath != "" {
+				fmt.Fprintf(w, "wrote %s\n", manifestPath)
+			}
+		})
+	}
+}

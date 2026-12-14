@@ -5741,6 +5741,26 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
 
+## kiln hull
+
+Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest.
+
+```sh
+kiln hull [flags] <model.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
+| `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
+| `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
+| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere) |
+| `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
+| `-o .glb` |  | output multi-node collider .glb \`file\` (default out/\<name>-hull.glb) |
+| `-per-part` |  | generate separate colliders per disconnected mesh part |
+| `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
