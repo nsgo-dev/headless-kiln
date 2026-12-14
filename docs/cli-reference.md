@@ -14557,6 +14557,26 @@ kiln meshvending [flags]
 | `-trim-color color` | `#242830` | metallic trim, bezel, and chute color in #RRGGBB hex |
 | `-width width` | `1.05` | cabinet width in meters (> 0) |
 
+## kiln meshcoin
+
+Generate procedural gold coin pickup, stack, treasure pile, ancient coin, and sci-fi credit chip GLBs.
+
+```sh
+kiln meshcoin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | emblem or strip material color in #RRGGBB hex (empty uses style default) |
+| `-count count` | `12` | coin count for stack or pile (1..40) |
+| `-glow` |  | add subtle emissive glow on emblem or denomination strip |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | primary metal material color in #RRGGBB hex (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` |  | single coin radius in meters (0 uses style default: 0.12 pickup/ancient/credchip, 0.03 stack/pile) |
+| `-seed seed` | `1` | deterministic RNG seed for stack jitter and pile scatter |
+| `-style style` | `pickup` | coin style: pickup, stack, pile, ancient, or credchip |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
