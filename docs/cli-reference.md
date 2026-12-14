@@ -779,6 +779,20 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-weighted-normal-mode mode` | `area` | weighting mode for -weighted-normal: area, angle or area-angle |
 | `-weld distance` |  | merge vertices within distance (metres) without hole filling or reorientation, remapping indices and dropping degenerate triangles |
 
+## kiln stack
+
+Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf or .step.
+
+```sh
+kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-stacked.glb) |
+| `-stack file` |  | modifier stack YAML file (\*.modifiers.yaml) defining vertexGroups and ordered modifiers |
+
 ## kiln pivot
 
 Set model origin/pivot, bake node transforms into vertices and snap vertices to a modular grid.
