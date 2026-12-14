@@ -1,0 +1,125 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// spaceCommand generates procedural sci-fi space stations, orbital props, jump-gates,
+// cratered asteroids, and spacecraft interior kits with faction themes and glTF sockets.
+var spaceCommand = &command{
+	name:    "space",
+	summary: "Generate procedural sci-fi space stations, orbital props, jump-gates, asteroids and spacecraft interiors",
+	define:  defineSpace,
+}
+
+type spaceResult struct {
+	result
+	Type        string                  `json:"type"`
+	Faction     string                  `json:"faction"`
+	Emissive    float64                 `json:"emissive"`
+	Scale       float64                 `json:"scale"`
+	Seed        int64                   `json:"seed"`
+	File        string                  `json:"file"`
+	Bytes       int                     `json:"bytes"`
+	NodeCount   int                     `json:"nodeCount"`
+	Meshes      int                     `json:"meshes"`
+	Materials   []string                `json:"materials"`
+	Vertices    int                     `json:"vertices"`
+	Triangles   int                     `json:"triangles"`
+	Bounds      scene.Box               `json:"bounds"`
+	HasTangents bool                    `json:"hasTangents"`
+	Sockets     []scene.SpaceSocketInfo `json:"sockets"`
+}
+
+func defineSpace(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		spaceType string
+		faction   string
+		emissive  float64
+		scale     float64
+		seed      int64
+		out       string
+		asJSON    bool
+	)
+	fs.StringVar(&spaceType, "type", scene.DefaultSpaceType, "space asset `type`: "+strings.Join(scene.SpaceTypes(), ", "))
+	fs.StringVar(&faction, "faction", scene.DefaultSpaceFaction, "faction hull `theme`: "+strings.Join(scene.SpaceFactions(), ", "))
+	fs.Float64Var(&emissive, "emissive", scene.DefaultSpaceEmissive, "emissive intensity `multiplier` (0 disables glow and asteroid ore veins)")
+	fs.Float64Var(&scale, "scale", scene.DefaultSpaceScale, "uniform scale `factor` applied to the asset")
+	fs.Int64Var(&seed, "seed", scene.DefaultSpaceSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("space takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("space needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+		if scale <= 0 {
+			return usagef("-scale must be positive, got %v", scale)
+		}
+
+		emVal := emissive
+		spec := scene.SpaceSpec{
+			Type:     spaceType,
+			Faction:  faction,
+			Emissive: &emVal,
+			Scale:    scale,
+			Seed:     seed,
+		}
+		builtScene, stats, err := scene.BuildSpace(spec)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportSpaceGLB(builtScene, stats)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		doc := spaceResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "space",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Type:        stats.Type,
+			Faction:     stats.Faction,
+			Emissive:    stats.Emissive,
+			Scale:       stats.Scale,
+			Seed:        stats.Seed,
+			File:        out,
+			Bytes:       len(glbBytes),
+			NodeCount:   report.Nodes,
+			Meshes:      report.Meshes,
+			Materials:   stats.Materials,
+			Vertices:    stats.Vertices,
+			Triangles:   stats.Triangles,
+			Bounds:      stats.Bounds,
+			HasTangents: stats.HasTangents,
+			Sockets:     stats.Sockets,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated space %s [%s] (emissive %.2f, scale %.2f, seed %d, %d tris, %d sockets) -> %s (%d bytes)\n",
+				stats.Type, stats.Faction, stats.Emissive, stats.Scale, stats.Seed, stats.Triangles, len(stats.Sockets), out, len(glbBytes))
+		})
+	}
+}
