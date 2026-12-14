@@ -15237,6 +15237,27 @@ kiln texasphalt [flags]
 | `-wear intensity` | `0.3` | paint chipping and tire-track wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshdrone
+
+Generate procedural quadcopter, hover orb, cargo hexacopter, combat gun-drone and stealth wing UAVs as GLB.
+
+```sh
+kiln meshdrone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glow` | `true` | enable emissive glow on camera scanner eyes and navigation LEDs |
+| `-glow-color #RRGGBB` |  | optional #RRGGBB sRGB override for emissive sensor eyes and navigation LEDs |
+| `-hull-color #RRGGBB` |  | optional #RRGGBB sRGB override for the painted composite hull material |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-rotor-angle degrees` |  | propeller blade rotation degrees for baking spinning frames |
+| `-seed seed` | `1` | deterministic RNG seed for subtle mechanical variation |
+| `-span metres` | `0.75` | overall wing or rotor-tip span in metres (0.15..12) |
+| `-style style` | `quad` | drone style: quad, orb, hex, combat, wing |
+| `-trim-color #RRGGBB` |  | optional #RRGGBB sRGB override for carbon/metal arms, rotors and hardware |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
