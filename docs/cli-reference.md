@@ -6643,6 +6643,26 @@ kiln meshpivot [flags] <input.glb>
 | `-y metres` |  | custom pivot Y coordinate in metres when -preset is custom |
 | `-z metres` |  | custom pivot Z coordinate in metres when -preset is custom |
 
+## kiln pharmacy
+
+Generate procedural vintage apothecary and pharmacy cabinet, counter and glass jar display prop assets.
+
+```sh
+kiln pharmacy [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched apothecary lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `victorian-walnut` | material and lighting style: victorian-walnut, edwardian-cream, emerald-chemist, modern-dispensary |
+| `-type preset` | `apothecary-chest` | pharmacy prop preset: apothecary-chest, dispensary-counter, mortar-station, tincture-shelf, balance-scale, herb-drying-rack, glass-vitrine, vintage-pharmacy |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
