@@ -9277,6 +9277,32 @@ kiln animclamp [flags] <input.glb>
 | `-min-z bound` |  | minimum translation Z bound |
 | `-o file` |  | output file (.glb), required |
 
+## kiln texcircuit
+
+Synthesize seamless procedural sci-fi PCB circuit board, 45-degree trace, via pad, and microchip textures.
+
+```sh
+kiln texcircuit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg #RRGGBB` |  | board solder-mask #RRGGBB hex color override |
+| `-chips blocks` | `4` | number of IC microchip blocks with perimeter pins (0..32) |
+| `-density density` | `0.7` | trace population density (0.1..1) |
+| `-glow radius` |  | outer emissive glow radius in pixels around traces and vias (0..12) |
+| `-grid cells` | `24` | toroidal routing grid cells per axis (8..128) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height and emissive mask (bright features on black) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output circuit texture PNG file (required) |
+| `-pad #RRGGBB` |  | solder via pad #RRGGBB hex color override |
+| `-preset preset` | `pcb-green` | circuit palette preset (pcb-green, cyber-cyan, crimson-core, gold-wafer, blueprint) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-trace #RRGGBB` |  | copper or neon trace #RRGGBB hex color override |
+| `-trace-width pixels` | `2.5` | trace line width in pixels (0.8..16) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
