@@ -5494,6 +5494,27 @@ kiln animmerge [flags] <base.glb> <anim1.glb> [anim2.glb...]
 | `-o file` |  | output file (.glb), required |
 | `-rename-from-file` |  | name single-clip source files after their filename stem |
 
+## kiln arcade
+
+Generate procedural retro arcade cabinets, pinball tables, jukeboxes, claw machines, vending machines, diner booths, CRT stacks and arcade rooms.
+
+```sh
+kiln arcade [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-glow multiplier` | `1.6` | emissive strength multiplier for marquees, CRT screens and neon tubes (0..3) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with moody neon arcade lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `synthwave` | cabinet and neon color theme: synthwave, classic-80s, pastel-diner, cyber-gold |
+| `-type preset` | `arcade-cabinet` | retro arcade prop preset: arcade-cabinet, pinball-table, jukebox, claw-machine, vending-machine, diner-booth, crt-stack, arcade-room |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
