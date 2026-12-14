@@ -9944,6 +9944,29 @@ kiln texfire [flags]
 | `-turbulence distortion` | `0.6` | turbulent upward fBm curl distortion (0..2) |
 | `-width width` | `256` | output sprite width in pixels (32..4096) |
 
+## kiln meshshrinkwrap
+
+Conform a GLB mesh onto a target GLB surface or PNG terrain heightmap.
+
+```sh
+kiln meshshrinkwrap [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | projection axis for project mode: x, y, or z |
+| `-heightmap file` |  | target terrain heightmap PNG file (mutually exclusive with -target) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-method method` |  | wrap method: nearest or project (default nearest for -target, project for -heightmap) |
+| `-o file` |  | output GLB file (required) |
+| `-offset metres` |  | signed surface clearance in metres along the surface normal or projection axis |
+| `-preserve-height` |  | preserve each vertex's original elevation above the mesh base when draping |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after wrapping |
+| `-strength factor` | `1` | blend factor in \[0, 1\] between original and wrapped positions |
+| `-target file` |  | target surface GLB file (mutually exclusive with -heightmap) |
+| `-terrain-height metres` | `1` | peak vertical elevation in metres for heightmap value 1.0 |
+| `-terrain-size metres` |  | world XZ extent of the heightmap in metres (0 fits to source mesh XZ bounds) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
