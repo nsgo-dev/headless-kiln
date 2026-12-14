@@ -3594,6 +3594,26 @@ kiln decalstamp [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-tex-size pixels` | `1024` | square output UV texture resolution in pixels (16..4096) |
 | `-up x,y,z` | `0,1,0` | projector up hint vector x,y,z |
 
+## kiln texbake
+
+Bake seamless tileable procedural PBR material maps (albedo, normal, ORM, height) from the built-in library.
+
+```sh
+kiln texbake [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list all built-in procedural PBR materials and exit |
+| `-material preset` | `brick` | PBR material preset: brick, cobblestone, wood-planks, bark, concrete, asphalt, metal-plate, rust, fabric, sand, snow, mud, marble, ceramic-tile, scifi-hull, grass-ground |
+| `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier (> 0) |
+| `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png, height.png and material.json (required unless -list) |
+| `-scale count` | `1` | integer tiling repeat count (1-16) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `512` | square texture resolution in pixels (16-4096) |
+| `-wear amount` |  | weathering, grime and roughness boost amount (0-1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
