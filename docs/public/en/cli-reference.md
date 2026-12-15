@@ -24699,6 +24699,27 @@ kiln meshhovercar [flags]
 | `-style style` | `spinner` | hovercar style: spinner, sedan, or truck |
 | `-width width` |  | overall vehicle width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
 
+## kiln meshdropship
+
+Generate procedural sci-fi troop transport, VTOL gunship, and heavy cargo lifter dropship GLBs.
+
+```sh
+kiln meshdropship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall fuselage length depth in meters (0 = style default; otherwise in \[5.0, 80.0\]) |
+| `-glow` | `true` | illuminate thruster nozzles, nav strobes, and floodlights |
+| `-height height` |  | overall hull height in meters (0 = style default; otherwise in \[2.0, 30.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-ramp-open` |  | lower rear boarding ramp or deploy underbelly cargo clamps |
+| `-seed seed` | `1` | deterministic PRNG seed for hull panels, antennas, and greebles |
+| `-style style` | `troop` | dropship style: troop, gunship, or cargo |
+| `-vtol-angle angle` |  | VTOL thruster pod pitch angle in degrees in \[-90, 90\] |
+| `-width width` |  | overall wingspan width in meters (0 = style default; otherwise in \[4.0, 60.0\]) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
