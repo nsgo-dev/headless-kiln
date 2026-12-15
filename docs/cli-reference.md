@@ -20082,6 +20082,35 @@ kiln meshbowling [flags]
 | `-width width` | `1.6` | lane or prop width in meters (> 0) |
 | `-wood-color color` | `#d8a45c` | maple or oak wood deck color in #RRGGBB hex |
 
+## kiln meshroulette
+
+Generate procedural casino roulette table and spinning wheel GLBs (casino, wheel, saloon, modern, scifi).
+
+```sh
+kiln meshroulette [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-black-color color` | `#181a1e` | black wheel pocket and bumper rail color in #RRGGBB hex |
+| `-brass-color color` | `#d4a842` | turret, frets, and hardware color in #RRGGBB hex |
+| `-chips stacks` | `12` | number of casino chip stacks on the betting layout (0..48) |
+| `-felt-color color` | `#0f6b3a` | betting baize felt color in #RRGGBB hex |
+| `-green-color color` | `#148844` | zero pocket and green chip color in #RRGGBB hex |
+| `-height height` | `0.9` | overall table or wheel height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.45` | overall table length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-pockets pockets` | `37` | number of wheel pockets (12..48; 37 European, 38 American) |
+| `-preset preset` | `casino` | roulette preset: casino, wheel, saloon, modern, or scifi |
+| `-red-color color` | `#b81d24` | red wheel pocket and chip color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for chip stacks and ball placement |
+| `-segments segments` | `32` | radial lathe segments (8..64) |
+| `-spin-angle angle` |  | wheel rotor spin angle in degrees |
+| `-wheel-radius radius` | `0.42` | roulette wheel bowl outer radius in meters (> 0) |
+| `-width width` | `1.25` | overall table width in meters (> 0) |
+| `-wood-color color` | `#5a2414` | table wood, lacquer, or alloy color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
