@@ -24432,6 +24432,25 @@ kiln meshhydroponics [flags]
 | `-tiers tiers` |  | number of vertical grow tiers (1..6, 0 uses style default) |
 | `-width width` |  | overall bay width in meters (0 uses style default) |
 
+## kiln meshcommtower
+
+Generate procedural sci-fi planetary relay comm tower, military tactical uplink mast, and deep-space subspace array GLBs (relay, tactical, subspace).
+
+```sh
+kiln meshcommtower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | base footprint depth in meters (0 uses style default) |
+| `-dishes int` |  | number of primary dishes, phased panels, or gyroscopic emitter rings (0 uses style default, 1..6) |
+| `-height height` |  | total tower height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for antenna azimuth and detail variation |
+| `-style style` | `relay` | comm tower style: relay, tactical, or subspace |
+| `-width width` |  | base footprint width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
