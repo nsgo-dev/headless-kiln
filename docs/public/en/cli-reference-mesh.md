@@ -21169,6 +21169,31 @@ kiln meshspinningwheel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handmade variation |
 | `-spokes spokes` | `12` | turned wooden drive wheel spokes (8..16) |
 
+## kiln meshstasis
+
+Generate procedural sci-fi stasis chamber, cryo-sleep bay, and alien containment pod GLBs (upright, horizontal, containment).
+
+```sh
+kiln meshstasis [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth in meters (0 = style default) |
+| `-glass-color #RRGGBB` |  | optional frosted cryo-glass #RRGGBB hex color override |
+| `-glow-color #RRGGBB` |  | optional emissive stasis accent #RRGGBB hex color override |
+| `-height height` |  | overall height in meters (0 = style default) |
+| `-hoses hoses` | `4` | number of umbilical coolant hoses (0..8) |
+| `-hull-color #RRGGBB` |  | optional brushed titanium hull #RRGGBB hex color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` |  | hatch or canopy opening factor in \[0, 1\] |
+| `-powered` | `true` | illuminate emissive status lights, screens, and stasis field |
+| `-seed seed` | `1` | deterministic PRNG seed for hose sag and interior detail variation |
+| `-segments segments` | `24` | radial subdivision segments (8..64) |
+| `-style style` | `upright` | stasis chamber style: upright, horizontal, or containment |
+| `-width width` |  | overall width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
