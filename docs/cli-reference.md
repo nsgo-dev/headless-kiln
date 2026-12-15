@@ -22423,6 +22423,25 @@ kiln meshsatellitedish [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic variation seed |
 
+## kiln meshanchor
+
+Generate procedural ship anchor GLBs (admiralty, stockless, grapnel, shipwreck, monument, danforth).
+
+```sh
+kiln meshanchor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chain` | `true` | include heavy forged iron anchor chain draped at base |
+| `-finish finish` |  | metal finish: iron, rusted, brass, galvanized, or barnacle (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `admiralty` | anchor preset: admiralty, stockless, grapnel, shipwreck, monument, or danforth |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for chain drape and weathering detail |
+| `-stock` | `true` | include wooden/iron cross-stock bar |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
