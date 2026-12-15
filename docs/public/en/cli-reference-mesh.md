@@ -18460,6 +18460,25 @@ kiln meshwrestlingring [flags]
 | `-style style` | `pro` | ring style: pro, boxing, or lucha |
 | `-width width` |  | ring platform width in meters (0 uses style default) |
 
+## kiln meshgoalpost
+
+Generate procedural stadium soccer goal, American football uprights, and ice hockey goal cage GLBs.
+
+```sh
+kiln meshgoalpost [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ball` | `true` | include sport-appropriate soccer ball, football, or hockey puck near goal mouth |
+| `-depth depth` |  | goal net or gooseneck depth in meters (0 uses style default; 0.5..5.0) |
+| `-height height` |  | overall goal or upright height in meters (0 uses style default; 0.8..15.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle net, ribbon, and ball variation |
+| `-style style` | `soccer` | goalpost style: soccer, football, or hockey |
+| `-width width` |  | goal mouth or upright width in meters (0 uses style default; 1.0..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
