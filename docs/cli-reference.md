@@ -16773,6 +16773,31 @@ kiln meshobservatory [flags]
 | `-telescope-pitch degrees` | `38` | telescope, dish, or emitter elevation degrees in \[0, 85\] |
 | `-wall-color color` |  | wall/drum base color override in #RRGGBB hex |
 
+## kiln meshhovercraft
+
+Generate procedural amphibious hovercraft and repulsor skiff GLBs (military, rescue, swamp, ferry, scifi).
+
+```sh
+kiln meshhovercraft [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | trim stripe and emissive accent color in #RRGGBB hex (default depends on preset) |
+| `-fan-count fans` |  | number of rear propulsion fans or thrusters (1..4, 0 uses preset default) |
+| `-glass-color color` |  | tinted cabin glass color in #RRGGBB hex (default depends on preset) |
+| `-height height` |  | overall height in meters (0 uses preset default) |
+| `-hull-color color` |  | painted hull and superstructure color in #RRGGBB hex (default depends on preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall length in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `military` | hovercraft preset: military, rescue, swamp, ferry, or scifi |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
+| `-segments segments` | `24` | radial segments for shrouds and skirt (8..64) |
+| `-skirt-color color` |  | pleated rubber skirt color in #RRGGBB hex (default depends on preset) |
+| `-skirt-height height` |  | air-cushion skirt height in meters (0 uses preset default) |
+| `-width width` |  | overall width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
