@@ -20299,6 +20299,27 @@ kiln meshhockey [flags]
 | `-sticks sticks` | `2` | number of hockey sticks to place (0..12) |
 | `-width width` | `1.83` | goal, board section, or booth width in meters (> 0) |
 
+## kiln meshgolf
+
+Generate procedural golf course putting green, golf cart, club bag, tee box, driving range bay, and minigolf obstacle GLBs.
+
+```sh
+kiln meshgolf [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls balls` | `3` | number of golf balls placed on green, tee, or tray (0..24) |
+| `-bunker` | `true` | include sand bunker rim or sand hazard detail |
+| `-clubs clubs` | `10` | number of clubs loaded in golf bags (1..14) |
+| `-color theme` | `classic` | color theme: classic, resort, pro, or retro |
+| `-flag-height height` | `2.15` | flagstick height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `green` | golf prop preset: green, cart, bag, teebox, range, or minigolf |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for contour, ball, and prop variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
