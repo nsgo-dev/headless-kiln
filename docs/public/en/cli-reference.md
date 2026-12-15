@@ -24680,6 +24680,25 @@ kiln meshstarfighter [flags]
 | `-style style` | `interceptor` | starfighter style: interceptor, bomber, or recon |
 | `-width width` |  | wingspan width along X in meters (0 uses style default) |
 
+## kiln meshhovercar
+
+Generate procedural cyberpunk spinner, sleek sci-fi hover sedan, and utility hover truck GLBs.
+
+```sh
+kiln meshhovercar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth length` |  | overall vehicle length in meters (0 = style default; otherwise in \[2.5, 12.0\]) |
+| `-height height` |  | overall vehicle height in meters (0 = style default; otherwise in \[0.8, 4.5\]) |
+| `-hover clearance` |  | underside hover clearance in meters in \[0.0, 2.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and cargo variation |
+| `-style style` | `spinner` | hovercar style: spinner, sedan, or truck |
+| `-width width` |  | overall vehicle width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
