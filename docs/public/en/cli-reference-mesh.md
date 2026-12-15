@@ -20580,6 +20580,29 @@ kiln meshventduct [flags]
 | `-style style` | `rect` | ventilation duct style: rect, spiral, or scifi |
 | `-width width` | `0.72` | duct cross-section width in meters (> 0) |
 
+## kiln meshexitsign
+
+Generate procedural illuminated emergency exit sign and corridor safety beacon GLBs.
+
+```sh
+kiln meshexitsign [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arrow arrow` | `right` | directional chevron arrow: none, left, right, or both |
+| `-depth depth` | `0.1` | overall sign depth in meters (> 0) |
+| `-height height` | `0.24` | overall sign height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamps` | `true` | include twin articulated side emergency spotlight heads |
+| `-lit` | `true` | enable glowing backlit sign face, chevron arrow, charge LED, and floodlight lenses |
+| `-material material` | `auto` | housing material preset: auto, white, aluminum, black, or industrial |
+| `-mount type` | `ceiling` | mounting hardware type: ceiling, wall, or chain |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for lamp aim and hardware variation |
+| `-style style` | `american` | exit sign style: american, runningman, or scifi |
+| `-width width` | `0.36` | overall sign width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
