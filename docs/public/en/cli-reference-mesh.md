@@ -14346,6 +14346,24 @@ kiln meshbutterchurn [flags]
 | `-style style` | `dasher` | butter churn style: dasher, barrel, or tabletop |
 | `-width metres` |  | overall target width in metres (0 uses style default) |
 
+## kiln meshcheesepress
+
+Generate procedural farmhouse cheese press and aging cheese-wheel rack GLBs (screw, lever, rack).
+
+```sh
+kiln meshcheesepress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth in meters (0.20..3.0; 0 uses style default) |
+| `-height height` |  | overall height in meters (0.30..3.5; 0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and prop placement variation |
+| `-style style` | `screw` | cheese press style: screw, lever, or rack |
+| `-width width` |  | overall width in meters (0.25..4.0; 0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
