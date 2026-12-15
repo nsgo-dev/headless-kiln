@@ -21927,6 +21927,25 @@ kiln texcarbonfiber [flags]
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-tint tint` | `charcoal` | clearcoat or resin tint (charcoal, red, blue, gold, green) |
 
+## kiln meshbrazier
+
+Generate procedural dungeon and temple fire brazier prop GLBs (tripod, temple, hanging, gothic, roman, wall).
+
+```sh
+kiln meshbrazier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: iron, bronze, stone, gilded, or rusted (empty uses preset default) |
+| `-flame-color color` | `fire` | flame and ember color: fire, arcane, fel, or frost |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing ember bed and stylized flame mesh |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `tripod` | brazier preset: tripod, temple, hanging, gothic, roman, or wall |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for coal and flame variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
