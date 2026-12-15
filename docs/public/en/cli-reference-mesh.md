@@ -18208,6 +18208,26 @@ kiln meshmahjong [flags]
 | `-tiles` | `true` | include 4 stacked tile walls, player hands, central discards, wind cube, and dice |
 | `-width metres` | `0.94` | table top width along X in metres (> 0) |
 
+## kiln meshconfessional
+
+Generate procedural cathedral confessional booth GLBs (gothic, baroque, abbey).
+
+```sh
+kiln meshconfessional [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth in meters (0 uses style default) |
+| `-height height` |  | overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate the sanctuary status lamp above the center bay |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` | `0.25` | central priest-bay door opening fraction (0.0..1.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for drapery folds and detail variation |
+| `-style style` | `gothic` | confessional booth style: gothic, baroque, or abbey |
+| `-width width` |  | overall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
