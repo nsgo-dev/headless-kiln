@@ -18192,6 +18192,34 @@ kiln meshwatertower [flags]
 | `-tank-radius radius` |  | tank radius in meters (0 uses preset default) |
 | `-tower-height height` |  | support structure height under the tank in meters (0 uses preset default) |
 
+## kiln meshexcavator
+
+Generate procedural tracked crawler, urban mini, open-pit mining, demolition breaker, and wheeled municipal excavator GLBs.
+
+```sh
+kiln meshexcavator [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-boom-angle degrees` | `42` | boom elevation degrees (-15..85; omit for preset default) |
+| `-bucket-angle degrees` | `-45` | bucket/breaker curl relative to stick in degrees (-140..60; omit for preset default) |
+| `-cab-yaw degrees` |  | upper house turret yaw in degrees (-360..360) |
+| `-glass-color #RRGGBB` |  | tinted cab glass sRGB #RRGGBB color (empty uses preset default) |
+| `-height meters` |  | cab/house height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length meters` |  | undercarriage length in meters (0 uses preset default) |
+| `-light-color #RRGGBB` |  | emissive beacon/work-light sRGB #RRGGBB color (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color #RRGGBB` |  | painted body/boom sRGB #RRGGBB color (empty uses preset default) |
+| `-preset preset` | `crawler` | excavator preset: crawler, mini, mining, demolition, wheeled |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware detail |
+| `-segments segments` | `16` | radial segments for cylinders, wheels and beacons (6..48) |
+| `-steel-color #RRGGBB` |  | chrome piston rods/teeth/rims sRGB #RRGGBB color (empty uses preset default) |
+| `-stick-angle degrees` | `-68` | stick pitch relative to boom in degrees (-150..30; omit for preset default) |
+| `-track-color #RRGGBB` |  | tracks/tires/undercarriage sRGB #RRGGBB color (empty uses preset default) |
+| `-width meters` |  | undercarriage width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
