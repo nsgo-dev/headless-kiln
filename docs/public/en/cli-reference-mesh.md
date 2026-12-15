@@ -17437,6 +17437,26 @@ kiln meshsailboatcraft [flags]
 | `-style style` | `sloop` | sailing craft style: sloop, cutter, or outrigger |
 | `-width meters` | `2.8` | overall beam/width in meters (0.8..25) |
 
+## kiln meshicebreaker
+
+Generate a procedural polar research icebreaker, nuclear Arctic heavy icebreaker, or coast-guard ice cutter GLB.
+
+```sh
+kiln meshicebreaker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `96` | overall hull length in metres (> 0) |
+| `-height metres` | `32` | overall vessel height from keel to masthead in metres (> 0) |
+| `-helipad` | `true` | include aft helicopter deck with markings and safety netting |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate bridge windows, searchlights, and mast navigation beacons |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic detail variation seed |
+| `-style style` | `research` | icebreaker style: research, nuclear, or cutter |
+| `-width metres` | `20` | hull beam width in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
