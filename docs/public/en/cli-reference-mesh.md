@@ -19303,6 +19303,27 @@ kiln meshfieldtent [flags]
 | `-style style` | `military` | field tent style: military, medical, or pavilion |
 | `-width width` |  | overall footprint width in meters including guy-lines (0 uses style default; 1.8..24.0) |
 
+## kiln meshsnipernest
+
+Generate procedural tactical sniper hide and overwatch nest GLBs (urban, forest, desert).
+
+```sh
+kiln meshsnipernest [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-camo-net` | `true` | include draped camouflage netting canopy and support poles |
+| `-depth depth` |  | overall nest depth in meters (0 uses style default; 1.4..12.0) |
+| `-height height` |  | overall nest height in meters (0 uses style default; 0.8..10.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` |  | material preset: urban, woodland, arid, winter, or night (default: style preset) |
+| `-out file` |  | output GLB file (required) |
+| `-props` | `true` | include shooting mat, tripod spotting scope, ammo box, and radio pack props |
+| `-seed seed` | `1` | deterministic PRNG seed for cover and prop variation |
+| `-style style` | `urban` | sniper nest style: urban, forest, or desert |
+| `-width width` |  | overall nest width in meters (0 uses style default; 1.2..10.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
