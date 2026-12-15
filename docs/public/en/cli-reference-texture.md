@@ -6177,6 +6177,25 @@ kiln texcorrugatedrust [flags]
 | `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex \`color\` override |
 | `-wear intensity` | `0.55` | corrosion, flaking, oxidation, and denting intensity (0..1) |
 
+## kiln texcinderblock
+
+Synthesize seamless procedural concrete masonry CMU cinderblock wall PBR maps (raw, painted, weathered).
+
+```sh
+kiln texcinderblock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for cinderblock PBR PNG maps (required) |
+| `-repeat repeats` | `4` | running-bond block column repeats per tile (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for block, pore, and stain variation |
+| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `raw` | cinderblock wall style (raw, painted, weathered) |
+| `-tint #RRGGBB` |  | optional base concrete or paint #RRGGBB hex \`color\` override |
+| `-wear intensity` | `0.35` | weathering, scuffing, chipping, and grime intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
