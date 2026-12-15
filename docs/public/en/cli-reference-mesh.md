@@ -15269,6 +15269,26 @@ kiln meshroundhouse [flags]
 | `-style style` | `brick` | roundhouse style: brick, timber, or industrial |
 | `-width width` | `5.4` | single stall bay front width in meters (3 to 12) |
 
+## kiln meshplatformbench
+
+Generate procedural train station double-sided cast-iron & oak platform bench and canopy GLBs (victorian, canopy, modern).
+
+```sh
+kiln meshplatformbench [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` | `1.15` | double-sided footprint depth along Z in meters (0.7..2.2) |
+| `-height meters` |  | overall structure height along Y in meters (0 uses style default; otherwise 0.9..4.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing overhead lamp, canopy lantern, or backlit timetable light |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle slat and hardware variation |
+| `-slats slats` | `5` | number of slats per seat and per backrest (3..10) |
+| `-style style` | `victorian` | platform bench style: victorian, canopy, or modern |
+| `-width meters` | `2.4` | bench length along X in meters (1.2..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
