@@ -22621,6 +22621,25 @@ kiln meshdivingbell [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-tanks` |  | include external breathing-gas cylinder rack (defaults true for saturation) |
 
+## kiln meshharborcrane
+
+Generate procedural container-port STS gantry, RTG yard, shipyard jib, medieval wooden treadwheel, stiff-leg derrick, and sci-fi harbor crane GLBs.
+
+```sh
+kiln meshharborcrane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-boom-angle factor` | `0.5` | boom elevation or trolley offset factor in \[0, 1\] |
+| `-color color` |  | structural color theme: red, blue, yellow, green, rusted, or scifi (empty uses preset default) |
+| `-container` | `true` | include suspended cargo container or crate on spreader |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `gantry` | harbor crane preset: gantry, rtg, jib, wooden, derrick, or scifi |
+| `-scale scale` | `1` | uniform model scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
