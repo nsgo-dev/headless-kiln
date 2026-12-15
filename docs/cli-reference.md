@@ -23426,6 +23426,25 @@ kiln meshpitstop [flags]
 | `-team color` | `red` | team livery color: red, blue, silver, yellow, or green |
 | `-tires tires` | `4` | number of stacked slick racing tires (2..8) |
 
+## kiln meshdisplaycase
+
+Generate procedural museum, jewelry, trophy, bakery, broken heist, and sci-fi display case GLBs.
+
+```sh
+kiln meshdisplaycase [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-artifact artifact` |  | optional exhibit artifact override: diamond, crown, vase, trophies, or pastries |
+| `-finish finish` |  | optional pedestal/frame finish override: marble, walnut, brass, steel, or scifi |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include interior spotlight, LED strip, alarm laser, or holographic emitter |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `museum` | display case preset: museum, jewelry, trophy, bakery, broken, or scifi |
+| `-scale factor` | `1` | uniform scale factor (0.05..25) |
+| `-seed seed` | `1` | deterministic PRNG seed for shard, trophy, and pastry placement |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
