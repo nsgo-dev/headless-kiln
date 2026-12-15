@@ -6709,6 +6709,25 @@ kiln texanodized [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for the anodized alloy dye |
 | `-wear wear` | `0.35` | edge abrasion and micro-scratch wear intensity (0..1) |
 
+## kiln texsilverplate
+
+Synthesize seamless procedural mirror-polished sterling silver, ornate chased Baroque silverware engraving, and tarnished antique pewter-silver armor plate PBR texture sets.
+
+```sh
+kiln texsilverplate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-repeat repeat` | `3` | integer periodic motif repeat across the tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `sterling` | silver plate style (sterling, engraved, tarnished) |
+| `-tint #RRGGBB` |  | optional #RRGGBB or \`#RGB\` hex color override for the silver alloy |
+| `-wear wear` | `0.25` | surface handling smudge, patina, and scratch wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
