@@ -23250,6 +23250,26 @@ kiln meshbamboofence [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for culm node and height variation |
 
+## kiln meshsleepingbag
+
+Generate procedural survival sleeping bag and bedroll GLBs (mummy, rectangular, rolled, cot, frontier, shelter).
+
+```sh
+kiln meshsleepingbag [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | outer shell color: orange, olive, blue, red, tan, or plaid (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` | `true` | fold back top flap revealing inner lining |
+| `-out file` |  | output GLB file (required) |
+| `-pad` | `true` | include foam sleeping pad or tarp beneath |
+| `-pillow` | `true` | include camp pillow or frontier pillow log |
+| `-preset preset` | `mummy` | sleeping bag preset: mummy, rectangular, rolled, cot, frontier, or shelter |
+| `-scale scale` | `1` | uniform mesh scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for baffle and fold variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
