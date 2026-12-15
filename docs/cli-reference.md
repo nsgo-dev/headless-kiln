@@ -20423,6 +20423,27 @@ kiln meshtreadmill [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical variations |
 
+## kiln meshfoosball
+
+Generate procedural foosball table GLBs (tournament, pub, modern, retro, outdoor, mini).
+
+```sh
+kiln meshfoosball [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | cabinet finish: wood, black, chrome, or arcade (empty uses preset default) |
+| `-glass` |  | include tempered glass top cover (enabled by default for pub unless -glass=false) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `tournament` | foosball table preset: tournament, pub, modern, retro, outdoor, or mini |
+| `-rods rods` |  | number of steel player rods: 4, 6, or 8 (0 uses preset default: 4 for mini, 8 otherwise) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-score-a score` |  | Team A abacus score beads on scored side (0..10) |
+| `-score-b score` |  | Team B abacus score beads on scored side (0..10) |
+| `-seed seed` | `1` | deterministic PRNG seed for rod poses and ball placement |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
