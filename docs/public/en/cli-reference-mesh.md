@@ -18363,6 +18363,25 @@ kiln meshcraps [flags]
 | `-style style` | `vegas` | craps table style: vegas, speakeasy, or brass |
 | `-width width` | `3.6` | overall craps table width (length) in meters (> 0) |
 
+## kiln meshthronechair
+
+Generate procedural gilded royal velvet, forged-iron warlord, and Dwarven granite-and-bronze throne GLBs.
+
+```sh
+kiln meshthronechair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-dais` | `true` | mount throne atop a stepped carpet-draped royal dais platform |
+| `-depth depth` |  | overall throne depth in meters (0 uses style default) |
+| `-height height` |  | overall throne height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for ornamental variation |
+| `-style style` | `royal` | throne style: royal, iron, or dwarven |
+| `-width width` |  | overall throne width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
