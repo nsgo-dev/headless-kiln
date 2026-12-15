@@ -7032,6 +7032,25 @@ kiln texmosaicglass [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint applied to the glass palette |
 | `-wear intensity` | `0.2` | patina, oxidation, dust, and grime intensity (0..1; uses style default when omitted) |
 
+## kiln texcircuitgold
+
+Synthesize seamless procedural gold-trace emerald PCB, matte-black server motherboard, and cyberpunk glowing microcircuit wafer PBR textures.
+
+```sh
+kiln texcircuitgold [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or \`.png\` file prefix (required) |
+| `-repeat repeats` | `3` | circuit pattern repeats across the tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for trace routing, IC layout, and wear variation |
+| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `pcb` | circuit board style (pcb, server, cyber) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for substrate or conduit palette |
+| `-wear amount` | `0.15` | surface scuffing, flux patina, tarnish, and dust amount (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
