@@ -16417,6 +16417,26 @@ kiln meshgarbagetruck [flags]
 | `-style style` | `rearloader` | garbage truck style: rearloader, frontloader, or sideloader |
 | `-width width` |  | truck width in meters (0 uses style default: 2.55 rearloader, 2.60 frontloader, 2.50 sideloader) |
 
+## kiln meshtowtruck
+
+Generate procedural flatbed rollback car-carrier, hook-and-chain A-frame wrecker, and wheel-lift repo tow truck GLBs (rollback, wrecker, wheellift).
+
+```sh
+kiln meshtowtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-deploy deployment` |  | bed tilt, boom lift, or wheel-lift stinger deployment fraction in \[0, 1\] |
+| `-depth depth` |  | overall Z-axis depth in meters (0 uses style default) |
+| `-height height` |  | overall Y-axis height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive headlights, taillights, and rooftop amber LED lightbar |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-style style` | `rollback` | tow truck style: rollback, wrecker, or wheellift |
+| `-width width` |  | overall X-axis width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
