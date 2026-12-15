@@ -22005,6 +22005,26 @@ kiln meshrunestone [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, boulders, and glyph variation |
 
+## kiln meshtrafficlight
+
+Generate procedural urban traffic signal mast-arm, pedestrian crosswalk, European post, railroad crossing, racing gantry, and cyberpunk pylon GLBs.
+
+```sh
+kiln meshtrafficlight [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm-len length` | `5.5` | cantilever mast-arm, gate, or gantry span length in meters (1.0..15.0) |
+| `-color color` |  | housing/finish color scheme: yellow, black, galvanized, green, or cyber (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-ped` | `true` | include lower pedestrian crosswalk signal box and push-button where applicable |
+| `-preset preset` | `mastarm` | signal preset: mastarm, pedestrian, european, railroad, racing, or cyber |
+| `-scale scale` | `1` | uniform output scale multiplier (0.05..20.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and detail variation |
+| `-state state` | `green` | active lamp state: red, yellow, green, or off |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
