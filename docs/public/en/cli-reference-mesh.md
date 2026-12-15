@@ -18643,6 +18643,25 @@ kiln meshbunkbed [flags]
 | `-style style` | `barracks` | bunk bed style: barracks, cabin, or scifi |
 | `-width meters` | `2.05` | overall bunk bed length along X in meters (1.4..3.2) |
 
+## kiln meshcanopybed
+
+Generate procedural four-poster canopy bed GLBs (royal, gothic, tropical).
+
+```sh
+kiln meshcanopybed [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target footprint depth in meters (0 uses style default; otherwise 0.5..10.0) |
+| `-drapes` | `true` | include tied-back corner canopy curtains and top valance |
+| `-height height` |  | target overall height in meters (0 uses style default; otherwise 0.5..10.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle fabric fold and pillow variation |
+| `-style style` | `royal` | canopy bed style: royal, gothic, or tropical |
+| `-width width` |  | target footprint width in meters (0 uses style default; otherwise 0.5..10.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
