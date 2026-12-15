@@ -16667,6 +16667,33 @@ kiln meshstadium [flags]
 | `-turf-color color` | `#2d7a36` | pitch and field turf color in #RRGGBB hex |
 | `-width width` | `130` | overall stadium width along Z in meters (> 0) |
 
+## kiln meshtank
+
+Generate procedural armored tank and IFV vehicle GLBs (mbt, ww2, heavy, hover, ifv).
+
+```sh
+kiln meshtank [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | emissive optics, headlights, and hover-vent color in #RRGGBB hex (empty uses preset default) |
+| `-armor-color color` |  | hull and turret armor color in #RRGGBB hex (empty uses preset default) |
+| `-barrel-length length` | `4.8` | main cannon length in meters (> 0) |
+| `-barrel-pitch angle` | `3` | cannon elevation angle in degrees (-15..45) |
+| `-gun-color color` | `#3d4147` | cannon barrel and mechanical hardware color in #RRGGBB hex |
+| `-height height` | `2.4` | overall hull-and-turret height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `6.8` | hull length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `mbt` | tank preset: mbt, ww2, heavy, hover, or ifv |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `16` | radial segments for wheels, barrels, and domes (8..48) |
+| `-track-color color` | `#26282a` | tread, road-wheel, and thruster-cowling color in #RRGGBB hex |
+| `-turret-yaw angle` |  | turret rotation angle in degrees |
+| `-wheel-count wheels` | `6` | road wheels per side (3..10) |
+| `-width width` | `3.6` | overall width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
