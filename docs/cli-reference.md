@@ -18742,6 +18742,33 @@ kiln meshjetski [flags]
 | `-trim-color color` |  | metallic jet-nozzle, handlebar, and hardware color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | maximum beam width in meters (0 uses preset default) |
 
+## kiln meshgondola
+
+Generate procedural Alpine cable-car gondola, Venetian canal boat, sky-tram, vintage ropeway car, and sci-fi sky-pod GLBs.
+
+```sh
+kiln meshgondola [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | optional emissive cabin lamp, bow lantern, or nav-strip color in #RRGGBB hex |
+| `-body-color color` |  | optional painted cabin or lacquered hull color in #RRGGBB hex |
+| `-cable-length cable-length` |  | optional overhead haul-rope or guideway cable-length in meters (0 uses preset default) |
+| `-glass-color color` |  | optional tinted panoramic glass color in #RRGGBB hex |
+| `-hanger-height hanger-height` |  | optional suspension hanger-height above cabin roof in meters (0 uses preset default) |
+| `-height height` |  | optional hull or cabin height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | optional hull or cabin length in meters (0 uses preset default) |
+| `-metal-color color` |  | optional brushed steel hanger, ferro, or carriage color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `alpine` | gondola preset: alpine, venetian, tramway, vintage, or scifi |
+| `-seats seats` |  | optional passenger seats count (0 uses preset default, otherwise 2..32) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle silhouette variation |
+| `-segments segments` | `20` | radial and hull curve segments (8..64) |
+| `-trim-color color` |  | optional trim, upholstery, or beltline color in #RRGGBB hex |
+| `-width width` |  | optional hull or cabin width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
