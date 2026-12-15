@@ -7165,6 +7165,25 @@ kiln texribbedrubber [flags]
 | `-tint tint` | `charcoal` | rubber compound color tint (charcoal, black, slate, terracotta, safety) |
 | `-wear wear` | `0.2` | scuffing, crown abrasion, and groove dust wear (0..1) |
 
+## kiln texacousticfoam
+
+Synthesize seamless procedural studio acoustic foam PBR textures (wedge, pyramid, and eggcrate profiles).
+
+```sh
+kiln texacousticfoam [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeats` | `4` | acoustic module repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for open-cell foam pores, speckle, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `wedge` | acoustic foam profile style (wedge, pyramid, eggcrate) |
+| `-tint tint` | `charcoal` | polyurethane foam color tint (charcoal, slate, cobalt, crimson, ochre) |
+| `-wear wear` | `0.2` | foam oxidation, valley dust, and ridge scuffing wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
