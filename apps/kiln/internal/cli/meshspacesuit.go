@@ -577,13 +577,13 @@ func msspBuildAirlockLocker(mats *msspMaterials, opts msspOptions, rng *msspRNG)
 	mats.metal.addBox(rightInnerX-shelfW*0.5, shelfY, -0.02*bayD, shelfW, 0.022, shelfD)
 	// Shelf diagonal support brackets.
 	mats.metal.addCylinder(
-		[3]float64{rightInnerX, shelfY - 0.12*suitScale, -0.10*bayD},
-		[3]float64{rightInnerX - shelfW*0.8, shelfY - 0.01, -0.10*bayD},
+		[3]float64{rightInnerX, shelfY - 0.12*suitScale, -0.10 * bayD},
+		[3]float64{rightInnerX - shelfW*0.8, shelfY - 0.01, -0.10 * bayD},
 		0.010, 0.010, 8,
 	)
 	mats.metal.addCylinder(
-		[3]float64{rightInnerX, shelfY - 0.12*suitScale, 0.06*bayD},
-		[3]float64{rightInnerX - shelfW*0.8, shelfY - 0.01, 0.06*bayD},
+		[3]float64{rightInnerX, shelfY - 0.12*suitScale, 0.06 * bayD},
+		[3]float64{rightInnerX - shelfW*0.8, shelfY - 0.01, 0.06 * bayD},
 		0.010, 0.010, 8,
 	)
 	// Spare helmet dome / pressurized canister resting on the side shelf.
@@ -798,8 +798,8 @@ func msspBuildSpacesuit(mats *msspMaterials, cfg msspSuitConfig) {
 	mats.accent.addCylinder([3]float64{-0.055 * s, dcmY - 0.048*s, dcmZ + 0.045*s}, [3]float64{-0.055 * s, dcmY - 0.048*s, dcmZ + 0.068*s}, 0.016*s, 0.014*s, 10)
 	mats.metal.addCylinder([3]float64{0.015 * s, dcmY - 0.048*s, dcmZ + 0.045*s}, [3]float64{0.015 * s, dcmY - 0.048*s, dcmZ + 0.066*s}, 0.014*s, 0.012*s, 10)
 	// Quick-disconnect umbilical ports underneath DCM.
-	mats.metal.addCylinder([3]float64{-0.06*s, dcmY - 0.085*s, dcmZ}, [3]float64{-0.06*s, dcmY - 0.12*s, dcmZ}, 0.018*s, 0.016*s, 10)
-	mats.metal.addCylinder([3]float64{0.06*s, dcmY - 0.085*s, dcmZ}, [3]float64{0.06*s, dcmY - 0.12*s, dcmZ}, 0.018*s, 0.016*s, 10)
+	mats.metal.addCylinder([3]float64{-0.06 * s, dcmY - 0.085*s, dcmZ}, [3]float64{-0.06 * s, dcmY - 0.12*s, dcmZ}, 0.018*s, 0.016*s, 10)
+	mats.metal.addCylinder([3]float64{0.06 * s, dcmY - 0.085*s, dcmZ}, [3]float64{0.06 * s, dcmY - 0.12*s, dcmZ}, 0.018*s, 0.016*s, 10)
 
 	// Heavy ceramic chest & collar armor plates.
 	if cfg.heavy {
@@ -812,13 +812,13 @@ func msspBuildSpacesuit(mats *msspMaterials, cfg msspSuitConfig) {
 	}
 
 	// --- 4. Shoulders, Arms, Elbows & Pressurized Gloves ---
-	shoulderY := y0 + 1.38 * s
+	shoulderY := y0 + 1.38*s
 	for _, side := range []float64{-1, 1} {
 		shX := side * 0.245 * s
 		elX := side * 0.325 * s
-		elY := y0 + 1.10 * s
+		elY := y0 + 1.10*s
 		wrX := side * 0.375 * s
-		wrY := y0 + 0.84 * s
+		wrY := y0 + 0.84*s
 		wrZ := 0.045 * s
 
 		// Scye (shoulder) anodized bearing ring + rubber shoulder bellows.
@@ -826,18 +826,18 @@ func msspBuildSpacesuit(mats *msspMaterials, cfg msspSuitConfig) {
 		mats.rubber.addCylinder([3]float64{shX, shoulderY, 0}, [3]float64{shX + side*0.03*s, shoulderY - 0.05*s, 0}, 0.084*s, 0.076*s, armSegs)
 
 		// Upper arm pressurized cylinder.
-		mats.fabric.addCylinder([3]float64{shX + side*0.02*s, shoulderY - 0.03*s, 0}, [3]float64{elX, elY + 0.02*s, 0.01*s}, 0.074*s, 0.066*s, armSegs)
+		mats.fabric.addCylinder([3]float64{shX + side*0.02*s, shoulderY - 0.03*s, 0}, [3]float64{elX, elY + 0.02*s, 0.01 * s}, 0.074*s, 0.066*s, armSegs)
 		// Mission commander accent stripe on upper arm.
 		midArmX := (shX + side*0.02*s + elX) * 0.5
 		midArmY := (shoulderY - 0.03*s + elY + 0.02*s) * 0.5
-		mats.accent.addCylinder([3]float64{midArmX - side*0.008*s, midArmY + 0.024*s, 0.004*s}, [3]float64{midArmX + side*0.008*s, midArmY - 0.024*s, 0.006*s}, 0.074*s, 0.072*s, armSegs)
+		mats.accent.addCylinder([3]float64{midArmX - side*0.008*s, midArmY + 0.024*s, 0.004 * s}, [3]float64{midArmX + side*0.008*s, midArmY - 0.024*s, 0.006 * s}, 0.074*s, 0.072*s, armSegs)
 
 		// Corrugated rubber elbow bellows.
 		mats.rubber.addUVSphere(elX, elY, 0.01*s, 0.064*s, 0.058*s, 0.064*s, armSegs, armSegs/2)
 		mats.metal.addTorusY(elX, elY-0.02*s, 0.012*s, 0.064*s, 0.009*s, armSegs, 6)
 
 		// Forearm pressurized cylinder.
-		mats.fabric.addCylinder([3]float64{elX, elY - 0.02*s, 0.012*s}, [3]float64{wrX, wrY, wrZ}, 0.063*s, 0.052*s, armSegs)
+		mats.fabric.addCylinder([3]float64{elX, elY - 0.02*s, 0.012 * s}, [3]float64{wrX, wrY, wrZ}, 0.063*s, 0.052*s, armSegs)
 		// Anodized wrist disconnect ring.
 		mats.metal.addTorusY(wrX, wrY, wrZ, 0.055*s, 0.011*s, armSegs, 6)
 
@@ -894,8 +894,8 @@ func msspBuildSpacesuit(mats *msspMaterials, cfg msspSuitConfig) {
 		if cfg.heavy {
 			lampR = 0.030 * s
 		}
-		mats.metal.addCylinder([3]float64{podX + side*0.01*s, lampY, -0.02*s}, [3]float64{podX + side*0.01*s, lampY, 0.055*s}, lampR, lampR*1.08, 12)
-		mats.emissive.addCylinder([3]float64{podX + side*0.01*s, lampY, 0.055*s}, [3]float64{podX + side*0.01*s, lampY, 0.066*s}, lampR*0.86, lampR*0.86, 12)
+		mats.metal.addCylinder([3]float64{podX + side*0.01*s, lampY, -0.02 * s}, [3]float64{podX + side*0.01*s, lampY, 0.055 * s}, lampR, lampR*1.08, 12)
+		mats.emissive.addCylinder([3]float64{podX + side*0.01*s, lampY, 0.055 * s}, [3]float64{podX + side*0.01*s, lampY, 0.066 * s}, lampR*0.86, lampR*0.86, 12)
 	}
 	// Heavy exosuit protective roll-bar over helmet crown.
 	if cfg.heavy {
@@ -911,7 +911,7 @@ func msspBuildSpacesuit(mats *msspMaterials, cfg msspSuitConfig) {
 
 	// --- 6. PLSS Backpack, Twin Oxygen Tanks & Umbilical Hoses ---
 	plssZ := -0.255 * s
-	plssY := y0 + 1.25 * s
+	plssY := y0 + 1.25*s
 	plssW := 0.36 * s
 	plssH := 0.52 * s
 	plssD := 0.19 * s

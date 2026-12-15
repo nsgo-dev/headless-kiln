@@ -811,7 +811,7 @@ func myrtBuildSteppe(b *myrtBuilder, opts myrtOptions, rng *myrtRNG) {
 			saJ := math.Sin(ang + jitter)
 			caJ := math.Cos(ang + jitter)
 			stakeBase := myrtVec3{rx * stakeDist * caJ, 0, rz * stakeDist * saJ}
-			stakeTop := myrtVec3{rx*(stakeDist+0.03)*caJ, 0.28 + rng.rangeFloat(-0.03, 0.04), rz*(stakeDist+0.03)*saJ}
+			stakeTop := myrtVec3{rx * (stakeDist + 0.03) * caJ, 0.28 + rng.rangeFloat(-0.03, 0.04), rz * (stakeDist + 0.03) * saJ}
 			b.timber.addTubeSegment(stakeBase, stakeTop, 0.032, 0.022, 6, true)
 			b.rope.addTubeSegment(pEave, stakeTop.add(myrtVec3{0, -0.05, 0}), ropeTube*0.65, ropeTube*0.65, 5, false)
 			// Anchor stone beside stake.
@@ -985,7 +985,7 @@ func myrtBuildWarlord(b *myrtBuilder, opts myrtOptions, rng *myrtRNG) {
 		for _, side := range []float64{-1, 1} {
 			bx := side * (doorW*0.80 + 0.35)
 			bz := doorZ + 0.52
-			poleH := H * 0.94 + rng.rangeFloat(-0.08, 0.08)
+			poleH := H*0.94 + rng.rangeFloat(-0.08, 0.08)
 			// Stone banner socket base.
 			b.stone.addEllipticalFrustum(bx, bz, 0, 0.20, 0.16, 0.16, 0.12, 0.12, 8, true, true)
 			// Lacquered war lance shaft.

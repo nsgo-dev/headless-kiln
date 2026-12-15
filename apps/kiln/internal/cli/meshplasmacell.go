@@ -981,10 +981,10 @@ type mplcVec3 struct {
 	x, y, z float64
 }
 
-func mplcAdd3(a, b mplcVec3) mplcVec3     { return mplcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mplcSub3(a, b mplcVec3) mplcVec3     { return mplcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mplcAdd3(a, b mplcVec3) mplcVec3           { return mplcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mplcSub3(a, b mplcVec3) mplcVec3           { return mplcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mplcScale3(a mplcVec3, s float64) mplcVec3 { return mplcVec3{a.x * s, a.y * s, a.z * s} }
-func mplcDot3(a, b mplcVec3) float64      { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mplcDot3(a, b mplcVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mplcCross3(a, b mplcVec3) mplcVec3 {
 	return mplcVec3{

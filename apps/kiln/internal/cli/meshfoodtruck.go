@@ -210,25 +210,25 @@ func (r *mfdtRNG) rangeFloat(lo, hi float64) float64 {
 // -----------------------------------------------------------------------------
 
 type mfdtPalette struct {
-	bodyColor      [3]float64
-	bodyRough      float32
-	bodyMetal      float32
-	accentColor    [3]float64
-	accentRough    float32
-	accentMetal    float32
-	chromeColor    [3]float64
-	chromeRough    float32
-	chromeMetal    float32
-	glassColor     [3]float64
-	rubberColor    [3]float64
-	interiorColor  [3]float64
-	interiorGlow   float32
-	awningColor    [3]float64
-	awningRough    float32
-	signColor      [3]float64
-	lightColor     [3]float64
-	lightGlow      float32
-	resolvedColor  string
+	bodyColor     [3]float64
+	bodyRough     float32
+	bodyMetal     float32
+	accentColor   [3]float64
+	accentRough   float32
+	accentMetal   float32
+	chromeColor   [3]float64
+	chromeRough   float32
+	chromeMetal   float32
+	glassColor    [3]float64
+	rubberColor   [3]float64
+	interiorColor [3]float64
+	interiorGlow  float32
+	awningColor   [3]float64
+	awningRough   float32
+	signColor     [3]float64
+	lightColor    [3]float64
+	lightGlow     float32
+	resolvedColor string
 }
 
 func mfdtSRGB(r, g, b uint8) [3]float64 {

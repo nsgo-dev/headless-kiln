@@ -178,10 +178,10 @@ type mbppVec3 struct {
 	x, y, z float64
 }
 
-func mbppAdd(a, b mbppVec3) mbppVec3      { return mbppVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbppSub(a, b mbppVec3) mbppVec3      { return mbppVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbppAdd(a, b mbppVec3) mbppVec3           { return mbppVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbppSub(a, b mbppVec3) mbppVec3           { return mbppVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbppScale(a mbppVec3, s float64) mbppVec3 { return mbppVec3{a.x * s, a.y * s, a.z * s} }
-func mbppDot(a, b mbppVec3) float64       { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mbppDot(a, b mbppVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mbppCross(a, b mbppVec3) mbppVec3 {
 	return mbppVec3{
 		a.y*b.z - a.z*b.y,

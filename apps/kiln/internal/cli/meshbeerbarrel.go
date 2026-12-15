@@ -215,14 +215,14 @@ type mbbrMatSpec struct {
 }
 
 type mbbrParts struct {
-	oak      *mbbrMesh
-	timber   *mbbrMesh
-	iron     *mbbrMesh
-	brass    *mbbrMesh
-	pewter   *mbbrMesh
-	rope     *mbbrMesh
-	glass    *mbbrMesh
-	lantern  *mbbrMesh
+	oak     *mbbrMesh
+	timber  *mbbrMesh
+	iron    *mbbrMesh
+	brass   *mbbrMesh
+	pewter  *mbbrMesh
+	rope    *mbbrMesh
+	glass   *mbbrMesh
+	lantern *mbbrMesh
 }
 
 func mbbrNewParts() *mbbrParts {

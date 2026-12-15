@@ -561,6 +561,7 @@ func msxtMaterials(cfg msxtNormalizedOpts, b *msxtBuckets) []msxtMatEntry {
 //   - Pivot hub at (0, 0, 0)
 //   - Arc limb fans along +Z from -halfArc to +halfArc in the XZ plane
 //   - Optical instruments sit on +Y; handle & resting feet sit on -Y
+//
 // Every vertex is transformed by xf. If omitFeet is true (e.g. stand mount),
 // the three resting feet are shortened into decorative bosses.
 func msxtBuildInstrument(b *msxtBuckets, cfg msxtNormalizedOpts, rng *msxtRNG, xf msxtXform, omitFeet bool) {

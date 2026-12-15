@@ -225,10 +225,10 @@ type msglVec3 struct {
 	x, y, z float64
 }
 
-func msglAdd(a, b msglVec3) msglVec3           { return msglVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msglSub(a, b msglVec3) msglVec3           { return msglVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msglAdd(a, b msglVec3) msglVec3            { return msglVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msglSub(a, b msglVec3) msglVec3            { return msglVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msglScaleV(a msglVec3, s float64) msglVec3 { return msglVec3{a.x * s, a.y * s, a.z * s} }
-func msglDot(a, b msglVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func msglDot(a, b msglVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func msglCross(a, b msglVec3) msglVec3 {
 	return msglVec3{

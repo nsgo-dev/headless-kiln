@@ -1042,10 +1042,10 @@ type mstmVec3 struct {
 	x, y, z float64
 }
 
-func mstmAdd(a, b mstmVec3) mstmVec3      { return mstmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mstmSub(a, b mstmVec3) mstmVec3      { return mstmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mstmAdd(a, b mstmVec3) mstmVec3           { return mstmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mstmSub(a, b mstmVec3) mstmVec3           { return mstmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mstmScale(a mstmVec3, s float64) mstmVec3 { return mstmVec3{a.x * s, a.y * s, a.z * s} }
-func mstmDot(a, b mstmVec3) float64       { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mstmDot(a, b mstmVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mstmCross(a, b mstmVec3) mstmVec3 {
 	return mstmVec3{

@@ -1321,10 +1321,10 @@ func mcorrAddRingBand(sub *mcorrSubmesh, cx, cy, cz, radius, radialW, heightH fl
 		nR, nY float64
 	}
 	faces := []faceSpec{
-		{rOut, -hHalf, rOut, hHalf, 1, 0},   // outer
-		{rIn, hHalf, rIn, -hHalf, -1, 0},    // inner
-		{rOut, hHalf, rIn, hHalf, 0, 1},     // top
-		{rIn, -hHalf, rOut, -hHalf, 0, -1},  // bottom
+		{rOut, -hHalf, rOut, hHalf, 1, 0},  // outer
+		{rIn, hHalf, rIn, -hHalf, -1, 0},   // inner
+		{rOut, hHalf, rIn, hHalf, 0, 1},    // top
+		{rIn, -hHalf, rOut, -hHalf, 0, -1}, // bottom
 	}
 
 	for _, f := range faces {

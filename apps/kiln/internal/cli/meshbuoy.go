@@ -160,8 +160,8 @@ type mbuyVec3 struct {
 	x, y, z float64
 }
 
-func mbuyAdd(a, b mbuyVec3) mbuyVec3          { return mbuyVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbuySub(a, b mbuyVec3) mbuyVec3          { return mbuyVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbuyAdd(a, b mbuyVec3) mbuyVec3           { return mbuyVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbuySub(a, b mbuyVec3) mbuyVec3           { return mbuyVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbuyScale(a mbuyVec3, s float64) mbuyVec3 { return mbuyVec3{a.x * s, a.y * s, a.z * s} }
 
 func mbuyCross(a, b mbuyVec3) mbuyVec3 {

@@ -188,8 +188,8 @@ type mvlvVec3 struct {
 	x, y, z float64
 }
 
-func mvlvAdd(a, b mvlvVec3) mvlvVec3       { return mvlvVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mvlvSub(a, b mvlvVec3) mvlvVec3       { return mvlvVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mvlvAdd(a, b mvlvVec3) mvlvVec3           { return mvlvVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mvlvSub(a, b mvlvVec3) mvlvVec3           { return mvlvVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mvlvScale(a mvlvVec3, s float64) mvlvVec3 { return mvlvVec3{a.x * s, a.y * s, a.z * s} }
 
 func mvlvDot(a, b mvlvVec3) float64 { return a.x*b.x + a.y*b.y + a.z*b.z }

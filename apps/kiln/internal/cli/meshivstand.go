@@ -78,18 +78,18 @@ type mivsResult struct {
 }
 
 type mivsPresetSpec struct {
-	defaultBags   int
-	defaultPumps  int
-	defaultFinish string
-	poleHeight    float64
-	baseRadius    float64
-	hookCount     int
-	fluidRGB      [3]float64
-	fluidAlpha    float32
-	fluidEmissive float32
-	bagRGB        [3]float64
-	bagAlpha      float32
-	screenRGB     [3]float64
+	defaultBags    int
+	defaultPumps   int
+	defaultFinish  string
+	poleHeight     float64
+	baseRadius     float64
+	hookCount      int
+	fluidRGB       [3]float64
+	fluidAlpha     float32
+	fluidEmissive  float32
+	bagRGB         [3]float64
+	bagAlpha       float32
+	screenRGB      [3]float64
 	screenEmissive float32
 }
 

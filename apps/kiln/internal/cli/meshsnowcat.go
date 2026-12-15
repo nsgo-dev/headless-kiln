@@ -588,7 +588,7 @@ func mswctBuildGroomer(m *mswctMaterials, lay mswctLayout, rng *rand.Rand) {
 
 	// Rear deck equipment basket & safety handrails.
 	for _, side := range []float64{-1, 1} {
-		rx := side * (engW*0.46)
+		rx := side * (engW * 0.46)
 		mswctAddCylinder(m.aluminum,
 			math3d.Vec3{X: float32(rx), Y: float32(lay.deckY + engH + 0.22), Z: float32(engZ0 + 0.16)},
 			math3d.Vec3{X: float32(rx), Y: float32(lay.deckY + engH + 0.22), Z: float32(engZ1 - 0.12)},

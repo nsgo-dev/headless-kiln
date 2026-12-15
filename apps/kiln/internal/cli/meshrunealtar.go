@@ -1017,7 +1017,7 @@ func (b *mrnaBuilder) buildDruidic(cfg mrnaOptions) {
 	for i := 0; i < len(spiralPts); i++ {
 		t := float64(i) / float64(len(spiralPts)-1)
 		ang := t * 3.5 * math.Pi
-		rad := basinR * 0.08 + t*basinR*0.58
+		rad := basinR*0.08 + t*basinR*0.58
 		spiralPts[i] = mrnaVec3{math.Cos(ang) * rad, waterY + 0.008, math.Sin(ang) * rad}
 		spiralRadii[i] = rBase * (0.008 + 0.006*(1-t))
 	}
@@ -1330,12 +1330,14 @@ type mrnaVec3 struct {
 	x, y, z float64
 }
 
-func (v mrnaVec3) add(o mrnaVec3) mrnaVec3   { return mrnaVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mrnaVec3) sub(o mrnaVec3) mrnaVec3   { return mrnaVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mrnaVec3) scale(s float64) mrnaVec3  { return mrnaVec3{v.x * s, v.y * s, v.z * s} }
-func (v mrnaVec3) dot(o mrnaVec3) float64    { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v mrnaVec3) len() float64              { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
-func (v mrnaVec3) cross(o mrnaVec3) mrnaVec3 { return mrnaVec3{v.y*o.z - v.z*o.y, v.z*o.x - v.x*o.z, v.x*o.y - v.y*o.x} }
+func (v mrnaVec3) add(o mrnaVec3) mrnaVec3  { return mrnaVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mrnaVec3) sub(o mrnaVec3) mrnaVec3  { return mrnaVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mrnaVec3) scale(s float64) mrnaVec3 { return mrnaVec3{v.x * s, v.y * s, v.z * s} }
+func (v mrnaVec3) dot(o mrnaVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mrnaVec3) len() float64             { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
+func (v mrnaVec3) cross(o mrnaVec3) mrnaVec3 {
+	return mrnaVec3{v.y*o.z - v.z*o.y, v.z*o.x - v.x*o.z, v.x*o.y - v.y*o.x}
+}
 
 func (v mrnaVec3) norm() mrnaVec3 {
 	l := v.len()

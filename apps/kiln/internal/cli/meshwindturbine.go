@@ -999,7 +999,7 @@ func mwtbBuildPrairie(opts mwtbOptions, rng *mwtbRNG, g *mwtbMeshGroups) {
 	}
 	for r := 0; r < 18; r++ {
 		t := float64(r+1) / 19.0
-		rx := (baseHalf + 0.04)*(1.0-t) + (topHalf+0.12)*t
+		rx := (baseHalf+0.04)*(1.0-t) + (topHalf+0.12)*t
 		ry := 0.1 + t*(platY+0.2)
 		g.hardware.addTube(mwtbVec3(rx, ry, -0.18), mwtbVec3(rx, ry, 0.18), 0.014, 0.014, 6, false, false)
 	}

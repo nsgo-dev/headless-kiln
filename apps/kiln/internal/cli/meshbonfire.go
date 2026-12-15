@@ -683,7 +683,7 @@ func mbnfBuildSouls(sc *mbnfScene, lit bool, rng *mbnfRNG) {
 		rInner := rng.rangeF(0.14, 0.28)
 		rOuter := rInner + rng.rangeF(0.18, 0.30)
 		p0 := [3]float64{rInner * math.Cos(ang), rng.rangeF(0.12, 0.24), rInner * math.Sin(ang)}
-		p1 := [3]float64{rOuter * math.Cos(ang + 0.15), rng.rangeF(0.05, 0.14), rOuter * math.Sin(ang + 0.15)}
+		p1 := [3]float64{rOuter * math.Cos(ang+0.15), rng.rangeF(0.05, 0.14), rOuter * math.Sin(ang+0.15)}
 		sc.bone.addCylBetween(p0, p1, 0.017, 0.014, 6)
 		// Knobby bone condyles at outer end.
 		sc.bone.addBoulder(p1[0], p1[1], p1[2], 0.026, 0.022, 0.024, 0, ang, 0, 3, 5, rng, 0.12)
@@ -904,7 +904,7 @@ func mbnfBuildBeacon(sc *mbnfScene, lit bool, rng *mbnfRNG) {
 	for i := 0; i < 10; i++ {
 		ang := 2*math.Pi*float64(i)/10.0 + rng.rangeF(-0.15, 0.15)
 		p0 := [3]float64{0.24 * math.Cos(ang), 0.34, 0.24 * math.Sin(ang)}
-		p1 := [3]float64{0.10 * math.Cos(ang + 1.2), logY + rng.rangeF(0.04, 0.16), 0.10 * math.Sin(ang + 1.2)}
+		p1 := [3]float64{0.10 * math.Cos(ang+1.2), logY + rng.rangeF(0.04, 0.16), 0.10 * math.Sin(ang+1.2)}
 		sc.timber.addCylBetween(p0, p1, 0.022, 0.012, 6)
 	}
 
@@ -985,7 +985,7 @@ func mbnfBuildCamp(sc *mbnfScene, lit bool, rng *mbnfRNG) {
 	for i := 0; i < logCount; i++ {
 		ang := 2*math.Pi*float64(i)/float64(logCount) + rng.rangeF(-0.15, 0.15)
 		p0 := [3]float64{0.34 * math.Cos(ang), 0.05, fireCZ + 0.34*math.Sin(ang)}
-		p1 := [3]float64{0.05 * math.Cos(ang + 0.5), rng.rangeF(0.24, 0.32), fireCZ + 0.05*math.Sin(ang + 0.5)}
+		p1 := [3]float64{0.05 * math.Cos(ang+0.5), rng.rangeF(0.24, 0.32), fireCZ + 0.05*math.Sin(ang+0.5)}
 		sc.timber.addCylBetween(p0, p1, 0.042, 0.032, 7)
 	}
 

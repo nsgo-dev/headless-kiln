@@ -627,7 +627,7 @@ func tsndfEvalSlush(u, v float64, repeat int, wear float64, seed uint64) (tsndfR
 
 	// Grime contamination stronger near ruts and at higher wear.
 	grimeNoise := tsndfFBM(wu, wv, rep*4, rep*4, 3, seed^0x9606)
-	grime := tsndfClamp01((0.25+0.55*wear)*(0.55*grimeNoise + 0.45*rutDepth))
+	grime := tsndfClamp01((0.25 + 0.55*wear) * (0.55*grimeNoise + 0.45*rutDepth))
 
 	// Palette: dark wet-ice meltwater, grey-brown compacted slush, dirty granular snow mounds.
 	wetIceCol := tsndfRGB{0.20, 0.22, 0.25}

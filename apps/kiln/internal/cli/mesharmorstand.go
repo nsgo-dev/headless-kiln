@@ -140,7 +140,7 @@ func marmstDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := marmstResult{
-			result:     result{Version: jsonVersion, Command: "mesharmorstand"},
+			result:       result{Version: jsonVersion, Command: "mesharmorstand"},
 			marmstReport: rep,
 		}
 		if !asJSON {
@@ -184,10 +184,10 @@ type marmstVec3 struct {
 	x, y, z float64
 }
 
-func marmstAdd(a, b marmstVec3) marmstVec3        { return marmstVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func marmstSub(a, b marmstVec3) marmstVec3        { return marmstVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func marmstAdd(a, b marmstVec3) marmstVec3           { return marmstVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func marmstSub(a, b marmstVec3) marmstVec3           { return marmstVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func marmstScale(a marmstVec3, s float64) marmstVec3 { return marmstVec3{a.x * s, a.y * s, a.z * s} }
-func marmstDot(a, b marmstVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
+func marmstDot(a, b marmstVec3) float64              { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func marmstCross(a, b marmstVec3) marmstVec3 {
 	return marmstVec3{

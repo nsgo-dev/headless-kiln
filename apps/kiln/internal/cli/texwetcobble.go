@@ -38,23 +38,23 @@ type twcblRGB struct {
 }
 
 type twcblStyleSpec struct {
-	name             string
-	stoneA           twcblRGB
-	stoneB           twcblRGB
-	stoneAccent      twcblRGB
-	mortarColor      twcblRGB
-	puddleTint       twcblRGB
-	mossColorA       twcblRGB
-	mossColorB       twcblRGB
-	baseRoughness    float64
-	mortarRoughness  float64
-	puddleRoughness  float64
-	puddleBias       float64
-	mossStrength     float64
-	normalStrength   float64
-	warpAmp          float64
-	porosityDarken   float64
-	speckleStrength  float64
+	name            string
+	stoneA          twcblRGB
+	stoneB          twcblRGB
+	stoneAccent     twcblRGB
+	mortarColor     twcblRGB
+	puddleTint      twcblRGB
+	mossColorA      twcblRGB
+	mossColorB      twcblRGB
+	baseRoughness   float64
+	mortarRoughness float64
+	puddleRoughness float64
+	puddleBias      float64
+	mossStrength    float64
+	normalStrength  float64
+	warpAmp         float64
+	porosityDarken  float64
+	speckleStrength float64
 }
 
 type twcblOptions struct {

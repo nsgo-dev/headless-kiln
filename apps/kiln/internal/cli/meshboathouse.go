@@ -146,7 +146,7 @@ func mbthsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mbthsResult{
-			result:     result{Version: jsonVersion, Command: "meshboathouse"},
+			result:      result{Version: jsonVersion, Command: "meshboathouse"},
 			mbthsReport: rep,
 		}
 		if !asJSON {
@@ -1347,23 +1347,23 @@ func mbthsBuildHarbor(opts mbthsOptions, lay mbthsLayout, rng *mbthsRNG, g *mbth
 // ---------------------------------------------------------------------------
 
 type mbthsPalette struct {
-	wallColor      [3]float32
-	wallRough      float32
-	wallMetal      float32
-	trimColor      [3]float32
-	trimRough      float32
-	roofColor      [3]float32
-	roofRough      float32
-	roofMetal      float32
-	pilingsColor   [3]float32
-	deckColor      [3]float32
-	metalColor     [3]float32
-	metalRough     float32
-	metalMetal     float32
-	accentColor    [3]float32
-	ropeColor      [3]float32
-	emissiveColor  [3]float32
-	emissiveGlow   [3]float32
+	wallColor     [3]float32
+	wallRough     float32
+	wallMetal     float32
+	trimColor     [3]float32
+	trimRough     float32
+	roofColor     [3]float32
+	roofRough     float32
+	roofMetal     float32
+	pilingsColor  [3]float32
+	deckColor     [3]float32
+	metalColor    [3]float32
+	metalRough    float32
+	metalMetal    float32
+	accentColor   [3]float32
+	ropeColor     [3]float32
+	emissiveColor [3]float32
+	emissiveGlow  [3]float32
 }
 
 func mbthsPaletteForStyle(style string) mbthsPalette {

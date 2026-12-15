@@ -14,12 +14,12 @@ import (
 
 func TestMeshLightshipAllStylesAndMeshValidity(t *testing.T) {
 	styles := []struct {
-		name      string
-		wantW     float64
-		wantD     float64
-		wantH     float64
-		minMats   int
-		checkMat  string
+		name     string
+		wantW    float64
+		wantD    float64
+		wantH    float64
+		minMats  int
+		checkMat string
 	}{
 		{"lightship", 9.0, 34.0, 19.5, 10, "lightship_hull_crimson"},
 		{"tugboat", 8.4, 22.0, 12.5, 10, "tugboat_hull_navy"},

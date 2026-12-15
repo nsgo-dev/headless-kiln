@@ -481,7 +481,7 @@ func tckmdSynthesize(opts tckmdOptions, spec tckmdStyleSpec) tckmdMaps {
 			// Base plate color variation.
 			basePlate := tckmdLerpRGB(spec.plateB, spec.plateA, tckmdClamp(0.25+0.55*plateTone+0.25*(macroNoise-0.5), 0, 1))
 			// Subtle silt/mineral mottling.
-			mottle := (medNoise - 0.5) * 0.12 + (fineGrain - 0.5) * 0.06
+			mottle := (medNoise-0.5)*0.12 + (fineGrain-0.5)*0.06
 			basePlate = tckmdScaleRGB(basePlate, 1.0+mottle)
 
 			if spec.saltRidge {

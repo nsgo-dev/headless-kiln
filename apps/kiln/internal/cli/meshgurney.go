@@ -1224,8 +1224,8 @@ type mgnyVec3 struct {
 	x, y, z float64
 }
 
-func mgnyAdd(a, b mgnyVec3) mgnyVec3         { return mgnyVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mgnySub(a, b mgnyVec3) mgnyVec3         { return mgnyVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mgnyAdd(a, b mgnyVec3) mgnyVec3           { return mgnyVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mgnySub(a, b mgnyVec3) mgnyVec3           { return mgnyVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mgnyScale(a mgnyVec3, s float64) mgnyVec3 { return mgnyVec3{a.x * s, a.y * s, a.z * s} }
 
 func mgnyCross(a, b mgnyVec3) mgnyVec3 {

@@ -691,9 +691,9 @@ func mbltBuildMission(m *mbltMats, rng *mbltRNG, bells int, spire bool) {
 		x, y, r, h float64
 	}
 	slots := []mbltArchPos{
-		{0.0, tier1Y + 1.88, 0.40, 0.62},      // center main arch
-		{-bayW, tier1Y + 1.82, 0.36, 0.56},    // left arch
-		{bayW, tier1Y + 1.82, 0.36, 0.56},     // right arch
+		{0.0, tier1Y + 1.88, 0.40, 0.62},        // center main arch
+		{-bayW, tier1Y + 1.82, 0.36, 0.56},      // left arch
+		{bayW, tier1Y + 1.82, 0.36, 0.56},       // right arch
 		{0.0, tier2Y + 0.22 + 1.58, 0.33, 0.52}, // upper crown arch
 	}
 	for i := 0; i < bells && i < len(slots); i++ {

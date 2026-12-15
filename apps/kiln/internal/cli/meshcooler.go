@@ -1161,7 +1161,7 @@ func mclrBuildCryo(mb *mclrBuckets, rng *mclrRNG, open bool, drinks int) {
 	}
 
 	// Side pressure-equalization purge valve & carry handles.
-	mb.metal.addCylinder(mclrVec3{w*0.5, y0 + bodyH*0.42, 0}, mclrVec3{w*0.5 + 0.024, y0 + bodyH*0.42, 0}, 0.022, 0.018, 14, true, true)
+	mb.metal.addCylinder(mclrVec3{w * 0.5, y0 + bodyH*0.42, 0}, mclrVec3{w*0.5 + 0.024, y0 + bodyH*0.42, 0}, 0.022, 0.018, 14, true, true)
 	for _, sx := range []float64{-1, 1} {
 		hx := sx * (w*0.5 + 0.014)
 		hy := yTop - 0.055

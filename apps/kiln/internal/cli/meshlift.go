@@ -730,7 +730,7 @@ func mlftBuildScissor(ms *mlftMeshSet, opts mlftOptions, rng *mlftRNG) {
 	ms.rubber.addCylinder([3]float64{ctrlX - 0.02 + joyTilt, ctrlBaseY + 0.24, ctrlZ + 0.08}, [3]float64{ctrlX - 0.02 + joyTilt, ctrlBaseY + 0.30, ctrlZ + 0.08}, 0.022, 0.018, 10)
 	// Emergency stop button & indicator beacon
 	ms.accent.addCylinder([3]float64{ctrlX + 0.05, ctrlBaseY + 0.14, ctrlZ + 0.02}, [3]float64{ctrlX + 0.05, ctrlBaseY + 0.17, ctrlZ + 0.02}, 0.022, 0.022, 10)
-	ms.accent.addCylinder([3]float64{-chassisW*0.42, chassisTopY, chassisL*0.44}, [3]float64{-chassisW*0.42, chassisTopY + 0.09, chassisL*0.44}, 0.036, 0.030, 10)
+	ms.accent.addCylinder([3]float64{-chassisW * 0.42, chassisTopY, chassisL * 0.44}, [3]float64{-chassisW * 0.42, chassisTopY + 0.09, chassisL * 0.44}, 0.036, 0.030, 10)
 }
 
 // mlftBuildCarLift builds a heavy two-post hydraulic automotive garage car lift

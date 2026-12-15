@@ -256,7 +256,7 @@ func TestTexBasaltColumnWearAndTintVariations(t *testing.T) {
 	}
 	baseMeanR, _, baseMeanB := tbsclMeanRGB(base.albedo.Pix)
 	tintMeanR, _, tintMeanB := tbsclMeanRGB(tinted.albedo.Pix)
-	if (tintMeanB - tintMeanR) <= (baseMeanB - baseMeanR) + 0.02 {
+	if (tintMeanB - tintMeanR) <= (baseMeanB-baseMeanR)+0.02 {
 		t.Fatalf("expected blue tint to shift B-R balance: base=(R=%.4f,B=%.4f) tinted=(R=%.4f,B=%.4f)",
 			baseMeanR, baseMeanB, tintMeanR, tintMeanB)
 	}

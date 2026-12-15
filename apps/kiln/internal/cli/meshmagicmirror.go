@@ -210,125 +210,125 @@ func mmgmMaterialsForStyle(style string) (frame, trim, base, detail, glass, glow
 		gCol := mmgmSRGBHex(0x9e, 0x42, 0xff)
 		fCol := mmgmSRGBHex(0xff, 0x9c, 0x28)
 		return mmgmMatSpec{
-				name:      "mirror_wrought_iron",
-				color:     mmgmSRGBHex(0x28, 0x2a, 0x30),
-				roughness: 0.46,
-				metallic:  0.82,
-			}, mmgmMatSpec{
-				name:      "mirror_pewter_trim",
-				color:     mmgmSRGBHex(0x72, 0x78, 0x84),
-				roughness: 0.36,
-				metallic:  0.86,
-			}, mmgmMatSpec{
-				name:      "mirror_carved_obsidian",
-				color:     mmgmSRGBHex(0x17, 0x18, 0x20),
-				roughness: 0.24,
-				metallic:  0.18,
-			}, mmgmMatSpec{
-				name:      "mirror_candle_wax",
-				color:     mmgmSRGBHex(0xe8, 0xde, 0xc8),
-				roughness: 0.74,
-				metallic:  0.02,
-			}, mmgmMatSpec{
-				name:      "mirror_obsidian_glass",
-				color:     mmgmSRGBHex(0x28, 0x22, 0x3d),
-				roughness: 0.08,
-				metallic:  0.86,
-			}, mmgmMatSpec{
-				name:      "mirror_violet_portal_glow",
-				color:     gCol,
-				roughness: 0.14,
-				metallic:  0.10,
-				emissive:  [3]float64{gCol[0] * 2.4, gCol[1] * 2.4, gCol[2] * 2.4},
-			}, mmgmMatSpec{
-				name:      "mirror_candle_flame",
-				color:     fCol,
-				roughness: 0.18,
-				metallic:  0.02,
-				emissive:  [3]float64{fCol[0] * 2.8, fCol[1] * 2.8, fCol[2] * 2.8},
-			}
+			name:      "mirror_wrought_iron",
+			color:     mmgmSRGBHex(0x28, 0x2a, 0x30),
+			roughness: 0.46,
+			metallic:  0.82,
+		}, mmgmMatSpec{
+			name:      "mirror_pewter_trim",
+			color:     mmgmSRGBHex(0x72, 0x78, 0x84),
+			roughness: 0.36,
+			metallic:  0.86,
+		}, mmgmMatSpec{
+			name:      "mirror_carved_obsidian",
+			color:     mmgmSRGBHex(0x17, 0x18, 0x20),
+			roughness: 0.24,
+			metallic:  0.18,
+		}, mmgmMatSpec{
+			name:      "mirror_candle_wax",
+			color:     mmgmSRGBHex(0xe8, 0xde, 0xc8),
+			roughness: 0.74,
+			metallic:  0.02,
+		}, mmgmMatSpec{
+			name:      "mirror_obsidian_glass",
+			color:     mmgmSRGBHex(0x28, 0x22, 0x3d),
+			roughness: 0.08,
+			metallic:  0.86,
+		}, mmgmMatSpec{
+			name:      "mirror_violet_portal_glow",
+			color:     gCol,
+			roughness: 0.14,
+			metallic:  0.10,
+			emissive:  [3]float64{gCol[0] * 2.4, gCol[1] * 2.4, gCol[2] * 2.4},
+		}, mmgmMatSpec{
+			name:      "mirror_candle_flame",
+			color:     fCol,
+			roughness: 0.18,
+			metallic:  0.02,
+			emissive:  [3]float64{fCol[0] * 2.8, fCol[1] * 2.8, fCol[2] * 2.8},
+		}
 	case "tabletop":
 		gCol := mmgmSRGBHex(0x38, 0xd8, 0xc8)
 		aCol := mmgmSRGBHex(0xff, 0xb8, 0x38)
 		return mmgmMatSpec{
-				name:      "mirror_astrolabe_bronze",
-				color:     mmgmSRGBHex(0x9c, 0x71, 0x40),
-				roughness: 0.34,
-				metallic:  0.86,
-			}, mmgmMatSpec{
-				name:      "mirror_polished_brass",
-				color:     mmgmSRGBHex(0xd8, 0xb4, 0x58),
-				roughness: 0.24,
-				metallic:  0.92,
-			}, mmgmMatSpec{
-				name:      "mirror_mahogany_base",
-				color:     mmgmSRGBHex(0x42, 0x24, 0x1a),
-				roughness: 0.54,
-				metallic:  0.05,
-			}, mmgmMatSpec{
-				name:      "mirror_engraved_slate",
-				color:     mmgmSRGBHex(0x2a, 0x2f, 0x38),
-				roughness: 0.68,
-				metallic:  0.08,
-			}, mmgmMatSpec{
-				name:      "mirror_oracle_glass",
-				color:     mmgmSRGBHex(0x9e, 0xb8, 0xcc),
-				roughness: 0.10,
-				metallic:  0.88,
-			}, mmgmMatSpec{
-				name:      "mirror_oracle_mist_glow",
-				color:     gCol,
-				roughness: 0.16,
-				metallic:  0.06,
-				emissive:  [3]float64{gCol[0] * 2.1, gCol[1] * 2.1, gCol[2] * 2.1},
-			}, mmgmMatSpec{
-				name:      "mirror_starlight_gem",
-				color:     aCol,
-				roughness: 0.16,
-				metallic:  0.08,
-				emissive:  [3]float64{aCol[0] * 2.2, aCol[1] * 2.2, aCol[2] * 2.2},
-			}
+			name:      "mirror_astrolabe_bronze",
+			color:     mmgmSRGBHex(0x9c, 0x71, 0x40),
+			roughness: 0.34,
+			metallic:  0.86,
+		}, mmgmMatSpec{
+			name:      "mirror_polished_brass",
+			color:     mmgmSRGBHex(0xd8, 0xb4, 0x58),
+			roughness: 0.24,
+			metallic:  0.92,
+		}, mmgmMatSpec{
+			name:      "mirror_mahogany_base",
+			color:     mmgmSRGBHex(0x42, 0x24, 0x1a),
+			roughness: 0.54,
+			metallic:  0.05,
+		}, mmgmMatSpec{
+			name:      "mirror_engraved_slate",
+			color:     mmgmSRGBHex(0x2a, 0x2f, 0x38),
+			roughness: 0.68,
+			metallic:  0.08,
+		}, mmgmMatSpec{
+			name:      "mirror_oracle_glass",
+			color:     mmgmSRGBHex(0x9e, 0xb8, 0xcc),
+			roughness: 0.10,
+			metallic:  0.88,
+		}, mmgmMatSpec{
+			name:      "mirror_oracle_mist_glow",
+			color:     gCol,
+			roughness: 0.16,
+			metallic:  0.06,
+			emissive:  [3]float64{gCol[0] * 2.1, gCol[1] * 2.1, gCol[2] * 2.1},
+		}, mmgmMatSpec{
+			name:      "mirror_starlight_gem",
+			color:     aCol,
+			roughness: 0.16,
+			metallic:  0.08,
+			emissive:  [3]float64{aCol[0] * 2.2, aCol[1] * 2.2, aCol[2] * 2.2},
+		}
 	default: // gilded
 		gCol := mmgmSRGBHex(0x5e, 0xe8, 0xff)
 		aCol := mmgmSRGBHex(0xd8, 0x38, 0xa8)
 		return mmgmMatSpec{
-				name:      "mirror_burnished_gold",
-				color:     mmgmSRGBHex(0xcf, 0xa2, 0x42),
-				roughness: 0.28,
-				metallic:  0.90,
-			}, mmgmMatSpec{
-				name:      "mirror_filigree_gold",
-				color:     mmgmSRGBHex(0xe5, 0xc0, 0x60),
-				roughness: 0.22,
-				metallic:  0.94,
-			}, mmgmMatSpec{
-				name:      "mirror_carved_walnut",
-				color:     mmgmSRGBHex(0x3b, 0x22, 0x18),
-				roughness: 0.62,
-				metallic:  0.04,
-			}, mmgmMatSpec{
-				name:      "mirror_royal_velvet",
-				color:     mmgmSRGBHex(0x5e, 0x16, 0x22),
-				roughness: 0.86,
-				metallic:  0.02,
-			}, mmgmMatSpec{
-				name:      "mirror_silvered_glass",
-				color:     mmgmSRGBHex(0xb8, 0xcf, 0xe0),
-				roughness: 0.06,
-				metallic:  0.92,
-			}, mmgmMatSpec{
-				name:      "mirror_arcane_shimmer",
-				color:     gCol,
-				roughness: 0.14,
-				metallic:  0.08,
-				emissive:  [3]float64{gCol[0] * 2.2, gCol[1] * 2.2, gCol[2] * 2.2},
-			}, mmgmMatSpec{
-				name:      "mirror_cabochon_gem",
-				color:     aCol,
-				roughness: 0.12,
-				metallic:  0.12,
-				emissive:  [3]float64{aCol[0] * 2.0, aCol[1] * 2.0, aCol[2] * 2.0},
-			}
+			name:      "mirror_burnished_gold",
+			color:     mmgmSRGBHex(0xcf, 0xa2, 0x42),
+			roughness: 0.28,
+			metallic:  0.90,
+		}, mmgmMatSpec{
+			name:      "mirror_filigree_gold",
+			color:     mmgmSRGBHex(0xe5, 0xc0, 0x60),
+			roughness: 0.22,
+			metallic:  0.94,
+		}, mmgmMatSpec{
+			name:      "mirror_carved_walnut",
+			color:     mmgmSRGBHex(0x3b, 0x22, 0x18),
+			roughness: 0.62,
+			metallic:  0.04,
+		}, mmgmMatSpec{
+			name:      "mirror_royal_velvet",
+			color:     mmgmSRGBHex(0x5e, 0x16, 0x22),
+			roughness: 0.86,
+			metallic:  0.02,
+		}, mmgmMatSpec{
+			name:      "mirror_silvered_glass",
+			color:     mmgmSRGBHex(0xb8, 0xcf, 0xe0),
+			roughness: 0.06,
+			metallic:  0.92,
+		}, mmgmMatSpec{
+			name:      "mirror_arcane_shimmer",
+			color:     gCol,
+			roughness: 0.14,
+			metallic:  0.08,
+			emissive:  [3]float64{gCol[0] * 2.2, gCol[1] * 2.2, gCol[2] * 2.2},
+		}, mmgmMatSpec{
+			name:      "mirror_cabochon_gem",
+			color:     aCol,
+			roughness: 0.12,
+			metallic:  0.12,
+			emissive:  [3]float64{aCol[0] * 2.0, aCol[1] * 2.0, aCol[2] * 2.0},
+		}
 	}
 }
 

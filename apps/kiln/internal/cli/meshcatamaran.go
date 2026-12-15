@@ -733,9 +733,9 @@ func mctmrBuildBeach(mats *mctmrMaterials, sails bool, rudderRad float64, rng *m
 			mctmrV3(0, sailHeadY, luffZ),
 			mctmrV3(0, sailHeadY-0.06, headZ),
 			0.26*windDir,
-			6,   // horizontal battens
-			10,  // u segments
-			16,  // v segments
+			6,                       // horizontal battens
+			10,                      // u segments
+			16,                      // v segments
 			0.35+rng.float64()*0.15, // stripe band center
 			0.16,                    // stripe band width
 		)
@@ -1313,7 +1313,7 @@ func mctmrAddPolynesianHull(hull, accent *mctmrSubmesh, cx, side, halfLen, halfB
 		wScale := math.Max(0.05, math.Pow(s, 0.85))
 
 		// Sweeping rocker curving upward at both prows.
-		endDist := math.Abs(t - 0.5) * 2.0
+		endDist := math.Abs(t-0.5) * 2.0
 		keelY := 0.02 + 0.58*math.Pow(endDist, 2.4)
 		sheerY := topY + 0.55*math.Pow(endDist, 2.6)
 		bw := halfBeam * wScale

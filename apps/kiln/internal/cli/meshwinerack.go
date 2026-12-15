@@ -212,64 +212,64 @@ func mwnrFrameMaterial(finish string) (mwnrMatDef, mwnrMatDef) {
 	switch finish {
 	case "walnut":
 		return mwnrMatDef{
-				name:      "rack_walnut",
-				color:     [4]float32{0.22, 0.13, 0.08, 1},
-				roughness: 0.62,
-				metallic:  0.0,
-			}, mwnrMatDef{
-				name:      "hardware_bronze",
-				color:     [4]float32{0.34, 0.27, 0.16, 1},
-				roughness: 0.42,
-				metallic:  0.78,
-			}
+			name:      "rack_walnut",
+			color:     [4]float32{0.22, 0.13, 0.08, 1},
+			roughness: 0.62,
+			metallic:  0.0,
+		}, mwnrMatDef{
+			name:      "hardware_bronze",
+			color:     [4]float32{0.34, 0.27, 0.16, 1},
+			roughness: 0.42,
+			metallic:  0.78,
+		}
 	case "iron":
 		return mwnrMatDef{
-				name:      "rack_wrought_iron",
-				color:     [4]float32{0.14, 0.14, 0.15, 1},
-				roughness: 0.50,
-				metallic:  0.84,
-			}, mwnrMatDef{
-				name:      "hardware_brass",
-				color:     [4]float32{0.66, 0.50, 0.22, 1},
-				roughness: 0.34,
-				metallic:  0.88,
-			}
+			name:      "rack_wrought_iron",
+			color:     [4]float32{0.14, 0.14, 0.15, 1},
+			roughness: 0.50,
+			metallic:  0.84,
+		}, mwnrMatDef{
+			name:      "hardware_brass",
+			color:     [4]float32{0.66, 0.50, 0.22, 1},
+			roughness: 0.34,
+			metallic:  0.88,
+		}
 	case "steel":
 		return mwnrMatDef{
-				name:      "rack_brushed_steel",
-				color:     [4]float32{0.68, 0.71, 0.74, 1},
-				roughness: 0.28,
-				metallic:  0.90,
-			}, mwnrMatDef{
-				name:      "shelf_beech_wood",
-				color:     [4]float32{0.58, 0.41, 0.24, 1},
-				roughness: 0.58,
-				metallic:  0.0,
-			}
+			name:      "rack_brushed_steel",
+			color:     [4]float32{0.68, 0.71, 0.74, 1},
+			roughness: 0.28,
+			metallic:  0.90,
+		}, mwnrMatDef{
+			name:      "shelf_beech_wood",
+			color:     [4]float32{0.58, 0.41, 0.24, 1},
+			roughness: 0.58,
+			metallic:  0.0,
+		}
 	case "weathered":
 		return mwnrMatDef{
-				name:      "rack_weathered_oak",
-				color:     [4]float32{0.30, 0.21, 0.14, 1},
-				roughness: 0.78,
-				metallic:  0.0,
-			}, mwnrMatDef{
-				name:      "hardware_forged_iron",
-				color:     [4]float32{0.16, 0.15, 0.15, 1},
-				roughness: 0.55,
-				metallic:  0.82,
-			}
+			name:      "rack_weathered_oak",
+			color:     [4]float32{0.30, 0.21, 0.14, 1},
+			roughness: 0.78,
+			metallic:  0.0,
+		}, mwnrMatDef{
+			name:      "hardware_forged_iron",
+			color:     [4]float32{0.16, 0.15, 0.15, 1},
+			roughness: 0.55,
+			metallic:  0.82,
+		}
 	default: // oak
 		return mwnrMatDef{
-				name:      "rack_stained_oak",
-				color:     [4]float32{0.44, 0.28, 0.15, 1},
-				roughness: 0.60,
-				metallic:  0.0,
-			}, mwnrMatDef{
-				name:      "hardware_iron",
-				color:     [4]float32{0.20, 0.19, 0.19, 1},
-				roughness: 0.48,
-				metallic:  0.80,
-			}
+			name:      "rack_stained_oak",
+			color:     [4]float32{0.44, 0.28, 0.15, 1},
+			roughness: 0.60,
+			metallic:  0.0,
+		}, mwnrMatDef{
+			name:      "hardware_iron",
+			color:     [4]float32{0.20, 0.19, 0.19, 1},
+			roughness: 0.48,
+			metallic:  0.80,
+		}
 	}
 }
 
@@ -721,10 +721,10 @@ func mwnrBuildCellar(b *mwnrBuilder, opts mwnrOptions) {
 		{0.085, yDiamond0 + 0.055},
 		{-0.042, yDiamond0 + 0.130},
 		{0.042, yDiamond0 + 0.130},
-		{-innerW*0.32, yDiaMid - 0.04},
-		{-innerW*0.32, yDiaMid + 0.045},
-		{innerW*0.32, yDiaMid - 0.04},
-		{innerW*0.32, yDiaMid + 0.045},
+		{-innerW * 0.32, yDiaMid - 0.04},
+		{-innerW * 0.32, yDiaMid + 0.045},
+		{innerW * 0.32, yDiaMid - 0.04},
+		{innerW * 0.32, yDiaMid + 0.045},
 	}
 	for _, ds := range diaSlots {
 		if math.Abs(ds[0]) < innerW*0.44 && b.rng.float64() <= opts.Fill {

@@ -178,12 +178,12 @@ type mstfVec3 struct {
 	x, y, z float64
 }
 
-func mstfV(x, y, z float64) mstfVec3          { return mstfVec3{x: x, y: y, z: z} }
-func mstfAdd(a, b mstfVec3) mstfVec3          { return mstfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mstfSub(a, b mstfVec3) mstfVec3          { return mstfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
-func mstfMul(a mstfVec3, s float64) mstfVec3  { return mstfVec3{a.x * s, a.y * s, a.z * s} }
-func mstfDot(a, b mstfVec3) float64           { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mstfLen(a mstfVec3) float64              { return math.Sqrt(mstfDot(a, a)) }
+func mstfV(x, y, z float64) mstfVec3         { return mstfVec3{x: x, y: y, z: z} }
+func mstfAdd(a, b mstfVec3) mstfVec3         { return mstfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mstfSub(a, b mstfVec3) mstfVec3         { return mstfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mstfMul(a mstfVec3, s float64) mstfVec3 { return mstfVec3{a.x * s, a.y * s, a.z * s} }
+func mstfDot(a, b mstfVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mstfLen(a mstfVec3) float64             { return math.Sqrt(mstfDot(a, a)) }
 func mstfCross(a, b mstfVec3) mstfVec3 {
 	return mstfVec3{
 		a.y*b.z - a.z*b.y,
@@ -964,21 +964,21 @@ func mstfBuildRecon(slots *mstfMatSlots, rng *mstfRNG, skids bool) {
 
 func mstfMaterialPalette(livery string) [5]scenemodel.Material {
 	type matSpec struct {
-		hullColor    [3]float32
-		hullMetal    float32
-		hullRough    float32
-		accentColor  [3]float32
-		titColor     [3]float32
-		canopyColor  [3]float32
-		glowColor    [3]float32
-		glowEmit     float32
+		hullColor   [3]float32
+		hullMetal   float32
+		hullRough   float32
+		accentColor [3]float32
+		titColor    [3]float32
+		canopyColor [3]float32
+		glowColor   [3]float32
+		glowEmit    float32
 	}
 
 	var sp matSpec
 	switch livery {
 	case "obsidian":
 		sp = matSpec{
-			hullColor:   [3]float32{0.16, 0.17, 0.20}, hullMetal: 0.34, hullRough: 0.36,
+			hullColor: [3]float32{0.16, 0.17, 0.20}, hullMetal: 0.34, hullRough: 0.36,
 			accentColor: [3]float32{0.92, 0.48, 0.10},
 			titColor:    [3]float32{0.10, 0.11, 0.13},
 			canopyColor: [3]float32{0.18, 0.11, 0.05},
@@ -986,7 +986,7 @@ func mstfMaterialPalette(livery string) [5]scenemodel.Material {
 		}
 	case "cobalt":
 		sp = matSpec{
-			hullColor:   [3]float32{0.26, 0.36, 0.50}, hullMetal: 0.28, hullRough: 0.38,
+			hullColor: [3]float32{0.26, 0.36, 0.50}, hullMetal: 0.28, hullRough: 0.38,
 			accentColor: [3]float32{0.90, 0.72, 0.18},
 			titColor:    [3]float32{0.20, 0.23, 0.28},
 			canopyColor: [3]float32{0.05, 0.12, 0.22},
@@ -994,7 +994,7 @@ func mstfMaterialPalette(livery string) [5]scenemodel.Material {
 		}
 	case "desert":
 		sp = matSpec{
-			hullColor:   [3]float32{0.76, 0.67, 0.52}, hullMetal: 0.18, hullRough: 0.48,
+			hullColor: [3]float32{0.76, 0.67, 0.52}, hullMetal: 0.18, hullRough: 0.48,
 			accentColor: [3]float32{0.74, 0.26, 0.12},
 			titColor:    [3]float32{0.24, 0.22, 0.20},
 			canopyColor: [3]float32{0.10, 0.14, 0.16},
@@ -1002,7 +1002,7 @@ func mstfMaterialPalette(livery string) [5]scenemodel.Material {
 		}
 	default: // vanguard (ceramic white/gray + crimson squadron stripes + cyan plasma)
 		sp = matSpec{
-			hullColor:   [3]float32{0.84, 0.86, 0.89}, hullMetal: 0.22, hullRough: 0.36,
+			hullColor: [3]float32{0.84, 0.86, 0.89}, hullMetal: 0.22, hullRough: 0.36,
 			accentColor: [3]float32{0.78, 0.16, 0.18},
 			titColor:    [3]float32{0.22, 0.24, 0.28},
 			canopyColor: [3]float32{0.06, 0.14, 0.20},

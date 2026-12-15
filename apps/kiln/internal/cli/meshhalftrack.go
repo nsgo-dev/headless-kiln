@@ -684,7 +684,7 @@ func (b *mhlftBuilder) buildChassisAndRunningGear(opts mhlftOptions, overlappedB
 		// Forward sloping apron
 		b.addFenderSlope(fx, fw, h*0.024,
 			mhlftVec3{fx, fenderY, frontAxleZ + wheelR*0.80},
-			mhlftVec3{fx, wheelR*1.32, frontAxleZ + wheelR*1.34},
+			mhlftVec3{fx, wheelR * 1.32, frontAxleZ + wheelR*1.34},
 		)
 		// Rear step running board linking front fender to track sponson
 		b.addFenderSlope(fx, fw, h*0.024,

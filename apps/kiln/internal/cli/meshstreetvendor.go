@@ -157,16 +157,16 @@ func mstvDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 type mstvResolvedConfig struct {
-	style    string
-	width    float64
-	depth    float64
-	height   float64
-	defW     float64
-	defD     float64
-	defH     float64
-	lit      bool
-	stools   bool
-	seed     int64
+	style  string
+	width  float64
+	depth  float64
+	height float64
+	defW   float64
+	defD   float64
+	defH   float64
+	lit    bool
+	stools bool
+	seed   int64
 }
 
 func mstvDefaultDims(style string) (w, d, h float64) {
@@ -770,8 +770,8 @@ func mstvBuildYataiCart(slots *[mstvMatCount]mstvMatSlot, cfg mstvResolvedConfig
 	norenRodZ := roofFrontZ - 0.08
 	norenRodY := eaveY - 0.045
 	wood.addCylinderAlong(
-		mstvVec3{-roofW*0.48, norenRodY, norenRodZ},
-		mstvVec3{roofW*0.48, norenRodY, norenRodZ},
+		mstvVec3{-roofW * 0.48, norenRodY, norenRodZ},
+		mstvVec3{roofW * 0.48, norenRodY, norenRodZ},
 		0.014, 0.014, 10, true, true,
 	)
 	norenPanels := 5
@@ -795,7 +795,7 @@ func mstvBuildYataiCart(slots *[mstvMatCount]mstvMatSlot, cfg mstvResolvedConfig
 
 	// 7. Twin glowing red Chochin paper lanterns hanging from front eaves corners.
 	for idx, sx := range []float64{-1, 1} {
-		lx := sx * (roofW*0.46)
+		lx := sx * (roofW * 0.46)
 		lz := roofFrontZ + 0.03
 		sway := (rng.float64() - 0.5) * 0.02
 		if idx == 1 {
@@ -987,13 +987,13 @@ func mstvBuildCyberpunkKiosk(slots *[mstvMatCount]mstvMatSlot, cfg mstvResolvedC
 	gunmetal.addBox(0, marqueeY, marqueeZ, boothW*0.82, 0.42, 0.07)
 	// Horizontal magenta neon bars (top & bottom border) + vertical neon glyph strokes.
 	neonMag.addCylinderAlong(
-		mstvVec3{-boothW*0.38, marqueeY + 0.15, marqueeZ + 0.05},
-		mstvVec3{boothW*0.38, marqueeY + 0.15, marqueeZ + 0.05},
+		mstvVec3{-boothW * 0.38, marqueeY + 0.15, marqueeZ + 0.05},
+		mstvVec3{boothW * 0.38, marqueeY + 0.15, marqueeZ + 0.05},
 		0.018, 0.018, 10, true, true,
 	)
 	neonMag.addCylinderAlong(
-		mstvVec3{-boothW*0.38, marqueeY - 0.15, marqueeZ + 0.05},
-		mstvVec3{boothW*0.38, marqueeY - 0.15, marqueeZ + 0.05},
+		mstvVec3{-boothW * 0.38, marqueeY - 0.15, marqueeZ + 0.05},
+		mstvVec3{boothW * 0.38, marqueeY - 0.15, marqueeZ + 0.05},
 		0.018, 0.018, 10, true, true,
 	)
 	// Stylized glowing cyan neon noodle-sign bar motifs across the marquee.
@@ -1074,7 +1074,7 @@ func mstvBuildCrepeCart(slots *[mstvMatCount]mstvMatSlot, cfg mstvResolvedConfig
 	peakY := 2.28
 
 	// 1. Vintage spoked cart wheels on the left end (-X) + turned wooden legs with brass casters on the right (+X).
-	wheelX := -cartW*0.34
+	wheelX := -cartW * 0.34
 	for _, sz := range []float64{-1, 1} {
 		mstvAddSpokedWheel(walnut, iron, wheelX, wheelR, sz*(cartD*0.5+0.055), wheelR, 0.042, 12)
 	}
@@ -1085,7 +1085,7 @@ func mstvBuildCrepeCart(slots *[mstvMatCount]mstvMatSlot, cfg mstvResolvedConfig
 	)
 
 	// Right-side support legs with brass feet.
-	legX := cartW*0.42
+	legX := cartW * 0.42
 	for _, sz := range []float64{-1, 1} {
 		lz := sz * (cartD*0.5 - 0.07)
 		walnut.addCylinder(legX, 0.04, lz, 0.026, 0.036, baseY-0.02, 10, true, true)
@@ -1116,7 +1116,7 @@ func mstvBuildCrepeCart(slots *[mstvMatCount]mstvMatSlot, cfg mstvResolvedConfig
 		painted.addBox(panelX, bodyCy, cartD*0.5+0.015, cartW*0.33, bodyH*0.58, 0.010)
 		// Brass drawer/cabinet knobs on vendor side (-Z).
 		brass.addCylinderAlong(
-			mstvVec3{panelX, bodyCy + 0.08, -cartD*0.5},
+			mstvVec3{panelX, bodyCy + 0.08, -cartD * 0.5},
 			mstvVec3{panelX, bodyCy + 0.08, -cartD*0.5 - 0.03},
 			0.014, 0.018, 10, true, true,
 		)

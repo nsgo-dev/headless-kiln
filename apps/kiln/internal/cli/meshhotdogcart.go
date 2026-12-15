@@ -155,18 +155,18 @@ func (r *mhdcRNG) rangeFloat(lo, hi float64) float64 {
 }
 
 type mhdcPalette struct {
-	colorName     string
-	bodyColor     [3]float64
-	bodyRough     float64
-	bodyMetal     float64
-	chromeColor   [3]float64
-	umbrellaPri   [3]float64
-	umbrellaSec   [3]float64
-	rubberColor   [3]float64
-	condimentRed  [3]float64
-	condimentYel  [3]float64
-	chalkColor    [3]float64
-	glassColor    [3]float64
+	colorName    string
+	bodyColor    [3]float64
+	bodyRough    float64
+	bodyMetal    float64
+	chromeColor  [3]float64
+	umbrellaPri  [3]float64
+	umbrellaSec  [3]float64
+	rubberColor  [3]float64
+	condimentRed [3]float64
+	condimentYel [3]float64
+	chalkColor   [3]float64
+	glassColor   [3]float64
 }
 
 func mhdcResolveColorTheme(preset, requested string) string {
@@ -1080,7 +1080,7 @@ func mhdcBuildCoffee(b *mhdcBuckets, opts mhdcOptions, rng *mhdcRNG) {
 	b.chalkboard.addBox(espX, topY+0.03, 0.15, 0.48, 0.06, 0.14) // drip tray
 	for _, gx := range []float64{espX - 0.12, espX + 0.12} {
 		b.chrome.addCylinderY(gx, topY+0.18, 0.14, 0.042, 0.042, 0.06, 12, true, true)
-		b.rubber.addCylinderAxis([3]float64{gx, topY+0.19, 0.18}, [3]float64{gx, topY+0.16, 0.29}, 0.012, 0.015, 8, true)
+		b.rubber.addCylinderAxis([3]float64{gx, topY + 0.19, 0.18}, [3]float64{gx, topY + 0.16, 0.29}, 0.012, 0.015, 8, true)
 	}
 	// Stacked espresso cups on top warmer rail.
 	for i := 0; i < 3; i++ {
@@ -1152,7 +1152,7 @@ func mhdcBuildBoardwalk(b *mhdcBuckets, opts mhdcOptions, rng *mhdcRNG) {
 	b.glass.addCylinderY(lemX, topY+0.10, -0.04, 0.14, 0.14, 0.30, 16, false, true)
 	b.chrome.addCylinderY(lemX, topY+0.40, -0.04, 0.145, 0.145, 0.03, 14, true, true)
 	// Spigot nozzle.
-	b.chrome.addCylinderAxis([3]float64{lemX, topY+0.14, 0.09}, [3]float64{lemX, topY+0.14, 0.17}, 0.012, 0.010, 8, true)
+	b.chrome.addCylinderAxis([3]float64{lemX, topY + 0.14, 0.09}, [3]float64{lemX, topY + 0.14, 0.17}, 0.012, 0.010, 8, true)
 
 	// Front chalkboard menu sign & rear push handle.
 	mhdcAddChalkboardSign(b, 0.04, bodyBaseY+bodyH*0.50, bodyDep*0.5+0.018, 0.66, 0.34)

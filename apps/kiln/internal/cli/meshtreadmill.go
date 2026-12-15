@@ -1098,10 +1098,10 @@ type mtrdVec3 struct {
 	x, y, z float64
 }
 
-func mtrdAdd(a, b mtrdVec3) mtrdVec3      { return mtrdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtrdSub(a, b mtrdVec3) mtrdVec3      { return mtrdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtrdAdd(a, b mtrdVec3) mtrdVec3           { return mtrdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtrdSub(a, b mtrdVec3) mtrdVec3           { return mtrdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtrdScale(a mtrdVec3, s float64) mtrdVec3 { return mtrdVec3{a.x * s, a.y * s, a.z * s} }
-func mtrdLen(a mtrdVec3) float64          { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mtrdLen(a mtrdVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mtrdLerp(a, b mtrdVec3, t float64) mtrdVec3 {
 	return mtrdVec3{

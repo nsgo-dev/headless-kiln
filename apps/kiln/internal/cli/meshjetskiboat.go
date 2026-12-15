@@ -1563,10 +1563,10 @@ func mjskxBasisFromEuler(yaw, pitch, roll float64) (mjskxVec3, mjskxVec3, mjskxV
 	return mjskxNormalizeVec(ux), mjskxNormalizeVec(uy), mjskxNormalizeVec(uz)
 }
 
-func mjskxAdd(a, b mjskxVec3) mjskxVec3          { return mjskxVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mjskxSub(a, b mjskxVec3) mjskxVec3          { return mjskxVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mjskxAdd(a, b mjskxVec3) mjskxVec3           { return mjskxVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mjskxSub(a, b mjskxVec3) mjskxVec3           { return mjskxVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mjskxScale(a mjskxVec3, s float64) mjskxVec3 { return mjskxVec3{a.x * s, a.y * s, a.z * s} }
-func mjskxLen(a mjskxVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mjskxLen(a mjskxVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mjskxCross(a, b mjskxVec3) mjskxVec3 {
 	return mjskxVec3{

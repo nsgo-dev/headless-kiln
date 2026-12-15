@@ -180,10 +180,10 @@ type mcffnVec3 struct {
 	x, y, z float64
 }
 
-func mcffnAdd(a, b mcffnVec3) mcffnVec3       { return mcffnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcffnSub(a, b mcffnVec3) mcffnVec3       { return mcffnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcffnAdd(a, b mcffnVec3) mcffnVec3         { return mcffnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcffnSub(a, b mcffnVec3) mcffnVec3         { return mcffnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcffnMul(a mcffnVec3, s float64) mcffnVec3 { return mcffnVec3{a.x * s, a.y * s, a.z * s} }
-func mcffnDot(a, b mcffnVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mcffnDot(a, b mcffnVec3) float64           { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mcffnCross(a, b mcffnVec3) mcffnVec3 {
 	return mcffnVec3{
 		a.y*b.z - a.z*b.y,

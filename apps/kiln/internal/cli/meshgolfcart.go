@@ -328,7 +328,7 @@ func mglfcBuild(opts mglfcOptions) (*scenemodel.Built, mglfcReport, error) {
 	case "utility":
 		bodyColor = [3]float64{0.17, 0.31, 0.19} // groundskeeping hunter green fiberglass
 		bodyRough, bodyMetal = 0.26, 0.08
-		seatColor = [3]float64{0.22, 0.21, 0.19} // rugged charcoal vinyl
+		seatColor = [3]float64{0.22, 0.21, 0.19}    // rugged charcoal vinyl
 		leatherColor = [3]float64{0.44, 0.28, 0.14} // slatted timber cargo bed
 		leatherRough, leatherMetal = 0.78, 0.02
 		leatherName = "golfcart_timber_bed"
@@ -338,7 +338,7 @@ func mglfcBuild(opts mglfcOptions) (*scenemodel.Built, mglfcReport, error) {
 	case "shuttle":
 		bodyColor = [3]float64{0.20, 0.56, 0.68} // resort coastal teal fiberglass
 		bodyRough, bodyMetal = 0.16, 0.08
-		seatColor = [3]float64{0.89, 0.84, 0.73} // sand/cream resort vinyl
+		seatColor = [3]float64{0.89, 0.84, 0.73}    // sand/cream resort vinyl
 		leatherColor = [3]float64{0.56, 0.38, 0.20} // warm teak accent trim & step inlays
 		leatherRough, leatherMetal = 0.60, 0.03
 		leatherName = "golfcart_teak_trim"

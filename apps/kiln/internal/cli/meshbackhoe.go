@@ -745,7 +745,7 @@ func mbkhoAddTire(mats *mbkhoMats, cx, cy, cz, radius, width float64, numLugs in
 			a1 := ang + side*0.11
 			rMid := 0.5 * (lugBase + lugOuter)
 			p0 := mbkhoVec3{cx + side*0.02, cy + rMid*math.Sin(a0), cz + rMid*math.Cos(a0)}
-			p1 := mbkhoVec3{cx + side*(halfW - bevelW*0.4), cy + rMid*math.Sin(a1), cz + rMid*math.Cos(a1)}
+			p1 := mbkhoVec3{cx + side*(halfW-bevelW*0.4), cy + rMid*math.Sin(a1), cz + rMid*math.Cos(a1)}
 			// Clamp lug center so outer face stays >= 0.
 			hRad := 0.5 * (lugOuter - lugBase)
 			mbkhoAddOrientedBox(mats.rubber, p0, p1, hRad, lugThick*0.5)

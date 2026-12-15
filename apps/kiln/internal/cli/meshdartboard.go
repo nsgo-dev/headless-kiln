@@ -160,8 +160,8 @@ type mdrtVec3 struct {
 	x, y, z float64
 }
 
-func mdrtAdd(a, b mdrtVec3) mdrtVec3         { return mdrtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mdrtSub(a, b mdrtVec3) mdrtVec3         { return mdrtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mdrtAdd(a, b mdrtVec3) mdrtVec3           { return mdrtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mdrtSub(a, b mdrtVec3) mdrtVec3           { return mdrtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mdrtScale(a mdrtVec3, s float64) mdrtVec3 { return mdrtVec3{a.x * s, a.y * s, a.z * s} }
 
 func mdrtCross(a, b mdrtVec3) mdrtVec3 {
@@ -564,8 +564,8 @@ func mdrtAddBristleBoard(mats *mdrtMats, cx, cy, zBack float64) float64 {
 	for i := 0; i < 4; i++ {
 		ang := float64(i)*math.Pi*0.5 + math.Pi*0.25
 		ca, sa := math.Cos(ang), math.Sin(ang)
-		p0 := mdrtVec3{cx + (rNumberRing - 0.004)*ca, cy + (rNumberRing - 0.004)*sa, zFace}
-		p1 := mdrtVec3{cx + (rNumberRing + 0.004)*ca, cy + (rNumberRing + 0.004)*sa, zNum + 0.002}
+		p0 := mdrtVec3{cx + (rNumberRing-0.004)*ca, cy + (rNumberRing-0.004)*sa, zFace}
+		p1 := mdrtVec3{cx + (rNumberRing+0.004)*ca, cy + (rNumberRing+0.004)*sa, zNum + 0.002}
 		mdrtAddCylinder(mats.wireSteel, p0, p1, 0.0022, 0.0022, 6, false, true)
 	}
 	for i := 0; i < 20; i++ {
@@ -656,7 +656,7 @@ func mdrtAddSurround(mats *mdrtMats, cx, cy, zBack float64, withLED bool) {
 	for i := 0; i < 4; i++ {
 		ang := float64(i)*math.Pi*0.5 + math.Pi*0.25
 		ca, sa := math.Cos(ang), math.Sin(ang)
-		p0 := mdrtVec3{cx + (outerR - 0.01)*ca, cy + (outerR - 0.01)*sa, zBack + depth*0.6}
+		p0 := mdrtVec3{cx + (outerR-0.01)*ca, cy + (outerR-0.01)*sa, zBack + depth*0.6}
 		p1 := mdrtVec3{cx + haloR*ca, cy + haloR*sa, zHalo}
 		mdrtAddCylinder(mats.wireSteel, p0, p1, 0.005, 0.005, 8, true, true)
 	}

@@ -350,16 +350,16 @@ func mclwNormalizeOptions(opts mclwOptions) (mclwNormalizedOpts, error) {
 }
 
 type mclwMaterials struct {
-	panel   *mclwSubmesh
-	steel   *mclwSubmesh
-	holdR   *mclwSubmesh
-	holdB   *mclwSubmesh
-	holdY   *mclwSubmesh
-	holdG   *mclwSubmesh
-	volume  *mclwSubmesh
-	pad     *mclwSubmesh
-	rope    *mclwSubmesh
-	anchor  *mclwSubmesh
+	panel  *mclwSubmesh
+	steel  *mclwSubmesh
+	holdR  *mclwSubmesh
+	holdB  *mclwSubmesh
+	holdY  *mclwSubmesh
+	holdG  *mclwSubmesh
+	volume *mclwSubmesh
+	pad    *mclwSubmesh
+	rope   *mclwSubmesh
+	anchor *mclwSubmesh
 }
 
 func (m *mclwMaterials) holdSubmesh(route int) *mclwSubmesh {

@@ -390,9 +390,9 @@ func mbkcsWriteFileAtomic(path string, data []byte) error {
 // [0] wood, [1] trim, [2] leatherA, [3] leatherB, [4] parchment,
 // [5] brass, [6] iron, [7] glass, [8] accent.
 func mbkcsMaterials(style string) [9]scenemodel.Material {
-	woodCol := math3d.Vec4{X: 0.20, Y: 0.11, Z: 0.06, W: 1}     // dark walnut
+	woodCol := math3d.Vec4{X: 0.20, Y: 0.11, Z: 0.06, W: 1} // dark walnut
 	woodRough := float32(0.46)
-	trimCol := math3d.Vec4{X: 0.14, Y: 0.07, Z: 0.04, W: 1}     // carved walnut trim
+	trimCol := math3d.Vec4{X: 0.14, Y: 0.07, Z: 0.04, W: 1} // carved walnut trim
 	trimRough := float32(0.36)
 	leatherACol := math3d.Vec4{X: 0.42, Y: 0.08, Z: 0.10, W: 1} // crimson tome leather
 	leatherBCol := math3d.Vec4{X: 0.10, Y: 0.22, Z: 0.34, W: 1} // arcane navy-teal leather
@@ -402,14 +402,14 @@ func mbkcsMaterials(style string) [9]scenemodel.Material {
 	glassCol := math3d.Vec4{X: 0.24, Y: 0.68, Z: 0.90, W: 1}    // arcane crystal & vial glass
 	glassRough := float32(0.12)
 	glassEm := math3d.Vec3{X: 0.18, Y: 0.62, Z: 1.05}
-	accentCol := math3d.Vec4{X: 0.35, Y: 0.86, Z: 1.00, W: 1}   // luminous arcane core
+	accentCol := math3d.Vec4{X: 0.35, Y: 0.86, Z: 1.00, W: 1} // luminous arcane core
 	accentEm := math3d.Vec3{X: 0.65, Y: 1.70, Z: 2.35}
 
 	switch style {
 	case "victorian":
-		woodCol = math3d.Vec4{X: 0.32, Y: 0.10, Z: 0.06, W: 1}     // polished mahogany
+		woodCol = math3d.Vec4{X: 0.32, Y: 0.10, Z: 0.06, W: 1} // polished mahogany
 		woodRough = 0.30
-		trimCol = math3d.Vec4{X: 0.24, Y: 0.07, Z: 0.04, W: 1}     // satin mahogany molding
+		trimCol = math3d.Vec4{X: 0.24, Y: 0.07, Z: 0.04, W: 1} // satin mahogany molding
 		trimRough = 0.24
 		leatherACol = math3d.Vec4{X: 0.46, Y: 0.09, Z: 0.09, W: 1} // oxblood calfskin
 		leatherBCol = math3d.Vec4{X: 0.09, Y: 0.28, Z: 0.16, W: 1} // British racing green leather
@@ -419,12 +419,12 @@ func mbkcsMaterials(style string) [9]scenemodel.Material {
 		glassCol = math3d.Vec4{X: 0.76, Y: 0.86, Z: 0.88, W: 0.32} // tinted cabinet glazing
 		glassRough = 0.08
 		glassEm = math3d.Vec3{}
-		accentCol = math3d.Vec4{X: 0.96, Y: 0.74, Z: 0.26, W: 1}   // gilded finial & candle flame
+		accentCol = math3d.Vec4{X: 0.96, Y: 0.74, Z: 0.26, W: 1} // gilded finial & candle flame
 		accentEm = math3d.Vec3{X: 1.45, Y: 0.92, Z: 0.22}
 	case "rustic":
-		woodCol = math3d.Vec4{X: 0.34, Y: 0.23, Z: 0.14, W: 1}     // weathered tavern oak
+		woodCol = math3d.Vec4{X: 0.34, Y: 0.23, Z: 0.14, W: 1} // weathered tavern oak
 		woodRough = 0.76
-		trimCol = math3d.Vec4{X: 0.25, Y: 0.16, Z: 0.10, W: 1}     // aged timber trim
+		trimCol = math3d.Vec4{X: 0.25, Y: 0.16, Z: 0.10, W: 1} // aged timber trim
 		trimRough = 0.80
 		leatherACol = math3d.Vec4{X: 0.36, Y: 0.14, Z: 0.09, W: 1} // scuffed russet leather
 		leatherBCol = math3d.Vec4{X: 0.26, Y: 0.22, Z: 0.13, W: 1} // dusty ochre hide
@@ -434,7 +434,7 @@ func mbkcsMaterials(style string) [9]scenemodel.Material {
 		glassCol = math3d.Vec4{X: 0.20, Y: 0.34, Z: 0.22, W: 1}    // thick tavern bottle glass
 		glassRough = 0.22
 		glassEm = math3d.Vec3{}
-		accentCol = math3d.Vec4{X: 1.00, Y: 0.74, Z: 0.24, W: 1}   // warm candle flame
+		accentCol = math3d.Vec4{X: 1.00, Y: 0.74, Z: 0.24, W: 1} // warm candle flame
 		accentEm = math3d.Vec3{X: 2.30, Y: 1.35, Z: 0.30}
 	}
 
@@ -836,7 +836,7 @@ func mbkcsBuildVictorian(s *mbkcsSlots, opts mbkcsOptions, rng *rand.Rand) {
 	// Mullioned glass cabinet doors (hinged left & right, slightly ajar to reveal interior books).
 	doorH := (c.H - crownH) - plinthH - 0.018
 	doorMidY := plinthH + 0.009 + doorH*0.5
-	doorSpanW := (c.innerRight - c.innerLeft) * 0.5 - 0.006
+	doorSpanW := (c.innerRight-c.innerLeft)*0.5 - 0.006
 	doorFrameT := 0.036
 	doorThick := 0.024
 	hingeZ := halfD + 0.010
@@ -931,7 +931,7 @@ func mbkcsBuildRustic(s *mbkcsSlots, opts mbkcsOptions, rng *rand.Rand) {
 		s.trim.addBox([3]float64{sx * (halfW - 0.04), 0.030, -halfD + 0.04}, [3]float64{0.09, 0.06, 0.09}, 0)
 
 		// Forged wrought-iron corner straps at top, middle, and bottom of front corners.
-		for _, sy := range []float64{plinthH + 0.03, (c.H-crownH+plinthH)*0.5, c.H - crownH - 0.03} {
+		for _, sy := range []float64{plinthH + 0.03, (c.H - crownH + plinthH) * 0.5, c.H - crownH - 0.03} {
 			// Front face horizontal strap arm.
 			s.iron.addBox([3]float64{sx * (halfW - 0.055), sy, halfD + 0.022}, [3]float64{0.125, 0.034, 0.008}, 0)
 			// Side face wrap-around strap arm.

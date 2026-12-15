@@ -648,7 +648,7 @@ func mgdbBuildMilitary(b *mgdbBuckets, opts mgdbOptions, rng *mgdbRNG) {
 		}
 	}
 	// Front and side window mullions + sills.
-	mgdbAddBox(b.roof, mgdbVec3{0, y0 + waistH + 0.025, d*0.5 + 0.02}, w + 0.06, 0.05, 0.18)
+	mgdbAddBox(b.roof, mgdbVec3{0, y0 + waistH + 0.025, d*0.5 + 0.02}, w+0.06, 0.05, 0.18)
 	mgdbAddBox(b.cabin, mgdbVec3{0, postY, d*0.5 - 0.05}, 0.05, winH, 0.06)
 	mgdbAddBox(b.cabin, mgdbVec3{w*0.5 - 0.05, postY, 0}, 0.06, winH, 0.05)
 	mgdbAddBox(b.cabin, mgdbVec3{-w*0.5 + 0.05, postY, 0}, 0.06, winH, 0.05)
@@ -831,8 +831,8 @@ func mgdbBuildSentry(b *mgdbBuckets, opts mgdbOptions, rng *mgdbRNG) {
 	for i := 1; i <= 3; i++ {
 		frac := float64(i) * 0.24
 		ty := eaveY + 0.16 + roofH*frac
-		tw := roofBaseW * (1.0 - frac) + 0.03
-		td := roofBaseD * (1.0 - frac) + 0.03
+		tw := roofBaseW*(1.0-frac) + 0.03
+		td := roofBaseD*(1.0-frac) + 0.03
 		mgdbAddBox(b.roof, mgdbVec3{0, ty, 0}, tw, 0.03, td)
 	}
 	// Spire finial at apex.
@@ -994,7 +994,7 @@ func mgdbBuildIndustrial(b *mgdbBuckets, opts mgdbOptions, rng *mgdbRNG) {
 	mgdbAddCylinder(b.roof, mgdbVec3{-0.65, roofBaseY + 0.62, -0.55}, mgdbVec3{-0.65, roofBaseY + 0.70, -0.55}, 0.13, 0.04, 10, true, true)
 
 	// Mast-mounted industrial floodlight above the front-right corner.
-	mastX, mastZ := w*0.5 - 0.15, d*0.5 - 0.15
+	mastX, mastZ := w*0.5-0.15, d*0.5-0.15
 	mgdbAddCylinder(b.roof, mgdbVec3{mastX, roofBaseY + 0.02, mastZ}, mgdbVec3{mastX, roofBaseY + 0.92, mastZ}, 0.032, 0.028, 8, true, true)
 	mgdbAddBoxRotX(b.roof, mgdbVec3{mastX, roofBaseY + 0.92, mastZ + 0.08}, mgdbVec3{0, 0, 0}, 0.36, 0.22, 0.14, 0.32)
 	mgdbAddBoxRotX(b.beacon, mgdbVec3{mastX, roofBaseY + 0.92, mastZ + 0.08}, mgdbVec3{0, 0, 0.08}, 0.30, 0.16, 0.03, 0.32)

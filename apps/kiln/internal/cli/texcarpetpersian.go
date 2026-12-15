@@ -42,14 +42,14 @@ var texcarpetpersianCommand = &command{
 }
 
 type tcrppOptions struct {
-	Style    tcrppStyle
-	Size     int
-	Repeat   int
-	Tint     string
-	HasTint  bool
-	TintRGB  tcrppRGB
-	Wear     float64
-	Seed     int64
+	Style   tcrppStyle
+	Size    int
+	Repeat  int
+	Tint    string
+	HasTint bool
+	TintRGB tcrppRGB
+	Wear    float64
+	Seed    int64
 }
 
 type tcrppReport struct {

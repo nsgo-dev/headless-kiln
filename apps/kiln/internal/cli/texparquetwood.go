@@ -755,7 +755,7 @@ func tprqwSampleVersailles(u, v float64, repeat int, seed uint64) tprqwCellSampl
 
 		groove := 1.0 - tprqwSmoothstep(0.032, 0.085, edgeDist)
 		bevel := (1.0 - tprqwSmoothstep(0.065, 0.20, edgeDist)) * (1.0 - groove*0.65)
-		elev := (tprqwHashFloat(plankID^0x555) - 0.5) * 1.4 + 0.15
+		elev := (tprqwHashFloat(plankID^0x555)-0.5)*1.4 + 0.15
 
 		return tprqwCellSample{
 			plankID:   plankID,

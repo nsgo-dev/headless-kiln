@@ -880,7 +880,7 @@ func mptwAddCurvedHandle(m *mptwMesh, cx, y0, cz, side, r0, h0, r1, h1, rMid, hM
 		t := float64(i) / float64(steps)
 		u := 1.0 - t
 		px := cx + side*(u*u*r0+2*u*t*rMid+t*t*r1)
-		py := y0 + (u*u*h0+2*u*t*hMid+t*t*h1)
+		py := y0 + (u*u*h0 + 2*u*t*hMid + t*t*h1)
 		mptwAddStrut(m, prevX, prevY, cz, px, py, cz, tubeR, 8)
 		prevX, prevY = px, py
 	}

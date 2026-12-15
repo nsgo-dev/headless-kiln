@@ -923,10 +923,10 @@ func mflbtBuildUtility(bs *mflbtBuilderSet, rng *rand.Rand, loaded, lit bool) {
 	// Optional strapped pallet & crate cargo
 	if loaded {
 		pallets := []struct {
-			z   float64
-			cw  float64
-			ch  float64
-			cd  float64
+			z  float64
+			cw float64
+			ch float64
+			cd float64
 		}{
 			{z: 0.02, cw: 1.48, ch: 0.78 + rng.Float64()*0.18, cd: 1.18},
 			{z: -1.35, cw: 1.56, ch: 0.68 + rng.Float64()*0.22, cd: 1.22},

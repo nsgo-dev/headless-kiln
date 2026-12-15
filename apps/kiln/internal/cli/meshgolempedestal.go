@@ -1063,11 +1063,11 @@ type mgpdVec3 struct {
 	x, y, z float64
 }
 
-func (v mgpdVec3) add(o mgpdVec3) mgpdVec3    { return mgpdVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mgpdVec3) sub(o mgpdVec3) mgpdVec3    { return mgpdVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mgpdVec3) scale(s float64) mgpdVec3   { return mgpdVec3{v.x * s, v.y * s, v.z * s} }
-func (v mgpdVec3) dot(o mgpdVec3) float64     { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v mgpdVec3) len() float64               { return math.Sqrt(v.dot(v)) }
+func (v mgpdVec3) add(o mgpdVec3) mgpdVec3  { return mgpdVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mgpdVec3) sub(o mgpdVec3) mgpdVec3  { return mgpdVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mgpdVec3) scale(s float64) mgpdVec3 { return mgpdVec3{v.x * s, v.y * s, v.z * s} }
+func (v mgpdVec3) dot(o mgpdVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mgpdVec3) len() float64             { return math.Sqrt(v.dot(v)) }
 func (v mgpdVec3) lerp(o mgpdVec3, t float64) mgpdVec3 {
 	return mgpdVec3{
 		x: v.x + (o.x-v.x)*t,
@@ -1155,12 +1155,12 @@ func (m *mgpdSubmesh) addOrientedBox(center, axX, axY, axZ, half mgpdVec3) {
 	c111 := center.add(hx).add(hy).add(hz)
 	c011 := center.sub(hx).add(hy).add(hz)
 
-	m.addQuad(c001, c101, c111, c011, uz)            // +Z
-	m.addQuad(c100, c000, c010, c110, uz.scale(-1))  // -Z
-	m.addQuad(c101, c100, c110, c111, ux)            // +X
-	m.addQuad(c000, c001, c011, c010, ux.scale(-1))  // -X
-	m.addQuad(c011, c111, c110, c010, uy)            // +Y
-	m.addQuad(c000, c100, c101, c001, uy.scale(-1))  // -Y
+	m.addQuad(c001, c101, c111, c011, uz)           // +Z
+	m.addQuad(c100, c000, c010, c110, uz.scale(-1)) // -Z
+	m.addQuad(c101, c100, c110, c111, ux)           // +X
+	m.addQuad(c000, c001, c011, c010, ux.scale(-1)) // -X
+	m.addQuad(c011, c111, c110, c010, uy)           // +Y
+	m.addQuad(c000, c100, c101, c001, uy.scale(-1)) // -Y
 }
 
 func (m *mgpdSubmesh) addTaperedBox(baseCenter mgpdVec3, botHX, botHZ, topHX, topHZ, height, rotY float64) {

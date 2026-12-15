@@ -284,11 +284,11 @@ func mkyrkBuild(opts mkyrkOptions) (*scenemodel.Built, mkyrkReport, error) {
 		timberRough = 0.80
 		metalColor = [3]float64{0.66, 0.69, 0.72} // bright galvanized dock tubing
 		metalRough, metalMetal = 0.30, 0.92
-		hullAColor = [3]float64{0.84, 0.16, 0.14} // bright rental crimson
-		hullBColor = [3]float64{0.09, 0.48, 0.78} // marina cobalt blue
-		hullCColor = [3]float64{0.82, 0.74, 0.09} // high-vis citron yellow
+		hullAColor = [3]float64{0.84, 0.16, 0.14}  // bright rental crimson
+		hullBColor = [3]float64{0.09, 0.48, 0.78}  // marina cobalt blue
+		hullCColor = [3]float64{0.82, 0.74, 0.09}  // high-vis citron yellow
 		paddleColor = [3]float64{0.12, 0.68, 0.72} // cyan molded blades
-		vestColor = [3]float64{0.94, 0.34, 0.06} // vivid rescue orange
+		vestColor = [3]float64{0.94, 0.34, 0.06}   // vivid rescue orange
 	case "canoe":
 		timberColor = [3]float64{0.28, 0.17, 0.09} // rustic log-cabin pine/cedar
 		timberRough = 0.78

@@ -625,7 +625,7 @@ func mgltBuildScaffoldStage(ms *mgltMeshSet, rng *mgltRNG, grand, weathered bool
 		stairW = 1.35
 	}
 	stairRun := deckY * 1.15
-	stairZ := -halfD*0.25
+	stairZ := -halfD * 0.25
 	stairStartX := -halfW - stairRun
 	stairEndX := -halfW
 

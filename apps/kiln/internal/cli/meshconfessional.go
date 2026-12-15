@@ -557,19 +557,19 @@ func mcnfsWriteGLB(outPath string, opts mcnfsOptions) (mcnfsResult, error) {
 // ============================================================================
 
 type mcnfsLayout struct {
-	W, D, H    float64
-	plinthH    float64
-	bodyTopY   float64
-	wallT      float64
-	partT      float64
-	centerW    float64
-	sideW      float64
-	divX       float64 // inner divider X coordinate (+divX and -divX)
-	frontZ     float64
-	backZ      float64
-	doorTopY   float64
-	sideOpenY  float64
-	style      string
+	W, D, H   float64
+	plinthH   float64
+	bodyTopY  float64
+	wallT     float64
+	partT     float64
+	centerW   float64
+	sideW     float64
+	divX      float64 // inner divider X coordinate (+divX and -divX)
+	frontZ    float64
+	backZ     float64
+	doorTopY  float64
+	sideOpenY float64
+	style     string
 }
 
 func mcnfsBuildConfessional(mats *mcnfsMaterialSet, opts mcnfsOptions, rng *mcnfsRNG) {
@@ -1413,8 +1413,8 @@ type mcnfsVec3 struct {
 	x, y, z float64
 }
 
-func mcnfsAdd(a, b mcnfsVec3) mcnfsVec3      { return mcnfsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcnfsSub(a, b mcnfsVec3) mcnfsVec3      { return mcnfsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcnfsAdd(a, b mcnfsVec3) mcnfsVec3           { return mcnfsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcnfsSub(a, b mcnfsVec3) mcnfsVec3           { return mcnfsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcnfsScale(a mcnfsVec3, s float64) mcnfsVec3 { return mcnfsVec3{a.x * s, a.y * s, a.z * s} }
 
 func mcnfsCross(a, b mcnfsVec3) mcnfsVec3 {

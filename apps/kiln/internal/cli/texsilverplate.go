@@ -764,7 +764,7 @@ func tslvpEvalTarnished(u, v float64, opts tslvpOptions, scratches []tslvpScratc
 	// Smoky grey-purple sulfide tarnish clouds concentrated in recesses and bowls.
 	cloudA := tslvpFBM(u, v, rep+1, 4, seed+1013)
 	cloudB := tslvpRidgedFBM(u, v, rep*2+1, 4, seed+1223)
-	recessFactor := tslvpClamp01(hammerBowl*0.65 + (0.58 - height)*1.15)
+	recessFactor := tslvpClamp01(hammerBowl*0.65 + (0.58-height)*1.15)
 	tarnishRaw := 0.45*cloudA + 0.25*cloudB + 0.48*recessFactor - hammerCrest*0.35
 	tarnish := tslvpSmoothstep(0.32-0.20*wear, 0.78-0.14*wear, tarnishRaw)
 	tarnish = tslvpClamp01(tarnish*(0.55+0.45*wear) + scDepth*0.30*scScale)

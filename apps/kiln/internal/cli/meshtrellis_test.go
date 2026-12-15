@@ -16,9 +16,9 @@ func TestMeshTrellisAllStylesAndMeshValidity(t *testing.T) {
 	dir := t.TempDir()
 
 	styles := []struct {
-		name        string
-		minSubmesh  int
-		expectMats  []string
+		name       string
+		minSubmesh int
+		expectMats []string
 	}{
 		{"arch", 6, []string{"trellis_timber_white", "trellis_timber_cedar", "trellis_wire_galvanized", "trellis_vine_wood", "trellis_foliage_green", "trellis_rose_crimson"}},
 		{"vineyard", 5, []string{"trellis_timber_cedar", "trellis_wire_galvanized", "trellis_vine_wood", "trellis_foliage_green", "trellis_grape_purple"}},

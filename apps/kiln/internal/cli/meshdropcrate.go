@@ -137,7 +137,7 @@ func mdprcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mdprcResult{
-			result:     result{Version: jsonVersion, Command: "meshdropcrate"},
+			result:      result{Version: jsonVersion, Command: "meshdropcrate"},
 			mdprcReport: rep,
 		}
 		if !asJSON {
@@ -245,8 +245,8 @@ type mdprcVec3 struct {
 	x, y, z float64
 }
 
-func mdprcAdd(a, b mdprcVec3) mdprcVec3            { return mdprcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mdprcSub(a, b mdprcVec3) mdprcVec3            { return mdprcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mdprcAdd(a, b mdprcVec3) mdprcVec3              { return mdprcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mdprcSub(a, b mdprcVec3) mdprcVec3              { return mdprcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mdprcScaleVec(a mdprcVec3, s float64) mdprcVec3 { return mdprcVec3{a.x * s, a.y * s, a.z * s} }
 
 func mdprcCross(a, b mdprcVec3) mdprcVec3 {
@@ -646,25 +646,25 @@ func mdprcNewMeshSet() *mdprcMeshSet {
 }
 
 type mdprcPalette struct {
-	armorColor      math3d.Vec4
-	armorRough      float32
-	armorMetal      float32
-	accentColor     math3d.Vec4
-	accentRough     float32
-	accentMetal     float32
-	steelColor      math3d.Vec4
-	steelRough      float32
-	steelMetal      float32
-	darkColor       math3d.Vec4
-	darkRough       float32
-	darkMetal       float32
-	palletColor     math3d.Vec4
-	palletRough     float32
-	palletMetal     float32
-	beaconBase      math3d.Vec4
-	beaconEmissive  math3d.Vec3
-	statusBase      math3d.Vec4
-	statusEmissive  math3d.Vec3
+	armorColor     math3d.Vec4
+	armorRough     float32
+	armorMetal     float32
+	accentColor    math3d.Vec4
+	accentRough    float32
+	accentMetal    float32
+	steelColor     math3d.Vec4
+	steelRough     float32
+	steelMetal     float32
+	darkColor      math3d.Vec4
+	darkRough      float32
+	darkMetal      float32
+	palletColor    math3d.Vec4
+	palletRough    float32
+	palletMetal    float32
+	beaconBase     math3d.Vec4
+	beaconEmissive math3d.Vec3
+	statusBase     math3d.Vec4
+	statusEmissive math3d.Vec3
 }
 
 func mdprcPaletteForStyle(style string, rng *mdprcRNG) mdprcPalette {

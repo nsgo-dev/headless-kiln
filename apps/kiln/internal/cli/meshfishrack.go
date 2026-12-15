@@ -127,7 +127,7 @@ func mfsrkDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mfsrkResult{
-			result:     result{Version: jsonVersion, Command: "meshfishrack"},
+			result:      result{Version: jsonVersion, Command: "meshfishrack"},
 			mfsrkReport: rep,
 		}
 		if !asJSON {

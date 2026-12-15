@@ -208,8 +208,8 @@ type mmdkVec3 struct {
 
 func mmdkV3(x, y, z float64) mmdkVec3 { return mmdkVec3{x: x, y: y, z: z} }
 
-func (a mmdkVec3) add(b mmdkVec3) mmdkVec3 { return mmdkVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func (a mmdkVec3) sub(b mmdkVec3) mmdkVec3 { return mmdkVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func (a mmdkVec3) add(b mmdkVec3) mmdkVec3  { return mmdkVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func (a mmdkVec3) sub(b mmdkVec3) mmdkVec3  { return mmdkVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func (a mmdkVec3) scale(s float64) mmdkVec3 { return mmdkVec3{a.x * s, a.y * s, a.z * s} }
 
 func (a mmdkVec3) cross(b mmdkVec3) mmdkVec3 {

@@ -141,7 +141,7 @@ func mclwmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mclwmResult{
-			result:     result{Version: jsonVersion, Command: "meshclawmachine"},
+			result:      result{Version: jsonVersion, Command: "meshclawmachine"},
 			mclwmReport: rep,
 		}
 		if !asJSON {

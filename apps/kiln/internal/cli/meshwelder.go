@@ -525,15 +525,15 @@ func (s *mwldSubmesh) addTube(points []mwldVec3, radius float64, radialSegs int)
 // ---------------------------------------------------------------------------
 
 type mwldMats struct {
-	body      *mwldSubmesh
-	steel     *mwldSubmesh
-	rubber    *mwldSubmesh
-	tankA     *mwldSubmesh
-	tankB     *mwldSubmesh
-	brass     *mwldSubmesh
-	helmet    *mwldSubmesh
-	visor     *mwldSubmesh
-	allList   []*mwldSubmesh
+	body    *mwldSubmesh
+	steel   *mwldSubmesh
+	rubber  *mwldSubmesh
+	tankA   *mwldSubmesh
+	tankB   *mwldSubmesh
+	brass   *mwldSubmesh
+	helmet  *mwldSubmesh
+	visor   *mwldSubmesh
+	allList []*mwldSubmesh
 }
 
 func mwldNewMats() *mwldMats {
@@ -552,13 +552,13 @@ func mwldNewMats() *mwldMats {
 }
 
 type mwldPalette struct {
-	bodyColor   [3]float32
-	bodyMetal   float32
-	bodyRough   float32
-	tankAColor  [3]float32
-	tankBColor  [3]float32
-	visorColor  [3]float32
-	visorEmis   [3]float32
+	bodyColor  [3]float32
+	bodyMetal  float32
+	bodyRough  float32
+	tankAColor [3]float32
+	tankBColor [3]float32
+	visorColor [3]float32
+	visorEmis  [3]float32
 }
 
 func mwldPaletteFor(color, preset string) mwldPalette {

@@ -223,10 +223,10 @@ type mrclVec3 struct {
 	x, y, z float64
 }
 
-func mrclAdd(a, b mrclVec3) mrclVec3   { return mrclVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mrclSub(a, b mrclVec3) mrclVec3   { return mrclVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mrclAdd(a, b mrclVec3) mrclVec3         { return mrclVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mrclSub(a, b mrclVec3) mrclVec3         { return mrclVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mrclMul(a mrclVec3, s float64) mrclVec3 { return mrclVec3{a.x * s, a.y * s, a.z * s} }
-func mrclDot(a, b mrclVec3) float64    { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mrclDot(a, b mrclVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mrclCross(a, b mrclVec3) mrclVec3 {
 	return mrclVec3{

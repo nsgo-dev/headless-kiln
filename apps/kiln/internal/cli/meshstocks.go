@@ -315,8 +315,8 @@ type mstkV3 struct {
 	x, y, z float64
 }
 
-func mstkAdd(a, b mstkV3) mstkV3       { return mstkV3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mstkSub(a, b mstkV3) mstkV3       { return mstkV3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mstkAdd(a, b mstkV3) mstkV3           { return mstkV3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mstkSub(a, b mstkV3) mstkV3           { return mstkV3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mstkScale(a mstkV3, s float64) mstkV3 { return mstkV3{a.x * s, a.y * s, a.z * s} }
 func mstkCross(a, b mstkV3) mstkV3 {
 	return mstkV3{

@@ -141,17 +141,17 @@ func mgpwDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 // mgpwPalette holds RGB colors (0..1) and roughness/metallic values for a finish theme.
 type mgpwPalette struct {
-	staveRGB    [3]float64
-	staveRough  float64
-	hoopRGB     [3]float64
-	hoopRough   float64
-	hoopMetal   float64
-	rawOakRGB   [3]float64
-	brassRGB    [3]float64
-	powderRGB   [3]float64
-	fuseRGB     [3]float64
-	sparkRGB    [3]float64
-	hornRGB     [3]float64
+	staveRGB   [3]float64
+	staveRough float64
+	hoopRGB    [3]float64
+	hoopRough  float64
+	hoopMetal  float64
+	rawOakRGB  [3]float64
+	brassRGB   [3]float64
+	powderRGB  [3]float64
+	fuseRGB    [3]float64
+	sparkRGB   [3]float64
+	hornRGB    [3]float64
 }
 
 func mgpwPaletteFor(color string) mgpwPalette {

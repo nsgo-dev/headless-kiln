@@ -205,10 +205,10 @@ type mtkoVec3 struct {
 	x, y, z float64
 }
 
-func mtkoAdd(a, b mtkoVec3) mtkoVec3         { return mtkoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtkoSub(a, b mtkoVec3) mtkoVec3         { return mtkoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtkoAdd(a, b mtkoVec3) mtkoVec3            { return mtkoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtkoSub(a, b mtkoVec3) mtkoVec3            { return mtkoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtkoScaleV(a mtkoVec3, s float64) mtkoVec3 { return mtkoVec3{a.x * s, a.y * s, a.z * s} }
-func mtkoDot(a, b mtkoVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mtkoDot(a, b mtkoVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mtkoCross(a, b mtkoVec3) mtkoVec3 {
 	return mtkoVec3{
@@ -1134,14 +1134,14 @@ func (b *mtkoBuilder) buildEnsemble(opts mtkoOptions, rng *mtkoRNG) {
 // buildFestival builds a matsuri parade cart taiko with spoked wheels and corner paper lanterns.
 func (b *mtkoBuilder) buildFestival(opts mtkoOptions, rng *mtkoRNG) {
 	const (
-		wheelR   = 0.26
-		deckY    = 0.34
+		wheelR    = 0.26
+		deckY     = 0.34
 		cartHalfW = 0.52
 		cartHalfL = 0.68
-		drumY    = 1.02
-		halfLen  = 0.46
-		headR    = 0.38
-		bellyR   = 0.46
+		drumY     = 1.02
+		halfLen   = 0.46
+		headR     = 0.38
+		bellyR    = 0.46
 	)
 	id := mtkoIdentity()
 

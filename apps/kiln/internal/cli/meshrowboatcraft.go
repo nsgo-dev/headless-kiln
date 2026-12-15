@@ -1247,7 +1247,7 @@ func (b *mrwbtBuilder) buildGunwales() {
 	pBowR := mrwbtHullPoint(b.spec, 0.90, 0.95, +1)
 	pBowTip := mrwbtHullPoint(b.spec, 0.98, 0.96, 1)
 	b.timberTrim.addBox(
-		mrwbtVec3{X: 0, Y: (pBowL.Y + pBowTip.Y) * 0.5 - 0.02, Z: (pBowL.Z + pBowTip.Z) * 0.5},
+		mrwbtVec3{X: 0, Y: (pBowL.Y+pBowTip.Y)*0.5 - 0.02, Z: (pBowL.Z + pBowTip.Z) * 0.5},
 		mrwbtVec3{X: math.Max(pBowR.X-pBowL.X, 0.14) * 0.85, Y: 0.026, Z: math.Abs(pBowTip.Z - pBowL.Z)},
 		0, 0, 0,
 	)

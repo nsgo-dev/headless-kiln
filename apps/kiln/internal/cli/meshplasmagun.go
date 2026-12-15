@@ -1213,7 +1213,7 @@ func mplgBuildCannon(ms *mplgMaterials, rng *mplgRNG, optic bool) {
 	for i := 0; i < 3; i++ {
 		ang := math.Pi*0.5 + float64(i)*2.0*math.Pi/3.0
 		py := centerY + math.Sin(ang)*prongOrbit
-		pz := math.Cos(ang)*prongOrbit
+		pz := math.Cos(ang) * prongOrbit
 		// Main gunmetal emitter barrel.
 		ms.gunmetal.addCylinder(mplgVec3{breechEnd - 0.01, py, pz}, mplgVec3{muzzleX, py, pz}, 0.022, 0.018, 14, true, true)
 		// Armored hull cowling around the rear half of each prong.
@@ -1227,7 +1227,7 @@ func mplgBuildCannon(ms *mplgMaterials, rng *mplgRNG, optic bool) {
 		ms.accent.addCylinder(mplgVec3{muzzleX - 0.02, py, pz}, mplgVec3{muzzleX + 0.035, py, pz}, 0.020, 0.026, 12, true, true)
 		// Glowing inner plasma conduit along each prong.
 		inY := centerY + math.Sin(ang)*(prongOrbit-0.020)
-		inZ := math.Cos(ang)*(prongOrbit-0.020)
+		inZ := math.Cos(ang) * (prongOrbit - 0.020)
 		ms.plasma.addCylinder(mplgVec3{breechEnd + 0.02, inY, inZ}, mplgVec3{muzzleX + 0.015, inY, inZ}, 0.0065, 0.0055, 8, true, true)
 	}
 

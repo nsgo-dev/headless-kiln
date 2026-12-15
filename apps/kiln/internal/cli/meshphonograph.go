@@ -193,10 +193,10 @@ type mphgVec3 struct {
 	x, y, z float64
 }
 
-func mphgAdd(a, b mphgVec3) mphgVec3       { return mphgVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mphgSub(a, b mphgVec3) mphgVec3       { return mphgVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mphgAdd(a, b mphgVec3) mphgVec3           { return mphgVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mphgSub(a, b mphgVec3) mphgVec3           { return mphgVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mphgScale(a mphgVec3, s float64) mphgVec3 { return mphgVec3{a.x * s, a.y * s, a.z * s} }
-func mphgDot(a, b mphgVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mphgDot(a, b mphgVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mphgCross(a, b mphgVec3) mphgVec3 {
 	return mphgVec3{
 		a.y*b.z - a.z*b.y,
@@ -1065,7 +1065,7 @@ func mphgBuildCylinder(m *mphgMaterials, opts mphgOptions, rng *mphgPRNG) {
 	deckY := yTop + 0.016
 
 	// Glossy black-enamel cast-iron top bedplate with brass corner screws.
-	bedW, bedD, bedH := cabW - 0.032, cabD - 0.030, 0.010
+	bedW, bedD, bedH := cabW-0.032, cabD-0.030, 0.010
 	m.darkIron.addBox(mphgVec3{0, deckY + bedH*0.5, 0}, mphgVec3{bedW, bedH, bedD})
 	bedY := deckY + bedH
 	for _, sx := range []float64{-1, 1} {

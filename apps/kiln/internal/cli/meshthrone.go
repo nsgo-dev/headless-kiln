@@ -62,20 +62,20 @@ type mthrOptions struct {
 }
 
 type mthrPalette struct {
-	frameBase      [3]float64
-	frameRough     float32
-	frameMetal     float32
-	cushionBase    [3]float64
-	cushionRough   float32
-	cushionMetal   float32
-	trimBase       [3]float64
-	trimRough      float32
-	trimMetal      float32
-	daisBase       [3]float64
-	daisRough      float32
-	daisMetal      float32
-	glowBase       [3]float64
-	glowEmissive   float32
+	frameBase    [3]float64
+	frameRough   float32
+	frameMetal   float32
+	cushionBase  [3]float64
+	cushionRough float32
+	cushionMetal float32
+	trimBase     [3]float64
+	trimRough    float32
+	trimMetal    float32
+	daisBase     [3]float64
+	daisRough    float32
+	daisMetal    float32
+	glowBase     [3]float64
+	glowEmissive float32
 }
 
 func mthrDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -888,7 +888,7 @@ func mthrBuildDarklordThrone(baseY float64, rng *mthrRNG, frame, cushion, trim, 
 	const bladeCount = 11
 	for i := 0; i < bladeCount; i++ {
 		t := float64(i)/float64(bladeCount-1)*2.0 - 1.0 // -1 .. +1
-		ang := t * 0.88                                  // fan angle in radians
+		ang := t * 0.88                                 // fan angle in radians
 		jitterLen := (rng.float64() - 0.5) * 0.16
 		centerBoost := 1.0 - math.Abs(t)*0.34
 		bladeLen := 1.65*centerBoost + 0.72 + jitterLen

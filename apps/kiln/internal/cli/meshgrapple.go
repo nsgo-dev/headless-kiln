@@ -1049,11 +1049,11 @@ type mgrpVec3 struct {
 	x, y, z float64
 }
 
-func (v mgrpVec3) add(o mgrpVec3) mgrpVec3   { return mgrpVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mgrpVec3) sub(o mgrpVec3) mgrpVec3   { return mgrpVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mgrpVec3) scale(s float64) mgrpVec3  { return mgrpVec3{v.x * s, v.y * s, v.z * s} }
-func (v mgrpVec3) dot(o mgrpVec3) float64    { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v mgrpVec3) len() float64              { return math.Sqrt(v.dot(v)) }
+func (v mgrpVec3) add(o mgrpVec3) mgrpVec3  { return mgrpVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mgrpVec3) sub(o mgrpVec3) mgrpVec3  { return mgrpVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mgrpVec3) scale(s float64) mgrpVec3 { return mgrpVec3{v.x * s, v.y * s, v.z * s} }
+func (v mgrpVec3) dot(o mgrpVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mgrpVec3) len() float64             { return math.Sqrt(v.dot(v)) }
 func (v mgrpVec3) lerp(o mgrpVec3, t float64) mgrpVec3 {
 	return mgrpVec3{v.x + (o.x-v.x)*t, v.y + (o.y-v.y)*t, v.z + (o.z-v.z)*t}
 }

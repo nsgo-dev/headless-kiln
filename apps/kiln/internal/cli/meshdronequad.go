@@ -813,10 +813,10 @@ func mdrnqBuildCinema(cfg mdrnqOptions, rng *mdrnqRNG) *mdrnqPalette {
 	// 4 folding carbon arms in X configuration with brushless motors, rotors, and nav LEDs.
 	spinRad := cfg.Spin * math.Pi / 180.0
 	armAngles := [4]float64{
-		math.Pi * 0.25,  // front-right (+x, +z)
-		math.Pi * 0.75,  // front-left  (-x, +z)
-		math.Pi * 1.25,  // rear-left   (-x, -z)
-		math.Pi * 1.75,  // rear-right  (+x, -z)
+		math.Pi * 0.25, // front-right (+x, +z)
+		math.Pi * 0.75, // front-left  (-x, +z)
+		math.Pi * 1.25, // rear-left   (-x, -z)
+		math.Pi * 1.75, // rear-right  (+x, -z)
 	}
 	for i, ang := range armAngles {
 		dx, dz := math.Cos(ang), math.Sin(ang)

@@ -492,8 +492,8 @@ func txdmDiamondProfile(gx, gy float64, isRubber bool) (lugH, lugMask, crevice f
 	sy := gy * 2.0
 	ix := int(math.Floor(sx))
 	iy := int(math.Floor(sy))
-	lx := (sx - math.Floor(sx))*2.0 - 1.0
-	ly := (sy - math.Floor(sy))*2.0 - 1.0
+	lx := (sx-math.Floor(sx))*2.0 - 1.0
+	ly := (sy-math.Floor(sy))*2.0 - 1.0
 
 	// Rotate local coordinates by +45 deg or -45 deg depending on checkerboard parity.
 	const invSqrt2 = 0.7071067811865475
@@ -538,8 +538,8 @@ func txdmFivebarProfile(gx, gy float64) (lugH, lugMask, crevice float64) {
 	sy := gy * 2.0
 	ix := int(math.Floor(sx))
 	iy := int(math.Floor(sy))
-	lx := (sx - math.Floor(sx))*2.0 - 1.0
-	ly := (sy - math.Floor(sy))*2.0 - 1.0
+	lx := (sx-math.Floor(sx))*2.0 - 1.0
+	ly := (sy-math.Floor(sy))*2.0 - 1.0
 
 	var rx, ry float64
 	if ((ix + iy) & 1) == 0 {

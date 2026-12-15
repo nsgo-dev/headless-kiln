@@ -204,10 +204,10 @@ func (r *mfklfRNG) rangeF(lo, hi float64) float64 {
 
 type mfklfV3 [3]float64
 
-func mfklfAdd(a, b mfklfV3) mfklfV3       { return mfklfV3{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
-func mfklfSub(a, b mfklfV3) mfklfV3       { return mfklfV3{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+func mfklfAdd(a, b mfklfV3) mfklfV3           { return mfklfV3{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
+func mfklfSub(a, b mfklfV3) mfklfV3           { return mfklfV3{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
 func mfklfScale(a mfklfV3, s float64) mfklfV3 { return mfklfV3{a[0] * s, a[1] * s, a[2] * s} }
-func mfklfDot(a, b mfklfV3) float64       { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
+func mfklfDot(a, b mfklfV3) float64           { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
 func mfklfCross(a, b mfklfV3) mfklfV3 {
 	return mfklfV3{
 		a[1]*b[2] - a[2]*b[1],
@@ -625,7 +625,7 @@ func mfklfAddOperatorSeat(parts *mfklfParts, basePos mfklfV3, scale float64) {
 	// Pedestal & accordion boot.
 	parts.darkSteel.addBox(mfklfV3{basePos[0], basePos[1] + 0.06*scale, basePos[2]}, mfklfV3{0.15 * scale, 0.06 * scale, 0.16 * scale})
 	// Seat cushion.
-	seatY := basePos[1] + 0.16 * scale
+	seatY := basePos[1] + 0.16*scale
 	parts.vinyl.addBox(mfklfV3{basePos[0], seatY, basePos[2] + 0.02*scale}, mfklfV3{0.22 * scale, 0.055 * scale, 0.21 * scale})
 	// Side bolsters on cushion.
 	for _, sx := range []float64{-1, 1} {
@@ -674,7 +674,7 @@ func mfklfAddSteeringAndLevers(parts *mfklfParts, basePos mfklfV3, scale float64
 	for i := 0; i < 3; i++ {
 		lx := basePos[0] + (0.20+float64(i)*0.055)*scale
 		lBase := mfklfV3{lx, basePos[1] + 0.30*scale, basePos[2] - 0.04*scale}
-		lTop := mfklfV3{lx, basePos[1] + 0.48*scale, basePos[2] - (0.09 + float64(i)*0.015)*scale}
+		lTop := mfklfV3{lx, basePos[1] + 0.48*scale, basePos[2] - (0.09+float64(i)*0.015)*scale}
 		parts.chrome.addCylinder(lBase, lTop, 0.008*scale, 0.008*scale, 8, true, true)
 		parts.vinyl.addCylinder(lTop, mfklfAdd(lTop, mfklfV3{0, 0.042 * scale, -0.012 * scale}), 0.018*scale, 0.016*scale, 8, true, true)
 	}

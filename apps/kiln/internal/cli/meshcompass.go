@@ -190,10 +190,10 @@ type mcmpVec3 struct {
 	x, y, z float64
 }
 
-func mcmpAdd(a, b mcmpVec3) mcmpVec3       { return mcmpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcmpSub(a, b mcmpVec3) mcmpVec3       { return mcmpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcmpAdd(a, b mcmpVec3) mcmpVec3           { return mcmpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcmpSub(a, b mcmpVec3) mcmpVec3           { return mcmpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcmpScale(a mcmpVec3, s float64) mcmpVec3 { return mcmpVec3{a.x * s, a.y * s, a.z * s} }
-func mcmpDot(a, b mcmpVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mcmpDot(a, b mcmpVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mcmpCross(a, b mcmpVec3) mcmpVec3 {
 	return mcmpVec3{

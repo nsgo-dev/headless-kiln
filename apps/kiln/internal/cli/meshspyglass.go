@@ -739,9 +739,9 @@ func mspgBuildBinoculars(bk *mspgBuckets, extend float64, rng *mspgRNG) {
 
 func mspgBuildLookout(bk *mspgBuckets, extend float64, rng *mspgRNG) {
 	const (
-		colH   = 1.18
-		headY  = 1.38
-		segs   = 24
+		colH  = 1.18
+		headY = 1.38
+		segs  = 24
 	)
 
 	// Cast-iron circular base flange with anchor bolts resting on Y = 0.
@@ -879,12 +879,12 @@ func mspgBuildSteampunk(bk *mspgBuckets, draws int, extend float64, rng *mspgRNG
 
 func mspgBuildCased(bk *mspgBuckets, draws int, extend float64, rng *mspgRNG) {
 	const (
-		boxW    = 0.44
-		boxD    = 0.24
-		boxH    = 0.088
-		wallT   = 0.016
-		floorT  = 0.014
-		lidH    = 0.026
+		boxW   = 0.44
+		boxD   = 0.24
+		boxH   = 0.088
+		wallT  = 0.016
+		floorT = 0.014
+		lidH   = 0.026
 	)
 
 	// Mahogany base floor and four mitered walls grounded on Y = 0.

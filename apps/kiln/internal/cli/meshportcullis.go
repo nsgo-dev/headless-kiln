@@ -178,10 +178,10 @@ type mprcVec3 struct {
 	x, y, z float64
 }
 
-func mprcAdd(a, b mprcVec3) mprcVec3          { return mprcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mprcSub(a, b mprcVec3) mprcVec3          { return mprcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mprcAdd(a, b mprcVec3) mprcVec3           { return mprcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mprcSub(a, b mprcVec3) mprcVec3           { return mprcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mprcScale(a mprcVec3, s float64) mprcVec3 { return mprcVec3{a.x * s, a.y * s, a.z * s} }
-func mprcDot(a, b mprcVec3) float64           { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mprcDot(a, b mprcVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mprcCross(a, b mprcVec3) mprcVec3 {
 	return mprcVec3{
@@ -969,8 +969,8 @@ func mprcBuildDungeon(rig *mprcRig, opts mprcOptions, rng *mprcRNG) {
 	}
 
 	// Heavy padlock & security chain anchored to the left jamb wall ring.
-	wallRingPos := mprcVec3{leftX + pierW*0.46, 0.95, D*0.34}
-	rig.iron.addBox(mprcVec3{leftX + pierW*0.49, 0.95, D*0.34}, 0.05, 0.14, 0.14)
+	wallRingPos := mprcVec3{leftX + pierW*0.46, 0.95, D * 0.34}
+	rig.iron.addBox(mprcVec3{leftX + pierW*0.49, 0.95, D * 0.34}, 0.05, 0.14, 0.14)
 	rig.ironAccent.addTorus(wallRingPos, mprcVec3{0, 0, 1}, 0.055, 0.014, 10, 6)
 	lockAnchor := mprcVec3{-openW*0.5 + openW*0.18, math.Min(grateBotY+0.42, clearH*0.75), barR * 1.9}
 	rig.chain.addChain(wallRingPos, lockAnchor, 0.032, 0.010, rng)
@@ -1074,8 +1074,8 @@ func mprcBuildFortress(rig *mprcRig, opts mprcOptions, rng *mprcRNG) {
 		rig.stone.addBox(mprcVec3{mx, parapetY + parapetH*0.36, 0}, pitch*0.84, parapetH*0.72, D+0.14)
 		rig.iron.addBox(mprcVec3{mx, parapetY + parapetH*0.74, 0}, pitch*0.88, parapetH*0.10, D+0.18)
 		// Forged iron parapet spikes along the fortress crown.
-		rig.ironAccent.addUpSpike(mprcVec3{mx, parapetY + parapetH*0.79, D*0.34}, 0.09, 0.09, parapetH*0.52)
-		rig.ironAccent.addUpSpike(mprcVec3{mx, parapetY + parapetH*0.79, -D*0.34}, 0.09, 0.09, parapetH*0.52)
+		rig.ironAccent.addUpSpike(mprcVec3{mx, parapetY + parapetH*0.79, D * 0.34}, 0.09, 0.09, parapetH*0.52)
+		rig.ironAccent.addUpSpike(mprcVec3{mx, parapetY + parapetH*0.79, -D * 0.34}, 0.09, 0.09, parapetH*0.52)
 	}
 
 	// --- Dual Heavy Riveted Steel Lattice Portcullis Grates ---

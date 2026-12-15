@@ -741,11 +741,11 @@ func ttwdwTartanSett(idx int) int {
 		0, 0, 0, // forest green
 		3,       // gold overcheck
 		0, 0, 0, // forest green
-		4, 4,    // black guard
-		1, 1,    // Highland navy
-		2, 2,    // crimson center
-		1, 1,    // Highland navy
-		4, 4,    // black guard
+		4, 4, // black guard
+		1, 1, // Highland navy
+		2, 2, // crimson center
+		1, 1, // Highland navy
+		4, 4, // black guard
 		0, 0, 0, // forest green
 		3,       // gold overcheck
 		0, 0, 0, // forest green

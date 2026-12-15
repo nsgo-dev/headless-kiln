@@ -587,10 +587,10 @@ func (sm *mghbnSubmesh) addLeaf(cx, cy, cz, length, width, yaw, pitch float64) {
 	hw := width * 0.5
 	arch := length * 0.14
 	pts := [4][3]float64{
-		{0, 0, 0},                     // stem base
-		{-hw, arch, length * 0.42},    // left mid
-		{0, arch * 0.35, length},      // leaf tip
-		{hw, arch, length * 0.42},     // right mid
+		{0, 0, 0},                  // stem base
+		{-hw, arch, length * 0.42}, // left mid
+		{0, arch * 0.35, length},   // leaf tip
+		{hw, arch, length * 0.42},  // right mid
 	}
 	uvs := [4][2]float64{{0.5, 0}, {0, 0.45}, {0.5, 1}, {1, 0.45}}
 

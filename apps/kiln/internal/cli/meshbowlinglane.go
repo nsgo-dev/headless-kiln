@@ -198,34 +198,34 @@ func (r *mbwlnRNG) intn(n int) int {
 }
 
 type mbwlnPalette struct {
-	lanePrimary        [3]float64
-	lanePrimaryRough   float64
-	laneAccent         [3]float64
-	laneAccentRough    float64
-	inlayDark          [3]float64
-	gutterColor        [3]float64
-	gutterRough        float64
-	pinBody            [3]float64
-	pinBodyEmissive    [3]float64
-	pinNeck            [3]float64
-	pinNeckEmissive    [3]float64
-	returnHood         [3]float64
-	returnHoodRough    float64
-	chromeColor        [3]float64
-	chromeRough        float64
-	chromeMetal        float64
-	maskingBody        [3]float64
-	maskingRough       float64
-	ballPrimary        [3]float64
-	ballSecondary      [3]float64
-	ballTertiary       [3]float64
-	ballRough          float64
-	neonPrimaryBase    [3]float64
-	neonPrimaryEmit    [3]float64
-	neonSecondaryBase  [3]float64
-	neonSecondaryEmit  [3]float64
-	neonOffBase        [3]float64
-	pitDark            [3]float64
+	lanePrimary       [3]float64
+	lanePrimaryRough  float64
+	laneAccent        [3]float64
+	laneAccentRough   float64
+	inlayDark         [3]float64
+	gutterColor       [3]float64
+	gutterRough       float64
+	pinBody           [3]float64
+	pinBodyEmissive   [3]float64
+	pinNeck           [3]float64
+	pinNeckEmissive   [3]float64
+	returnHood        [3]float64
+	returnHoodRough   float64
+	chromeColor       [3]float64
+	chromeRough       float64
+	chromeMetal       float64
+	maskingBody       [3]float64
+	maskingRough      float64
+	ballPrimary       [3]float64
+	ballSecondary     [3]float64
+	ballTertiary      [3]float64
+	ballRough         float64
+	neonPrimaryBase   [3]float64
+	neonPrimaryEmit   [3]float64
+	neonSecondaryBase [3]float64
+	neonSecondaryEmit [3]float64
+	neonOffBase       [3]float64
+	pitDark           [3]float64
 }
 
 func mbwlnBuildPalette(style string) mbwlnPalette {

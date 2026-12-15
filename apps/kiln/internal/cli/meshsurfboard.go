@@ -1221,13 +1221,13 @@ func msrfAddWindsurfFootstraps(sub *msrfSubmesh, spec msrfBoardSpec, xf msrfTran
 // msrfAddFins adds 1, 2, 3, or 4 hydrodynamic swept skeg fins to the underside of the board.
 func msrfAddFins(sub *msrfSubmesh, spec msrfBoardSpec, xf msrfTransform) {
 	type finSpec struct {
-		t      float64
-		xFrac  float64
-		depth  float64
-		chord  float64
-		sweep  float64
-		cant   float64 // radians outward
-		toeIn  float64 // radians inward
+		t     float64
+		xFrac float64
+		depth float64
+		chord float64
+		sweep float64
+		cant  float64 // radians outward
+		toeIn float64 // radians inward
 	}
 
 	var fins []finSpec
@@ -1415,8 +1415,8 @@ func msrfAddWindsurfRig(mats *msrfMatSet, spec msrfBoardSpec, boardXF msrfTransf
 	for i := 0; i < mastSegs; i++ {
 		u0 := float64(i) / float64(mastSegs)
 		u1 := float64(i+1) / float64(mastSegs)
-		r0 := 0.026*(1.0-0.45*u0)
-		r1 := 0.026*(1.0-0.45*u1)
+		r0 := 0.026 * (1.0 - 0.45*u0)
+		r1 := 0.026 * (1.0 - 0.45*u1)
 		msrfAddTubeLocal(mats.carbon, boardXF, mastPts[i], mastPts[i+1], r0, r1, 10)
 	}
 

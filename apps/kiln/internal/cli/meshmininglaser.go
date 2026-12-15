@@ -210,10 +210,10 @@ type mmlsVec3 struct {
 	x, y, z float64
 }
 
-func mmlsAdd3(a, b mmlsVec3) mmlsVec3     { return mmlsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mmlsSub3(a, b mmlsVec3) mmlsVec3     { return mmlsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mmlsAdd3(a, b mmlsVec3) mmlsVec3         { return mmlsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mmlsSub3(a, b mmlsVec3) mmlsVec3         { return mmlsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mmlsMul3(a mmlsVec3, s float64) mmlsVec3 { return mmlsVec3{a.x * s, a.y * s, a.z * s} }
-func mmlsDot3(a, b mmlsVec3) float64      { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mmlsDot3(a, b mmlsVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mmlsCross3(a, b mmlsVec3) mmlsVec3 {
 	return mmlsVec3{
 		a.y*b.z - a.z*b.y,

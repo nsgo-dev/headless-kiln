@@ -526,8 +526,8 @@ type mskiVec3 struct {
 	x, y, z float64
 }
 
-func mskiAdd3(a, b mskiVec3) mskiVec3       { return mskiVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mskiSub3(a, b mskiVec3) mskiVec3       { return mskiVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mskiAdd3(a, b mskiVec3) mskiVec3           { return mskiVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mskiSub3(a, b mskiVec3) mskiVec3           { return mskiVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mskiScale3(a mskiVec3, s float64) mskiVec3 { return mskiVec3{a.x * s, a.y * s, a.z * s} }
 
 func mskiCross3(a, b mskiVec3) mskiVec3 {
@@ -1112,7 +1112,7 @@ func mskiBuildAlpine(subs *[mskiMatCount]mskiSubmesh, opts mskiOptions, rng *msk
 		}
 		mskiAddSkiPlank(subs, xf, spec)
 		// Subtle accent tip protector on shovel.
-		subs[mskiMatFabric].addBoxXform(xf, mskiVec3{0, spec.tipRise + 0.012, spec.length*0.48}, mskiVec3{0.055, 0.010, 0.030})
+		subs[mskiMatFabric].addBoxXform(xf, mskiVec3{0, spec.tipRise + 0.012, spec.length * 0.48}, mskiVec3{0.055, 0.010, 0.030})
 		_ = idx
 	}
 

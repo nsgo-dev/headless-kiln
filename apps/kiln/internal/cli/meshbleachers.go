@@ -199,22 +199,22 @@ type mblcMaterials struct {
 }
 
 type mblcPalette struct {
-	colorName     string
-	planksColor   math3d.Vec4
-	planksRough   float32
-	planksMetal   float32
-	frameColor    math3d.Vec4
-	frameRough    float32
-	frameMetal    float32
-	treadsColor   math3d.Vec4
-	seatsColor    math3d.Vec4
-	seatsRough    float32
-	seatsMetal    float32
-	nosingColor   math3d.Vec4
-	canopyColor   math3d.Vec4
-	canopyRough   float32
-	canopyMetal   float32
-	glassColor    math3d.Vec4
+	colorName   string
+	planksColor math3d.Vec4
+	planksRough float32
+	planksMetal float32
+	frameColor  math3d.Vec4
+	frameRough  float32
+	frameMetal  float32
+	treadsColor math3d.Vec4
+	seatsColor  math3d.Vec4
+	seatsRough  float32
+	seatsMetal  float32
+	nosingColor math3d.Vec4
+	canopyColor math3d.Vec4
+	canopyRough float32
+	canopyMetal float32
+	glassColor  math3d.Vec4
 }
 
 func mblcRGBA(r, g, b, a float32) math3d.Vec4 {

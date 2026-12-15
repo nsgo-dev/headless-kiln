@@ -421,7 +421,7 @@ func tdnmtSynthesize(opts tdnmtOptions, spec tdnmtStyleSpec) tdnmtMaps {
 			weftMicro := 0.90 + 0.10*weftTwist
 
 			// 3x1 right-hand diagonal twill phase: 0,1,2 -> warp over weft; 3 -> weft over warp.
-			phase := ((ix - iy) % 4 + 4) % 4
+			phase := ((ix-iy)%4 + 4) % 4
 
 			var warpArch, weftArch float64
 			switch phase {

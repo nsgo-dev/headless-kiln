@@ -399,14 +399,14 @@ func mpkrtWriteFileAtomic(path string, data []byte) error {
 // [5] ivory, [6] chipRed, [7] chipBlue, [8] glass, [9] led.
 func mpkrtMaterials(style string, lit bool) [10]scenemodel.Material {
 	// Default: casino emerald Hold'em
-	feltCol := math3d.Vec4{X: 0.05, Y: 0.34, Z: 0.17, W: 1}     // emerald casino baize
-	railCol := math3d.Vec4{X: 0.08, Y: 0.08, Z: 0.09, W: 1}     // black padded vinyl
+	feltCol := math3d.Vec4{X: 0.05, Y: 0.34, Z: 0.17, W: 1} // emerald casino baize
+	railCol := math3d.Vec4{X: 0.08, Y: 0.08, Z: 0.09, W: 1} // black padded vinyl
 	railRough := float32(0.42)
-	woodCol := math3d.Vec4{X: 0.24, Y: 0.11, Z: 0.07, W: 1}     // lacquered mahogany
+	woodCol := math3d.Vec4{X: 0.24, Y: 0.11, Z: 0.07, W: 1} // lacquered mahogany
 	woodRough := float32(0.42)
-	metalCol := math3d.Vec4{X: 0.84, Y: 0.86, Z: 0.89, W: 1}    // brushed chrome
+	metalCol := math3d.Vec4{X: 0.84, Y: 0.86, Z: 0.89, W: 1} // brushed chrome
 	metalRough := float32(0.22)
-	trimCol := math3d.Vec4{X: 0.88, Y: 0.78, Z: 0.42, W: 1}     // warm casino gold betting line
+	trimCol := math3d.Vec4{X: 0.88, Y: 0.78, Z: 0.42, W: 1} // warm casino gold betting line
 	trimMetallic := float32(0.18)
 	trimRough := float32(0.50)
 
@@ -421,31 +421,31 @@ func mpkrtMaterials(style string, lit bool) [10]scenemodel.Material {
 
 	switch style {
 	case "saloon":
-		feltCol = math3d.Vec4{X: 0.08, Y: 0.25, Z: 0.13, W: 1}     // worn forest-green saloon baize
-		railCol = math3d.Vec4{X: 0.31, Y: 0.19, Z: 0.10, W: 1}     // weathered honey-brown oak rim
+		feltCol = math3d.Vec4{X: 0.08, Y: 0.25, Z: 0.13, W: 1} // worn forest-green saloon baize
+		railCol = math3d.Vec4{X: 0.31, Y: 0.19, Z: 0.10, W: 1} // weathered honey-brown oak rim
 		railRough = 0.68
-		woodCol = math3d.Vec4{X: 0.25, Y: 0.14, Z: 0.08, W: 1}     // aged rustic oak legs & apron
+		woodCol = math3d.Vec4{X: 0.25, Y: 0.14, Z: 0.08, W: 1} // aged rustic oak legs & apron
 		woodRough = 0.74
-		metalCol = math3d.Vec4{X: 0.76, Y: 0.58, Z: 0.24, W: 1}    // tarnished Western brass
+		metalCol = math3d.Vec4{X: 0.76, Y: 0.58, Z: 0.24, W: 1} // tarnished Western brass
 		metalRough = 0.34
-		trimCol = math3d.Vec4{X: 0.72, Y: 0.58, Z: 0.30, W: 1}     // faded ochre/brass inlay
+		trimCol = math3d.Vec4{X: 0.72, Y: 0.58, Z: 0.30, W: 1} // faded ochre/brass inlay
 		trimMetallic = 0.35
 		trimRough = 0.58
 		chipRedCol = math3d.Vec4{X: 0.68, Y: 0.15, Z: 0.12, W: 1}  // frontier brick-red chips
 		chipBlueCol = math3d.Vec4{X: 0.14, Y: 0.28, Z: 0.44, W: 1} // dusty indigo chips
 		glassCol = math3d.Vec4{X: 0.84, Y: 0.64, Z: 0.28, W: 1}    // warm amber lamp chimney & whiskey
 		glassRough = 0.16
-		ledCol = math3d.Vec4{X: 1.00, Y: 0.72, Z: 0.24, W: 1}      // kerosene flame
+		ledCol = math3d.Vec4{X: 1.00, Y: 0.72, Z: 0.24, W: 1} // kerosene flame
 		ledEm = math3d.Vec3{X: 2.50, Y: 1.35, Z: 0.28}
 	case "vip":
-		feltCol = math3d.Vec4{X: 0.36, Y: 0.04, Z: 0.08, W: 1}     // plush deep burgundy felt
-		railCol = math3d.Vec4{X: 0.13, Y: 0.08, Z: 0.06, W: 1}     // dark espresso leather rail
+		feltCol = math3d.Vec4{X: 0.36, Y: 0.04, Z: 0.08, W: 1} // plush deep burgundy felt
+		railCol = math3d.Vec4{X: 0.13, Y: 0.08, Z: 0.06, W: 1} // dark espresso leather rail
 		railRough = 0.36
-		woodCol = math3d.Vec4{X: 0.17, Y: 0.09, Z: 0.05, W: 1}     // polished dark walnut
+		woodCol = math3d.Vec4{X: 0.17, Y: 0.09, Z: 0.05, W: 1} // polished dark walnut
 		woodRough = 0.32
-		metalCol = math3d.Vec4{X: 0.88, Y: 0.70, Z: 0.26, W: 1}    // gilded polished brass
+		metalCol = math3d.Vec4{X: 0.88, Y: 0.70, Z: 0.26, W: 1} // gilded polished brass
 		metalRough = 0.20
-		trimCol = math3d.Vec4{X: 0.90, Y: 0.74, Z: 0.28, W: 1}     // gilded gold rail bead & felt trim
+		trimCol = math3d.Vec4{X: 0.90, Y: 0.74, Z: 0.28, W: 1} // gilded gold rail bead & felt trim
 		trimMetallic = 0.86
 		trimRough = 0.24
 		chipRedCol = math3d.Vec4{X: 0.82, Y: 0.12, Z: 0.18, W: 1}  // high-roller ruby chips
@@ -624,7 +624,7 @@ func mpkrtBuildSaloon(s *mpkrtSlots, opts mpkrtOptions, rng *rand.Rand) {
 		// Facet midpoint on the oak rim.
 		mx := 0.25 * (p0.x + p1.x + q0.x + q1.x)
 		mz := 0.25 * (p0.z + p1.z + q0.z + q1.z)
-		edgeAng := math.Atan2(-(p1.z - p0.z), p1.x - p0.x)
+		edgeAng := math.Atan2(-(p1.z - p0.z), p1.x-p0.x)
 		edgeLen := math.Hypot(p1.x-p0.x, p1.z-p0.z)
 
 		// Recessed dark chip-trough slot & side rails carved into each facet.

@@ -157,7 +157,7 @@ func mcrptDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		rep.Bytes = len(glbBytes)
 
 		doc := mcrptResult{
-			result:     result{Version: jsonVersion, Command: "meshcrabtrap"},
+			result:      result{Version: jsonVersion, Command: "meshcrabtrap"},
 			mcrptReport: rep,
 		}
 		if !asJSON {

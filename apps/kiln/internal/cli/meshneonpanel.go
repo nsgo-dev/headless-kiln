@@ -683,8 +683,8 @@ func mnnpBuildVertical(ms *mnnpMats, rng *mnnpRNG, w, d, h float64) {
 
 	// Perimeter neon raceway tubes on both front (+Z) and back (-Z) faces
 	tubeR := math.Max(0.014, math.Min(w, h)*0.020)
-	primaryNeon := ms.neonByIndex(rng.intn(2))       // magenta or cyan
-	accentNeon := ms.neonByIndex(rng.intn(2) + 2)    // amber or lime
+	primaryNeon := ms.neonByIndex(rng.intn(2))    // magenta or cyan
+	accentNeon := ms.neonByIndex(rng.intn(2) + 2) // amber or lime
 	glyphNeon := ms.cyan
 	if primaryNeon == ms.cyan {
 		glyphNeon = ms.magenta

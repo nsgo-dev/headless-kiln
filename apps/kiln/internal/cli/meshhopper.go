@@ -1421,10 +1421,10 @@ func mhprAddTri(sm *mhprSubmesh, a, b, c mhprVec3) {
 // Math, color, PRNG, and IO helpers
 // ---------------------------------------------------------------------------
 
-func mhprAdd(a, b mhprVec3) mhprVec3         { return mhprVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhprSub(a, b mhprVec3) mhprVec3         { return mhprVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhprAdd(a, b mhprVec3) mhprVec3           { return mhprVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhprSub(a, b mhprVec3) mhprVec3           { return mhprVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhprScale(a mhprVec3, s float64) mhprVec3 { return mhprVec3{a.x * s, a.y * s, a.z * s} }
-func mhprLen(a mhprVec3) float64             { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mhprLen(a mhprVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mhprCross(a, b mhprVec3) mhprVec3 {
 	return mhprVec3{

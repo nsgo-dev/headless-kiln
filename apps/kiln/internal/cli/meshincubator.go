@@ -1036,8 +1036,8 @@ func mincBuildLab(cfg mincOptions, rng *mincRNG, b mincBuckets) {
 	}
 
 	// Outer cabinet shell walls forming an open-front chamber cavity.
-	mincAddBox(b.shell, 0, footH+wallT*0.5, 0, w, wallT, d)                            // bottom slab
-	mincAddBox(b.shell, 0, h-headH*0.5, 0, w, headH, d)                                // top control header
+	mincAddBox(b.shell, 0, footH+wallT*0.5, 0, w, wallT, d)                                // bottom slab
+	mincAddBox(b.shell, 0, h-headH*0.5, 0, w, headH, d)                                    // top control header
 	mincAddBox(b.shell, 0, (chamY0+chamY1)*0.5, -d*0.5+wallT*0.5, w, chamY1-chamY0, wallT) // back wall
 	mincAddBox(b.shell, -w*0.5+wallT*0.5, (chamY0+chamY1)*0.5, 0, wallT, chamY1-chamY0, d) // left wall
 	mincAddBox(b.shell, w*0.5-wallT*0.5, (chamY0+chamY1)*0.5, 0, wallT, chamY1-chamY0, d)  // right wall
@@ -1108,7 +1108,7 @@ func mincBuildLab(cfg mincOptions, rng *mincRNG, b mincBuckets) {
 		{0.22, 0.59, -d*0.5 - 0.07},
 		{0.22, 0.78, -d*0.5 - 0.12},
 		{0.10, 0.88, -d*0.5 - 0.08},
-		{0.06, 0.88, -d*0.5},
+		{0.06, 0.88, -d * 0.5},
 	}
 	mincAddTube(b.hardware, hosePts, 0.014, 8, true)
 }
@@ -1211,16 +1211,16 @@ func mincBuildHatchery(cfg mincOptions, rng *mincRNG, b mincBuckets) {
 // with arm access portholes and vitals monitor.
 func mincBuildNeonatal(cfg mincOptions, rng *mincRNG, b mincBuckets) {
 	const (
-		cartW   = 0.96
-		cartD   = 0.56
-		wheelR  = 0.055
-		baseY   = 0.13
-		bodyY0  = 0.62
-		bodyY1  = 0.92
-		hoodH   = 0.42
-		hoodW   = 0.88
-		hoodD   = 0.50
-		portR   = 0.068
+		cartW  = 0.96
+		cartD  = 0.56
+		wheelR = 0.055
+		baseY  = 0.13
+		bodyY0 = 0.62
+		bodyY1 = 0.92
+		hoodH  = 0.42
+		hoodW  = 0.88
+		hoodD  = 0.50
+		portR  = 0.068
 	)
 
 	// Four hospital caster wheel assemblies grounded at y=0.

@@ -617,7 +617,7 @@ func mcmdAddContouredSeat(m *mcmdMaterials, y, width, depth, thick float64, ribs
 
 	// Raised contoured thigh bolsters on left and right.
 	for _, side := range []float64{-1, 1} {
-		bx := side * (width*0.44)
+		bx := side * (width * 0.44)
 		mcmdAddOrientedBox(m.leather, mcmdVec3{bx, y + thick*0.66, 0.01}, width*0.17, thick*1.02, depth*0.86, 0.04, 0, -side*0.18)
 		// Subtle trim piping along outer edge.
 		mcmdAddOrientedBox(m.trim, mcmdVec3{side * (width * 0.525), y + thick*0.26, 0.01}, 0.016, 0.024, depth*0.82, 0, 0, 0)

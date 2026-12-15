@@ -1221,7 +1221,7 @@ func mphtBuildVintage(opts mphtOptions, rng *mphtRNG, mp *mphtParts) {
 	// Row of warm marquee bulbs along front & sides.
 	bulbCountX := 7
 	for i := 0; i < bulbCountX; i++ {
-		bx := -(w*0.44) + float64(i)*(w*0.88)/float64(bulbCountX-1)
+		bx := -(w * 0.44) + float64(i)*(w*0.88)/float64(bulbCountX-1)
 		for _, by := range []float64{bodyTop + 0.12, bodyTop + 0.10 + marqueeH - 0.02} {
 			mp.chrome.addCylinderAxis(bx, by, (d-0.12)*0.5, bx, by, (d-0.12)*0.5+0.022, 0.012, 0.010, 8, false)
 			mp.lit.addSphere(bx, by, (d-0.12)*0.5+0.032, 0.016, 0.016, 0.016, 8, 6)

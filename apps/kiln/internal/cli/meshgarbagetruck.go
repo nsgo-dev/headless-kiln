@@ -598,20 +598,20 @@ func mgrbtAddChevronStrip(ms *mgrbtMats, xMin, xMax, yBot, yTop, zCenter, thickn
 }
 
 type mgrbtLayout struct {
-	w, d, h     float64
-	wheelR      float64
-	frameY      float64
-	frameH      float64
-	cabFrontZ   float64
-	cabBackZ    float64
-	cabTopY     float64
-	bodyFrontZ  float64
-	bodyBackZ   float64
-	bodyTopY    float64
-	frontAxleZ  float64
-	rearAxlesZ  []float64
-	trackHalfX  float64
-	dualRear    bool
+	w, d, h    float64
+	wheelR     float64
+	frameY     float64
+	frameH     float64
+	cabFrontZ  float64
+	cabBackZ   float64
+	cabTopY    float64
+	bodyFrontZ float64
+	bodyBackZ  float64
+	bodyTopY   float64
+	frontAxleZ float64
+	rearAxlesZ []float64
+	trackHalfX float64
+	dualRear   bool
 }
 
 func mgrbtComputeLayout(style string, w, d, h float64) mgrbtLayout {
@@ -934,7 +934,7 @@ func mgrbtAddCab(ms *mgrbtMats, rng *mgrbtRNG, lo mgrbtLayout, style string) {
 	}
 
 	// Vertical chrome exhaust stack behind cab (street side, -X)
-	stackX := -cabW*0.44
+	stackX := -cabW * 0.44
 	stackZ := lo.cabBackZ - 0.09
 	stackTopY := lo.bodyTopY + 0.10
 	if style == "frontloader" {

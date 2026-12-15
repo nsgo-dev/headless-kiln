@@ -1027,7 +1027,7 @@ func msldsBuildClassic(parts *msldsParts, opts msldsOptions, rng *msldsRNG) {
 	for i := 0; i <= 12; i++ {
 		ang := math.Pi - float64(i)/12.0*math.Pi
 		ax := float32(math.Cos(ang)) * chuteHalfW
-		ay := platH + (loopTopY-platH-chuteHalfW*0.35) + float32(math.Sin(ang))*chuteHalfW*0.35
+		ay := platH + (loopTopY - platH - chuteHalfW*0.35) + float32(math.Sin(ang))*chuteHalfW*0.35
 		archPts = append(archPts, math3d.Vec3{X: ax, Y: ay, Z: zPlatFront})
 	}
 	archPts = append(archPts, math3d.Vec3{X: chuteHalfW, Y: platH, Z: zPlatFront})

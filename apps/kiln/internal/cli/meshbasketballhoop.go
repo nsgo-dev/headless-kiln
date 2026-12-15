@@ -1004,7 +1004,7 @@ func mbkhpBuildArena(b *mbkhpBuckets, opts mbkhpOptions, rng *mbkhpRNG) {
 	wheelT := 0.055
 	for _, sx := range []float64{-1, 1} {
 		for _, sz := range []float64{-0.36, 0.34} {
-			wx := sx * (baseW*0.42)
+			wx := sx * (baseW * 0.42)
 			wz := baseCenterZ + sz*baseDepth
 			// Wheel tire (cylinder rotated around X/Z axis using addTube along X).
 			b.rubber.addTube(

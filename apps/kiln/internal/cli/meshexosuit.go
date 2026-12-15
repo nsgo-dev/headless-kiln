@@ -452,7 +452,7 @@ func mexsBuildLoader(m *mexsBuckets, segs int, rng *mexsRNG) {
 
 		// Heavy armored foot base with rubber tread cleats.
 		mexsAddTaperedBox(m.armor, lx, 0.06, 0.06, 0.34, 0.12, 0.56, 0.28, 0.44)
-		mexsAddBox(m.trim, lx, 0.08, 0.33, 0.30, 0.09, 0.06) // toe bumper
+		mexsAddBox(m.trim, lx, 0.08, 0.33, 0.30, 0.09, 0.06)   // toe bumper
 		mexsAddBox(m.steel, lx, 0.06, -0.22, 0.24, 0.08, 0.14) // heel spur
 		for i := -2; i <= 2; i++ {
 			mexsAddBox(m.rubber, lx, 0.015, 0.04+float64(i)*0.10, 0.31, 0.03, 0.055)
@@ -593,8 +593,8 @@ func mexsBuildLoader(m *mexsBuckets, segs int, rng *mexsRNG) {
 		wristZ := 0.58
 		mexsAddRotBox(m.armor, 0.5*(elbowX+wristX), 0.5*(elbowY+wristY)+0.03, 0.5*(elbowZ+wristZ), 0.18, 0.18, 0.46, 0.16-armPitch, -side*0.14, 0)
 		// Twin forearm hydraulic pistons.
-		mexsAddCylinder(m.steel, [3]float64{elbowX, elbowY - 0.08, elbowZ + 0.04}, [3]float64{0.5*(elbowX+wristX), 0.5*(elbowY+wristY) - 0.08, 0.34}, 0.032, 0.032, segs, true)
-		mexsAddCylinder(m.chrome, [3]float64{0.5*(elbowX+wristX), 0.5*(elbowY+wristY) - 0.08, 0.32}, [3]float64{wristX, wristY - 0.06, wristZ - 0.04}, 0.019, 0.019, segs, true)
+		mexsAddCylinder(m.steel, [3]float64{elbowX, elbowY - 0.08, elbowZ + 0.04}, [3]float64{0.5 * (elbowX + wristX), 0.5*(elbowY+wristY) - 0.08, 0.34}, 0.032, 0.032, segs, true)
+		mexsAddCylinder(m.chrome, [3]float64{0.5 * (elbowX + wristX), 0.5*(elbowY+wristY) - 0.08, 0.32}, [3]float64{wristX, wristY - 0.06, wristZ - 0.04}, 0.019, 0.019, segs, true)
 
 		// Operator hand-grip joystick mounted on inner forearm.
 		mexsAddCylinder(m.rubber, [3]float64{wristX - side*0.12, wristY + 0.02, wristZ - 0.18}, [3]float64{wristX - side*0.12, wristY + 0.15, wristZ - 0.16}, 0.020, 0.018, segs/2+4, true)
@@ -656,7 +656,7 @@ func mexsBuildCombat(m *mexsBuckets, segs int, rng *mexsRNG) {
 		// Armored combat boot with rubber tread sole & toe cap.
 		mexsAddBox(m.rubber, lx, baseY+0.02, 0.04, 0.20, 0.04, 0.36)
 		mexsAddTaperedBox(m.armor, lx, baseY+0.085, 0.05, 0.21, 0.10, 0.34, 0.17, 0.26)
-		mexsAddBox(m.trim, lx, baseY+0.07, 0.22, 0.17, 0.07, 0.06) // reinforced toe guard
+		mexsAddBox(m.trim, lx, baseY+0.07, 0.22, 0.17, 0.07, 0.06)   // reinforced toe guard
 		mexsAddBox(m.steel, lx, baseY+0.07, -0.12, 0.16, 0.08, 0.08) // heel spur
 
 		// Reinforced greaves (layered angled shin armor + hydraulic calf piston).
@@ -687,8 +687,8 @@ func mexsBuildCombat(m *mexsBuckets, segs int, rng *mexsRNG) {
 	// Broad sloped ballistic chest plate.
 	mexsAddTaperedBox(m.armor, 0, baseY+1.52, 0.02, 0.66, 0.38, 0.40, 0.56, 0.32)
 	mexsAddRotBox(m.armor, 0, baseY+1.56, 0.20, 0.52, 0.26, 0.09, -0.22, 0, 0) // sloped front glacis
-	mexsAddBox(m.trim, 0, baseY+1.48, 0.24, 0.18, 0.14, 0.04)                   // sternum plate
-	mexsAddBox(m.emissive, 0, baseY+1.58, 0.245, 0.12, 0.025, 0.02)             // chest telemetry strip
+	mexsAddBox(m.trim, 0, baseY+1.48, 0.24, 0.18, 0.14, 0.04)                  // sternum plate
+	mexsAddBox(m.emissive, 0, baseY+1.58, 0.245, 0.12, 0.025, 0.02)            // chest telemetry strip
 	// Armored collar gorget.
 	mexsAddCylinder(m.trim, [3]float64{0, baseY + 1.70, 0.01}, [3]float64{0, baseY + 1.78, 0.01}, 0.18, 0.15, segs, true)
 

@@ -823,7 +823,7 @@ func mdgcBuildMedieval(ms *mdgcMeshSet, opts mdgcOptions, rng *mdgcRNG) {
 	// 8. Iron Wall Torch Sconce with Emissive Flame on Right Wall.
 	torchX := rightX - wallT*0.5 - 0.02
 	torchY := floorH + math.Min(1.75, wallH*0.74)
-	torchZ := D*0.14
+	torchZ := D * 0.14
 	// Backplate & mounting bracket.
 	ms.forgedIron.addBox(torchX, torchY, torchZ, 0.025, 0.24, 0.09)
 	ms.forgedIron.addBox(torchX-0.08, torchY-0.02, torchZ, 0.16, 0.028, 0.032)

@@ -148,7 +148,7 @@ func mtrnstDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mtrnstResult{
-			result:     result{Version: jsonVersion, Command: "meshturnstile"},
+			result:       result{Version: jsonVersion, Command: "meshturnstile"},
 			mtrnstReport: rep,
 		}
 		if !asJSON {

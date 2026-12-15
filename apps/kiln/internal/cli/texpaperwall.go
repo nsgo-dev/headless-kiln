@@ -471,7 +471,7 @@ func tpprwEvalVictorian(u, v float64, repeat int, wear float64, hasTint bool, ti
 	// Subtle age patina, yellowing, foxing, and crest rubbing controlled by wear.
 	if wear > 0 {
 		patina := wear * (0.28 + 0.52*ageMottle)
-		agedTint := tpprwRGB{col.r*0.92 + 0.08, col.g*0.87 + 0.05, col.b*0.74}
+		agedTint := tpprwRGB{col.r*0.92 + 0.08, col.g*0.87 + 0.05, col.b * 0.74}
 		col = tpprwLerpRGB(col, agedTint, tpprwClamp(patina*0.55, 0, 0.65))
 
 		// Slight rub on high embossed gold ridges revealing pale paper sizing.

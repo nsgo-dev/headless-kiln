@@ -1217,8 +1217,8 @@ func marmBuildTactical(opts marmOptions, rng *marmRNG, b marmBuckets) {
 	rackD := 0.56
 
 	// Heavy steel open-front military gun-locker cabinet.
-	marmAddBox(b.frame, marmVec3{0, 0.04, 0}, marmVec3{rackW, 0.08, rackD})               // Base plinth
-	marmAddBox(b.frame, marmVec3{0, rackH - 0.03, 0}, marmVec3{rackW, 0.06, rackD})      // Top lid
+	marmAddBox(b.frame, marmVec3{0, 0.04, 0}, marmVec3{rackW, 0.08, rackD})                        // Base plinth
+	marmAddBox(b.frame, marmVec3{0, rackH - 0.03, 0}, marmVec3{rackW, 0.06, rackD})                // Top lid
 	marmAddBox(b.frame, marmVec3{0, rackH * 0.5, -rackD*0.5 + 0.02}, marmVec3{rackW, rackH, 0.04}) // Backplate
 	for _, side := range []float64{-1, 1} {
 		marmAddBox(b.frame, marmVec3{side * (rackW*0.5 - 0.025), rackH * 0.5, 0}, marmVec3{0.05, rackH, rackD})
@@ -1496,7 +1496,7 @@ func marmBuildSciFi(opts marmOptions, rng *marmRNG, b marmBuckets) {
 	for _, side := range []float64{-1, 1} {
 		sx := side * (bayW*0.5 - 0.04)
 		marmAddBox(b.frame, marmVec3{sx, bayH * 0.5, -0.02}, marmVec3{0.08, bayH, bayD * 0.88})
-		marmAddBox(b.glow, marmVec3{sx - side*0.042, bayH * 0.52, bayD*0.36}, marmVec3{0.016, bayH * 0.78, 0.024})
+		marmAddBox(b.glow, marmVec3{sx - side*0.042, bayH * 0.52, bayD * 0.36}, marmVec3{0.016, bayH * 0.78, 0.024})
 		marmAddBox(b.brass, marmVec3{sx, 0.14, bayD * 0.36}, marmVec3{0.09, 0.06, 0.08})
 	}
 

@@ -258,12 +258,12 @@ func TestMeshGoTableCLIUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	badCases := [][]string{
-		{"meshgoatable"},                                              // missing -o
-		{"meshgoatable", "-o", out, "extra"},                          // positional arg
-		{"meshgoatable", "-o", out, "-style", "unknown"},              // bad style
-		{"meshgoatable", "-o", out, "-width", "0"},                    // non-positive width
-		{"meshgoatable", "-o", out, "-depth", "-0.5"},                 // negative depth
-		{"meshgoatable", "-o", out, "-height", "0"},                   // non-positive height
+		{"meshgoatable"},                                 // missing -o
+		{"meshgoatable", "-o", out, "extra"},             // positional arg
+		{"meshgoatable", "-o", out, "-style", "unknown"}, // bad style
+		{"meshgoatable", "-o", out, "-width", "0"},       // non-positive width
+		{"meshgoatable", "-o", out, "-depth", "-0.5"},    // negative depth
+		{"meshgoatable", "-o", out, "-height", "0"},      // non-positive height
 	}
 
 	for _, args := range badCases {

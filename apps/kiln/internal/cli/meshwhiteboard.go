@@ -939,9 +939,9 @@ func mwbdBuildHeist(m *mwbdMeshes, opts mwbdOptions, rng *mwbdRNG) {
 
 	// Red target markers pinned onto the vault blueprint
 	targets := [][2]float64{
-		{bpX + 0.08, bpY + 0.04},  // main vault lock
-		{bpX - 0.26, bpY + 0.16},  // security camera / entry
-		{bpX - 0.22, bpY - 0.16},  // extraction tunnel
+		{bpX + 0.08, bpY + 0.04}, // main vault lock
+		{bpX - 0.26, bpY + 0.16}, // security camera / entry
+		{bpX - 0.22, bpY - 0.16}, // extraction tunnel
 	}
 	for _, t := range targets {
 		// Red target disc & pushpin

@@ -1123,12 +1123,14 @@ type mmfgVec3 struct {
 	x, y, z float64
 }
 
-func (v mmfgVec3) add(o mmfgVec3) mmfgVec3   { return mmfgVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mmfgVec3) sub(o mmfgVec3) mmfgVec3   { return mmfgVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mmfgVec3) scale(s float64) mmfgVec3  { return mmfgVec3{v.x * s, v.y * s, v.z * s} }
-func (v mmfgVec3) dot(o mmfgVec3) float64    { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v mmfgVec3) cross(o mmfgVec3) mmfgVec3 { return mmfgVec3{v.y*o.z - v.z*o.y, v.z*o.x - v.x*o.z, v.x*o.y - v.y*o.x} }
-func (v mmfgVec3) len() float64              { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
+func (v mmfgVec3) add(o mmfgVec3) mmfgVec3  { return mmfgVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mmfgVec3) sub(o mmfgVec3) mmfgVec3  { return mmfgVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mmfgVec3) scale(s float64) mmfgVec3 { return mmfgVec3{v.x * s, v.y * s, v.z * s} }
+func (v mmfgVec3) dot(o mmfgVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mmfgVec3) cross(o mmfgVec3) mmfgVec3 {
+	return mmfgVec3{v.y*o.z - v.z*o.y, v.z*o.x - v.x*o.z, v.x*o.y - v.y*o.x}
+}
+func (v mmfgVec3) len() float64 { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
 
 func (v mmfgVec3) norm() mmfgVec3 {
 	l := v.len()

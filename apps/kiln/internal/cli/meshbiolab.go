@@ -253,8 +253,8 @@ type mblbVec3 struct {
 	x, y, z float64
 }
 
-func mblbAdd(a, b mblbVec3) mblbVec3        { return mblbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mblbSub(a, b mblbVec3) mblbVec3        { return mblbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mblbAdd(a, b mblbVec3) mblbVec3           { return mblbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mblbSub(a, b mblbVec3) mblbVec3           { return mblbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mblbScale(a mblbVec3, s float64) mblbVec3 { return mblbVec3{a.x * s, a.y * s, a.z * s} }
 
 func mblbCross(a, b mblbVec3) mblbVec3 {
@@ -903,7 +903,7 @@ func mblbBuildBench(ms *mblbMaterials, cfg mblbConfig, rng *mblbRNG) {
 		monH := math.Min(0.28, (H-tableH)*0.30)
 		monY := tableH + (gantryTop-tableH)*0.66
 		for _, side := range []float64{-1, 1} {
-			mx := side * (W*0.24)
+			mx := side * (W * 0.24)
 			mz := gantryZ + 0.15
 			yaw := -side * 0.24
 			pitch := 0.12

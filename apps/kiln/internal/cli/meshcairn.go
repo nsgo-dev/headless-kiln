@@ -347,7 +347,7 @@ func mcrnCairnAddRock(
 			// Multi-octave 3D harmonic noise for realistic geological faceting.
 			n1 := math.Sin(dx*2.3+p1) * math.Cos(dy*2.1+p2) * math.Sin(dz*2.5+p3)
 			n2 := math.Sin(dx*4.7+dz*3.9+p4) * math.Cos(dy*4.3-dx*3.1+p5)
-			n3 := math.Cos(dx*7.1-dy*6.3+dz*5.9+p6)
+			n3 := math.Cos(dx*7.1 - dy*6.3 + dz*5.9 + p6)
 			disp := 1.0 + roughness*(0.52*n1+0.30*n2+0.18*n3)
 			if disp < 0.55 {
 				disp = 0.55
@@ -816,8 +816,8 @@ func mcrnCairnBuildTrail(b *mcrnCairnBuilder, opts mcrnCairnOptions, rng *mcrnCa
 	for i := 0; i < stackCount; i++ {
 		t := float64(i) / float64(stackCount-1)
 		// Taper radius smoothly from broad foundation slab to small crowning pebble.
-		rx := 0.38*(1.0-0.72*t) * rng.rangeF(0.92, 1.08)
-		rz := 0.34*(1.0-0.72*t) * rng.rangeF(0.92, 1.08)
+		rx := 0.38 * (1.0 - 0.72*t) * rng.rangeF(0.92, 1.08)
+		rz := 0.34 * (1.0 - 0.72*t) * rng.rangeF(0.92, 1.08)
 		ry := (0.145 - 0.065*t) * rng.rangeF(0.90, 1.10)
 
 		if i > 0 {

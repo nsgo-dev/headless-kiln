@@ -1007,7 +1007,7 @@ func mcmbnAddGrainHeader(slots *mcmbnMatSlots, headerW float64, isDraper bool) {
 		mcmbnAddCylinder(slots.steel, mcmbnXform{pos: mcmbnV(0, augerY, augerZ), rotZ: math.Pi * 0.5}, 0.20, 0.20, headerW-0.16, 16, true, true)
 		flights := 18
 		for f := 0; f < flights; f++ {
-			fx := -(headerW*0.46) + (headerW*0.92)*float64(f)/float64(flights-1)
+			fx := -(headerW * 0.46) + (headerW*0.92)*float64(f)/float64(flights-1)
 			if math.Abs(fx) < 0.65 {
 				continue // central retractable finger zone
 			}

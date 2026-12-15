@@ -1048,16 +1048,16 @@ func mddkBuildDisk(subs *[mddkMatCount]mddkSubmesh, opts mddkOptions, rng *mddkR
 	// Translucent crystalline core disc & magnetic spindle hub clamps.
 	cr.addCylinderYX(mddkVec3{}, 0.030, 0.030, diskT*0.72, 24, true, true, diskXF)
 	em.addRingYX(mddkVec3{}, 0.011, 0.016, diskT*0.86, 20, diskXF)
-	ti.addRingYX(mddkVec3{0, diskT*0.38, 0}, 0.016, 0.025, 0.004, 24, diskXF)
-	ti.addRingYX(mddkVec3{0, -diskT*0.38, 0}, 0.016, 0.025, 0.004, 24, diskXF)
+	ti.addRingYX(mddkVec3{0, diskT * 0.38, 0}, 0.016, 0.025, 0.004, 24, diskXF)
+	ti.addRingYX(mddkVec3{0, -diskT * 0.38, 0}, 0.016, 0.025, 0.004, 24, diskXF)
 	gm.addCylinderYX(mddkVec3{}, 0.010, 0.010, diskT*0.92, 16, true, true, diskXF)
 
 	// Bottom edge-connector docking tab with gold contact fingers.
 	gm.addBoxX(mddkVec3{0, 0, diskR + 0.004}, mddkVec3{0.052, diskT * 0.72, 0.016}, diskXF)
 	for i := -3; i <= 3; i++ {
 		px := float64(i) * 0.0062
-		gd.addBoxX(mddkVec3{px, diskT*0.37, diskR + 0.006}, mddkVec3{0.0034, 0.0018, 0.011}, diskXF)
-		gd.addBoxX(mddkVec3{px, -diskT*0.37, diskR + 0.006}, mddkVec3{0.0034, 0.0018, 0.011}, diskXF)
+		gd.addBoxX(mddkVec3{px, diskT * 0.37, diskR + 0.006}, mddkVec3{0.0034, 0.0018, 0.011}, diskXF)
+		gd.addBoxX(mddkVec3{px, -diskT * 0.37, diskR + 0.006}, mddkVec3{0.0034, 0.0018, 0.011}, diskXF)
 	}
 
 	// Write-protect status LED pip on the upper perimeter bezel.
@@ -1293,7 +1293,7 @@ func mddkBuildHolocron(subs *[mddkMatCount]mddkSubmesh, opts mddkOptions, rng *m
 	if opts.Dock {
 		cubeCenterY = 0.172
 	}
-	cubeYaw := math.Pi * 0.25 + rng.rangeF(-0.08, 0.08)
+	cubeYaw := math.Pi*0.25 + rng.rangeF(-0.08, 0.08)
 	cubeXF := mddkXform{
 		ry:     cubeYaw,
 		offset: mddkVec3{0, cubeCenterY, 0},
@@ -1336,9 +1336,9 @@ func mddkBuildHolocron(subs *[mddkMatCount]mddkSubmesh, opts mddkOptions, rng *m
 	paneT := 0.005
 	faceXFs := []mddkXform{
 		cubeXF, // +Y top
-		{rx: math.Pi, ry: cubeYaw, offset: cubeXF.offset},                   // -Y bottom
-		{rx: math.Pi * 0.5, ry: cubeYaw, offset: cubeXF.offset},             // +Z front
-		{rx: -math.Pi * 0.5, ry: cubeYaw, offset: cubeXF.offset},            // -Z back
+		{rx: math.Pi, ry: cubeYaw, offset: cubeXF.offset},                      // -Y bottom
+		{rx: math.Pi * 0.5, ry: cubeYaw, offset: cubeXF.offset},                // +Z front
+		{rx: -math.Pi * 0.5, ry: cubeYaw, offset: cubeXF.offset},               // -Z back
 		{rx: math.Pi * 0.5, ry: cubeYaw + math.Pi*0.5, offset: cubeXF.offset},  // +X right
 		{rx: -math.Pi * 0.5, ry: cubeYaw + math.Pi*0.5, offset: cubeXF.offset}, // -X left
 	}

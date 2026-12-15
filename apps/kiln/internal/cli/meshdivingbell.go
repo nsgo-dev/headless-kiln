@@ -233,10 +233,10 @@ type mdblVec3 struct {
 
 func mdblV(x, y, z float64) mdblVec3 { return mdblVec3{x: x, y: y, z: z} }
 
-func (a mdblVec3) add(b mdblVec3) mdblVec3 { return mdblVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func (a mdblVec3) sub(b mdblVec3) mdblVec3 { return mdblVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func (a mdblVec3) add(b mdblVec3) mdblVec3  { return mdblVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func (a mdblVec3) sub(b mdblVec3) mdblVec3  { return mdblVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func (a mdblVec3) scale(s float64) mdblVec3 { return mdblVec3{a.x * s, a.y * s, a.z * s} }
-func (a mdblVec3) dot(b mdblVec3) float64  { return a.x*b.x + a.y*b.y + a.z*b.z }
+func (a mdblVec3) dot(b mdblVec3) float64   { return a.x*b.x + a.y*b.y + a.z*b.z }
 func (a mdblVec3) cross(b mdblVec3) mdblVec3 {
 	return mdblVec3{
 		a.y*b.z - a.z*b.y,

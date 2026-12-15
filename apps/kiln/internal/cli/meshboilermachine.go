@@ -515,7 +515,7 @@ func mblrmBuildHorizontal(mp *mblrmParts, opts mblrmOptions, rng *mblrmRNG) {
 
 	// Side firebox grate doors & glowing coal bed (+Z front side of brick furnace).
 	fbX, fbY, fbZ := -0.42, 0.44, 0.53
-	mblrmAddBox(mp.iron, fbX, fbY, fbZ, 0.74, 0.42, 0.06) // outer cast-iron doorframe
+	mblrmAddBox(mp.iron, fbX, fbY, fbZ, 0.74, 0.42, 0.06)      // outer cast-iron doorframe
 	mblrmAddBox(mp.flue, fbX, fbY, fbZ-0.02, 0.58, 0.30, 0.08) // recessed hearth cavity
 	// Glowing coal bed behind grate bars.
 	mblrmAddCoalBed(mp.coal, fbX, fbY-0.06, fbZ-0.01, 0.50, 0.14, 0.08, 16, rng)

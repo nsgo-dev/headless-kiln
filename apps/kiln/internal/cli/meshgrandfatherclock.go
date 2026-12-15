@@ -809,7 +809,7 @@ func mgfckBuildColonial(b *mgfckBuckets, lay mgfckLayout, opts mgfckOptions, rng
 	pedBaseY := lay.crownBottom + corniceH*1.30
 	pedArchH := crownH * 0.56
 	// Recessed crown backing arch behind swan necks.
-	mgfckAddBox(b.wood, mgfckVec3{0, pedBaseY + pedArchH*0.32, -lay.hoodD*0.08}, lay.hoodW*0.86, pedArchH*0.64, lay.hoodD*0.74)
+	mgfckAddBox(b.wood, mgfckVec3{0, pedBaseY + pedArchH*0.32, -lay.hoodD * 0.08}, lay.hoodW*0.86, pedArchH*0.64, lay.hoodD*0.74)
 
 	// Two sweeping S-curved swan-neck scroll arms (left & right).
 	scrollSegs := 10
@@ -832,7 +832,7 @@ func mgfckBuildColonial(b *mgfckBuckets, lay mgfckLayout, opts mgfckOptions, rng
 			thick := (0.036 - 0.008*tm) * (w / mgfckDefaultWidth)
 			mgfckAddBoxRotZ(b.wood, mgfckVec3{xm, ym, 0}, mgfckVec3{0, 0, 0}, segLen*1.12, thick, lay.hoodD*0.92, ang)
 			// Top molding lip on each scroll segment.
-			mgfckAddBoxRotZ(b.trim, mgfckVec3{xm, ym + thick*0.48, lay.hoodD*0.02}, mgfckVec3{0, 0, 0}, segLen*1.10, thick*0.32, lay.hoodD*0.96, ang)
+			mgfckAddBoxRotZ(b.trim, mgfckVec3{xm, ym + thick*0.48, lay.hoodD * 0.02}, mgfckVec3{0, 0, 0}, segLen*1.10, thick*0.32, lay.hoodD*0.96, ang)
 		}
 		// Carved brass rosette boss at the inner scroll terminus.
 		rosetteY := pedBaseY + pedArchH*0.98
@@ -993,7 +993,7 @@ func mgfckBuildGothic(b *mgfckBuckets, lay mgfckLayout, opts mgfckOptions, rng *
 		}
 	}
 	// Central gothic rose medallion in the gable tympanum.
-	mgfckAddCylinder(b.metal, mgfckVec3{0, gableY0 + gableH*0.34, lay.hoodD*0.40}, mgfckVec3{0, gableY0 + gableH*0.34, lay.hoodD*0.43}, lay.hoodW*0.09, lay.hoodW*0.08, 12, true, true)
+	mgfckAddCylinder(b.metal, mgfckVec3{0, gableY0 + gableH*0.34, lay.hoodD * 0.40}, mgfckVec3{0, gableY0 + gableH*0.34, lay.hoodD * 0.43}, lay.hoodW*0.09, lay.hoodW*0.08, 12, true, true)
 
 	// 3 tall gothic spire pinnacles (center tallest, flanking pair at corners).
 	centerSpireBaseY := gableY0 + gableH*0.95
@@ -1337,10 +1337,10 @@ func mgfckAddClockDial(b *mgfckBuckets, lay mgfckLayout, opts mgfckOptions, rng 
 	if opts.style == mgfckStyleModern {
 		hourW = r * 0.036
 	}
-	mgfckAddBoxRotZ(b.iron, mgfckVec3{cx, cy, hourZ}, mgfckVec3{0, hourLen*0.38, 0}, hourW, hourLen, 0.0035, hourRotZ)
+	mgfckAddBoxRotZ(b.iron, mgfckVec3{cx, cy, hourZ}, mgfckVec3{0, hourLen * 0.38, 0}, hourW, hourLen, 0.0035, hourRotZ)
 	if opts.style != mgfckStyleModern {
 		// Ornate spade tip on hour hand.
-		mgfckAddBoxRotZ(b.iron, mgfckVec3{cx, cy, hourZ}, mgfckVec3{0, hourLen*0.72, 0}, hourW*1.9, hourW*1.9, 0.0038, hourRotZ+math.Pi*0.25)
+		mgfckAddBoxRotZ(b.iron, mgfckVec3{cx, cy, hourZ}, mgfckVec3{0, hourLen * 0.72, 0}, hourW*1.9, hourW*1.9, 0.0038, hourRotZ+math.Pi*0.25)
 	}
 
 	// Minute hand.
@@ -1349,9 +1349,9 @@ func mgfckAddClockDial(b *mgfckBuckets, lay mgfckLayout, opts mgfckOptions, rng 
 	if opts.style == mgfckStyleModern {
 		minW = r * 0.024
 	}
-	mgfckAddBoxRotZ(b.iron, mgfckVec3{cx, cy, minZ}, mgfckVec3{0, minLen*0.40, 0}, minW, minLen, 0.0035, minRotZ)
+	mgfckAddBoxRotZ(b.iron, mgfckVec3{cx, cy, minZ}, mgfckVec3{0, minLen * 0.40, 0}, minW, minLen, 0.0035, minRotZ)
 	if opts.style != mgfckStyleModern {
-		mgfckAddBoxRotZ(b.iron, mgfckVec3{cx, cy, minZ}, mgfckVec3{0, minLen*0.80, 0}, minW*1.8, minW*1.8, 0.0038, minRotZ+math.Pi*0.25)
+		mgfckAddBoxRotZ(b.iron, mgfckVec3{cx, cy, minZ}, mgfckVec3{0, minLen * 0.80, 0}, minW*1.8, minW*1.8, 0.0038, minRotZ+math.Pi*0.25)
 	}
 
 	// Center hand arbor boss cap.

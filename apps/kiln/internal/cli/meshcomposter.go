@@ -1336,7 +1336,7 @@ func mcmpComposterBuildBay(g *mcmpComposterGeom, w, d, h, openAmt float64, inclu
 		siftD := d * 0.48
 		siftH := 0.082
 		siftY := wallH*0.58 + siftH*0.5
-		siftZ := halfD*0.18
+		siftZ := halfD * 0.18
 		if openAmt < 0.25 {
 			// When lids are nearly closed, place the sifter screen resting on the ground in front of Bay 2.
 			bay3Center = (postXs[1] + postXs[2]) * 0.5

@@ -1257,11 +1257,11 @@ type mgrgpVec3 struct {
 	x, y, z float64
 }
 
-func (v mgrgpVec3) add(o mgrgpVec3) mgrgpVec3   { return mgrgpVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mgrgpVec3) sub(o mgrgpVec3) mgrgpVec3   { return mgrgpVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mgrgpVec3) scale(s float64) mgrgpVec3   { return mgrgpVec3{v.x * s, v.y * s, v.z * s} }
-func (v mgrgpVec3) dot(o mgrgpVec3) float64     { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v mgrgpVec3) len() float64                { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
+func (v mgrgpVec3) add(o mgrgpVec3) mgrgpVec3 { return mgrgpVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mgrgpVec3) sub(o mgrgpVec3) mgrgpVec3 { return mgrgpVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mgrgpVec3) scale(s float64) mgrgpVec3 { return mgrgpVec3{v.x * s, v.y * s, v.z * s} }
+func (v mgrgpVec3) dot(o mgrgpVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mgrgpVec3) len() float64              { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
 func (v mgrgpVec3) lerp(o mgrgpVec3, t float64) mgrgpVec3 {
 	return mgrgpVec3{v.x + (o.x-v.x)*t, v.y + (o.y-v.y)*t, v.z + (o.z-v.z)*t}
 }

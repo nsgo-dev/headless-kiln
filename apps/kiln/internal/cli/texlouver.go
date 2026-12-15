@@ -65,14 +65,14 @@ type tlovrResult struct {
 }
 
 type tlovrOptions struct {
-	Style    string
-	Size     int
-	Repeat   int
-	Tint     string
-	TintRGB  tlovrRGB
-	HasTint  bool
-	Wear     float64
-	Seed     int64
+	Style   string
+	Size    int
+	Repeat  int
+	Tint    string
+	TintRGB tlovrRGB
+	HasTint bool
+	Wear    float64
+	Seed    int64
 }
 
 type tlovrOutputPaths struct {

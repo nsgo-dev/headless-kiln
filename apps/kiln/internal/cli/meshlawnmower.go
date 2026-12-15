@@ -825,11 +825,11 @@ type mlwmVec3 struct {
 	x, y, z float64
 }
 
-func mlwmV(x, y, z float64) mlwmVec3          { return mlwmVec3{x, y, z} }
-func mlwmAdd(a, b mlwmVec3) mlwmVec3          { return mlwmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mlwmSub(a, b mlwmVec3) mlwmVec3          { return mlwmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mlwmV(x, y, z float64) mlwmVec3           { return mlwmVec3{x, y, z} }
+func mlwmAdd(a, b mlwmVec3) mlwmVec3           { return mlwmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mlwmSub(a, b mlwmVec3) mlwmVec3           { return mlwmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mlwmScale(a mlwmVec3, s float64) mlwmVec3 { return mlwmVec3{a.x * s, a.y * s, a.z * s} }
-func mlwmDot(a, b mlwmVec3) float64           { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mlwmDot(a, b mlwmVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mlwmCross(a, b mlwmVec3) mlwmVec3 {
 	return mlwmVec3{

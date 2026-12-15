@@ -175,10 +175,10 @@ type mmmcVec3 struct {
 	x, y, z float64
 }
 
-func mmmcAdd(a, b mmmcVec3) mmmcVec3       { return mmmcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mmmcSub(a, b mmmcVec3) mmmcVec3       { return mmmcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mmmcAdd(a, b mmmcVec3) mmmcVec3           { return mmmcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mmmcSub(a, b mmmcVec3) mmmcVec3           { return mmmcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mmmcScale(a mmmcVec3, s float64) mmmcVec3 { return mmmcVec3{a.x * s, a.y * s, a.z * s} }
-func mmmcDot(a, b mmmcVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mmmcDot(a, b mmmcVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mmmcCross(a, b mmmcVec3) mmmcVec3 {
 	return mmmcVec3{
@@ -1323,7 +1323,7 @@ func mmmcBuild(opts mmmcOptions) (*scenemodel.Built, mmmcReport, error) {
 			cx := float64(i) * w * 0.18
 			lid.metal.addCylinder(mmmcVec3{cx, crestY, 0}, mmmcVec3{cx, crestY + 0.11*scale, 0}, 0.024*scale, 0.004*scale, 6, true, false)
 			if i%2 == 0 {
-				lid.gem.addGem(mmmcVec3{cx, crestY + 0.04*scale, 0.03*scale}, 0.035*scale, 0.060*scale, 6)
+				lid.gem.addGem(mmmcVec3{cx, crestY + 0.04*scale, 0.03 * scale}, 0.035*scale, 0.060*scale, 6)
 			}
 		}
 	}

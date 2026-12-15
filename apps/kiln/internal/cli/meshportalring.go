@@ -155,10 +155,10 @@ type mprgVec3 struct {
 	x, y, z float64
 }
 
-func mprgAdd(a, b mprgVec3) mprgVec3       { return mprgVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mprgSub(a, b mprgVec3) mprgVec3       { return mprgVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mprgAdd(a, b mprgVec3) mprgVec3           { return mprgVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mprgSub(a, b mprgVec3) mprgVec3           { return mprgVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mprgScale(v mprgVec3, s float64) mprgVec3 { return mprgVec3{v.x * s, v.y * s, v.z * s} }
-func mprgDot(a, b mprgVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mprgDot(a, b mprgVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mprgCross(a, b mprgVec3) mprgVec3 {
 	return mprgVec3{
@@ -272,8 +272,8 @@ func (m *mprgSubmesh) addBox(center, size, rot mprgVec3) {
 	}
 
 	type mprgFace struct {
-		pts [4][3]float64
-		n   [3]float64
+		pts  [4][3]float64
+		n    [3]float64
 		u, v float64
 	}
 	faces := [6]mprgFace{

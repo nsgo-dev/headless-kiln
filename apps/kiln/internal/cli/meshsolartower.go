@@ -135,7 +135,7 @@ func msltwDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := msltwResult{
-			result:     result{Version: jsonVersion, Command: "meshsolartower"},
+			result:      result{Version: jsonVersion, Command: "meshsolartower"},
 			msltwReport: rep,
 		}
 		if !asJSON {
@@ -198,21 +198,21 @@ const (
 )
 
 type msltwPalette struct {
-	tower      [3]float64
-	towerRough float32
-	towerMetal float32
-	steel      [3]float64
-	steelRough float32
-	steelMetal float32
-	pad        [3]float64
-	padRough   float32
-	accent     [3]float64
+	tower       [3]float64
+	towerRough  float32
+	towerMetal  float32
+	steel       [3]float64
+	steelRough  float32
+	steelMetal  float32
+	pad         [3]float64
+	padRough    float32
+	accent      [3]float64
 	accentRough float32
 	accentMetal float32
-	receiver   [3]float64
-	mirror     [3]float64
+	receiver    [3]float64
+	mirror      [3]float64
 	mirrorRough float32
-	pv         [3]float64
+	pv          [3]float64
 }
 
 func msltwSRGBToLinear(c float64) float64 {

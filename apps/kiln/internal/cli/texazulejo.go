@@ -594,7 +594,7 @@ func tazljEvalMoorish(lu, lv, cx, cy, brushNoise, fineNoise, tileTone, tileHeigh
 	}
 
 	// Subtle zellige hand-cut glaze variation per tessera.
-	glazeVar := (brushNoise - 0.5) * 0.09 + tileTone
+	glazeVar := (brushNoise-0.5)*0.09 + tileTone
 	baseColor = tazljRGB{
 		r: tazljClamp01(baseColor.r + glazeVar),
 		g: tazljClamp01(baseColor.g + glazeVar*0.9),

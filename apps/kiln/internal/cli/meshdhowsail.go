@@ -558,23 +558,23 @@ func (ms *mdhwsMeshSet) all() []*mdhwsSubmesh {
 // --- Parametric dhow hull shape ---
 
 type mdhwsHullParams struct {
-	width       float64 // full beam W
-	depth       float64 // full length D
-	height      float64 // total rig height H
-	hullH       float64 // waist hull depth from keel to sheer
-	sternRise   float64 // extra sheer elevation at stern
-	bowRise     float64 // extra sheer elevation at bow
-	sternZ      float64 // stern transom Z (-Z)
-	bowZ        float64 // forward bow tip Z (+Z)
-	poopStartZ  float64 // Z where elevated poop deck begins
-	poopFloorY  float64 // Y height of elevated poop deck
-	mainDeckY   float64 // Y height of main waist deck
-	waterlineY  float64 // Y height separating lime bottom from oiled teak
-	sternBeamK  float64 // transom half-beam factor relative to W/2
-	prowOverh   float64 // forward rake of prow stempost
-	isSambuk    bool
-	isJalboot   bool
-	isBaghlah   bool
+	width      float64 // full beam W
+	depth      float64 // full length D
+	height     float64 // total rig height H
+	hullH      float64 // waist hull depth from keel to sheer
+	sternRise  float64 // extra sheer elevation at stern
+	bowRise    float64 // extra sheer elevation at bow
+	sternZ     float64 // stern transom Z (-Z)
+	bowZ       float64 // forward bow tip Z (+Z)
+	poopStartZ float64 // Z where elevated poop deck begins
+	poopFloorY float64 // Y height of elevated poop deck
+	mainDeckY  float64 // Y height of main waist deck
+	waterlineY float64 // Y height separating lime bottom from oiled teak
+	sternBeamK float64 // transom half-beam factor relative to W/2
+	prowOverh  float64 // forward rake of prow stempost
+	isSambuk   bool
+	isJalboot  bool
+	isBaghlah  bool
 }
 
 func mdhwsComputeHullParams(opts mdhwsOptions) mdhwsHullParams {

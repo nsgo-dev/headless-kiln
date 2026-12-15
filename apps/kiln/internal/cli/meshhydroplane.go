@@ -144,7 +144,7 @@ func mhydplDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mhydplResult{
-			result:      result{Version: jsonVersion, Command: "meshhydroplane"},
+			result:       result{Version: jsonVersion, Command: "meshhydroplane"},
 			mhydplReport: rep,
 		}
 		if !asJSON {

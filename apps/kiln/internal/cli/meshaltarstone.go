@@ -754,7 +754,7 @@ func (m *maltsSubmesh) addDrapedCloth(x0, x1, yBot, yTop, zFront, thickness, fol
 	evalZ := func(u, v float64) float64 {
 		// v=0 at top, v=1 at bottom; folds grow toward bottom hem
 		hemFactor := math.Pow(v, 0.85)
-		wave := math.Sin(u*math.Pi*5.0) * 0.65 + math.Sin(u*math.Pi*11.0)*0.25
+		wave := math.Sin(u*math.Pi*5.0)*0.65 + math.Sin(u*math.Pi*11.0)*0.25
 		return zFront + foldAmp*hemFactor*wave
 	}
 

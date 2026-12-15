@@ -580,7 +580,7 @@ func tmrbvEvalSample(u, v float64, opts tmrbvOptions, spec tmrbvStyleSpec) tmrbv
 
 	case tmrbvStyleVerde:
 		// Swirling pale-jade sheaths, cream brecciated calcite bands, and dark chlorite fractures.
-		col = tmrbvLerpRGB(col, spec.primaryVeinHalo, tmrbvClamp01((primaryHalo*0.55+brecciaBand*0.55)))
+		col = tmrbvLerpRGB(col, spec.primaryVeinHalo, tmrbvClamp01((primaryHalo*0.55 + brecciaBand*0.55)))
 		col = tmrbvLerpRGB(col, spec.primaryVeinCore, tmrbvClamp01(primaryCore*0.80+brecciaBand*0.62))
 		col = tmrbvLerpRGB(col, spec.accentVein, tmrbvClamp01(spiderWeb*0.65))
 		col = tmrbvLerpRGB(col, spec.secondaryVein, tmrbvClamp01(secondaryVein*0.82))

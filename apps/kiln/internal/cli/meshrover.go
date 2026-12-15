@@ -149,10 +149,10 @@ type mrvrVec3 struct {
 	x, y, z float64
 }
 
-func mrvrAdd(a, b mrvrVec3) mrvrVec3          { return mrvrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mrvrSub(a, b mrvrVec3) mrvrVec3          { return mrvrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mrvrAdd(a, b mrvrVec3) mrvrVec3           { return mrvrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mrvrSub(a, b mrvrVec3) mrvrVec3           { return mrvrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mrvrScale(a mrvrVec3, s float64) mrvrVec3 { return mrvrVec3{a.x * s, a.y * s, a.z * s} }
-func mrvrDot(a, b mrvrVec3) float64           { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mrvrDot(a, b mrvrVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mrvrCross(a, b mrvrVec3) mrvrVec3 {
 	return mrvrVec3{

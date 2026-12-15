@@ -166,8 +166,8 @@ type mhckVec3 struct {
 	x, y, z float64
 }
 
-func mhckAdd(a, b mhckVec3) mhckVec3          { return mhckVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhckSub(a, b mhckVec3) mhckVec3          { return mhckVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhckAdd(a, b mhckVec3) mhckVec3           { return mhckVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhckSub(a, b mhckVec3) mhckVec3           { return mhckVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhckScale(a mhckVec3, s float64) mhckVec3 { return mhckVec3{a.x * s, a.y * s, a.z * s} }
 func mhckLerp(a, b mhckVec3, t float64) mhckVec3 {
 	return mhckVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

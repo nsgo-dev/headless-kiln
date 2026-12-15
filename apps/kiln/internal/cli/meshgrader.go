@@ -866,7 +866,7 @@ func mgrdrBuildMoldboardAndCircle(m *mgrdrMats, style string, zFront, zCircle, b
 	m.paint.addCurvedBlade(bladeCenter, bladeW, bladeH, 0.18, 0.06, bladeYaw, 7)
 
 	// Hardened dark-steel bottom cutting edge wear strip & side end-bits.
-	edgeLocal := mgrdrVec3{0, -bladeH*0.44, 0.16}
+	edgeLocal := mgrdrVec3{0, -bladeH * 0.44, 0.16}
 	m.steel.addOrientedBox(
 		bladeCenter.add(mgrdrRotateY(edgeLocal, bladeYaw)),
 		mgrdrVec3{bladeW + 0.04, 0.11, 0.075},

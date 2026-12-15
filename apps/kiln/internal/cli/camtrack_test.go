@@ -13,7 +13,7 @@ import (
 )
 
 func TestCamTrackCLIAllPresetsAndCheck(t *testing.T) {
-	scenePath := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	scenePath := copyPelicanScene(t)
 	tmpDir := t.TempDir()
 
 	for _, preset := range anim.AllCamPresets {
@@ -76,7 +76,7 @@ func TestCamTrackCLIAllPresetsAndCheck(t *testing.T) {
 }
 
 func TestCamTrackCLILoopAndShake(t *testing.T) {
-	scenePath := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	scenePath := copyPelicanScene(t)
 	outPath := filepath.Join(t.TempDir(), "orbit-loop.cutscene.yaml")
 
 	var stdout, stderr bytes.Buffer
@@ -184,4 +184,14 @@ func TestCamTrackCLIUsageErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// copyPelicanScene copies the pelican example into a temporary directory and returns its scene. A cutscene names its scene by a path relative to its own directory, which cannot cross volumes, and these tests write their cutscenes to temporary directories: on Windows runners the checkout and the temporary directory are on different drives.
+func copyPelicanScene(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "pelican")
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join("..", "..", "examples", "pelican"))); err != nil {
+		t.Fatalf("copy the pelican example: %v", err)
+	}
+	return filepath.Join(dir, "pelican.scene.yaml")
 }

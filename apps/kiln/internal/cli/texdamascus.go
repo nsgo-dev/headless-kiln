@@ -214,7 +214,7 @@ func txdmsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := txdmsResult{
-			result:     result{Version: jsonVersion, Command: "texdamascus"},
+			result:      result{Version: jsonVersion, Command: "texdamascus"},
 			txdmsReport: report,
 		}
 		if !asJSON {

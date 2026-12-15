@@ -678,7 +678,7 @@ func mfplBuildPlazaBase(opts mfplOptions, rng *mfplRNG, mats *mfplMats) {
 		count := 16 + rIdx*8
 		for i := 0; i < count; i++ {
 			a := 2.0*math.Pi*float64(i)/float64(count) + float64(rIdx)*0.12
-			stoneW := (2.0*math.Pi*rad/float64(count))*0.80
+			stoneW := (2.0 * math.Pi * rad / float64(count)) * 0.80
 			stoneD := 0.28 + (rng.float64()-0.5)*0.04
 			stoneH := 0.022 + rng.float64()*0.012
 			if opts.Preset == "modern" {

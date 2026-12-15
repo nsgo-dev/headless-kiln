@@ -166,10 +166,10 @@ type mancVec3 struct {
 	x, y, z float64
 }
 
-func mancAdd(a, b mancVec3) mancVec3    { return mancVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mancSub(a, b mancVec3) mancVec3    { return mancVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mancAdd(a, b mancVec3) mancVec3           { return mancVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mancSub(a, b mancVec3) mancVec3           { return mancVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mancScale(a mancVec3, s float64) mancVec3 { return mancVec3{a.x * s, a.y * s, a.z * s} }
-func mancDot(a, b mancVec3) float64     { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mancDot(a, b mancVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mancCross(a, b mancVec3) mancVec3 {
 	return mancVec3{
 		a.y*b.z - a.z*b.y,

@@ -807,8 +807,8 @@ func mrdrvBuildChassis(m *mrdrvMats, w, d, wheelR, wheelW float64, axleZs []floa
 		m.gunmetal.addBox(mrdrvVec3{0, chassisY, z}, mrdrvVec3{w * 0.68, 0.12, 0.14})
 		// Axle tube & differential housing.
 		m.gunmetal.addCylinder(
-			mrdrvVec3{-w*0.44, wheelR, z},
-			mrdrvVec3{w*0.44, wheelR, z},
+			mrdrvVec3{-w * 0.44, wheelR, z},
+			mrdrvVec3{w * 0.44, wheelR, z},
 			wheelR*0.16, wheelR*0.16, 10, true, true,
 		)
 		m.gunmetal.addCylinder(

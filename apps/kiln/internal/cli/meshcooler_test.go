@@ -54,7 +54,7 @@ func TestMeshCoolerAllPresetsGeometryAndGrounding(t *testing.T) {
 	}
 }
 
-func mclrAssertValidBuilt(t *testing.T, label string, built interface{ }, rep mclrReport) {
+func mclrAssertValidBuilt(t *testing.T, label string, built interface{}, rep mclrReport) {
 	t.Helper()
 	if built == nil {
 		t.Fatalf("%s: built scene is nil", label)

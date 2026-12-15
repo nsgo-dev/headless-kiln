@@ -981,7 +981,7 @@ func mfptBuildViking(b *mfptBuilder, opts mfptOptions, rng *mfptRNG) {
 	// Stacked oak firewood logs across the hearth
 	logSpan := inW * 0.64
 	for i := 0; i < 6; i++ {
-		zOff := (float64(i%3) - 1.0) * math.Min(inD*0.24, 0.14) + rng.rangeF(-0.02, 0.02)
+		zOff := (float64(i%3)-1.0)*math.Min(inD*0.24, 0.14) + rng.rangeF(-0.02, 0.02)
 		yOff := ashH + 0.07 + float64(i/3)*0.085
 		xShift := rng.rangeF(-0.08, 0.08)
 		rLog := rng.rangeF(0.042, 0.058)

@@ -794,7 +794,7 @@ func (b *malsBuilder) addConicalFlask(cx, yBase, cz, radius, height, fillRatio f
 
 	if fillRatio > 0.05 {
 		liqH := bodyH * math.Min(fillRatio, 0.9)
-		topR := radius*(1.0-0.65*(liqH/bodyH)) * 0.88
+		topR := radius * (1.0 - 0.65*(liqH/bodyH)) * 0.88
 		liqProf := [][2]float64{
 			{radius * 0.88, height * 0.03},
 			{radius * 0.90, math.Min(liqH*0.3, height*0.10)},

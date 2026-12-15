@@ -201,15 +201,15 @@ func mgrwResolveFieldColor(raw, style string) (string, error) {
 }
 
 type mgrwNormalizedOpts struct {
-	style      string
-	width      float64
-	depth      float64
-	height     float64
-	rings      int
-	pylons     int
-	fieldHex   string
-	active     bool
-	seed       int64
+	style    string
+	width    float64
+	depth    float64
+	height   float64
+	rings    int
+	pylons   int
+	fieldHex string
+	active   bool
+	seed     int64
 }
 
 func mgrwNormalizeOptions(opts mgrwOptions) (mgrwNormalizedOpts, error) {
@@ -837,7 +837,7 @@ func mgrwBuildLift(cfg mgrwNormalizedOpts, rng *mgrwRNG, b *mgrwBuckets) {
 			mgrwAddTorus(b.emissive, [3]float64{0, y, 0}, mgrwMat3Identity(), ringR, 0.028, 32, 10)
 
 			// 4 radial upward-pointing glowing chevrons around each field ring.
-			chevOffset := float64(tier%2) * (math.Pi / 4.0) + (rng.float64()-0.5)*0.08
+			chevOffset := float64(tier%2)*(math.Pi/4.0) + (rng.float64()-0.5)*0.08
 			for c := 0; c < 4; c++ {
 				ang := float64(c)*math.Pi/2.0 + chevOffset
 				ca, sa := math.Cos(ang), math.Sin(ang)

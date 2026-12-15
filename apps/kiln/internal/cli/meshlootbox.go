@@ -891,10 +891,10 @@ func mltbBuildWeaponCase(m *mltbMaterials, rng *mltbRNG, openLid bool) [3]float6
 // with glowing crystal core and filigree clasps.
 func mltbBuildLegendary(m *mltbMaterials, rng *mltbRNG, openLid bool) [3]float64 {
 	const (
-		w     = 1.12
-		d     = 0.76
-		baseH = 0.44
-		lidH  = 0.26
+		w       = 1.12
+		d       = 0.76
+		baseH   = 0.44
+		lidH    = 0.26
 		plinthH = 0.07
 	)
 

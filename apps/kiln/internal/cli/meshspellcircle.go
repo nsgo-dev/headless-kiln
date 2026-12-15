@@ -140,7 +140,7 @@ func mspclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mspclResult{
-			result:     result{Version: jsonVersion, Command: "meshspellcircle"},
+			result:      result{Version: jsonVersion, Command: "meshspellcircle"},
 			mspclReport: rep,
 		}
 		if !asJSON {

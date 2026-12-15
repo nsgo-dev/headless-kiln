@@ -1382,11 +1382,11 @@ func msdsAddRingLocal(sm *msdsSubmesh, frame msdsFrame, y, radius, tubeR float64
 
 type msdsVec3 struct{ x, y, z float64 }
 
-func msdsAdd(a, b msdsVec3) msdsVec3     { return msdsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msdsSub(a, b msdsVec3) msdsVec3     { return msdsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msdsAdd(a, b msdsVec3) msdsVec3           { return msdsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msdsSub(a, b msdsVec3) msdsVec3           { return msdsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msdsScale(a msdsVec3, s float64) msdsVec3 { return msdsVec3{a.x * s, a.y * s, a.z * s} }
-func msdsNeg(a msdsVec3) msdsVec3        { return msdsVec3{-a.x, -a.y, -a.z} }
-func msdsDot(a, b msdsVec3) float64      { return a.x*b.x + a.y*b.y + a.z*b.z }
+func msdsNeg(a msdsVec3) msdsVec3              { return msdsVec3{-a.x, -a.y, -a.z} }
+func msdsDot(a, b msdsVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func msdsCross(a, b msdsVec3) msdsVec3 {
 	return msdsVec3{

@@ -211,21 +211,21 @@ func mmxbPresetDefaultFinish(preset string) string {
 }
 
 type mmxbPalette struct {
-	chassis       [3]float32
-	chassisRough  float32
-	chassisMetal  float32
-	armrest       [3]float32
-	cheeks        [3]float32
-	cheeksRough   float32
-	cheeksMetal   float32
-	metal         [3]float32
-	potRed        [3]float32
-	potBlue       [3]float32
-	potYellow     [3]float32
-	ledGreen      [3]float32
-	ledAmber      [3]float32
-	ledRed        [3]float32
-	screen        [3]float32
+	chassis      [3]float32
+	chassisRough float32
+	chassisMetal float32
+	armrest      [3]float32
+	cheeks       [3]float32
+	cheeksRough  float32
+	cheeksMetal  float32
+	metal        [3]float32
+	potRed       [3]float32
+	potBlue      [3]float32
+	potYellow    [3]float32
+	ledGreen     [3]float32
+	ledAmber     [3]float32
+	ledRed       [3]float32
+	screen       [3]float32
 }
 
 func mmxbFinishPalette(finish, preset string) mmxbPalette {
@@ -667,8 +667,8 @@ func mmxbBuildStudio(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 		mmxbAddPedestalStand(b, width*0.86, depth*0.74, baseY)
 	} else {
 		// Low rubber isolation pads when placed on a studio desk.
-		for _, sx := range []float64{-width*0.44, width*0.44} {
-			for _, sz := range []float64{-depth*0.38, depth*0.38} {
+		for _, sx := range []float64{-width * 0.44, width * 0.44} {
+			for _, sz := range []float64{-depth * 0.38, depth * 0.38} {
 				mmxbAddCylinder(b.armrest, sx, 0.012, sz, 0.028, 0.028, 0.024, 10, 0)
 			}
 		}
@@ -806,8 +806,8 @@ func mmxbBuildLive(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 		caseW := width * 0.96
 		caseD := depth * 0.88
 		// Four swivel casters at y=0.
-		for _, sx := range []float64{-caseW*0.42, caseW*0.42} {
-			for _, sz := range []float64{-caseD*0.38, caseD*0.38} {
+		for _, sx := range []float64{-caseW * 0.42, caseW * 0.42} {
+			for _, sz := range []float64{-caseD * 0.38, caseD * 0.38} {
 				mmxbAddCylinderX(b.armrest, sx-0.016, sx+0.016, wheelR, sz, wheelR, 12)
 				mmxbAddBox(b.metal, sx, wheelR*2+0.012, sz, 0.052, 0.024, 0.052)
 			}
@@ -826,7 +826,7 @@ func mmxbBuildLive(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 		mmxbAddBox(b.cheeks, 0, caseBottom+trim*0.5, -caseD*0.5, caseW+trim, trim, trim)
 		mmxbAddBox(b.cheeks, 0, caseBottom+caseH-trim*0.5, -caseD*0.5, caseW+trim, trim, trim)
 		// Chrome butterfly latches on front and recessed handles on sides.
-		for _, sx := range []float64{-caseW*0.30, caseW*0.30} {
+		for _, sx := range []float64{-caseW * 0.30, caseW * 0.30} {
 			mmxbAddBox(b.metal, sx, caseBottom+caseH-0.06, caseD*0.5+0.012, 0.085, 0.070, 0.016)
 		}
 		for _, sx := range []float64{-1, 1} {
@@ -835,8 +835,8 @@ func mmxbBuildLive(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 		caseY = caseBottom + caseH
 	} else {
 		// Low flight-case tray feet.
-		for _, sx := range []float64{-width*0.44, width*0.44} {
-			for _, sz := range []float64{-depth*0.40, depth*0.40} {
+		for _, sx := range []float64{-width * 0.44, width * 0.44} {
+			for _, sz := range []float64{-depth * 0.40, depth * 0.40} {
 				mmxbAddBox(b.armrest, sx, 0.012, sz, 0.05, 0.024, 0.05)
 			}
 		}
@@ -918,15 +918,15 @@ func mmxbBuildBroadcast(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 		deskY = 0.72
 		// Sleek broadcast studio desk frame with angled legs and modesty panel.
 		legW := 0.05
-		for _, sx := range []float64{-width*0.44, width*0.44} {
+		for _, sx := range []float64{-width * 0.44, width * 0.44} {
 			mmxbAddBox(b.chassis, sx, deskY*0.5, -depth*0.30, legW, deskY, 0.07)
 			mmxbAddBox(b.chassis, sx, deskY*0.5, depth*0.30, legW, deskY, 0.07)
 			mmxbAddBox(b.metal, sx, 0.03, 0, legW+0.02, 0.03, depth*0.72)
 		}
 		mmxbAddBox(b.cheeks, 0, deskY*0.62, -depth*0.30, width*0.86, deskY*0.52, 0.025)
 	} else {
-		for _, sx := range []float64{-width*0.44, width*0.44} {
-			for _, sz := range []float64{-depth*0.38, depth*0.38} {
+		for _, sx := range []float64{-width * 0.44, width * 0.44} {
+			for _, sz := range []float64{-depth * 0.38, depth * 0.38} {
 				mmxbAddCylinder(b.armrest, sx, 0.010, sz, 0.024, 0.024, 0.020, 8, 0)
 			}
 		}
@@ -1039,7 +1039,7 @@ func mmxbBuildCompact(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 	if opts.stand {
 		// Compact angled desktop riser frame lifting the mixer for ergonomic mixing.
 		standH := 0.14
-		for _, sx := range []float64{-width*0.42, width*0.42} {
+		for _, sx := range []float64{-width * 0.42, width * 0.42} {
 			mmxbAddBox(b.metal, sx, 0.012, 0, 0.022, 0.024, depth*0.86)
 			mmxbAddBox(b.metal, sx, standH*0.5, -depth*0.36, 0.022, standH, 0.022)
 			mmxbAddTube(b.metal,
@@ -1050,8 +1050,8 @@ func mmxbBuildCompact(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 		mmxbAddBox(b.metal, 0, standH*0.55, -depth*0.36, width*0.84, 0.018, 0.018)
 		baseY = 0.06
 	} else {
-		for _, sx := range []float64{-width*0.44, width*0.44} {
-			for _, sz := range []float64{-depth*0.40, depth*0.40} {
+		for _, sx := range []float64{-width * 0.44, width * 0.44} {
+			for _, sz := range []float64{-depth * 0.40, depth * 0.40} {
 				mmxbAddCylinder(b.armrest, sx, 0.008, sz, 0.016, 0.016, 0.016, 8, 0)
 			}
 		}
@@ -1127,7 +1127,7 @@ func mmxbBuildLighting(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 	if opts.stand {
 		baseY = 0.72
 		// Folding X-brace steel touring stand.
-		for _, sx := range []float64{-width*0.36, width*0.36} {
+		for _, sx := range []float64{-width * 0.36, width * 0.36} {
 			mmxbAddTube(b.chassis,
 				math3d.Vec3{X: float32(sx), Y: 0.02, Z: float32(-depth * 0.34)},
 				math3d.Vec3{X: float32(sx), Y: float32(baseY), Z: float32(depth * 0.30)},
@@ -1143,8 +1143,8 @@ func mmxbBuildLighting(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 		mmxbAddBox(b.chassis, 0, baseY-0.015, -depth*0.28, width*0.76, 0.026, 0.026)
 		mmxbAddBox(b.chassis, 0, baseY-0.015, depth*0.28, width*0.76, 0.026, 0.026)
 	} else {
-		for _, sx := range []float64{-width*0.44, width*0.44} {
-			for _, sz := range []float64{-depth*0.36, depth*0.36} {
+		for _, sx := range []float64{-width * 0.44, width * 0.44} {
+			for _, sz := range []float64{-depth * 0.36, depth * 0.36} {
 				mmxbAddCylinder(b.armrest, sx, 0.010, sz, 0.024, 0.024, 0.020, 8, 0)
 			}
 		}
@@ -1268,8 +1268,8 @@ func mmxbBuildVintage(opts mmxbOptions, rng *mmxbRNG, b *mmxbBuckets) {
 		// Horizontal wood apron under chassis.
 		mmxbAddBox(b.cheeks, 0, baseY-0.025, 0, width*0.86, 0.05, depth*0.72)
 	} else {
-		for _, sx := range []float64{-width*0.44, width*0.44} {
-			for _, sz := range []float64{-depth*0.38, depth*0.38} {
+		for _, sx := range []float64{-width * 0.44, width * 0.44} {
+			for _, sz := range []float64{-depth * 0.38, depth * 0.38} {
 				mmxbAddCylinder(b.armrest, sx, 0.012, sz, 0.026, 0.026, 0.024, 10, 0)
 			}
 		}

@@ -152,7 +152,7 @@ func msttrDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := msttrResult{
-			result:     result{Version: jsonVersion, Command: "meshstrengthtester"},
+			result:      result{Version: jsonVersion, Command: "meshstrengthtester"},
 			msttrReport: rep,
 		}
 		if !asJSON {

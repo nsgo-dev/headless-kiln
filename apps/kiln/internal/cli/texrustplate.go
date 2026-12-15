@@ -40,15 +40,15 @@ var texrustplateCommand = &command{
 }
 
 type trstpConfig struct {
-	Style    string
-	Size     int
-	Repeat   int
-	Tint     string
-	TintRGB  trstpRGB
-	HasTint  bool
-	Wear     float64
-	WearSet  bool
-	Seed     int64
+	Style   string
+	Size    int
+	Repeat  int
+	Tint    string
+	TintRGB trstpRGB
+	HasTint bool
+	Wear    float64
+	WearSet bool
+	Seed    int64
 }
 
 type trstpOutputs struct {
@@ -593,7 +593,7 @@ func trstpEvalHull(u, v float64, cfg trstpConfig, seed uint64) trstpSample {
 		dxCol := math.Abs(rxLocal-rxJitter) * (2.0 / float64(rivetsPerPlate))
 		widthFalloff := math.Exp(-dxCol * dxCol / (0.0014 + 0.0018*dyDown))
 		lenScale := 0.25 + 0.55*cfg.Wear + 0.35*trstpHashFloat(rivHash^0x8821)
-		vertFalloff := math.Exp(-dyDown / lenScale) * trstpSmoothstep(0.01, 0.055, dyDown)
+		vertFalloff := math.Exp(-dyDown/lenScale) * trstpSmoothstep(0.01, 0.055, dyDown)
 		s := widthFalloff * vertFalloff * (0.45 + 0.85*dripNoise)
 		if s > streakMask {
 			streakMask = s

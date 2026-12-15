@@ -1248,22 +1248,22 @@ func mdicAddBeveledBoxYaw(s *mdicSubmesh, center math3d.Vec3, w, h, d, bevel, ya
 	s.addQuad(tx(-iw, -hh, -id), tx(iw, -hh, -id), tx(iw, -hh, id), tx(-iw, -hh, id)) // -Y
 
 	// 4 vertical edge bevels.
-	s.addQuad(tx(iw, -ih, hd), tx(hw, -ih, id), tx(hw, ih, id), tx(iw, ih, hd))       // +X+Z
-	s.addQuad(tx(hw, -ih, -id), tx(iw, -ih, -hd), tx(iw, ih, -hd), tx(hw, ih, -id))   // +X-Z
+	s.addQuad(tx(iw, -ih, hd), tx(hw, -ih, id), tx(hw, ih, id), tx(iw, ih, hd))         // +X+Z
+	s.addQuad(tx(hw, -ih, -id), tx(iw, -ih, -hd), tx(iw, ih, -hd), tx(hw, ih, -id))     // +X-Z
 	s.addQuad(tx(-iw, -ih, -hd), tx(-hw, -ih, -id), tx(-hw, ih, -id), tx(-iw, ih, -hd)) // -X-Z
-	s.addQuad(tx(-hw, -ih, id), tx(-iw, -ih, hd), tx(-iw, ih, hd), tx(-hw, ih, id))   // -X+Z
+	s.addQuad(tx(-hw, -ih, id), tx(-iw, -ih, hd), tx(-iw, ih, hd), tx(-hw, ih, id))     // -X+Z
 
 	// 4 top edge bevels (+Y).
-	s.addQuad(tx(-iw, ih, hd), tx(iw, ih, hd), tx(iw, hh, id), tx(-iw, hh, id))       // +Y+Z
-	s.addQuad(tx(iw, ih, -hd), tx(-iw, ih, -hd), tx(-iw, hh, -id), tx(iw, hh, -id))   // +Y-Z
-	s.addQuad(tx(hw, ih, id), tx(hw, ih, -id), tx(iw, hh, -id), tx(iw, hh, id))       // +Y+X
-	s.addQuad(tx(-hw, ih, -id), tx(-hw, ih, id), tx(-iw, hh, id), tx(-iw, hh, -id))   // +Y-X
+	s.addQuad(tx(-iw, ih, hd), tx(iw, ih, hd), tx(iw, hh, id), tx(-iw, hh, id))     // +Y+Z
+	s.addQuad(tx(iw, ih, -hd), tx(-iw, ih, -hd), tx(-iw, hh, -id), tx(iw, hh, -id)) // +Y-Z
+	s.addQuad(tx(hw, ih, id), tx(hw, ih, -id), tx(iw, hh, -id), tx(iw, hh, id))     // +Y+X
+	s.addQuad(tx(-hw, ih, -id), tx(-hw, ih, id), tx(-iw, hh, id), tx(-iw, hh, -id)) // +Y-X
 
 	// 4 bottom edge bevels (-Y).
-	s.addQuad(tx(-iw, -hh, id), tx(iw, -hh, id), tx(iw, -ih, hd), tx(-iw, -ih, hd))       // -Y+Z
-	s.addQuad(tx(iw, -hh, -id), tx(-iw, -hh, -id), tx(-iw, -ih, -hd), tx(iw, -ih, -hd))   // -Y-Z
-	s.addQuad(tx(iw, -hh, id), tx(iw, -hh, -id), tx(hw, -ih, -id), tx(hw, -ih, id))       // -Y+X
-	s.addQuad(tx(-iw, -hh, -id), tx(-iw, -hh, id), tx(-hw, -ih, id), tx(-hw, -ih, -id))   // -Y-X
+	s.addQuad(tx(-iw, -hh, id), tx(iw, -hh, id), tx(iw, -ih, hd), tx(-iw, -ih, hd))     // -Y+Z
+	s.addQuad(tx(iw, -hh, -id), tx(-iw, -hh, -id), tx(-iw, -ih, -hd), tx(iw, -ih, -hd)) // -Y-Z
+	s.addQuad(tx(iw, -hh, id), tx(iw, -hh, -id), tx(hw, -ih, -id), tx(hw, -ih, id))     // -Y+X
+	s.addQuad(tx(-iw, -hh, -id), tx(-iw, -hh, id), tx(-hw, -ih, id), tx(-hw, -ih, -id)) // -Y-X
 
 	// 8 corner triangles.
 	emitCorner := func(sx, sy, sz float64) {

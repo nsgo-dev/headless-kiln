@@ -1527,7 +1527,7 @@ func mrrlrBuildSteamroller(subs *[mrrlrMatCount]mrrlrSubmesh, opts mrrlrOptions,
 	// Connecting rod linking cylinder crosshead to flywheel crankshaft.
 	brass.addTubeSegment(mrrlrVec3{0.38, boilerY + 0.34, 0.08}, mrrlrVec3{0.58, boilerY + 0.28, -0.78}, 0.028, 8)
 	// Large spoked iron flywheel on starboard (+X) side.
-	fwX, fwY, fwZ := 0.64, boilerY + 0.28, -0.78
+	fwX, fwY, fwZ := 0.64, boilerY+0.28, -0.78
 	fwR := 0.50
 	dark.addRingXX(mrrlrVec3{fwX, fwY, fwZ}, fwR-0.07, fwR, 0.14, 28, mrrlrXform{})
 	brass.addRingXX(mrrlrVec3{fwX, fwY, fwZ}, fwR-0.01, fwR+0.012, 0.10, 28, mrrlrXform{})

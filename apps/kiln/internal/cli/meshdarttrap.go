@@ -139,7 +139,7 @@ func mdrtpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mdrtpResult{
-			result:     result{Version: jsonVersion, Command: "meshdarttrap"},
+			result:      result{Version: jsonVersion, Command: "meshdarttrap"},
 			mdrtpReport: rep,
 		}
 		if !asJSON {

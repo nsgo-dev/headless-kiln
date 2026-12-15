@@ -277,23 +277,23 @@ func mahkSpecForPreset(preset string) mahkSpec {
 }
 
 type mahkPalette struct {
-	deck          [3]float64
-	markings      [3]float64
-	rails         [3]float64
-	cabinet       [3]float64
-	chrome        [3]float64
-	emissive      [3]float64
-	emissiveAlt   [3]float64
-	strikerRed    [3]float64
-	strikerBlue   [3]float64
-	puck          [3]float64
-	acrylic       [3]float64
-	cabinetRough  float32
-	cabinetMetal  float32
-	emissiveGain  float64
-	markingsGlow  float64
-	puckGlow      float64
-	acrylicAlpha  float32
+	deck         [3]float64
+	markings     [3]float64
+	rails        [3]float64
+	cabinet      [3]float64
+	chrome       [3]float64
+	emissive     [3]float64
+	emissiveAlt  [3]float64
+	strikerRed   [3]float64
+	strikerBlue  [3]float64
+	puck         [3]float64
+	acrylic      [3]float64
+	cabinetRough float32
+	cabinetMetal float32
+	emissiveGain float64
+	markingsGlow float64
+	puckGlow     float64
+	acrylicAlpha float32
 }
 
 func mahkPaletteForTheme(theme string) mahkPalette {

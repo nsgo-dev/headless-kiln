@@ -130,7 +130,7 @@ func mprglDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mprglResult{
-			result:     result{Version: jsonVersion, Command: "meshpergola"},
+			result:      result{Version: jsonVersion, Command: "meshpergola"},
 			mprglReport: rep,
 		}
 		if !asJSON {
@@ -1485,10 +1485,10 @@ func mprglAddTri(sm *mprglSubmesh, a, b, c mprglVec3) {
 // Math, Color, PRNG, and IO Helpers
 // ---------------------------------------------------------------------------
 
-func mprglAdd(a, b mprglVec3) mprglVec3         { return mprglVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mprglSub(a, b mprglVec3) mprglVec3         { return mprglVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mprglAdd(a, b mprglVec3) mprglVec3           { return mprglVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mprglSub(a, b mprglVec3) mprglVec3           { return mprglVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mprglScale(a mprglVec3, s float64) mprglVec3 { return mprglVec3{a.x * s, a.y * s, a.z * s} }
-func mprglLen(a mprglVec3) float64             { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mprglLen(a mprglVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mprglCross(a, b mprglVec3) mprglVec3 {
 	return mprglVec3{

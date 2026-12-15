@@ -183,19 +183,19 @@ func mmnhNormalizeOptions(opts mmnhOptions) (mmnhNormalizedOpts, error) {
 }
 
 type mmnhMatPalette struct {
-	graniteHex  string
-	graniteRgh  float32
-	graniteMet  float32
-	mossHex     string
-	mossRgh     float32
-	rootsHex    string
-	rootsRgh    float32
-	cordHex     string
-	cordRgh     float32
-	carvedHex   string
-	carvedRgh   float32
-	glowHex     string
-	glowGain    float32
+	graniteHex string
+	graniteRgh float32
+	graniteMet float32
+	mossHex    string
+	mossRgh    float32
+	rootsHex   string
+	rootsRgh   float32
+	cordHex    string
+	cordRgh    float32
+	carvedHex  string
+	carvedRgh  float32
+	glowHex    string
+	glowGain   float32
 }
 
 func mmnhPaletteForStyle(style string) mmnhMatPalette {

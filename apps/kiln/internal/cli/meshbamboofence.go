@@ -272,10 +272,10 @@ type mbmfVec3 struct {
 	x, y, z float64
 }
 
-func mbmfAdd(a, b mbmfVec3) mbmfVec3        { return mbmfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbmfSub(a, b mbmfVec3) mbmfVec3        { return mbmfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbmfAdd(a, b mbmfVec3) mbmfVec3           { return mbmfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbmfSub(a, b mbmfVec3) mbmfVec3           { return mbmfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbmfScale(a mbmfVec3, s float64) mbmfVec3 { return mbmfVec3{a.x * s, a.y * s, a.z * s} }
-func mbmfLen(a mbmfVec3) float64            { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mbmfLen(a mbmfVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mbmfCross(a, b mbmfVec3) mbmfVec3 {
 	return mbmfVec3{

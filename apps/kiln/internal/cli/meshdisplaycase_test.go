@@ -14,11 +14,11 @@ import (
 
 func TestMeshDisplayCasePresetsAndMeshValidity(t *testing.T) {
 	presets := []struct {
-		name            string
-		wantMinSubmesh  int
-		wantDefaultFin  string
-		wantDefaultArt  string
-		wantMinHeight   float64
+		name           string
+		wantMinSubmesh int
+		wantDefaultFin string
+		wantDefaultArt string
+		wantMinHeight  float64
 	}{
 		{"museum", 6, "marble", "crown", 1.60},
 		{"jewelry", 6, "brass", "diamond", 0.95},

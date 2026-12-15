@@ -249,10 +249,10 @@ type mlfbtVec3 struct {
 	x, y, z float64
 }
 
-func mlfbtAdd(a, b mlfbtVec3) mlfbtVec3            { return mlfbtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mlfbtSub(a, b mlfbtVec3) mlfbtVec3            { return mlfbtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mlfbtAdd(a, b mlfbtVec3) mlfbtVec3              { return mlfbtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mlfbtSub(a, b mlfbtVec3) mlfbtVec3              { return mlfbtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mlfbtScaleVec(a mlfbtVec3, s float64) mlfbtVec3 { return mlfbtVec3{a.x * s, a.y * s, a.z * s} }
-func mlfbtDot(a, b mlfbtVec3) float64              { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mlfbtDot(a, b mlfbtVec3) float64                { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mlfbtCross(a, b mlfbtVec3) mlfbtVec3 {
 	return mlfbtVec3{
@@ -1412,7 +1412,7 @@ func mlfbtBuildWooden(ms *mlfbtMeshSet, cfg mlfbtConfig, rng *mlfbtRNG) {
 	)
 
 	// Short stern distress signal staff with marine lantern beacon
-	staffZ := -d * 0.35 + rng.rangeF(-0.02, 0.02)
+	staffZ := -d*0.35 + rng.rangeF(-0.02, 0.02)
 	staffBaseY := thwartY + 0.04
 	staffTopY := gunwaleY + (h-chockLift)*0.24
 	ms.metal.addCylinder(mlfbtVec3{0, staffBaseY, staffZ}, mlfbtVec3{0, staffTopY, staffZ}, 0.018, 0.014, 8)

@@ -183,8 +183,8 @@ type malcVec3 struct {
 	x, y, z float64
 }
 
-func malcAdd(a, b malcVec3) malcVec3          { return malcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func malcSub(a, b malcVec3) malcVec3          { return malcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func malcAdd(a, b malcVec3) malcVec3              { return malcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func malcSub(a, b malcVec3) malcVec3              { return malcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func malcScaleVec(a malcVec3, s float64) malcVec3 { return malcVec3{a.x * s, a.y * s, a.z * s} }
 
 func malcDot(a, b malcVec3) float64 {
@@ -991,7 +991,7 @@ func malcBuildVault(mats *malcMaterials, opts malcOptions, rng *malcRNG) {
 
 	// Massive gear-toothed rolling blast door
 	rollX := opts.open * 1.48
-	rollAngle := -opts.open * 1.25 + rng.rangeFloat(-0.04, 0.04)
+	rollAngle := -opts.open*1.25 + rng.rangeFloat(-0.04, 0.04)
 	doorZ := wallD*0.5 + 0.24
 	doorCenter := malcVec3{rollX, centerY, doorZ}
 	doorThick := 0.32

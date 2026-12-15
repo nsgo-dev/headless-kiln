@@ -257,8 +257,8 @@ type mictrVec3 struct {
 	x, y, z float64
 }
 
-func mictrAdd(a, b mictrVec3) mictrVec3            { return mictrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mictrSub(a, b mictrVec3) mictrVec3            { return mictrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mictrAdd(a, b mictrVec3) mictrVec3              { return mictrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mictrSub(a, b mictrVec3) mictrVec3              { return mictrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mictrScaleVec(a mictrVec3, s float64) mictrVec3 { return mictrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mictrCross(a, b mictrVec3) mictrVec3 {

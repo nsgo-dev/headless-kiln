@@ -161,10 +161,10 @@ type mswfrVec3 struct {
 	x, y, z float64
 }
 
-func mswfrAdd(a, b mswfrVec3) mswfrVec3          { return mswfrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mswfrSub(a, b mswfrVec3) mswfrVec3          { return mswfrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mswfrAdd(a, b mswfrVec3) mswfrVec3           { return mswfrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mswfrSub(a, b mswfrVec3) mswfrVec3           { return mswfrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mswfrScale(a mswfrVec3, s float64) mswfrVec3 { return mswfrVec3{a.x * s, a.y * s, a.z * s} }
-func mswfrDot(a, b mswfrVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mswfrDot(a, b mswfrVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mswfrCross(a, b mswfrVec3) mswfrVec3 {
 	return mswfrVec3{

@@ -181,8 +181,8 @@ type mglfVec3 struct {
 	x, y, z float64
 }
 
-func mglfAdd3(a, b mglfVec3) mglfVec3    { return mglfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mglfSub3(a, b mglfVec3) mglfVec3    { return mglfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mglfAdd3(a, b mglfVec3) mglfVec3         { return mglfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mglfSub3(a, b mglfVec3) mglfVec3         { return mglfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mglfMul3(a mglfVec3, s float64) mglfVec3 { return mglfVec3{a.x * s, a.y * s, a.z * s} }
 func mglfCross3(a, b mglfVec3) mglfVec3 {
 	return mglfVec3{
@@ -766,7 +766,7 @@ func mglfBuildBag(opts mglfOptions, rng *mglfRNG, slots *[mglfSlotCount]*mglfSub
 		ang := 0.3 + float64(i)*0.85 + rng.float64()*0.2
 		dist := 0.24 + rng.float64()*0.18
 		bx := 0.12 + math.Cos(ang)*dist
-		bz := math.Sin(ang)*dist
+		bz := math.Sin(ang) * dist
 		mglfAddGolfBall(slots[mglfSlotFlagstick], mglfVec3{bx, 0.02 + ballR, bz}, ballR)
 	}
 }

@@ -154,15 +154,15 @@ func TestMeshFoosballFlagsScaleAndDeterminism(t *testing.T) {
 
 	// Scale doubles dimensions while keeping table grounded at y=0.
 	_, repScaled, err := mfsbBuild(mfsbOptions{
-		Preset: "tournament",
-		Scale:  2.0,
-		Rods:   6,
-		Glass:  true,
+		Preset:   "tournament",
+		Scale:    2.0,
+		Rods:     6,
+		Glass:    true,
 		GlassSet: true,
-		ScoreA: 7,
-		ScoreB: 3,
-		Finish: "arcade",
-		Seed:   99,
+		ScoreA:   7,
+		ScoreB:   3,
+		Finish:   "arcade",
+		Seed:     99,
 	})
 	if err != nil {
 		t.Fatalf("mfsbBuild scaled: %v", err)

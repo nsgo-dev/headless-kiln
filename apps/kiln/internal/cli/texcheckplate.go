@@ -49,14 +49,14 @@ type tchkpRGB struct {
 }
 
 type tchkpOptions struct {
-	Style    string
-	Size     int
-	Repeat   int
-	Tint     string
-	TintRGB  tchkpRGB
-	HasTint  bool
-	Wear     float64
-	Seed     int64
+	Style   string
+	Size    int
+	Repeat  int
+	Tint    string
+	TintRGB tchkpRGB
+	HasTint bool
+	Wear    float64
+	Seed    int64
 }
 
 type tchkpPaths struct {
