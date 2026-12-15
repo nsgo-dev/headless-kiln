@@ -19525,6 +19525,33 @@ kiln meshgramophone [flags]
 | `-vinyl-color color` | `#141418` | 78-RPM shellac record or wax cylinder color in #RRGGBB hex |
 | `-wood-color color` | `#5c2e16` | plinth wood or suitcase leatherette color in #RRGGBB hex |
 
+## kiln meshserverrack
+
+Generate procedural datacenter, network, retro tape mainframe, tactical, and quantum AI server rack GLBs.
+
+```sh
+kiln meshserverrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cables` | `true` | include patch cables, conduits, or liquid-coolant tubes |
+| `-chassis-color #RRGGBB` |  | optional #RRGGBB override for cabinet/frame steel material |
+| `-depth depth` |  | cabinet depth in meters (0 uses preset default) |
+| `-door-open angle` |  | front door opening angle in degrees \[0, 135\] |
+| `-glass-color #RRGGBB` |  | optional #RRGGBB override for tinted glass door/window material |
+| `-height height` |  | cabinet height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-led-a-color #RRGGBB` |  | optional #RRGGBB override for primary emissive status LEDs / coolant tubes |
+| `-led-b-color #RRGGBB` |  | optional #RRGGBB override for secondary emissive status LEDs |
+| `-metal-color #RRGGBB` |  | optional #RRGGBB override for brushed aluminum faceplates and hardware |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `datacenter` | server rack preset: datacenter, network, retro, tactical, or quantum |
+| `-seed seed` | `1` | deterministic PRNG seed for blade layout, LEDs, and cables |
+| `-segments segments` | `14` | radial segments for cylinders, reels, and cables (6..48) |
+| `-units count` |  | rack unit count U in \[4, 48\] (0 uses preset default) |
+| `-width width` |  | cabinet width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
