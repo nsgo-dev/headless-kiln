@@ -17141,6 +17141,26 @@ kiln meshflatbedtruck [flags]
 | `-style style` | `utility` | flatbed truck style: utility, semi, or farm |
 | `-width width` |  | overall truck width in metres (0 uses style default; range \[1.2, 6.0\]) |
 
+## kiln meshhumvee
+
+Generate procedural military armored 4x4 HMMWV Humvee GLBs (up-armored gun-truck with roof turret, slant-back recon fastback, or open-bed cargo troop carrier).
+
+```sh
+kiln meshhumvee [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `4.65` | vehicle overall depth in meters (3.2..7.5) |
+| `-height height` | `1.88` | vehicle cabin roof height in meters (1.3..3.2) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate headlights, blackout taillights, and roof convoy beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for detail variation |
+| `-style style` | `guntruck` | humvee style: guntruck, slantback, or cargo |
+| `-turret degrees` |  | roof gunner turret yaw degrees (-180..180) |
+| `-width width` | `2.16` | vehicle body width in meters (1.4..3.6) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
