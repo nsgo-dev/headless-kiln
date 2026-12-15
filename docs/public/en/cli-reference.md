@@ -25460,6 +25460,27 @@ kiln meshwaystone [flags]
 | `-style style` | `waystone` | waystone style: waystone, leyline, or celtic |
 | `-width width` | `2.4` | overall footprint width in meters (0.5..10.0) |
 
+## kiln meshstocks
+
+Generate procedural medieval wooden foot stocks, double stocks, covered village stocks, and standing pillory GLBs.
+
+```sh
+kiln meshstocks [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include wooden prisoner bench behind the stocks |
+| `-depth depth` |  | overall depth in meters (0 uses style default; 0.5..3.5) |
+| `-height height` |  | overall height in meters (0 uses style default; 0.7..3.6) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | upper hinged board opening fraction (0.0 closed .. 1.0 raised) |
+| `-plinth` | `true` | include stepped cobblestone plinth or timber platform base |
+| `-seed seed` | `1` | deterministic PRNG seed for timber, cobblestone, and shingle variation |
+| `-style style` | `foot` | stocks style: foot, double, covered, or pillory |
+| `-width width` |  | overall width in meters (0 uses style default; 0.6..4.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
