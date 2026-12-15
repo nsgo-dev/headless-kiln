@@ -24660,6 +24660,26 @@ kiln meshdronepad [flags]
 | `-style style` | `charging` | drone pad style: charging, nest, or cargo |
 | `-width width` | `3.2` | pad footprint width along X in meters (> 0; defaults per style when unset) |
 
+## kiln meshstarfighter
+
+Generate procedural sci-fi space interceptor, twin-engine heavy bomber, and stealth delta-wing recon starfighter GLBs.
+
+```sh
+kiln meshstarfighter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | fuselage depth along Z in meters (0 uses style default) |
+| `-height height` |  | overall height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-livery livery` | `vanguard` | squadron paint livery: vanguard, obsidian, cobalt, or desert |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hull greeble and detail variation |
+| `-skids` |  | extend retractable landing skids underneath the hull |
+| `-style style` | `interceptor` | starfighter style: interceptor, bomber, or recon |
+| `-width width` |  | wingspan width along X in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
