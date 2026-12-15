@@ -13822,6 +13822,27 @@ kiln meshweatherstation [flags]
 | `-style style` | `stevenson` | weather station style: stevenson, alpine, or planetary |
 | `-width metres` |  | overall station footprint width in metres (0 = style default) |
 
+## kiln meshbeehivebox
+
+Generate procedural farmyard Langstroth apiary beehive, medieval woven straw skep, and rustic Kenyan top-bar beehive GLBs.
+
+```sh
+kiln meshbeehivebox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | optional target overall depth in meters (0 uses style default, otherwise 0.15..10) |
+| `-finish finish` | `cream` | painted wood finish: cream, sage, honey, or weathered |
+| `-height height` |  | optional target overall height in meters (0 uses style default, otherwise 0.15..10) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include companion apiary props (brass smoker or terracotta honey pot) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic straw, wood, and prop variation |
+| `-style style` | `langstroth` | beehive style: langstroth, skep, or topbar |
+| `-tiers boxes` | `3` | number of stacked brood and honey super boxes on langstroth (2..4) |
+| `-width width` |  | optional target overall width in meters (0 uses style default, otherwise 0.15..10) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
