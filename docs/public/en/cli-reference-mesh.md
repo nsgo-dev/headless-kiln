@@ -19175,6 +19175,26 @@ kiln meshairlockdoor [flags]
 | `-style style` | `starship` | airlock door style: starship, submarine, or bunker |
 | `-width width` | `2.6` | overall assembly width along X in meters (> 0) |
 
+## kiln meshgeneratorpod
+
+Generate procedural field and portable power generator pod GLBs (diesel, fusion, portable).
+
+```sh
+kiln meshgeneratorpod [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.95` | overall generator pod depth in meters (> 0) |
+| `-height height` | `1.25` | overall generator pod height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate status LEDs, backlit gauges, and fusion containment coils |
+| `-material preset` |  | material preset: olive, desert, safety, scifi, or weathered (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for control switch, gauge, and hardware variation |
+| `-style style` | `diesel` | generator pod style: diesel, fusion, or portable |
+| `-width width` | `1.6` | overall generator pod width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
