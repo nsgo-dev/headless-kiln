@@ -22481,6 +22481,26 @@ kiln meshfountainplaza [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for paving, foliage, and weathering variation |
 | `-water` | `true` | include reflective water pool and arcing splash jets |
 
+## kiln meshshipwheel
+
+Generate procedural sailing-ship helm wheel, double warship station, brass yacht wheel, telegraph console, wall wheel, and airship helm GLBs.
+
+```sh
+kiln meshshipwheel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` |  | wheel rotation angle in degrees (0..360) |
+| `-binnacle` |  | include a brass compass binnacle pedestal ahead of the wheel |
+| `-finish finish` |  | material finish: mahogany, oak, weathered, brass, or steampunk (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `galleon` | ship wheel preset: galleon, double, brass, telegraph, wall, or airship |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
+| `-spokes spokes` |  | number of turned wheel spokes: 6, 8, or 10 (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
