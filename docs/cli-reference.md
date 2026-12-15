@@ -23582,6 +23582,25 @@ kiln meshfoodtruck [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop and signage variation |
 | `-sign` | `true` | include sidewalk A-frame chalkboard menu and roof marquee |
 
+## kiln meshdinerbooth
+
+Generate procedural retro diner, curved lounge, cafe, fast-food, noir, and cyber booth setpiece GLBs.
+
+```sh
+kiln meshdinerbooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | upholstery color override: red, teal, burgundy, tan, black, or cyber (empty = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamp` | `true` | include warm tabletop, wall, or neon booth lamp |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `retro` | booth preset: retro, curved, cafe, fastfood, noir, or cyber |
+| `-props` | `true` | populate tabletop with napkin dispenser, condiments, mugs, or wallbox |
+| `-scale factor` | `1` | uniform scale factor (0.05..50) |
+| `-seed seed` | `1` | deterministic PRNG seed for tabletop prop placement variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
