@@ -23150,6 +23150,26 @@ kiln meshwheelbarrow [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-shovel` |  | include leaning spade/shovel resting in tray (defaults true for concrete and garden) |
 
+## kiln meshpicnic
+
+Generate procedural park picnic table, patio umbrella table, concrete rest-stop table, octagon beer-garden bench, steel park table, and meadow blanket picnic setpiece GLBs.
+
+```sh
+kiln meshpicnic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-basket` |  | include woven wicker picnic basket and tableware props (enabled by default for blanket preset) |
+| `-cloth` |  | include draped red-and-white checkered picnic cloth |
+| `-finish finish` |  | surface finish: cedar, weathered, concrete, green, or painted (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `wood` | picnic preset: wood, umbrella, concrete, octagon, blanket, or steel |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, umbrella, and prop variation |
+| `-umbrella` |  | include tall octagonal patio sun umbrella (enabled by default for umbrella preset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
