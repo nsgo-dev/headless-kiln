@@ -20991,6 +20991,25 @@ kiln meshgrenade [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cluster yaw and placement variation |
 
+## kiln meshtorpedo
+
+Generate procedural submarine torpedo, stowage rack, triple-tube deck launcher, and sci-fi photon torpedo GLBs (ww2, modern, rack, launcher, mini, photon).
+
+```sh
+kiln meshtorpedo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cradle` | `true` | include wheeled loading dolly or magnetic cradle |
+| `-finish finish` |  | surface finish: naval, olive, black, brass, or scifi (empty uses preset default) |
+| `-fins fins` | `4` | number of stabilizer fins (4 or 6) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `ww2` | torpedo preset: ww2, modern, rack, launcher, mini, or photon |
+| `-scale scale` | `1` | uniform world scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and banding variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
