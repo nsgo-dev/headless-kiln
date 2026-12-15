@@ -22601,6 +22601,26 @@ kiln meshbanquet [flags]
 | `-seats int` | `8` | number of place settings (4..12) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and cloth variation |
 
+## kiln meshdivingbell
+
+Generate procedural deep-sea diving bell, bathysphere, offshore saturation bell, Victorian copper bell, Art-Deco pod, wrecked bell, and gantry cradle GLBs.
+
+```sh
+kiln meshdivingbell [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cage` |  | include protective tubular bumper frame (defaults true for bathysphere, saturation, wrecked, gantry) |
+| `-finish finish` |  | hull material finish: yellow, iron, copper, artdeco, or rusted (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive interior cabin glow and exterior dive floodlights |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `bathysphere` | diving bell preset: bathysphere, saturation, victorian, artdeco, wrecked, or gantry |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-tanks` |  | include external breathing-gas cylinder rack (defaults true for saturation) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
