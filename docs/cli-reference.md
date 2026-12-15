@@ -21657,6 +21657,25 @@ kiln meshvalve [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for bolt rotation, gauge needles, and detail variation |
 | `-spokes spokes` | `5` | number of handwheel spokes (4..6) |
 
+## kiln meshpress
+
+Generate procedural hydraulic, shop, printing, wine, stamping, and sci-fi press GLBs.
+
+```sh
+kiln meshpress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | frame finish color: red, gray, yellow, wood, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `hydraulic` | press preset: hydraulic, shop, printing, wine, stamping, or scifi |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical and material detail variation |
+| `-stroke fraction` | `0.25` | ram extension fraction (0..1) |
+| `-workpiece` | `true` | include workpiece under the ram (billet, bearing, parchment, grapes, blank, or ingot) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
