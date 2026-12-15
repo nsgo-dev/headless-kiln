@@ -16979,6 +16979,27 @@ kiln meshtanktruck [flags]
 | `-style style` | `fuel` | tank truck style: fuel, aviation, or water |
 | `-width width` | `2.6` | overall truck width in meters (> 0) |
 
+## kiln meshradarvan
+
+Generate procedural mobile satellite broadcast news van, Doppler weather radar truck, and military EW telemetry command truck GLBs (news, weather, military).
+
+```sh
+kiln meshradarvan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-azimuth azimuth` | `25` | radar dish azimuth rotation in degrees (-180..180) |
+| `-depth depth` | `6.4` | overall vehicle depth (length) in meters (> 0) |
+| `-elev elevation` | `30` | radar dish elevation tilt in degrees (0..75) |
+| `-height height` | `3.6` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing headlights, amber roof beacons, mast obstruction light, and dish transceiver LEDs |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for antenna, louver, and equipment detail variation |
+| `-style style` | `news` | radar van style: news, weather, or military |
+| `-width width` | `2.3` | overall vehicle width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
