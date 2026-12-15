@@ -16254,6 +16254,27 @@ kiln meshdumptruck [flags]
 | `-tip tip` |  | hydraulic dump-bed tip ratio (0.0 flat to 1.0 full dump) |
 | `-width width` |  | overall truck width in meters (0 uses style default) |
 
+## kiln meshcementmixer
+
+Generate procedural concrete mixer truck, portable construction-site drum mixer, and towable trailer mortar mixer GLBs.
+
+```sh
+kiln meshcementmixer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chute angle` |  | rear discharge chute swing angle in degrees (-45..45) |
+| `-depth depth` |  | overall mixer depth (length) in meters (0 uses style default) |
+| `-height height` |  | overall mixer height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | emit glowing headlights, taillights, and amber roof strobe beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for paint and detail variation |
+| `-spin angle` |  | mixing drum rotation angle in degrees |
+| `-style style` | `truck` | cement mixer style: truck, portable, or trailer |
+| `-width width` |  | overall mixer width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
