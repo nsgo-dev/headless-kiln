@@ -18137,6 +18137,34 @@ kiln meshcarousel [flags]
 | `-spin-angle degrees` |  | turntable rotation degrees |
 | `-wood color` |  | wooden deck and mount color in #RRGGBB hex (preset default if omitted) |
 
+## kiln meshforklift
+
+Generate procedural industrial forklift GLBs (warehouse, reach, terrain, container, pallet).
+
+```sh
+kiln meshforklift [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fork-height elevation` |  | fork carriage elevation in meters (0 uses preset default) |
+| `-fork-spread spacing` |  | center-to-center fork spacing in meters (0 uses preset default) |
+| `-height height` |  | overall cab/ROPS height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall chassis length in meters (0 uses preset default) |
+| `-light-color color` |  | emissive beacon and floodlight color in #RRGGBB hex (empty uses preset default) |
+| `-mast-height height` |  | vertical lifting mast height in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | painted chassis/counterweight color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `warehouse` | forklift preset: warehouse, reach, terrain, container, or pallet |
+| `-seat-color color` |  | operator seat and grip color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
+| `-segments segments` | `20` | radial segments for tires and cylinders (8..64) |
+| `-steel-color color` |  | forged steel mast/cage/forks color in #RRGGBB hex (empty uses preset default) |
+| `-tilt-angle degrees` | `-2` | mast tilt degrees (-20..20, negative tilts back) |
+| `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
