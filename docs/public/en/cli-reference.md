@@ -25560,6 +25560,25 @@ kiln meshbountyboard [flags]
 | `-style style` | `medieval` | board style: medieval, western, or cyberpunk |
 | `-width width` |  | board width in meters (0 uses style default) |
 
+## kiln meshsmithy
+
+Generate procedural medieval blacksmith forge, field armorer anvil station, and dwarven great forge GLBs (village, field, dwarven).
+
+```sh
+kiln meshsmithy [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `2.2` | overall station depth in metres (> 0) |
+| `-height metres` | `2.6` | overall station height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on hot forge coals and molten crucible |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for coal, stone, and prop variation |
+| `-style style` | `village` | smithy style: village, field, or dwarven |
+| `-width metres` | `3.2` | overall station width in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
