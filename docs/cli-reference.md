@@ -23270,6 +23270,25 @@ kiln meshsleepingbag [flags]
 | `-scale scale` | `1` | uniform mesh scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for baffle and fold variation |
 
+## kiln meshatm
+
+Generate procedural urban bank ATM, store kiosk, walk-up bay, drive-up pedestal, heist-damaged ATM, and cyberpunk credit terminal GLBs.
+
+```sh
+kiln meshatm [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` |  | include protective top rain hood/canopy (defaults true for walkup and driveup unless explicitly set) |
+| `-color color` |  | cabinet color scheme: navy, silver, black, green, or cyber (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive glowing screen, header marquee, and card-slot LED |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `bank` | ATM preset: bank, store, walkup, cyber, heist, or driveup |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for heist debris, wires, and subtle detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
