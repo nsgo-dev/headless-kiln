@@ -970,11 +970,11 @@ func mcbnAddHollowCarcass(dst *mcbnSlotSet, cx, y0, cz, w, h, d, wallT float64) 
 	innerD := math.Max(d-wallT, 0.01)
 
 	// Outer structural panels.
-	dst.body.addBox(cx-w*0.5+wallT*0.5, cy, cz, wallT, h, d)                          // Left wall
-	dst.body.addBox(cx+w*0.5-wallT*0.5, cy, cz, wallT, h, d)                          // Right wall
-	dst.body.addBox(cx, y0+wallT*0.5, cz, innerW, wallT, d)                           // Floor
-	dst.body.addBox(cx, y0+h-wallT*0.5, cz, innerW, wallT, d)                         // Ceiling
-	dst.body.addBox(cx, cy, cz-d*0.5+wallT*0.5, innerW, innerH, wallT)                // Back panel
+	dst.body.addBox(cx-w*0.5+wallT*0.5, cy, cz, wallT, h, d)           // Left wall
+	dst.body.addBox(cx+w*0.5-wallT*0.5, cy, cz, wallT, h, d)           // Right wall
+	dst.body.addBox(cx, y0+wallT*0.5, cz, innerW, wallT, d)            // Floor
+	dst.body.addBox(cx, y0+h-wallT*0.5, cz, innerW, wallT, d)          // Ceiling
+	dst.body.addBox(cx, cy, cz-d*0.5+wallT*0.5, innerW, innerH, wallT) // Back panel
 
 	// Thin dark matte interior lining inside the cavity so open doors reveal depth.
 	linT := 0.003

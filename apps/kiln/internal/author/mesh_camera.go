@@ -1004,7 +1004,7 @@ func mcamBuildBellows(cfg mcamNormalizedOpts, rng *mcamRNG, out *mcamParts) {
 	mcamAddBeveledBox(head.body, mcamVec3{0, frontCenterY, frontZ}, mcamVec3{frontW, frontH, frontT}, 0.004)
 	for _, sx := range []float64{-1, 1} {
 		strutX := sx * (frontW*0.5 + 0.012)
-		mcamAddBox(head.chrome, mcamVec3{strutX, bedH + (frontCenterY - bedH)*0.65, frontZ}, mcamVec3{0.012, frontH * 1.18, 0.016})
+		mcamAddBox(head.chrome, mcamVec3{strutX, bedH + (frontCenterY-bedH)*0.65, frontZ}, mcamVec3{0.012, frontH * 1.18, 0.016})
 		// Brass thumbscrews locking front standard tilt.
 		mcamAddKnurledRing(head.chrome,
 			mcamVec3{strutX + sx*0.006, frontCenterY, frontZ},
@@ -1420,8 +1420,8 @@ type mcamVec3 struct {
 	x, y, z float64
 }
 
-func mcamAdd(a, b mcamVec3) mcamVec3          { return mcamVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcamSub(a, b mcamVec3) mcamVec3          { return mcamVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcamAdd(a, b mcamVec3) mcamVec3           { return mcamVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcamSub(a, b mcamVec3) mcamVec3           { return mcamVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcamScale(a mcamVec3, s float64) mcamVec3 { return mcamVec3{a.x * s, a.y * s, a.z * s} }
 func mcamLerpVec3(a, b mcamVec3, t float64) mcamVec3 {
 	return mcamVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

@@ -1260,10 +1260,10 @@ type msaxVec3 struct {
 	x, y, z float64
 }
 
-func msaxAdd(a, b msaxVec3) msaxVec3       { return msaxVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msaxSub(a, b msaxVec3) msaxVec3       { return msaxVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msaxAdd(a, b msaxVec3) msaxVec3           { return msaxVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msaxSub(a, b msaxVec3) msaxVec3           { return msaxVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msaxScale(a msaxVec3, s float64) msaxVec3 { return msaxVec3{a.x * s, a.y * s, a.z * s} }
-func msaxDot(a, b msaxVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func msaxDot(a, b msaxVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func msaxCross(a, b msaxVec3) msaxVec3 {
 	return msaxVec3{

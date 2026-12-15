@@ -486,10 +486,10 @@ type mthtVec3 struct {
 	x, y, z float64
 }
 
-func mthtAdd(a, b mthtVec3) mthtVec3        { return mthtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mthtSub(a, b mthtVec3) mthtVec3        { return mthtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mthtAdd(a, b mthtVec3) mthtVec3           { return mthtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mthtSub(a, b mthtVec3) mthtVec3           { return mthtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mthtScale(a mthtVec3, s float64) mthtVec3 { return mthtVec3{a.x * s, a.y * s, a.z * s} }
-func mthtDot(a, b mthtVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mthtDot(a, b mthtVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mthtCross(a, b mthtVec3) mthtVec3 {
 	return mthtVec3{
@@ -1033,7 +1033,7 @@ func mthtBuildOpera(cfg mthtNormalizedOpts, rng *mthtRNG, b mthtBuckets) {
 	mthtAddBox(b.gold, 0, arcadeTop+0.031*H, facadeZ-pierD*0.1, W*0.99, 0.008*H, pierD*1.1)
 
 	// 3. Piano nobile paired classical columns & loggia (Y = 0.36*H..0.60*H).
-	loggiaBot := arcadeTop + 0.03 * H
+	loggiaBot := arcadeTop + 0.03*H
 	loggiaTop := 0.60 * H
 	loggiaH := loggiaTop - loggiaBot
 	mthtAddBox(b.arch, 0, (loggiaBot+loggiaTop)*0.5, -L*0.09, W*0.90, loggiaH, L*0.74)
@@ -1226,8 +1226,8 @@ func mthtBuildGlobe(cfg mthtNormalizedOpts, rng *mthtRNG, b mthtBuckets) {
 				u, v, w, chordOut*1.03, timberThick*0.85, timberThick*0.65)
 			// Diagonal timber cross brace on exterior plaster bay.
 			if (s+t)%2 == 0 {
-				pA := mthtVec3{math.Cos(a0)*(outerR+timberThick*0.15), ty + timberThick*0.5, math.Sin(a0)*(outerR+timberThick*0.15)}
-				pB := mthtVec3{math.Cos(a1)*(outerR+timberThick*0.15), ty + tierH - timberThick*0.5, math.Sin(a1)*(outerR+timberThick*0.15)}
+				pA := mthtVec3{math.Cos(a0) * (outerR + timberThick*0.15), ty + timberThick*0.5, math.Sin(a0) * (outerR + timberThick*0.15)}
+				pB := mthtVec3{math.Cos(a1) * (outerR + timberThick*0.15), ty + tierH - timberThick*0.5, math.Sin(a1) * (outerR + timberThick*0.15)}
 				mthtAddCylinderOriented(b.roof, pA, pB, timberThick*0.32, timberThick*0.32, 4, 0, true, true, true)
 			}
 

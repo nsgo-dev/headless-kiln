@@ -168,9 +168,9 @@ type twlpParams struct {
 }
 
 type twlpMotif struct {
-	mask     float64 // [0, 1] motif coverage
-	emboss   float64 // [0, 1] raised relief profile
-	foil     float64 // [0, 1] metallic foil / satin accent weight
+	mask      float64 // [0, 1] motif coverage
+	emboss    float64 // [0, 1] raised relief profile
+	foil      float64 // [0, 1] metallic foil / satin accent weight
 	ribDetail float64 // [-1, 1] fine directional motif engraving
 }
 

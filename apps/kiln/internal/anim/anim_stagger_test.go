@@ -18,11 +18,12 @@ import (
 // both translation and rotation tracks.
 //
 // Node indices:
-//   0: Leg_L     (root, depth 0)
-//   1: Tail_Tip  (child of Tail_Mid, depth 2)  -- intentionally lower glTF index than parent
-//   2: Tail_Base (root, depth 0, children: [3])
-//   3: Tail_Mid  (child of Tail_Base, depth 1, children: [1])
-//   4: BodyMesh  (mesh 0)
+//
+//	0: Leg_L     (root, depth 0)
+//	1: Tail_Tip  (child of Tail_Mid, depth 2)  -- intentionally lower glTF index than parent
+//	2: Tail_Base (root, depth 0, children: [3])
+//	3: Tail_Mid  (child of Tail_Base, depth 1, children: [1])
+//	4: BodyMesh  (mesh 0)
 //
 // Each animated bone has an identical 1.0s cyclic triangle wave in translation X
 // (0 -> 1 -> 0 at t=0, 0.5, 1.0) and a Y-axis rotation wave (0 -> 90deg -> 0).

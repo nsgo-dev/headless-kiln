@@ -26,12 +26,12 @@ const (
 	mrlxMinIterations     = 1
 	mrlxMaxIterations     = 100
 
-	mrlxDefaultFactor   = 0.5
-	mrlxMinFactor       = 0.01
-	mrlxMaxFactor       = 1.0
-	mrlxTaubinMuOffset  = 0.03
-	mrlxWeldScale       = 1e5
-	mrlxEps             = 1e-12
+	mrlxDefaultFactor  = 0.5
+	mrlxMinFactor      = 0.01
+	mrlxMaxFactor      = 1.0
+	mrlxTaubinMuOffset = 0.03
+	mrlxWeldScale      = 1e5
+	mrlxEps            = 1e-12
 )
 
 // MeshRelaxOptions configures RelaxMeshBuilt and RelaxMeshGLB.

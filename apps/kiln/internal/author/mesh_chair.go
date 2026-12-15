@@ -681,8 +681,8 @@ func mchrBuildThrone(cfg mchrNormalizedOpts, rng *mchrRNG, frame, cushion, accen
 	frame.addBox(0, (baseTop+seatBottom)*0.5, -d*0.02, w*0.86, seatBottom-baseTop, d*0.84)
 
 	colR := mchrClamp64(min(w, d)*0.075, 0.026, 0.055)
-	cx := w*0.46
-	cz := d*0.44
+	cx := w * 0.46
+	cz := d * 0.44
 	for _, sx := range []float64{-cx, cx} {
 		for _, sz := range []float64{-cz, cz} {
 			frame.addTaperedCylinder([3]float64{sx, baseTop, sz}, [3]float64{sx, seatH, sz}, colR*1.08, colR, 10, true, true)
@@ -694,7 +694,7 @@ func mchrBuildThrone(cfg mchrNormalizedOpts, rng *mchrRNG, frame, cushion, accen
 
 	// High-backed ornate backrest slab & flanking gothic pillars.
 	backT := mchrClamp64(d*0.13, 0.045, 0.095)
-	backZ := -d*0.44
+	backZ := -d * 0.44
 	crestH := mchrClamp64(spanH*0.22, 0.08, 0.22)
 	mainBackH := spanH - crestH
 	frame.addBeveledBox(0, seatH+mainBackH*0.5, backZ, w*0.92, mainBackH, backT, min(backT*0.22, 0.014))
@@ -723,7 +723,7 @@ func mchrBuildThrone(cfg mchrNormalizedOpts, rng *mchrRNG, frame, cushion, accen
 		armT := mchrClamp64(armH*0.24, 0.038, 0.068)
 		armLen := d * 0.88
 		armCZ := backZ + armLen*0.5
-		for _, sx := range []float64{-w*0.46, w*0.46} {
+		for _, sx := range []float64{-w * 0.46, w * 0.46} {
 			frame.addBeveledBox(sx, armY, armCZ, armW, armT, armLen, min(armT*0.25, 0.012))
 			// Front carved support column.
 			frontZ := backZ + armLen - armW*0.45
@@ -758,8 +758,8 @@ func mchrBuildArmchair(cfg mchrNormalizedOpts, rng *mchrRNG, frame, cushion, acc
 	legH := mchrClamp64(seatH*0.36, 0.10, 0.22)
 	legR := mchrClamp64(min(w, d)*0.052, 0.018, 0.036)
 	splay := 0.018 + rng.rangeFloat(0, 0.01)
-	lx := w*0.42
-	lz := d*0.40
+	lx := w * 0.42
+	lz := d * 0.40
 
 	// Short tapered wooden legs with brass caster tips.
 	for _, sx := range []float64{-1, 1} {
@@ -787,7 +787,7 @@ func mchrBuildArmchair(cfg mchrNormalizedOpts, rng *mchrRNG, frame, cushion, acc
 	tackR := mchrClamp64(w*0.012, 0.005, 0.01)
 	for i := 0; i < tackCount; i++ {
 		tx := -w*0.38 + float64(i)*(w*0.76)/float64(tackCount-1)
-		accent.addTaperedCylinder([3]float64{tx, legH + deckH*0.35, d*0.47}, [3]float64{tx, legH + deckH*0.35, d*0.47 + tackR*0.9}, tackR, tackR*0.6, 8, true, true)
+		accent.addTaperedCylinder([3]float64{tx, legH + deckH*0.35, d * 0.47}, [3]float64{tx, legH + deckH*0.35, d*0.47 + tackR*0.9}, tackR, tackR*0.6, 8, true, true)
 	}
 
 	// Plush seat cushion (uses cushion submesh if enabled, otherwise frame).
@@ -907,7 +907,7 @@ func mchrBuildSciFi(cfg mchrNormalizedOpts, rng *mchrRNG, frame, cushion, accent
 	// Raised thigh side bolsters.
 	bolsterH := seatShellH * 0.85
 	bolsterW := mchrClamp64(w*0.12, 0.04, 0.08)
-	for _, sx := range []float64{-w*0.44, w*0.44} {
+	for _, sx := range []float64{-w * 0.44, w * 0.44} {
 		frame.addBeveledBox(sx, seatH+bolsterH*0.28, d*0.04, bolsterW, bolsterH, d*0.78, min(bolsterW*0.25, 0.012))
 	}
 

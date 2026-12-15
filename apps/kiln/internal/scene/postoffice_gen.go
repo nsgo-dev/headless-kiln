@@ -1574,7 +1574,7 @@ func pstoBuildSortingRack(bs *pstoBuilderSet, w, d, h float64, rng *pstoRNG) {
 	caseD := d * 0.48
 	caseZ0 := -hd
 	caseZ1 := -hd + caseD
-	bs.oak.addBox(-hw, deskH, caseZ0, hw, h, caseZ0+0.03)                  // back board
+	bs.oak.addBox(-hw, deskH, caseZ0, hw, h, caseZ0+0.03)                 // back board
 	bs.oak.addBox(-hw, deskH, caseZ0, -hw+0.035, h, caseZ1)               // left cheek
 	bs.oak.addBox(hw-0.035, deskH, caseZ0, hw, h, caseZ1)                 // right cheek
 	bs.oak.addBox(-hw-0.03, h-0.05, caseZ0-0.02, hw+0.03, h, caseZ1+0.04) // crown cap
@@ -1830,7 +1830,7 @@ func pstoBuildMailCart(bs *pstoBuilderSet, w, d, h float64, rng *pstoRNG) {
 	pstoAddLetterBundle(bs, -0.02, rimY-0.02, 0.16, 0.20, 0.10, 0.14, 0.22)
 
 	// Clip-on brass postal route lantern on the front-left corner post.
-	lanX, lanY, lanZ := -hw + 0.04, rimY + 0.02, hd - 0.04
+	lanX, lanY, lanZ := -hw+0.04, rimY+0.02, hd-0.04
 	bs.brass.addCylinder(lanX, lanY, lanZ, 0.042, 0.042, 0.024, 10, true, true)
 	bs.glass.addCylinder(lanX, lanY+0.024, lanZ, 0.036, 0.036, 0.085, 10, false, false)
 	bs.lampGlow.addSphere([3]float64{lanX, lanY + 0.064, lanZ}, 0.024, 0.030, 0.024, 6, 10)

@@ -18,17 +18,17 @@ import (
 )
 
 const (
-	mtrsDefaultStyle    = "metal"
-	mtrsMaxOpenAngle    = 120.0
-	mtrsMetalHeight     = 0.78
-	mtrsDumpsterHeight  = 1.35
-	mtrsWheelieHeight   = 1.05
-	mtrsParkHeight      = 0.95
-	mtrsOfficeHeight    = 0.35
-	mtrsRadialSegs      = 32
-	mtrsWheelSegs       = 20
-	mtrsTorusMinorSegs  = 10
-	mtrsDomeRings       = 8
+	mtrsDefaultStyle   = "metal"
+	mtrsMaxOpenAngle   = 120.0
+	mtrsMetalHeight    = 0.78
+	mtrsDumpsterHeight = 1.35
+	mtrsWheelieHeight  = 1.05
+	mtrsParkHeight     = 0.95
+	mtrsOfficeHeight   = 0.35
+	mtrsRadialSegs     = 32
+	mtrsWheelSegs      = 20
+	mtrsTorusMinorSegs = 10
+	mtrsDomeRings      = 8
 )
 
 // MeshTrashcanOptions configures BuildMeshTrashcan and WriteMeshTrashcanGLB.
@@ -465,7 +465,7 @@ func mtrsBuildMetalCan(body, lid, hw *mtrsMeshBuf, h, openAngle float64, withLid
 	lidSkirtY0 := bodyTopY - rimMinorR*0.4
 	lidSkirtY1 := bodyTopY + h*0.032
 	lidR := rTop*1.045 + rimMinorR*0.6
-	domeH := h*0.085
+	domeH := h * 0.085
 	handlePeakY := h
 
 	// Outer lid skirt and slight stepped crown.
@@ -501,8 +501,8 @@ func mtrsBuildMetalCan(body, lid, hw *mtrsMeshBuf, h, openAngle float64, withLid
 // side fork pockets, reinforcing ribs, caster wheels, and split dual hinged plastic lids.
 func mtrsBuildDumpster(body, lid, hw *mtrsMeshBuf, h, openAngle float64, withLid bool, rng *mtrsRNG) {
 	// Realistic 2-yard commercial dumpster proportions relative to closed height h (default 1.35m).
-	w := h * 1.38  // X width
-	d := h * 0.86  // Z depth
+	w := h * 1.38 // X width
+	d := h * 0.86 // Z depth
 	hwX := w * 0.5
 	hdZ := d * 0.5
 
@@ -652,8 +652,8 @@ func mtrsBuildDumpster(body, lid, hw *mtrsMeshBuf, h, openAngle float64, withLid
 
 		// Sloped front lid panel.
 		cX := (x0 + x1) * 0.5
-		cZ := (slopeStartZ + hdZ + railOut*0.8) * 0.5 + normZ*(lidThick*0.5)
-		cY := (backTopY + frontTopY) * 0.5 + normY*(lidThick*0.5)
+		cZ := (slopeStartZ+hdZ+railOut*0.8)*0.5 + normZ*(lidThick*0.5)
+		cY := (backTopY+frontTopY)*0.5 + normY*(lidThick*0.5)
 		lidTmp.addOrientedBox(
 			[3]float64{cX, cY, cZ},
 			[3]float64{1, 0, 0},
@@ -731,7 +731,7 @@ func mtrsBuildWheelie(body, lid, hw *mtrsMeshBuf, h, openAngle float64, withLid 
 	}
 
 	// Rear axle and 2 rubber wheels grounded at Y = 0.
-	axleZ := -botD*0.42
+	axleZ := -botD * 0.42
 	axleHalfLen := botW*0.5 + wheelW*1.15
 	hw.addTubeSegment([3]float64{-axleHalfLen, wheelR, axleZ}, [3]float64{axleHalfLen, wheelR, axleZ}, h*0.012, 10)
 	for _, sx := range []float64{-1, 1} {

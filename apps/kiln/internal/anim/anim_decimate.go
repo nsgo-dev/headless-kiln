@@ -13,12 +13,12 @@ import (
 )
 
 const (
-	adecDefaultPosTol     = 1e-3
-	adecDefaultRotTolDeg  = 0.25
-	adecDefaultScaleTol   = 1e-3
-	adecDefaultWeightTol  = 1e-3
-	adecTimeEps           = 1e-12
-	adecMaxRotSpanDeg     = 170.0
+	adecDefaultPosTol    = 1e-3
+	adecDefaultRotTolDeg = 0.25
+	adecDefaultScaleTol  = 1e-3
+	adecDefaultWeightTol = 1e-3
+	adecTimeEps          = 1e-12
+	adecMaxRotSpanDeg    = 170.0
 )
 
 // AnimDecimateOptions configures DecimateAnimGLB.

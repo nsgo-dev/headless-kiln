@@ -599,9 +599,9 @@ func mcrcBuildBigTop(cfg mcrcNormalizedOpts, rng *mcrcRNG, m *mcrcMats) {
 		pTopOut := mcrcVec3{R * 0.99 * math.Cos(edgeAng), wh, R * 0.99 * math.Sin(edgeAng)}
 		pTopIn := mcrcVec3{R * 0.99 * math.Cos(innerAng), wh, R * 0.99 * math.Sin(innerAng)}
 		pTieOut := mcrcVec3{R * 1.02 * math.Cos(edgeAng), wh * 0.42, R * 1.02 * math.Sin(edgeAng)}
-		pTieIn := mcrcVec3{R * 1.01 * math.Cos(edgeAng - side*0.05), wh * 0.42, R * 1.01 * math.Sin(edgeAng - side*0.05)}
+		pTieIn := mcrcVec3{R * 1.01 * math.Cos(edgeAng-side*0.05), wh * 0.42, R * 1.01 * math.Sin(edgeAng-side*0.05)}
 		pBotOut := mcrcVec3{R * 1.00 * math.Cos(edgeAng), 0, R * 1.00 * math.Sin(edgeAng)}
-		pBotIn := mcrcVec3{R * 0.98 * math.Cos(edgeAng - side*0.10), 0, R * 0.98 * math.Sin(edgeAng - side*0.10)}
+		pBotIn := mcrcVec3{R * 0.98 * math.Cos(edgeAng-side*0.10), 0, R * 0.98 * math.Sin(edgeAng-side*0.10)}
 		sub := m.canvasA
 		if side > 0 {
 			sub = m.canvasB
@@ -1290,7 +1290,7 @@ func mcrcBuildBazaar(cfg mcrcNormalizedOpts, rng *mcrcRNG, m *mcrcMats) {
 			pTie := mcrcVec3{px + 0.04*math.Cos(aEdge), wh * 0.45, pz + 0.04*math.Sin(aEdge)}
 			pTieOuter := mcrcVec3{px + postR*2.2*math.Cos(aEdge), wh * 0.45, pz + postR*2.2*math.Sin(aEdge)}
 			pBotPole := mcrcVec3{px, 0, pz}
-			pBotEdge := mcrcVec3{R * 0.96 * math.Cos(ang + side*span*0.45), 0, R * 0.96 * math.Sin(ang + side*span*0.45)}
+			pBotEdge := mcrcVec3{R * 0.96 * math.Cos(ang+side*span*0.45), 0, R * 0.96 * math.Sin(ang+side*span*0.45)}
 			sub.addDoubleSidedQuad(pTopPole, pTie, pTieOuter, pTopEdge, 0, 0, 1, 0.5)
 			sub.addDoubleSidedQuad(pTie, pBotPole, pBotEdge, pTieOuter, 0, 0.5, 1, 1)
 		}

@@ -117,17 +117,17 @@ func afltWriteRigTestGLB(t *testing.T, path string) {
 
 	// Clip 0 ("run"): 11 channels covering hierarchy, all 4 paths, and LINEAR + STEP + CUBICSPLINE.
 	runSamplers := []map[string]any{
-		{"input": timesAcc, "output": transAcc, "interpolation": "LINEAR"},      // 0: Hips translation
-		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},        // 1: Hips rotation
-		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},        // 2: Spine rotation
-		{"input": timesAcc, "output": scaleAcc, "interpolation": "STEP"},        // 3: Chest scale (STEP)
+		{"input": timesAcc, "output": transAcc, "interpolation": "LINEAR"},           // 0: Hips translation
+		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},             // 1: Hips rotation
+		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},             // 2: Spine rotation
+		{"input": timesAcc, "output": scaleAcc, "interpolation": "STEP"},             // 3: Chest scale (STEP)
 		{"input": timesAcc, "output": cubicTransAcc, "interpolation": "CUBICSPLINE"}, // 4: LeftArm translation (CUBICSPLINE)
-		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},        // 5: LeftHand rotation
-		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},        // 6: Head rotation
-		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},        // 7: Jaw rotation
-		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},        // 8: LeftLeg rotation
-		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},        // 9: LeftFoot rotation
-		{"input": timesAcc, "output": weightsAcc, "interpolation": "LINEAR"},    // 10: Root weights
+		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},             // 5: LeftHand rotation
+		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},             // 6: Head rotation
+		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},             // 7: Jaw rotation
+		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},             // 8: LeftLeg rotation
+		{"input": timesAcc, "output": rotAcc, "interpolation": "LINEAR"},             // 9: LeftFoot rotation
+		{"input": timesAcc, "output": weightsAcc, "interpolation": "LINEAR"},         // 10: Root weights
 	}
 	runChannels := []map[string]any{
 		{"sampler": 0, "target": map[string]any{"node": 1, "path": "translation"}},

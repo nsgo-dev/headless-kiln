@@ -649,8 +649,8 @@ type mftrVec3 struct {
 	x, y, z float64
 }
 
-func mftrAdd(a, b mftrVec3) mftrVec3         { return mftrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mftrSub(a, b mftrVec3) mftrVec3         { return mftrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mftrAdd(a, b mftrVec3) mftrVec3           { return mftrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mftrSub(a, b mftrVec3) mftrVec3           { return mftrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mftrScale(a mftrVec3, s float64) mftrVec3 { return mftrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mftrCross(a, b mftrVec3) mftrVec3 {
@@ -1303,8 +1303,8 @@ func mftrBuildLadder(cfg mftrNormalizedOpts, rng *mftrRNG, p *mftrParts) {
 	bucketH := 0.96
 	bucketCenter := mftrAdd(tipPos, mftrAdd(mftrScale(yawFwd, bucketD*0.42), mftrVec3{0, 0.16, 0}))
 	// Floor & lower tub.
-	mftrAddOrientedBox(p.chrome, mftrAdd(bucketCenter, mftrVec3{0, -bucketH*0.36, 0}), right, mftrVec3{0, 1, 0}, yawFwd, bucketW, 0.14, bucketD)
-	mftrAddOrientedBox(p.paint, mftrAdd(bucketCenter, mftrVec3{0, -bucketH*0.14, 0}), right, mftrVec3{0, 1, 0}, yawFwd, bucketW*0.96, 0.34, bucketD*0.94)
+	mftrAddOrientedBox(p.chrome, mftrAdd(bucketCenter, mftrVec3{0, -bucketH * 0.36, 0}), right, mftrVec3{0, 1, 0}, yawFwd, bucketW, 0.14, bucketD)
+	mftrAddOrientedBox(p.paint, mftrAdd(bucketCenter, mftrVec3{0, -bucketH * 0.14, 0}), right, mftrVec3{0, 1, 0}, yawFwd, bucketW*0.96, 0.34, bucketD*0.94)
 	// Safety top railing posts & top bars.
 	topY := bucketH * 0.42
 	for _, sx := range []float64{-0.48, 0.48} {

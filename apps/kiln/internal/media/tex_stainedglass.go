@@ -208,14 +208,14 @@ type tsglParams struct {
 }
 
 type tsglSample struct {
-	paneID      uint64
-	colorSlot   uint64
-	edgeDist    float64 // distance to nearest lead came centerline (in UV or cell units matching leadWidth)
-	leadWidth   float64 // half-width of the lead came in the same units as edgeDist
-	isStone     bool    // true outside the window frame on architectural patterns
-	stoneDist   float64 // distance into the stone surround
-	radialGlow  float64 // 0..1 backlit bias within the window
-	aaScale     float64 // anti-aliasing width in the same units as edgeDist
+	paneID     uint64
+	colorSlot  uint64
+	edgeDist   float64 // distance to nearest lead came centerline (in UV or cell units matching leadWidth)
+	leadWidth  float64 // half-width of the lead came in the same units as edgeDist
+	isStone    bool    // true outside the window frame on architectural patterns
+	stoneDist  float64 // distance into the stone surround
+	radialGlow float64 // 0..1 backlit bias within the window
+	aaScale    float64 // anti-aliasing width in the same units as edgeDist
 }
 
 type tsglShaded struct {
@@ -578,10 +578,10 @@ func tsglEvalPixel(p tsglParams, u, v float64) tsglShaded {
 	baseColor := pal[palIdx]
 
 	paneHash := tsglHashU64(s.paneID ^ uint64(p.seed)*0xbf58476d1ce4e5b9)
-	paneTint := tsglHashFloat(paneHash)          // [0, 1)
-	paneShift := tsglHashFloat(paneHash >> 17)   // [0, 1)
-	paneOffU := tsglHashFloat(paneHash >> 33)    // [0, 1)
-	paneOffV := tsglHashFloat(paneHash >> 47)    // [0, 1)
+	paneTint := tsglHashFloat(paneHash)        // [0, 1)
+	paneShift := tsglHashFloat(paneHash >> 17) // [0, 1)
+	paneOffU := tsglHashFloat(paneHash >> 33)  // [0, 1)
+	paneOffV := tsglHashFloat(paneHash >> 47)  // [0, 1)
 
 	// Periodic hand-blown cathedral glass ripple/mottle noise (strictly periodic on [0,1)^2).
 	freq1 := p.noiseFreq

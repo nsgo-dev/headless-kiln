@@ -541,8 +541,8 @@ type mpnoVec3 struct {
 	x, y, z float64
 }
 
-func mpnoAdd(a, b mpnoVec3) mpnoVec3       { return mpnoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mpnoSub(a, b mpnoVec3) mpnoVec3       { return mpnoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mpnoAdd(a, b mpnoVec3) mpnoVec3           { return mpnoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mpnoSub(a, b mpnoVec3) mpnoVec3           { return mpnoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mpnoScale(a mpnoVec3, s float64) mpnoVec3 { return mpnoVec3{a.x * s, a.y * s, a.z * s} }
 
 func mpnoCross(a, b mpnoVec3) mpnoVec3 {
@@ -1861,7 +1861,7 @@ func mpnoBuildSynth(cfg mpnoNormalizedOpts, rng *mpnoRNG, ms *mpnoMeshes) {
 	// Pitch-bend and modulation wheels on left cheek.
 	wheelZ := zKeyBack + keyDepth*0.45
 	wheelY := standTop + bodyH*0.84
-	for i, wx := range []float64{-W*0.43, -W*0.39} {
+	for i, wx := range []float64{-W * 0.43, -W * 0.39} {
 		mpnoAddBox(ms.brass, wx, wheelY-0.004, wheelZ, 0.022, 0.010, 0.068)
 		mpnoAddCylinder(ms.blackKeys,
 			mpnoVec3{wx - 0.008, wheelY, wheelZ},

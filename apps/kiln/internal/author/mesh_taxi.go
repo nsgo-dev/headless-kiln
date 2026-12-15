@@ -1476,8 +1476,8 @@ type mtaxVec3 struct {
 	x, y, z float64
 }
 
-func mtaxAdd(a, b mtaxVec3) mtaxVec3       { return mtaxVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtaxSub(a, b mtaxVec3) mtaxVec3       { return mtaxVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtaxAdd(a, b mtaxVec3) mtaxVec3           { return mtaxVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtaxSub(a, b mtaxVec3) mtaxVec3           { return mtaxVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtaxScale(a mtaxVec3, s float64) mtaxVec3 { return mtaxVec3{a.x * s, a.y * s, a.z * s} }
 
 func mtaxCross(a, b mtaxVec3) mtaxVec3 {

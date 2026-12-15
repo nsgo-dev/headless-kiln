@@ -80,24 +80,24 @@ type MeshJetskiReport struct {
 }
 
 type mjskPresetSpec struct {
-	length         float64
-	width          float64
-	height         float64
-	hullHex        string
-	deckHex        string
-	accentHex      string
-	seatHex        string
-	trimHex        string
-	emissiveHex    string
-	glassHex       string
-	hullRoughness  float32
-	hullMetallic   float32
-	deckRoughness  float32
-	deckMetallic   float32
-	accentRough    float32
-	accentMetal    float32
-	emissiveGain   float32
-	glassAlpha     float32
+	length        float64
+	width         float64
+	height        float64
+	hullHex       string
+	deckHex       string
+	accentHex     string
+	seatHex       string
+	trimHex       string
+	emissiveHex   string
+	glassHex      string
+	hullRoughness float32
+	hullMetallic  float32
+	deckRoughness float32
+	deckMetallic  float32
+	accentRough   float32
+	accentMetal   float32
+	emissiveGain  float32
+	glassAlpha    float32
 }
 
 func mjskSpecForPreset(preset string) mjskPresetSpec {
@@ -619,10 +619,10 @@ type mjskVec3 struct {
 	x, y, z float64
 }
 
-func mjskAdd(a, b mjskVec3) mjskVec3       { return mjskVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mjskSub(a, b mjskVec3) mjskVec3       { return mjskVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mjskAdd(a, b mjskVec3) mjskVec3           { return mjskVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mjskSub(a, b mjskVec3) mjskVec3           { return mjskVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mjskScale(a mjskVec3, s float64) mjskVec3 { return mjskVec3{a.x * s, a.y * s, a.z * s} }
-func mjskDot(a, b mjskVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mjskDot(a, b mjskVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mjskCross(a, b mjskVec3) mjskVec3 {
 	return mjskVec3{

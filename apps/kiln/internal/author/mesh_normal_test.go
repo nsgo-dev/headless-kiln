@@ -202,12 +202,12 @@ func TestMeshNormalWeightedVsSmoothBevel(t *testing.T) {
 	// adjacent to a narrow 45-degree bevel strip (width ~0.05 along x in [2, 2.035], y in [0, -0.035]).
 	makeBevel := func() *scenemodel.Built {
 		positions := []math3d.Vec3{
-			{X: 0, Y: 0, Z: 0},           // 0
-			{X: 0, Y: 0, Z: 2},           // 1
-			{X: 2, Y: 0, Z: 2},           // 2 (shared edge)
-			{X: 2, Y: 0, Z: 0},           // 3 (shared edge)
-			{X: 2.035, Y: -0.035, Z: 2},  // 4 (bevel outer)
-			{X: 2.035, Y: -0.035, Z: 0},  // 5 (bevel outer)
+			{X: 0, Y: 0, Z: 0},          // 0
+			{X: 0, Y: 0, Z: 2},          // 1
+			{X: 2, Y: 0, Z: 2},          // 2 (shared edge)
+			{X: 2, Y: 0, Z: 0},          // 3 (shared edge)
+			{X: 2.035, Y: -0.035, Z: 2}, // 4 (bevel outer)
+			{X: 2.035, Y: -0.035, Z: 0}, // 5 (bevel outer)
 		}
 		indices := []uint32{
 			// Large flat quad (+Y normal)

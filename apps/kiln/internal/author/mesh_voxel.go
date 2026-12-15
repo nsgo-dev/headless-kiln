@@ -27,8 +27,8 @@ const (
 	mvxlMinBevel = 0.0
 	mvxlMaxBevel = 0.2
 
-	mvxlEps       = 1e-12
-	mvxlSatEpsRel = 1e-6
+	mvxlEps        = 1e-12
+	mvxlSatEpsRel  = 1e-6
 	mvxlRayJitterX = 1.31e-6
 	mvxlRayJitterY = 2.73e-6
 )

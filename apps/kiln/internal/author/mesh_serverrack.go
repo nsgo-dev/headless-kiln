@@ -330,9 +330,9 @@ func BuildMeshServerrack(opts MeshServerrackOptions) (*scenemodel.Built, MeshSer
 	}
 
 	type msvrSlotDef struct {
-		name        string
-		mesh        *msvrSubmesh
-		mat         scenemodel.Material
+		name string
+		mesh *msvrSubmesh
+		mat  scenemodel.Material
 	}
 
 	spec := cfg.spec
@@ -577,10 +577,10 @@ type msvrVec3 struct {
 	x, y, z float64
 }
 
-func msvrAdd(a, b msvrVec3) msvrVec3         { return msvrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msvrSub(a, b msvrVec3) msvrVec3         { return msvrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msvrAdd(a, b msvrVec3) msvrVec3           { return msvrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msvrSub(a, b msvrVec3) msvrVec3           { return msvrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msvrScale(a msvrVec3, s float64) msvrVec3 { return msvrVec3{a.x * s, a.y * s, a.z * s} }
-func msvrDot(a, b msvrVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func msvrDot(a, b msvrVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func msvrCross(a, b msvrVec3) msvrVec3 {
 	return msvrVec3{
@@ -1288,7 +1288,7 @@ func msvrBuildNetwork(cfg msvrNormalizedOpts, rng *msvrRNG, bs *msvrBuilderSet) 
 		cableSides := max(5, segs/2)
 		for i := 0; i < cableCount; i++ {
 			pIdx := (i * 7) % len(patchPorts)
-			sIdx := (i * 5 + int(rng.float64()*3)) % len(switchPorts)
+			sIdx := (i*5 + int(rng.float64()*3)) % len(switchPorts)
 			p0 := patchPorts[pIdx].pos
 			p1 := switchPorts[sIdx].pos
 			bulge := 0.045 + rng.float64()*0.055

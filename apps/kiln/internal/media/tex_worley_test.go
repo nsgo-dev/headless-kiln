@@ -85,7 +85,7 @@ func TestTexWorleyZeroJitterSymmetry(t *testing.T) {
 			o := y*img.Stride + x*4
 			oMirrorX := y*img.Stride + (63-x)*4
 			oMirrorY := (63-y)*img.Stride + x*4
-			oTile := ((y + 16) % 64)*img.Stride + ((x + 16) % 64)*4
+			oTile := ((y+16)%64)*img.Stride + ((x+16)%64)*4
 			if img.Pix[o] != img.Pix[oMirrorX] {
 				t.Fatalf("expected horizontal symmetry at (%d,%d): %d vs %d", x, y, img.Pix[o], img.Pix[oMirrorX])
 			}

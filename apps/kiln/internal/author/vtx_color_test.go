@@ -46,8 +46,8 @@ func vcolPaintTestGridMesh(nx, nz int) render3d.Mesh {
 	m := render3d.Mesh{}
 	for iz := range nz + 1 {
 		for ix := range nx + 1 {
-			x := float32(ix) / float32(nx) * 2.0 - 1.0
-			z := float32(iz) / float32(nz) * 2.0 - 1.0
+			x := float32(ix)/float32(nx)*2.0 - 1.0
+			z := float32(iz)/float32(nz)*2.0 - 1.0
 			m.Positions = append(m.Positions, math3d.Vec3{X: x, Y: 0, Z: z})
 			m.Normals = append(m.Normals, math3d.Vec3{Y: 1})
 			m.UVs = append(m.UVs, math3d.Vec2{X: float32(ix) / float32(nx), Y: float32(iz) / float32(nz)})

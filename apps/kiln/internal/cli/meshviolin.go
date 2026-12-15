@@ -75,15 +75,15 @@ type mvlnResult struct {
 
 func mvlnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		outPath string
-		preset  string
-		scale   float64
-		bow     bool
-		stand   bool
+		outPath  string
+		preset   string
+		scale    float64
+		bow      bool
+		stand    bool
 		stringsN int
-		varnish string
-		seed    int64
-		asJSON  bool
+		varnish  string
+		seed     int64
+		asJSON   bool
 	)
 
 	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")

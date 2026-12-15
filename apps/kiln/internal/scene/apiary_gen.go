@@ -1651,8 +1651,8 @@ func apryBuildPollinatorBed(bs *apryBuilderSet, w, d, h float64, rng *apryRNG) {
 		}
 	}
 	// Pitched galvanized mini-roof on the bee hotel + warm garden lantern cap.
-	bs.galv.addRotatedBox([3]float64{hx - 0.08, h*0.87, hz}, [3]float64{0.19, 0.014, 0.24}, 0, 0, 0.42)
-	bs.galv.addRotatedBox([3]float64{hx + 0.08, h*0.87, hz}, [3]float64{0.19, 0.014, 0.24}, 0, 0, -0.42)
+	bs.galv.addRotatedBox([3]float64{hx - 0.08, h * 0.87, hz}, [3]float64{0.19, 0.014, 0.24}, 0, 0, 0.42)
+	bs.galv.addRotatedBox([3]float64{hx + 0.08, h * 0.87, hz}, [3]float64{0.19, 0.014, 0.24}, 0, 0, -0.42)
 	bs.glow.addSphere([3]float64{hx, h * 0.94, hz}, 0.042, 0.048, 0.042, 6, 10)
 }
 

@@ -977,8 +977,8 @@ type msatVec3 struct {
 	x, y, z float64
 }
 
-func msatAdd(a, b msatVec3) msatVec3       { return msatVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msatSub(a, b msatVec3) msatVec3       { return msatVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msatAdd(a, b msatVec3) msatVec3           { return msatVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msatSub(a, b msatVec3) msatVec3           { return msatVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msatScale(a msatVec3, s float64) msatVec3 { return msatVec3{a.x * s, a.y * s, a.z * s} }
 func msatLerp(a, b msatVec3, t float64) msatVec3 {
 	return msatVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

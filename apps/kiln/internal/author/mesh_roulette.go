@@ -1251,8 +1251,8 @@ type mrltVec3 struct {
 	x, y, z float64
 }
 
-func mrltAdd(a, b mrltVec3) mrltVec3      { return mrltVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mrltSub(a, b mrltVec3) mrltVec3      { return mrltVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mrltAdd(a, b mrltVec3) mrltVec3           { return mrltVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mrltSub(a, b mrltVec3) mrltVec3           { return mrltVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mrltScale(a mrltVec3, s float64) mrltVec3 { return mrltVec3{a.x * s, a.y * s, a.z * s} }
 
 func mrltCross(a, b mrltVec3) mrltVec3 {

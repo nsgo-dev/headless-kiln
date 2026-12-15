@@ -279,10 +279,10 @@ func TestAnimScaleRotationGeodesic(t *testing.T) {
 
 	// Rest rotation of Arm_L is Y+30deg; keys are Y+30deg (0deg delta), Y+60deg (30deg delta), Y+90deg (60deg delta).
 	cases := []struct {
-		name           string
-		rotScale       float64
-		wantMaxAfter   float64
-		wantKey2DegY   float64
+		name         string
+		rotScale     float64
+		wantMaxAfter float64
+		wantKey2DegY float64
 	}{
 		{name: "freeze", rotScale: 0.0, wantMaxAfter: 0.0, wantKey2DegY: 30.0},
 		{name: "dampen", rotScale: 0.5, wantMaxAfter: 30.0, wantKey2DegY: 60.0},

@@ -1366,11 +1366,11 @@ type mgondVec3 struct {
 	x, y, z float64
 }
 
-func mgondAdd(a, b mgondVec3) mgondVec3       { return mgondVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mgondSub(a, b mgondVec3) mgondVec3       { return mgondVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mgondAdd(a, b mgondVec3) mgondVec3           { return mgondVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mgondSub(a, b mgondVec3) mgondVec3           { return mgondVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mgondScale(a mgondVec3, s float64) mgondVec3 { return mgondVec3{a.x * s, a.y * s, a.z * s} }
-func mgondDot(a, b mgondVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mgondLen(a mgondVec3) float64            { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mgondDot(a, b mgondVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mgondLen(a mgondVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mgondCross(a, b mgondVec3) mgondVec3 {
 	return mgondVec3{

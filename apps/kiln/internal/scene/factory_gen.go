@@ -1484,8 +1484,8 @@ func fctrBuildAssemblyLine(bs *fctrBuilderSet, width, depth, height float64, rng
 	slabH := 0.10
 	bs.darkSteel.addBox([3]float64{0, slabH * 0.5, 0}, [3]float64{width, slabH, depth}, 0, 0, 0)
 	// Safety yellow perimeter floor stripes
-	bs.safetyAccent.addBox([3]float64{0, slabH + 0.006, depth*0.44}, [3]float64{width * 0.92, 0.012, 0.14}, 0, 0, 0)
-	bs.safetyAccent.addBox([3]float64{0, slabH + 0.006, -depth*0.44}, [3]float64{width * 0.92, 0.012, 0.14}, 0, 0, 0)
+	bs.safetyAccent.addBox([3]float64{0, slabH + 0.006, depth * 0.44}, [3]float64{width * 0.92, 0.012, 0.14}, 0, 0, 0)
+	bs.safetyAccent.addBox([3]float64{0, slabH + 0.006, -depth * 0.44}, [3]float64{width * 0.92, 0.012, 0.14}, 0, 0, 0)
 
 	// 2. Central modular conveyor belt running along X
 	fctrBuildConveyorBelt(bs, 0.40, -0.40, 0, 6.20, 1.80, 1.55, rng)

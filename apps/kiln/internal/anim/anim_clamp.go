@@ -13,10 +13,10 @@ import (
 )
 
 const (
-	aclpQuatNormEps  = 1e-12
-	aclpAngleEps     = 1e-9
-	aclpRadToDeg     = 180.0 / math.Pi
-	aclpDegToRad     = math.Pi / 180.0
+	aclpQuatNormEps = 1e-12
+	aclpAngleEps    = 1e-9
+	aclpRadToDeg    = 180.0 / math.Pi
+	aclpDegToRad    = math.Pi / 180.0
 )
 
 // AnimClampOptions configures ClampAnimGLB, which bakes translation, rotation-angle,

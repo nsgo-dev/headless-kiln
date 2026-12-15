@@ -785,7 +785,7 @@ func tcrbSampleHexmesh(u, v float64, p tcrbParams) tcrbSample {
 	grooveRough := tcrbLerp(0.58, 0.28, p.clearcoat) + 0.05*(fineNoise-0.5)
 	roughness := tcrbClamp01(tcrbLerp(grooveRough, padRough, hexMask))
 
-	padAniso := (theta / math.Pi) * 0.85 + 0.075
+	padAniso := (theta/math.Pi)*0.85 + 0.075
 	grooveAniso := 0.50
 	aniso := tcrbClamp01(tcrbLerp(grooveAniso, padAniso, hexMask))
 

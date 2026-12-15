@@ -87,20 +87,20 @@ type MeshCinemaReport struct {
 }
 
 type mcnmPresetPalette struct {
-	wallHex       string
-	marqueeHex    string
-	trimHex       string
-	glassHex      string
-	neonHex       string
-	wallRough     float32
-	wallMetal     float32
-	marqueeRough  float32
-	marqueeMetal  float32
-	trimRough     float32
-	trimMetal     float32
-	glassRough    float32
-	glassMetal    float32
-	neonEmissive  float32
+	wallHex      string
+	marqueeHex   string
+	trimHex      string
+	glassHex     string
+	neonHex      string
+	wallRough    float32
+	wallMetal    float32
+	marqueeRough float32
+	marqueeMetal float32
+	trimRough    float32
+	trimMetal    float32
+	glassRough   float32
+	glassMetal   float32
+	neonEmissive float32
 }
 
 func mcnmPaletteForPreset(preset string) mcnmPresetPalette {
@@ -521,10 +521,10 @@ type mcnmVec3 struct {
 	x, y, z float64
 }
 
-func mcnmAdd(a, b mcnmVec3) mcnmVec3     { return mcnmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcnmSub(a, b mcnmVec3) mcnmVec3     { return mcnmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcnmAdd(a, b mcnmVec3) mcnmVec3           { return mcnmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcnmSub(a, b mcnmVec3) mcnmVec3           { return mcnmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcnmScale(a mcnmVec3, s float64) mcnmVec3 { return mcnmVec3{a.x * s, a.y * s, a.z * s} }
-func mcnmDot(a, b mcnmVec3) float64      { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mcnmDot(a, b mcnmVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mcnmCross(a, b mcnmVec3) mcnmVec3 {
 	return mcnmVec3{
@@ -901,7 +901,7 @@ func mcnmAddPosterLightbox(ms *mcnmBuilderSet, cx, cy, frontZ, pw, ph, depth flo
 // mcnmAddDoubleDoors adds a pair of framed glass-and-brass cinema lobby doors facing +Z.
 func mcnmAddDoubleDoors(ms *mcnmBuilderSet, cx, baseY, z, totalW, totalH, thick float64) {
 	frameW := math.Min(totalW*0.06, 0.14)
-	leafW := 0.5*(totalW-3*frameW)
+	leafW := 0.5 * (totalW - 3*frameW)
 	// Outer door jambs & lintel.
 	mcnmAddBoxMinMax(ms.trim, cx-0.5*totalW, baseY, z-0.5*thick, cx-0.5*totalW+frameW, baseY+totalH, z+0.5*thick)
 	mcnmAddBoxMinMax(ms.trim, cx+0.5*totalW-frameW, baseY, z-0.5*thick, cx+0.5*totalW, baseY+totalH, z+0.5*thick)
@@ -1120,8 +1120,8 @@ func mcnmBuildArtDeco(cfg mcnmNormalizedOpts, rng *mcnmRNG, ms *mcnmBuilderSet) 
 		for r := 1; r <= 3; r++ {
 			ry := marqY0 + marqH*(0.18+0.64*float64(r)/4.0)
 			mcnmAddCylinder(ms.trim,
-				mcnmVec3{q0x + nx*(off + 0.025), ry, q0z + nz*(off + 0.025)},
-				mcnmVec3{q1x + nx*(off + 0.025), ry, q1z + nz*(off + 0.025)},
+				mcnmVec3{q0x + nx*(off+0.025), ry, q0z + nz*(off+0.025)},
+				mcnmVec3{q1x + nx*(off+0.025), ry, q1z + nz*(off+0.025)},
 				0.014, 0.014, 6, true, true, true)
 		}
 
@@ -1267,7 +1267,7 @@ func mcnmBuildDriveIn(cfg mcnmNormalizedOpts, rng *mcnmRNG, ms *mcnmBuilderSet) 
 		if i < trussCols-1 {
 			nx := -0.44*W + (float64(i+1)/float64(trussCols-1))*0.88*W
 			for lv := 1; lv <= 3; lv++ {
-				yL := screenBotY * 0.4 + (screenTopY-screenBotY*0.4)*float64(lv)/3.5
+				yL := screenBotY*0.4 + (screenTopY-screenBotY*0.4)*float64(lv)/3.5
 				mcnmAddCylinder(ms.trim, mcnmVec3{tx, yL, rearZ}, mcnmVec3{nx, yL, rearZ}, 0.075, 0.075, 6, true, true, true)
 			}
 			mcnmAddCylinder(ms.trim, mcnmVec3{tx, 0.5, rearZ}, mcnmVec3{nx, screenBotY + 1.5, rearZ}, 0.06, 0.06, 6, true, true, true)

@@ -315,7 +315,7 @@ func BuildMeshMausoleum(opts MeshMausoleumOptions) (*scenemodel.Built, MeshMauso
 		stoneRough = 0.88
 		roofRough = 0.78
 		metalRough, metalMetal = 0.56, 0.76 // weathered rusted iron
-		accentRough = 0.90                    // moss & lichen
+		accentRough = 0.90                  // moss & lichen
 		glowStrength = 2.4
 	}
 
@@ -500,8 +500,8 @@ type mmslVec3 struct {
 	x, y, z float64
 }
 
-func mmslAdd(a, b mmslVec3) mmslVec3    { return mmslVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mmslSub(a, b mmslVec3) mmslVec3    { return mmslVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mmslAdd(a, b mmslVec3) mmslVec3           { return mmslVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mmslSub(a, b mmslVec3) mmslVec3           { return mmslVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mmslScale(a mmslVec3, s float64) mmslVec3 { return mmslVec3{a.x * s, a.y * s, a.z * s} }
 
 func mmslCross(a, b mmslVec3) mmslVec3 {
@@ -1481,7 +1481,7 @@ func mmslBuildEgyptian(cfg mmslNormalizedOpts, rng *mmslRNG, g *mmslGroups) {
 	mmslAddBox(g.stone, 0.5*wTop-0.22, corniceTopY, czMid-0.5*dTop, 0.5*wTop, parapetTopY, czMid+0.5*dTop)
 
 	// 4. Flanking lotus columns across front portico
-	colZ := 0.5*topD*0.84
+	colZ := 0.5 * topD * 0.84
 	colSpan := bodyW1 * 0.84
 	colR := math.Min(bodyW1*0.058, colSpan/(float64(cfg.columns)*2.8))
 	if colR < 0.12 {

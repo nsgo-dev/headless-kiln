@@ -475,10 +475,10 @@ type mtnkVec3 struct {
 	x, y, z float64
 }
 
-func mtnkAdd(a, b mtnkVec3) mtnkVec3        { return mtnkVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtnkSub(a, b mtnkVec3) mtnkVec3        { return mtnkVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtnkAdd(a, b mtnkVec3) mtnkVec3           { return mtnkVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtnkSub(a, b mtnkVec3) mtnkVec3           { return mtnkVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtnkScale(a mtnkVec3, s float64) mtnkVec3 { return mtnkVec3{a.x * s, a.y * s, a.z * s} }
-func mtnkDot(a, b mtnkVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mtnkDot(a, b mtnkVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mtnkCross(a, b mtnkVec3) mtnkVec3 {
 	return mtnkVec3{
@@ -1235,7 +1235,7 @@ func mtnkBuildWW2(cfg mtnkNormalizedOpts, rng *mtnkRNG, armor, tracks, gun, emis
 	for _, sign := range []float64{-1, 1} {
 		dx := sign * (W*0.5 - trackW*0.42)
 		dy := trackH + 0.07 + drumR
-		mtnkAddCylinder(armor, wf, mtnkVec3{dx, dy, -L*0.42}, mtnkVec3{dx, dy, -L*0.42 + drumL}, drumR, drumR, segs, true, true)
+		mtnkAddCylinder(armor, wf, mtnkVec3{dx, dy, -L * 0.42}, mtnkVec3{dx, dy, -L*0.42 + drumL}, drumR, drumR, segs, true, true)
 		// Mounting straps
 		for _, off := range []float64{0.25, 0.75} {
 			sz := -L*0.42 + drumL*off
@@ -1313,7 +1313,7 @@ func mtnkBuildHeavy(cfg mtnkNormalizedOpts, rng *mtnkRNG, armor, tracks, gun, em
 	}
 
 	// Wide, fortress-like stepped hull.
-	hullHalfW := W*0.5 - (subTrackW*2 + trackGap)*0.78
+	hullHalfW := W*0.5 - (subTrackW*2+trackGap)*0.78
 	hullBotY := trackH * 0.44
 	hullTopY := H * 0.56
 	hullProfile := [][2]float64{

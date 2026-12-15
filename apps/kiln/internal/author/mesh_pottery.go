@@ -132,15 +132,15 @@ type MeshPotteryReport struct {
 }
 
 type mpotConfig struct {
-	style     string
-	height    float64
-	radius    float64
-	segments  int
-	handles   bool
-	lid       bool
-	bodyLin   [3]float32
-	trimLin   [3]float32
-	seed      int64
+	style    string
+	height   float64
+	radius   float64
+	segments int
+	handles  bool
+	lid      bool
+	bodyLin  [3]float32
+	trimLin  [3]float32
+	seed     int64
 }
 
 func mpotNormalizeOptions(o MeshPotteryOptions) (mpotConfig, error) {

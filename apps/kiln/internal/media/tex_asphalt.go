@@ -462,12 +462,12 @@ func taspEval(p taspParams, u, v float64) taspSample {
 	v = v - math.Floor(v)
 
 	// 1. Multi-scale periodic aggregate grit and macro binder variation.
-	macro := taspPeriodicFBM(u, v, 4, 4, 3, p.seed+17)             // [-1, 1]
-	medGrit := taspPeriodicFBM(u, v, 20, 20, 3, p.seed+103)        // [-1, 1]
-	fineGrit := taspPeriodicNoise(u, v, 72, 72, p.seed+211)*2 - 1  // [-1, 1]
-	microSpeck := taspPeriodicNoise(u, v, 144, 144, p.seed+317)    // [0, 1]
-	mineralGlint := taspSmoothstep(0.76, 0.96, microSpeck)         // pale quartz flecks
-	darkPebble := taspSmoothstep(0.76, 0.96, 1.0-microSpeck)       // dark basalt grains
+	macro := taspPeriodicFBM(u, v, 4, 4, 3, p.seed+17)            // [-1, 1]
+	medGrit := taspPeriodicFBM(u, v, 20, 20, 3, p.seed+103)       // [-1, 1]
+	fineGrit := taspPeriodicNoise(u, v, 72, 72, p.seed+211)*2 - 1 // [-1, 1]
+	microSpeck := taspPeriodicNoise(u, v, 144, 144, p.seed+317)   // [0, 1]
+	mineralGlint := taspSmoothstep(0.76, 0.96, microSpeck)        // pale quartz flecks
+	darkPebble := taspSmoothstep(0.76, 0.96, 1.0-microSpeck)      // dark basalt grains
 
 	// Style-specific base tarmac tone, sun bleaching, patches, roller sheen, and tire tracks.
 	base := p.baseColor

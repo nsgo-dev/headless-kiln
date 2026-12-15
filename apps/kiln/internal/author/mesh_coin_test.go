@@ -12,10 +12,10 @@ import (
 
 func TestMeshCoinAllStyles(t *testing.T) {
 	cases := []struct {
-		style          string
-		wantRadius     float64
-		wantSubmeshes  int
-		wantMaterials  []string
+		style         string
+		wantRadius    float64
+		wantSubmeshes int
+		wantMaterials []string
 	}{
 		{"pickup", mcinDefaultPickupRadius, 2, []string{"metal", "accent"}},
 		{"stack", mcinDefaultStackRadius, 2, []string{"metal", "accent"}},

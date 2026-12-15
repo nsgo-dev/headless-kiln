@@ -497,10 +497,10 @@ type mapoVec3 struct {
 	x, y, z float64
 }
 
-func mapoAdd(a, b mapoVec3) mapoVec3       { return mapoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mapoSub(a, b mapoVec3) mapoVec3       { return mapoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mapoAdd(a, b mapoVec3) mapoVec3           { return mapoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mapoSub(a, b mapoVec3) mapoVec3           { return mapoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mapoScale(a mapoVec3, s float64) mapoVec3 { return mapoVec3{a.x * s, a.y * s, a.z * s} }
-func mapoLen(a mapoVec3) float64           { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mapoLen(a mapoVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mapoCross(a, b mapoVec3) mapoVec3 {
 	return mapoVec3{
@@ -1399,7 +1399,7 @@ func mapoBuildWitch(cfg mapoNormalizedOpts, rng *mapoRNG, p *mapoParts) {
 
 	// Outdoor bubbling witch's cauldron on timber tripod with glowing potion brew & embers.
 	caulX := W*0.5 + 0.72
-	caulZ := D*0.32
+	caulZ := D * 0.32
 	caulR := math.Min(0.46, W*0.09)
 	caulY := 0.24
 	// Tripod legs grounded at Y = 0.

@@ -1410,7 +1410,7 @@ func brwyBuildOakBarrelRack(bs *brwyBuilderSet, w, d, h float64, rng *brwyRNG) {
 	topBeamY := h - 0.10
 
 	// 4 vertical black-iron I-posts & heavy oak crossbars.
-	for _, px := range []float64{-hw + 0.06, -hw*0.33, hw*0.33, hw - 0.06} {
+	for _, px := range []float64{-hw + 0.06, -hw * 0.33, hw * 0.33, hw - 0.06} {
 		for _, pz := range []float64{-hd + 0.10, hd - 0.10} {
 			bs.iron.addBox(px-0.038, 0, pz-0.038, px+0.038, topBeamY, pz+0.038)
 		}

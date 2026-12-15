@@ -1399,8 +1399,8 @@ type mcnoVec3 struct {
 	x, y, z float64
 }
 
-func mcnoAdd(a, b mcnoVec3) mcnoVec3       { return mcnoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcnoSub(a, b mcnoVec3) mcnoVec3       { return mcnoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcnoAdd(a, b mcnoVec3) mcnoVec3           { return mcnoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcnoSub(a, b mcnoVec3) mcnoVec3           { return mcnoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcnoScale(a mcnoVec3, s float64) mcnoVec3 { return mcnoVec3{a.x * s, a.y * s, a.z * s} }
 func mcnoLerp(a, b mcnoVec3, t float64) mcnoVec3 {
 	return mcnoVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

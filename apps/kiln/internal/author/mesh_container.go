@@ -18,36 +18,36 @@ import (
 )
 
 const (
-	mcntDefaultStyle      = "iso20"
-	mcntDefaultRibs       = 16
-	mcntMinRibs           = 2
-	mcntMaxRibs           = 64
-	mcntMaxDoorAngle      = 160.0
-	mcntOpenDoorAngle     = 110.0
-	mcntDefaultBodyColor  = "#2c5d8f"
-	mcntDefaultTrimColor  = "#8c9298"
-	mcntDefaultWoodColor  = "#7c5c3b"
-	mcntDefaultDarkColor  = "#24272b"
-	mcntDefaultEmisColor  = "#38e8ff"
-	mcntUVScale           = 1.0
-	mcntBodyMetallic      = 0.25
-	mcntBodyRoughness     = 0.55
-	mcntTrimMetallic      = 0.85
-	mcntTrimRoughness     = 0.32
-	mcntWoodMetallic      = 0.0
-	mcntWoodRoughness     = 0.82
-	mcntDarkMetallic      = 0.20
-	mcntDarkRoughness     = 0.75
-	mcntEmissiveStrength  = 2.2
-	mcntIso20Length       = 6.06
-	mcntIso20Width        = 2.44
-	mcntIso20Height       = 2.59
-	mcntIso40Length       = 12.19
-	mcntIso40Width        = 2.44
-	mcntIso40Height       = 2.90
-	mcntScifiLength       = 6.40
-	mcntScifiWidth        = 2.60
-	mcntScifiHeight       = 2.75
+	mcntDefaultStyle     = "iso20"
+	mcntDefaultRibs      = 16
+	mcntMinRibs          = 2
+	mcntMaxRibs          = 64
+	mcntMaxDoorAngle     = 160.0
+	mcntOpenDoorAngle    = 110.0
+	mcntDefaultBodyColor = "#2c5d8f"
+	mcntDefaultTrimColor = "#8c9298"
+	mcntDefaultWoodColor = "#7c5c3b"
+	mcntDefaultDarkColor = "#24272b"
+	mcntDefaultEmisColor = "#38e8ff"
+	mcntUVScale          = 1.0
+	mcntBodyMetallic     = 0.25
+	mcntBodyRoughness    = 0.55
+	mcntTrimMetallic     = 0.85
+	mcntTrimRoughness    = 0.32
+	mcntWoodMetallic     = 0.0
+	mcntWoodRoughness    = 0.82
+	mcntDarkMetallic     = 0.20
+	mcntDarkRoughness    = 0.75
+	mcntEmissiveStrength = 2.2
+	mcntIso20Length      = 6.06
+	mcntIso20Width       = 2.44
+	mcntIso20Height      = 2.59
+	mcntIso40Length      = 12.19
+	mcntIso40Width       = 2.44
+	mcntIso40Height      = 2.90
+	mcntScifiLength      = 6.40
+	mcntScifiWidth       = 2.60
+	mcntScifiHeight      = 2.75
 )
 
 // MeshContainerOptions configures BuildMeshContainer and WriteMeshContainerGLB.

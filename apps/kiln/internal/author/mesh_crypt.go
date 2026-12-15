@@ -1182,11 +1182,11 @@ func mcrpAddSarcophagus(b *mcrpBuilders, cx, baseY, cz, w, l, h float64, royal b
 	if royal {
 		// Stylized recumbent knight effigy & gilded sword/shield on lid.
 		topY := lidY + lidH*1.08
-		mcrpAddBox(b.gold, cx, topY+0.08, cz-l*0.26, 0.24, 0.16, 0.28)        // Helm
-		mcrpAddBox(b.trim, cx, topY+0.09, cz-l*0.02, 0.42, 0.18, l*0.34)      // Breastplate/torso
-		mcrpAddBox(b.trim, cx, topY+0.06, cz+l*0.26, 0.30, 0.12, l*0.28)      // Greaves
-		mcrpAddBox(b.gold, cx, topY+0.19, cz+l*0.04, 0.07, 0.05, l*0.56)      // Longsword blade
-		mcrpAddBox(b.gold, cx, topY+0.19, cz-l*0.14, 0.34, 0.05, 0.06)        // Crossguard
+		mcrpAddBox(b.gold, cx, topY+0.08, cz-l*0.26, 0.24, 0.16, 0.28)   // Helm
+		mcrpAddBox(b.trim, cx, topY+0.09, cz-l*0.02, 0.42, 0.18, l*0.34) // Breastplate/torso
+		mcrpAddBox(b.trim, cx, topY+0.06, cz+l*0.26, 0.30, 0.12, l*0.28) // Greaves
+		mcrpAddBox(b.gold, cx, topY+0.19, cz+l*0.04, 0.07, 0.05, l*0.56) // Longsword blade
+		mcrpAddBox(b.gold, cx, topY+0.19, cz-l*0.14, 0.34, 0.05, 0.06)   // Crossguard
 	} else {
 		// Carved gilded cross crest on lid.
 		topY := lidY + lidH*1.08

@@ -490,7 +490,7 @@ func msledBuildFlyer(cfg msledNormalizedOpts, rng *msledRNG, body, steel, rope, 
 	msledAddStrip(body, bumperPts, slatThick*1.2, slatThick*1.1, msledVec3{0, 1, 0})
 
 	// 4. Front pivoted wooden steering crossbar + steel linkage.
-	steerZ := bumperZ + 0.03 * L
+	steerZ := bumperZ + 0.03*L
 	steerY := deckY + slatThick*1.05
 	steerW := W * 1.12
 	// Tapered wooden handle bar.

@@ -667,8 +667,8 @@ type mhrpVec3 struct {
 	x, y, z float64
 }
 
-func mhrpAdd(a, b mhrpVec3) mhrpVec3       { return mhrpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhrpSub(a, b mhrpVec3) mhrpVec3       { return mhrpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhrpAdd(a, b mhrpVec3) mhrpVec3           { return mhrpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhrpSub(a, b mhrpVec3) mhrpVec3           { return mhrpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhrpScale(a mhrpVec3, s float64) mhrpVec3 { return mhrpVec3{a.x * s, a.y * s, a.z * s} }
 func mhrpLerp(a, b mhrpVec3, t float64) mhrpVec3 {
 	return mhrpVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

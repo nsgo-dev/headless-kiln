@@ -86,16 +86,16 @@ type mbncNormalizedOpts struct {
 }
 
 type mbncStyleSpec struct {
-	defaultBackrest  bool
-	defaultArmrests  bool
-	defaultWoodHex   string
-	defaultFrameHex  string
-	woodMatName      string
-	frameMatName     string
-	woodRoughness    float32
-	woodMetallic     float32
-	frameRoughness   float32
-	frameMetallic    float32
+	defaultBackrest bool
+	defaultArmrests bool
+	defaultWoodHex  string
+	defaultFrameHex string
+	woodMatName     string
+	frameMatName    string
+	woodRoughness   float32
+	woodMetallic    float32
+	frameRoughness  float32
+	frameMetallic   float32
 }
 
 func mbncStyleDefaults(style string) (mbncStyleSpec, bool) {
@@ -461,7 +461,7 @@ func mbncBuildPark(wood, frame *mbncBuilder, cfg mbncNormalizedOpts, rng *mbncRN
 		z := -seatSpanZ*0.5 + slatDepth*0.5 + float64(i)*(slatDepth+gapZ)
 		// Ergonomic profile: rear slightly lower, slight cradle dip at t=0.35, front lip rolls gently.
 		curveY := 0.018*math.Sin(t*math.Pi) - 0.012*(1.0-t)
-		pitchX := -0.06*(1.0-2.0*t) // slight tilt following curve
+		pitchX := -0.06 * (1.0 - 2.0*t) // slight tilt following curve
 		if i == slats-1 && slats >= 3 {
 			// Front bullnose slat rolls slightly downward.
 			pitchX = 0.14

@@ -1430,7 +1430,7 @@ func morgBuildHammond(cfg morgNormalizedOpts, rng *morgRNG, b *morgBuckets) {
 	legH := H * 0.54
 	cabTopY := H * 0.91
 	cabDepth := D * 0.86
-	cabZ := -D*0.06
+	cabZ := -D * 0.06
 
 	// 1. Four signature turned walnut legs grounded at Y = 0 + lower side stretchers.
 	legR := math.Min(W*0.036, 0.044)
@@ -1941,7 +1941,7 @@ func morgBuildTheater(cfg morgNormalizedOpts, rng *morgRNG, b *morgBuckets) {
 	wingThick := W * 0.14
 	for _, sign := range []float64{-1, 1} {
 		// Angled Art Deco cheek wing.
-		wx := sign * (W*0.40)
+		wx := sign * (W * 0.40)
 		wz := consoleZ + consoleD*0.26
 		angle := sign * 0.28
 		c, s := math.Cos(angle), math.Sin(angle)

@@ -26,10 +26,10 @@ const (
 	mcolMaxSegments     = 64
 	mcolDefaultName     = "UCX_collider"
 
-	mcolEps     = 1e-12
-	mcolMinPad  = 1e-5
-	mcolTwoPi   = 2.0 * math.Pi
-	mcolHalfPi  = 0.5 * math.Pi
+	mcolEps    = 1e-12
+	mcolMinPad = 1e-5
+	mcolTwoPi  = 2.0 * math.Pi
+	mcolHalfPi = 0.5 * math.Pi
 )
 
 // MeshColliderOptions configures ColliderMeshBuilt and ColliderMeshGLB.

@@ -1412,7 +1412,7 @@ func cybrBuildNeonSignRig(bs *cybrBuilderSet, w, d, h float64, rng *cybrRNG) {
 	signY0 := baseH + 0.96
 	signY1 := mastTop - 0.22
 	// Mounting brackets.
-	for _, by := range []float64{signY0 + 0.24, 0.5*(signY0+signY1), signY1 - 0.24} {
+	for _, by := range []float64{signY0 + 0.24, 0.5 * (signY0 + signY1), signY1 - 0.24} {
 		bs.chrome.addBox(mastX+chordOff, by-0.03, -0.05, signX0+0.06, by+0.03, 0.05)
 	}
 	// Signboard gunmetal chassis + frosted acrylic diffuser faces.

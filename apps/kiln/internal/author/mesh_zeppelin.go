@@ -615,8 +615,8 @@ type mzplVec3 struct {
 	x, y, z float64
 }
 
-func mzplAdd(a, b mzplVec3) mzplVec3       { return mzplVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mzplSub(a, b mzplVec3) mzplVec3       { return mzplVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mzplAdd(a, b mzplVec3) mzplVec3           { return mzplVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mzplSub(a, b mzplVec3) mzplVec3           { return mzplVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mzplScale(a mzplVec3, s float64) mzplVec3 { return mzplVec3{a.x * s, a.y * s, a.z * s} }
 
 func mzplCross(a, b mzplVec3) mzplVec3 {

@@ -1149,7 +1149,7 @@ func mchtBuildRickshaw(b *mchtBuilder, cfg mchtNormalizedOpts, rng *mchtRNG) {
 		W*0.94, L*0.34, L*0.035)
 	// Side armrests & brass rail trim.
 	for _, side := range []float64{-1, 1} {
-		sx := side * (W*0.46)
+		sx := side * (W * 0.46)
 		mchtAddBox(b.buckets[mchtMatBody], sx, cabBaseY+L*0.21, seatCenterZ+L*0.01, L*0.032, L*0.16, seatLen*0.96)
 		mchtAddCylinder(b.buckets[mchtMatTrim],
 			[3]float64{sx, cabBaseY + L*0.30, seatBackZ},

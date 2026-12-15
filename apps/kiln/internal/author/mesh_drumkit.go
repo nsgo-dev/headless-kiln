@@ -558,8 +558,8 @@ type mdrmVec3 struct {
 	x, y, z float64
 }
 
-func mdrmAdd(a, b mdrmVec3) mdrmVec3       { return mdrmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mdrmSub(a, b mdrmVec3) mdrmVec3       { return mdrmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mdrmAdd(a, b mdrmVec3) mdrmVec3           { return mdrmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mdrmSub(a, b mdrmVec3) mdrmVec3           { return mdrmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mdrmScale(a mdrmVec3, s float64) mdrmVec3 { return mdrmVec3{a.x * s, a.y * s, a.z * s} }
 
 func mdrmCross(a, b mdrmVec3) mdrmVec3 {
@@ -1020,8 +1020,8 @@ func mdrmAddBoomCymbalStand(m *mdrmKitMeshes, standX, standZ, standH float64, cy
 // mdrmAddKickPedal builds a grounded bass drum kick pedal with footboard and beater striking the batter head.
 func mdrmAddKickPedal(m *mdrmKitMeshes, bassCenter mdrmVec3, bassDepth float64, yaw float64) {
 	c, s := math.Cos(yaw), math.Sin(yaw)
-	fwd := mdrmVec3{s, 0, c}      // toward front of bass drum (+Z when yaw=0)
-	right := mdrmVec3{c, 0, -s}   // local +X
+	fwd := mdrmVec3{s, 0, c}    // toward front of bass drum (+Z when yaw=0)
+	right := mdrmVec3{c, 0, -s} // local +X
 	up := mdrmVec3{0, 1, 0}
 
 	batterPos := mdrmAdd(bassCenter, mdrmScale(fwd, -bassDepth*0.5-0.02))

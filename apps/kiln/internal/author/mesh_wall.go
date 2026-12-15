@@ -17,21 +17,21 @@ import (
 )
 
 const (
-	mwllDefaultStyle       = "solid"
-	mwllDefaultWidth       = 4.0
-	mwllDefaultHeight      = 3.0
-	mwllDefaultThickness   = 0.3
-	mwllDefaultDoorWidth   = 1.2
-	mwllDefaultDoorHeight  = 2.2
-	mwllDefaultWinWidth    = 1.4
-	mwllDefaultWinHeight   = 1.2
-	mwllDefaultSillHeight  = 1.0
-	mwllDefaultUVScale     = 1.0
-	mwllDefaultColor       = "#b8b0a4"
-	mwllDefaultTrimColor   = "#5a4a3c"
-	mwllArchSegs           = 12
-	mwllWallRoughness      = 0.85
-	mwllTrimRoughness      = 0.65
+	mwllDefaultStyle      = "solid"
+	mwllDefaultWidth      = 4.0
+	mwllDefaultHeight     = 3.0
+	mwllDefaultThickness  = 0.3
+	mwllDefaultDoorWidth  = 1.2
+	mwllDefaultDoorHeight = 2.2
+	mwllDefaultWinWidth   = 1.4
+	mwllDefaultWinHeight  = 1.2
+	mwllDefaultSillHeight = 1.0
+	mwllDefaultUVScale    = 1.0
+	mwllDefaultColor      = "#b8b0a4"
+	mwllDefaultTrimColor  = "#5a4a3c"
+	mwllArchSegs          = 12
+	mwllWallRoughness     = 0.85
+	mwllTrimRoughness     = 0.65
 )
 
 // MeshWallOptions configures BuildMeshWall and WriteMeshWallGLB.

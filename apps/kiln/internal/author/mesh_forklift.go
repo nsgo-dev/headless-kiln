@@ -599,8 +599,8 @@ func mfrkBuildWarehouse(cfg mfrkNormalizedOpts, rng *mfrkRNG, ms *mfrkMeshSet) {
 
 	// Lower steel underframe & axles.
 	mfrkAddBox(ms.steel, 0, chassisBottomY+0.07, -0.06*L, bodyW*0.72, 0.14, 0.76*L)
-	mfrkAddCylinder(ms.steel, mfrkVec3{-W*0.44, frontR, frontAxleZ}, mfrkVec3{W*0.44, frontR, frontAxleZ}, 0.055, 0.055, 10, 0, false, true, true)
-	mfrkAddCylinder(ms.steel, mfrkVec3{-W*0.42, rearR, rearAxleZ}, mfrkVec3{W*0.42, rearR, rearAxleZ}, 0.045, 0.045, 10, 0, false, true, true)
+	mfrkAddCylinder(ms.steel, mfrkVec3{-W * 0.44, frontR, frontAxleZ}, mfrkVec3{W * 0.44, frontR, frontAxleZ}, 0.055, 0.055, 10, 0, false, true, true)
+	mfrkAddCylinder(ms.steel, mfrkVec3{-W * 0.42, rearR, rearAxleZ}, mfrkVec3{W * 0.42, rearR, rearAxleZ}, 0.045, 0.045, 10, 0, false, true, true)
 
 	// Main painted side body panels & wheel arches.
 	sideH := deckY - chassisBottomY
@@ -716,7 +716,7 @@ func mfrkBuildReach(cfg mfrkNormalizedOpts, rng *mfrkRNG, ms *mfrkMeshSet) {
 	}
 	// Rear drive/caster wheels tucked under powerhead.
 	for _, sign := range []float64{-1, 1} {
-		mfrkAddWheel(ms, mfrkVec3{sign * (bodyW*0.36), driveR, rearZ + 0.16*L}, driveR, 0.11, segs, false, rng.float64()*math.Pi)
+		mfrkAddWheel(ms, mfrkVec3{sign * (bodyW * 0.36), driveR, rearZ + 0.16*L}, driveR, 0.11, segs, false, rng.float64()*math.Pi)
 	}
 
 	// Tall narrow overhead safety guard cage.
@@ -773,8 +773,8 @@ func mfrkBuildTerrain(cfg mfrkNormalizedOpts, rng *mfrkRNG, ms *mfrkMeshSet) {
 
 	// Heavy tubular steel chassis & differential axles.
 	mfrkAddBox(ms.steel, 0, chassisBottomY+0.11, -0.05*L, bodyW*0.86, 0.22, 0.78*L)
-	mfrkAddCylinder(ms.steel, mfrkVec3{-W*0.44, frontR, frontAxleZ}, mfrkVec3{W*0.44, frontR, frontAxleZ}, 0.08, 0.08, 12, 0, false, true, true)
-	mfrkAddCylinder(ms.steel, mfrkVec3{-W*0.42, rearR, rearAxleZ}, mfrkVec3{W*0.42, rearR, rearAxleZ}, 0.068, 0.068, 12, 0, false, true, true)
+	mfrkAddCylinder(ms.steel, mfrkVec3{-W * 0.44, frontR, frontAxleZ}, mfrkVec3{W * 0.44, frontR, frontAxleZ}, 0.08, 0.08, 12, 0, false, true, true)
+	mfrkAddCylinder(ms.steel, mfrkVec3{-W * 0.42, rearR, rearAxleZ}, mfrkVec3{W * 0.42, rearR, rearAxleZ}, 0.068, 0.068, 12, 0, false, true, true)
 
 	// Painted main body & mudguards.
 	mfrkAddBox(ms.paint, 0, chassisBottomY+0.42, -0.06*L, bodyW, 0.56, 0.68*L)
@@ -863,8 +863,8 @@ func mfrkBuildContainer(cfg mfrkNormalizedOpts, rng *mfrkRNG, ms *mfrkMeshSet) {
 
 	// Massive steel box-girder chassis & heavy axles.
 	mfrkAddBox(ms.steel, 0, chassisBottomY+0.18, -0.06*L, bodyW*0.86, 0.36, 0.80*L)
-	mfrkAddCylinder(ms.steel, mfrkVec3{-W*0.46, frontR, frontAxleZ}, mfrkVec3{W*0.46, frontR, frontAxleZ}, 0.12, 0.12, 14, 0, false, true, true)
-	mfrkAddCylinder(ms.steel, mfrkVec3{-W*0.42, rearR, rearAxleZ}, mfrkVec3{W*0.42, rearR, rearAxleZ}, 0.10, 0.10, 14, 0, false, true, true)
+	mfrkAddCylinder(ms.steel, mfrkVec3{-W * 0.46, frontR, frontAxleZ}, mfrkVec3{W * 0.46, frontR, frontAxleZ}, 0.12, 0.12, 14, 0, false, true, true)
+	mfrkAddCylinder(ms.steel, mfrkVec3{-W * 0.42, rearR, rearAxleZ}, mfrkVec3{W * 0.42, rearR, rearAxleZ}, 0.10, 0.10, 14, 0, false, true, true)
 
 	// Painted main industrial hull & side engine bays.
 	mfrkAddBox(ms.paint, 0, chassisBottomY+0.68, -0.08*L, bodyW, 0.92, 0.70*L)
@@ -1385,8 +1385,8 @@ type mfrkVec3 struct {
 	x, y, z float64
 }
 
-func mfrkAdd(a, b mfrkVec3) mfrkVec3         { return mfrkVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mfrkSub(a, b mfrkVec3) mfrkVec3         { return mfrkVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mfrkAdd(a, b mfrkVec3) mfrkVec3           { return mfrkVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mfrkSub(a, b mfrkVec3) mfrkVec3           { return mfrkVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mfrkScale(a mfrkVec3, s float64) mfrkVec3 { return mfrkVec3{a.x * s, a.y * s, a.z * s} }
 
 func mfrkCross(a, b mfrkVec3) mfrkVec3 {

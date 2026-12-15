@@ -602,8 +602,8 @@ type mmfrVec3 struct {
 	x, y, z float64
 }
 
-func mmfrAdd(a, b mmfrVec3) mmfrVec3      { return mmfrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mmfrSub(a, b mmfrVec3) mmfrVec3      { return mmfrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mmfrAdd(a, b mmfrVec3) mmfrVec3           { return mmfrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mmfrSub(a, b mmfrVec3) mmfrVec3           { return mmfrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mmfrScale(a mmfrVec3, s float64) mmfrVec3 { return mmfrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mmfrCross(a, b mmfrVec3) mmfrVec3 {

@@ -775,7 +775,7 @@ func mwgnBuildCovered(cfg mwgnNormalizedOpts, rng *mwgnRNG, b *mwgnBuckets, bedB
 		barrelH := math.Min(0.54, cfg.length*0.18)
 		bx := halfW + flareX*0.8 + barrelR*0.92
 		by := deckTopY + sideH*0.52
-		bz := -halfL * 0.12 + (rng.float64()-0.5)*0.12
+		bz := -halfL*0.12 + (rng.float64()-0.5)*0.12
 		mwgnAddBarrel(b.accent, b.iron, bx, by, bz, barrelR, barrelH, 1, cfg.segments)
 		// Mounting bracket cradling the water barrel.
 		mwgnAddBox(b.wood, halfW+flareX*0.6+barrelR*0.4, by-barrelH*0.52, bz, barrelR*1.4, 0.04, 0.14)

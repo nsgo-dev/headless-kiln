@@ -313,7 +313,7 @@ func BuildMeshGrid(opts MeshGridOptions) (*scenemodel.Built, MeshGridReport, err
 	skirtVertCount := 0
 	skirtTriCount := 0
 	if cfg.skirtDepth > 0 {
-		skirtVertCount = 2*(cols+cols+rows+rows)
+		skirtVertCount = 2 * (cols + cols + rows + rows)
 		skirtTriCount = 4 * (cfg.segsX + cfg.segsZ)
 	}
 

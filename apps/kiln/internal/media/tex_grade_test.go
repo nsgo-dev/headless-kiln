@@ -115,7 +115,7 @@ func TestGradeHSV(t *testing.T) {
 
 func TestGradeLevelsRemap(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 3, 1))
-	img.SetNRGBA(0, 0, color.NRGBA{R: 51, G: 51, B: 51, A: 255})   // 0.2
+	img.SetNRGBA(0, 0, color.NRGBA{R: 51, G: 51, B: 51, A: 255})    // 0.2
 	img.SetNRGBA(1, 0, color.NRGBA{R: 128, G: 128, B: 128, A: 255}) // ~0.5
 	img.SetNRGBA(2, 0, color.NRGBA{R: 204, G: 204, B: 204, A: 255}) // 0.8
 

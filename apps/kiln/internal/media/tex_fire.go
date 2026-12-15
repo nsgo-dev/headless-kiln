@@ -410,7 +410,7 @@ func tfirEvalFireball(opts TexFireOptions, px, py, rMax float64) (density, temp 
 
 	// Intense white-hot explosion core.
 	core := math.Exp(-(r * r) / 0.11)
-	midGlow := math.Exp(-(qr * qr) / 0.28) * (0.7 + 0.3*billow)
+	midGlow := math.Exp(-(qr*qr)/0.28) * (0.7 + 0.3*billow)
 
 	// Density stays fuller than temperature near the outer rim to create a smoky crimson-rimmed silhouette.
 	density = tfirClamp01(tfirSmoothstep(0.06, 0.52, puff+core*0.35) * opts.Intensity)

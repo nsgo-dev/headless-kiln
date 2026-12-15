@@ -697,12 +697,12 @@ func twrnEvalAirlock(p twrnParams, u, v float64) twrnSample {
 	litAmber := [3]float64{
 		twrnClamp01(p.color1[0]*1.06 + 0.06),
 		twrnClamp01(p.color1[1]*0.74 + 0.02),
-		twrnClamp01(p.color1[2]*0.32),
+		twrnClamp01(p.color1[2] * 0.32),
 	}
 	stripGlow := [3]float64{
 		twrnClamp01(p.color1[0]*1.10 + 0.10),
 		twrnClamp01(p.color1[1]*0.58 + 0.04),
-		twrnClamp01(p.color1[2]*0.22),
+		twrnClamp01(p.color1[2] * 0.22),
 	}
 
 	baseAlbedo := twrnLerpRGB(channelAlbedo, deckAlbedo, inDeck)

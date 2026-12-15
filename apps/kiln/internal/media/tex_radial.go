@@ -396,7 +396,7 @@ func tradEvalShape(opts TexRadialOptions, px, py, r, rMax float64) (intensity, h
 		u := tradClamp01(1.0 - r/rMax)
 		radialEnv := math.Pow(u, 0.55+0.32*falloff)
 		swirl := arm * radialEnv * tradSmoothstep(0.02, 0.20, r)
-		core := 0.85 * math.Exp(-(r * r) / 0.035)
+		core := 0.85 * math.Exp(-(r*r)/0.035)
 		aura := 0.22 * math.Pow(u, falloff)
 		intensity = tradClamp01(core + 0.95*swirl + aura)
 		heat = tradClamp01(core + 0.65*swirl*swirl)

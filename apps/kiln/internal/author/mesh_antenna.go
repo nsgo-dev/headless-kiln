@@ -121,17 +121,17 @@ type mantPalette struct {
 }
 
 type mantNormalizedOpts struct {
-	style      string
-	height     float64
-	elements   int
-	lit        bool
-	mastHex    string
-	panelHex   string
-	glowHex    string
-	mastLin    math3d.Vec4
-	panelLin   math3d.Vec4
-	glowLin    math3d.Vec4
-	palette    mantPalette
+	style    string
+	height   float64
+	elements int
+	lit      bool
+	mastHex  string
+	panelHex string
+	glowHex  string
+	mastLin  math3d.Vec4
+	panelLin math3d.Vec4
+	glowLin  math3d.Vec4
+	palette  mantPalette
 }
 
 func mantPaletteForStyle(style string) mantPalette {
@@ -820,7 +820,7 @@ func mantBuildSciFi(cfg mantNormalizedOpts, mastB, panelB, glowB *mantBuilder) {
 	// Heavy hexagonal armored pedestal base grounded at Y = 0.
 	pedH := h * 0.075
 	mastB.addCylinder(mantV3{0, 0, 0}, mantV3{0, pedH, 0}, baseR, baseR*0.86, 6, true, true)
-	panelB.addCylinder(mantV3{0, pedH, 0}, mantV3{0, pedH*1.35, 0}, baseR*0.80, baseR*0.66, 6, true, true)
+	panelB.addCylinder(mantV3{0, pedH, 0}, mantV3{0, pedH * 1.35, 0}, baseR*0.80, baseR*0.66, 6, true, true)
 
 	// 3 angular buttress fins rising from the base into the central spire.
 	for i := 0; i < 3; i++ {

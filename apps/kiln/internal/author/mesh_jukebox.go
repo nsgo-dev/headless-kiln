@@ -1374,7 +1374,7 @@ func mjbkAddArchedPrism(m *mjbkSubmesh, cx, yBase, ySpring, archRx, archRy, z0, 
 	fCenter := m.addVertex(cx, midY, z1, 0, 0, 1, 0.5, 0.5)
 	fStart := uint32(len(m.positions))
 	for _, p := range pts {
-		u := (p.x-(cx-archRx))/(2*archRx)
+		u := (p.x - (cx - archRx)) / (2 * archRx)
 		v := (p.y - yBase) / (ySpring + archRy - yBase)
 		m.addVertex(p.x, p.y, z1, 0, 0, 1, u, v)
 	}

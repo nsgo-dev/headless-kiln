@@ -724,9 +724,9 @@ func mphbBuildJapanese(bodyB, intB, glassB, glowB *mphbBuilder, cfg mphbNormaliz
 
 	// Freestanding Japanese green payphone pedestal & angled card-phone terminal.
 	pedZ := backZ + 0.24
-	intB.addBox(0, 0.56, pedZ, 0.26, 0.94, 0.22)     // pedestal column
-	intB.addBox(0, 1.04, pedZ+0.04, 0.42, 0.04, 0.32) // writing counter
-	intB.addBox(0, 1.24, pedZ-0.01, 0.28, 0.34, 0.20) // payphone body
+	intB.addBox(0, 0.56, pedZ, 0.26, 0.94, 0.22)         // pedestal column
+	intB.addBox(0, 1.04, pedZ+0.04, 0.42, 0.04, 0.32)    // writing counter
+	intB.addBox(0, 1.24, pedZ-0.01, 0.28, 0.34, 0.20)    // payphone body
 	bodyB.addBox(0, 1.26, pedZ+0.095, 0.16, 0.12, 0.025) // keypad/display faceplate
 	// Handset resting on left cradle.
 	intB.addRotBox(-0.155, 1.24, pedZ+0.02, 0.045, 0.22, 0.050, rng.signed(0.06), -0.155, pedZ+0.02)

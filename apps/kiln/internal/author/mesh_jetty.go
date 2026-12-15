@@ -1196,8 +1196,8 @@ type mjtyVec3 struct {
 	x, y, z float64
 }
 
-func mjtyAdd(a, b mjtyVec3) mjtyVec3        { return mjtyVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mjtySub(a, b mjtyVec3) mjtyVec3        { return mjtyVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mjtyAdd(a, b mjtyVec3) mjtyVec3           { return mjtyVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mjtySub(a, b mjtyVec3) mjtyVec3           { return mjtyVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mjtyScale(a mjtyVec3, s float64) mjtyVec3 { return mjtyVec3{a.x * s, a.y * s, a.z * s} }
 
 func mjtyCross(a, b mjtyVec3) mjtyVec3 {
@@ -1274,10 +1274,10 @@ func mjtyAddTaperedBox(m *mjtySubmesh, cx, y0, y1, cz, sx0, sz0, sx1, sz1, rotY 
 	avgZ := (sz0 + sz1) * 0.5
 
 	// CCW winding viewed from outside for outward normals.
-	m.addFlatQuad(pts[3], pts[2], pts[6], pts[7], avgX, h) // +Z front
-	m.addFlatQuad(pts[1], pts[0], pts[4], pts[5], avgX, h) // -Z back
-	m.addFlatQuad(pts[2], pts[1], pts[5], pts[6], avgZ, h) // +X right
-	m.addFlatQuad(pts[0], pts[3], pts[7], pts[4], avgZ, h) // -X left
+	m.addFlatQuad(pts[3], pts[2], pts[6], pts[7], avgX, h)  // +Z front
+	m.addFlatQuad(pts[1], pts[0], pts[4], pts[5], avgX, h)  // -Z back
+	m.addFlatQuad(pts[2], pts[1], pts[5], pts[6], avgZ, h)  // +X right
+	m.addFlatQuad(pts[0], pts[3], pts[7], pts[4], avgZ, h)  // -X left
 	m.addFlatQuad(pts[7], pts[6], pts[5], pts[4], sx1, sz1) // +Y top
 	m.addFlatQuad(pts[0], pts[1], pts[2], pts[3], sx0, sz0) // -Y bottom
 }

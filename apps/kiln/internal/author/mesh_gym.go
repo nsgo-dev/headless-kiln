@@ -484,8 +484,8 @@ type mgymVec3 struct {
 	x, y, z float64
 }
 
-func mgymAdd(a, b mgymVec3) mgymVec3        { return mgymVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mgymSub(a, b mgymVec3) mgymVec3        { return mgymVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mgymAdd(a, b mgymVec3) mgymVec3           { return mgymVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mgymSub(a, b mgymVec3) mgymVec3           { return mgymVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mgymScale(a mgymVec3, s float64) mgymVec3 { return mgymVec3{a.x * s, a.y * s, a.z * s} }
 
 func mgymCross(a, b mgymVec3) mgymVec3 {

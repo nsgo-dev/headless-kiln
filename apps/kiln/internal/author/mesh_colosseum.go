@@ -35,22 +35,22 @@ const (
 	mclsMinSeatRows = 3
 	mclsMaxSeatRows = 24
 
-	mclsRomanStone      = "#d4c5a9"
-	mclsRomanSand       = "#c9ab7a"
-	mclsRomanTrim       = "#bfb094"
-	mclsRomanAccent     = "#9e2a2b"
-	mclsGreekStone      = "#dcd8ce"
-	mclsGreekSand       = "#b8a98e"
-	mclsGreekTrim       = "#cfc9bc"
-	mclsGreekAccent     = "#a8844c"
-	mclsTournStone      = "#9c9588"
-	mclsTournSand       = "#c7aa78"
-	mclsTournTrim       = "#6e4b2e"
-	mclsTournAccent     = "#b52626"
-	mclsSciFiStone      = "#2d3540"
-	mclsSciFiSand       = "#183044"
-	mclsSciFiTrim       = "#475569"
-	mclsSciFiAccent     = "#22d3ee"
+	mclsRomanStone  = "#d4c5a9"
+	mclsRomanSand   = "#c9ab7a"
+	mclsRomanTrim   = "#bfb094"
+	mclsRomanAccent = "#9e2a2b"
+	mclsGreekStone  = "#dcd8ce"
+	mclsGreekSand   = "#b8a98e"
+	mclsGreekTrim   = "#cfc9bc"
+	mclsGreekAccent = "#a8844c"
+	mclsTournStone  = "#9c9588"
+	mclsTournSand   = "#c7aa78"
+	mclsTournTrim   = "#6e4b2e"
+	mclsTournAccent = "#b52626"
+	mclsSciFiStone  = "#2d3540"
+	mclsSciFiSand   = "#183044"
+	mclsSciFiTrim   = "#475569"
+	mclsSciFiAccent = "#22d3ee"
 )
 
 // MeshColosseumOptions configures BuildMeshColosseum and WriteMeshColosseumGLB.
@@ -488,11 +488,11 @@ type mclsVec3 struct {
 	x, y, z float64
 }
 
-func mclsAdd(a, b mclsVec3) mclsVec3      { return mclsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mclsSub(a, b mclsVec3) mclsVec3      { return mclsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mclsAdd(a, b mclsVec3) mclsVec3           { return mclsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mclsSub(a, b mclsVec3) mclsVec3           { return mclsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mclsScale(a mclsVec3, s float64) mclsVec3 { return mclsVec3{a.x * s, a.y * s, a.z * s} }
-func mclsDot(a, b mclsVec3) float64       { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mclsLen(a mclsVec3) float64          { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mclsDot(a, b mclsVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mclsLen(a mclsVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mclsCross(a, b mclsVec3) mclsVec3 {
 	return mclsVec3{

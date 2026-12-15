@@ -775,7 +775,7 @@ func tdmgEvalSplatter(st *tdmgState, nx, ny float64) (r, g, b, a float64) {
 	gCol := baseCol[1]*shade + gloss
 	bCol := baseCol[2]*shade + gloss
 
-	return tdmgClamp01(rCol), tdmgClamp01(gCol), tdmgClamp01(bCol), tdmgClamp01(alpha*0.95)
+	return tdmgClamp01(rCol), tdmgClamp01(gCol), tdmgClamp01(bCol), tdmgClamp01(alpha * 0.95)
 }
 
 func tdmgParseHexColor(raw string) ([3]float64, error) {

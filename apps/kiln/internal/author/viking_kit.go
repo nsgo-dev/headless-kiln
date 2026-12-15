@@ -217,15 +217,15 @@ type vkngMeshBuilder struct {
 }
 
 type vkngBuilderSet struct {
-	tarredOak vkngMeshBuilder
+	tarredOak  vkngMeshBuilder
 	carvedWood vkngMeshBuilder
-	granite   vkngMeshBuilder
-	iron      vkngMeshBuilder
-	bronze    vkngMeshBuilder
-	crimson   vkngMeshBuilder
-	ochre     vkngMeshBuilder
-	wool      vkngMeshBuilder
-	embers    vkngMeshBuilder
+	granite    vkngMeshBuilder
+	iron       vkngMeshBuilder
+	bronze     vkngMeshBuilder
+	crimson    vkngMeshBuilder
+	ochre      vkngMeshBuilder
+	wool       vkngMeshBuilder
+	embers     vkngMeshBuilder
 }
 
 func (bs *vkngBuilderSet) allBuilders() []*vkngMeshBuilder {

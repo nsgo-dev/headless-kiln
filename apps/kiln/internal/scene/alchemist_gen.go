@@ -122,38 +122,38 @@ func alchDefaultDims(preset string) (alchDefaults, bool) {
 }
 
 type alchPalette struct {
-	agedOak          math3d.Vec4
-	darkTimber       math3d.Vec4
-	brass            math3d.Vec4
-	copper           math3d.Vec4
-	darkIron         math3d.Vec4
-	carvedStone      math3d.Vec4
-	flaskGlass       math3d.Vec4
-	cork             math3d.Vec4
-	leather          math3d.Vec4
-	parchment        math3d.Vec4
-	driedHerbs       math3d.Vec4
-	potionPrimary    math3d.Vec4
-	potionPrimEmit   math3d.Vec3
-	potionSecondary  math3d.Vec4
-	potionSecEmit    math3d.Vec3
-	crystalBase      math3d.Vec4
-	crystalEmit      math3d.Vec3
-	skyZenith        string
-	skyHorizon       string
-	skyGround        string
-	ambientHex       string
-	fogHex           string
-	keyHex           string
-	rimHex           string
-	pointHex         string
-	ambInt           float32
-	iblInt           float32
-	keyInt           float32
-	rimInt           float32
-	pointInt         float32
-	fogDensity       float32
-	exposure         float32
+	agedOak         math3d.Vec4
+	darkTimber      math3d.Vec4
+	brass           math3d.Vec4
+	copper          math3d.Vec4
+	darkIron        math3d.Vec4
+	carvedStone     math3d.Vec4
+	flaskGlass      math3d.Vec4
+	cork            math3d.Vec4
+	leather         math3d.Vec4
+	parchment       math3d.Vec4
+	driedHerbs      math3d.Vec4
+	potionPrimary   math3d.Vec4
+	potionPrimEmit  math3d.Vec3
+	potionSecondary math3d.Vec4
+	potionSecEmit   math3d.Vec3
+	crystalBase     math3d.Vec4
+	crystalEmit     math3d.Vec3
+	skyZenith       string
+	skyHorizon      string
+	skyGround       string
+	ambientHex      string
+	fogHex          string
+	keyHex          string
+	rimHex          string
+	pointHex        string
+	ambInt          float32
+	iblInt          float32
+	keyInt          float32
+	rimInt          float32
+	pointInt        float32
+	fogDensity      float32
+	exposure        float32
 }
 
 func alchResolveStyle(style string) (string, alchPalette, error) {
@@ -1145,8 +1145,8 @@ func alchBuildHerbRack(bs *alchBuilderSet, ox, oz, yaw float64, rng *alchRNG) {
 		// Base runner foot.
 		alchAddBox(&sub.darkTimber, px, 0.04, 0, 0.10, 0.08, d)
 		// Twin angled A-frame legs meeting at top cap.
-		alchAddTube(&sub.agedOak, [3]float64{px, 0.06, -d*0.42}, [3]float64{px, h - 0.08, -0.04}, 0.042, 0.036, 8, true, true)
-		alchAddTube(&sub.agedOak, [3]float64{px, 0.06, d*0.42}, [3]float64{px, h - 0.08, 0.04}, 0.042, 0.036, 8, true, true)
+		alchAddTube(&sub.agedOak, [3]float64{px, 0.06, -d * 0.42}, [3]float64{px, h - 0.08, -0.04}, 0.042, 0.036, 8, true, true)
+		alchAddTube(&sub.agedOak, [3]float64{px, 0.06, d * 0.42}, [3]float64{px, h - 0.08, 0.04}, 0.042, 0.036, 8, true, true)
 		// Iron corner strap at apex.
 		alchAddBox(&sub.darkIron, px, h-0.07, 0, 0.11, 0.09, 0.14)
 	}

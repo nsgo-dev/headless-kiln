@@ -1050,7 +1050,7 @@ func stblBuildHayCart(bs *stblBuilderSet, ox, oy, oz, yaw, w, d, h float64, rng 
 	// Chassis longitudinal stringers extending forward into twin horse shafts.
 	shaftEndZ := d * 0.50
 	for _, side := range []float64{-1, 1} {
-		sx := side * (bedW*0.38)
+		sx := side * (bedW * 0.38)
 		f.beam(&bs.agedOak, [3]float64{sx, bedY - 0.04, bedZ - bedL*0.48}, [3]float64{sx, bedY - 0.02, bedZ + bedL*0.50}, 0.075, 0.085)
 		// Slightly converging front pulling shafts.
 		f.beam(&bs.agedOak, [3]float64{sx, bedY - 0.02, bedZ + bedL*0.48}, [3]float64{side * (bedW * 0.30), bedY - 0.06, shaftEndZ}, 0.065, 0.065)

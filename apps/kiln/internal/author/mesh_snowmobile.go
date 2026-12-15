@@ -622,8 +622,8 @@ type msnmVec3 struct {
 	x, y, z float64
 }
 
-func msnmAdd(a, b msnmVec3) msnmVec3       { return msnmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msnmSub(a, b msnmVec3) msnmVec3       { return msnmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msnmAdd(a, b msnmVec3) msnmVec3           { return msnmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msnmSub(a, b msnmVec3) msnmVec3           { return msnmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msnmScale(a msnmVec3, s float64) msnmVec3 { return msnmVec3{a.x * s, a.y * s, a.z * s} }
 
 func msnmCross(a, b msnmVec3) msnmVec3 {
@@ -811,14 +811,14 @@ type msnmLoftSection struct {
 
 func (s msnmLoftSection) ring() []msnmVec3 {
 	return []msnmVec3{
-		{s.wBot, s.yBot, s.z},           // 0: bottom-right
-		{s.wMid, s.yMid, s.z},           // 1: mid-right
-		{s.wTop, s.yTop, s.z},           // 2: top-right
-		{0, s.yTop + s.crown, s.z},      // 3: top-center ridge
-		{-s.wTop, s.yTop, s.z},          // 4: top-left
-		{-s.wMid, s.yMid, s.z},          // 5: mid-left
-		{-s.wBot, s.yBot, s.z},          // 6: bottom-left
-		{0, s.yBot, s.z},                // 7: bottom-center
+		{s.wBot, s.yBot, s.z},      // 0: bottom-right
+		{s.wMid, s.yMid, s.z},      // 1: mid-right
+		{s.wTop, s.yTop, s.z},      // 2: top-right
+		{0, s.yTop + s.crown, s.z}, // 3: top-center ridge
+		{-s.wTop, s.yTop, s.z},     // 4: top-left
+		{-s.wMid, s.yMid, s.z},     // 5: mid-left
+		{-s.wBot, s.yBot, s.z},     // 6: bottom-left
+		{0, s.yBot, s.z},           // 7: bottom-center
 	}
 }
 

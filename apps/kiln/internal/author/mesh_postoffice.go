@@ -550,8 +550,8 @@ type mpstVec3 struct {
 	x, y, z float64
 }
 
-func mpstAdd(a, b mpstVec3) mpstVec3       { return mpstVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mpstSub(a, b mpstVec3) mpstVec3       { return mpstVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mpstAdd(a, b mpstVec3) mpstVec3           { return mpstVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mpstSub(a, b mpstVec3) mpstVec3           { return mpstVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mpstScale(a mpstVec3, s float64) mpstVec3 { return mpstVec3{a.x * s, a.y * s, a.z * s} }
 
 func mpstCross(a, b mpstVec3) mpstVec3 {
@@ -961,9 +961,9 @@ func mpstAddWindow(trim, glass *mpstSubmesh, cx, cy, cz, w, h float64, face stri
 		}
 		// Outer surround.
 		mpstAddBox(trim, cx, cy-h*0.5-frameT*0.5, cz+sign*depth*0.5, w+sillOver*2, frameT*1.3, depth*1.5) // sill
-		mpstAddBox(trim, cx, cy+h*0.5-frameT*0.2, cz+sign*depth*0.45, w+frameT*2, frameT*1.4, depth*1.3) // lintel
-		mpstAddBox(trim, cx-w*0.5-frameT*0.5, cy-h*0.5, cz+sign*depth*0.35, frameT, h, depth)            // left jamb
-		mpstAddBox(trim, cx+w*0.5+frameT*0.5, cy-h*0.5, cz+sign*depth*0.35, frameT, h, depth)            // right jamb
+		mpstAddBox(trim, cx, cy+h*0.5-frameT*0.2, cz+sign*depth*0.45, w+frameT*2, frameT*1.4, depth*1.3)  // lintel
+		mpstAddBox(trim, cx-w*0.5-frameT*0.5, cy-h*0.5, cz+sign*depth*0.35, frameT, h, depth)             // left jamb
+		mpstAddBox(trim, cx+w*0.5+frameT*0.5, cy-h*0.5, cz+sign*depth*0.35, frameT, h, depth)             // right jamb
 		// Glass pane.
 		mpstAddBox(glass, cx, cy-h*0.5, cz+sign*0.02, w, h, 0.05)
 		// Muntins.
@@ -1189,10 +1189,10 @@ func mpstBuildClassical(cfg mpstNormalizedOpts, rng *mpstRNG, b mpstBuckets) {
 	// Clock hands varied deterministically by seed.
 	handAngle := rng.float64() * math.Pi * 2.0
 	mpstAddCylinderOriented(b.door, mpstVec3{0, clockY, clockZ + 0.12},
-		mpstVec3{math.Cos(handAngle) * clockR * 0.65, clockY + math.Sin(handAngle) * clockR * 0.65, clockZ + 0.12},
+		mpstVec3{math.Cos(handAngle) * clockR * 0.65, clockY + math.Sin(handAngle)*clockR*0.65, clockZ + 0.12},
 		0.022, 0.015, 6, true, true)
 	mpstAddCylinderOriented(b.door, mpstVec3{0, clockY, clockZ + 0.12},
-		mpstVec3{math.Cos(handAngle*0.25+1.1) * clockR * 0.42, clockY + math.Sin(handAngle*0.25+1.1) * clockR * 0.42, clockZ + 0.12},
+		mpstVec3{math.Cos(handAngle*0.25+1.1) * clockR * 0.42, clockY + math.Sin(handAngle*0.25+1.1)*clockR*0.42, clockZ + 0.12},
 		0.026, 0.018, 6, true, true)
 	// Sculpted eagle wings flanking the clock bezel.
 	for _, sign := range []float64{-1, 1} {

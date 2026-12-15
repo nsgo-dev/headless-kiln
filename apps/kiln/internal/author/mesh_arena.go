@@ -270,8 +270,8 @@ type marnVec3 struct {
 	x, y, z float64
 }
 
-func marnAdd(a, b marnVec3) marnVec3       { return marnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func marnSub(a, b marnVec3) marnVec3       { return marnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func marnAdd(a, b marnVec3) marnVec3           { return marnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func marnSub(a, b marnVec3) marnVec3           { return marnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func marnScale(a marnVec3, s float64) marnVec3 { return marnVec3{a.x * s, a.y * s, a.z * s} }
 func marnCross(a, b marnVec3) marnVec3 {
 	return marnVec3{

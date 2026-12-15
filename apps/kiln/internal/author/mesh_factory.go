@@ -536,8 +536,8 @@ type mfctVec3 struct {
 	x, y, z float64
 }
 
-func mfctAdd(a, b mfctVec3) mfctVec3          { return mfctVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mfctSub(a, b mfctVec3) mfctVec3          { return mfctVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mfctAdd(a, b mfctVec3) mfctVec3           { return mfctVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mfctSub(a, b mfctVec3) mfctVec3           { return mfctVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mfctScale(a mfctVec3, s float64) mfctVec3 { return mfctVec3{a.x * s, a.y * s, a.z * s} }
 
 func mfctCross(a, b mfctVec3) mfctVec3 {

@@ -1756,7 +1756,7 @@ func dyhsBuildFabricBoltShelf(bs *dyhsBuilderSet, w, d, h float64, rng *dyhsRNG)
 	}
 
 	// Unrolled dyed silk swatch cascading over the second shelf edge.
-	swatchY := 0.16 + (usableH/float64(shelfCount)) + 0.055
+	swatchY := 0.16 + (usableH / float64(shelfCount)) + 0.055
 	bs.cloth1.addDrapedCloth(-hw*0.45, swatchY, hd-0.02, 0.34, 0.38, 0.06, 0.018, 0.016, rng.rangeF(0, 3.14), 5, 7)
 
 	// Overhead hanging brass-and-iron inspection lantern mounted to the top cornice.
@@ -1903,7 +1903,7 @@ func dyhsBuildClothWringer(bs *dyhsBuilderSet, w, d, h float64, rng *dyhsRNG) {
 		ang := float64(i) * math.Pi / 3.0
 		bs.iron.addCylinderBetween(
 			[3]float64{wheelX, rollerBotY, 0},
-			[3]float64{wheelX, rollerBotY + wheelR*math.Cos(ang), wheelR*math.Sin(ang)},
+			[3]float64{wheelX, rollerBotY + wheelR*math.Cos(ang), wheelR * math.Sin(ang)},
 			0.011, 0.011, 6, true, true,
 		)
 	}

@@ -1518,7 +1518,7 @@ func lghtBuildFresnelLantern(bs *lghtBuilderSet, w, d, h float64, rng *lghtRNG) 
 	// Cast-iron clockwork access door with brass latch on +Z face.
 	bs.iron.addBox(-0.18, 0.48, baseR*0.34, 0.18, pedH-0.12, baseR*0.44)
 	bs.brass.addBox(-0.14, 0.52, baseR*0.44, 0.14, pedH-0.16, baseR*0.46)
-	bs.brass.addSphere([3]float64{0.09, 0.50 + (pedH-0.62)*0.5, baseR*0.49}, 0.03, 0.03, 0.03, 6, 8)
+	bs.brass.addSphere([3]float64{0.09, 0.50 + (pedH-0.62)*0.5, baseR * 0.49}, 0.03, 0.03, 0.03, 6, 8)
 
 	// Brass clockwork drive gear & governor wheel protruding at pedestal waist.
 	bs.brass.addCylinderBetween([3]float64{0, pedH - 0.22, 0}, [3]float64{baseR * 0.56, pedH - 0.22, 0}, 0.04, 0.04, 8, true, true)
@@ -1633,8 +1633,8 @@ func lghtBuildFoghornShed(bs *lghtBuilderSet, w, d, h float64, rng *lghtRNG) {
 	bs.signalRed.addBox(0.02, plinthH, hd*0.96, doorW*0.48, plinthH+doorH, hd*1.03)
 	bs.iron.addBox(-doorW*0.46, plinthH+0.32, hd*1.03, -doorW*0.14, plinthH+0.39, hd*1.05)
 	bs.iron.addBox(doorW*0.14, plinthH+0.32, hd*1.03, doorW*0.46, plinthH+0.39, hd*1.05)
-	bs.brass.addSphere([3]float64{-0.08, plinthH + doorH*0.48, hd*1.06}, 0.036, 0.036, 0.036, 6, 8)
-	bs.brass.addSphere([3]float64{0.08, plinthH + doorH*0.48, hd*1.06}, 0.036, 0.036, 0.036, 6, 8)
+	bs.brass.addSphere([3]float64{-0.08, plinthH + doorH*0.48, hd * 1.06}, 0.036, 0.036, 0.036, 6, 8)
+	bs.brass.addSphere([3]float64{0.08, plinthH + doorH*0.48, hd * 1.06}, 0.036, 0.036, 0.036, 6, 8)
 	lghtAddWallLantern(bs, [3]float64{doorW*0.58 + 0.24, plinthH + doorH*0.82, hd * 0.96}, [3]float64{0, 0, 1}, 0.95)
 
 	// 6. Side casement windows on -X wall and exterior compressed-air tank on +X wall.

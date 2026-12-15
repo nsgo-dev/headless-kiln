@@ -563,8 +563,8 @@ type mblpVec3 struct {
 	x, y, z float64
 }
 
-func mblpAdd(a, b mblpVec3) mblpVec3       { return mblpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mblpSub(a, b mblpVec3) mblpVec3       { return mblpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mblpAdd(a, b mblpVec3) mblpVec3           { return mblpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mblpSub(a, b mblpVec3) mblpVec3           { return mblpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mblpScale(a mblpVec3, s float64) mblpVec3 { return mblpVec3{a.x * s, a.y * s, a.z * s} }
 
 func mblpCross(a, b mblpVec3) mblpVec3 {
@@ -888,9 +888,9 @@ func mblpAddAirfoilFin(m *mblpSubmesh, rootZ0, rootZ1, tipZ0, tipZ1, rootR, tipR
 		zMid := z0 + 0.62*(z1-z0)
 		base := mblpScale(radDir, r)
 		return [4]mblpVec3{
-			mblpAdd(base, mblpVec3{0, 0, z0}),                        // 0: trailing edge
+			mblpAdd(base, mblpVec3{0, 0, z0}),                                    // 0: trailing edge
 			mblpAdd(mblpAdd(base, mblpScale(latDir, ht)), mblpVec3{0, 0, zMid}),  // 1: +lat max thickness
-			mblpAdd(base, mblpVec3{0, 0, z1}),                        // 2: leading edge
+			mblpAdd(base, mblpVec3{0, 0, z1}),                                    // 2: leading edge
 			mblpAdd(mblpAdd(base, mblpScale(latDir, -ht)), mblpVec3{0, 0, zMid}), // 3: -lat max thickness
 		}
 	}

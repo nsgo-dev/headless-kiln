@@ -12,8 +12,8 @@ import (
 
 func TestBuildSaxophoneAllPresets(t *testing.T) {
 	presets := []struct {
-		name         string
-		wantSubmesh  int
+		name        string
+		wantSubmesh int
 	}{
 		{"alto", 6},
 		{"tenor", 6},

@@ -1585,7 +1585,7 @@ func slrfBuildCombinerBox(bs *slrfBuilderSet, w, d, h float64, rng *slrfRNG) {
 
 	// Rotary DC disconnect switch & HV warning placard on front door.
 	bs.conduit.addBox(-0.14, boxY0+0.20, boxD*0.645, 0.14, boxY0+0.44, boxD*0.67)
-	bs.dark.addRotatedBox([3]float64{0, boxY0 + 0.32, boxD*0.685}, [3]float64{0.16, 0.045, 0.04}, 0, 0, rng.rangeF(-0.3, 0.3))
+	bs.dark.addRotatedBox([3]float64{0, boxY0 + 0.32, boxD * 0.685}, [3]float64{0.16, 0.045, 0.04}, 0, 0, rng.rangeF(-0.3, 0.3))
 
 	// Emissive string-monitoring status display & fault LED.
 	bs.dark.addBox(-0.18, boxY1-0.30, boxD*0.645, 0.10, boxY1-0.14, boxD*0.675)
