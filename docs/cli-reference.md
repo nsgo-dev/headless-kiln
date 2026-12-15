@@ -18523,6 +18523,33 @@ kiln meshgarbage [flags]
 | `-wheel-radius radius` | `0.52` | truck wheel outer radius in meters (> 0) |
 | `-width width` | `2.5` | overall vehicle width in meters (> 0) |
 
+## kiln meshminingrig
+
+Generate procedural mining rig GLBs (bucketwheel, headframe, drillrig, scifi, stampmill) with multi-material PBR.
+
+```sh
+kiln meshminingrig [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | safety handrail and trim color in #RRGGBB hex (empty = preset default) |
+| `-boom-angle degrees` | `14` | boom, backstay, mast, or ore chute elevation degrees (-30..75) |
+| `-buckets count` |  | digging buckets, pulley spokes, drill cutters, ore pods, or stamps count (0 = preset default, 4..32) |
+| `-glow-color color` |  | emissive work floodlights, beacons, or plasma beam color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall rig height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall rig length in meters (0 = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | painted superstructure, body, or shed color in #RRGGBB hex (empty = preset default) |
+| `-preset preset` | `bucketwheel` | mining rig preset: bucketwheel, headframe, drillrig, scifi, or stampmill |
+| `-seed seed` | `1` | deterministic PRNG seed for phase and detail variation |
+| `-segments segments` | `16` | radial cylinder and wheel tessellation segments (6..48) |
+| `-steel-color color` |  | structural steel or timber truss color in #RRGGBB hex (empty = preset default) |
+| `-track-color color` |  | forged-steel buckets, tracks, cables, or stamps color in #RRGGBB hex (empty = preset default) |
+| `-wheel-radius radius` |  | bucket wheel, sheave pulley, drill head, plasma collar, or flywheel radius in meters (0 = preset default) |
+| `-width width` |  | overall rig width in meters (0 = preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
