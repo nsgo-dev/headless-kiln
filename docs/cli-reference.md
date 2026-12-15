@@ -16851,6 +16851,33 @@ kiln texthatch [flags]
 | `-weathering weathering` | `0.35` | sun-bleaching and age weathering factor (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texstucco
+
+Synthesize seamless procedural Mediterranean lime plaster, Tuscan terracotta stucco, desert adobe clay, weathered render, and Venetian marmorino PBR textures.
+
+```sh
+kiln texstucco [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cracks crack` | `0.25` | hairline and shrinkage crack density (0..1) |
+| `-grit grit` | `0.4` | fine mineral sand grit intensity (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output primary stucco texture PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `mediterranean` | stucco material preset (mediterranean, tuscan, adobe, weathered, venetian) |
+| `-scale scale` | `4` | spatial pattern repeat scale (0.5..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-trowel strength` | `0.5` | hand-trowel sweep relief strength (0..1) |
+| `-weathering weathering` | `0.3` | patina, staining, and flaking weathering intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
