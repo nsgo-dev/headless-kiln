@@ -16357,6 +16357,26 @@ kiln meshplow [flags]
 | `-style style` | `moldboard` | plow style: moldboard, tractor, or snowplow |
 | `-width width` |  | overall width in meters (0 = style default; otherwise in \[0.4, 8.0\]) |
 
+## kiln meshschoolbus
+
+Generate procedural yellow conventional, flat-nose transit, and short school bus GLBs.
+
+```sh
+kiln meshschoolbus [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall vehicle length depth in meters (0 = style default; otherwise in \[3.5, 22.0\]) |
+| `-height height` |  | overall roof height in meters (0 = style default; otherwise in \[2.0, 6.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate headlights, taillights, and flashing red/amber roof warning lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for window sash offsets, roof vents, and trim details |
+| `-stop` |  | swing out driver-side octagonal STOP sign arm and front yellow crossing gate arm |
+| `-style style` | `classic` | school bus style: classic, transit, or short |
+| `-width width` |  | overall body width in meters (0 = style default; otherwise in \[1.6, 6.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
