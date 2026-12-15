@@ -25162,6 +25162,26 @@ kiln meshgolempedestal [flags]
 | `-tiers tiers` | `3` | stepped plinth or concentric ring tiers count (1..6) |
 | `-width width` | `3.2` | overall pedestal width in meters (> 0) |
 
+## kiln meshportalring
+
+Generate procedural sci-fi jumpgate, steampunk astrolabe, and floating crystal ring portal GLBs.
+
+```sh
+kiln meshportalring [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-aperture` | `true` | include translucent glowing warp or energy aperture membrane |
+| `-depth depth` | `2.4` | portal base and ring depth in meters (> 0, \<= 200) |
+| `-height height` | `6.4` | overall portal height in meters (> 0, \<= 200) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-segments segments` | `48` | radial ring segments (16..96) |
+| `-style style` | `jumpgate` | portal ring style: jumpgate, astrolabe, or crystal |
+| `-width width` | `6` | overall portal span width in meters (> 0, \<= 200) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
