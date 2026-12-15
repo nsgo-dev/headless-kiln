@@ -5379,6 +5379,25 @@ kiln texpegboard [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for the board surface |
 | `-wear wear` | `0.35` | surface scuff, oil, and edge-chip wear intensity (0..1) |
 
+## kiln texfleece
+
+Synthesize seamless procedural sherpa fleece, brushed wool felt, and polar microfleece PBR texture sets.
+
+```sh
+kiln texfleece [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory, file prefix, or PNG path for synthesized PBR maps (required) |
+| `-repeat repeats` | `4` | periodic pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for tufts, fibers, and pilling |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `sherpa` | fleece and wool fabric style (sherpa, felt, polar) |
+| `-tint tint` | `natural` | wool dye tint (natural, cream, oatmeal, charcoal, forest, navy, burgundy, camel, or #RRGGBB hex) |
+| `-wear intensity` | `0.25` | surface matting, pilling, and wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
