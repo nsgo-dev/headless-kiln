@@ -18681,6 +18681,25 @@ kiln meshwardrobe [flags]
 | `-style style` | `armoire` | wardrobe style: armoire, victorian, or locker |
 | `-width width` |  | target overall width in meters (0 uses style default; otherwise 0.4..6.0) |
 
+## kiln meshkitchenisland
+
+Generate procedural kitchen and commercial chef prep island GLBs (modern, farmhouse, chef).
+
+```sh
+kiln meshkitchenisland [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1` | island depth in meters (0.65..1.8) |
+| `-height height` | `0.92` | countertop height in meters (0.75..1.2) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include cutting board, knife block, fruit bowl, copper pots, and barstools |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement and cookware variation |
+| `-style style` | `modern` | kitchen island style: modern, farmhouse, or chef |
+| `-width width` | `2.2` | island width in meters (1.2..4.5) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
