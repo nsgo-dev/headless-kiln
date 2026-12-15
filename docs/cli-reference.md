@@ -20589,6 +20589,27 @@ kiln meshscoreboard [flags]
 | `-truss` | `true` | include structural steel support truss, pylons, or rigging frame |
 | `-width width` |  | scoreboard cabinet width in meters (0 uses preset default) |
 
+## kiln meshbleachers
+
+Generate procedural modular bleachers, grandstands, gym seating, bucket terraces, and press-box stand GLBs.
+
+```sh
+kiln meshbleachers [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-aisle` | `true` | include center stair aisle with non-slip treads and handrail |
+| `-color color` |  | primary seating/accent color: aluminum, wood, blue, red, or green (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `8` | overall bleacher length along X in meters (2..60) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `aluminum` | bleacher preset: aluminum, grandstand, gym, bucket, wood, or pressbox |
+| `-rails` | `true` | include rear and side safety guardrails |
+| `-roof` |  | include overhead shade roof canopy |
+| `-rows rows` | `5` | number of seating rows (3..12) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
