@@ -6538,6 +6538,25 @@ kiln texplastercrack [flags]
 | `-tint #RRGGBB` |  | optional base plaster #RRGGBB hex \`color\` override |
 | `-wear intensity` | `0.45` | cracking, spalling, lath exposure, and mold/damp intensity (0..1) |
 
+## kiln texdenimtwill
+
+Synthesize seamless procedural denim twill fabric PBR textures (raw indigo, stone-washed, and heavy charcoal workwear).
+
+```sh
+kiln texdenimtwill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `4` | twill weave pattern repeat count per tile (1..64) |
+| `-seed seed` | `42` | deterministic integer seed for slub, fiber, and distress variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `indigo` | denim twill fabric style (indigo, stonewash, charcoal) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for warp yarn dyeing |
+| `-wear wear` | `0.25` | fading, whiskering, and abrasion wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
