@@ -15329,6 +15329,26 @@ kiln meshpaddock [flags]
 | `-style style` | `shelter` | paddock style: shelter, jump, or feeder |
 | `-width width` | `4.8` | overall paddock section width in meters (1.2..24.0) |
 
+## kiln meshglassblower
+
+Generate procedural artisan glassblowing glory-hole furnace, marver bench, and blowpipe rack GLBs (studio, venetian, bench).
+
+```sh
+kiln meshglassblower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target footprint depth in meters (0 uses style default; otherwise 0.4..12.0) |
+| `-height height` |  | target overall height in meters (0 uses style default; otherwise 0.4..12.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing molten furnace chamber and hot glass gathers |
+| `-o file` |  | output GLB file (required) |
+| `-pipes count` | `3` | number of steel blowpipes on rack/rest count (0..8) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle vessel and prop variation |
+| `-style style` | `studio` | glassblowing station style: studio, venetian, or bench |
+| `-width width` |  | target footprint width in meters (0 uses style default; otherwise 0.4..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
