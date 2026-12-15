@@ -23131,6 +23131,25 @@ kiln meshgrill [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for coal, food, and brick variation |
 | `-tools` | `true` | include hanging spatula/tongs and propane tank where applicable |
 
+## kiln meshwheelbarrow
+
+Generate procedural construction steel, medieval wooden, dual-wheel garden, mining ore, concrete, and tipped wheelbarrow GLBs.
+
+```sh
+kiln meshwheelbarrow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | tray finish color: blue, red, yellow, wood, or rusted (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-load load` |  | tray load fill: none, dirt, bricks, ore, logs, or concrete (empty uses preset default) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `steel` | wheelbarrow preset: steel, medieval, garden, mining, concrete, or tipped |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-shovel` |  | include leaning spade/shovel resting in tray (defaults true for concrete and garden) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
