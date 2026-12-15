@@ -26127,6 +26127,26 @@ kiln meshwatchpost [flags]
 | `-style style` | `lookout` | watchpost style: lookout, tollgate, or scrap |
 | `-width metres` |  | overall footprint width along X in metres in \[2.0, 24.0\] (0 uses style default) |
 
+## kiln meshpergola
+
+Generate procedural garden pergola and trellis arbor GLBs (garden, wisteria, modern).
+
+```sh
+kiln meshpergola [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.2` | pergola span depth along Z in meters (1.5..12.0) |
+| `-height height` | `2.8` | pergola beam height in meters (2.0..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lights` | `true` | include hanging bistro string bulbs, lanterns, or recessed LED strip |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for foliage, blossom clusters, and variation |
+| `-style style` | `garden` | pergola style: garden, wisteria, or modern |
+| `-vines` | `true` | include draped vines, wisteria blossoms, or planter foliage |
+| `-width width` | `3.8` | pergola span width along X in meters (1.5..12.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
