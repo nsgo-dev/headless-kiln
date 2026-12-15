@@ -7732,6 +7732,25 @@ kiln texrustysteel [flags]
 | `-tint tint` | `oxide` | oxide or industrial paint tint (oxide, corten, navy, ochre, slate, crimson or #RRGGBB) |
 | `-wear wear` | `0.55` | corrosion, pitting, rust bleed-through, and paint flaking wear coverage (0..1) |
 
+## kiln texbrickherringbone
+
+Synthesize seamless procedural 45-degree herringbone brick courtyard and promenade paver PBR texture maps.
+
+```sh
+kiln texbrickherringbone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeat` | `4` | periodic herringbone repeat count per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for brick firing, chipping, and mortar variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `redclay` | herringbone brick paver style (redclay, charcoal, terracotta) |
+| `-tint #RRGGBB` |  | optional base brick #RRGGBB hex color \`tint\` override |
+| `-wear wear` | `0.35` | weathering, edge chipping, and joint sand/grime wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
