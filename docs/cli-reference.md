@@ -15925,6 +15925,27 @@ kiln texwarning [flags]
 | `-wear intensity` | `0.3` | chipped paint and scuffing intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshstage
+
+Generate procedural concert stage, boxing ring, medieval dais, theater podium, and DJ booth GLBs.
+
+```sh
+kiln meshstage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-deck-color color` |  | stage deck/mat color in #RRGGBB hex (empty uses style default) |
+| `-depth depth` |  | stage footprint depth in meters (0 uses style default) |
+| `-glow-color color` |  | emissive spotlight/neon/accent color in #RRGGBB hex (empty uses style default) |
+| `-height height` |  | truss or canopy height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate stage spotlights, neon arches, and LED strips |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `concert` | stage style: concert, ring, medieval, podium, or dj |
+| `-truss-color color` |  | truss/frame/post color in #RRGGBB hex (empty uses style default) |
+| `-width width` |  | stage footprint width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
