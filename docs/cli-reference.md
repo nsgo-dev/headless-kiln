@@ -20213,6 +20213,28 @@ kiln meshviolin [flags]
 | `-strings strings` | `4` | number of strings (4 or 5) |
 | `-varnish finish` | `amber` | varnish finish: amber, crimson, ebony, natural, or sunburst |
 
+## kiln meshsoccer
+
+Generate procedural soccer goal, net, corner flags, dugout shelter, and ball prop GLBs (regulation, futsal, street, training, dugout, beach).
+
+```sh
+kiln meshsoccer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls balls` | `1` | number of paneled soccer balls placed around the goal (0..12) |
+| `-cones` |  | include agility training cones (enabled by default for training preset) |
+| `-depth depth` |  | rear stanchion and net depth in meters (0 uses preset default) |
+| `-flags` |  | include corner flags (enabled by default for dugout preset) |
+| `-goal-height height` |  | goal crossbar height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-net` | `true` | include braided net or cage mesh geometry |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `regulation` | soccer prop preset: regulation, futsal, street, training, dugout, or beach |
+| `-seed seed` | `1` | deterministic PRNG seed for ball, cone, and net variation |
+| `-width width` |  | goal mouth width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
