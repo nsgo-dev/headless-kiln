@@ -16114,6 +16114,26 @@ kiln meshhydroplane [flags]
 | `-style style` | `floatplane` | hydroplane style: floatplane, racer, or flyingboat |
 | `-width width` | `9.6` | overall wingspan or beam width in meters (1.5..40.0) |
 
+## kiln meshsubmersible
+
+Generate procedural deep-sea research submersible, vintage bathysphere, and ROV exploration pod GLBs (research, bathysphere, rover).
+
+```sh
+kiln meshsubmersible [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arms` | `true` | deploy twin articulated hydraulic manipulator arms |
+| `-depth depth` | `4.6` | overall hull length depth in meters (1.2..16.0) |
+| `-height height` | `2.4` | overall hull height in meters (1.0..10.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing underwater LED floodlights and interior cabin glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and arm pose variation |
+| `-style style` | `research` | submersible style: research, bathysphere, or rover |
+| `-width width` | `2.6` | overall hull beam width in meters (1.0..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
