@@ -17115,6 +17115,32 @@ kiln meshtemple [flags]
 | `-trim-color color` |  | bronze, gold, lacquer, or moss trim color in #RRGGBB hex (preset default if empty) |
 | `-width width` | `10` | temple width along X in meters (> 0) |
 
+## kiln meshhangar
+
+Generate procedural aircraft hangar, military bunker shelter, commercial jet bay, starship dock, and vintage airfield hangar GLBs.
+
+```sh
+kiln meshhangar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-door-color color` |  | hangar door color in #RRGGBB hex (default depends on preset) |
+| `-door-open fraction` | `0.55` | hangar door opening fraction in \[0, 1\] |
+| `-floor-color color` |  | tarmac or landing deck color in #RRGGBB hex (default depends on preset) |
+| `-height height` | `9.5` | hangar ridge height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `24` | hangar bay length along Z in meters (> 0) |
+| `-light-color color` |  | emissive apron light and window color in #RRGGBB hex (default depends on preset) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `arched` | hangar preset: arched, military, commercial, starship, or vintage |
+| `-ribs ribs` | `6` | number of structural arch or truss ribs (3..16) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-segments segments` | `16` | arch curve tessellation segments (6..48) |
+| `-shell-color color` |  | hangar shell color in #RRGGBB hex (default depends on preset) |
+| `-trim-color color` |  | structural rib, guide line, and trim color in #RRGGBB hex (default depends on preset) |
+| `-width width` | `20` | hangar span width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
