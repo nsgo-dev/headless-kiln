@@ -17477,6 +17477,26 @@ kiln meshpontoonboat [flags]
 | `-style style` | `leisure` | pontoon boat style: leisure, utility, or fishing |
 | `-width metres` | `2.6` | overall beam width in metres (> 0) |
 
+## kiln meshcargoship
+
+Generate procedural commercial freighter vessel GLBs: stacked container ship, bulk grain/ore carrier, and crude oil tanker.
+
+```sh
+kiln meshcargoship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `96` | overall hull length along Z in metres (> 0) |
+| `-height metres` | `28` | overall vessel height from keel to mast top in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate bridge windows, deck floodlights, and mast navigation beacons |
+| `-load density` | `0.8` | cargo fill density in \[0, 1\] for container stacks or deck load |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo arrangement and color variation |
+| `-style style` | `container` | cargo freighter style: container, bulk, or tanker |
+| `-width metres` | `22` | hull beam width along X in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
