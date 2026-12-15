@@ -15788,6 +15788,27 @@ kiln meshpagoda [flags]
 | `-wall-color color` |  | wall/plaster base color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | base footprint width in meters (0.5..40.0; 0 uses style default: 6.0, or 1.6 for stone) |
 
+## kiln meshgatehouse
+
+Generate a procedural multi-material castle, drawbridge, palisade, eastern, or sci-fi gatehouse GLB.
+
+```sh
+kiln meshgatehouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-gate-color #RRGGBB` |  | optional portcullis/drawbridge/door sRGB #RRGGBB colour override |
+| `-height metres` | `8.5` | tower parapet height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` | `0.5` | gate/portcullis/drawbridge opening factor in \[0, 1\] (0 = sealed shut, 1 = fully open) |
+| `-seed seed` |  | deterministic stone/timber variation seed (0 = canonical) |
+| `-style style` | `castle` | gatehouse style: castle, drawbridge, palisade, eastern, or scifi |
+| `-trim-color #RRGGBB` |  | optional iron/roof/accent trim sRGB #RRGGBB colour override |
+| `-wall-color #RRGGBB` |  | optional masonry/log/pylon wall sRGB #RRGGBB colour override |
+| `-width metres` | `10` | overall gatehouse span in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
