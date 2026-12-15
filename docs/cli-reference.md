@@ -16694,6 +16694,32 @@ kiln meshtank [flags]
 | `-wheel-count wheels` | `6` | road wheels per side (3..10) |
 | `-width width` | `3.6` | overall width in meters (> 0) |
 
+## kiln meshdam
+
+Generate procedural hydroelectric arch, gravity spillway, stone weir, timber crib, and sci-fi hydro-barrier dam GLBs.
+
+```sh
+kiln meshdam [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-concrete-color color` |  | dam wall concrete/stone/timber color in #RRGGBB hex (default depends on preset) |
+| `-curvature ratio` | `0.32` | horizontal arch bow ratio (0..1) |
+| `-foam-color color` |  | aerated foam or sci-fi emissive accent color in #RRGGBB hex (default depends on preset) |
+| `-height height` | `22` | dam wall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `arch` | dam preset: arch, gravity, weir, timber, or scifi |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `24` | span/curve tessellation segments (8..64) |
+| `-spillways bays` | `3` | number of spillway chutes or sluice bays (1..12) |
+| `-steel-color color` |  | sluice gate, railing, and hardware color in #RRGGBB hex (default depends on preset) |
+| `-thickness thickness` | `6` | dam crest/wall thickness in meters (> 0) |
+| `-water-color color` |  | reservoir and spillway water color in #RRGGBB hex (default depends on preset) |
+| `-water-level level` | `0.78` | normalized reservoir level relative to dam height (0.10..0.98) |
+| `-width width` | `48` | dam span width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
