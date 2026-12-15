@@ -21714,6 +21714,26 @@ kiln meshfoundry [flags]
 | `-scale scale` | `1` | uniform world scale multiplier (0.05..100) |
 | `-seed seed` | `1` | deterministic PRNG seed for brick, charcoal, and ingot variation |
 
+## kiln meshkiln
+
+Generate procedural pottery, brick oven, studio, anagama, and industrial rotary kiln GLBs.
+
+```sh
+kiln meshkiln [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chimney multiplier` | `1` | chimney height multiplier (0.5..2.0) |
+| `-finish finish` | `brick` | surface finish: brick, clay, stone, steel, or weathered |
+| `-glow` | `true` | include glowing firemouth coals, embers, or burner glow |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pots int` | `4` | number of terracotta ceramic vessels or amphorae beside kiln (0..8) |
+| `-preset preset` | `beehive` | kiln preset: beehive, bottle, studio, anagama, brickoven, or rotary |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for pottery, ember, and masonry variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
