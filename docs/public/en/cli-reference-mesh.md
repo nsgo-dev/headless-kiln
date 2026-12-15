@@ -15186,6 +15186,27 @@ kiln meshclapperboard [flags]
 | `-style style` | `classic` | clapperboard style: classic, timecode, vintage, or director |
 | `-width width` | `0.3` | slate board width in meters (0.15..1.20) |
 
+## kiln meshstagecurtain
+
+Generate procedural theater proscenium velvet stage curtain arch and footlights GLB.
+
+```sh
+kiln meshstagecurtain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.6` | stage deck and apron depth in meters (0.8..20) |
+| `-height height` | `5.4` | overall proscenium arch height in meters (2..30) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate footlights and proscenium bulbs with warm emissive glow |
+| `-o file` |  | output GLB file (required) |
+| `-open open` | `0.45` | curtain parting open fraction in \[0, 1\] |
+| `-pleats pleats` | `18` | vertical drapery pleats per curtain panel (4..48) |
+| `-seed seed` | `1` | deterministic PRNG seed for drapery fold variation |
+| `-style style` | `opera` | proscenium style: opera, cinema, or vaudeville |
+| `-width width` | `8` | overall proscenium width in meters (2..40) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
