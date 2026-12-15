@@ -25319,6 +25319,26 @@ kiln meshportcullis [flags]
 | `-style style` | `castle` | portcullis style: castle, dungeon, or fortress |
 | `-width width` | `3.6` | overall archway width in meters (1.5..16) |
 
+## kiln meshdrawbridge
+
+Generate a procedural medieval castle, counterweight bascule, or dungeon chain-lift drawbridge GLB.
+
+```sh
+kiln meshdrawbridge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | bridge lift angle in degrees in \[0, 90\] (0 = lowered, 90 = closed) |
+| `-depth metres` | `5` | drawbridge deck span length in metres (> 0) |
+| `-height metres` | `6.5` | gatehouse or frame height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` | `-1` | optional normalized opening factor in \[0, 1\] (1 = lowered, 0 = closed; overrides -angle) |
+| `-seed seed` | `1` | deterministic PRNG seed for stone and timber variation |
+| `-style style` | `castle` | drawbridge style: castle, bascule, or dungeon |
+| `-width metres` | `6` | overall gatehouse/bridgehead width in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
