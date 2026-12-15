@@ -18688,6 +18688,34 @@ kiln meshquadbike [flags]
 | `-wheel-radius radius` | `0.31` | outer wheel radius in meters (> 0) |
 | `-width width` | `1.18` | overall vehicle width in meters (> 0) |
 
+## kiln meshsnowmobile
+
+Generate procedural snowmobile and polar hover-sled GLBs (sport, rescue, military, vintage, scifi).
+
+```sh
+kiln meshsnowmobile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glass-color color` |  | tinted windscreen color in #RRGGBB hex (default from preset) |
+| `-height height` | `1.22` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.85` | overall vehicle length in meters (> 0) |
+| `-light-color color` |  | emissive headlight, taillight, beacon, and vent color in #RRGGBB hex (default from preset) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | nose cowl and body panel color in #RRGGBB hex (default from preset) |
+| `-preset preset` | `sport` | snowmobile preset: sport, rescue, military, vintage, or scifi |
+| `-seat-color color` |  | contoured saddle seat color in #RRGGBB hex (default from preset) |
+| `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
+| `-segments segments` | `16` | curve and cylinder tessellation segments (8..48) |
+| `-ski-length length` | `1.05` | front steering ski length in meters (> 0) |
+| `-steer-angle angle` |  | front ski and handlebar steering angle in degrees (-35..35) |
+| `-track-color color` |  | rubber drive track, ski, and grip color in #RRGGBB hex (default from preset) |
+| `-track-length length` | `1.65` | rear caterpillar drive track length in meters (> 0) |
+| `-tunnel-color color` |  | aluminum tunnel, suspension strut, and hardware color in #RRGGBB hex (default from preset) |
+| `-width width` | `1.18` | overall ski-stance width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
