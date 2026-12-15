@@ -274,7 +274,7 @@ func TestSculptRotHugeAngles(t *testing.T) {
 	}
 }
 
-// TestSculptMirrorCentredRotation pins what docs/authoring.md promises for a primitive centred on the mirror plane: a turn about the mirror axis keeps it whole, while a turn about another axis joins it with its reflection as a cross, which mirror: false avoids.
+// TestSculptMirrorCentredRotation pins what docs/public/en/authoring.md promises for a primitive centred on the mirror plane: a turn about the mirror axis keeps it whole, while a turn about another axis joins it with its reflection as a cross, which mirror: false avoids.
 func TestSculptMirrorCentredRotation(t *testing.T) {
 	off := false
 	build := func(rot [3]float64, mirror *bool) *SculptField {

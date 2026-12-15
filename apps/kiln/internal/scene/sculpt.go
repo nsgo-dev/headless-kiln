@@ -35,7 +35,7 @@ const (
 // SculptMaxSampledTriangles is the most triangles Polygonize extracts. The triangles budget decimates only after extraction, so the peak memory of kiln sculpt follows the sampled triangles, about 1 GB per million: 6.2 million sampled triangles at resolution 512 peaked at 5.6 GB. A sphere filling its box samples about 7.3 million at resolution 1024.
 const SculptMaxSampledTriangles = 8_000_000
 
-// SculptDoc describes a declarative SDF / Metaball smooth-blend organic sculpt, the kiln-only *.sculpt.yaml format documented in docs/authoring.md.
+// SculptDoc describes a declarative SDF / Metaball smooth-blend organic sculpt, the kiln-only *.sculpt.yaml format documented in docs/public/en/authoring.md.
 type SculptDoc struct {
 	Version int    `yaml:"version"`
 	Name    string `yaml:"name"`

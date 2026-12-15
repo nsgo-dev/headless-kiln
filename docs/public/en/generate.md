@@ -1,4 +1,9 @@
-# Generated assets
+---
+title: Generated assets
+description: Make concept images, character turnarounds and 3D models with generative providers, and keep their cost, cache and provenance in check.
+group: Guides
+order: 40
+---
 
 `kiln gen` asks generative providers for what Kiln cannot model itself: concept images and character turnarounds from an OpenAI-compatible images API, and textured 3D models from Tencent Hunyuan 3D on TokenHub. `kiln character` chains them from a `*.character.yaml`, or from a model and concept art already made, to a game-ready character. Every request is billed by the provider, so Kiln sends each one at most once and records how every file was made.
 

@@ -12,13 +12,16 @@ import (
 )
 
 // referencePath is where the generated command reference is committed, from this package's directory.
-var referencePath = filepath.Join("..", "..", "..", "..", "docs", "cli-reference.md")
+var referencePath = filepath.Join("..", "..", "..", "..", "docs", "public", "en", "cli-reference.md")
 
-// referenceHeader follows the title of the generated page, telling a reader of the Markdown not to edit it by hand.
+// referenceFrontMatter opens the generated page with what nsgo.dev's docs site reads: its title, description and place in the sidebar.
+const referenceFrontMatter = "---\ntitle: Command reference\ndescription: Every kiln command with its usage line and flags, generated from the command table.\ngroup: Reference\norder: 50\n---\n"
+
+// referenceHeader follows the front matter of the generated page, telling a reader of the Markdown not to edit it by hand.
 const referenceHeader = "<!-- Code generated from kiln's command table by `go test ./internal/cli -run TestReference -update` in apps/kiln. DO NOT EDIT. -->\n"
 
 // referenceIntro is the paragraph under the title: what holds for every command, which the per-command sections do not repeat.
-const referenceIntro = "Every command of `kiln`, with its usage line and flags, generated from the command table so it always matches `kiln help`. Flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes for kiln](authoring.md) explains the files these commands read and every diagnostic code they report."
+const referenceIntro = "Every command of `kiln`, with its usage line and flags, generated from the command table so it always matches `kiln help`. Flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes](authoring.md) explains the files these commands read and every diagnostic code they report."
 
 // flagSpec is one flag of a command as the reference shows it.
 type flagSpec struct {
@@ -66,7 +69,7 @@ func defaultText(f *flag.Flag) string {
 // writeReference writes the Markdown command reference for specs.
 func writeReference(w io.Writer, specs []commandSpec) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Command reference\n\n%s\n%s\n", referenceHeader, referenceIntro)
+	fmt.Fprintf(&b, "%s\n%s\n%s\n", referenceFrontMatter, referenceHeader, referenceIntro)
 	for _, s := range specs {
 		fmt.Fprintf(&b, "\n## kiln %s\n\n%s.\n\n```sh\n%s\n```\n\n", s.name, mdEscape(s.summary), s.usage)
 		if len(s.flags) == 0 {
@@ -112,7 +115,7 @@ func codeSpan(s string) string {
 	return fence + strings.ReplaceAll(s, "|", `\|`) + fence
 }
 
-// TestReference keeps docs/cli-reference.md equal to what the command table generates; run it with -update to rewrite the page after changing a command.
+// TestReference keeps docs/public/en/cli-reference.md equal to what the command table generates; run it with -update to rewrite the page after changing a command.
 func TestReference(t *testing.T) {
 	var b strings.Builder
 	writeReference(&b, commandSpecs())
@@ -141,8 +144,8 @@ func TestReferenceCoversEveryCommandAndFlag(t *testing.T) {
 	var b strings.Builder
 	writeReference(&b, specs)
 	page := b.String()
-	if !strings.HasPrefix(page, "# Command reference\n\n"+referenceHeader+"\n") {
-		t.Errorf("page does not start with the title and header:\n%s", page)
+	if !strings.HasPrefix(page, referenceFrontMatter+"\n"+referenceHeader+"\n") {
+		t.Errorf("page does not start with the front matter and header:\n%s", page)
 	}
 	for _, s := range specs {
 		start := strings.Index(page, "\n## kiln "+s.name+"\n")
