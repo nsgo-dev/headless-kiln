@@ -13862,6 +13862,25 @@ kiln meshtrellis [flags]
 | `-vines` | `true` | include climbing woody vines, foliage clusters, and roses or grape clusters |
 | `-width width` |  | overall trellis width in meters (0 uses style default; 0.4..20.0) |
 
+## kiln meshmenhir
+
+Generate procedural Celtic standing menhir, Viking runic boundary stone, and overgrown forest spirit stone GLBs.
+
+```sh
+kiln meshmenhir [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.75` | main menhir base depth in meters (> 0) |
+| `-glow` | `true` | enable mystical runic and sigil illumination |
+| `-height height` | `3.6` | main menhir height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for faceting, boulders, lichen, and roots |
+| `-style style` | `celtic` | menhir style: celtic, runic, or forest |
+| `-width width` | `1.2` | main menhir base width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
