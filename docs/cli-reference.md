@@ -21480,6 +21480,26 @@ kiln meshdrillpress [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for handle angle and workshop detail variation |
 | `-vise` | `true` | include drill press vise and metal workpiece block on the worktable |
 
+## kiln meshsawmill
+
+Generate procedural sawmill, bandsaw, table saw, log deck, and vintage headrig GLB props (frontier, bandsaw, tablesaw, shed, logdeck, vintage).
+
+```sh
+kiln meshsawmill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `frontier` | material finish: frontier, industrial, weathered, or modern |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-logs logs` | `3` | number of bark-covered timber logs (1..6) |
+| `-out file` |  | output GLB file (required) |
+| `-planks` | `true` | include neatly stacked sawn lumber planks |
+| `-preset preset` | `frontier` | sawmill preset: frontier, bandsaw, tablesaw, shed, logdeck, or vintage |
+| `-roof` |  | include open-sided timber shed canopy roof |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for log and lumber variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
