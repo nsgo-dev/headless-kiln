@@ -24056,6 +24056,26 @@ kiln meshwarpcore [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and conduit variation |
 
+## kiln meshholotable
+
+Generate procedural sci-fi bridge and war-room holographic projection table GLBs.
+
+```sh
+kiln meshholotable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `titanium` | console chassis finish: titanium, dark, white, military, or gold |
+| `-holo-color color` | `cyan` | hologram emission color: cyan, amber, emerald, crimson, or violet |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing holographic projection and illuminated perimeter UI pads |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `planet` | holo-table preset: planet, tactical, fleet, city, relic, or off |
+| `-rings` | `true` | include floating orbital or grid calibration rings |
+| `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for projection layout and cable variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
