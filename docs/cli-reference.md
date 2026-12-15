@@ -22344,6 +22344,26 @@ kiln meshsubstation [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for structural and wire variation |
 | `-wires` | `true` | include overhead catenary busbar cables |
 
+## kiln meshpowerline
+
+Generate procedural powerline pylon, utility pole, urban pole, H-frame, catenary span, and storm-damaged pole GLBs.
+
+```sh
+kiln meshpowerline [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | structure material finish: galvanized, wood, concrete, or rusted (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `pylon` | powerline preset: pylon, woodpole, urban, hframe, span, or damaged |
+| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and cable variation |
+| `-tower-height height` |  | tower or pole height in meters (0 uses preset default) |
+| `-transformer` | `true` | include pole-mounted transformer drum or control box |
+| `-wires` | `true` | include sagging catenary conductor cables |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
