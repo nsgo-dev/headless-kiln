@@ -15166,6 +15166,26 @@ kiln meshtheaterseat [flags]
 | `-style style` | `cinema` | seating style: cinema, opera, or recliner |
 | `-width width` |  | per-seat center-to-center width in meters (0 uses style default; 0.40..1.50) |
 
+## kiln meshclapperboard
+
+Generate procedural cinema slate clapperboard, digital timecode LED slate, vintage studio slate, and director stand GLBs.
+
+```sh
+kiln meshclapperboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth thickness` | `0.022` | board thickness in meters (0.008..0.080) |
+| `-height height` | `0.26` | total slate height in meters (0.12..1.00) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open opening` | `0.35` | clapper stick opening fraction (0..1) |
+| `-seed seed` | `1` | deterministic PRNG seed for timecode digits and prop placement |
+| `-stand` | `true` | include tabletop display easel or studio stand and chalk/marker |
+| `-style style` | `classic` | clapperboard style: classic, timecode, vintage, or director |
+| `-width width` | `0.3` | slate board width in meters (0.15..1.20) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
