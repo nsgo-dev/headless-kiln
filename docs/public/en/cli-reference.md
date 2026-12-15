@@ -24265,6 +24265,27 @@ kiln meshturretgun [flags]
 | `-width width` | `1.1` | overall footprint width in meters (0.25..20) |
 | `-yaw angle` |  | turret head horizontal aim angle in degrees (-180..180) |
 
+## kiln meshspacepod
+
+Generate procedural sci-fi escape pod, orbital drop pod, and re-entry capsule GLBs (escape, droppod, capsule).
+
+```sh
+kiln meshspacepod [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.4` | pod hull depth in meters (0.8..12.0) |
+| `-hatch-open opening` |  | hatch or blast-door opening fraction (0..1) |
+| `-height height` | `3.4` | pod overall height in meters (1.2..16.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hull panel and tile variation |
+| `-segments segments` | `24` | radial hull segments (8..64) |
+| `-style style` | `escape` | space pod style: escape, droppod, or capsule |
+| `-thrusters clusters` | `4` | number of retro-thruster pods or RCS clusters (0..8) |
+| `-width width` | `2.4` | pod hull width in meters (0.8..12.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
