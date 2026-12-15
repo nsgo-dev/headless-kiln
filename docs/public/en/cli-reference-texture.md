@@ -7770,6 +7770,25 @@ kiln texwoodshingles [flags]
 | `-tint #RRGGBB` |  | optional base wood #RRGGBB hex color \`tint\` override |
 | `-wear wear` | `0.35` | weathering, splits, lichen, and moss wear (0..1) |
 
+## kiln texmossybark
+
+Synthesize seamless procedural old-growth oak bark with moss, peeling paper-birch bark, and flaky redwood pine bark PBR textures.
+
+```sh
+kiln texmossybark [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `oak` | tree bark surface style (oak, birch, pine) |
+| `-tint tint` | `forest` | woodland bark and moss tint (forest, emerald, autumn, lichen, charred) |
+| `-wear wear` | `0.4` | moss and lichen growth coverage wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
