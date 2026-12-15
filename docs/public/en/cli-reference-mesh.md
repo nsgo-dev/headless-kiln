@@ -19943,6 +19943,27 @@ kiln meshfirehydrant [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for chain sag, bolt rotation, and rib variation |
 | `-style style` | `american` | fire hydrant style: american, european, or industrial |
 
+## kiln meshstreetbench
+
+Generate procedural urban park, architectural plaza, and transit street bench GLBs (park, plaza, transit).
+
+```sh
+kiln meshstreetbench [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armrests` | `true` | include end armrests and center anti-vandalism armrest divider |
+| `-depth depth` | `0.68` | overall bench depth along Z in meters (0.40..1.20; auto-adjusted per style when unset) |
+| `-finish finish` | `classic` | material finish preset: classic, weathered, modern, or municipal |
+| `-height height` | `0.86` | overall bench height along Y in meters (0.42..1.30; auto-adjusted per style when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.85` | overall bench length along X in meters (1.0..4.0; auto-adjusted per style when unset) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle slat and hardware variation |
+| `-slats slats` | `5` | number of contoured seat and backrest slats per zone (3..9) |
+| `-style style` | `park` | street bench style: park, plaza, or transit |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
