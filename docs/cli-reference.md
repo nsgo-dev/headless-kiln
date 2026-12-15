@@ -17487,6 +17487,33 @@ kiln meshairfield [flags]
 | `-tower-height height` | `9.5` | control tower or main mast height in meters (> 0) |
 | `-windsock` | `true` | include windsock mast and segmented fabric cone |
 
+## kiln meshcrypt
+
+Generate procedural vaulted stone crypt, royal tomb, ossuary, pharaoh burial chamber, and barrow GLBs.
+
+```sh
+kiln meshcrypt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-candles` | `true` | include emissive candle clusters, soul-flame braziers, or mist orbs |
+| `-glow-color color` |  | emissive flame, soul-fire, or mist color in #RRGGBB hex (default: preset palette) |
+| `-gold-color color` |  | gilded ornament, urn, and trim color in #RRGGBB hex (default: preset palette) |
+| `-height height` | `4.6` | chamber height along Y in meters (1.5..40) |
+| `-iron-color color` |  | wrought-iron gate, brazier, and chain color in #RRGGBB hex (default: preset palette) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `9` | chamber length along Z in meters (1.5..40) |
+| `-niches niches` | `3` | burial wall niches per side (0..8) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `catacomb` | crypt preset: catacomb, royal, ossuary, pharaoh, or barrow |
+| `-sarcophagus` | `true` | include central sarcophagus, knight tomb, or altar centerpiece |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry and prop variation |
+| `-segments segments` | `16` | arch and column radial segments (6..48) |
+| `-stone-color color` |  | primary stone vault and wall color in #RRGGBB hex (default: preset palette) |
+| `-trim-color color` |  | carved marble, sandstone, and sarcophagus color in #RRGGBB hex (default: preset palette) |
+| `-width width` | `6` | chamber width along X in meters (1.5..40) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
