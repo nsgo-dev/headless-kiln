@@ -5360,6 +5360,25 @@ kiln texlinen [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex dye tint applied to the fabric palette |
 | `-wear wear` | `0.2` | surface wear, fading, and patina intensity (0..1; uses style default when omitted) |
 
+## kiln texpegboard
+
+Synthesize seamless procedural pegboard, tool-wall, and perforated grille PBR textures (masonite, metal, hex).
+
+```sh
+kiln texpegboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNGs (required) |
+| `-repeat repeats` | `8` | perforation grid repeats per tile (2..64) |
+| `-seed seed` | `42` | deterministic integer seed for grain and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `masonite` | perforated board style (masonite, metal, hex) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for the board surface |
+| `-wear wear` | `0.35` | surface scuff, oil, and edge-chip wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
