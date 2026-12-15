@@ -15430,6 +15430,26 @@ kiln meshgreenhousebench [flags]
 | `-style style` | `potting` | greenhouse bench style: potting, nursery, or victorian |
 | `-width width` | `1.6` | bench width in meters (0.6..4.0) |
 
+## kiln meshsunbed
+
+Generate procedural beach resort and poolside sun lounger, cushion, and side table GLBs (teak, resort, cabana).
+
+```sh
+kiln meshsunbed [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.05` | lounger depth / length in meters (> 0) |
+| `-height height` | `0.34` | seat frame height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-recline angle` | `32` | backrest recline angle in degrees (0..75) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
+| `-style style` | `teak` | sunbed style: teak, resort, or cabana |
+| `-towel` | `true` | include draped striped beach towel and chilled side drink prop |
+| `-width width` | `0.78` | lounger width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
