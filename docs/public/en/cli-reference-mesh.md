@@ -17636,6 +17636,25 @@ kiln meshdestroyer [flags]
 | `-turret angle` |  | main bow turret yaw angle in degrees (-60..60) |
 | `-width width` | `14` | overall hull beam width in meters (4..40) |
 
+## kiln meshhouseboat
+
+Generate procedural floating houseboat GLBs (canal, bayou, modern).
+
+```sh
+kiln meshhouseboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `12` | overall hull length depth in meters (5..32) |
+| `-height height` | `3.8` | overall houseboat height in meters (2.2..10) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | emit warm glowing cabin windows and porch lanterns |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, foliage, and prop variation |
+| `-style style` | `canal` | houseboat style: canal, bayou, or modern |
+| `-width width` | `4.6` | overall hull beam width in meters (2.4..14) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
