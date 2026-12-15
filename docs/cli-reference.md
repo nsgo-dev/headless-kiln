@@ -20771,6 +20771,26 @@ kiln meshhalberd [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle forging and drape variation |
 | `-tassel` | `true` | include cloth tassel/pennant below the head |
 
+## kiln meshmace
+
+Generate procedural medieval flanged mace, morningstar, paladin mace, war-maul, royal scepter, and studded war club GLBs.
+
+```sh
+kiln meshmace [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `steel` | metal finish: steel, darkiron, gold, bronze, or weathered |
+| `-flanges N` | `6` | number of flanges, spike columns, or stud rows N (4..10) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `flanged` | mace preset: flanged, morningstar, paladin, maul, scepter, or club |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle craft variation |
+| `-spikes` | `true` | include crown or head thrusting spikes |
+| `-stand` |  | include oak weapon display plinth |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
