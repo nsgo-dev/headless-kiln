@@ -21127,6 +21127,28 @@ kiln meshjukeboxprop [flags]
 | `-style style` | `classic` | jukebox style: classic, diner, or cyber |
 | `-width width` |  | overall width in metres (0 preserves style proportion) |
 
+## kiln meshblacksmithforge
+
+Generate procedural medieval, dwarven, and portable field blacksmith hearth forge GLBs.
+
+```sh
+kiln meshblacksmithforge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bellows` | `true` | include side double-chamber pleated leather bellows or hand-crank blower |
+| `-depth depth` | `1.45` | hearth body depth in meters (0.7..4.0) |
+| `-height height` | `3.1` | total chimney or hood height in meters (1.2..7.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing hot charcoal embers and incandescent heating sword billet |
+| `-material preset` |  | material preset: stone, brick, basalt, or castiron (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for coal bed, firewood, and stone variation |
+| `-style style` | `medieval` | blacksmith forge style: medieval, dwarven, or field |
+| `-tools` | `true` | include hanging tongs and hammer tool rack plus wooden quench bucket |
+| `-width width` | `2.2` | hearth body width in meters (0.9..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
