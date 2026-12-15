@@ -20008,6 +20008,28 @@ kiln meshtrafficcone [flags]
 | `-stack int` | `1` | number of nested cones for cone style (1..5) |
 | `-style style` | `cone` | traffic cone style: cone, drum, or runway |
 
+## kiln meshcryopodrack
+
+Generate procedural multi-bay sci-fi cryo-storage rack and colony sleeper wall bank GLBs (wallbank, carousel, colony).
+
+```sh
+kiln meshcryopodrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bays bays` | `4` | number of cryo-pod bays (2..6) |
+| `-depth depth` | `2.4` | overall rack depth in meters (1.0..8.0) |
+| `-height height` | `2.8` | overall rack height in meters (1.4..8.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing biometric status strips and cryo-chamber frost lights |
+| `-material preset` | `starship` | material preset: starship, industrial, colony, or derelict |
+| `-open fraction` | `0.35` | cryo-drawer pod extension or canopy opening fraction in \[0.0, 1.0\] |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for active bay selection, gauge needles, and conduit variation |
+| `-style style` | `wallbank` | cryo-rack style: wallbank, carousel, or colony |
+| `-width width` | `3.6` | overall rack width in meters (1.4..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
