@@ -24820,6 +24820,25 @@ kiln mesharcadecab [flags]
 | `-style style` | `upright` | arcade cabinet style: upright, candy, or racer |
 | `-width width` |  | cabinet width along X in meters (0 uses style default, else 0.40..2.60) |
 
+## kiln meshexosuit
+
+Generate procedural sci-fi exosuit and power-armor rig GLBs (loader, combat, frame).
+
+```sh
+kiln meshexosuit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 uses style default) |
+| `-height height` |  | target overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical pose variation |
+| `-segments segments` | `16` | radial segments for tubes, pistons, and actuators (8..32) |
+| `-style style` | `loader` | exosuit style: loader, combat, or frame |
+| `-width width` |  | target overall width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
