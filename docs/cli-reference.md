@@ -19605,6 +19605,32 @@ kiln meshpiano [flags]
 | `-white-key-color color` |  | ivory white key color in #RRGGBB hex |
 | `-width width` |  | left-to-right case width in meters (0 uses preset default) |
 
+## kiln meshmicroscope
+
+Generate procedural multi-material laboratory microscope GLBs (lab, antique, stereo, electron, scifi).
+
+```sh
+kiln meshmicroscope [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm-angle angle` |  | stand arm / viewing head tilt angle in degrees (-35..35) |
+| `-body-color #RRGGBB` |  | optional primary frame sRGB #RRGGBB color override |
+| `-glass-color #RRGGBB` |  | optional optical lenses and glass slide sRGB #RRGGBB color override |
+| `-height height` |  | base prop height in meters before -scale (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color #RRGGBB` |  | optional emissive illuminator, monitor, or hologram sRGB #RRGGBB color override |
+| `-metal-color #RRGGBB` |  | optional chrome/brass barrels and knobs sRGB #RRGGBB color override |
+| `-o file` |  | output GLB file (required) |
+| `-objectives int` |  | number of objective barrels on turret/array (0 = preset default; otherwise 1..6) |
+| `-preset preset` | `lab` | microscope preset: lab, antique, stereo, electron, or scifi |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial lathe/cylinder segments (8..64) |
+| `-slide` | `true` | include glass specimen slide, cover slip, and spring clips |
+| `-stage-color #RRGGBB` |  | optional matte specimen stage and trim sRGB #RRGGBB color override |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
