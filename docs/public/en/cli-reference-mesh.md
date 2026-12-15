@@ -14425,6 +14425,25 @@ kiln meshhitchingpost [flags]
 | `-trough` |  | include iron-banded wooden horse watering trough with translucent water (default true for western) |
 | `-width width` |  | overall prop width in meters (0 uses style default; 0.30..6.00) |
 
+## kiln meshciderpress
+
+Generate procedural orchard apple cider press GLBs (twintub, rack, tabletop).
+
+```sh
+kiln meshciderpress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-apples` | `true` | include orchard apple basket, hopper apples, and cider vessel props |
+| `-depth metres` |  | overall depth in metres (0 uses style default) |
+| `-height metres` |  | overall height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic prop variation |
+| `-style style` | `twintub` | cider press style: twintub, rack, or tabletop |
+| `-width metres` |  | overall width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
