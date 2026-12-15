@@ -23014,6 +23014,26 @@ kiln meshivstand [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle bag and tubing variation |
 
+## kiln meshgong
+
+Generate procedural East-Asian temple, dojo, symphonic, gamelan, tabletop, and war gong GLBs.
+
+```sh
+kiln meshgong [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-boss` | `true` | raise a hammered central dome boss (false for flat tam-tam face) |
+| `-finish finish` | `bronze` | gong metal finish: bronze, gold, aged, lacquer, or iron |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mallet` | `true` | include padded felt and wood striking mallet |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `temple` | gong preset: temple, dojo, symphonic, gamelan, tabletop, or war |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for hammered surface and cord variation |
+| `-tassels` | `true` | include hanging crimson silk frame tassels |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
