@@ -15391,6 +15391,25 @@ kiln meshpotterykiln [flags]
 | `-style style` | `beehive` | kiln style: beehive, anagama, or electric |
 | `-width width` |  | overall kiln width in meters (0 uses style default; 0.2..30.0) |
 
+## kiln meshbirdcage
+
+Generate procedural birdcage and aviary prop GLBs (victorian, bamboo, aviary).
+
+```sh
+kiln meshbirdcage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bars bars` |  | vertical cage bars count (0 uses style default) |
+| `-height height` |  | total height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | open the cage door or raise the sliding gate |
+| `-radius radius` |  | cage radius in meters (0 uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
+| `-style style` | `victorian` | birdcage style: victorian, bamboo, or aviary |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
