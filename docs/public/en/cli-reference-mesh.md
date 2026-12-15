@@ -19678,6 +19678,28 @@ kiln meshhelipadprop [flags]
 | `-style style` | `rooftop` | helipad style: rooftop, military, or scifi |
 | `-width width` |  | optional lateral deck width override in meters (0 = match diameter; 8.0..36.0) |
 
+## kiln meshlaunchramp
+
+Generate procedural vehicle launch ramp GLBs (stunt, motocross, scifi).
+
+```sh
+kiln meshlaunchramp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-curve factor` | `0.55` | ramp profile concavity factor in \[0.0, 1.0\] (0 = straight wedge, 1 = steep kicker) |
+| `-guardrails` | `true` | include side safety guardrails and chevron guide strips |
+| `-height height` |  | takeoff lip height in meters (0 uses style default; 1.0..14.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall ramp length in meters (0 uses style default; 4.0..40.0) |
+| `-lit` | `true` | enable glowing directional boost chevrons and edge runway lights |
+| `-material preset` |  | material preset: steel, timber, alloy, weathered, or neon (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and surface detail variation |
+| `-style style` | `stunt` | launch ramp style: stunt, motocross, or scifi |
+| `-width width` |  | overall ramp deck width in meters (0 uses style default; 2.0..20.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
