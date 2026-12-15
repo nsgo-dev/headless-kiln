@@ -20091,6 +20091,26 @@ kiln meshpayphonebooth [flags]
 | `-style style` | `british` | booth style: british, nyc, or japanese |
 | `-width width` | `1.05` | overall booth width in meters (0.75..2.20) |
 
+## kiln meshbillboardprop
+
+Generate procedural highway monopole, rooftop steel-truss, and cyberpunk neon curved LED advertising billboard GLBs.
+
+```sh
+kiln meshbillboardprop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.8` | structural depth in meters (> 0, \<= 100; defaults by style if omitted) |
+| `-height height` | `11` | overall billboard height in meters (> 0, \<= 100; defaults by style if omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate display face, floodlight lenses, and neon border strips |
+| `-material material` |  | structural steel material preset: galvanized, painted, weathered, or darksteel (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and display variation |
+| `-style style` | `highway` | billboard style: highway, rooftop, or cyber |
+| `-width width` | `12` | display face width in meters (> 0, \<= 100; defaults by style if omitted) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
