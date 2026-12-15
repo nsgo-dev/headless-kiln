@@ -16929,6 +16929,33 @@ kiln meshtrebuchet [flags]
 | `-width width` | `2.8` | overall frame width in meters \[0.8, 25\] |
 | `-wood-color color` |  | timber frame and beam color in #RRGGBB hex (default depends on preset) |
 
+## kiln texbamboo
+
+Synthesize seamless procedural bamboo stalk, woven basketry, tropical green, smoked slat, and Japanese fence PBR textures.
+
+```sh
+kiln texbamboo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fiber-strength intensity` | `0.55` | longitudinal vascular fiber grain intensity (0..1) |
+| `-gloss factor` | `0.65` | natural waxy silica sheen factor (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output channel mode (albedo, normal, roughness, height, ao) |
+| `-node-freq frequency` | `3` | horizontal bamboo node ring frequency per tile (1..12) |
+| `-o file` |  | output primary bamboo texture PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-poles int` | `8` | vertical bamboo poles or weave repeats across X (2..32) |
+| `-preset preset` | `stalks` | bamboo surface preset (stalks, woven, green, smoked, fence) |
+| `-seed seed` | `1` | deterministic integer seed for pole variation and fiber detail |
+| `-weathering intensity` | `0.25` | age mottling, sun-bleach, and patina intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
