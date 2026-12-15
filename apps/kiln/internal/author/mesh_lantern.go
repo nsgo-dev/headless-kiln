@@ -26,13 +26,13 @@ const (
 	MeshLanternHurricane MeshLanternStyle = "hurricane"
 	MeshLanternWall      MeshLanternStyle = "wall"
 
-	mlntDefaultStyle         MeshLanternStyle = MeshLanternMedieval
-	mlntDefaultHeight        float64          = 0.42
-	mlntDefaultStoneHeight   float64          = 1.4
-	mlntDefaultSeed          int64            = 1
-	mlntMinHeight            float64          = 0.05
-	mlntMaxHeight            float64          = 20.0
-	mlntNormalEps            float64          = 1e-12
+	mlntDefaultStyle       MeshLanternStyle = MeshLanternMedieval
+	mlntDefaultHeight      float64          = 0.42
+	mlntDefaultStoneHeight float64          = 1.4
+	mlntDefaultSeed        int64            = 1
+	mlntMinHeight          float64          = 0.05
+	mlntMaxHeight          float64          = 20.0
+	mlntNormalEps          float64          = 1e-12
 )
 
 // MeshLanternStyles returns all 5 supported lantern styles in canonical order.
@@ -113,15 +113,15 @@ type MeshLanternReport struct {
 }
 
 type mlntNormalizedOpts struct {
-	style      MeshLanternStyle
-	height     float64
-	lit        bool
-	handle     bool
-	frameHex   string
-	glowHex    string
-	frameLin   [3]float32
-	glowLin    [3]float32
-	seed       int64
+	style    MeshLanternStyle
+	height   float64
+	lit      bool
+	handle   bool
+	frameHex string
+	glowHex  string
+	frameLin [3]float32
+	glowLin  [3]float32
+	seed     int64
 }
 
 func mlntDefaultColors(style MeshLanternStyle) (frameHex, glowHex string) {

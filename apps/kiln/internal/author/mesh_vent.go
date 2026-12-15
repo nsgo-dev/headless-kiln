@@ -655,8 +655,8 @@ func mvntBuildACUnit(cfg mvntNormalizedOpts, body, trim, hw *mvntMeshBuf) {
 	valveH := cabH * 0.36
 	valveL := l * 0.38
 	body.addBox(w*0.5+valveW*0.4, footH+valveH*0.6, -l*0.12, valveW, valveH, valveL)
-	hw.addCylinder([3]float64{w*0.5 + valveW*0.8, footH + valveH*0.42, -l*0.18}, [3]float64{1, 0, 0}, 0.012, 0.045, 10, true, true)
-	hw.addCylinder([3]float64{w*0.5 + valveW*0.8, footH + valveH*0.62, -l*0.08}, [3]float64{1, 0, 0}, 0.009, 0.045, 10, true, true)
+	hw.addCylinder([3]float64{w*0.5 + valveW*0.8, footH + valveH*0.42, -l * 0.18}, [3]float64{1, 0, 0}, 0.012, 0.045, 10, true, true)
+	hw.addCylinder([3]float64{w*0.5 + valveW*0.8, footH + valveH*0.62, -l * 0.08}, [3]float64{1, 0, 0}, 0.009, 0.045, 10, true, true)
 
 	// Front circular fan housing (shifted slightly left like real split AC units).
 	fanR := math.Min(w*0.31, cabH*0.40)

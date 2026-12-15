@@ -99,21 +99,21 @@ type mbowNormalizedOpts struct {
 }
 
 type mbowStylePalette struct {
-	limbHex      string
-	limbMetal    float32
-	limbRough    float32
-	gripHex      string
-	gripMetal    float32
-	gripRough    float32
-	stringHex    string
-	stringMetal  float32
-	stringRough  float32
-	stringGlow   float32
-	accentHex    string
-	accentMetal  float32
-	accentRough  float32
-	accentGlow   float32
-	defaultLen   float64
+	limbHex     string
+	limbMetal   float32
+	limbRough   float32
+	gripHex     string
+	gripMetal   float32
+	gripRough   float32
+	stringHex   string
+	stringMetal float32
+	stringRough float32
+	stringGlow  float32
+	accentHex   string
+	accentMetal float32
+	accentRough float32
+	accentGlow  float32
+	defaultLen  float64
 }
 
 func mbowPaletteFor(style MeshBowStyle) mbowStylePalette {
@@ -252,10 +252,10 @@ type mbowV3 struct {
 	x, y, z float64
 }
 
-func mbowAdd(a, b mbowV3) mbowV3         { return mbowV3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbowSub(a, b mbowV3) mbowV3         { return mbowV3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbowAdd(a, b mbowV3) mbowV3           { return mbowV3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbowSub(a, b mbowV3) mbowV3           { return mbowV3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbowScale(a mbowV3, s float64) mbowV3 { return mbowV3{a.x * s, a.y * s, a.z * s} }
-func mbowDot(a, b mbowV3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mbowDot(a, b mbowV3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mbowCross(a, b mbowV3) mbowV3 {
 	return mbowV3{
 		a.y*b.z - a.z*b.y,
@@ -280,13 +280,13 @@ type mbowPt2 struct {
 }
 
 type mbowFrame struct {
-	pos      mbowV3
-	tangent  mbowV3
-	uAxis    mbowV3 // local X in cross-section plane
-	vAxis    mbowV3 // local Z in cross-section plane (uAxis x vAxis == tangent)
-	scaleU   float64
-	scaleV   float64
-	texV     float64
+	pos     mbowV3
+	tangent mbowV3
+	uAxis   mbowV3 // local X in cross-section plane
+	vAxis   mbowV3 // local Z in cross-section plane (uAxis x vAxis == tangent)
+	scaleU  float64
+	scaleV  float64
+	texV    float64
 }
 
 type mbowBuf struct {

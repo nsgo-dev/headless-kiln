@@ -1704,9 +1704,9 @@ func bthsBoatBuildBoatHoist(bs *bthsBoatBuilderSet, w, d, h float64, rng *bthsBo
 	}
 
 	// Heavy overhead galvanized steel I-beam spanning across the gantry.
-	bs.steel.addBox(-hw+0.04, beamY-0.12, -0.025, hw-0.04, beamY+0.12, 0.025)  // web
-	bs.steel.addBox(-hw+0.02, beamY+0.10, -0.11, hw-0.02, beamY+0.145, 0.11)   // top flange
-	bs.steel.addBox(-hw+0.02, beamY-0.145, -0.11, hw-0.02, beamY-0.10, 0.11)   // bottom flange
+	bs.steel.addBox(-hw+0.04, beamY-0.12, -0.025, hw-0.04, beamY+0.12, 0.025) // web
+	bs.steel.addBox(-hw+0.02, beamY+0.10, -0.11, hw-0.02, beamY+0.145, 0.11)  // top flange
+	bs.steel.addBox(-hw+0.02, beamY-0.145, -0.11, hw-0.02, beamY-0.10, 0.11)  // bottom flange
 	// Corner knee braces under I-beam.
 	for _, side := range []float64{-1, 1} {
 		bs.steel.addBeamBetween([3]float64{side * (hw - 0.20), beamY - 0.62, 0}, [3]float64{side * (hw - 0.78), beamY - 0.12, 0}, 0.065, 0.065)

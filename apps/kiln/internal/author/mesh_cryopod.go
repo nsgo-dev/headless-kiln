@@ -1036,8 +1036,8 @@ type mcrypVec3 struct {
 	x, y, z float64
 }
 
-func mcrypAdd(a, b mcrypVec3) mcrypVec3      { return mcrypVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcrypSub(a, b mcrypVec3) mcrypVec3      { return mcrypVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcrypAdd(a, b mcrypVec3) mcrypVec3           { return mcrypVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcrypSub(a, b mcrypVec3) mcrypVec3           { return mcrypVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcrypScale(a mcrypVec3, s float64) mcrypVec3 { return mcrypVec3{a.x * s, a.y * s, a.z * s} }
 
 func mcrypDot(a, b mcrypVec3) float64 {

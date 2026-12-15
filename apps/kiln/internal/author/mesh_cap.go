@@ -979,10 +979,10 @@ func mcapAvgColor(src []core.Color, indices []int) core.Color {
 		s3 += float64((v >> 24) & 0xff)
 	}
 	inv := 1.0 / float64(len(indices))
-	b0 := uint32(math.Round(s0 * inv)) & 0xff
-	b1 := uint32(math.Round(s1 * inv)) & 0xff
-	b2 := uint32(math.Round(s2 * inv)) & 0xff
-	b3 := uint32(math.Round(s3 * inv)) & 0xff
+	b0 := uint32(math.Round(s0*inv)) & 0xff
+	b1 := uint32(math.Round(s1*inv)) & 0xff
+	b2 := uint32(math.Round(s2*inv)) & 0xff
+	b3 := uint32(math.Round(s3*inv)) & 0xff
 	return core.Color(b0 | (b1 << 8) | (b2 << 16) | (b3 << 24))
 }
 

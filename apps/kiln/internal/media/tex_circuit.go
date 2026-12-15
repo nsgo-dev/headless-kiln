@@ -212,16 +212,16 @@ type tcrcPin struct {
 }
 
 type tcrcBoard struct {
-	grid       int
-	occ        []uint8 // 0=empty, 1=chip, 2=trace, 3=via
-	diagUsed   []uint8 // bit 0: (x,y)->(x+1,y+1), bit 1: (x+1,y)->(x,y+1)
-	chips      []tcrcChip
-	segs       []tcrcSeg
-	vias       []tcrcVia
-	pins       []tcrcPin
-	traces     int
-	viaSet     []bool
-	pinStarts  [][3]int // (gx, gy, dirIdx)
+	grid      int
+	occ       []uint8 // 0=empty, 1=chip, 2=trace, 3=via
+	diagUsed  []uint8 // bit 0: (x,y)->(x+1,y+1), bit 1: (x+1,y)->(x,y+1)
+	chips     []tcrcChip
+	segs      []tcrcSeg
+	vias      []tcrcVia
+	pins      []tcrcPin
+	traces    int
+	viaSet    []bool
+	pinStarts [][3]int // (gx, gy, dirIdx)
 }
 
 // 8 octilinear directions in clockwise order.

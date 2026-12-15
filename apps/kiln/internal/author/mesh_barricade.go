@@ -69,16 +69,16 @@ type MeshBarricadeReport struct {
 }
 
 type mbrcNormalizedOpts struct {
-	style         string
-	length        float64
-	height        float64
-	curveDeg      float64
-	curveRad      float64
-	bodyHex       string
-	accentHex     string
-	bodyLinear    [3]float64
-	accentLinear  [3]float64
-	seed          int64
+	style        string
+	length       float64
+	height       float64
+	curveDeg     float64
+	curveRad     float64
+	bodyHex      string
+	accentHex    string
+	bodyLinear   [3]float64
+	accentLinear [3]float64
+	seed         int64
 }
 
 func mbrcDefaultColors(style string) (bodyHex, accentHex string) {

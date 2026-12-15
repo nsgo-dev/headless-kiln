@@ -1535,7 +1535,7 @@ func crcsBuildWagonCaravan(bs *crcsBuilderSet, ox, oz, yaw, w, d, h float64, rng
 	stepRun := 0.72
 	for s := 0; s < steps; s++ {
 		t := float64(s) / float64(steps)
-		sy := floorY * (1.0 - t) - 0.06
+		sy := floorY*(1.0-t) - 0.06
 		if sy < 0.04 {
 			sy = 0.04
 		}

@@ -263,13 +263,15 @@ type mwmlVec3 struct {
 	x, y, z float64
 }
 
-func mwmlV(x, y, z float64) mwmlVec3         { return mwmlVec3{x: x, y: y, z: z} }
-func (a mwmlVec3) add(b mwmlVec3) mwmlVec3   { return mwmlVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func (a mwmlVec3) sub(b mwmlVec3) mwmlVec3   { return mwmlVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
-func (a mwmlVec3) scale(s float64) mwmlVec3  { return mwmlVec3{a.x * s, a.y * s, a.z * s} }
-func (a mwmlVec3) dot(b mwmlVec3) float64    { return a.x*b.x + a.y*b.y + a.z*b.z }
-func (a mwmlVec3) len() float64              { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
-func (a mwmlVec3) cross(b mwmlVec3) mwmlVec3 { return mwmlVec3{a.y*b.z - a.z*b.y, a.z*b.x - a.x*b.z, a.x*b.y - a.y*b.x} }
+func mwmlV(x, y, z float64) mwmlVec3        { return mwmlVec3{x: x, y: y, z: z} }
+func (a mwmlVec3) add(b mwmlVec3) mwmlVec3  { return mwmlVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func (a mwmlVec3) sub(b mwmlVec3) mwmlVec3  { return mwmlVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func (a mwmlVec3) scale(s float64) mwmlVec3 { return mwmlVec3{a.x * s, a.y * s, a.z * s} }
+func (a mwmlVec3) dot(b mwmlVec3) float64   { return a.x*b.x + a.y*b.y + a.z*b.z }
+func (a mwmlVec3) len() float64             { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func (a mwmlVec3) cross(b mwmlVec3) mwmlVec3 {
+	return mwmlVec3{a.y*b.z - a.z*b.y, a.z*b.x - a.x*b.z, a.x*b.y - a.y*b.x}
+}
 func (a mwmlVec3) norm() mwmlVec3 {
 	l := a.len()
 	if l <= mwmlNormalEps {
@@ -277,7 +279,9 @@ func (a mwmlVec3) norm() mwmlVec3 {
 	}
 	return mwmlVec3{a.x / l, a.y / l, a.z / l}
 }
-func (a mwmlVec3) to32() math3d.Vec3 { return math3d.Vec3{X: float32(a.x), Y: float32(a.y), Z: float32(a.z)} }
+func (a mwmlVec3) to32() math3d.Vec3 {
+	return math3d.Vec3{X: float32(a.x), Y: float32(a.y), Z: float32(a.z)}
+}
 
 // mwmlPartBuilder accumulates indexed triangle geometry for one material bucket.
 type mwmlPartBuilder struct {

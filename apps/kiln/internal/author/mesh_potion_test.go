@@ -88,9 +88,9 @@ func mptnTestVerifyParts(t *testing.T, style string, parts []scenemodel.Part) {
 
 func TestMeshPotionAllStyles(t *testing.T) {
 	styles := []struct {
-		name         string
-		wantSubmesh  int
-		expectMetal  bool
+		name        string
+		wantSubmesh int
+		expectMetal bool
 	}{
 		{"round", 3, false},
 		{"conical", 3, false},

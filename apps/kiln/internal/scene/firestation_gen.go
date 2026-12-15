@@ -889,11 +889,11 @@ func fstaBuildHoseReel(fb *fstaBuilders, rng *fstaRNG) {
 	// Steel floor plinth & recessed cabinet box (open-front framed cabinet).
 	fb.castIron.addBox(-0.48, 0.48, 0.0, 0.06, -0.26, 0.26)
 	// Cabinet back wall, sides, top, bottom.
-	fb.redEnamel.addBox(-0.46, 0.46, 0.06, 1.22, -0.24, -0.19)  // back
-	fb.redEnamel.addBox(-0.46, -0.41, 0.06, 1.22, -0.24, 0.22)  // left wall
-	fb.redEnamel.addBox(0.41, 0.46, 0.06, 1.22, -0.24, 0.22)    // right wall
-	fb.redEnamel.addBox(-0.46, 0.46, 1.17, 1.24, -0.24, 0.24)   // top cap
-	fb.redEnamel.addBox(-0.46, 0.46, 0.06, 0.11, -0.24, 0.22)   // bottom deck
+	fb.redEnamel.addBox(-0.46, 0.46, 0.06, 1.22, -0.24, -0.19) // back
+	fb.redEnamel.addBox(-0.46, -0.41, 0.06, 1.22, -0.24, 0.22) // left wall
+	fb.redEnamel.addBox(0.41, 0.46, 0.06, 1.22, -0.24, 0.22)   // right wall
+	fb.redEnamel.addBox(-0.46, 0.46, 1.17, 1.24, -0.24, 0.24)  // top cap
+	fb.redEnamel.addBox(-0.46, 0.46, 0.06, 0.11, -0.24, 0.22)  // bottom deck
 	// Front cabinet bezel frame & glazed inspection panel on left door.
 	fb.redEnamel.addBox(-0.46, -0.38, 0.11, 1.17, 0.20, 0.24)
 	fb.redEnamel.addBox(0.38, 0.46, 0.11, 1.17, 0.20, 0.24)
@@ -1143,10 +1143,10 @@ func fstaBuildGearLocker(fb *fstaBuilders, rng *fstaRNG) {
 		// Firefighter helmet on upper shelf (y = 1.70).
 		helmX := cx + jitter*0.6
 		helmZ := 0.02
-		fb.redEnamel.addCylinderY(helmX, helmZ, 1.70, 1.73, 0.175, 0.165, 18) // brim
-		fb.redEnamel.addBox(helmX-0.13, helmX+0.13, 1.70, 1.725, helmZ-0.21, helmZ-0.10) // rear ducktail
-		fb.redEnamel.addSphere(helmX, 1.725, helmZ, 0.125, 0.135, 0.145, 16, 8, true)    // crown
-		fb.polishedBrass.addBox(helmX-0.055, helmX+0.055, 1.74, 1.85, helmZ+0.125, helmZ+0.145) // front shield
+		fb.redEnamel.addCylinderY(helmX, helmZ, 1.70, 1.73, 0.175, 0.165, 18)                    // brim
+		fb.redEnamel.addBox(helmX-0.13, helmX+0.13, 1.70, 1.725, helmZ-0.21, helmZ-0.10)         // rear ducktail
+		fb.redEnamel.addSphere(helmX, 1.725, helmZ, 0.125, 0.135, 0.145, 16, 8, true)            // crown
+		fb.polishedBrass.addBox(helmX-0.055, helmX+0.055, 1.74, 1.85, helmZ+0.125, helmZ+0.145)  // front shield
 		fb.reflectiveYellow.addBox(helmX-0.128, helmX+0.128, 1.76, 1.79, helmZ-0.04, helmZ+0.05) // side stripe
 
 		// Pair of black rubber turnout boots with yellow safety trim on bottom floor & boot shelf.
@@ -1212,7 +1212,7 @@ func fstaBuildRescueRack(fb *fstaBuilders, rng *fstaRNG) {
 		fb.woodHandle.addCylinderY(x, -0.20, 0.86, 1.76, 0.018, 0.020, 10)
 		// Red-painted steel axe head + polished cutting blade + rear pick spike.
 		fb.redEnamel.addBox(x-0.022, x+0.022, 1.66, 1.78, -0.25, -0.14)
-		fb.brushedSteel.addBox(x-0.008, x+0.008, 1.64, 1.80, -0.14, -0.05) // blade
+		fb.brushedSteel.addBox(x-0.008, x+0.008, 1.64, 1.80, -0.14, -0.05)                                  // blade
 		fb.brushedSteel.addFrustum([3]float64{x, 1.72, -0.24}, [3]float64{x, 1.70, -0.32}, 0.018, 0.004, 6) // pick
 	}
 
@@ -1331,11 +1331,11 @@ func fstaBuildFirehouseBay(fb *fstaBuilders, rng *fstaRNG) {
 	fb.castIron.addBox(-0.42, 0.42, 0.12, 0.132, 0.40, 1.05)
 
 	// Heritage/modern brick back wall & side half-walls with structural steel columns and header beam.
-	fb.redBrick.addBox(-4.40, 4.40, 0.12, 4.05, -3.40, -3.12)   // rear wall
-	fb.redBrick.addBox(-4.40, -4.12, 0.12, 4.05, -3.40, 2.60)   // left wall
-	fb.redBrick.addBox(4.12, 4.40, 0.12, 4.05, -3.40, 1.60)     // right wall
+	fb.redBrick.addBox(-4.40, 4.40, 0.12, 4.05, -3.40, -3.12) // rear wall
+	fb.redBrick.addBox(-4.40, -4.12, 0.12, 4.05, -3.40, 2.60) // left wall
+	fb.redBrick.addBox(4.12, 4.40, 0.12, 4.05, -3.40, 1.60)   // right wall
 	// Overhead apparatus bay header beam & steel roof trusses.
-	fb.redEnamel.addBox(-4.40, 4.40, 3.82, 4.20, 2.40, 2.75)    // front bay door lintel
+	fb.redEnamel.addBox(-4.40, 4.40, 3.82, 4.20, 2.40, 2.75) // front bay door lintel
 	fb.brushedSteel.addBox(-4.40, 4.40, 3.92, 4.12, -3.15, -2.90)
 	fb.brushedSteel.addBox(-4.40, 4.40, 3.92, 4.12, -0.30, -0.05)
 	// Front bay entrance steel columns.

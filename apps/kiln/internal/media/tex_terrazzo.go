@@ -940,7 +940,7 @@ func ttrzEval(p *ttrzParams, u, v float64) ttrzSample {
 		rx := bestDX*c.veinCos - bestDY*c.veinSin
 		ry := bestDX*c.veinSin + bestDY*c.veinCos
 		warp := (ttrzFBMPeriodic(u, v, 12, 2, p.seed+613) - 0.5) * 0.04
-		veinWave := math.Sin((rx+warp)*c.veinFreq+c.veinPhase+ry*14.0) * 0.5 + 0.5
+		veinWave := math.Sin((rx+warp)*c.veinFreq+c.veinPhase+ry*14.0)*0.5 + 0.5
 		veinLine := math.Pow(1.0-math.Abs(veinWave*2.0-1.0), 3.0) * c.veinAmt
 		chipGrain := (fineGrain - 0.5) * 0.04
 

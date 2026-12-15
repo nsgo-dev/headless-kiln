@@ -757,7 +757,7 @@ func tskyEvalAurora(dir tskyVec3, p tskyParams) [3]float64 {
 	curtain1 := math.Exp(-math.Abs(ribbon1) * 7.5)
 
 	ribbon2 := math.Sin(-sx*0.95+sz*1.65+w2*5.2+1.2) * 0.5
-	curtain2 := math.Exp(-math.Abs(ribbon2) * 8.5) * 0.72
+	curtain2 := math.Exp(-math.Abs(ribbon2)*8.5) * 0.72
 
 	// Vertical shimmering ray striations along the curtain using high-frequency 3D noise
 	// stretched along the altitude axis (dir.y).

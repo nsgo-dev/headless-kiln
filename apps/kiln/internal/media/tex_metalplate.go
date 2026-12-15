@@ -102,23 +102,23 @@ func ParseTexMetalPlateMode(raw string) (TexMetalPlateMode, error) {
 
 // TexMetalPlateOptions configures procedural metal plate texture synthesis.
 type TexMetalPlateOptions struct {
-	Pattern   TexMetalPlatePattern
-	Mode      TexMetalPlateMode
-	Width     int
-	Height    int
-	Rows      int
-	Cols      int
-	Seam      float64
-	SeamSet   bool
-	Rivets    bool
-	RivetsSet bool
-	Rust      float64
-	RustSet   bool
-	Scratches float64
+	Pattern    TexMetalPlatePattern
+	Mode       TexMetalPlateMode
+	Width      int
+	Height     int
+	Rows       int
+	Cols       int
+	Seam       float64
+	SeamSet    bool
+	Rivets     bool
+	RivetsSet  bool
+	Rust       float64
+	RustSet    bool
+	Scratches  float64
 	ScratchSet bool
-	BaseColor string
-	RustColor string
-	Seed      int64
+	BaseColor  string
+	RustColor  string
+	Seed       int64
 }
 
 // DefaultTexMetalPlateOptions returns TexMetalPlateOptions populated with defaults.
@@ -766,7 +766,7 @@ func tmtpEvalCorrugated(p tmtpParams, u, v float64) tmtpSurface {
 	phase := u * float64(ribCount)
 	wave := -math.Cos(2.0 * math.Pi * phase)
 	// Soft-clip cosine into trapezoidal rib profile.
-	trap := math.Tanh(1.6 * wave) / math.Tanh(1.6)
+	trap := math.Tanh(1.6*wave) / math.Tanh(1.6)
 	ribH := 0.56 + 0.30*trap // [0.26, 0.86]
 	troughCrevice := tmtpSmoothstep(0.1, -0.85, trap) * 0.55
 	crestEdge := tmtpSmoothstep(0.55, 0.95, math.Abs(trap)) * 0.45

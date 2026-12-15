@@ -24,14 +24,14 @@ func aposRotY(deg float64) [4]float32 {
 //     2: "MatNode" (defined with column-major matrix: translate (2,3,4), scale (1,1,1))
 //   - 2 clips:
 //     0: "swing" (1.0s):
-//       - node 0 translation LINEAR: (0,0,0) -> (2,0,0) -> (4,0,0) at t=0, 0.5, 1.0
-//       - node 0 rotation LINEAR: yaw 0 -> -yaw 90 (antipodal sign flip) at t=0, 1.0
-//       - node 0 weights LINEAR: [0, 1] -> [1, 0] at t=0, 1.0
-//       - node 1 scale STEP: (1,1,1) -> (2,2,2) -> (3,3,3) at t=0, 0.5, 1.0
-//       - node 1 translation CUBICSPLINE: (0,0,0) -> (0,4,0) at t=0, 1.0 with zero tangents
-//       - node 2 translation LINEAR: (2,3,4) -> (6,3,4) at t=0, 1.0
+//   - node 0 translation LINEAR: (0,0,0) -> (2,0,0) -> (4,0,0) at t=0, 0.5, 1.0
+//   - node 0 rotation LINEAR: yaw 0 -> -yaw 90 (antipodal sign flip) at t=0, 1.0
+//   - node 0 weights LINEAR: [0, 1] -> [1, 0] at t=0, 1.0
+//   - node 1 scale STEP: (1,1,1) -> (2,2,2) -> (3,3,3) at t=0, 0.5, 1.0
+//   - node 1 translation CUBICSPLINE: (0,0,0) -> (0,4,0) at t=0, 1.0 with zero tangents
+//   - node 2 translation LINEAR: (2,3,4) -> (6,3,4) at t=0, 1.0
 //     1: "idle" (2.0s):
-//       - node 0 translation LINEAR: (0,0,0) -> (0,1,0) at t=0, 2.0
+//   - node 0 translation LINEAR: (0,0,0) -> (0,1,0) at t=0, 2.0
 func aposMakeTestGLB(t *testing.T) []byte {
 	t.Helper()
 	var bin []byte

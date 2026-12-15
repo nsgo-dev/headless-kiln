@@ -466,8 +466,8 @@ type mshrnVec3 struct {
 	x, y, z float64
 }
 
-func mshrnAdd(a, b mshrnVec3) mshrnVec3       { return mshrnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mshrnSub(a, b mshrnVec3) mshrnVec3       { return mshrnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mshrnAdd(a, b mshrnVec3) mshrnVec3           { return mshrnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mshrnSub(a, b mshrnVec3) mshrnVec3           { return mshrnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mshrnScale(a mshrnVec3, s float64) mshrnVec3 { return mshrnVec3{a.x * s, a.y * s, a.z * s} }
 
 func mshrnCross(a, b mshrnVec3) mshrnVec3 {

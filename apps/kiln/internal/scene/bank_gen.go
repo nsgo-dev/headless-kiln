@@ -1617,7 +1617,7 @@ func bnkvBuildTellerCage(bs *bnkvBuilderSet, w, d, h float64, rng *bnkvRNG) {
 
 	// Tall armored brass teller cage superstructure rising from counterH to h.
 	cageZ := halfD * 0.22
-	for _, px := range []float64{-halfW + 0.06, -halfW*0.32, halfW * 0.32, halfW - 0.06} {
+	for _, px := range []float64{-halfW + 0.06, -halfW * 0.32, halfW * 0.32, halfW - 0.06} {
 		bs.brass.addBox(px-0.045, counterH, cageZ-0.045, px+0.045, h-0.10, cageZ+0.045)
 		bs.gold.addBox(px-0.055, counterH, cageZ-0.055, px+0.055, counterH+0.06, cageZ+0.055)
 		bs.gold.addBox(px-0.055, h-0.14, cageZ-0.055, px+0.055, h-0.08, cageZ+0.055)
@@ -1859,7 +1859,7 @@ func bnkvBuildCheckDesk(bs *bnkvBuilderSet, w, d, h float64, rng *bnkvRNG) {
 
 	// Twin chained brass desk pens & inkwell sockets.
 	for _, s := range []float64{-1, 1} {
-		px := s * (halfW * 0.44 + rng.rangeF(-0.04, 0.04))
+		px := s * (halfW*0.44 + rng.rangeF(-0.04, 0.04))
 		for _, sideZ := range []float64{-0.26, 0.26} {
 			bs.brass.addCylinder(px, deskH, sideZ, 0.026, 0.020, 0.024, 10, true, true)
 			bs.gold.addCylinderBetween(

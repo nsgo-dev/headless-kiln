@@ -182,14 +182,14 @@ type tdrtSample struct {
 }
 
 type tdrtVoronoi struct {
-	f1         float64
-	f2         float64
-	edgeDist   float64
-	cellHash   float64
-	cellHash2  float64
-	cellHash3  float64
-	dx         float64
-	dy         float64
+	f1        float64
+	f2        float64
+	edgeDist  float64
+	cellHash  float64
+	cellHash2 float64
+	cellHash3 float64
+	dx        float64
+	dy        float64
 }
 
 // GenerateTexDirt synthesizes a single primary dirt texture matching opts.Mode.
@@ -768,12 +768,12 @@ func tdrtEvalRedClay(p tdrtParams, u, v float64) tdrtSample {
 	terraHi := [3]float64{
 		tdrtClamp01(p.color1[0]*1.16 + 0.16),
 		tdrtClamp01(p.color1[1]*0.92 + 0.04),
-		tdrtClamp01(p.color1[2]*0.74),
+		tdrtClamp01(p.color1[2] * 0.74),
 	}
 	terraLo := [3]float64{
 		tdrtClamp01(p.color2[0]*1.14 + 0.08),
-		tdrtClamp01(p.color2[1]*0.82),
-		tdrtClamp01(p.color2[2]*0.68),
+		tdrtClamp01(p.color2[1] * 0.82),
+		tdrtClamp01(p.color2[2] * 0.68),
 	}
 	ochreBand := [3]float64{
 		tdrtClamp01(terraHi[0]*1.08 + 0.05),

@@ -122,34 +122,34 @@ func thtrDefaultDims(preset string) (thtrDefaults, bool) {
 }
 
 type thtrStylePalette struct {
-	velvet       math3d.Vec4
-	velvetTrim   math3d.Vec4
-	hardwood     math3d.Vec4
-	gilded       math3d.Vec4
-	trussSteel   math3d.Vec4
-	brass        math3d.Vec4
-	sheetIvory   math3d.Vec4
-	darkWalnut   math3d.Vec4
-	lensGlass    math3d.Vec4
-	bulbBase     math3d.Vec4
-	bulbEmit     math3d.Vec3
-	accentBase   math3d.Vec4
-	accentEmit   math3d.Vec3
-	skyZenith    string
-	skyHorizon   string
-	skyGround    string
-	ambientHex   string
-	fogHex       string
-	keyHex       string
-	rimHex       string
-	pointHex     string
-	ambInt       float32
-	iblInt       float32
-	keyInt       float32
-	rimInt       float32
-	pointInt     float32
-	fogDensity   float32
-	exposure     float32
+	velvet     math3d.Vec4
+	velvetTrim math3d.Vec4
+	hardwood   math3d.Vec4
+	gilded     math3d.Vec4
+	trussSteel math3d.Vec4
+	brass      math3d.Vec4
+	sheetIvory math3d.Vec4
+	darkWalnut math3d.Vec4
+	lensGlass  math3d.Vec4
+	bulbBase   math3d.Vec4
+	bulbEmit   math3d.Vec3
+	accentBase math3d.Vec4
+	accentEmit math3d.Vec3
+	skyZenith  string
+	skyHorizon string
+	skyGround  string
+	ambientHex string
+	fogHex     string
+	keyHex     string
+	rimHex     string
+	pointHex   string
+	ambInt     float32
+	iblInt     float32
+	keyInt     float32
+	rimInt     float32
+	pointInt   float32
+	fogDensity float32
+	exposure   float32
 }
 
 func thtrResolveStyle(style string) (string, thtrStylePalette, error) {
@@ -1067,7 +1067,7 @@ func thtrBuildSpotlightRig(bs *thtrBuilderSet, ox, oz, w, d, h float64, rng *tht
 		bs.trussSteel.addBox([3]float64{px + 0.12, clampY - 0.24, clampZ}, [3]float64{0.024, 0.20, 0.035}, 0, 0, 0)
 
 		// Aim vector: angled downward and slightly inward toward stage center.
-		yaw := (0.5 - t) * 0.42 + rng.rangeF(-0.06, 0.06)
+		yaw := (0.5-t)*0.42 + rng.rangeF(-0.06, 0.06)
 		pitch := 0.58 + rng.rangeF(-0.08, 0.08)
 		canOrigin := [3]float64{px, clampY - 0.30, clampZ}
 		dir := thtrVecNorm(thtrRotEuler([3]float64{0, 0, 1}, pitch, yaw, 0))

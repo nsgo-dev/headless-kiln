@@ -667,8 +667,8 @@ func mblcBuildFireEscape(cfg mblcNormalizedOpts, deckBuf, railBuf *mblcMeshBuf) 
 	frameT := math.Min(0.045, math.Min(w, d)*0.06)
 
 	// Perimeter C-channel steel frame (top flush at Y = 0, back wall at Z = 0).
-	deckBuf.addBox(-hw, -frameH, 0, hw, 0, frameT)           // Wall ledger channel
-	deckBuf.addBox(-hw, -frameH, d-frameT, hw, 0, d)         // Front channel
+	deckBuf.addBox(-hw, -frameH, 0, hw, 0, frameT)                // Wall ledger channel
+	deckBuf.addBox(-hw, -frameH, d-frameT, hw, 0, d)              // Front channel
 	deckBuf.addBox(-hw, -frameH, frameT, -hw+frameT, 0, d-frameT) // Left channel
 	deckBuf.addBox(hw-frameT, -frameH, frameT, hw, 0, d-frameT)   // Right channel
 

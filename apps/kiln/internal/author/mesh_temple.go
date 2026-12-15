@@ -541,8 +541,8 @@ type mtmpVec3 struct {
 	x, y, z float64
 }
 
-func mtmpAdd(a, b mtmpVec3) mtmpVec3       { return mtmpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtmpSub(a, b mtmpVec3) mtmpVec3       { return mtmpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtmpAdd(a, b mtmpVec3) mtmpVec3           { return mtmpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtmpSub(a, b mtmpVec3) mtmpVec3           { return mtmpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtmpScale(a mtmpVec3, s float64) mtmpVec3 { return mtmpVec3{a.x * s, a.y * s, a.z * s} }
 
 func mtmpCross(a, b mtmpVec3) mtmpVec3 {

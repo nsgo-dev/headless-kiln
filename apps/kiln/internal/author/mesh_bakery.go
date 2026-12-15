@@ -1355,8 +1355,8 @@ type mbkrVec3 struct {
 	x, y, z float64
 }
 
-func mbkrAdd(a, b mbkrVec3) mbkrVec3         { return mbkrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbkrSub(a, b mbkrVec3) mbkrVec3         { return mbkrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbkrAdd(a, b mbkrVec3) mbkrVec3           { return mbkrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbkrSub(a, b mbkrVec3) mbkrVec3           { return mbkrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbkrScale(a mbkrVec3, s float64) mbkrVec3 { return mbkrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mbkrCross(a, b mbkrVec3) mbkrVec3 {

@@ -1621,7 +1621,7 @@ func dstrBuildBarrelRick(db *dstrBuilders, w, d, h float64, rng *dstrRNG) {
 	cols := 3
 
 	// 1. Stone/firebrick floor footing pads beneath the 8 upright posts.
-	postXs := []float64{-hw + 0.12, -hw*0.33, hw * 0.33, hw - 0.12}
+	postXs := []float64{-hw + 0.12, -hw * 0.33, hw * 0.33, hw - 0.12}
 	postZs := []float64{-hd + 0.18, hd - 0.18}
 	for _, px := range postXs {
 		for _, pz := range postZs {

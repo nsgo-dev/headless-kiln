@@ -177,23 +177,23 @@ type tcrcyRGB struct {
 }
 
 type tcrcyPalette struct {
-	bg          tcrcyRGB
-	bgAlt       tcrcyRGB
-	trace       tcrcyRGB
-	traceAlt    tcrcyRGB
-	pad         tcrcyRGB
-	hole        tcrcyRGB
-	chipBody    tcrcyRGB
-	chipBevel   tcrcyRGB
-	chipMark    tcrcyRGB
-	pin         tcrcyRGB
-	emissive    tcrcyRGB
-	emissiveAlt tcrcyRGB
-	emissivePad tcrcyRGB
+	bg           tcrcyRGB
+	bgAlt        tcrcyRGB
+	trace        tcrcyRGB
+	traceAlt     tcrcyRGB
+	pad          tcrcyRGB
+	hole         tcrcyRGB
+	chipBody     tcrcyRGB
+	chipBevel    tcrcyRGB
+	chipMark     tcrcyRGB
+	pin          tcrcyRGB
+	emissive     tcrcyRGB
+	emissiveAlt  tcrcyRGB
+	emissivePad  tcrcyRGB
 	glowStrength float64
-	traceMetal  float64
-	padMetal    float64
-	bgMetal     float64
+	traceMetal   float64
+	padMetal     float64
+	bgMetal      float64
 }
 
 type tcrcyParams struct {
@@ -241,10 +241,10 @@ func (r *tcrcyRNG) float64() float64 {
 }
 
 type tcrcySeg struct {
-	mx, my     float64 // wrapped midpoint in [0, 1)
-	hx, hy     float64 // half-vector from midpoint to endpoint
-	halfWidth  float64 // trace half-width in UV units
-	accent     bool    // secondary channel color (e.g., cyberpunk magenta)
+	mx, my    float64 // wrapped midpoint in [0, 1)
+	hx, hy    float64 // half-vector from midpoint to endpoint
+	halfWidth float64 // trace half-width in UV units
+	accent    bool    // secondary channel color (e.g., cyberpunk magenta)
 }
 
 type tcrcyVia struct {

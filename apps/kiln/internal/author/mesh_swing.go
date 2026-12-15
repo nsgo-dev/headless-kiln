@@ -220,8 +220,8 @@ type mswgBuffers struct {
 
 type mswgVec3 [3]float64
 
-func mswgAdd(a, b mswgVec3) mswgVec3      { return mswgVec3{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
-func mswgSub(a, b mswgVec3) mswgVec3      { return mswgVec3{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+func mswgAdd(a, b mswgVec3) mswgVec3           { return mswgVec3{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
+func mswgSub(a, b mswgVec3) mswgVec3           { return mswgVec3{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
 func mswgScale(a mswgVec3, s float64) mswgVec3 { return mswgVec3{a[0] * s, a[1] * s, a[2] * s} }
 func mswgLerp(a, b mswgVec3, t float64) mswgVec3 {
 	return mswgVec3{a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t, a[2] + (b[2]-a[2])*t}

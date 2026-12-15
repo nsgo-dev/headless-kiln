@@ -1260,10 +1260,10 @@ func (b *mktnMeshBuilder) addRoundedBoxY(cx, cy, cz, sx, sy, sz, radius float64,
 			cx, cz     float64
 			startAngle float64
 		}{
-			{ix, iz, 0},                  // +X, +Z
-			{-ix, iz, math.Pi * 0.5},     // -X, +Z
-			{-ix, -iz, math.Pi},          // -X, -Z
-			{ix, -iz, math.Pi * 1.5},     // +X, -Z
+			{ix, iz, 0},              // +X, +Z
+			{-ix, iz, math.Pi * 0.5}, // -X, +Z
+			{-ix, -iz, math.Pi},      // -X, -Z
+			{ix, -iz, math.Pi * 1.5}, // +X, -Z
 		}
 		pts := make([][2]float64, 0, 4*(cornerSegs+1))
 		for _, c := range corners {

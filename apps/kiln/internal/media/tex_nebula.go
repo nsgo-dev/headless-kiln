@@ -62,15 +62,15 @@ func DefaultTexNebulaOptions() TexNebulaOptions {
 
 // TexNebulaReport summarizes a synthesized space skybox and cosmic nebula image.
 type TexNebulaReport struct {
-	Output         string  `json:"output,omitempty"`
-	Width          int     `json:"width"`
-	Height         int     `json:"height"`
-	Preset         string  `json:"preset"`
-	Equirect       bool    `json:"equirect"`
-	StarCount      int     `json:"starCount"`
-	Seed           int64   `json:"seed"`
-	MeanLuma       float64 `json:"meanLuma"`
-	PeakLuma       float64 `json:"peakLuma"`
+	Output    string  `json:"output,omitempty"`
+	Width     int     `json:"width"`
+	Height    int     `json:"height"`
+	Preset    string  `json:"preset"`
+	Equirect  bool    `json:"equirect"`
+	StarCount int     `json:"starCount"`
+	Seed      int64   `json:"seed"`
+	MeanLuma  float64 `json:"meanLuma"`
+	PeakLuma  float64 `json:"peakLuma"`
 }
 
 // ListTexNebulaPresets returns all supported preset names in canonical order.

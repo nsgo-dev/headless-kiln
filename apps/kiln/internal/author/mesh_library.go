@@ -1789,10 +1789,10 @@ type mlibVec3 struct {
 	x, y, z float64
 }
 
-func mlibAdd(a, b mlibVec3) mlibVec3       { return mlibVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mlibSub(a, b mlibVec3) mlibVec3       { return mlibVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mlibAdd(a, b mlibVec3) mlibVec3           { return mlibVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mlibSub(a, b mlibVec3) mlibVec3           { return mlibVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mlibScale(a mlibVec3, s float64) mlibVec3 { return mlibVec3{a.x * s, a.y * s, a.z * s} }
-func mlibDot(a, b mlibVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mlibDot(a, b mlibVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mlibCross(a, b mlibVec3) mlibVec3 {
 	return mlibVec3{

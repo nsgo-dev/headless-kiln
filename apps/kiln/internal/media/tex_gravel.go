@@ -200,13 +200,13 @@ type tgrvSample struct {
 }
 
 type tgrvStoneHit struct {
-	height    float64
-	edgeDist  float64 // 0 at rim, 1 at stone center/apex
-	colorT    float64
-	accentT   float64
-	roughOff  float64
+	height     float64
+	edgeDist   float64 // 0 at rim, 1 at stone center/apex
+	colorT     float64
+	accentT    float64
+	roughOff   float64
 	facetShade float64
-	microVar  float64
+	microVar   float64
 }
 
 // GenerateTexGravel synthesizes a single primary gravel texture matching opts.Mode.

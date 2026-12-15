@@ -24,12 +24,12 @@ type msbmResult struct {
 func msbmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	defaults := author.DefaultMeshSubmeshOptions()
 	var (
-		outPath  string
-		keepStr  string
-		dropStr  string
-		sortStr  string
-		minTris  int
-		asJSON   bool
+		outPath string
+		keepStr string
+		dropStr string
+		sortStr string
+		minTris int
+		asJSON  bool
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (omit for inspect-only mode)")

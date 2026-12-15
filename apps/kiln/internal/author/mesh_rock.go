@@ -174,8 +174,8 @@ type mrckVec3 struct {
 	x, y, z float64
 }
 
-func (v mrckVec3) add(o mrckVec3) mrckVec3 { return mrckVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mrckVec3) sub(o mrckVec3) mrckVec3 { return mrckVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mrckVec3) add(o mrckVec3) mrckVec3  { return mrckVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mrckVec3) sub(o mrckVec3) mrckVec3  { return mrckVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
 func (v mrckVec3) scale(s float64) mrckVec3 { return mrckVec3{v.x * s, v.y * s, v.z * s} }
 func (v mrckVec3) dot(o mrckVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
 func (v mrckVec3) cross(o mrckVec3) mrckVec3 {
@@ -786,7 +786,7 @@ func mrckGenerateVoronoiPlanes(rng *mrckRNG, count int, minDist, maxDist float64
 func mrckGenerateCliffPlanes(rng *mrckRNG, count int) []mrckPlane {
 	planes := make([]mrckPlane, count)
 	for i := 0; i < count; i++ {
-		ang := (float64(i)+rng.float64()*0.6)*(2.0*math.Pi/float64(count))
+		ang := (float64(i) + rng.float64()*0.6) * (2.0 * math.Pi / float64(count))
 		// Predominantly steep side fracture faces with mild tilt.
 		yTilt := (rng.float64()*2.0 - 1.0) * 0.35
 		n := mrckVec3{

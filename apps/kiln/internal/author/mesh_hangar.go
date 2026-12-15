@@ -511,10 +511,10 @@ type mhngVec3 struct {
 	x, y, z float64
 }
 
-func mhngAdd(a, b mhngVec3) mhngVec3        { return mhngVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhngSub(a, b mhngVec3) mhngVec3        { return mhngVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhngAdd(a, b mhngVec3) mhngVec3           { return mhngVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhngSub(a, b mhngVec3) mhngVec3           { return mhngVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhngScale(a mhngVec3, s float64) mhngVec3 { return mhngVec3{a.x * s, a.y * s, a.z * s} }
-func mhngDot(a, b mhngVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mhngDot(a, b mhngVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mhngCross(a, b mhngVec3) mhngVec3 {
 	return mhngVec3{

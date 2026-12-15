@@ -1305,7 +1305,7 @@ func mmchBuildLoader(cfg mmchNormalizedOpts, rng *mmchRNG, armor, frame, visor, 
 
 	// Tubular roll-cage pillars & roof frame.
 	cL, cR := -cageW*0.46, cageW*0.46
-	cB, cF := -cageD*0.44 + 0.025*H, cageD*0.44 + 0.025*H
+	cB, cF := -cageD*0.44+0.025*H, cageD*0.44+0.025*H
 	botCorners := [4]mmchVec3{
 		{cL, deckY + 0.045*H, cB},
 		{cR, deckY + 0.045*H, cB},
@@ -1430,7 +1430,7 @@ func mmchBuildSpider(cfg mmchNormalizedOpts, rng *mmchRNG, armor, frame, visor, 
 
 		pHip := mmchVec3{dx * hullR * 0.78, hullY - 0.015*H, dz * hullR * 0.78}
 		pKnee := mmchVec3{dx * (hullR*0.78 + 0.30*H*ll), hullY + 0.24*H*ll, dz * (hullR*0.78 + 0.30*H*ll)}
-		pAnkle := mmchVec3{dx * (hullR*0.78 + 0.56*H*ll), hullY*0.46, dz * (hullR*0.78 + 0.56*H*ll)}
+		pAnkle := mmchVec3{dx * (hullR*0.78 + 0.56*H*ll), hullY * 0.46, dz * (hullR*0.78 + 0.56*H*ll)}
 		pFoot := mmchVec3{dx * (hullR*0.78 + 0.66*H*ll), 0.025 * H, dz * (hullR*0.78 + 0.66*H*ll)}
 
 		// Hip socket drum.
@@ -1455,8 +1455,8 @@ func mmchBuildSpider(cfg mmchNormalizedOpts, rng *mmchRNG, armor, frame, visor, 
 		// Segment 2: Tibia (out & down).
 		mmchAddStrutBox(frame, lowerXf, pKnee, pAnkle, 0.062*H, 0.068*H, 0.050*H, 0.056*H)
 		mmchAddStrutBox(armor, lowerXf,
-			pKnee.add(radDir.scale(0.032 * H)),
-			pAnkle.add(radDir.scale(0.026 * H)),
+			pKnee.add(radDir.scale(0.032*H)),
+			pAnkle.add(radDir.scale(0.026*H)),
 			0.092*H, 0.048*H, 0.076*H, 0.042*H)
 
 		// Ankle drum.
@@ -1478,7 +1478,7 @@ func mmchBuildSpider(cfg mmchNormalizedOpts, rng *mmchRNG, armor, frame, visor, 
 	mmchAddCylinder(frame, upperXf, mmchVec3{0, domeY - 0.010*H, 0.015 * H}, mmchVec3{0, domeY + 0.028*H, 0.015 * H}, 0.145*H, 0.135*H, segs, true, true)
 	mmchAddDome(visor, upperXf, mmchVec3{0, domeY + 0.025*H, 0.015 * H}, 0.125*H, 0.115*H, 0.125*H, segs, 8, true)
 	// Forward main optical sensor eye.
-	mmchAddBox(frame, upperXf, mmchVec3{0, turretBaseY + turretH*0.55, turretD*0.48}, mmchVec3{turretW * 0.44, turretH * 0.42, 0.065 * H})
+	mmchAddBox(frame, upperXf, mmchVec3{0, turretBaseY + turretH*0.55, turretD * 0.48}, mmchVec3{turretW * 0.44, turretH * 0.42, 0.065 * H})
 	mmchAddBox(visor, upperXf, mmchVec3{0, turretBaseY + turretH*0.55, turretD*0.51 + 0.015*H}, mmchVec3{turretW * 0.34, turretH * 0.24, 0.028 * H})
 
 	// Rear capacitor rack & antenna.

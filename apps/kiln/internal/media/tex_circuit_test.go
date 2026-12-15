@@ -174,10 +174,10 @@ func TestTexCircuitHexOverrides(t *testing.T) {
 
 func TestTexCircuitDeterminismAndSeedVariation(t *testing.T) {
 	optsA := TexCircuitOptions{
-		Width:  96,
-		Height: 96,
-		Grid:   16,
-		Seed:   12345,
+		Width:   96,
+		Height:  96,
+		Grid:    16,
+		Seed:    12345,
 		SeedSet: true,
 	}
 	imgA1, repA1, err := GenerateTexCircuit(optsA)

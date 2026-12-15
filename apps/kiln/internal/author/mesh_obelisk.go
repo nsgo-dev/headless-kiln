@@ -529,8 +529,8 @@ type moblVec3 struct {
 	x, y, z float64
 }
 
-func moblAdd(a, b moblVec3) moblVec3          { return moblVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func moblSub(a, b moblVec3) moblVec3          { return moblVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func moblAdd(a, b moblVec3) moblVec3           { return moblVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func moblSub(a, b moblVec3) moblVec3           { return moblVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func moblScale(a moblVec3, s float64) moblVec3 { return moblVec3{a.x * s, a.y * s, a.z * s} }
 
 func moblCross(a, b moblVec3) moblVec3 {
@@ -1265,7 +1265,7 @@ func moblBuildSciFi(cfg moblNormalizedOpts, rng *moblRNG, stone, pedestal, capMe
 	crownBaseY := H - pyrH
 	shaftTop := crownBaseY - hoverGap
 	if shaftTop <= pedH+0.18*H {
-		shaftTop = pedH + 0.18 * H
+		shaftTop = pedH + 0.18*H
 		hoverGap = math.Max(0.04*H, (H-shaftTop)*0.30)
 		crownBaseY = shaftTop + hoverGap
 	}

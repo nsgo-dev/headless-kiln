@@ -200,17 +200,17 @@ func ainfClipName(name string, idx int) string {
 
 func ainfInspectClip(doc *gltf.Document, a gltf.Animation, idx int) AnimInfoClip {
 	var (
-		hasTime      bool
-		startTime    float64
-		endTime      float64
-		transCh      int
-		rotCh        int
-		scaleCh      int
-		weightCh     int
-		totalKeys    int
-		maxChKeys    int
-		estBytes     int64
-		dts          []float64
+		hasTime   bool
+		startTime float64
+		endTime   float64
+		transCh   int
+		rotCh     int
+		scaleCh   int
+		weightCh  int
+		totalKeys int
+		maxChKeys int
+		estBytes  int64
+		dts       []float64
 	)
 
 	nodeSet := make(map[string]struct{}, len(a.Channels))

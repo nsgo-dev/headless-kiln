@@ -487,8 +487,8 @@ type mmsqVec3 struct {
 	x, y, z float64
 }
 
-func mmsqAdd(a, b mmsqVec3) mmsqVec3       { return mmsqVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mmsqSub(a, b mmsqVec3) mmsqVec3       { return mmsqVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mmsqAdd(a, b mmsqVec3) mmsqVec3           { return mmsqVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mmsqSub(a, b mmsqVec3) mmsqVec3           { return mmsqVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mmsqScale(a mmsqVec3, s float64) mmsqVec3 { return mmsqVec3{a.x * s, a.y * s, a.z * s} }
 
 func mmsqCross(a, b mmsqVec3) mmsqVec3 {
@@ -1509,7 +1509,7 @@ func mmsqBuildMoorish(cfg mmsqNormalizedOpts, rng *mmsqRNG, b *mmsqBuckets) {
 	mmsqAddBox(b.wall, 0, hallY, 0, W, H, D)
 	// Stepped merlons along top parapet.
 	merlonStep := 1.4
-	for x := -W*0.46; x <= W*0.46+1e-6; x += merlonStep {
+	for x := -W * 0.46; x <= W*0.46+1e-6; x += merlonStep {
 		for _, sz := range []float64{-1, 1} {
 			mmsqAddBox(b.wall, x, hallY+H, sz*(D*0.5-0.18), 0.55, 0.52, 0.32)
 		}

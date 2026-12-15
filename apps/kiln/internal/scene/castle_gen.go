@@ -776,7 +776,7 @@ func cstlBuildRoyalThrone(cb *cstlBuilders, w, d, h float64, rng *cstlRNG) {
 
 	// Flanking pinnacle spires with gilded finials.
 	for _, sx := range []float64{-1, 1} {
-		px := sx * (throneW*0.52)
+		px := sx * (throneW * 0.52)
 		cb.darkOak.addBox(px-0.07, px+0.07, daisH, backTopY+0.10, backZ-0.12, backZ+0.07)
 		cb.gildedGold.addCylinderY(px, backZ-0.02, backTopY+0.10, backTopY+0.34, 0.068, 0.008, 8)
 		cb.gildedGold.addEllipsoid(px, backTopY+0.12, backZ-0.02, 0.072, 0.055, 0.072, 5, 8)
@@ -1249,7 +1249,7 @@ func cstlBuildGreatHearth(cb *cstlBuilders, w, d, h float64, rng *cstlRNG) {
 	cb.gildedGold.addEllipsoid(0, crestY, crestZ+0.04, 0.14, 0.18, 0.04, 6, 10)
 
 	// Wrought-iron fireplace grate & scrolled andirons (fire dogs).
-	fbZ := -hd*0.10
+	fbZ := -hd * 0.10
 	grateW := fireboxW * 0.68
 	cb.wroughtIron.addBox(-grateW*0.5, grateW*0.5, apronH+0.09, apronH+0.13, fbZ-0.28, fbZ+0.24)
 	for _, sx := range []float64{-1, 1} {

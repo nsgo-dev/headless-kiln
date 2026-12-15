@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	tnfxDefaultStrength    = 1.0
-	tnfxDefaultClampZ      = 0.01
-	tnfxUnitLengthEpsilon  = 0.05
+	tnfxDefaultStrength   = 1.0
+	tnfxDefaultClampZ     = 0.01
+	tnfxUnitLengthEpsilon = 0.05
 )
 
 // TexNormalFixOptions configures TexNormalFix and TexNormalFixFile.

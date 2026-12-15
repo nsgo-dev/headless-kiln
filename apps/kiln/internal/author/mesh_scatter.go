@@ -21,18 +21,18 @@ import (
 )
 
 const (
-	msctDefaultCount        = 32
-	msctDefaultSeed         = int64(1)
-	msctDefaultMinDistance  = 0.0
-	msctDefaultMaxSlope     = 90.0
-	msctDefaultAlignNormal  = 0.0
-	msctDefaultRandomYaw    = true
-	msctDefaultScaleMin     = 0.8
-	msctDefaultScaleMax     = 1.2
-	msctDefaultSink         = 0.0
-	msctDefaultIncludeSurf  = false
-	msctAttemptsMultiplier  = 32
-	msctEps                 = 1e-12
+	msctDefaultCount       = 32
+	msctDefaultSeed        = int64(1)
+	msctDefaultMinDistance = 0.0
+	msctDefaultMaxSlope    = 90.0
+	msctDefaultAlignNormal = 0.0
+	msctDefaultRandomYaw   = true
+	msctDefaultScaleMin    = 0.8
+	msctDefaultScaleMax    = 1.2
+	msctDefaultSink        = 0.0
+	msctDefaultIncludeSurf = false
+	msctAttemptsMultiplier = 32
+	msctEps                = 1e-12
 )
 
 // MeshScatterOptions configures ScatterMeshBuilt and ScatterMeshGLB.

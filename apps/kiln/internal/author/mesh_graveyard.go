@@ -597,8 +597,8 @@ type mgrvyVec3 struct {
 	x, y, z float64
 }
 
-func mgrvyAdd(a, b mgrvyVec3) mgrvyVec3        { return mgrvyVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mgrvySub(a, b mgrvyVec3) mgrvyVec3        { return mgrvyVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mgrvyAdd(a, b mgrvyVec3) mgrvyVec3           { return mgrvyVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mgrvySub(a, b mgrvyVec3) mgrvyVec3           { return mgrvyVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mgrvyScale(a mgrvyVec3, s float64) mgrvyVec3 { return mgrvyVec3{a.x * s, a.y * s, a.z * s} }
 
 func mgrvyCross(a, b mgrvyVec3) mgrvyVec3 {

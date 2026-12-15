@@ -154,26 +154,26 @@ type TexHologramReport struct {
 }
 
 type thlgParams struct {
-	width       int
-	height      int
-	style       TexHologramStyle
-	mode        TexHologramMode
-	density     float64
-	glitch      float64
-	phase       float64
-	colorHex    string
-	accentHex   string
-	colorRGB    [3]float64
-	accentRGB   [3]float64
-	seed        int64
-	ripples     [3]thlgRipple
-	matrixCols  int
-	matrixRows  int
-	wireMajorX  int
-	wireMajorY  int
-	shieldCols  int
-	shieldRows  int
-	scanLines   float64
+	width      int
+	height     int
+	style      TexHologramStyle
+	mode       TexHologramMode
+	density    float64
+	glitch     float64
+	phase      float64
+	colorHex   string
+	accentHex  string
+	colorRGB   [3]float64
+	accentRGB  [3]float64
+	seed       int64
+	ripples    [3]thlgRipple
+	matrixCols int
+	matrixRows int
+	wireMajorX int
+	wireMajorY int
+	shieldCols int
+	shieldRows int
+	scanLines  float64
 }
 
 type thlgRipple struct {

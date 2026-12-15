@@ -561,7 +561,7 @@ func mwwlBuildOvershot(b *mwwlBuilder, cfg mwwlNormalizedOpts) {
 	boltRingR := innerR + bucketDepth*0.82
 	boltRad := math.Max(0.01, r*0.007)
 	for i := 0; i < cfg.buckets; i++ {
-		ang := 2*math.Pi*(float64(i)+0.5)/float64(cfg.buckets)
+		ang := 2 * math.Pi * (float64(i) + 0.5) / float64(cfg.buckets)
 		bx := math.Cos(ang) * boltRingR
 		by := math.Sin(ang) * boltRingR
 		mwwlAddStrut(b.buckets[mwwlMatMetal], [3]float64{bx, by, -halfW - 0.015}, [3]float64{bx, by, halfW + 0.015}, boltRad, 6)

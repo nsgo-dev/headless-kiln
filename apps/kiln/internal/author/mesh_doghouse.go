@@ -487,7 +487,7 @@ func mdghBuildClassic(b *mdghBuilder, cfg mdghNormalizedOpts, rng *mdghRNG) {
 
 	// Grounded floor skids running along Z.
 	skidW := mdghClamp(w*0.07, 0.04, 0.09)
-	for _, sx := range []float64{-w*0.42, w * 0.42} {
+	for _, sx := range []float64{-w * 0.42, w * 0.42} {
 		mdghAddBox(b.buckets[mdghMatTrim], sx, skidH*0.5, 0, skidW, skidH, d*0.96, 0, 0, 0)
 	}
 
@@ -564,8 +564,8 @@ func mdghBuildCottage(b *mdghBuilder, cfg mdghNormalizedOpts, rng *mdghRNG) {
 	// Raised plank foundation base with corner footings.
 	footH := baseH * 0.55
 	footW := mdghClamp(w*0.09, 0.06, 0.12)
-	for _, sx := range []float64{-w*0.44, w * 0.44} {
-		for _, sz := range []float64{-d*0.44, d * 0.44} {
+	for _, sx := range []float64{-w * 0.44, w * 0.44} {
+		for _, sz := range []float64{-d * 0.44, d * 0.44} {
 			mdghAddBox(b.buckets[mdghMatTrim], sx, footH*0.5, sz, footW, footH, footW, 0, 0, 0)
 		}
 	}

@@ -1357,7 +1357,7 @@ func bnkrBuildGeneratorUnit(bs *bnkrBuilderSet, w, d, h float64, rng *bnkrRNG) {
 
 	// Front ribbed cooling radiator core (left end, -X).
 	radX0 := -hw + 0.14
-	radX1 := -hw*0.44
+	radX1 := -hw * 0.44
 	bs.armorSteel.addBox(radX0, radX1, engY0-0.02, engY1+0.24, -hd*0.58, hd*0.58)
 	// Ribbed horizontal radiator louvers on outer -X face.
 	for i := range 10 {
@@ -1566,7 +1566,7 @@ func bnkrBuildVentDuct(bs *bnkrBuilderSet, w, d, h float64, rng *bnkrRNG) {
 
 	// Differential pressure gauge and glowing airflow status indicator on front plenum.
 	bs.darkIron.addBox(plenX0+0.06, plenX0+0.20, plenY1-0.36, plenY1-0.10, hd*0.58, hd*0.64)
-	bs.medWhite.addCylinderSegment([3]float64{plenX0 + 0.13, plenY1 - 0.18, hd*0.635}, [3]float64{plenX0 + 0.13, plenY1 - 0.18, hd*0.66}, 0.045, 0.045, 12)
+	bs.medWhite.addCylinderSegment([3]float64{plenX0 + 0.13, plenY1 - 0.18, hd * 0.635}, [3]float64{plenX0 + 0.13, plenY1 - 0.18, hd * 0.66}, 0.045, 0.045, 12)
 	bs.crtGreen.addBox(plenX0+0.09, plenX0+0.17, plenY1-0.32, plenY1-0.26, hd*0.635, hd*0.655)
 }
 

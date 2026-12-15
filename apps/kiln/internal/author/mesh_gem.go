@@ -519,12 +519,12 @@ func mgemBuildRupee(gem, setting *mgemMeshBuf, radius float64, withSetting bool)
 
 	// 6 perimeter vertices in XY plane, ordered CCW when viewed from +Z.
 	outline := [6][2]float64{
-		{0, hHalf},       // 0: top tip
-		{-wHalf, midY},   // 1: upper-left
-		{-wHalf, -midY},  // 2: lower-left
-		{0, -hHalf},      // 3: bottom tip
-		{wHalf, -midY},   // 4: lower-right
-		{wHalf, midY},    // 5: upper-right
+		{0, hHalf},      // 0: top tip
+		{-wHalf, midY},  // 1: upper-left
+		{-wHalf, -midY}, // 2: lower-left
+		{0, -hHalf},     // 3: bottom tip
+		{wHalf, -midY},  // 4: lower-right
+		{wHalf, midY},   // 5: upper-right
 	}
 
 	var fTable, fGirdle, bGirdle, bTable [6][3]float64

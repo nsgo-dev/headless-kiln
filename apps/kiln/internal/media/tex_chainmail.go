@@ -189,13 +189,13 @@ type tchmParams struct {
 }
 
 type tchmGeomSample struct {
-	mask      float64 // 0..1 metal coverage
-	height    float64 // 0..1 3D height
-	ao        float64 // 0..1 ambient occlusion (1 = unoccluded, 0 = deep shadow)
-	crown     float64 // 0..1 polished raised crown/specular profile
-	bgHeight  float64 // 0..1 backing surface height (used for brigandine quilting)
-	elemHash  float64 // 0..1 deterministic per-ring/per-scale variation
-	isRivet   bool    // raised rivet highlight accent
+	mask     float64 // 0..1 metal coverage
+	height   float64 // 0..1 3D height
+	ao       float64 // 0..1 ambient occlusion (1 = unoccluded, 0 = deep shadow)
+	crown    float64 // 0..1 polished raised crown/specular profile
+	bgHeight float64 // 0..1 backing surface height (used for brigandine quilting)
+	elemHash float64 // 0..1 deterministic per-ring/per-scale variation
+	isRivet  bool    // raised rivet highlight accent
 }
 
 // GenerateTexChainmail synthesizes a single procedural seamless armor texture for opts.Mode.

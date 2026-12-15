@@ -1156,7 +1156,7 @@ func mbatBuildSkiff(b *mbatBuilder, cfg mbatNormalizedOpts) {
 	// Bow deck front bulkhead face (-Z).
 	deckSt := stations[11]
 	deckTop := deckSt.inner[nS-1]
-	b.trim.addBox(mbatVec3{0, deckTop.y*0.5, deckSt.z}, mbatVec3{deckTop.x * 1.9, deckTop.y - wall*1.4, wall * 0.8}, 0, 0, 0)
+	b.trim.addBox(mbatVec3{0, deckTop.y * 0.5, deckSt.z}, mbatVec3{deckTop.x * 1.9, deckTop.y - wall*1.4, wall * 0.8}, 0, 0, 0)
 
 	// Amidships bench thwart.
 	midSt := stations[7]

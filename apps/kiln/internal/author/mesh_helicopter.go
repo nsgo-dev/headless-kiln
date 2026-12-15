@@ -1008,8 +1008,8 @@ func mhlcV3(x, y, z float64) mhlcVec3 {
 	return mhlcVec3{x: x, y: y, z: z}
 }
 
-func (v mhlcVec3) add(o mhlcVec3) mhlcVec3 { return mhlcVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mhlcVec3) sub(o mhlcVec3) mhlcVec3 { return mhlcVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mhlcVec3) add(o mhlcVec3) mhlcVec3  { return mhlcVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mhlcVec3) sub(o mhlcVec3) mhlcVec3  { return mhlcVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
 func (v mhlcVec3) scale(s float64) mhlcVec3 { return mhlcVec3{v.x * s, v.y * s, v.z * s} }
 func (v mhlcVec3) dot(o mhlcVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
 func (v mhlcVec3) cross(o mhlcVec3) mhlcVec3 {

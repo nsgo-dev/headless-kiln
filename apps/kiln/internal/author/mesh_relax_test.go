@@ -43,12 +43,12 @@ func mrlxNoisySphereMesh(subdiv int, spikeAmp float64, unsharedSeams bool) rende
 		origin, u, v [3]float64
 	}
 	faces := []faceSpec{
-		{[3]float64{-1, -1, 1}, [3]float64{2, 0, 0}, [3]float64{0, 2, 0}},   // +Z
-		{[3]float64{1, -1, -1}, [3]float64{-2, 0, 0}, [3]float64{0, 2, 0}},  // -Z
-		{[3]float64{1, -1, 1}, [3]float64{0, 0, -2}, [3]float64{0, 2, 0}},   // +X
-		{[3]float64{-1, -1, -1}, [3]float64{0, 0, 2}, [3]float64{0, 2, 0}},  // -X
-		{[3]float64{-1, 1, 1}, [3]float64{2, 0, 0}, [3]float64{0, 0, -2}},   // +Y
-		{[3]float64{-1, -1, -1}, [3]float64{2, 0, 0}, [3]float64{0, 0, 2}},  // -Y
+		{[3]float64{-1, -1, 1}, [3]float64{2, 0, 0}, [3]float64{0, 2, 0}},  // +Z
+		{[3]float64{1, -1, -1}, [3]float64{-2, 0, 0}, [3]float64{0, 2, 0}}, // -Z
+		{[3]float64{1, -1, 1}, [3]float64{0, 0, -2}, [3]float64{0, 2, 0}},  // +X
+		{[3]float64{-1, -1, -1}, [3]float64{0, 0, 2}, [3]float64{0, 2, 0}}, // -X
+		{[3]float64{-1, 1, 1}, [3]float64{2, 0, 0}, [3]float64{0, 0, -2}},  // +Y
+		{[3]float64{-1, -1, -1}, [3]float64{2, 0, 0}, [3]float64{0, 0, 2}}, // -Y
 	}
 
 	keyToIdx := make(map[mrlxPosKey]uint32)

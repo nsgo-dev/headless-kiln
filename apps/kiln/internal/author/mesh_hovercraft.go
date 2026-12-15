@@ -591,8 +591,8 @@ type mhvcVec3 struct {
 	x, y, z float64
 }
 
-func mhvcAdd(a, b mhvcVec3) mhvcVec3      { return mhvcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhvcSub(a, b mhvcVec3) mhvcVec3      { return mhvcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhvcAdd(a, b mhvcVec3) mhvcVec3           { return mhvcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhvcSub(a, b mhvcVec3) mhvcVec3           { return mhvcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhvcScale(a mhvcVec3, s float64) mhvcVec3 { return mhvcVec3{a.x * s, a.y * s, a.z * s} }
 
 func mhvcCross(a, b mhvcVec3) mhvcVec3 {
@@ -1447,7 +1447,7 @@ func mhvcBuildSwamp(cfg mhvcNormalizedOpts, rng *mhvcRNG, ms *mhvcMeshSet) {
 	if cageCY-cageR < deckY+0.04 {
 		cageCY = deckY + cageR + 0.04
 	}
-	fanZ := -halfL*0.74
+	fanZ := -halfL * 0.74
 	cageDepth := L * 0.11
 
 	for i, fx := range mhvcFanXPositions(cfg.fanCount, fanSpan) {
@@ -1707,7 +1707,7 @@ func mhvcBuildSciFi(cfg mhvcNormalizedOpts, rng *mhvcRNG, ms *mhvcMeshSet) {
 	}
 	thrusterR := math.Min((H-S)*0.24, (W*0.64)/(float64(cfg.fanCount)*2.4))
 	thrusterCY := deckY + thrusterR*0.52
-	thrusterZ := -halfL*0.82
+	thrusterZ := -halfL * 0.82
 	thrusterDepth := L * 0.18
 
 	for i, fx := range mhvcFanXPositions(cfg.fanCount, fanSpan) {

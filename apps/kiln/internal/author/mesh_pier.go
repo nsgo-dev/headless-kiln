@@ -533,8 +533,8 @@ type mpirVec3 struct {
 	x, y, z float64
 }
 
-func mpirAdd(a, b mpirVec3) mpirVec3         { return mpirVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mpirSub(a, b mpirVec3) mpirVec3         { return mpirVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mpirAdd(a, b mpirVec3) mpirVec3           { return mpirVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mpirSub(a, b mpirVec3) mpirVec3           { return mpirVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mpirScale(a mpirVec3, s float64) mpirVec3 { return mpirVec3{a.x * s, a.y * s, a.z * s} }
 
 func mpirCross(a, b mpirVec3) mpirVec3 {

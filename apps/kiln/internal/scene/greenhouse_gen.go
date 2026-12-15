@@ -1703,8 +1703,8 @@ func grnhBuildWateringStation(gb *grnhBuilders, w, d, h float64, rng *grnhRNG) {
 	// Rain-barrel cistern on a raised stone stand (left-back side).
 	barrelR := min(0.36, min(w*0.25, d*0.36))
 	standH := 0.24
-	barrelX := -hw*0.36
-	barrelZ := -hd*0.12
+	barrelX := -hw * 0.36
+	barrelZ := -hd * 0.12
 	gb.brickMasonry.addCylinderY(barrelX, barrelZ, padH, padH+standH, barrelR*1.04, barrelR*1.02, 12)
 
 	barrelY0 := padH + standH

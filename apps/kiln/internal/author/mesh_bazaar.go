@@ -521,8 +521,8 @@ type mbzrVec3 struct {
 	x, y, z float64
 }
 
-func mbzrAdd(a, b mbzrVec3) mbzrVec3        { return mbzrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbzrSub(a, b mbzrVec3) mbzrVec3        { return mbzrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbzrAdd(a, b mbzrVec3) mbzrVec3           { return mbzrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbzrSub(a, b mbzrVec3) mbzrVec3           { return mbzrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbzrScale(a mbzrVec3, s float64) mbzrVec3 { return mbzrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mbzrCross(a, b mbzrVec3) mbzrVec3 {

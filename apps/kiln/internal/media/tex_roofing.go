@@ -172,22 +172,22 @@ type TexRoofingReport struct {
 }
 
 type trfgParams struct {
-	width       int
-	height      int
-	style       TexRoofingStyle
-	mode        TexRoofingMode
-	rows        int
-	cols        int
-	moss        float64
-	wear        float64
-	color1      [3]float64
-	color2      [3]float64
-	mossColor   [3]float64
-	color1Hex   string
-	color2Hex   string
-	mossHex     string
-	seed        uint64
-	rawSeed     int64
+	width     int
+	height    int
+	style     TexRoofingStyle
+	mode      TexRoofingMode
+	rows      int
+	cols      int
+	moss      float64
+	wear      float64
+	color1    [3]float64
+	color2    [3]float64
+	mossColor [3]float64
+	color1Hex string
+	color2Hex string
+	mossHex   string
+	seed      uint64
+	rawSeed   int64
 }
 
 type trfgSample struct {
@@ -597,7 +597,7 @@ func trfgEvalTerracotta(p trfgParams, u, v float64) trfgSample {
 	grain := (clayFBM - 0.5) * 2.0
 
 	// Height combines barrel arch, overlapping lap slope, and lip bevel.
-	height := (0.18 + 0.50*archShaped + 0.24*lapSlope) * (0.85 + 0.15*lipRound) + tileTilt + grain*0.025*p.wear
+	height := (0.18+0.50*archShaped+0.24*lapSlope)*(0.85+0.15*lipRound) + tileTilt + grain*0.025*p.wear
 	height = trfgClamp01(height)
 
 	// Moss collects in barrel troughs and right under horizontal overlap lips.

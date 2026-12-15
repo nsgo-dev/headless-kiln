@@ -19,11 +19,11 @@ func aofsRotY(deg float64) [4]float32 {
 
 // aofsMakeCyclicGLB builds a valid GLB with 2 nodes ("Root" with mesh, "Prop") and 2 clips:
 //   - "walk" (1.0s, 5 keyframes at 0.0, 0.25, 0.5, 0.75, 1.0):
-//       Root translation (LINEAR): periodic triangle wave in X: 0 -> 1 -> 0 -> -1 -> 0
-//       Root rotation (LINEAR):    periodic yaw 0 -> 30 -> 0 -> -30 -> 0 (with double-cover negation at t=0.5)
-//       Prop scale (LINEAR):       1 -> 1.5 -> 1 -> 1.5 -> 1
+//     Root translation (LINEAR): periodic triangle wave in X: 0 -> 1 -> 0 -> -1 -> 0
+//     Root rotation (LINEAR):    periodic yaw 0 -> 30 -> 0 -> -30 -> 0 (with double-cover negation at t=0.5)
+//     Prop scale (LINEAR):       1 -> 1.5 -> 1 -> 1.5 -> 1
 //   - "idle" (2.0s, 3 keyframes at 0.0, 1.0, 2.0):
-//       Root translation (LINEAR): (0,0,0) -> (0,0.5,0) -> (0,0,0)
+//     Root translation (LINEAR): (0,0,0) -> (0,0.5,0) -> (0,0,0)
 func aofsMakeCyclicGLB(t *testing.T) []byte {
 	t.Helper()
 	var bin []byte

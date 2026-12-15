@@ -561,8 +561,8 @@ type mfrwVec3 struct {
 	x, y, z float64
 }
 
-func mfrwAdd(a, b mfrwVec3) mfrwVec3    { return mfrwVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mfrwSub(a, b mfrwVec3) mfrwVec3    { return mfrwVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mfrwAdd(a, b mfrwVec3) mfrwVec3           { return mfrwVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mfrwSub(a, b mfrwVec3) mfrwVec3           { return mfrwVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mfrwScale(a mfrwVec3, s float64) mfrwVec3 { return mfrwVec3{a.x * s, a.y * s, a.z * s} }
 
 func mfrwCross(a, b mfrwVec3) mfrwVec3 {

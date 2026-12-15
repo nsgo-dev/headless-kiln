@@ -103,13 +103,13 @@ type mskrBoundaryEdge struct {
 }
 
 type mskrPartStats struct {
-	trisBefore      int
-	trisAfter       int
-	boundaryFound   int
-	edgesSkirted    int
-	skirtTrisAdded  int
-	hasBottomY      bool
-	minBottomY      float64
+	trisBefore     int
+	trisAfter      int
+	boundaryFound  int
+	edgesSkirted   int
+	skirtTrisAdded int
+	hasBottomY     bool
+	minBottomY     float64
 }
 
 // SkirtMeshBuilt detects open boundary edges across all visible drawable parts

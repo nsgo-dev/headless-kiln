@@ -499,8 +499,8 @@ type mvdcVec3 struct {
 	x, y, z float64
 }
 
-func mvdcAdd(a, b mvdcVec3) mvdcVec3        { return mvdcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mvdcSub(a, b mvdcVec3) mvdcVec3        { return mvdcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mvdcAdd(a, b mvdcVec3) mvdcVec3           { return mvdcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mvdcSub(a, b mvdcVec3) mvdcVec3           { return mvdcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mvdcScale(a mvdcVec3, s float64) mvdcVec3 { return mvdcVec3{a.x * s, a.y * s, a.z * s} }
 
 func mvdcCross(a, b mvdcVec3) mvdcVec3 {

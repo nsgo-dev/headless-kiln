@@ -349,8 +349,8 @@ type mhydVec3 struct {
 	x, y, z float64
 }
 
-func mhydAdd(a, b mhydVec3) mhydVec3    { return mhydVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhydSub(a, b mhydVec3) mhydVec3    { return mhydVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhydAdd(a, b mhydVec3) mhydVec3           { return mhydVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhydSub(a, b mhydVec3) mhydVec3           { return mhydVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhydScale(a mhydVec3, s float64) mhydVec3 { return mhydVec3{a.x * s, a.y * s, a.z * s} }
 
 func mhydCross(a, b mhydVec3) mhydVec3 {

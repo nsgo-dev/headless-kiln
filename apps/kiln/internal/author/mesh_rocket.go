@@ -885,7 +885,7 @@ func mrktBuildBooster(hull, trim, engine, glow *mrktPartBuilder, cfg mrktNormali
 		// Hinge actuator block
 		mrktAddOrientedBox(engine, mrktVec3{(rBody + 0.012*H) * ca, 0.87 * H, (rBody + 0.012*H) * sa}, ux, uy, uz, 0.014*H, 0.014*H, 0.016*H)
 		// Waffle grid-fin frame (outer bars + inner cross-ribs)
-		gfR := rBody + 0.062 * H
+		gfR := rBody + 0.062*H
 		gfCenter := mrktVec3{gfR * ca, 0.87 * H, gfR * sa}
 		// Left & right longitudinal rails
 		mrktAddOrientedBox(engine, mrktAdd(gfCenter, mrktScale(uz, 0.028*H)), ux, uy, uz, 0.044*H, 0.007*H, 0.005*H)

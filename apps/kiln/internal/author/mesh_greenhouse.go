@@ -1121,7 +1121,7 @@ func mgrhBuildGeodesicHemisphere() ([]mgrhVec3, [][3]int) {
 	invSqrt5 := 1.0 / math.Sqrt(5.0)
 	ringR := 2.0 * invSqrt5
 	icoVerts := make([]mgrhVec3, 12)
-	icoVerts[0] = mgrhVec3{0, 1, 0}  // north pole
+	icoVerts[0] = mgrhVec3{0, 1, 0}   // north pole
 	icoVerts[11] = mgrhVec3{0, -1, 0} // south pole
 	for k := 0; k < 5; k++ {
 		angU := float64(k) * 2.0 * math.Pi / 5.0
@@ -1539,11 +1539,11 @@ func mgrhBuildLeanto(b *mgrhBuilder, cfg mgrhNormalizedOpts) {
 		doorMinX = doorMaxX - doorW
 	}
 
-	b.addBox(mgrhSlotBase, hw-dwarfT, 0, -hd, hw, baseH, hd)                      // +X front dwarf wall
-	b.addBox(mgrhSlotBase, -hw+backWallT, 0, -hd, hw-dwarfT, baseH, -hd+dwarfT)   // -Z end dwarf wall
-	b.addBox(mgrhSlotBase, -hw+backWallT, 0, hd-dwarfT, doorMinX, baseH, hd)      // +Z left of door
-	b.addBox(mgrhSlotBase, doorMaxX, 0, hd-dwarfT, hw-dwarfT, baseH, hd)          // +Z right of door
-	b.addBox(mgrhSlotBase, doorMinX, 0, hd-dwarfT, doorMaxX, 0.05, hd+0.03)       // threshold
+	b.addBox(mgrhSlotBase, hw-dwarfT, 0, -hd, hw, baseH, hd)                    // +X front dwarf wall
+	b.addBox(mgrhSlotBase, -hw+backWallT, 0, -hd, hw-dwarfT, baseH, -hd+dwarfT) // -Z end dwarf wall
+	b.addBox(mgrhSlotBase, -hw+backWallT, 0, hd-dwarfT, doorMinX, baseH, hd)    // +Z left of door
+	b.addBox(mgrhSlotBase, doorMaxX, 0, hd-dwarfT, hw-dwarfT, baseH, hd)        // +Z right of door
+	b.addBox(mgrhSlotBase, doorMinX, 0, hd-dwarfT, doorMaxX, 0.05, hd+0.03)     // threshold
 
 	// Roof height function along X from -hw+backWallT (H) down to hw-dwarfT*0.5 (eaveH)
 	backX := -hw + backWallT
