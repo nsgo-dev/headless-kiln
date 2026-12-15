@@ -25955,6 +25955,34 @@ kiln meshlanternpost [flags]
 | `-style style` | `timber` | lantern post style: timber, victorian, or elven |
 | `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
 
+## kiln texbraid
+
+Synthesize seamless procedural braided hemp rope, woven rattan wicker basket, and steel wire-mesh cable braid PBR textures.
+
+```sh
+kiln texbraid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `256` | output texture height in pixels (16..2048) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, height, ao) |
+| `-normal-strength strength` | `2.5` | tangent-space normal map strength (0.1..10) |
+| `-o file` |  | primary output braided texture PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-metallic file` |  | optional companion grayscale metallic map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-seed seed` | `42` | deterministic integer seed for fiber, tonal, and wear variation |
+| `-size size` | `256` | square texture size in pixels (16..2048; overridden by -width/-height) |
+| `-strands count` | `4` | periodic braid repeat count per tile (1..16) |
+| `-style style` | `rope` | braid material style (rope, wicker, wire) |
+| `-tightness tightness` | `0.72` | braid weave packing tightness (0.2..1) |
+| `-wear wear` | `0.2` | aging, fray, scuff, or tarnish wear intensity (0..1) |
+| `-width width` | `256` | output texture width in pixels (16..2048) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
