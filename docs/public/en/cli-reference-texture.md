@@ -5189,6 +5189,25 @@ kiln texcheckplate [flags]
 | `-tint tint` |  | optional metal or coating tint (#RRGGBB or steel, aluminum, gunmetal, galvanized, safety-yellow, oxide) |
 | `-wear intensity` | `0.3` | foot-traffic scuffing, corner grime, and rust intensity (0..1) |
 
+## kiln texterracotta
+
+Synthesize seamless procedural Mediterranean terracotta clay floor tiles, octagon-dot pavers, and hexagonal kiln-baked cotto PBR textures.
+
+```sh
+kiln texterracotta [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG output (required) |
+| `-repeat repeats` | `4` | tile pattern repeats per axis (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for kiln firing variation and clay pores |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `saltillo` | terracotta tile style (saltillo, octagon, hex) |
+| `-tint tint` | `terracotta` | clay base tint (terracotta, ochre, sienna, tuscan, adobe, rose or #RRGGBB) |
+| `-wear wear` | `0.35` | surface wear, efflorescence, and chipped edge patina (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
