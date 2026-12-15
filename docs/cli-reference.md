@@ -16144,6 +16144,25 @@ kiln meshcar [flags]
 | `-style style` | `sedan` | vehicle style: sedan, sports, suv, police, or hovercar |
 | `-wheel-color #RRGGBB` |  | optional rubber tire sRGB #RRGGBB colour override |
 
+## kiln meshplane
+
+Generate a procedural WWI biplane, WWII prop fighter, supersonic jet, bush seaplane, or commercial airliner GLB.
+
+```sh
+kiln meshplane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glass-color #RRGGBB` |  | optional sRGB #RRGGBB override for cockpit canopy and windows |
+| `-hull-color #RRGGBB` |  | optional sRGB #RRGGBB override for fuselage and wing paint |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate wingtip navigation lights and jet afterburner exhaust glow |
+| `-o file` |  | output GLB file (required) |
+| `-style string` | `biplane` | aircraft style: biplane, fighter, jet, seaplane, or airliner |
+| `-trim-color #RRGGBB` |  | optional sRGB #RRGGBB override for stripes, struts, and trim accents |
+| `-wingspan metres` |  | wing tip-to-tip span in metres (0 uses style default: 9.5m biplane/fighter, 12.5m jet/seaplane, 24m airliner) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
