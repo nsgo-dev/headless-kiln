@@ -24076,6 +24076,26 @@ kiln meshholotable [flags]
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for projection layout and cable variation |
 
+## kiln meshteleporter
+
+Generate procedural sci-fi teleporter pad, transporter chamber, ring-gate arch, Tesla platform, alien plinth, and booth GLBs.
+
+```sh
+kiln meshteleporter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` | `true` | include bright glowing energy rings and beam or portal field |
+| `-color color` | `cyan` | energy glow color: cyan, amber, violet, emerald, or crimson |
+| `-finish finish` | `titanium` | hull surface finish: titanium, white, dark, brass, or obsidian (tesla defaults to brass, alien defaults to obsidian) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `pad` | teleporter preset: pad, chamber, arch, tesla, alien, or pod |
+| `-pylons pylons` | `3` | number of outer emitter pylons (3..6) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cable routing, chevron offset, and crystal variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
