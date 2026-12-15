@@ -21362,6 +21362,25 @@ kiln meshsundial [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and puzzle ring variation |
 | `-steps steps` | `2` | number of plinth steps (1..3) |
 
+## kiln meshperiscope
+
+Generate procedural submarine, mast, trench, tank, steampunk, and sci-fi periscope prop GLBs.
+
+```sh
+kiln meshperiscope [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: steel, naval, olive, brass, or scifi (empty uses preset default) |
+| `-handles` | `true` | include fold-out grips, handlebars, or elevation wheels |
+| `-height height` |  | override mast or column height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `submarine` | periscope preset: submarine, mast, trench, tank, steampunk, or scifi |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle fixture and angle variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
