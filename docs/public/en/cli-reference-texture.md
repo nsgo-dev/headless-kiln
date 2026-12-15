@@ -6747,6 +6747,25 @@ kiln texgraffitiwall [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for graffiti accent palette |
 | `-wear intensity` | `0.35` | weathering, flaking paint, grime streaks, and crack intensity (0..1) |
 
+## kiln texastroturf
+
+Synthesize seamless procedural stadium striped artificial football turf, manicured golf putting-green turf, and worn backyard synthetic grass PBR maps.
+
+```sh
+kiln texastroturf [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `4` | pattern tiling repeat count per tile (1..64) |
+| `-seed seed` | `42` | deterministic integer seed for blade, infill, and wear variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `stadium` | synthetic turf style (stadium, golf, backyard) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex grass color \`tint\` override |
+| `-wear wear` | `0.25` | surface foot-traffic and scuff wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
