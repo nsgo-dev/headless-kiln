@@ -22875,6 +22875,27 @@ kiln meshbeertap [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for handle profiles, foam variation, and pint placement |
 | `-taps faucets` | `4` | number of draft faucets (2..6) |
 
+## kiln meshwinerack
+
+Generate procedural wine-rack, cellar unit, iron cage, barrel bar, wine cooler, and countertop rack GLBs.
+
+```sh
+kiln meshwinerack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` | `5` | number of bottle columns (3..8) |
+| `-fill bottles` | `0.85` | fraction of slots stocked with wine bottles (0.2..1.0) |
+| `-finish finish` |  | frame finish: oak, walnut, iron, steel, or weathered (empty uses preset default) |
+| `-glasses` | `true` | include stemmed wine glasses where supported |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `cellar` | wine rack preset: cellar, diamond, iron, barrel, cooler, or counter |
+| `-rows tiers` | `4` | number of bottle tiers (2..6) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for bottle placement and bottle variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
