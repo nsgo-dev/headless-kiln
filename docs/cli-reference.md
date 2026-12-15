@@ -23601,6 +23601,25 @@ kiln meshdinerbooth [flags]
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for tabletop prop placement variation |
 
+## kiln meshphotobooth
+
+Generate procedural photo booth, purikura, passport kiosk, vintage boardwalk, selfie ring-light, and cyberpunk holo-booth GLBs.
+
+```sh
+kiln meshphotobooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | palette color override: red, cream, pink, blue, wood, or cyber (empty uses preset default) |
+| `-curtain fraction` | `0.25` | curtain pulled-open fraction (0.0 closed .. 1.0 open) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include backlit marquee, interior flash diffuser, and illuminated screens |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `classic` | photo booth preset: classic, purikura, passport, vintage, selfie, or cyber |
+| `-scale factor` | `1` | uniform scale factor (0.05..50) |
+| `-seed seed` | `1` | deterministic PRNG seed for curtain ripple and photo strip variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
