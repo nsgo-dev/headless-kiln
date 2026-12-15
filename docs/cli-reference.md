@@ -23111,6 +23111,26 @@ kiln meshlawnmower [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for tire tread and fabric variation |
 
+## kiln meshgrill
+
+Generate procedural backyard barbecue grill prop GLBs (kettle, gas, smoker, park, hibachi, brick).
+
+```sh
+kiln meshgrill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | body finish color: black, red, steel, green, or rusted (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive glowing charcoal embers |
+| `-open` |  | open the grill lid or swing the grate to reveal coals |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `kettle` | grill preset: kettle, gas, smoker, park, hibachi, or brick |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for coal, food, and brick variation |
+| `-tools` | `true` | include hanging spatula/tongs and propane tank where applicable |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
