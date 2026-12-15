@@ -24640,6 +24640,26 @@ kiln meshdatadisk [flags]
 | `-style style` | `disk` | data storage style: disk, datapad, or holocron |
 | `-width meters` |  | target width in meters (0 uses style default) |
 
+## kiln meshdronepad
+
+Generate procedural autonomous drone landing pad, clamshell nest hangar, and cargo drone helipad GLBs (charging, nest, cargo).
+
+```sh
+kiln meshdronepad [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.2` | pad footprint depth along Z in meters (> 0; defaults per style when unset) |
+| `-height height` | `0.32` | base deck or housing height along Y in meters (> 0; defaults per style when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lights` | `true` | enable emissive approach guide LEDs and status beacons |
+| `-o file` |  | output GLB file (required) |
+| `-open open` | `0.35` | clamshell roof door open fraction for nest style (0..1) |
+| `-seed seed` | `1` | deterministic PRNG seed for sensor heading and detail variation |
+| `-style style` | `charging` | drone pad style: charging, nest, or cargo |
+| `-width width` | `3.2` | pad footprint width along X in meters (> 0; defaults per style when unset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
