@@ -21442,6 +21442,25 @@ kiln meshradiotower [flags]
 | `-shelter` | `true` | include base equipment shelter, generator housing, or comms cabinet |
 | `-tower-height height` |  | tower height in meters (0 uses preset default; 3.0..120.0) |
 
+## kiln meshnvg
+
+Generate procedural tactical night-vision goggles (quad GPNVG-18, dual PVS-31, mono PVS-14, stealth tri-lens, helmet rig, and cased kit) GLBs.
+
+```sh
+kiln meshnvg [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color palette` | `black` | colorway palette: black, tan, olive, stealth, or arctic |
+| `-flipped` |  | stow NVGs in flipped-up position instead of deployed |
+| `-glow` | `true` | enable emissive phosphor-green or white-phosphor objective lens glow |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `quad` | NVG preset: quad, dual, mono, stealth, helmet, or cased |
+| `-scale scale` | `1` | uniform scale multiplier in \[0.1, 20\] |
+| `-seed seed` | `1` | deterministic PRNG seed for cable, fastener, and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
