@@ -56,18 +56,18 @@ type MeshSubmarineReport struct {
 }
 
 type msubStyleSpec struct {
-	defaultLength  float64
-	hullHex        string
-	trimHex        string
-	glassHex       string
-	lightHex       string
-	hullRoughness  float32
-	hullMetallic   float32
-	trimRoughness  float32
-	trimMetallic   float32
-	glassAlpha     float32
-	glassGlow      float32
-	lightGlow      float32
+	defaultLength float64
+	hullHex       string
+	trimHex       string
+	glassHex      string
+	lightHex      string
+	hullRoughness float32
+	hullMetallic  float32
+	trimRoughness float32
+	trimMetallic  float32
+	glassAlpha    float32
+	glassGlow     float32
+	lightGlow     float32
 }
 
 func msubSpecForStyle(style string) msubStyleSpec {
@@ -636,7 +636,7 @@ func msubBuildNaval(L float64, hull, trim, glass, light *msubBuilder) {
 	// Fairwater diving planes protruding from both sides of the sail.
 	for _, side := range []float64{-1, 1} {
 		trim.addFin(
-			[3]float64{side * (r * 0.26 + r*0.62), r*0.92 + sailH*0.55, sailZ + 0.01*L},
+			[3]float64{side * (r*0.26 + r*0.62), r*0.92 + sailH*0.55, sailZ + 0.01*L},
 			r*1.24, r*0.10, 0.045*L, 0.028*L, 0, 0, 0,
 		)
 	}

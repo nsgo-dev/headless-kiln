@@ -432,8 +432,8 @@ type mhlpVec3 struct {
 	x, y, z float64
 }
 
-func mhlpAdd(a, b mhlpVec3) mhlpVec3     { return mhlpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhlpSub(a, b mhlpVec3) mhlpVec3     { return mhlpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhlpAdd(a, b mhlpVec3) mhlpVec3           { return mhlpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhlpSub(a, b mhlpVec3) mhlpVec3           { return mhlpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhlpScale(a mhlpVec3, s float64) mhlpVec3 { return mhlpVec3{a.x * s, a.y * s, a.z * s} }
 
 func mhlpCross(a, b mhlpVec3) mhlpVec3 {
@@ -799,7 +799,7 @@ func mhlpAddWindsock(steel, light *mhlpSubmesh, base mhlpVec3, poleH, windYaw fl
 		droop := -0.05 - 0.12*t1
 		step := mhlpAdd(mhlpScale(dir, segLen), mhlpVec3{0, droop * segLen, 0})
 		pNext := mhlpAdd(pCur, step)
-		rNext := 0.22*(1.0-0.62*t1)
+		rNext := 0.22 * (1.0 - 0.62*t1)
 		target := light
 		if i%2 == 1 {
 			target = steel

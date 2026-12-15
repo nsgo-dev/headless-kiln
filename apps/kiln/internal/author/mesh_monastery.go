@@ -464,8 +464,8 @@ type mmnsVec3 struct {
 	x, y, z float64
 }
 
-func mmnsAdd(a, b mmnsVec3) mmnsVec3      { return mmnsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mmnsSub(a, b mmnsVec3) mmnsVec3      { return mmnsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mmnsAdd(a, b mmnsVec3) mmnsVec3           { return mmnsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mmnsSub(a, b mmnsVec3) mmnsVec3           { return mmnsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mmnsScale(a mmnsVec3, s float64) mmnsVec3 { return mmnsVec3{a.x * s, a.y * s, a.z * s} }
 func mmnsCross(a, b mmnsVec3) mmnsVec3 {
 	return mmnsVec3{

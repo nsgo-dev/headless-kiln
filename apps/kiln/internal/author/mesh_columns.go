@@ -463,8 +463,8 @@ type mclmVec3 struct {
 	x, y, z float64
 }
 
-func mclmAdd(a, b mclmVec3) mclmVec3       { return mclmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mclmSub(a, b mclmVec3) mclmVec3       { return mclmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mclmAdd(a, b mclmVec3) mclmVec3           { return mclmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mclmSub(a, b mclmVec3) mclmVec3           { return mclmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mclmScale(a mclmVec3, s float64) mclmVec3 { return mclmVec3{a.x * s, a.y * s, a.z * s} }
 
 func mclmCross(a, b mclmVec3) mclmVec3 {

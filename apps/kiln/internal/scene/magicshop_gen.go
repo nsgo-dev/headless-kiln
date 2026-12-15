@@ -1606,7 +1606,7 @@ func mgshBuildScrollCounter(bs *mgshBuilderSet, w, d, h float64, rng *mgshRNG) {
 
 	// Left-side tiered mahogany pigeonhole scroll rack stocked with rolled parchment scrolls.
 	rackX0 := -hw + 0.08
-	rackX1 := -hw*0.18
+	rackX1 := -hw * 0.18
 	rackZ0 := -hd + 0.08
 	rackZ1 := -hd + 0.44
 	rackTop := deskH + 0.54

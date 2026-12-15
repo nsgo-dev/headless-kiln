@@ -307,8 +307,8 @@ func TestTexTransformCombinedPipelineAndDeterminism(t *testing.T) {
 		OffsetY:   -1,
 		FlipH:     true,
 		FlipV:     false,
-		RotateDeg: 90,                 // 2x4
-		TileX:     2,                  // 4x8
+		RotateDeg: 90, // 2x4
+		TileX:     2,  // 4x8
 		TileY:     2,
 		Pad:       [4]int{1, 2, 1, 2}, // 6x12
 		PadMode:   "#FF0088CC",

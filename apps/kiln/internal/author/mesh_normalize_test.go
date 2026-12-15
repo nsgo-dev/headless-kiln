@@ -114,10 +114,10 @@ func TestMeshNormalizeFixNormalsAndNaNs(t *testing.T) {
 			{X: nan32, Y: inf32, Z: 0}, // isolated vertex with NaN/Inf
 		},
 		Normals: []math3d.Vec3{
-			{X: 0, Y: 0, Z: 5},       // non-unit -> (0, 0, 1)
-			{X: 0, Y: 0, Z: 0},       // zero -> face normal (0, 0, 1)
-			{X: nan32, Y: 1, Z: 0},   // NaN -> face normal (0, 0, 1)
-			{X: 0, Y: 1, Z: 0},       // already unit
+			{X: 0, Y: 0, Z: 5},     // non-unit -> (0, 0, 1)
+			{X: 0, Y: 0, Z: 0},     // zero -> face normal (0, 0, 1)
+			{X: nan32, Y: 1, Z: 0}, // NaN -> face normal (0, 0, 1)
+			{X: 0, Y: 1, Z: 0},     // already unit
 		},
 		Indices: []uint32{0, 1, 2},
 	}
@@ -213,8 +213,8 @@ func TestMeshNormalizeWeights(t *testing.T) {
 	skin := &scenemodel.PartSkin{
 		Joints: [][4]uint16{{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}},
 		Weights: []math3d.Vec4{
-			{X: 2, Y: 2, Z: 0, W: 0},     // sum=4 -> (0.5, 0.5, 0, 0)
-			{X: 0, Y: 0, Z: 0, W: 0},     // sum=0 -> fallback (1, 0, 0, 0)
+			{X: 2, Y: 2, Z: 0, W: 0},        // sum=4 -> (0.5, 0.5, 0, 0)
+			{X: 0, Y: 0, Z: 0, W: 0},        // sum=0 -> fallback (1, 0, 0, 0)
 			{X: -0.5, Y: 0.5, Z: 0.5, W: 0}, // negative clamped -> (0, 0.5, 0.5, 0)
 			{X: 0.25, Y: 0.75, Z: 0, W: 0},  // already normalized
 		},

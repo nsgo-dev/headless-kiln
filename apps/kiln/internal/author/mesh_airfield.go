@@ -478,8 +478,8 @@ type mafdVec3 struct {
 	x, y, z float64
 }
 
-func mafdAdd(a, b mafdVec3) mafdVec3        { return mafdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mafdSub(a, b mafdVec3) mafdVec3        { return mafdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mafdAdd(a, b mafdVec3) mafdVec3           { return mafdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mafdSub(a, b mafdVec3) mafdVec3           { return mafdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mafdScale(a mafdVec3, s float64) mafdVec3 { return mafdVec3{a.x * s, a.y * s, a.z * s} }
 
 func mafdCross(a, b mafdVec3) mafdVec3 {

@@ -119,11 +119,11 @@ func ParseMeshDecalColor(s string) (math3d.Vec4, error) {
 
 // MeshDecalReport summarizes a ProjectMeshDecalBuilt or ProjectMeshDecalGLB run.
 type MeshDecalReport struct {
-	Input            string     `json:"input,omitempty"`
-	Output           string     `json:"output,omitempty"`
-	SurfaceTriangles int        `json:"surfaceTriangles"`
-	DecalTriangles   int        `json:"decalTriangles"`
-	DecalVertices    int        `json:"decalVertices"`
+	Input            string `json:"input,omitempty"`
+	Output           string `json:"output,omitempty"`
+	SurfaceTriangles int    `json:"surfaceTriangles"`
+	DecalTriangles   int    `json:"decalTriangles"`
+	DecalVertices    int    `json:"decalVertices"`
 	// ClippedTriangles is the number of surface triangles that survived angle
 	// filtering and box clipping to contribute to the projected decal.
 	ClippedTriangles int        `json:"clippedTriangles"`

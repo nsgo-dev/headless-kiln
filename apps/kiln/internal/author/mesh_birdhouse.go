@@ -1261,7 +1261,7 @@ func mbrdAddGourdBody(b *mbrdBuilder, base mbrdVec3, height, maxR float64, rng *
 			p11 := pts[r+1][ns]
 			p01 := pts[r+1][s]
 			n := p01.sub(p00).cross(p10.sub(p00)).norm()
-			radial := mbrdVec3{(p00.x + p10.x)*0.5 - base.x, 0, (p00.z + p10.z)*0.5 - base.z}
+			radial := mbrdVec3{(p00.x+p10.x)*0.5 - base.x, 0, (p00.z+p10.z)*0.5 - base.z}
 			if n.dot(radial) < 0 {
 				n = n.scale(-1)
 			}
@@ -1629,7 +1629,7 @@ func (b *mbrdBuilder) addLatheAt(offset mbrdVec3, profile [][2]float64, segs int
 			p11 := rings[r+1][ns]
 			p01 := rings[r+1][s]
 			n := p01.sub(p00).cross(p10.sub(p00)).norm()
-			radial := mbrdVec3{(p00.x + p10.x)*0.5 - offset.x, 0, (p00.z + p10.z)*0.5 - offset.z}
+			radial := mbrdVec3{(p00.x+p10.x)*0.5 - offset.x, 0, (p00.z+p10.z)*0.5 - offset.z}
 			if n.dot(radial) < 0 {
 				n = n.scale(-1)
 			}

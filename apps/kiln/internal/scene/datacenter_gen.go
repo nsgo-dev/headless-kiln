@@ -121,36 +121,36 @@ func dtctDefaultDims(preset string) (dtctDefaults, bool) {
 }
 
 type dtctStyleSpec struct {
-	rackSteelRGB    [3]float32
-	rackSteelRough  float32
-	rackSteelMetal  float32
-	aluminumRGB     [3]float32
-	cryoBrassRGB    [3]float32
-	copperRGB       [3]float32
-	floorTileRGB    [3]float32
-	cableJacketRGB  [3]float32
-	accentPanelRGB  [3]float32
-	glassRGB        [3]float32
-	ledPrimaryRGB   [3]float32
-	ledPrimaryGain  float32
-	ledSecondRGB    [3]float32
-	ledSecondGain   float32
-	ledAlertRGB     [3]float32
-	ledAlertGain    float32
-	holoRGB         [3]float32
-	holoGain        float32
-	skyZenith       string
-	skyHorizon      string
-	skyGround       string
-	fogColor        string
-	keyHex          string
-	fillHex         string
-	ambientHex      string
-	keyIntensity    float32
-	fillInt         float32
-	ambientInt      float32
-	iblInt          float32
-	fogDensity      float32
+	rackSteelRGB   [3]float32
+	rackSteelRough float32
+	rackSteelMetal float32
+	aluminumRGB    [3]float32
+	cryoBrassRGB   [3]float32
+	copperRGB      [3]float32
+	floorTileRGB   [3]float32
+	cableJacketRGB [3]float32
+	accentPanelRGB [3]float32
+	glassRGB       [3]float32
+	ledPrimaryRGB  [3]float32
+	ledPrimaryGain float32
+	ledSecondRGB   [3]float32
+	ledSecondGain  float32
+	ledAlertRGB    [3]float32
+	ledAlertGain   float32
+	holoRGB        [3]float32
+	holoGain       float32
+	skyZenith      string
+	skyHorizon     string
+	skyGround      string
+	fogColor       string
+	keyHex         string
+	fillHex        string
+	ambientHex     string
+	keyIntensity   float32
+	fillInt        float32
+	ambientInt     float32
+	iblInt         float32
+	fogDensity     float32
 }
 
 func dtctResolveStyle(name string) (string, dtctStyleSpec, error) {

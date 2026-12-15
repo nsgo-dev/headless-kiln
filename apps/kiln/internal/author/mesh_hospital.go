@@ -525,8 +525,8 @@ type mhspVec3 struct {
 	x, y, z float64
 }
 
-func mhspAdd(a, b mhspVec3) mhspVec3         { return mhspVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhspSub(a, b mhspVec3) mhspVec3         { return mhspVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhspAdd(a, b mhspVec3) mhspVec3           { return mhspVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhspSub(a, b mhspVec3) mhspVec3           { return mhspVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhspScale(a mhspVec3, s float64) mhspVec3 { return mhspVec3{a.x * s, a.y * s, a.z * s} }
 
 func mhspCross(a, b mhspVec3) mhspVec3 {

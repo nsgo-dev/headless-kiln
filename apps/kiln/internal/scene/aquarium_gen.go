@@ -122,36 +122,36 @@ func aqrmDefaultDims(preset string) (aqrmDefaults, bool) {
 }
 
 type aqrmStylePalette struct {
-	acrylicGlass  math3d.Vec4
-	waterVolume   math3d.Vec4
-	brushedSteel  math3d.Vec4
-	darkHull      math3d.Vec4
-	accentMetal   math3d.Vec4
-	reefSand      math3d.Vec4
-	coralPrimary  math3d.Vec4
-	coralAccent   math3d.Vec4
-	basaltRock    math3d.Vec4
-	pvcPipe       math3d.Vec4
-	deckWood      math3d.Vec4
-	reefLampBase  math3d.Vec4
-	reefLampEmit  math3d.Vec3
-	biolumBase    math3d.Vec4
-	biolumEmit    math3d.Vec3
-	skyZenith     string
-	skyHorizon    string
-	skyGround     string
-	ambientHex    string
-	fogHex        string
-	keyHex        string
-	rimHex        string
-	pointHex      string
-	ambInt        float32
-	iblInt        float32
-	keyInt        float32
-	rimInt        float32
-	pointInt      float32
-	fogDensity    float32
-	exposure      float32
+	acrylicGlass math3d.Vec4
+	waterVolume  math3d.Vec4
+	brushedSteel math3d.Vec4
+	darkHull     math3d.Vec4
+	accentMetal  math3d.Vec4
+	reefSand     math3d.Vec4
+	coralPrimary math3d.Vec4
+	coralAccent  math3d.Vec4
+	basaltRock   math3d.Vec4
+	pvcPipe      math3d.Vec4
+	deckWood     math3d.Vec4
+	reefLampBase math3d.Vec4
+	reefLampEmit math3d.Vec3
+	biolumBase   math3d.Vec4
+	biolumEmit   math3d.Vec3
+	skyZenith    string
+	skyHorizon   string
+	skyGround    string
+	ambientHex   string
+	fogHex       string
+	keyHex       string
+	rimHex       string
+	pointHex     string
+	ambInt       float32
+	iblInt       float32
+	keyInt       float32
+	rimInt       float32
+	pointInt     float32
+	fogDensity   float32
+	exposure     float32
 }
 
 func aqrmResolveStyle(style string) (string, aqrmStylePalette, error) {

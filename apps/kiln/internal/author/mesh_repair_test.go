@@ -19,19 +19,19 @@ import (
 func mrprMakeDirtyCubeBuilt() *scenemodel.Built {
 	// 8 cube vertices + 1 near-coincident duplicate of v4 + 1 collinear helper vertex (becomes unused after degen removal) + 3 orphan vertices.
 	pos := []math3d.Vec3{
-		{X: -1, Y: -1, Z: -1},    // 0
-		{X: 1, Y: -1, Z: -1},     // 1
-		{X: 1, Y: 1, Z: -1},      // 2
-		{X: -1, Y: 1, Z: -1},     // 3
-		{X: -1, Y: -1, Z: 1},     // 4
-		{X: 1, Y: -1, Z: 1},      // 5
-		{X: 1, Y: 1, Z: 1},       // 6
-		{X: -1, Y: 1, Z: 1},      // 7
+		{X: -1, Y: -1, Z: -1},       // 0
+		{X: 1, Y: -1, Z: -1},        // 1
+		{X: 1, Y: 1, Z: -1},         // 2
+		{X: -1, Y: 1, Z: -1},        // 3
+		{X: -1, Y: -1, Z: 1},        // 4
+		{X: 1, Y: -1, Z: 1},         // 5
+		{X: 1, Y: 1, Z: 1},          // 6
+		{X: -1, Y: 1, Z: 1},         // 7
 		{X: -1, Y: -1, Z: 1 + 1e-6}, // 8: duplicate of 4 within 1e-5
-		{X: 0, Y: -1, Z: -1},     // 9: midpoint of 0 and 1 (used only by collinear degenerate tri)
-		{X: 10, Y: 0, Z: 0},      // 10: orphan 1
-		{X: 12, Y: 0, Z: 0},      // 11: orphan 2
-		{X: 14, Y: 0, Z: 0},      // 12: orphan 3
+		{X: 0, Y: -1, Z: -1},        // 9: midpoint of 0 and 1 (used only by collinear degenerate tri)
+		{X: 10, Y: 0, Z: 0},         // 10: orphan 1
+		{X: 12, Y: 0, Z: 0},         // 11: orphan 2
+		{X: 14, Y: 0, Z: 0},         // 12: orphan 3
 	}
 	// Inverted (CW) cube faces (12 tris) + 2 degenerate tris + 1 duplicate tri = 15 tris.
 	idx := []uint32{

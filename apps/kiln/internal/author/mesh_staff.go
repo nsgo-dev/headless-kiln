@@ -304,10 +304,10 @@ type mstfVec3 struct {
 	x, y, z float64
 }
 
-func (v mstfVec3) add(o mstfVec3) mstfVec3    { return mstfVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mstfVec3) sub(o mstfVec3) mstfVec3    { return mstfVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mstfVec3) scale(s float64) mstfVec3   { return mstfVec3{v.x * s, v.y * s, v.z * s} }
-func (v mstfVec3) dot(o mstfVec3) float64     { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mstfVec3) add(o mstfVec3) mstfVec3  { return mstfVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mstfVec3) sub(o mstfVec3) mstfVec3  { return mstfVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mstfVec3) scale(s float64) mstfVec3 { return mstfVec3{v.x * s, v.y * s, v.z * s} }
+func (v mstfVec3) dot(o mstfVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
 func (v mstfVec3) cross(o mstfVec3) mstfVec3 {
 	return mstfVec3{
 		v.y*o.z - v.z*o.y,

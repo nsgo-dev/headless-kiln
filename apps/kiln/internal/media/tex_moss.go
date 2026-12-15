@@ -541,7 +541,7 @@ func tmssEvalCushion(p tmssParams, u, v float64) tmssSample {
 	warmTip := [3]float64{
 		tmssClamp01(p.mossColor1[0]*1.18 + 0.08),
 		tmssClamp01(p.mossColor1[1]*1.14 + 0.06),
-		tmssClamp01(p.mossColor1[2]*0.82),
+		tmssClamp01(p.mossColor1[2] * 0.82),
 	}
 	mossCol = tmssLerpRGB(mossCol, warmTip, tipHighlight*0.32)
 

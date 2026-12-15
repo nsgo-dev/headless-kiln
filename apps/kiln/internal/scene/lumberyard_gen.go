@@ -14,14 +14,14 @@ import (
 
 // Supported procedural industrial timber and logging lumberyard prop presets for BuildLumberyard.
 const (
-	LumberyardTypeLogCrib        = "log-crib"
-	LumberyardTypePlankRack      = "plank-rack"
-	LumberyardTypeGantryHoist    = "gantry-hoist"
-	LumberyardTypeSawdustHopper  = "sawdust-hopper"
-	LumberyardTypeLumberPallet   = "lumber-pallet"
-	LumberyardTypeSawbuckHorse   = "sawbuck-horse"
-	LumberyardTypeTallyShed      = "tally-shed"
-	LumberyardTypeLumberyardBay  = "lumberyard-bay"
+	LumberyardTypeLogCrib       = "log-crib"
+	LumberyardTypePlankRack     = "plank-rack"
+	LumberyardTypeGantryHoist   = "gantry-hoist"
+	LumberyardTypeSawdustHopper = "sawdust-hopper"
+	LumberyardTypeLumberPallet  = "lumber-pallet"
+	LumberyardTypeSawbuckHorse  = "sawbuck-horse"
+	LumberyardTypeTallyShed     = "tally-shed"
+	LumberyardTypeLumberyardBay = "lumberyard-bay"
 )
 
 // Supported regional and industrial material styles for BuildLumberyard.

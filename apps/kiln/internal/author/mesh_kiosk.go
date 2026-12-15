@@ -330,8 +330,8 @@ type mkskVec3 struct {
 	x, y, z float64
 }
 
-func (v mkskVec3) add(o mkskVec3) mkskVec3 { return mkskVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mkskVec3) sub(o mkskVec3) mkskVec3 { return mkskVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mkskVec3) add(o mkskVec3) mkskVec3  { return mkskVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mkskVec3) sub(o mkskVec3) mkskVec3  { return mkskVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
 func (v mkskVec3) scale(s float64) mkskVec3 { return mkskVec3{v.x * s, v.y * s, v.z * s} }
 func (v mkskVec3) cross(o mkskVec3) mkskVec3 {
 	return mkskVec3{

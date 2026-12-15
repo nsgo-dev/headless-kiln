@@ -508,7 +508,7 @@ func mrdrBuildDish(b *mrdrBuilder, cfg mrdrNormalizedOpts) {
 	// 3-strut focal feed-horn tripod + waveguide feed horn + accent radome cap.
 	focalZ := dishZOff + r*r/(4.0*depth)
 	if focalZ > dishZOff+r*0.95 {
-		focalZ = dishZOff + r * 0.95
+		focalZ = dishZOff + r*0.95
 	}
 	for i := 0; i < 3; i++ {
 		ang := float64(i)*(2.0*math.Pi/3.0) + math.Pi/6.0

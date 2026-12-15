@@ -75,11 +75,11 @@ func mnfdTestWrapBuilt(meshes ...render3d.Mesh) *scenemodel.Built {
 				MaterialID: 1,
 				Mesh:       m,
 				Material: scenemodel.Material{
-					Name:       "mat",
-					BaseColor:  math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1},
-					Metallic:   0,
-					Roughness:  0.5,
-					AlphaMode:  render3d.AlphaOpaque,
+					Name:      "mat",
+					BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1},
+					Metallic:  0,
+					Roughness: 0.5,
+					AlphaMode: render3d.AlphaOpaque,
 				},
 			}},
 		})

@@ -1737,7 +1737,7 @@ func brbrBuildWaitingSofa(bs *brbrBuilderSet, w, d, h float64, rng *brbrRNG) {
 	for col := range 6 {
 		tx := sofaCenterX - innerW*0.42 + float64(col)*(innerW*0.84/5.0)
 		for row := range 2 {
-			ty := backY0 + 0.14 + float64(row)*((backY1-backY0-0.26))
+			ty := backY0 + 0.14 + float64(row)*(backY1-backY0-0.26)
 			bs.vinyl.addSphere([3]float64{tx, ty, backZ + 0.04}, 0.085, 0.085, 0.028, 6, 8)
 		}
 	}

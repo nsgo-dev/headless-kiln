@@ -1408,8 +1408,8 @@ type mcnlVec3 struct {
 	x, y, z float64
 }
 
-func mcnlAdd3(a, b mcnlVec3) mcnlVec3       { return mcnlVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcnlSub3(a, b mcnlVec3) mcnlVec3       { return mcnlVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcnlAdd3(a, b mcnlVec3) mcnlVec3           { return mcnlVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcnlSub3(a, b mcnlVec3) mcnlVec3           { return mcnlVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcnlScale3(a mcnlVec3, s float64) mcnlVec3 { return mcnlVec3{a.x * s, a.y * s, a.z * s} }
 
 func mcnlLerp3(a, b mcnlVec3, t float64) mcnlVec3 {

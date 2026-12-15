@@ -1281,7 +1281,7 @@ func polcBuildDispatchRadio(bs *polcBuilderSet, w, d, h float64, rng *polcRNG) {
 	bs.darkRubber.addOrientedBox([3]float64{hw + 0.055, footH + bodyH*0.55, 0.01}, [3]float64{0.042, 0.045, 0.23}, 0.08, 0, 0)
 
 	// Weighted gooseneck desktop microphone in front-right.
-	micX := hw * 0.56 + rng.rangeF(-0.02, 0.02)
+	micX := hw*0.56 + rng.rangeF(-0.02, 0.02)
 	micZ := hd * 0.90
 	bs.darkIron.addCylinderY(micX, 0, 0.035, micZ, 0.062, 0.052, 14)
 	bs.redString.addBox(micX-0.022, 0.035, micZ+0.015, micX+0.022, 0.048, micZ+0.042)

@@ -473,8 +473,8 @@ type mdamVec3 struct {
 	x, y, z float64
 }
 
-func mdamAdd(a, b mdamVec3) mdamVec3       { return mdamVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mdamSub(a, b mdamVec3) mdamVec3       { return mdamVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mdamAdd(a, b mdamVec3) mdamVec3           { return mdamVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mdamSub(a, b mdamVec3) mdamVec3           { return mdamVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mdamScale(a mdamVec3, s float64) mdamVec3 { return mdamVec3{a.x * s, a.y * s, a.z * s} }
 
 func mdamCross(a, b mdamVec3) mdamVec3 {
@@ -1309,7 +1309,7 @@ func mdamBuildTimber(cfg mdamNormalizedOpts, rng *mdamRNG, wall, steel, water, f
 	// Rocky riverbank anchor mounds at both ends (±W/2).
 	for _, sign := range []float64{-1, 1} {
 		for k := 0; k < 5; k++ {
-			rx := sign * (W*0.48 + (0.6+rng.float64()*2.8))
+			rx := sign * (W*0.48 + (0.6 + rng.float64()*2.8))
 			rz := (rng.float64() - 0.5) * T * 2.2
 			rSize := math.Max(1.4, T*0.45) * (0.65 + rng.float64()*0.75)
 			rH := H * (0.28 + rng.float64()*0.52)

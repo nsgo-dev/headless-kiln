@@ -20,22 +20,22 @@ import (
 )
 
 const (
-	mrmshDefaultTargetEdge       = 0.0
-	mrmshDefaultIterations       = 3
-	mrmshMinIterations           = 1
-	mrmshMaxIterations           = 12
-	mrmshDefaultSmooth           = 0.25
-	mrmshMinSmooth               = 0.0
-	mrmshMaxSmooth               = 0.8
-	mrmshDefaultMaxTriangles     = 50000
-	mrmshMinMaxTriangles         = 100
-	mrmshMaxMaxTriangles         = 250000
-	mrmshSplitRatio              = 4.0 / 3.0
-	mrmshCollapseRatio           = 4.0 / 5.0
-	mrmshFlipCreaseCosThreshold  = 0.7
-	mrmshNormalFlipDotThreshold  = 0.2
-	mrmshWeldScale               = 1e5
-	mrmshEps                     = 1e-12
+	mrmshDefaultTargetEdge      = 0.0
+	mrmshDefaultIterations      = 3
+	mrmshMinIterations          = 1
+	mrmshMaxIterations          = 12
+	mrmshDefaultSmooth          = 0.25
+	mrmshMinSmooth              = 0.0
+	mrmshMaxSmooth              = 0.8
+	mrmshDefaultMaxTriangles    = 50000
+	mrmshMinMaxTriangles        = 100
+	mrmshMaxMaxTriangles        = 250000
+	mrmshSplitRatio             = 4.0 / 3.0
+	mrmshCollapseRatio          = 4.0 / 5.0
+	mrmshFlipCreaseCosThreshold = 0.7
+	mrmshNormalFlipDotThreshold = 0.2
+	mrmshWeldScale              = 1e5
+	mrmshEps                    = 1e-12
 )
 
 // MeshRemeshOptions configures RemeshMeshBuilt and RemeshMeshGLB.

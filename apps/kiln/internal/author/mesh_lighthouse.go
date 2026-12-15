@@ -465,8 +465,8 @@ type mlthVec3 struct {
 	x, y, z float64
 }
 
-func mlthAdd(a, b mlthVec3) mlthVec3      { return mlthVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mlthSub(a, b mlthVec3) mlthVec3      { return mlthVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mlthAdd(a, b mlthVec3) mlthVec3           { return mlthVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mlthSub(a, b mlthVec3) mlthVec3           { return mlthVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mlthScale(a mlthVec3, s float64) mlthVec3 { return mlthVec3{a.x * s, a.y * s, a.z * s} }
 
 func mlthCross(a, b mlthVec3) mlthVec3 {

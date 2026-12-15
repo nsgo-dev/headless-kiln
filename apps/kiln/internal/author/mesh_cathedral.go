@@ -474,10 +474,10 @@ type mcthVec3 struct {
 	x, y, z float64
 }
 
-func mcthAdd(a, b mcthVec3) mcthVec3         { return mcthVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcthSub(a, b mcthVec3) mcthVec3         { return mcthVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcthAdd(a, b mcthVec3) mcthVec3           { return mcthVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcthSub(a, b mcthVec3) mcthVec3           { return mcthVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcthScale(a mcthVec3, s float64) mcthVec3 { return mcthVec3{a.x * s, a.y * s, a.z * s} }
-func mcthDot(a, b mcthVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mcthDot(a, b mcthVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mcthCross(a, b mcthVec3) mcthVec3 {
 	return mcthVec3{

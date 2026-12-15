@@ -207,17 +207,17 @@ type mvlcFlowPath struct {
 }
 
 type mvlcField struct {
-	cfg           mvlcNormalizedOpts
-	effCraterR    float64
-	effCraterD    float64
-	lavaPoolY     float64
-	flows         []mvlcFlowPath
-	breachAngles  []float64
-	breachWidths  []float64
-	ridgeCount    float64
-	ridgePhase    float64
-	noiseOffsetX  float64
-	noiseOffsetZ  float64
+	cfg          mvlcNormalizedOpts
+	effCraterR   float64
+	effCraterD   float64
+	lavaPoolY    float64
+	flows        []mvlcFlowPath
+	breachAngles []float64
+	breachWidths []float64
+	ridgeCount   float64
+	ridgePhase   float64
+	noiseOffsetX float64
+	noiseOffsetZ float64
 }
 
 func mvlcNewField(cfg mvlcNormalizedOpts, rng *mvlcRNG) *mvlcField {

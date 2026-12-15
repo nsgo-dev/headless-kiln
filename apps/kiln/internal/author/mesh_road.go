@@ -435,11 +435,11 @@ func (b *mrodMeshBuf) addQuad(a0, b0, b1, a1 uint32) {
 }
 
 type mrodProfileVert struct {
-	x    float64 // offset along right
-	y    float64 // offset along up
-	nx   float64 // local normal component along right
-	ny   float64 // local normal component along up
-	u    float64 // U coordinate
+	x  float64 // offset along right
+	y  float64 // offset along up
+	nx float64 // local normal component along right
+	ny float64 // local normal component along up
+	u  float64 // U coordinate
 }
 
 // mrodSweepStrip sweeps a polyline profile along samples.

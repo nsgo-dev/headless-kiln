@@ -911,11 +911,11 @@ func mptnBuildStyleGeometry(o mptnResolvedOpts, rng *mptnRNG) (glassB, liquidB, 
 		lipR := 0.138 * H
 		ovalSec := mptnOvalSection(1.12, 0.82)
 		glassProfile := []mptnProfilePt{
-			{r: 0.18 * H * wVar, y: 0.0},      // pedestal foot
+			{r: 0.18 * H * wVar, y: 0.0}, // pedestal foot
 			{r: 0.195 * H * wVar, y: 0.025 * H},
 			{r: 0.135 * H * wVar, y: 0.06 * H}, // pinched stem
 			{r: 0.24 * H * wVar, y: 0.14 * H},
-			{r: bellyR, y: 0.28 * H},           // full teardrop/heart belly
+			{r: bellyR, y: 0.28 * H}, // full teardrop/heart belly
 			{r: bellyR * 0.98, y: 0.38 * H},
 			{r: bellyR * 0.82, y: 0.49 * H},
 			{r: bellyR * 0.54, y: 0.59 * H},

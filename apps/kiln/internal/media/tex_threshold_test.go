@@ -71,7 +71,7 @@ func TestTexThresholdOtsuBimodal(t *testing.T) {
 	// Bimodal image: dark background ~40 (0.157) with slight noise, bright foreground ~210 (0.824).
 	for y := range h {
 		for x := range w {
-			noise := (x*3 + y*5) % 7 - 3
+			noise := (x*3+y*5)%7 - 3
 			var base int
 			if x < w/2 {
 				base = 40 + noise

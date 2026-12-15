@@ -208,10 +208,10 @@ type mhlmVec3 struct {
 	x, y, z float64
 }
 
-func mhlmAdd(a, b mhlmVec3) mhlmVec3    { return mhlmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhlmSub(a, b mhlmVec3) mhlmVec3    { return mhlmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhlmAdd(a, b mhlmVec3) mhlmVec3           { return mhlmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhlmSub(a, b mhlmVec3) mhlmVec3           { return mhlmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhlmScale(v mhlmVec3, s float64) mhlmVec3 { return mhlmVec3{v.x * s, v.y * s, v.z * s} }
-func mhlmDot(a, b mhlmVec3) float64     { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mhlmDot(a, b mhlmVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mhlmCross(a, b mhlmVec3) mhlmVec3 {
 	return mhlmVec3{
@@ -1180,7 +1180,7 @@ func mhlmBuildScifi(shell, trim, accent *mhlmMeshBuilder, r float64, crest bool,
 	trim.addBox(mhlmVec3{0, -r * 0.56, r * 1.07 * scaleZ}, r*0.24, r*0.18, r*0.12)
 	for row := -1; row <= 1; row++ {
 		shell.addBox(
-			mhlmVec3{0, -r*0.56 + float64(row)*r*0.08, r*1.17*scaleZ},
+			mhlmVec3{0, -r*0.56 + float64(row)*r*0.08, r * 1.17 * scaleZ},
 			r*0.18, r*0.022, r*0.035,
 		)
 	}

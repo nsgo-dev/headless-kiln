@@ -547,7 +547,7 @@ func tstnEvalBasalt(p tstnParams, u, v float64) (tstnRGB, float64, float64) {
 	surfaceMicro := tstnFBM2D(u, v, p.scale*4, 3, 0.55, p.seed+2609)
 
 	topHeight := tstnClamp01(colStep + relX*tiltX + relY*tiltY + (surfaceMicro-0.5)*0.08)
-	height := tstnClamp01(topHeight*(0.22+0.78*bevel) * (1.0 - 0.88*jointMask))
+	height := tstnClamp01(topHeight * (0.22 + 0.78*bevel) * (1.0 - 0.88*jointMask))
 
 	// Directional rim light on beveled column edges and subtle sheen on raised tops.
 	rimLight := tstnClamp01(0.5 - relY*0.9 - relX*0.35)

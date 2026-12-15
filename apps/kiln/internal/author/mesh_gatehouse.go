@@ -239,13 +239,15 @@ type mgthVec3 struct {
 	x, y, z float64
 }
 
-func mgthV(x, y, z float64) mgthVec3         { return mgthVec3{x: x, y: y, z: z} }
-func (a mgthVec3) add(b mgthVec3) mgthVec3   { return mgthVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func (a mgthVec3) sub(b mgthVec3) mgthVec3   { return mgthVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
-func (a mgthVec3) scale(s float64) mgthVec3  { return mgthVec3{a.x * s, a.y * s, a.z * s} }
-func (a mgthVec3) dot(b mgthVec3) float64    { return a.x*b.x + a.y*b.y + a.z*b.z }
-func (a mgthVec3) len() float64              { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
-func (a mgthVec3) cross(b mgthVec3) mgthVec3 { return mgthVec3{a.y*b.z - a.z*b.y, a.z*b.x - a.x*b.z, a.x*b.y - a.y*b.x} }
+func mgthV(x, y, z float64) mgthVec3        { return mgthVec3{x: x, y: y, z: z} }
+func (a mgthVec3) add(b mgthVec3) mgthVec3  { return mgthVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func (a mgthVec3) sub(b mgthVec3) mgthVec3  { return mgthVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func (a mgthVec3) scale(s float64) mgthVec3 { return mgthVec3{a.x * s, a.y * s, a.z * s} }
+func (a mgthVec3) dot(b mgthVec3) float64   { return a.x*b.x + a.y*b.y + a.z*b.z }
+func (a mgthVec3) len() float64             { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func (a mgthVec3) cross(b mgthVec3) mgthVec3 {
+	return mgthVec3{a.y*b.z - a.z*b.y, a.z*b.x - a.x*b.z, a.x*b.y - a.y*b.x}
+}
 func (a mgthVec3) norm() mgthVec3 {
 	l := a.len()
 	if l <= mgthNormalEps {
@@ -253,7 +255,9 @@ func (a mgthVec3) norm() mgthVec3 {
 	}
 	return mgthVec3{a.x / l, a.y / l, a.z / l}
 }
-func (a mgthVec3) to32() math3d.Vec3 { return math3d.Vec3{X: float32(a.x), Y: float32(a.y), Z: float32(a.z)} }
+func (a mgthVec3) to32() math3d.Vec3 {
+	return math3d.Vec3{X: float32(a.x), Y: float32(a.y), Z: float32(a.z)}
+}
 
 // mgthPartBuilder accumulates indexed triangle geometry for one material bucket.
 type mgthPartBuilder struct {
@@ -984,7 +988,7 @@ func mgthBuildEastern(wall, gate, trim *mgthPartBuilder, cfg mgthNormalizedOpts,
 	// Sweeping curved tiled hip-and-gable roof (irimoya)
 	roofW := w * 1.12
 	roofD := depth * 1.38
-	ridgeY := h * 1.12 + mgthJitter(rng, h*0.015)
+	ridgeY := h*1.12 + mgthJitter(rng, h*0.015)
 	ridgeHalfW := upperW * 0.34
 	eaveDropY := eaveY - h*0.05
 	slabT := math.Max(0.14, h*0.022)

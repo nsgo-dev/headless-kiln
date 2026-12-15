@@ -1410,8 +1410,8 @@ func BuildMeshCabin(opts MeshCabinOptions) (*scenemodel.Built, MeshCabinReport, 
 		matNames   = map[uint32]string{}
 		totalVerts int
 		totalTris  int
-		minY       = math.Inf(1)
-		maxY       = math.Inf(-1)
+		minY              = math.Inf(1)
+		maxY              = math.Inf(-1)
 		nextID     uint32 = 1
 	)
 

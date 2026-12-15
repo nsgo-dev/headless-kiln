@@ -183,9 +183,9 @@ func ShrinkwrapMeshBuilt(source *scenemodel.Built, target *scenemodel.Built, hei
 	}
 
 	var (
-		bvh       *mshwBVH
-		hmGrid    []float64
-		hmW, hmH  int
+		bvh      *mshwBVH
+		hmGrid   []float64
+		hmW, hmH int
 	)
 	if isHeightmap {
 		hb := heightImg.Bounds()

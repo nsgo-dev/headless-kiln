@@ -14,14 +14,14 @@ import (
 
 // Supported procedural Ancient Egyptian pyramid, obelisk, and royal tomb chamber presets for BuildPyramid.
 const (
-	PyramidTypeSteppedPyramid = "stepped-pyramid"
-	PyramidTypeGraniteObelisk = "granite-obelisk"
-	PyramidTypeSarcophagus    = "sarcophagus"
-	PyramidTypeAnubisStatue   = "anubis-statue"
-	PyramidTypeLotusPillar    = "lotus-pillar"
-	PyramidTypeCanopicAltar   = "canopic-altar"
+	PyramidTypeSteppedPyramid  = "stepped-pyramid"
+	PyramidTypeGraniteObelisk  = "granite-obelisk"
+	PyramidTypeSarcophagus     = "sarcophagus"
+	PyramidTypeAnubisStatue    = "anubis-statue"
+	PyramidTypeLotusPillar     = "lotus-pillar"
+	PyramidTypeCanopicAltar    = "canopic-altar"
 	PyramidTypeHieroglyphStele = "hieroglyph-stele"
-	PyramidTypeTombChamber    = "tomb-chamber"
+	PyramidTypeTombChamber     = "tomb-chamber"
 )
 
 // Supported visual styles for procedural Ancient Egyptian monuments and tomb props.
@@ -982,7 +982,7 @@ func pyrmBuildSteppedPyramid(bs *pyrmBuilderSet, ox, oz, yaw, width, depth, heig
 	portalH := height * 0.25
 	// Flanking battered pylon jambs
 	for _, side := range []float64{-1, 1} {
-		px := side * (portalW*0.44)
+		px := side * (portalW * 0.44)
 		pPos := pyrmXform(ox, oz, yaw, [3]float64{px, 0, portalZ})
 		bs.limestone.addFrustumBox(pPos[0], pPos[2], plinthH, plinthH+portalH, portalW*0.28, depth*0.10, portalW*0.22, depth*0.08, yaw)
 		// Turquoise & gold trim strip on pylon face
@@ -1182,7 +1182,7 @@ func pyrmBuildAnubisStatue(bs *pyrmBuilderSet, ox, oz, yaw, width, depth, height
 	bs.burnishedGold.addFrustumBox(ox, oz, plinthTopY-0.06, plinthTopY+0.04, width*0.82, depth*0.84, width*0.86, depth*0.88, yaw)
 
 	// Front cartouche inlay on plinth
-	cartC := pyrmXform(ox, oz, yaw, [3]float64{0, base1H + plinthH*0.48, depth*0.43})
+	cartC := pyrmXform(ox, oz, yaw, [3]float64{0, base1H + plinthH*0.48, depth * 0.43})
 	bs.lapisInlay.addBox(cartC, [3]float64{width * 0.36, plinthH * 0.56, 0.05}, 0, yaw, 0)
 
 	// Throne block behind the seated jackal guardian
@@ -1192,7 +1192,7 @@ func pyrmBuildAnubisStatue(bs *pyrmBuilderSet, ox, oz, yaw, width, depth, height
 	thronePos := pyrmXform(ox, oz, yaw, [3]float64{0, 0, throneZ})
 	bs.redGranite.addFrustumBox(thronePos[0], thronePos[2], throneY0, throneY0+throneH, width*0.62, depth*0.44, width*0.58, depth*0.40, yaw)
 	// Back pillar (dorsal stele) behind torso
-	backPos := pyrmXform(ox, oz, yaw, [3]float64{0, 0, -depth*0.30})
+	backPos := pyrmXform(ox, oz, yaw, [3]float64{0, 0, -depth * 0.30})
 	bs.limestone.addFrustumBox(backPos[0], backPos[2], throneY0, height*0.84, width*0.34, depth*0.14, width*0.28, depth*0.12, yaw)
 
 	// Seated dark-basalt guardian legs & kilted lap
@@ -1495,7 +1495,7 @@ func pyrmBuildHieroglyphStele(bs *pyrmBuilderSet, ox, oz, yaw, width, depth, hei
 		px := side * (tabletW*0.5 + width*0.10)
 		pPos := pyrmXform(ox, oz, yaw, [3]float64{px, 0, 0})
 		bs.redGranite.addFrustumBox(pPos[0], pPos[2], plinthTopY, plinthTopY+pilasterH, width*0.18, depth*0.42, width*0.15, depth*0.36, yaw)
-		inlayC := pyrmXform(ox, oz, yaw, [3]float64{px, plinthTopY + pilasterH*0.50, depth*0.20})
+		inlayC := pyrmXform(ox, oz, yaw, [3]float64{px, plinthTopY + pilasterH*0.50, depth * 0.20})
 		bs.turquoiseFaience.addBox(inlayC, [3]float64{width * 0.055, pilasterH * 0.78, 0.04}, 0, yaw, 0)
 	}
 
@@ -1564,7 +1564,7 @@ func pyrmBuildTombChamber(bs *pyrmBuilderSet, width, depth, height float64, rng 
 	}
 
 	// 2. Back sanctuary wall (-Z) with battered buttresses, cavetto cornice, and winged-sun relief
-	backZ := -depth*0.44
+	backZ := -depth * 0.44
 	wallH := height * 0.76
 	bs.limestone.addFrustumBox(0, backZ, floorH, floorH+wallH, width*0.92, 0.88, width*0.88, 0.68, 0)
 	bs.limestone.addFrustumBox(0, backZ, floorH+wallH, floorH+wallH+0.42, width*0.88, 0.68, width*0.94, 0.86, 0)

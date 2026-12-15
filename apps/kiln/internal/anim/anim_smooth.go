@@ -102,10 +102,10 @@ type asmtConfig struct {
 }
 
 type asmtChannelStats struct {
-	smoothed         bool
-	keyframes        int
-	maxPosDelta      float64
-	maxRotDegDelta   float64
+	smoothed       bool
+	keyframes      int
+	maxPosDelta    float64
+	maxRotDegDelta float64
 }
 
 // ParseAnimSmoothChannels parses a comma-separated channel filter

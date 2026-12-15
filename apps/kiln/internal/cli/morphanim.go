@@ -24,17 +24,17 @@ type manmResult struct {
 
 func manmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		clip      string
-		target    string
-		curve     string
-		duration  float64
-		fps       float64
-		amp       float64
-		cycles    int
-		keysSpec  string
-		replace   bool
-		out       string
-		asJSON    bool
+		clip     string
+		target   string
+		curve    string
+		duration float64
+		fps      float64
+		amp      float64
+		cycles   int
+		keysSpec string
+		replace  bool
+		out      string
+		asJSON   bool
 	)
 	fs.StringVar(&clip, "clip", anim.DefaultMorphAnimClip, "name of the generated animation `clip`")
 	fs.StringVar(&target, "target", "", "morph target `name` (from mesh.extras.targetNames) or 0-based index (default target 0)")

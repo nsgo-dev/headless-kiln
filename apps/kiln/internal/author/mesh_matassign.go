@@ -14,13 +14,13 @@ import (
 )
 
 const (
-	mmasGLBMagic          uint32 = 0x46546C67 // "glTF"
-	mmasGLBVersion        uint32 = 2
-	mmasChunkJSON         uint32 = 0x4E4F534A // "JSON"
-	mmasChunkBIN          uint32 = 0x004E4942 // "BIN\0"
-	mmasExtEmissive       string = "KHR_materials_emissive_strength"
-	mmasDefaultMatName    string = "material"
-	mmasDefaultEmisStr    float64 = 1.0
+	mmasGLBMagic       uint32  = 0x46546C67 // "glTF"
+	mmasGLBVersion     uint32  = 2
+	mmasChunkJSON      uint32  = 0x4E4F534A // "JSON"
+	mmasChunkBIN       uint32  = 0x004E4942 // "BIN\0"
+	mmasExtEmissive    string  = "KHR_materials_emissive_strength"
+	mmasDefaultMatName string  = "material"
+	mmasDefaultEmisStr float64 = 1.0
 )
 
 // MeshMatAssignOptions configures AssignMeshMatBytes and AssignMeshMatGLB.

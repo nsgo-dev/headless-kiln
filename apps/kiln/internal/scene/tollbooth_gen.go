@@ -14,14 +14,14 @@ import (
 
 // Supported procedural highway toll plaza and border checkpoint prop presets for BuildTollbooth.
 const (
-	TollboothTypeBoothCabin      = "booth-cabin"
-	TollboothTypeBoomBarrier     = "boom-barrier"
-	TollboothTypeTollCanopy      = "toll-canopy"
-	TollboothTypePaymentKiosk    = "payment-kiosk"
-	TollboothTypeJerseyIsland    = "jersey-island"
-	TollboothTypeSpeedGantry     = "speed-gantry"
-	TollboothTypeWarningBollard  = "warning-bollard"
-	TollboothTypeTollPlaza       = "toll-plaza"
+	TollboothTypeBoothCabin     = "booth-cabin"
+	TollboothTypeBoomBarrier    = "boom-barrier"
+	TollboothTypeTollCanopy     = "toll-canopy"
+	TollboothTypePaymentKiosk   = "payment-kiosk"
+	TollboothTypeJerseyIsland   = "jersey-island"
+	TollboothTypeSpeedGantry    = "speed-gantry"
+	TollboothTypeWarningBollard = "warning-bollard"
+	TollboothTypeTollPlaza      = "toll-plaza"
 )
 
 // Supported material and lighting styles for BuildTollbooth.

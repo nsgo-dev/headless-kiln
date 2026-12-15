@@ -868,7 +868,7 @@ func mhmrBuildSciFi(cfg mhmrNormalizedOpts, rng *mhmrRNG, head, shaft, grip, emi
 
 	// Glowing emissive kinetic core panels along +Z and -Z sides of the armored head.
 	panelLenX := (frontX - rearX) * 0.42
-	panelCenterX := 0.5*(rearX*0.35+frontX*0.65)
+	panelCenterX := 0.5 * (rearX*0.35 + frontX*0.65)
 	panelH := bodyHalfY * 0.46
 	panelThick := bodyHalfZ * 0.16
 	for _, sz := range []float64{-1, 1} {
@@ -1015,10 +1015,10 @@ type mhmrVec3 struct {
 	x, y, z float64
 }
 
-func mhmrAdd(a, b mhmrVec3) mhmrVec3    { return mhmrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhmrSub(a, b mhmrVec3) mhmrVec3    { return mhmrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhmrAdd(a, b mhmrVec3) mhmrVec3           { return mhmrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhmrSub(a, b mhmrVec3) mhmrVec3           { return mhmrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhmrScale(a mhmrVec3, s float64) mhmrVec3 { return mhmrVec3{a.x * s, a.y * s, a.z * s} }
-func mhmrDot(a, b mhmrVec3) float64     { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mhmrDot(a, b mhmrVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mhmrCross(a, b mhmrVec3) mhmrVec3 {
 	return mhmrVec3{
 		a.y*b.z - a.z*b.y,

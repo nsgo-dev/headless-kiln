@@ -513,7 +513,7 @@ func mdrnBuildQuad(bs *mdrnBuilderSet, o mdrnNormOpts, rng *mdrnRNG) int {
 	mdrnAddChamferedBox(&bs.trim, 0, -S*0.044, 0, S*0.088, S*0.012, S*0.125, S*0.018)
 
 	// Rear telemetry antenna & rear status LED.
-	mdrnAddCylinder(&bs.trim, [3]float64{0, S*0.068, -S * 0.085}, [3]float64{0, S*0.068 + antH, -S*0.095}, S*0.006, S*0.003, 8, true, true)
+	mdrnAddCylinder(&bs.trim, [3]float64{0, S * 0.068, -S * 0.085}, [3]float64{0, S*0.068 + antH, -S * 0.095}, S*0.006, S*0.003, 8, true, true)
 	mdrnAddSphere(&bs.glow, 0, S*0.015, -S*0.162*jitterLen, S*0.016, S*0.008, S*0.008, 10, 6)
 
 	// 4 symmetrical diagonal rotor booms with ducted guards and spinning props.

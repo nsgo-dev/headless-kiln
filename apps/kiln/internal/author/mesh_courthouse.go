@@ -1259,7 +1259,7 @@ func mchseBuildCourtroom(cfg mchseNormalizedOpts, rng *mchseRNG, mats *mchseMate
 	juryW := math.Min(innerL*0.22, 3.0)
 	juryLen := math.Min(innerW*0.42, 6.4)
 	juryX := -innerL*0.5 + juryW*0.5 + 0.25
-	juryZ := -W*0.04
+	juryZ := -W * 0.04
 	mats.trim.addBox(juryX-juryW*0.22, floorT+0.18, juryZ, juryW*0.52, 0.36, juryLen)
 	// Jury box front mahogany enclosure rail.
 	mats.stone.addBox(juryX+juryW*0.48, floorT+0.54, juryZ, 0.18, 1.08, juryLen)

@@ -26,10 +26,10 @@ const (
 
 // Supported shopping mall architectural and atmospheric material styles for BuildMall.
 const (
-	MallStyleRetro80sNeon    = "retro-80s-neon"
-	MallStyleModernTerrazzo  = "modern-terrazzo"
-	MallStyleLuxuryBrass     = "luxury-brass"
-	MallStyleAbandonedMall   = "abandoned-mall"
+	MallStyleRetro80sNeon   = "retro-80s-neon"
+	MallStyleModernTerrazzo = "modern-terrazzo"
+	MallStyleLuxuryBrass    = "luxury-brass"
+	MallStyleAbandonedMall  = "abandoned-mall"
 )
 
 // Default parameters for procedural shopping mall prop generation.

@@ -562,8 +562,8 @@ func tdclBuildState(t TexDecalType, radius float64, detail int, pixelSize float6
 				p0 := armNodes[i][k+1]
 				p1 := armNodes[j][k+1]
 				// Slight inward/outward midpoint bow for authentic glass shard facets.
-				mx := 0.5*(p0[0]+p1[0]) * rng.rangeF(0.92, 1.06)
-				my := 0.5*(p0[1]+p1[1]) * rng.rangeF(0.92, 1.06)
+				mx := 0.5 * (p0[0] + p1[0]) * rng.rangeF(0.92, 1.06)
+				my := 0.5 * (p0[1] + p1[1]) * rng.rangeF(0.92, 1.06)
 				st.segs = append(st.segs, tdclMakeSeg(p0[0], p0[1], mx, my, ringW, ringW*0.9, 0.85, pad))
 				st.segs = append(st.segs, tdclMakeSeg(mx, my, p1[0], p1[1], ringW*0.9, ringW, 0.85, pad))
 			}

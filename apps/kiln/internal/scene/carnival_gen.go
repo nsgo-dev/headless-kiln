@@ -26,10 +26,10 @@ const (
 
 // Supported visual styles for procedural carnival and fairground assets.
 const (
-	CarnivalStyleClassicRed    = "classic-red"
-	CarnivalStylePastelSummer  = "pastel-summer"
-	CarnivalStyleNeonNight     = "neon-night"
-	CarnivalStyleHauntedFaded  = "haunted-faded"
+	CarnivalStyleClassicRed   = "classic-red"
+	CarnivalStylePastelSummer = "pastel-summer"
+	CarnivalStyleNeonNight    = "neon-night"
+	CarnivalStyleHauntedFaded = "haunted-faded"
 )
 
 // Defaults for procedural carnival and fairground generation.
