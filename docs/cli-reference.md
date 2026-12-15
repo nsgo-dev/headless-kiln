@@ -19843,6 +19843,31 @@ kiln meshsupercomputer [flags]
 | `-segments segments` | `24` | radial segments (8..64) |
 | `-stages stages` | `5` | number of thermal stages, blade tiers, or lattice rings (2..10) |
 
+## kiln meshsaxophone
+
+Generate procedural saxophone musical prop GLBs (alto, tenor, baritone, soprano, stage).
+
+```sh
+kiln meshsaxophone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bell-radius multiplier` | `1` | acoustic bell flare radius multiplier (> 0) |
+| `-brass-color color` | `#d8aa38` | lacquered brass or gold keywork color in #RRGGBB hex |
+| `-cork-color color` | `#c69862` | neck cork and cane reed color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keys` | `true` | include mother-of-pearl key cups, rod linkages, and bell key guards |
+| `-mouthpiece-color color` | `#16161a` | ebonite mouthpiece and rubber pad color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-pearl-color color` | `#f2efe6` | iridescent mother-of-pearl key inlay color in #RRGGBB hex |
+| `-preset preset` | `alto` | saxophone preset: alto, tenor, baritone, soprano, or stage |
+| `-scale multiplier` | `1` | overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial tube segments (8..64) |
+| `-stand` | `true` | include folding tubular tripod saxophone stand |
+| `-stand-color color` | `#222428` | tubular steel tripod stand color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
