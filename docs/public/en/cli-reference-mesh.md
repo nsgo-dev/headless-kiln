@@ -14484,6 +14484,25 @@ kiln meshrootcellar [flags]
 | `-style style` | `mound` | root cellar style: mound, storm, or vault |
 | `-width width` |  | overall cellar entrance width in meters (0 uses style default; range 0.5..24.0) |
 
+## kiln meshroastspit
+
+Generate procedural medieval tavern roasting spit, wilderness campfire spit, and Viking cauldron-and-spit GLBs.
+
+```sh
+kiln meshroastspit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | firepit depth in meters (0 uses style default, range \[0.5, 5.0\]) |
+| `-height height` |  | frame height in meters (0 uses style default, range \[0.5, 4.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing emissive embers and sculpted flames |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for stone, log, coal, and flame variation |
+| `-style style` | `tavern` | roasting spit style: tavern, camp, or viking |
+| `-width width` |  | overall spit frame width in meters (0 uses style default, range \[0.6, 6.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
