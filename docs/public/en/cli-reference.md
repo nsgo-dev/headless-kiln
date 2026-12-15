@@ -24471,6 +24471,27 @@ kiln meshreactorroom [flags]
 | `-style style` | `fusion` | reactor room style: fusion, tokamak, or fission |
 | `-width width` | `12` | chamber interior width in meters (6.0..40.0) |
 
+## kiln meshsolarpod
+
+Generate procedural sci-fi solar power pod, orbital photovoltaic wing, and sun-tracker array GLBs.
+
+```sh
+kiln meshsolarpod [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-deploy ratio` | `1` | wing deployment ratio in \[0, 1\] (0=stowed, 1=deployed) |
+| `-depth depth` | `2.2` | overall footprint depth in meters (> 0) |
+| `-height height` | `2.8` | overall deployed height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-panels panels` | `4` | photovoltaic panels per wing or petals for tracker (2..8; style default when omitted) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and status variation |
+| `-style style` | `outpost` | solar pod style: outpost, orbital, or tracker |
+| `-tilt tilt` | `28` | solar array elevation tilt angle in degrees (-60..60) |
+| `-width width` | `3.6` | overall deployed width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
