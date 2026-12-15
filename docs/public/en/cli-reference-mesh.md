@@ -17341,6 +17341,26 @@ kiln meshjetskiboat [flags]
 | `-style style` | `sport` | watercraft style: sport, rescue, or touring |
 | `-width metres` |  | overall beam width along X in metres in \[0.6, 3.0\] (0 uses style default) |
 
+## kiln meshhovercraftboat
+
+Generate procedural amphibious air-cushion hovercraft GLBs (patrol, military, ferry).
+
+```sh
+kiln meshhovercraftboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall hull length along Z in metres in \[3.0, 48.0\] (0 uses style default) |
+| `-height metres` |  | overall craft height above Y=0 in metres in \[1.5, 16.0\] (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate spotlight, navigation, and strobe lights |
+| `-o file` |  | output GLB file (required) |
+| `-rudder degrees` |  | vertical steering rudder deflection in degrees in \[-30, 30\] |
+| `-seed seed` | `1` | deterministic PRNG seed for rotor phase and detail variation |
+| `-style style` | `patrol` | hovercraft style: patrol, military, or ferry |
+| `-width metres` |  | overall beam width along X in metres in \[2.0, 28.0\] (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
