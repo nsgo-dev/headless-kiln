@@ -22442,6 +22442,25 @@ kiln meshanchor [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for chain drape and weathering detail |
 | `-stock` | `true` | include wooden/iron cross-stock bar |
 
+## kiln meshbuoy
+
+Generate procedural maritime navigation sea buoy GLBs (channel, weather, mooring, spar, racing, scifi).
+
+```sh
+kiln meshbuoy [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bell` | `true` | include suspended bronze fog bell |
+| `-color color` |  | primary hull color: red, green, yellow, orange, or rusted (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive flashing navigation lantern |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `channel` | buoy preset: channel, weather, mooring, spar, racing, or scifi |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and hardware variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
