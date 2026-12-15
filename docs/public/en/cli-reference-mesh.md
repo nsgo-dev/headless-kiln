@@ -19090,6 +19090,26 @@ kiln meshcoffeetable [flags]
 | `-style style` | `modern` | coffee table style: modern, rustic, or kotatsu |
 | `-width width` |  | table width in meters (0 uses style default) |
 
+## kiln meshstasisvat
+
+Generate procedural bio-containment stasis vat and cloning tube GLBs (biopod, cloning, hazmat).
+
+```sh
+kiln meshstasisvat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.4` | overall footprint depth in meters (> 0) |
+| `-height height` | `2.6` | overall chamber height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive glowing bio-status monitor, fluid backlight, and status LEDs |
+| `-material material` | `clinical` | surface material preset: clinical, biohazard, xenotech, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for internal bubbles and specimen silhouette variation |
+| `-style style` | `cloning` | stasis vat style: biopod, cloning, or hazmat |
+| `-width width` | `1.4` | overall footprint width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
