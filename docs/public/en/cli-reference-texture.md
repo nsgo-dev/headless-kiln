@@ -6329,6 +6329,25 @@ kiln texbarkbirch [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for bark tint |
 | `-wear wear` | `0.35` | weathering, peel, and fissure wear intensity (0..1) |
 
+## kiln texterracottaroof
+
+Synthesize seamless procedural terracotta barrel roof tile PBR textures (Spanish clay, weathered Tuscan villa, and glazed imperial ceramic).
+
+```sh
+kiln texterracottaroof [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-repeat repeats` | `4` | tile course repeats per seamless texture (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for tile variation and weathering |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `spanish` | terracotta roof tile style (spanish, tuscan, imperial) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for clay or glaze base |
+| `-wear intensity` | `0.35` | weathering, dust, lichen, moss, and glaze wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
