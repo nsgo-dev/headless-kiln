@@ -22835,6 +22835,26 @@ kiln meshdistillery [flags]
 | `-scale float` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and stone variation |
 
+## kiln meshespresso
+
+Generate procedural espresso machine and cafe coffee station GLB props (commercial, vintage, barista, home, diner, scifi).
+
+```sh
+kiln meshespresso [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | chassis finish color: chrome, red, black, brass, or teal (empty uses preset default) |
+| `-cups cups` | `4` | number of stacked porcelain cups on warmer or counter (0..8) |
+| `-grinder` |  | include adjacent bean-hopper burr grinder |
+| `-groups groups` | `2` | number of brew groups or warming stations (1..3) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `commercial` | espresso prop preset: commercial, vintage, barista, home, diner, or scifi |
+| `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cup placement and bean pile variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
