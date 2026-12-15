@@ -21676,6 +21676,25 @@ kiln meshpress [flags]
 | `-stroke fraction` | `0.25` | ram extension fraction (0..1) |
 | `-workpiece` | `true` | include workpiece under the ram (billet, bearing, parchment, grapes, blank, or ingot) |
 
+## kiln meshpump
+
+Generate procedural industrial, oilfield, gas-station, village hand-pump, dewatering, and sci-fi pump GLBs (gas, pumpjack, centrifugal, handpump, dewatering, scifi).
+
+```sh
+kiln meshpump [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | housing color scheme: red, yellow, blue, rusted, green, or scifi (empty uses preset default) |
+| `-gauges` | `true` | include pressure or flow dials and readouts |
+| `-hose` | `true` | include fuel, suction, or transfer hose and nozzle |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `gas` | pump preset: gas, pumpjack, centrifugal, handpump, dewatering, or scifi |
+| `-scale scale` | `1` | uniform mesh scale factor (0.05..50) |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical and weathering variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
