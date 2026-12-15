@@ -21849,6 +21849,26 @@ kiln texwoodgrain [flags]
 | `-size resolution` | `512` | square texture resolution in pixels (32..2048) |
 | `-varnish smoothness` | `0.35` | clearcoat gloss smoothness (0..1; uses preset default when omitted) |
 
+## kiln texstonewall
+
+Synthesize seamless procedural castle ashlar, dry-stone, mossy dungeon, sandstone, basalt, and ruin masonry PBR textures.
+
+```sh
+kiln texstonewall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mortar width` | `0.04` | mortar joint width fraction (0.005..0.25) |
+| `-moss moss` |  | crevice moss growth factor (0..1; uses preset default when omitted) |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-preset preset` | `castle` | stone wall material preset (castle, drystone, dungeon, sandstone, basalt, ruin) |
+| `-rows courses` | `6` | masonry courses per tile (2..32) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-weathering weathering` | `0.25` | surface chipping and erosion weathering factor (0..1; uses preset default when omitted) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
