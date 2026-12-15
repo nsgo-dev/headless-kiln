@@ -24184,6 +24184,26 @@ kiln meshspacesuit [flags]
 | `-visor-open` |  | raise the gold EVA sun visor shield |
 | `-width width` | `1.2` | base or locker bay width in meters (0.6..4.0) |
 
+## kiln meshlander
+
+Generate procedural planetary orbital descent lander GLBs (lunar, cargo, colony).
+
+```sh
+kiln meshlander [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `4.8` | overall lander footprint depth in meters (1.5..24.0) |
+| `-height height` | `5.6` | overall lander height in meters (1.5..24.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-legs legs` |  | number of landing legs (0 for style default: lunar 4, cargo 4, colony 6; or 3..8) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hull greebles, cargo layout, and antenna orientation |
+| `-segments segments` | `20` | radial geometry segments (8..64) |
+| `-style style` | `lunar` | lander style: lunar, cargo, or colony |
+| `-width width` | `4.8` | overall lander footprint width in meters (1.5..24.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
