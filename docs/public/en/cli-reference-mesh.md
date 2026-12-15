@@ -19239,6 +19239,26 @@ kiln meshflakcannon [flags]
 | `-width width` |  | target overall width in meters (0 uses style default) |
 | `-yaw yaw` |  | turret traverse yaw in degrees (-360..360) |
 
+## kiln meshartillerygun
+
+Generate procedural field artillery howitzer, WWII anti-tank gun with sloped shield, and sci-fi railgun siege cannon GLBs.
+
+```sh
+kiln meshartillerygun [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-elev angle` | `15` | barrel elevation angle in degrees (-5..70) |
+| `-height height` |  | target overall height in meters (0 uses style default; 1.0..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | target overall length in meters (0 uses style default; 2.5..16.0) |
+| `-material preset` |  | material preset: olive, desert, german\_gray, winter, scifi\_dark, or scifi\_white (default: style preset) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
+| `-style style` | `howitzer` | artillery style: howitzer, wwii, or railgun |
+| `-width width` |  | target overall width in meters (0 uses style default; 1.2..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
