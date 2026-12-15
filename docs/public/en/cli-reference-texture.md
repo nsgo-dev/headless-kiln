@@ -6633,6 +6633,25 @@ kiln texpaperwall [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex base color override |
 | `-wear intensity` | `0.35` | aging, damp staining, peeling, or fiber-wear intensity (0..1) |
 
+## kiln texpaintchip
+
+Synthesize seamless procedural chipped and peeling paint PBR textures (industrial machinery enamel, distressed coastal wood, and battle-worn military armor).
+
+```sh
+kiln texpaintchip [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required) |
+| `-repeat repeat` | `3` | periodic pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for flake pattern, grain, and corrosion |
+| `-size pixels` | `512` | square texture resolution pixels (16..4096) |
+| `-style style` | `industrial` | chipped paint surface style (industrial, wood, military) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for the top paint coat |
+| `-wear intensity` | `0.45` | peeling, chipping, and weathering intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
