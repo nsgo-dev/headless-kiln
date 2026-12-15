@@ -25339,6 +25339,26 @@ kiln meshdrawbridge [flags]
 | `-style style` | `castle` | drawbridge style: castle, bascule, or dungeon |
 | `-width metres` | `6` | overall gatehouse/bridgehead width in metres (> 0) |
 
+## kiln mesharmorstand
+
+Generate procedural medieval knight plate, samurai yoroi, and viking armor display stand GLBs.
+
+```sh
+kiln mesharmorstand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crest` | `true` | include helmet plume, crescent maedate, or brow crest ornament |
+| `-depth metres` | `0.62` | overall stand depth in metres (0.25..4.0) |
+| `-height metres` | `1.85` | overall stand height in metres (0.60..5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle trim and strap variation |
+| `-style style` | `knight` | armor stand style: knight, samurai, or viking |
+| `-weapon` | `true` | include mounted display weapon (longsword, katana, or bearded axe) |
+| `-width metres` | `0.78` | overall stand width in metres (0.25..4.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
