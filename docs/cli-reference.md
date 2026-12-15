@@ -23230,6 +23230,26 @@ kiln meshpagodalantern [flags]
 | `-seed seed` | `42` | deterministic PRNG seed for weathering and moss placement |
 | `-tiers tiers` | `3` | number of roof tiers for pagoda preset (1..3) |
 
+## kiln meshbamboofence
+
+Generate procedural Japanese garden and tropical bamboo fence GLBs (kenninji, yotsume, gate, palisade, corner, roof).
+
+```sh
+kiln meshbamboofence [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fence-height height` |  | fence height in meters (0 uses preset default, otherwise 0.5..5.0) |
+| `-finish finish` | `aged` | bamboo finish palette: fresh, aged, charred, golden, or mossy |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-knots` | `true` | include decorative black palm-twine lashing knots |
+| `-length length` |  | fence panel length in meters (0 uses preset default, otherwise 0.6..12.0) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `kenninji` | bamboo fence preset: kenninji, yotsume, gate, palisade, corner, or roof |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for culm node and height variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
