@@ -20193,6 +20193,26 @@ kiln meshbasketball [flags]
 | `-segments segments` | `20` | radial mesh segments for poles, rims, and basketballs (8..48) |
 | `-shot-clock` | `true` | include glowing LED 24-second shot clock or arcade scoreboard |
 
+## kiln meshviolin
+
+Generate procedural concert violin, viola, cello, double bass, baroque, and electric string instrument GLBs.
+
+```sh
+kiln meshviolin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bow` | `true` | include horsehair bow resting beside the instrument |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `violin` | instrument preset: violin, viola, cello, doublebass, baroque, or electric |
+| `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wood/peg/bow variation |
+| `-stand` |  | include collapsible instrument stand |
+| `-strings strings` | `4` | number of strings (4 or 5) |
+| `-varnish finish` | `amber` | varnish finish: amber, crimson, ebony, natural, or sunburst |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
