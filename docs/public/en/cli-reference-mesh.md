@@ -20645,6 +20645,27 @@ kiln meshfirealarm [flags]
 | `-style style` | `pullstation` | fire alarm style: pullstation, bell, or modern |
 | `-width width` | `0.18` | overall assembly width in meters (> 0) |
 
+## kiln meshsprinklerhead
+
+Generate procedural ceiling fire-suppression and lawn irrigation sprinkler head GLBs (pendent, industrial, lawn).
+
+```sh
+kiln meshsprinklerhead [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cage` |  | include protective wire impact guard cage (default true for industrial) |
+| `-depth depth` |  | overall assembly depth in meters (0.04..4.0; 0 uses style default) |
+| `-height height` |  | overall assembly height in meters (0.04..4.0; 0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` |  | material preset: brass, chrome, bronze, painted, or turf (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-pipe` | `true` | include red-painted overhead steel fire-pipe tee fitting (default false for lawn) |
+| `-seed seed` | `1` | deterministic PRNG seed for detail and orientation variation |
+| `-style style` | `pendent` | sprinkler style: pendent, industrial, or lawn |
+| `-width width` |  | overall assembly width in meters (0.04..4.0; 0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
