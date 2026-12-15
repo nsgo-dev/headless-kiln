@@ -18896,6 +18896,26 @@ kiln meshammocrate [flags]
 | `-style style` | `wood` | ammo crate style: wood, tactical, or scifi |
 | `-width width` |  | crate body width in meters (0 uses style default) |
 
+## kiln meshcryochamber
+
+Generate procedural sci-fi cryosleep stasis pod, deep-space sleeper coffin, and industrial bio-cryo tank GLBs (vertical, horizontal, industrial).
+
+```sh
+kiln meshcryochamber [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | chamber depth in meters (0 uses style default; 0.50..4.00) |
+| `-height height` |  | chamber height in meters (0 uses style default; 0.60..4.50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing ice-blue stasis interior lights, frost rings, and vitals telemetry screen |
+| `-o file` |  | output GLB file (required) |
+| `-open opening` |  | frosted-glass canopy hatch opening factor (0.0 closed .. 1.0 open) |
+| `-seed seed` | `1` | deterministic PRNG seed for telemetry readouts, hose sag, and gauge angles |
+| `-style style` | `vertical` | cryo chamber style: vertical, horizontal, or industrial |
+| `-width width` |  | chamber width in meters (0 uses style default; 0.50..4.50) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
