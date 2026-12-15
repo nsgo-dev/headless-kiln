@@ -18220,6 +18220,34 @@ kiln meshexcavator [flags]
 | `-track-color #RRGGBB` |  | tracks/tires/undercarriage sRGB #RRGGBB color (empty uses preset default) |
 | `-width meters` |  | undercarriage width in meters (0 uses preset default) |
 
+## kiln meshbulldozer
+
+Generate procedural heavy bulldozer GLBs (crawler, mining, military, wheeled, wasteland).
+
+```sh
+kiln meshbulldozer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-height height` |  | front dozer blade height in meters (0 uses preset default) |
+| `-blade-lift offset` |  | front dozer blade vertical lift offset in meters (0..3) |
+| `-blade-width width` |  | front dozer blade width in meters (0 uses preset default) |
+| `-glass-color #RRGGBB` |  | tinted cab glass #RRGGBB color (empty uses preset default) |
+| `-height height` |  | overall height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | chassis length in meters (0 uses preset default) |
+| `-light-color #RRGGBB` |  | emissive work floodlights and amber beacon #RRGGBB color (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color #RRGGBB` |  | painted hull and cab #RRGGBB color (empty uses preset default) |
+| `-preset preset` | `crawler` | bulldozer preset: crawler, mining, military, wheeled, wasteland |
+| `-ripper` | `true` | attach rear hydraulic ripper assembly |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-segments segments` | `16` | radial segments for rollers, cylinders, and tires (8..48) |
+| `-steel-color #RRGGBB` |  | forged steel blade, push arms, and ripper #RRGGBB color (empty uses preset default) |
+| `-track-color #RRGGBB` |  | tracks/tires #RRGGBB color (empty uses preset default) |
+| `-width width` |  | chassis width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
