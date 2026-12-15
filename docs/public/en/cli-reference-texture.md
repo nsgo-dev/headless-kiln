@@ -5721,6 +5721,25 @@ kiln texwetcobble [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex stone albedo tint |
 | `-wear wear` | `0.35` | surface wear, edge rounding, and rainwater pooling wear factor (0..1) |
 
+## kiln texbirch
+
+Synthesize seamless procedural peeling paper birch, silver birch, and mossy boreal birch bark PBR textures.
+
+```sh
+kiln texbirch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `2` | periodic bark pattern repeat count per tile (1..8) |
+| `-seed seed` | `42` | deterministic integer seed for bark features and variation |
+| `-size size` | `512` | square texture size in pixels (32..2048) |
+| `-style style` | `paper` | birch bark style (paper, silver, mossy) |
+| `-tint tint` | `natural` | bark color tint (natural, warm, cool, aged) |
+| `-wear wear` | `0.45` | peeling, fissure, and weathering wear intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
