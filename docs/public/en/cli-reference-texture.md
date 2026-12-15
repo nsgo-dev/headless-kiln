@@ -5531,6 +5531,25 @@ kiln textravertine [flags]
 | `-tint tint` | `roman` | mineral color tint (roman, ivory, walnut, silver, gold, or #RRGGBB) |
 | `-wear wear` | `0.35` | surface pitting, chipping, and weathering wear (0..1; uses style default when omitted) |
 
+## kiln texgranite
+
+Synthesize seamless procedural polished countertop, bush-hammered monument, and split-face ashlar granite PBR textures.
+
+```sh
+kiln texgranite [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeats` | `4` | tileable pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `polished` | granite surface style (polished, hammered, ashlar) |
+| `-tint tint` | `gray` | mineral palette tint (gray, rose, charcoal, ivory, emerald) |
+| `-wear wear` | `0.25` | surface micro-pitting, grime, and edge chipping wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
