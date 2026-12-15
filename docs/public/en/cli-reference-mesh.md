@@ -15573,6 +15573,26 @@ kiln meshpipeorgan [flags]
 | `-style style` | `cathedral` | organ style: cathedral, baroque, or manor |
 | `-width width` | `4.8` | overall organ case width in meters (0.5..30) |
 
+## kiln meshprintingpress
+
+Generate procedural printing press GLBs (gutenberg wooden screw press, albion iron hand press, rotary newspaper press).
+
+```sh
+kiln meshprintingpress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.8` | overall press depth along Z in meters (> 0) |
+| `-height height` | `2.1` | overall press height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-press phase` | `0.25` | platen/lever stroke or cylinder cycle phase (0.0..1.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for sheet jitter and type layout |
+| `-sheets sheets` | `12` | number of stacked printed broadsheet sheets (0..64) |
+| `-style style` | `gutenberg` | printing press style: gutenberg, albion, or rotary |
+| `-width width` | `1.4` | overall press width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
