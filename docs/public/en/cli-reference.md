@@ -25441,6 +25441,25 @@ kiln meshdarttrap [flags]
 | `-trigger` | `true` | include floor pressure plate, tripwire assembly, or extended blade floor track |
 | `-width width` | `1.6` | wall trap width in meters (0.6..6.0) |
 
+## kiln meshwaystone
+
+Generate procedural open-world RPG fast-travel runic waystone, ancient ley-line monolith, and roadside Celtic marker stone GLBs.
+
+```sh
+kiln meshwaystone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` | `true` | enable awakened glowing runes and crystals (false for dormant weathered stone) |
+| `-depth depth` | `2.4` | overall footprint depth in meters (0.5..10.0) |
+| `-height height` | `3.6` | overall monument height in meters (1.0..12.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for stone weathering, boulders, and crystal variation |
+| `-style style` | `waystone` | waystone style: waystone, leyline, or celtic |
+| `-width width` | `2.4` | overall footprint width in meters (0.5..10.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
