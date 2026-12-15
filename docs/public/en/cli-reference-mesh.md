@@ -20111,6 +20111,26 @@ kiln meshbillboardprop [flags]
 | `-style style` | `highway` | billboard style: highway, rooftop, or cyber |
 | `-width width` | `12` | display face width in meters (> 0, \<= 100; defaults by style if omitted) |
 
+## kiln meshbusstopprop
+
+Generate procedural urban bus stop and transit shelter GLBs (modern, rural, cyber) with cantilevered canopy, glazed wind-screens, bench, backlit ad lightbox, route-map display, signpost pole, and trash bin.
+
+```sh
+kiln meshbusstopprop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.85` | overall cantilevered canopy depth in meters (> 0, \<= 100) |
+| `-height height` | `2.55` | overall shelter canopy height in meters (> 0, \<= 100) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate backlit advertising lightbox, route-map display, canopy downlights, and signpost beacon |
+| `-material preset` |  | material preset: city, timber, neon, weathered, or stainless (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and street-furniture variation |
+| `-style style` | `modern` | bus stop shelter style: modern, rural, or cyber |
+| `-width width` | `3.8` | overall shelter bay width in meters (> 0, \<= 100) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
