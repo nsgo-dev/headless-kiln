@@ -20050,6 +20050,26 @@ kiln mesharcadebox [flags]
 | `-style style` | `upright` | arcade cabinet style: upright, candy, or cyber |
 | `-width width` |  | cabinet width in meters \[0.45, 1.60\] (0 uses style default) |
 
+## kiln meshvendingdrink
+
+Generate procedural street drink vending machine GLBs (Japanese illuminated jidohanbaiki, classic American soda dispenser, cyberpunk stim-pack/energy-cell kiosk).
+
+```sh
+kiln meshvendingdrink [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional overall depth in metres (0 uses style default) |
+| `-height metres` |  | optional overall height in metres (0 uses style default: 1.83m japanese, 1.85m american, 1.98m cyber) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate showcase interior, header marquee, and selection push-buttons |
+| `-material preset` | `auto` | cabinet material preset: auto, enamel, retro, stainless, weathered, or neon |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for drink stock, colors, and trim variation |
+| `-style style` | `japanese` | vending machine style: japanese, american, or cyber |
+| `-width metres` |  | optional overall width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
