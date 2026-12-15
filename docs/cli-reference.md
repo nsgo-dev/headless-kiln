@@ -21264,6 +21264,25 @@ kiln meshorrery [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for orbital phases and inclinations |
 
+## kiln meshcompass
+
+Generate procedural nautical, binnacle, lensatic, arcane, sundial, and chart compass prop GLBs.
+
+```sh
+kiln meshcompass [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: brass, aged, olive, silver, or arcane (default: preset finish) |
+| `-heading degrees` |  | magnetic needle bearing degrees (0..360) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` | `true` | open hinged lid, hood shutter, gnomon, or astrolabe rings |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `pocket` | compass preset: pocket, binnacle, lensatic, arcane, sundial, or chart |
+| `-scale scale` | `1` | uniform scale multiplier (0.01..100) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
