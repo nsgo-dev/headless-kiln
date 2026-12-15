@@ -25679,6 +25679,25 @@ kiln meshtotem [flags]
 | `-width width` | `0.8` | base pole width in meters (> 0) |
 | `-wings` | `true` | include crowning wings, horns, or ceremonial headdress |
 
+## kiln meshwellhead
+
+Generate procedural industrial oil/gas Christmas-tree wellhead, geothermal steam wellhead, and mine shaft headframe GLBs.
+
+```sh
+kiln meshwellhead [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cage` | `true` | include protective crash cage, service stairs, or shaft grate |
+| `-depth depth` | `2.6` | overall footprint depth in meters (> 0) |
+| `-height height` | `3.4` | overall assembly height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for valve, bolt, and detail variation |
+| `-style style` | `oil` | wellhead style: oil, geothermal, or mineshaft |
+| `-width width` | `2.6` | overall footprint width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
