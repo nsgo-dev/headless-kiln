@@ -7713,6 +7713,25 @@ kiln texcrackedasphalt [flags]
 | `-tint tint` | `none` | optional mineral or dust tint (none, charcoal, slate, warm, cool, ochre, rust, or #RRGGBB) |
 | `-wear wear` | `0.35` | crack density, pothole spalling, and aggregate raveling wear (0..1) |
 
+## kiln texrustysteel
+
+Generate seamless procedural corroded shipyard hull, flaking red-oxide Corten weathering steel, and blistered painted industrial steel PBR textures.
+
+```sh
+kiln texrustysteel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeat` | `4` | integer periodic plate/pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for corrosion pits, rust flakes, drips, and blisters |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `hull` | corroded steel surface style (hull, corten, blistered) |
+| `-tint tint` | `oxide` | oxide or industrial paint tint (oxide, corten, navy, ochre, slate, crimson or #RRGGBB) |
+| `-wear wear` | `0.55` | corrosion, pitting, rust bleed-through, and paint flaking wear coverage (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
