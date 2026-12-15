@@ -24760,6 +24760,28 @@ kiln meshvrmachine [flags]
 | `-theme theme` | `obsidian` | cyberpunk color theme: obsidian, ivory, or arcade |
 | `-width width` |  | target overall width in meters (0 uses style default) |
 
+## kiln meshcyberdesk
+
+Generate procedural cyberpunk hacker desk, security surveillance console, and netrunner holo-workstation GLBs.
+
+```sh
+kiln meshcyberdesk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent color` |  | primary emissive accent color in #RRGGBB hex (empty uses style default) |
+| `-cables` | `true` | include braided power/data cables and conduit bundles |
+| `-depth depth` | `0.85` | overall desk depth in meters (0.5..2.0) |
+| `-glow` | `true` | include RGB underglow strips and emissive accents |
+| `-height height` | `0.76` | desktop surface height in meters (0.60..1.20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-monitors monitors` |  | number of display monitors or holo-panes (0 uses style default, max 8) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for screen tilt, cable routing, and prop variation |
+| `-style style` | `hacker` | workstation style: hacker, security, or netrunner |
+| `-width width` | `1.8` | overall desk width in meters (1.0..4.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
