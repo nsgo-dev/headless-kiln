@@ -14860,6 +14860,28 @@ kiln meshticketmachine [flags]
 | `-style style` | `metro` | ticket machine style: metro, japanese, or vintage |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
+## kiln meshfruitstand
+
+Generate procedural street-market fruit stand and produce cart GLBs (market, bazaar, nightmarket).
+
+```sh
+kiln meshfruitstand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` | `true` | include overhead striped canvas, woven awning, or tarpaulin canopy |
+| `-depth depth` |  | overall stall depth in meters (0 uses style default) |
+| `-height height` |  | overall canopy height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate bare string bulbs under the canopy |
+| `-o file` |  | output GLB file (required) |
+| `-produce` | `true` | populate bins, baskets, and crates with procedural fruit piles |
+| `-props` | `true` | include hanging brass scale, chalkboard sign, spice sacks, or vinyl banner |
+| `-seed seed` | `1` | deterministic PRNG seed for produce piles and crate placement |
+| `-style style` | `market` | fruit stand style: market, bazaar, or nightmarket |
+| `-width width` |  | overall stall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
