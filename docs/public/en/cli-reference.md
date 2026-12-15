@@ -24348,6 +24348,26 @@ kiln meshrailgun [flags]
 | `-style style` | `rifle` | railgun style: rifle, naval, or tripod |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
+## kiln meshhangardoor
+
+Generate procedural starship armored hangar blast gate, sliding iris bay door, and forcefield launch bay gate GLBs.
+
+```sh
+kiln meshhangardoor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacons` | `true` | include warning beacons, alignment lights, and deck guidance strips |
+| `-depth depth` | `2.2` | bulkhead frame depth in meters (0.6..10.0) |
+| `-height height` | `8` | overall portal frame height in meters (2.5..36.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | door opening fraction in \[0, 1\] (0 = sealed, 1 = fully open) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel and hardware variation |
+| `-style style` | `blast` | hangar door style: blast, iris, or forcefield |
+| `-width width` | `12` | overall portal frame width in meters (3.0..48.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
