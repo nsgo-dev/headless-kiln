@@ -7466,6 +7466,25 @@ kiln texcorrugatedtin [flags]
 | `-tint tint` | `zinc` | sheet metal or enamel tint (zinc, oxide, slate, olive, ochre) |
 | `-wear wear` | `0.35` | oxidation, rust streaks, and paint-chipping wear intensity (0..1) |
 
+## kiln texdamagedplaster
+
+Synthesize seamless procedural peeling stucco, cracked lime plaster over wood lath, and weathered terracotta plaster PBR textures.
+
+```sh
+kiln texdamagedplaster [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `brick` | damaged plaster material style (brick, lath, stucco) |
+| `-tint tint` | `natural` | plaster color tint (natural, ochre, terracotta, chalk, sage, slate, or #RRGGBB) |
+| `-wear wear` | `0.38` | plaster spalling and peeling wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
