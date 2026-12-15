@@ -21966,6 +21966,25 @@ kiln meshcandelabra [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for candle height and wax drip variation |
 
+## kiln meshspellbook
+
+Generate procedural fantasy RPG arcane spellbook and grimoire prop GLBs (lectern, closed, floating, chained, stack, altar).
+
+```sh
+kiln meshspellbook [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `crimson` | dyed leather cover color: crimson, indigo, emerald, obsidian, or leather |
+| `-glow` | `true` | include glowing arcane sigil and gem accents |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` | `true` | open fanned pages instead of clasped closed cover (defaults per preset when omitted) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `lectern` | spellbook preset: lectern, closed, floating, chained, stack, or altar |
+| `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for page flutter, stack rotation, and rune variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
