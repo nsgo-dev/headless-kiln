@@ -17281,6 +17281,26 @@ kiln meshgliderplane [flags]
 | `-style style` | `sailplane` | glider style: sailplane, vintage, or trike |
 | `-width width` |  | wingspan width in metres (0 uses style default) |
 
+## kiln meshtractorfarm
+
+Generate procedural modern row-crop, vintage open-station, and articulated prairie farm tractor GLBs.
+
+```sh
+kiln meshtractorfarm [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `4.6` | tractor overall depth in meters (> 0) |
+| `-height height` | `3.1` | tractor overall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate headlights, cab roof floodlights, and amber warning beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-steer angle` |  | front wheel or articulated pivot steering angle in degrees (-30 to 30) |
+| `-style style` | `modern` | tractor style: modern, vintage, or articulated |
+| `-width width` | `2.55` | tractor overall width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
