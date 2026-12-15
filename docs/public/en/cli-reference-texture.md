@@ -5493,6 +5493,25 @@ kiln texbasalt [flags]
 | `-tint tint` | `charcoal` | basalt mineral tint (charcoal, obsidian, iron, ash, mossy) |
 | `-wear wear` | `0.35` | surface chipping, lichen, and weathering wear factor (0..1) |
 
+## kiln texcorkboard
+
+Synthesize seamless procedural corkboard, cork flooring tiles, and raw cork bark PBR textures (albedo, normal, roughness, ao, height).
+
+```sh
+kiln texcorkboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeats` | `4` | tile or granule pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for cork granules, pores, and wear |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `bulletin` | cork surface style (bulletin, tiles, bark) |
+| `-tint tint` | `natural` | cork color tint (natural, honey, smoked, bleach, espresso) |
+| `-wear wear` | `0.25` | surface aging, pinholes, and patina wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
