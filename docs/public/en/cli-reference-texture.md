@@ -7599,6 +7599,25 @@ kiln texstainedwood [flags]
 | `-tint tint` | `espresso` | wood stain and patina tint (espresso, amber, ash, mahogany) |
 | `-wear wear` | `0.35` | varnish scuff, char flaking, and weathering wear intensity (0..1) |
 
+## kiln texdenimfabric
+
+Synthesize seamless procedural raw selvedge indigo twill denim, stonewashed faded denim, and heavy workwear duck-canvas PBR textures.
+
+```sh
+kiln texdenimfabric [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `4` | periodic weave repeat count per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for yarn slubs, fading, and surface variation |
+| `-size size` | `512` | square texture size in pixels (32..2048) |
+| `-style style` | `raw` | denim fabric style (raw, stonewash, workwear) |
+| `-tint tint` | `natural` | fabric dye tint (natural, warm, cool, aged) |
+| `-wear wear` | `0.22` | fading, whiskering, abrasion, and lint wear intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
