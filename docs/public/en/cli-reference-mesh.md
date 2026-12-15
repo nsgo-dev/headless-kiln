@@ -19345,6 +19345,27 @@ kiln meshcontrolpanel [flags]
 | `-style style` | `industrial` | panel style: industrial, scifi, or nuclear |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.20..2.50) |
 
+## kiln meshturbinejet
+
+Generate procedural aircraft and sci-fi jet turbine engine GLBs (turbofan, fighter, plasma).
+
+```sh
+kiln meshturbinejet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blades count` | `18` | compressor fan blade count (6..48) |
+| `-diameter diameter` |  | nacelle outer diameter in meters (0 uses style default; or 0.4..8.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | engine length in meters (0 uses style default; or 1.0..18.0) |
+| `-lit` |  | enable glowing afterburner or plasma exhaust core |
+| `-material preset` | `default` | material preset: default, airline, stealth, titanium, weathered, or scifi |
+| `-mount structure` | `pylon` | mounting structure: pylon or stand |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for plumbing, fasteners, and trim variation |
+| `-style style` | `turbofan` | engine style: turbofan, fighter, or plasma |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
