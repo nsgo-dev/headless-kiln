@@ -20811,6 +20811,26 @@ kiln meshcrossbow [flags]
 | `-scope` |  | mount an optical scope or aperture sight on the upper rail |
 | `-seed seed` | `42` | deterministic PRNG seed for subtle prop variation |
 
+## kiln meshflail
+
+Generate procedural medieval war flail, triple-headed flail, two-handed grain flail, gothic censer flail, meteor hammer, and armory display GLBs.
+
+```sh
+kiln meshflail [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `iron` | metal finish: iron, steel, gilded, or weathered |
+| `-heads heads` | `1` | number of chained heads (1..3; defaults per preset when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-links links` | `8` | chain links per head (4..14; defaults per preset when unset) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `knight` | flail preset: knight, triple, twohand, gothic, meteor, or display |
+| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for forged detail variation |
+| `-spikes spikes` | `14` | forged spikes per head (6..24; defaults per preset when unset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
