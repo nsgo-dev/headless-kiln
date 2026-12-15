@@ -24017,6 +24017,25 @@ kiln meshmicstand [flags]
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cable and angle variation |
 
+## kiln meshrover
+
+Generate procedural planetary Mars/lunar exploration rover, pressurized buggy, and mining rover GLBs (science, buggy, mining).
+
+```sh
+kiln meshrover [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3` | overall rover chassis depth in meters (> 0) |
+| `-height height` | `2.1` | overall rover height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for surface detail and ore variation |
+| `-segments segments` | `18` | radial wheel and cylinder segments (8..48) |
+| `-style style` | `science` | rover style: science, buggy, or mining |
+| `-width width` | `2.2` | overall rover track width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
