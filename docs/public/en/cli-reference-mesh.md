@@ -17321,6 +17321,26 @@ kiln meshatv [flags]
 | `-style style` | `utility` | ATV style: utility, sport, or tactical |
 | `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
 
+## kiln meshjetskiboat
+
+Generate procedural personal watercraft GLBs (sport jet ski, coast-guard rescue water-scooter, touring wave runner).
+
+```sh
+kiln meshjetskiboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall hull length along Z in metres in \[1.6, 6.0\] (0 uses style default) |
+| `-height metres` |  | overall height above Y=0 in metres in \[0.6, 2.8\] (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate navigation lights, dash display, and rescue strobe beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for trim and accessory placement variation |
+| `-steer degrees` |  | handlebar and jet-nozzle turn angle in degrees in \[-25, 25\] |
+| `-style style` | `sport` | watercraft style: sport, rescue, or touring |
+| `-width metres` |  | overall beam width along X in metres in \[0.6, 3.0\] (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
