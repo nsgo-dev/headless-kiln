@@ -19175,6 +19175,33 @@ kiln textartan [flags]
 | `-weave-depth depth` | `0.55` | twill or plain-weave micro-relief depth (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texvelvet
+
+Synthesize seamless procedural crushed velvet, tufted Victorian upholstery, embossed Baroque damask, corduroy velveteen, and theater-curtain drape PBR textures.
+
+```sh
+kiln texvelvet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crush-amount amount` | `0.65` | swirling crushed nap patch amount (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output primary velvet PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness PNG file |
+| `-pile-strength strength` | `0.75` | velvet pile depth and micro-fuzz strength (0..1) |
+| `-preset preset` | `crushed` | velvet fabric preset (crushed, tufted, damask, corduroy, curtain) |
+| `-scale scale` | `1` | pattern tiling scale multiplier (0.25..16) |
+| `-seed seed` | `1` | deterministic integer seed for nap and fiber variation |
+| `-sheen sheen` | `0.7` | grazing anisotropic velvet sheen intensity (0..1) |
+| `-tuft-count count` | `4` | diamond tuft button grid repeat count (1..16) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
