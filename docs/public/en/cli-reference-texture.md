@@ -5930,6 +5930,25 @@ kiln texhexmesh [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override |
 | `-wear intensity` | `0.35` | surface wear, scratches, and edge abrasion intensity (0..1) |
 
+## kiln texbarbedwire
+
+Synthesize seamless procedural barbed wire, razor concertina, and rusted perimeter wire PBR textures.
+
+```sh
+kiln texbarbedwire [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeats` | `2` | wire run repeats per tile (1..16) |
+| `-seed seed` | `1` | deterministic integer seed for weathering and variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `twisted` | barbed wire style (twisted, razor, rusted) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for wire tint |
+| `-wear wear` | `0.35` | corrosion, grime, and scratch wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
