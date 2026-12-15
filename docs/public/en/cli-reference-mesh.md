@@ -20666,6 +20666,26 @@ kiln meshsprinklerhead [flags]
 | `-style style` | `pendent` | sprinkler style: pendent, industrial, or lawn |
 | `-width width` |  | overall assembly width in meters (0.04..4.0; 0 uses style default) |
 
+## kiln meshluggagecart
+
+Generate procedural luggage cart GLBs (bellhop birdcage, airport nesting trolley, vintage platform cart) with optional stacked suitcases.
+
+```sh
+kiln meshluggagecart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `1.92` | overall cart height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.22` | overall cart length along Z in meters (> 0) |
+| `-luggage int` | `2` | number of stacked suitcases/trunks on the deck (0..4) |
+| `-material preset` | `auto` | frame material preset: auto, brass, chrome, aluminum, bronze, or aged |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for luggage layout and caster angle variation |
+| `-style style` | `bellhop` | cart style: bellhop, airport, or vintage |
+| `-width width` | `0.66` | overall cart width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
