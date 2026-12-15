@@ -22916,6 +22916,25 @@ kiln meshcentrifuge [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for rotor angle and sample variation |
 | `-tubes 4..12` | `8` | number of sample vials in rotor (4..12) |
 
+## kiln meshincubator
+
+Generate procedural bio-lab, sci-fi specimen, hatchery, neonatal, farm, and breached incubator GLBs.
+
+```sh
+kiln meshincubator [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | material color theme: cyan, green, amber, clinical, or wood (empty uses preset default) |
+| `-eggs eggs` | `4` | number of eggs for hatchery and farm presets (1..6) |
+| `-glow` | `true` | include emissive nutrient fluid, heat lamp, or LED telemetry readout |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `specimen` | incubator preset: specimen, lab, hatchery, neonatal, farm, or broken |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for bubbles, egg tilt, and shard variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
