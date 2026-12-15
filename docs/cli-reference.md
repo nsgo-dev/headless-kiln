@@ -17325,6 +17325,33 @@ kiln meshdungeon [flags]
 | `-water-color color` | `#24423b` | glossy murky water basin color in #RRGGBB hex |
 | `-width width` | `4.4` | room or corridor width along X in meters (> 0) |
 
+## kiln meshmausoleum
+
+Generate procedural mausoleum and crypt landmark GLBs (classical, gothic, egyptian, rotunda, ruined).
+
+```sh
+kiln meshmausoleum [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | trim, gold, moss, or plinth color in #RRGGBB hex (preset default when empty) |
+| `-columns columns` | `4` | portico or colonnade columns count (2..16) |
+| `-depth depth` | `7.2` | overall footprint depth in meters (> 0) |
+| `-door-open fraction` |  | crypt door opening fraction (0..1) |
+| `-glow-color color` |  | emissive interior or stained-glass color in #RRGGBB hex (preset default when empty) |
+| `-height height` | `5.4` | overall landmark height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | crypt door and ironwork color in #RRGGBB hex (preset default when empty) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `classical` | mausoleum preset: classical, gothic, egyptian, rotunda, or ruined |
+| `-roof-color color` |  | roof or dome color in #RRGGBB hex (preset default when empty) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and variation |
+| `-segments segments` | `16` | radial and arch curve segments (6..48) |
+| `-steps steps` | `3` | stepped plinth steps count (1..8) |
+| `-stone-color color` |  | primary masonry color in #RRGGBB hex (preset default when empty) |
+| `-width width` | `5.6` | overall footprint width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
