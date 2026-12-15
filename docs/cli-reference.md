@@ -21540,6 +21540,25 @@ kiln meshlathe [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for carriage, chuck, and workpiece variation |
 | `-workpiece` | `true` | include mounted metal or wood workpiece in chuck |
 
+## kiln meshwelder
+
+Generate procedural welding cart, oxy-acetylene trolley, robotic arm, spot welder, portable inverter, and plasma rig GLBs.
+
+```sh
+kiln meshwelder [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cables` | `true` | include coiled torch, hose, and ground clamp cables |
+| `-color color` |  | body paint color theme: blue, red, yellow, industrial, or scifi (default per preset) |
+| `-helmet` | `true` | include a welding hood/helmet resting on the unit |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `mig` | welder preset: mig, oxy, robot, spot, portable, or plasma |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for pose and cable variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
