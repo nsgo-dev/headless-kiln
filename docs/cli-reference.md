@@ -22265,6 +22265,26 @@ kiln meshclocktower [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
 
+## kiln meshwatchtower
+
+Generate procedural outpost watchtower GLBs (wooden, firelookout, military, medieval, prison, scifi).
+
+```sh
+kiln meshwatchtower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: wood, stone, olive, concrete, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `wooden` | watchtower preset: wooden, firelookout, military, medieval, prison, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-spotlight` | `true` | include roof/rail searchlight, hanging lantern, or signal brazier |
+| `-stairs` | `true` | include access ladder or switchback stairs |
+| `-tower-height height` |  | support structure height in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
