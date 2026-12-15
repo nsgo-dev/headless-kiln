@@ -23782,6 +23782,26 @@ kiln meshsynth [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for knob angles, LEDs, and cable routing |
 | `-stand` | `true` | include X-frame/Z-frame keyboard stand and sustain pedal |
 
+## kiln meshspeakerstack
+
+Generate procedural guitar amp full-stack, concert PA line-array, reggae sound system, studio monitor, stage wedge, and boombox GLBs.
+
+```sh
+kiln meshspeakerstack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cabs cabinets` | `2` | number of stacked speaker cabinets or units (1..4) |
+| `-color color` | `black` | cabinet finish color: black, tweed, red, wood, or chrome |
+| `-grille` | `true` | include protective mesh grilles (false exposes woofer cones) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing power, status, and clip LEDs |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `guitar` | speaker stack preset: guitar, festival, reggae, studio, wedge, or boombox |
+| `-scale scale` | `1` | uniform world scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cable routing and subtle prop variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
