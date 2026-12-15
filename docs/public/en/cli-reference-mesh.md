@@ -13981,6 +13981,26 @@ kiln meshfloatingdock [flags]
 | `-style style` | `marina` | floating dock style: marina, barrel, or swim |
 | `-width width` |  | dock width along X in meters (0 uses style default; 1.5..16.0) |
 
+## kiln meshboattrailer
+
+Generate procedural marina boat-trailer GLBs (bunk, tandem, jetski).
+
+```sh
+kiln meshboattrailer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall trailer depth (length) in meters (0 uses style default) |
+| `-guides` |  | include twin rear guide-on posts (defaults true for tandem) |
+| `-height height` |  | winch-tower / guide-post height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for minor hardware pose variation |
+| `-spare` |  | include tongue-mounted spare wheel and bracket (defaults true for tandem) |
+| `-style style` | `bunk` | boat trailer style: bunk, tandem, or jetski |
+| `-width width` |  | overall trailer width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
