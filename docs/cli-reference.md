@@ -17193,6 +17193,33 @@ kiln meshwarehouse [flags]
 | `-wall-color color` |  | exterior wall color in #RRGGBB hex (defaults to preset palette) |
 | `-width width` | `14` | building width along Z in meters (> 0) |
 
+## kiln meshrefinery
+
+Generate procedural industrial refinery GLBs (petrochem, offshore, scifi, smelter, rusted).
+
+```sh
+kiln meshrefinery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | safety rail and accent color in #RRGGBB hex (empty uses preset default) |
+| `-flame-color color` |  | emissive flare, plasma, or beacon color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `28` | overall X footprint length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-pipe-color color` |  | manifold piping color in #RRGGBB hex (empty uses preset default) |
+| `-pipe-count pipes` | `5` | number of parallel manifold pipes (1..12) |
+| `-preset preset` | `petrochem` | refinery preset: petrochem, offshore, scifi, smelter, or rusted |
+| `-seed seed` | `1` | deterministic PRNG seed for layout and detail variation |
+| `-segments segments` | `20` | radial curve segments (8..64) |
+| `-steel-color color` |  | structural steel color in #RRGGBB hex (empty uses preset default) |
+| `-tank-color color` |  | storage tank color in #RRGGBB hex (empty uses preset default) |
+| `-tanks tanks` | `3` | number of storage tanks or silos (1..8) |
+| `-tower-height height` | `24` | tallest tower or flare stack height in meters (> 0) |
+| `-towers towers` | `3` | number of cracking or scrubber towers (1..8) |
+| `-width width` | `18` | overall Z footprint width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
