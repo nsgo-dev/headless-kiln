@@ -19418,6 +19418,33 @@ kiln texpaisley [flags]
 | `-weave-depth depth` | `0.5` | textile weave and nap relief depth (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texhoundstooth
+
+Synthesize seamless procedural woven wool houndstooth, detective tweed, puppytooth suiting, Prince of Wales glen check, and upholstery PBR textures.
+
+```sh
+kiln texhoundstooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fuzz fuzz` | `0.35` | wool micro-fiber nap and slub fuzz (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output houndstooth PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `classic` | houndstooth fabric preset (classic, tweed, puppytooth, glencheck, upholstery) |
+| `-scale scale` | `4` | houndstooth motif repeat scale per tile (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for yarn slubs, fiber fuzz, and wear |
+| `-thread-count count` | `8` | warp/weft yarns per motif count (4..32) |
+| `-wear wear` | `0.15` | fabric pilling and dye fading wear (0..1) |
+| `-weave-depth depth` | `0.55` | yarn twill relief and crevice depth (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
