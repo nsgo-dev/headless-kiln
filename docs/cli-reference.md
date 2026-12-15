@@ -22085,6 +22085,25 @@ kiln meshbollard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and rope variation |
 | `-spacing spacing` | `1.6` | center-to-center spacing in meters between bollards (> 0) |
 
+## kiln meshweathervane
+
+Generate procedural rooftop weathervane, anemometer, and barn cupola GLBs (rooster, dragon, ship, anemometer, cupola, witch).
+
+```sh
+kiln meshweathervane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cardinals` | `true` | include N/E/S/W compass crossbars |
+| `-finish finish` |  | metal finish: copper, verdigris, iron, brass, or steel (preset default if omitted) |
+| `-heading degrees` |  | wind pointer azimuth in degrees (0..360) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `rooster` | weathervane preset: rooster, dragon, ship, anemometer, cupola, or witch |
+| `-scale factor` | `1` | uniform scale factor (0.05..50) |
+| `-seed seed` | `1` | deterministic variation seed |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
