@@ -21283,6 +21283,26 @@ kiln meshcompass [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.01..100) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 
+## kiln meshwalkietalkie
+
+Generate procedural tactical, retro CB, military manpack, firefighter, sci-fi, and dual-charger walkie-talkie GLBs.
+
+```sh
+kiln meshwalkietalkie [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-antenna multiplier` | `1` | antenna length multiplier (0.5..2.0) |
+| `-clip` | `true` | include belt clip, backpack bracket, or shoulder speaker-mic |
+| `-color color` |  | housing color scheme: black, olive, yellow, retro, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `tactical` | walkie-talkie preset: tactical, retro, manpack, firefighter, scifi, or charger |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-screen` | `true` | enable backlit LCD display and glowing status LEDs |
+| `-seed seed` | `1` | deterministic PRNG seed for antenna flex and control variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
