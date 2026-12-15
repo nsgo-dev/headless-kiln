@@ -20790,6 +20790,27 @@ kiln meshweldingcart [flags]
 | `-style style` | `mig` | welding cart style: mig, oxy, or plasma |
 | `-width width` |  | overall cart width in metres (0 uses style default; range \[0.3, 1.4\]) |
 
+## kiln meshbandsaw
+
+Generate a procedural vertical woodshop, horizontal metal-cutting, or heavy sawmill/butcher industrial bandsaw GLB.
+
+```sh
+kiln meshbandsaw [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall bandsaw depth in metres (0 uses style default; range \[0.4, 3.5\]) |
+| `-height height` |  | overall bandsaw height in metres (0 uses style default; range \[0.6, 3.5\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive gooseneck worklamp and green/red magnetic switch indicators |
+| `-material preset` |  | enamel/body preset: green, grey, blue, red, stainless, or weathered (empty uses style default) |
+| `-open fraction` |  | hinged wheel-cover door open fraction in \[0, 1\] revealing spoked wheels and toothed blade |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for detail and fence/vise positioning variation |
+| `-style style` | `woodshop` | bandsaw style: woodshop, metal, or sawmill |
+| `-width width` |  | overall bandsaw width in metres (0 uses style default; range \[0.4, 3.5\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
