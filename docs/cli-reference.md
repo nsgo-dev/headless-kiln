@@ -18110,1966 +18110,1579 @@ kiln meshcarnival [flags]
 | `-width width` | `3.2` | overall prop width in meters (> 0) |
 | `-wood color` | `#6d4528` | painted timber booth and counter color in #RRGGBB hex |
 
-## kiln airport
+## kiln meshcarousel
 
-Generate procedural airport terminal, hangar, and airfield prop assets.
+Generate procedural Victorian, Venetian, haunted, playground, and steampunk carousel GLBs.
 
 ```sh
-kiln airport [flags]
+kiln meshcarousel [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-canopy-a color` |  | primary canopy stripe color in #RRGGBB hex (preset default if omitted) |
+| `-canopy-b color` |  | secondary canopy stripe color in #RRGGBB hex (preset default if omitted) |
+| `-gold color` |  | brass hardware, poles, and trim color in #RRGGBB hex (preset default if omitted) |
+| `-height height` | `5.4` | overall carousel height in meters (0.5..40, preset-tuned if omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with airfield lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `intl-modern` | architectural and lighting style: intl-modern, regional-retro, military-airbase, night-tarmac |
-| `-type preset` | `control-tower` | airport or airfield prop preset: control-tower, baggage-carousel, check-in-desk, boarding-gate, radar-dish, runway-lights, hangar-bay, terminal-concourse |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln alchemist
-
-Generate procedural fantasy alchemist workshop, apothecary and potion-lab props.
-
-```sh
-kiln alchemist [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with atmospheric arcane workshop lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `arcane-emerald` | alchemist style: arcane-emerald, crimson-elixir, amber-apothecary, shadow-occult |
-| `-type preset` | `alembic-table` | alchemist preset: alembic-table, potion-shelf, herb-rack, mortar-pedestal, crystal-crucible, grimoire-desk, elixir-barrel, alchemist-study |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln animadd
-
-Extract an additive animation delta clip or layer one onto a base clip.
-
-```sh
-kiln animadd [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-add-clip name` |  | additive delta clip name to layer in apply mode |
-| `-base-clip name` |  | target clip in extract mode or base locomotion clip name in apply mode (defaults to animation 0) |
-| `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask-prefix prefixes` |  | comma-separated bone/node name prefixes that receive the additive layer in apply mode |
-| `-mode mode` | `extract` | additive mode: extract or apply |
-| `-name name` |  | output clip name (defaults to \<base>\_additive or \<base>\_plus\_\<add>) |
-| `-o file` |  | output file (.glb), required |
-| `-ref-clip name` |  | reference pose clip name in extract mode (defaults to -base-clip at -ref-time) |
-| `-ref-time seconds` |  | reference pose sample time in seconds within -ref-clip (extract mode) |
-| `-replace` |  | replace an existing animation clip with the same output name if present |
-| `-weight weight` | `1` | additive layer weight in 0..2 (apply mode) |
-
-## kiln animaudit
-
-Inspect animation clips, keyframe budgets, constant tracks, quaternion health, loop seams, and bone coverage in a .glb.
-
-```sh
-kiln animaudit [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-check-loop` |  | warn when start/end loop seam exceeds 0.01 m or 2.0 deg |
-| `-clip name` |  | target animation clip name to audit (default all clips) |
-| `-constant-tol tolerance` | `1e-05` | value tolerance for detecting constant/redundant channels |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-keys threshold` | `1000` | per-channel keyframe budget threshold before warning |
-| `-strict` |  | exit non-zero when the audit fails (for CI gating) |
-
-## kiln animblend
-
-Blend two animation clips via smooth crossfade transition or masked pose-layer mix.
-
-```sh
-kiln animblend [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blend-sec seconds` | `0.3` | crossfade overlap duration in seconds (crossfade mode) |
-| `-clip-a name` |  | first animation clip name (defaults to animation 0) |
-| `-clip-b name` |  | second animation clip name (defaults to animation 1) |
-| `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask-prefix prefixes` |  | comma-separated bone/node name prefixes that receive clip B in mix mode (non-matching nodes keep 100% clip A) |
-| `-mode mode` | `crossfade` | blend mode: crossfade or mix |
-| `-name name` |  | output clip name (defaults to \<clipA>\_to\_\<clipB> for crossfade or \<clipA>\_mix\_\<clipB> for mix) |
-| `-o file` |  | output file (.glb), required |
-| `-replace` |  | replace an existing animation clip with the same output name if present |
-| `-weight weight` | `0.5` | clip B blend weight in 0..1 (mix mode) |
-
-## kiln animloop
-
-Close animation loop seams smoothly across a tail blend window and optionally repeat cycles.
-
-```sh
-kiln animloop [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blend-pct fraction` | `0.2` | tail blend window fraction of clip duration in \[0.05, 0.5\] |
-| `-check` |  | audit loop seam error without writing an output .glb |
-| `-clip name` |  | target animation clip name (default first clip) |
-| `-cycles cycles` | `1` | number of seamless loop cycles to emit (>= 1) |
-| `-fps rate` |  | optional uniform resample rate in frames per second (0 keeps original keyframes) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required unless -check is set |
-
-## kiln animphase
-
-Cyclically phase-shift a looping animation clip or generate staggered-phase crowd variants in a .glb.
-
-```sh
-kiln animphase [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name (default the first clip) |
-| `-fps rate` | `30` | resampling frame rate in frames per second for cyclic evaluation (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-phase shift` |  | normalized cyclic phase shift in \[0, 1) wrapped modulo 1 (excludes -shift-sec) |
-| `-shift-sec seconds` |  | cyclic phase shift in seconds wrapped modulo clip duration (excludes -phase) |
-| `-variants N` |  | append N (>= 2) evenly staggered-phase variant clips named \<clip>\_p0..\<clip>\_p(N-1) |
-
-## kiln animresamp
-
-Resample glTF animation clips to a uniform frame rate and simplify keyframes with error-bounded RDP decimation.
-
-```sh
-kiln animresamp [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name to resample (default all clips) |
-| `-fps Hz` |  | uniform resample frame rate in Hz (> 0 resamples at 1/fps keeping exact first and last timestamps; 0 keeps original timestamps) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-pos-tol meters` | `0.001` | maximum translation error in meters for curve simplification |
-| `-rot-tol-deg degrees` | `0.25` | maximum rotation error in degrees for curve simplification |
-| `-scale-tol delta` | `0.001` | maximum scale error delta for curve simplification |
-| `-simplify` | `true` | apply error-bounded Ramer-Douglas-Peucker curve simplification after optional resampling |
-| `-weight-tol delta` | `0.002` | maximum morph weight error delta for curve simplification |
-
-## kiln animspeed
-
-Retime, speed-scale, reverse, zero-start, and lock root translation on animation clips in a .glb.
-
-```sh
-kiln animspeed [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name to process (default all clips) |
-| `-duration seconds` |  | exact target clip duration in seconds (> 0; excludes non-1.0 -speed) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lock-root-xz` |  | lock root node X and Z translation across all keyframes to its first keyframe |
-| `-lock-root-y` |  | lock root node Y translation across all keyframes to its first keyframe |
-| `-o file` |  | output file (.glb), required |
-| `-reverse` |  | reverse keyframe order and mirror timestamps |
-| `-root name` |  | explicit root node name for root translation locking (default auto-detect skin root joint or top-most animated translation node) |
-| `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration; excludes -duration) |
-| `-zero-start` | `true` | shift the earliest timestamp of each processed clip to 0.0 |
-
-## kiln animsplit
-
-Split a monolithic glTF animation timeline into multiple named clips with exact boundary interpolation.
-
-```sh
-kiln animsplit [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | source animation clip name to split (default the first clip) |
-| `-fps Hz` | `30` | frame rate in Hz used to convert -frames ranges to seconds |
-| `-frames name:start-end` |  | comma-separated name:start-end frame ranges converted using -fps (e.g. idle:0-36,walk:36-60); excludes -ranges |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-source` |  | keep the original monolithic clip alongside the newly split clips |
-| `-o file` |  | output file (.glb), required |
-| `-ranges name:start-end` |  | comma-separated name:start-end clip ranges in seconds (e.g. idle:0-1.2,walk:1.2-2.0,attack:2.0-2.8); excludes -frames |
-| `-zero-start` | `true` | shift each split clip's timestamps to start at 0.0 seconds |
-
-## kiln animstrip
-
-Strip animation tracks, filter clips, collapse constant channels, and normalize rotation quaternions in a .glb.
-
-```sh
-kiln animstrip [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-collapse-constant` | `true` | collapse channels whose keyframes stay within -constant-tol of key 0 to two endpoint keyframes |
-| `-constant-tol epsilon` | `1e-05` | per-component tolerance epsilon for -collapse-constant |
-| `-drop-clips names` |  | comma-separated blocklist of animation clip names to remove; excludes -keep-clips |
-| `-drop-scale` |  | strip all scale channels from kept clips |
-| `-drop-translation` |  | strip all translation channels from kept clips |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-clips names` |  | comma-separated allowlist of animation clip names to keep; excludes -drop-clips |
-| `-normalize-quats` | `true` | normalize all rotation quaternion keyframes to unit length 1.0 |
-| `-o file` |  | output file (.glb), required |
-
-## kiln animtraj
-
-Extract world-space bone trajectories, velocities, and ground-contact events from an animated .glb.
-
-```sh
-kiln animtraj [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name to evaluate (default first animation) |
-| `-contact-height threshold` | `0.08` | Y threshold in meters at or below which a tracked node is considered in ground contact |
-| `-contact-speed speed` | `0.35` | maximum linear speed in m/s for ground-contact detection |
-| `-format format` | `json` | file export format used with -o (json or csv) |
-| `-fps rate` | `30` | sampling rate in frames per second (1-240) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-nodes names` |  | comma-separated node names to track (default all animated or skin joint nodes) |
-| `-o file` |  | optional output file path for trajectory export (.json or .csv) |
-
-## kiln aquarium
-
-Generate procedural aquarium, marine-lab, and underwater exhibit props (glass tunnel, coral tank, touch pool, jellyfish tank, dive bell, observation deck, filtration unit, and aquarium hall).
-
-```sh
-kiln aquarium [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with oceanic gallery lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `deep-ocean` | aquarium material style: deep-ocean, tropical-reef, bioluminescent, brass-nautilus |
-| `-type preset` | `glass-tunnel` | aquarium exhibit preset: glass-tunnel, coral-tank, touch-pool, jellyfish-tank, dive-bell, observation-deck, filtration-unit, aquarium-hall |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln bakery
-
-Generate procedural bakery and kitchen interior prop assets (brick ovens, prep counters, bread racks, cauldron hearths, spice shelves, butcher blocks, pastry cases and bakery vignettes).
-
-```sh
-kiln bakery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm hearth lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `rustic-stone` | material and finish style: rustic-stone, parisian-cafe, cottage-oak, modern-bistro |
-| `-type preset` | `brick-oven` | bakery interior preset: brick-oven, prep-counter, bread-rack, cauldron-hearth, spice-shelf, butcher-block, pastry-case, bakery-interior |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln bathhouse
-
-Generate procedural hot-spring onsen and traditional bathhouse props (steaming pools, bamboo fences, hinoki tubs, wash stations, lantern posts, stone basins, waterfall rocks and onsen courtyards).
-
-```sh
-kiln bathhouse [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with thermal mist lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `hinoki-natural` | material and atmosphere style: hinoki-natural, snow-onsen, roman-marble, twilight-lantern |
-| `-type preset` | `steaming-pool` | bathhouse preset: steaming-pool, bamboo-fence, hinoki-tub, wash-station, lantern-post, stone-basin, waterfall-rock, onsen-courtyard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln bazaar
-
-Generate procedural desert oasis bazaar, souk and caravan market props (spice stalls, carpet looms, brass lamp stands, caravan tents, oasis fountains, amphora clusters, tea lounges and grand bazaars).
-
-```sh
-kiln bazaar [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with desert souk lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `marrakech-spice` | material and atmosphere style: marrakech-spice, persian-cobalt, silk-gold, twilight-souk |
-| `-type preset` | `spice-stall` | bazaar preset: spice-stall, carpet-loom, brass-lamp-stand, caravan-tent, oasis-fountain, amphora-cluster, tea-lounge, grand-bazaar |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln bisect
-
-Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
-
-```sh
-kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
-| `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
-| `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bisected.glb) |
-| `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
-| `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
-| `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
-| `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
-
-## kiln bowling
-
-Generate procedural retro bowling alley and lounge props (bowling lanes, pin racks, ball returns, scoring desks, shoe counters, neon lane signs, lounge sofas and complete bowling alleys).
-
-```sh
-kiln bowling [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with retro neon alley lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `retro-70s` | material and lighting style: retro-70s, cosmic-neon, classic-wood, dive-alley |
-| `-type preset` | `bowling-lane` | bowling prop preset: bowling-lane, pin-rack, ball-return, scoring-desk, shoe-counter, neon-lane-sign, lounge-sofa, bowling-alley |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln bunker
-
-Generate procedural underground fallout bunker and military command vault prop assets (blast doors, airlock hatches, comms consoles, supply racks, diesel generators, bunk alcoves, vent scrubbers and command bunker vignettes).
-
-```sh
-kiln bunker [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with underground vault and warning beacon lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `coldwar-olive` | material and lighting style: coldwar-olive, vault-cobalt, concrete-rust, red-alert |
-| `-type preset` | `blast-door` | underground bunker preset: blast-door, airlock-hatch, comms-console, supply-rack, generator-unit, bunk-alcove, vent-duct, command-bunker |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln canyon
-
-Generate procedural red-rock canyon formations, mesas, hoodoos, arches and frontier props.
-
-```sh
-kiln canyon [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert canyon lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `sedona-red` | rock strata and lighting style: sedona-red, utah-ochre, mars-rust, moonlit-slate |
-| `-type preset` | `mesa-butte` | canyon or frontier prop preset: mesa-butte, hoodoo-spire, canyon-arch, slot-wall, dry-gulch, water-tower, mine-trestle, canyon-diorama |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln cap
-
-Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
-
-```sh
-kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
-| `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
-| `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
-
-## kiln carnival
-
-Generate procedural carnival carousels, ferris wheels, ticket booths, game tents, prize wheels, popcorn carts, string lights and fairground plazas.
-
-```sh
-kiln carnival [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with fairground dusk, summer, neon or haunted lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `classic-red` | material style: classic-red, pastel-summer, neon-night, haunted-faded |
-| `-type preset` | `carousel` | carnival preset: carousel, ferris-wheel, ticket-booth, game-tent, prize-wheel, popcorn-cart, string-lights, fairground-plaza |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln casino
-
-Generate procedural casino roulette tables, blackjack tables, slot machines, poker tables, chip cages, neon arches, bar stool sets and casino floors.
-
-```sh
-kiln casino [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with casino lounge lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `vegas-gold` | material and lighting style: vegas-gold, monte-carlo, cyber-neon, vintage-noir |
-| `-type preset` | `roulette-table` | casino prop preset: roulette-table, blackjack-table, slot-machine, poker-table, chip-cage, neon-arch, bar-stool-set, casino-floor |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln castle
-
-Generate procedural castle throne room and banquet hall interior props (royal thrones, banquet tables, heraldic banners, iron chandeliers, armor stands, great hearths, war tables and throne halls).
-
-```sh
-kiln castle [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with torchlit hall lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `royal-crimson` | castle material style: royal-crimson, obsidian-dark, golden-sun, frost-citadel |
-| `-type preset` | `royal-throne` | castle interior preset: royal-throne, banquet-table, heraldic-banner, iron-chandelier, armor-stand, great-hearth, war-table, throne-hall |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln circus
-
-Generate procedural vintage big-top circus tents, arena rings, trapeze rigs, cannon props, performer wagons, pedestals, spotlights and circus grounds.
-
-```sh
-kiln circus [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with carnival arena lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `vintage-scarlet` | visual style: vintage-scarlet, royal-gold, midnight-troupe, faded-creepy |
-| `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln clinic
-
-Generate procedural hospital beds, IV stands, vital monitors, medicine cabinets, operating lamps, exam tables, wheelchairs and med-bay vignettes.
-
-```sh
-kiln clinic [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with clinical lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `sterile-white` | clinic material style: sterile-white, vintage-ward, scifi-medbay, abandoned-clinic |
-| `-type preset` | `hospital-bed` | hospital/clinic prop preset: hospital-bed, iv-stand, vital-monitor, med-cabinet, operating-lamp, exam-table, wheelchair, med-bay |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln collider
-
-Fit lightweight game-engine physics collider primitives (aabb, obb, sphere, capsule, multi-box) to a mesh.
-
-```sh
-kiln collider [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-json-out .json` |  | optional engine-ready collider descriptor .json output file |
-| `-margin metres` |  | outward inflation margin in metres (>= 0) |
-| `-max-boxes N` | `8` | maximum number of boxes N for multi-box decomposition (>= 1) |
-| `-o .glb` |  | optional visual collider preview .glb output file |
-| `-segments segments` | `16` | radial tessellation segments for sphere and capsule preview meshes (>= 4) |
-| `-shape shape` | `aabb` | collider shape: aabb, obb, sphere, capsule, multi-box |
-
-## kiln dilate
-
-Extend UV island colors into empty margins (Blender bake padding and alpha bleed).
-
-```sh
-kiln dilate [flags] <input.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-threshold 0..254` |  | alpha threshold 0..254 for alpha mode (pixels with A > threshold are foreground) |
-| `-bg color` | `#000000` | background gutter hex color (#RRGGBB) for color mode |
-| `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg for color mode |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-alpha` | `true` | preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes) |
-| `-margin pixels` | `16` | dilation margin in pixels (0 fills the entire image) |
-| `-mask file` |  | foreground mask PNG file for mask mode (luminance > 0.5 is foreground) |
-| `-method method` | `diffusion` | color propagation method: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi) |
-| `-mode mode` | `alpha` | foreground detection mode: alpha, color or mask |
-| `-o file` |  | output PNG file (required) |
-| `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
-
-## kiln diner
-
-Generate procedural 1950s retro diner, cafe and roadside eatery props (booths, chrome counters, jukeboxes, neon signs, milkshake bars, menu boards, patio tables and retro diners).
-
-```sh
-kiln diner [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with retro diner neon lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `cherry-50s` | material style: cherry-50s, mint-pastel, neon-midnight, wasteland-rust |
-| `-type preset` | `diner-booth` | retro diner preset: diner-booth, chrome-counter, jukebox, neon-sign, milkshake-bar, menu-board, patio-table, retro-diner |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln factory
-
-Generate procedural assembly-line factory props: conveyor belts, 6-axis robot arms, stamping presses, pallet jacks, overhead gantries, safety barriers, control booths and assembly lines.
-
-```sh
-kiln factory [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with industrial high-bay lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `safety-yellow` | visual style: safety-yellow, robotics-orange, cleanroom-white, rust-foundry |
-| `-type preset` | `conveyor-belt` | factory preset: conveyor-belt, robot-arm, stamping-press, pallet-jack, overhead-gantry, safety-barrier, control-booth, assembly-line |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln firestation
-
-Generate procedural fire station, emergency and rescue prop assets (fire hydrants, hose reels, alarm boxes, fire pole bays, gear lockers, rescue racks, dispatch consoles and firehouse bay vignettes).
-
-```sh
-kiln firestation [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with firehouse lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `classic-red` | firehouse architectural style: classic-red, brick-heritage, modern-steel, night-alert |
-| `-type preset` | `fire-hydrant` | fire station prop preset: fire-hydrant, hose-reel, alarm-box, fire-pole-bay, gear-locker, rescue-rack, dispatch-console, firehouse-bay |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln fitscale
-
-Calibrate real-world scale, bounding-box fit, axis orientation, grounding and centering of a GLB asset.
-
-```sh
-kiln fitscale [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-center-xz` | `true` | translate X and Z so centerX and centerZ equal 0 |
-| `-center-y` |  | translate Y so centerY equals 0 (mutually exclusive with -ground) |
-| `-depth metres` |  | uniformly scale so resulting Z depth equals metres (> 0) |
-| `-fit metres` |  | uniformly scale so max(X, Y, Z) extent equals metres (> 0) |
-| `-fit-box W,H,D` |  | fit inside target W,H,D bounding box in metres (uniform unless -stretch is set) |
-| `-ground` | `true` | translate Y so minY equals 0 (mutually exclusive with -center-y) |
-| `-height metres` |  | uniformly scale so resulting Y height equals metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light color` |  | emissive marquee bulb and lamp color in #RRGGBB hex (preset default if omitted) |
+| `-mounts count` | `8` | mounts per ring count (2..32, preset-tuned if omitted) |
 | `-o file` |  | output GLB file (required) |
-| `-scale factor` |  | explicit uniform scale factor when no target dimension is set (> 0; 0 defaults to 1.0) |
-| `-stretch` |  | allow non-uniform per-axis scaling with -fit-box |
-| `-width metres` |  | uniformly scale so resulting X width equals metres (> 0) |
-| `-yaw degrees` |  | rotate around the Y axis by degrees before measuring and scaling |
-| `-zup-to-yup` |  | rotate -90 degrees around X to convert Blender/CAD Z-up to glTF Y-up before measuring and scaling |
+| `-preset preset` | `victorian` | carousel preset: victorian, venetian, haunted, playground, or steampunk |
+| `-radius radius` | `4.2` | turntable outer radius in meters (0.8..30, preset-tuned if omitted) |
+| `-rings rings` | `2` | concentric mount rings (1..3, preset-tuned if omitted) |
+| `-roof-pitch pitch` | `0.42` | canopy roof pitch ratio (0.05..1.5, preset-tuned if omitted) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `24` | radial mesh segments (12..64) |
+| `-spin-angle degrees` |  | turntable rotation degrees |
+| `-wood color` |  | wooden deck and mount color in #RRGGBB hex (preset default if omitted) |
 
-## kiln forge
+## kiln meshforklift
 
-Generate procedural medieval blacksmith forge, anvil, and armory workshop assets (stone hearths, anvil blocks, quench troughs, grindstones, bellows, workbenches, armor stands, and smithy dioramas).
+Generate procedural industrial forklift GLBs (warehouse, reach, terrain, container, pallet).
 
 ```sh
-kiln forge [flags]
+kiln meshforklift [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-fork-height elevation` |  | fork carriage elevation in meters (0 uses preset default) |
+| `-fork-spread spacing` |  | center-to-center fork spacing in meters (0 uses preset default) |
+| `-height height` |  | overall cab/ROPS height in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | toggle glowing embers and white-hot steel billet (false for cold unlit forge) |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm forge-fire lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `medieval` | masonry and metal style: medieval, dwarven, nordic, imperial |
-| `-type preset` | `stone-hearth` | blacksmith workshop preset: stone-hearth, anvil-block, quench-trough, grindstone, bellows, workbench, armor-stand, smithy-shop |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-length length` |  | overall chassis length in meters (0 uses preset default) |
+| `-light-color color` |  | emissive beacon and floodlight color in #RRGGBB hex (empty uses preset default) |
+| `-mast-height height` |  | vertical lifting mast height in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | painted chassis/counterweight color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `warehouse` | forklift preset: warehouse, reach, terrain, container, or pallet |
+| `-seat-color color` |  | operator seat and grip color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
+| `-segments segments` | `20` | radial segments for tires and cylinders (8..64) |
+| `-steel-color color` |  | forged steel mast/cage/forks color in #RRGGBB hex (empty uses preset default) |
+| `-tilt-angle degrees` | `-2` | mast tilt degrees (-20..20, negative tilts back) |
+| `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
 
-## kiln gasstation
+## kiln meshwatertower
 
-Generate procedural roadside gas-station fuel pumps, canopy bays, tire stacks, hydraulic lifts, tool chests, price pylons, oil drum racks and service stations.
+Generate procedural rooftop, municipal, brick, railway, and spheroid water tower GLBs.
 
 ```sh
-kiln gasstation [flags]
+kiln meshwatertower [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-bands bands` |  | tension hoop, seam ring, or stringcourse bands (0 uses preset default, 0..24) |
+| `-beacon-color color` |  | emissive aviation warning beacon or lantern color in #RRGGBB hex (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with highway forecourt lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `route66-retro` | visual style: route66-retro, modern-highway, neon-midnight, wasteland-rust |
-| `-type preset` | `fuel-pump` | gasstation preset: fuel-pump, canopy-bay, tire-stack, hydraulic-lift, tool-chest, price-pylon, oil-drum-rack, service-station |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-ladder` | `true` | include access ladder and safety cage/brackets |
+| `-legs legs` |  | support legs, buttresses, or pedestal flutes (0 uses preset default, 3..16) |
+| `-o file` |  | output GLB file (required) |
+| `-pipe-color color` |  | riser pipe, hoops, catwalk, ladder, and spout color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `rooftop` | water tower preset: rooftop, municipal, brick, railway, spheroid |
+| `-roof-color color` |  | conical roof, copper spire, or accent color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-segments segments` | `24` | radial lathe segments (8..64) |
+| `-steel-color color` |  | support structure, trestle, shaft, or pedestal color in #RRGGBB hex (empty uses preset default) |
+| `-tank-color color` |  | tank stave/steel/brick color in #RRGGBB hex (empty uses preset default) |
+| `-tank-height height` |  | tank body height in meters (0 uses preset default) |
+| `-tank-radius radius` |  | tank radius in meters (0 uses preset default) |
+| `-tower-height height` |  | support structure height under the tank in meters (0 uses preset default) |
 
-## kiln glbtex
+## kiln meshexcavator
 
-Unpack embedded GLB textures to image files with manifest.json, or pack modified textures back into a GLB.
+Generate procedural tracked crawler, urban mini, open-pit mining, demolition breaker, and wheeled municipal excavator GLBs.
 
 ```sh
-kiln glbtex [flags] <input.glb>
+kiln meshexcavator [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-dir directory` |  | texture directory (output directory for unpack, defaults to \<stem>\_textures; input directory for pack, required) |
+| `-boom-angle degrees` | `42` | boom elevation degrees (-15..85; omit for preset default) |
+| `-bucket-angle degrees` | `-45` | bucket/breaker curl relative to stick in degrees (-140..60; omit for preset default) |
+| `-cab-yaw degrees` |  | upper house turret yaw in degrees (-360..360) |
+| `-glass-color #RRGGBB` |  | tinted cab glass sRGB #RRGGBB color (empty uses preset default) |
+| `-height meters` |  | cab/house height in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `unpack` | operation mode: unpack or pack |
-| `-o file` |  | output GLB file (required for -mode pack) |
+| `-length meters` |  | undercarriage length in meters (0 uses preset default) |
+| `-light-color #RRGGBB` |  | emissive beacon/work-light sRGB #RRGGBB color (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color #RRGGBB` |  | painted body/boom sRGB #RRGGBB color (empty uses preset default) |
+| `-preset preset` | `crawler` | excavator preset: crawler, mini, mining, demolition, wheeled |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware detail |
+| `-segments segments` | `16` | radial segments for cylinders, wheels and beacons (6..48) |
+| `-steel-color #RRGGBB` |  | chrome piston rods/teeth/rims sRGB #RRGGBB color (empty uses preset default) |
+| `-stick-angle degrees` | `-68` | stick pitch relative to boom in degrees (-150..30; omit for preset default) |
+| `-track-color #RRGGBB` |  | tracks/tires/undercarriage sRGB #RRGGBB color (empty uses preset default) |
+| `-width meters` |  | undercarriage width in meters (0 uses preset default) |
 
-## kiln greenhouse
+## kiln meshbulldozer
 
-Generate procedural botanical greenhouse and conservatory prop assets (glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, and conservatory).
+Generate procedural heavy bulldozer GLBs (crawler, mining, military, wheeled, wasteland).
 
 ```sh
-kiln greenhouse [flags]
+kiln meshbulldozer [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-blade-height height` |  | front dozer blade height in meters (0 uses preset default) |
+| `-blade-lift offset` |  | front dozer blade vertical lift offset in meters (0..3) |
+| `-blade-width width` |  | front dozer blade width in meters (0 uses preset default) |
+| `-glass-color #RRGGBB` |  | tinted cab glass #RRGGBB color (empty uses preset default) |
+| `-height height` |  | overall height in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with botanical lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `victorian-iron` | botanical material style: victorian-iron, cottage-cedar, botanical-white, hydro-scifi |
-| `-type preset` | `glass-house` | botanical greenhouse preset: glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, conservatory |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln gym
-
-Generate procedural boxing rings, squat racks, treadmills, dumbbell racks, punching bags, bench presses, locker banks and fitness studio vignettes.
-
-```sh
-kiln gym [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched gym lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `oldschool-boxing` | visual style: oldschool-boxing, modern-chrome, neon-crossfit, underground-iron |
-| `-type preset` | `boxing-ring` | gym preset: boxing-ring, squat-rack, treadmill, dumbbell-rack, punching-bag, bench-press, locker-bank, fitness-studio |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln harbor
-
-Generate procedural coastal lighthouse, cliff beacon and maritime navigation assets (lighthouse towers, foghorn sheds, bell buoys, sea walls, lifeboat davits, harbor cranes, anchor monuments and coastal headlands).
-
-```sh
-kiln harbor [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with coastal lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural coastal variations |
-| `-style style` | `new-england` | coastal material style: new-england, nordic-stone, weathered-iron, storm-beacon |
-| `-type preset` | `lighthouse-tower` | harbor preset: lighthouse-tower, foghorn-shed, buoy-bell, sea-wall, lifeboat-davit, harbor-crane, anchor-monument, coastal-headland |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln heightbake
-
-Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
-
-```sh
-kiln heightbake [flags] <heightmap-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
-| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
-| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
-| `-directx` |  | invert green channel for DirectX -Y normal convention |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
-| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
-| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
-
-## kiln heightmap
-
-Convert an 8-bit or 16-bit PNG heightmap into a 3D terrain or relief mesh with optional albedo texture, edge skirts or solid slab base.
-
-```sh
-kiln heightmap [flags] <height.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-albedo .png` |  | optional albedo .png texture embedded as the glTF material's baseColorTexture |
-| `-color #RRGGBB` |  | optional sRGB hex fallback material colour #RRGGBB when -albedo is omitted (default #a8a298) |
-| `-depth metres` | `20` | terrain extent along Z in metres (> 0) |
-| `-height metres` | `5` | peak elevation in metres for luminance 1.0 (> 0) |
-| `-invert` |  | invert normalized height values (1 - h) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-resolution N` | `64` | subdivided grid cells N per axis (clamped 4-256) |
-| `-roughness f` | `0.85` | PBR roughness factor f in \[0, 1\] |
-| `-skirt metres` |  | downward vertical border skirt depth in metres (>= 0; mutually exclusive with -solid-base) |
-| `-smooth N` |  | Laplacian heightfield smoothing passes N before mesh emission (clamped 0-10) |
-| `-solid-base metres` |  | watertight relief slab base depth below y = 0 in metres (>= 0; mutually exclusive with -skirt) |
-| `-width metres` | `20` | terrain extent along X in metres (> 0) |
-
-## kiln hull
-
-Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest.
-
-```sh
-kiln hull [flags] <model.glb|.gltf|.obj|.stl>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
-| `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
-| `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
-| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere) |
-| `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
-| `-o .glb` |  | output multi-node collider .glb \`file\` (default out/\<name>-hull.glb) |
-| `-per-part` |  | generate separate colliders per disconnected mesh part |
-| `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
-
-## kiln inset
-
-Inset individual triangle faces toward their centroids with optional normal depth extrusion or open wireframe rims.
-
-```sh
-kiln inset [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | offset of inner face along its geometric normal in metres (positive = raised panel, negative = recessed cavity) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material index` | `-1` | optional material index (>= 0) to inset; -1 insets all primitives |
-| `-o .glb` |  | output .glb file (required) |
-| `-open-inner` |  | omit the inner triangle to leave a hollow polygonal rim/lattice frame |
-| `-recalc-tangents` | `true` | recompute glTF tangents after inset |
-| `-thickness f` | `0.2` | inset factor f in \[0.02, 0.95\] interpolating each triangle vertex toward its centroid |
-
-## kiln izakaya
-
-Generate procedural Japanese izakaya, ramen yatai, sushi counters, noren arches, chochin lantern clusters, sake barrel walls, vending machines and tatami booths.
-
-```sh
-kiln izakaya [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with night alleyway lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `shinjuku-night` | material and lighting style: shinjuku-night, kyoto-cedar, neon-alley, rainy-noir |
-| `-type preset` | `ramen-yatai` | izakaya preset: ramen-yatai, sushi-counter, noren-arch, lantern-cluster, sake-wall, vending-machine, tatami-booth, izakaya-alley |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln jungle
-
-Generate procedural Mesoamerican jungle temple, overgrown ziggurat and ancient relic prop assets (step ziggurats, jaguar statues, vine pillars, sun altars, rope bridges, stone totems, cenote pools and jungle sanctum vignettes).
-
-```sh
-kiln jungle [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with jungle canopy sky and temple brazier lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `mossy-mayan` | atmospheric material style: mossy-mayan, golden-eldorado, obsidian-aztec, twilight-jade |
-| `-type preset` | `step-ziggurat` | jungle temple preset: step-ziggurat, jaguar-statue, vine-pillar, sun-altar, rope-bridge, stone-totem, cenote-pool, jungle-sanctum |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln library
-
-Generate procedural fantasy library bookcases, brass orreries, refracting telescopes, scholar desks, grimoire lecterns, globe stands, scroll racks and observatory studies.
-
-```sh
-kiln library [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm candlelit/starlit study lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `mahogany` | material style: mahogany, arcane, royal-ivory, gothic |
-| `-type preset` | `grand-bookcase` | library preset: grand-bookcase, orrery, telescope, scholar-desk, lectern, globe-stand, scroll-rack, observatory-study |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln mall
-
-Generate procedural shopping mall, atrium and retail storefront prop assets (glass kiosks, mannequin displays, checkout lanes, atrium fountains, directory totems, food-court tables, planter benches and mall concourse vignettes).
-
-```sh
-kiln mall [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with mall atrium skylight and accent lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `modern-terrazzo` | mall material style: retro-80s-neon, modern-terrazzo, luxury-brass, abandoned-mall |
-| `-type preset` | `glass-kiosk` | shopping mall preset: glass-kiosk, mannequin-display, checkout-lane, atrium-fountain, directory-totem, foodcourt-table, planter-bench, mall-concourse |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln manifold
-
-Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
-
-```sh
-kiln manifold [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
-| `-o file` |  | optional repaired output GLB file |
-| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
-| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
-| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
-
-## kiln marina
-
-Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
-
-```sh
-kiln marina [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `new-england-cedar` | regional material style: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
-| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln masksplit
-
-Split a GLB mesh's triangles into procedural slope and height PBR material slots using a biome preset.
-
-```sh
-kiln masksplit [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-high-pct ratio` | `0.72` | normalized elevation ratio in \[0, 1\] above which gentle faces get high/peak material |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-low-pct ratio` | `0.2` | normalized elevation ratio in \[0, 1\] below which gentle faces get low/waterline material |
-| `-o .glb` |  | output .glb file (required) |
-| `-overhang-angle degrees` | `105` | angle threshold in degrees from vertical up Y+ above which underside faces get overhang material (0-180) |
-| `-preset preset` | `alpine` | biome PBR material preset (alpine, desert, volcanic, coastal, mossy-ruin) |
-| `-steep-angle degrees` | `35` | slope threshold in degrees from vertical up Y+ above which faces get cliff/rock material (0-180) |
-
-## kiln mataudit
-
-Audit GLB materials for real-time game issues and optionally auto-fix.
-
-```sh
-kiln mataudit [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clamp-roughness floor` |  | minimum roughness floor in \[0, 1\] (e.g. 0.04) applied when writing -o |
-| `-dedupe` |  | merge identical materials and remap primitive indices when writing -o |
-| `-fix-opaque-blend` |  | convert BLEND materials with alpha >= 0.999 and no baseColorTexture to OPAQUE when writing -o |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-materials count` | `16` | maximum material slot count before warning |
-| `-o file` |  | optional output GLB file; when set, writes the fixed GLB |
-| `-prune-unused` |  | remove unreferenced materials and remap indices when writing -o |
-| `-strict` |  | exit non-zero if any warning or error issue is reported |
-
-## kiln meshnoise
-
-Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
-
-```sh
-kiln meshnoise [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-amp metres` | `0.05` | displacement amplitude in metres (>= 0) |
-| `-axis axis` | `normal` | displacement axis: normal, x, y, z or radial |
-| `-freq frequency` | `2` | spatial frequency of the 3D noise field (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-octaves count` | `4` | fractal octave count (1-8) |
-| `-pin-bottom` |  | keep minY vertices flush on the ground with a smooth height ramp |
-| `-pin-margin fraction` | `0.15` | normalized bottom height fraction (0.01-0.50) for -pin-bottom ramp |
-| `-recalc-normals` | `true` | recompute smooth normals and glTF tangents after displacement |
-| `-seed seed` | `1` | deterministic noise seed |
-| `-type type` | `fbm` | procedural 3D noise type: fbm, ridged, voronoi or turbulence |
-
-## kiln mipchain
-
-Generate a mipmap chain with linear-light sRGB, normal-map renormalization and alpha-coverage preservation.
-
-```sh
-kiln mipchain [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-cutoff cutoff` |  | alpha-test cutoff in \[0, 1\] (> 0 scales lower-mip alpha to preserve mip-0 coverage) |
-| `-colorspace space` | `srgb` | color space: srgb (linear-light), linear (data maps) or normal (renormalized XYZ) |
-| `-filter filter` | `box` | downsampling filter: box, bilinear or lanczos |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-levels levels` |  | maximum mip levels to generate (0 generates full chain down to -min-size) |
-| `-min-size pixels` | `1` | minimum mip dimension in pixels (>= 1) |
-| `-out-dir directory` |  | output directory for mip\_00.png, ..., mipchain.json (required) |
-| `-strip file` |  | optional PNG file for a horizontal contact sheet of all mip levels |
-
-## kiln monastery
-
-Generate procedural medieval cloister arches, stained windows, pipe organs, nave pews, bell towers, altar shrines, scriptorium desks and cloister courtyards.
-
-```sh
-kiln monastery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with cloister and sanctuary lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `gothic-limestone` | visual style: gothic-limestone, abbey-sandstone, candlelit-crypt, ruined-moss |
-| `-type preset` | `cloister-arch` | monastery preset: cloister-arch, stained-window, pipe-organ, pew-row, bell-tower, altar-shrine, scriptorium-desk, cloister-courtyard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln museum
-
-Generate procedural museum, art gallery, and exhibition hall prop assets (pedestal cases, framed paintings, velvet stanchions, fossil skeletons, marble busts, info plaques, gallery benches and exhibition halls).
-
-```sh
-kiln museum [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with gallery lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `classical-marble` | curatorial material style: classical-marble, modern-minimal, egyptian-gold, nocturne-heist |
-| `-type preset` | `pedestal-case` | museum prop preset: pedestal-case, framed-painting, velvet-stanchion, fossil-skeleton, marble-bust, info-plaque, gallery-bench, exhibition-hall |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln office
-
-Generate procedural modern office workstations, cubicle pods, conference tables, filing cabinets, water coolers, whiteboards, server cabinets and office floors.
-
-```sh
-kiln office [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with office lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `corporate-gray` | office material style: corporate-gray, startup-wood, minimal-white, night-ops |
-| `-type preset` | `workstation` | modern office prop preset: workstation, cubicle-pod, conference-table, filing-cabinet, water-cooler, whiteboard, server-cabinet, office-floor |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln orchard
-
-Generate procedural medieval orchard fruit trees, beehive stands, cider presses, harvest crates, stone wells, wicker baskets, wheelbarrows and orchard groves.
-
-```sh
-kiln orchard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with pastoral orchard sunlight |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `autumn-apple` | visual style: autumn-apple, spring-blossom, citrus-mediterranean, golden-harvest |
-| `-type preset` | `fruit-tree` | orchard preset: fruit-tree, beehive-stand, cider-press, harvest-crates, stone-well, wicker-baskets, wheelbarrow, orchard-grove |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln orm
-
-Pack or unpack game-engine PBR channel maps (glTF ORM, Unity HDRP/URP, MRAO, albedo-alpha, custom).
-
-```sh
-kiln orm [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-a expr` |  | alpha channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-albedo file` |  | albedo RGB PNG file (albedo-alpha preset) |
-| `-alpha file` |  | alpha grayscale PNG file (albedo-alpha preset) |
-| `-ao file` |  | ambient occlusion grayscale PNG file |
-| `-b expr` |  | blue channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-detail file` |  | detail mask grayscale PNG file (unity-hdrp B channel) |
-| `-emit-roughness` |  | also write roughness.png (inverted smoothness) when unpacking unity-hdrp or unity-urp |
-| `-g expr` |  | green channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-height file` |  | height grayscale PNG file (fallback for unity-hdrp B channel when -detail is unset) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metallic file` |  | metallic grayscale PNG file |
-| `-o file` |  | output packed RGBA PNG file (pack mode) |
-| `-out-dir directory` |  | output directory for unpacked PNG maps (unpack mode) |
-| `-preset preset` | `gltf` | packing preset: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom |
-| `-r expr` |  | red channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-roughness file` |  | roughness grayscale PNG file (auto-inverted to smoothness for unity-hdrp/unity-urp) |
-| `-size WxH` |  | target output WxH or square \`N\` in pixels (defaults to largest input map) |
-| `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
-| `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
-
-## kiln pagoda
-
-Generate procedural East-Asian pagodas, stone lanterns, bamboo fountains, tea pavilions, moon bridges, zen gardens and incense censers.
-
-```sh
-kiln pagoda [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with tranquil style-matched lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `vermilion-classic` | material and lighting style: vermilion-classic, cedar-zen, autumn-gold, mist-jade |
-| `-type preset` | `tiered-pagoda` | pagoda or zen garden preset: tiered-pagoda, stone-lantern, bamboo-fountain, tea-pavilion, moon-bridge, zen-garden, incense-censer, zen-courtyard |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln pbrtex
-
-Generate strictly 2D-seamless procedural PBR texture sets (albedo, normal, roughness, metallic, ao, height, orm).
-
-```sh
-kiln pbrtex [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for the 7 PNG maps (required) |
-| `-preset preset` | `brick` | material preset: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi |
-| `-scale count` | `4` | integer pattern repeat count (1-16) preserving exact 2D periodicity |
+| `-length length` |  | chassis length in meters (0 uses preset default) |
+| `-light-color #RRGGBB` |  | emissive work floodlights and amber beacon #RRGGBB color (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color #RRGGBB` |  | painted hull and cab #RRGGBB color (empty uses preset default) |
+| `-preset preset` | `crawler` | bulldozer preset: crawler, mining, military, wheeled, wasteland |
+| `-ripper` | `true` | attach rear hydraulic ripper assembly |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-size pixels` | `512` | square texture pixels (64-2048) |
-| `-tint #RRGGBB` |  | optional hex RGB albedo tint multiplier (#RRGGBB or \`#RGB\`) |
-| `-wear amount` | `0.3` | weathering, grime and edge-wear amount (0..1) |
+| `-segments segments` | `16` | radial segments for rollers, cylinders, and tires (8..48) |
+| `-steel-color #RRGGBB` |  | forged steel blade, push arms, and ripper #RRGGBB color (empty uses preset default) |
+| `-track-color #RRGGBB` |  | tracks/tires #RRGGBB color (empty uses preset default) |
+| `-width width` |  | chassis width in meters (0 uses preset default) |
 
-## kiln powerplant
+## kiln meshrollercoaster
 
-Generate procedural industrial power plant, electrical substation and energy facility props (cooling towers, transformer banks, turbine generators, pylon towers, control panels, pipe manifolds, solar arrays and substation yards).
+Generate procedural roller-coaster track, trestle, and train landmark GLBs (loop, wooden, corkscrew, minetrain, cyberpunk).
 
 ```sh
-kiln powerplant [flags]
+kiln meshrollercoaster [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-car-color #RRGGBB` |  | coaster train car #RRGGBB color (empty uses preset default) |
+| `-cars cars` | `4` | number of coaster train cars (0..12) |
+| `-footer-color #RRGGBB` |  | concrete footer or rock pier #RRGGBB color (empty uses preset default) |
+| `-height height` | `14` | track crest or loop elevation height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with industrial lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `industrial-steel` | material and atmosphere style: industrial-steel, soviet-concrete, clean-solar, reactor-alert |
-| `-type preset` | `cooling-tower` | powerplant preset: cooling-tower, transformer-bank, turbine-generator, pylon-tower, control-panel, pipe-manifold, solar-array, substation-yard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln prison
-
-Generate procedural prison cell bars, bunk cots, guard towers, interrogation tables, security gates, cafeteria benches, searchlight posts and cellblock wings.
-
-```sh
-kiln prison [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with detention lighting and camera framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `concrete-modern` | material style: concrete-modern, iron-vintage, scifi-detention, rust-abandoned |
-| `-type preset` | `cell-bars` | prison preset: cell-bars, bunk-cot, guard-tower, interrogation-table, security-gate, cafeteria-bench, searchlight-post, cellblock-wing |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln pyramid
-
-Generate procedural Ancient Egyptian pyramids, obelisks, sarcophagi, Anubis statues, lotus pillars, canopic altars, hieroglyph steles and tomb chambers.
-
-```sh
-kiln pyramid [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert sun or tomb chamber lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `sandstone-sun` | visual style: sandstone-sun, royal-lapis, obsidian-curse, alabaster-temple |
-| `-type preset` | `stepped-pyramid` | pyramid preset: stepped-pyramid, granite-obelisk, sarcophagus, anubis-statue, lotus-pillar, canopic-altar, hieroglyph-stele, tomb-chamber |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln sawmill
-
-Generate procedural band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hopper, and sawmill yard assets.
-
-```sh
-kiln sawmill [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with forest-clearing sunlight and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `pacific-pine` | timber and industrial material style: pacific-pine, redwood-rust, nordic-birch, industrial-steel |
-| `-type preset` | `band-sawmill` | sawmill and lumberyard preset: band-sawmill, log-pile, lumber-cart, timber-crane, wood-splitter, planks-stack, sawdust-hopper, sawmill-yard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln school
-
-Generate procedural classroom, lecture hall and campus interior props (student desks, chalkboards, lecterns, lockers, science benches, bookshelves, campus benches and classrooms).
-
-```sh
-kiln school [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with classroom and campus lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `japanese-highschool` | visual style: japanese-highschool, classic-ivy, modern-campus, abandoned-school |
-| `-type preset` | `student-desk` | school preset: student-desk, chalkboard, teacher-lectern, locker-row, science-bench, bookshelf-unit, campus-bench, classroom-interior |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln ski
-
-Generate procedural ski lift towers, gondola cabins, ski racks, chalet hearths, snow cannons, trail signposts, timber decks and alpine station vignettes.
-
-```sh
-kiln ski [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched alpine lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `swiss-timber` | visual style: swiss-timber, modern-alpine, retro-80s, night-powder |
-| `-type preset` | `lift-tower` | ski resort preset: lift-tower, gondola-cabin, ski-rack, chalet-hearth, snow-cannon, trail-signpost, timber-deck, alpine-station |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln skinprune
-
-Limit per-vertex bone influences, clean tiny skin weights, quantize and re-normalize a GLB.
-
-```sh
-kiln skinprune [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-influences N` | `4` | maximum active bone influences per vertex N (1..4) |
-| `-o file` |  | output file (.glb) |
-| `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
-| `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
-
-## kiln snap
-
-Snap two or more GLB assets together with exact bounding-box contact along +Y (stack), +X/+Z (row), grid, or radial circle.
-
-```sh
-kiln snap [flags] <a.glb> <b.glb> [c.glb ...]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-align alignment` | `center` | cross-axis alignment: center, min, or max |
-| `-center-xz` | `true` | center the final combined scene XZ around the origin |
-| `-cols columns` |  | grid columns for -layout grid (0 = auto ceil(sqrt(N))) |
-| `-gap metres` |  | spacing in metres between consecutive bounding boxes (>= 0) |
-| `-ground` | `true` | keep the final combined scene grounded at minY = 0 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `stack-y` | arrangement layout: stack-y (+Y vertical stack), row-x (+X lineup), row-z (+Z lineup), grid (XZ catalog sheet), or circle (radial ring) |
-| `-o file` |  | output combined GLB file (required, must end with .glb) |
-| `-radius radius` |  | ring radius in metres for -layout circle (0 = auto from item width and count) |
-
-## kiln stable
-
-Generate procedural medieval horse stalls, hay carts, water troughs, saddle racks, hitching posts, corral fences, feed barns and ranch courtyards.
-
-```sh
-kiln stable [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with pastoral ranch lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `medieval-oak` | visual style: medieval-oak, frontier-red, royal-stone, weathered-ranch |
-| `-type preset` | `horse-stall` | stable preset: horse-stall, hay-cart, water-trough, saddle-rack, hitching-post, corral-fence, feed-barn, ranch-courtyard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln stadium
-
-Generate procedural sports stadium props: soccer goals, basketball hoops, bleachers, scoreboards, floodlight towers, dugouts, trophy podiums and mini stadiums.
-
-```sh
-kiln stadium [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `classic` | team color and lighting palette: classic, championship, night-neon, retro |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with stadium floodlight/daylight lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-tiers rows` | `5` | seating rows for bleachers and mini-stadium (2..12) |
-| `-type preset` | `soccer-goal` | sports stadium prop preset: soccer-goal, basketball-hoop, bleachers, scoreboard, floodlight-tower, dugout, trophy-podium, mini-stadium |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln subway
-
-Generate procedural metro / subway station and underground transit prop assets (turnstiles, ticket kiosks, platform benches, tile pillars, route signs, subway cars, escalator banks, and station platform vignettes).
-
-```sh
-kiln subway [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with underground transit lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `nyc-tile` | station architectural style: nyc-tile, tokyo-modern, london-retro, abandoned-rust |
-| `-type preset` | `turnstile` | metro / subway prop preset: turnstile, ticket-kiosk, platform-bench, tile-pillar, route-sign, subway-car, escalator-bank, station-platform |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln symmetrize
-
-Clip a GLB mesh along a symmetry plane, mirror the kept half with reversed winding and reflected normals, and weld seam vertices into a watertight symmetrical mesh.
-
-```sh
-kiln symmetrize [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-dir direction` | `x-to-neg-x` | symmetry direction: x-to-neg-x, neg-x-to-x, y-to-neg-y, neg-y-to-y, z-to-neg-z or neg-z-to-z |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mirror-uv` |  | flip UVs as u = 1 - u on the mirrored half (default false shares overlapping UV space) |
+| `-length length` | `36` | overall track span length in meters (> 0) |
+| `-light-color #RRGGBB` |  | emissive headlight or neon LED #RRGGBB color (empty uses preset default) |
+| `-loop-radius radius` | `6.5` | vertical loop or corkscrew helix radius in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
-| `-offset offset` |  | symmetry plane offset along the chosen axis in metres |
-| `-recalc-tangents` | `true` | recompute glTF tangents after symmetrizing |
-| `-weld-tol tolerance` | `0.0001` | seam snapping and welding tolerance in metres (>= 0) |
+| `-preset preset` | `loop` | coaster preset: loop, wooden, corkscrew, minetrain, or cyberpunk |
+| `-rail-color #RRGGBB` |  | running rails and spine #RRGGBB color (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-segments segments` | `96` | track spline subdivision segments (24..256) |
+| `-support-color #RRGGBB` |  | support columns or wooden trestle #RRGGBB color (empty uses preset default) |
+| `-supports count` | `8` | number of support bents or columns count (2..32) |
+| `-track-width width` | `1.25` | running rail gauge width in meters (> 0) |
 
-## kiln texbevel
+## kiln meshoilrig
 
-Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
+Generate procedural offshore oil platform, pumpjack, semi-submersible, jack-up, and ocean fortress rig GLBs.
 
 ```sh
-kiln texbevel [flags] <input-image>
+kiln meshoilrig [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cutoff threshold` | `0.5` | foreground mask threshold (0..1) |
-| `-directx` |  | flip normal green channel for DirectX (-Y) |
-| `-height-out file` |  | output beveled grayscale heightmap PNG file |
+| `-deck-color color` |  | concrete or anti-slip deck color in #RRGGBB hex (empty uses preset default) |
+| `-deck-height meters` |  | main deck elevation above Y=0 in meters (0 uses preset default) |
+| `-derrick-height meters` |  | derrick or superstructure height above main deck in meters (0 uses preset default) |
+| `-flame-color color` |  | emissive flare flame and beacon color in #RRGGBB hex (empty uses preset default) |
+| `-flare` | `true` | include angled flare boom or vent stack with emissive gas flame |
+| `-helipad` | `true` | include cantilevered octagonal helipad with safety-yellow H marking |
+| `-hull-color color` |  | hull, pontoon, quarters, and tank color in #RRGGBB hex (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-light-angle degrees` | `315` | directional light azimuth in degrees for embossed output (0=top, 315=top-left) |
-| `-light-elevation degrees` | `45` | directional light elevation in degrees (5..85) |
-| `-normal-out file` |  | output tangent-space normal map PNG file |
-| `-o file` |  | output directional-lit embossed RGBA PNG or JPEG file |
-| `-profile profile` | `smooth` | bevel profile (linear, smooth, round or chisel) |
-| `-source source` | `alpha` | mask channel source (alpha or luma) |
-| `-strength strength` | `6` | normal gradient strength multiplier (0.1..32) |
-| `-width pixels` | `8` | bevel inset width in pixels (1..128) |
-
-## kiln texbleed
-
-Extrude opaque edge RGB colors into transparent pixels while preserving alpha to prevent bilinear and mipmap halos.
-
-```sh
-kiln texbleed [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-cutoff threshold` |  | alpha threshold (0..254): pixels with alpha \<= threshold receive bled RGB |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-preserve-alpha` | `true` | keep the original alpha channel unchanged (false sets bled pixels to A=255 for inspection) |
-| `-radius pixels` |  | maximum dilation passes in pixels (0 flood-fills the entire transparent region) |
-| `-tile` |  | wrap 8-neighbor lookups across opposite edges for seamless textures |
-
-## kiln texblend
-
-Composite two textures with Blender Mix modes or Reoriented Normal Mapping (RNM).
-
-```sh
-kiln texblend [flags] <base.png> <layer.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx` |  | treat normal maps as DirectX (-Y-up) in normal-rnm mode |
-| `-factor strength` | `1` | global blend strength in \[0, 1\] |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask mask` |  | optional grayscale PNG mask modulating per-pixel blend factor |
-| `-mode mode` | `mix` | blend mode: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm |
-| `-o file` |  | output PNG file (required) |
-| `-tile-layer factor` | `1` | repeat tiling factor for the layer texture (> 0) |
-
-## kiln texbounds
-
-Audit texture alpha bounds, recommend alpha mode and trim transparent borders.
-
-```sh
-kiln texbounds [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-threshold value` |  | alpha cutoff value (0..254); pixels with A > threshold count as visible |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-margin pixels` |  | transparent border padding in pixels (0..256) around the trimmed bounding box when writing -o |
-| `-o file` |  | optional output PNG file for the trimmed texture |
-| `-pow2` |  | expand trimmed canvas centered up to the next power-of-two width and height when writing -o |
-| `-square` |  | pad trimmed canvas centered to a square (max(w,h) x max(w,h)) when writing -o |
-
-## kiln texchan
-
-Swizzle, invert, extract or combine RGBA texture channels and convert normal map Y polarity.
-
-```sh
-kiln texchan [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha file` |  | grayscale/luminance mask file to inject into the output alpha channel (bilinearly resized if needed) |
-| `-flip-normal-y` |  | invert green channel (255 - g) to convert between OpenGL (+Y) and DirectX (-Y) normal maps |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-premul` |  | premultiply output RGB channels by output alpha (excludes -unpremul) |
-| `-renormalize` |  | renormalize RGB channels as a unit tangent-space normal vector |
-| `-swizzle spec` | `rgba` | 4-token output RGBA channel spec using r, g, b, a, l (luminance), 0, 1, or uppercase R, G, B, A, L to invert |
-| `-unpremul` |  | unpremultiply output RGB channels by output alpha (excludes -premul) |
-
-## kiln texgamma
-
-Convert texture color spaces and transfer functions (IEC 61966-2-1 sRGB/linear, power gamma, linear EV exposure, Rec.709 luma, Rec.709-to-sRGB).
-
-```sh
-kiln texgamma [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-ev stops` |  | exposure stops (-10..10) applied in linear light for -op exposure |
-| `-gamma exponent` | `2.2` | power-law exponent (0.05..10.0) for -op pow |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-op operation` | `srgb-to-linear` | color-space operation: srgb-to-linear, linear-to-srgb, pow, exposure, luma or rec709-to-srgb |
-| `-preserve-alpha` | `true` | keep the input alpha channel unchanged (false sets output alpha to 255) |
-
-## kiln texgrade
-
-Color-grade PBR textures with HSV, levels, brightness/contrast, gamma, temperature, tint and invert.
-
-```sh
-kiln texgrade [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-brightness offset` |  | additive brightness offset (-1..1) |
-| `-contrast multiplier` | `1` | contrast multiplier pivoted around 0.5 (0..3) |
-| `-gamma exponent` | `1` | gamma exponent pow(c, gamma) (0.1..5; >1 darkens, \<1 brightens) |
-| `-hue degrees` |  | hue rotation in degrees (-180..180) |
-| `-invert` |  | invert RGB channels while preserving alpha |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels-in min,max` | `0,1` | input levels remap min,max in 0..1 |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-saturation multiplier` | `1` | HSV saturation multiplier (0..3) |
-| `-temp shift` |  | color temperature shift (-1 cool .. +1 warm) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex multiply tint |
-| `-tint-strength strength` | `0.5` | tint blend strength (0..1) |
-| `-value multiplier` | `1` | HSV value multiplier (0..3) |
-
-## kiln texhist
-
-Compute texture histograms, audit PBR albedo limits and normalize levels.
-
-```sh
-kiln texhist [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-auto-levels` |  | stretch per-channel \[p01, p99\] range to \[0, 255\] when writing -o |
-| `-equalize` |  | apply luminance-preserving CDF histogram equalization when writing -o |
-| `-fix-pbr` |  | clamp out-of-range albedo RGB into \[pbr-min, pbr-max\] when writing -o |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | optional output PNG or JPEG file for the normalized texture |
-| `-pbr-max value` | `240` | maximum dielectric albedo sRGB value (1..255) |
-| `-pbr-min value` | `30` | minimum dielectric albedo sRGB value (0..254) |
-| `-strict` |  | exit non-zero when the PBR histogram audit fails |
-| `-type type` | `albedo` | PBR texture map type (albedo, roughness, metallic, ao or generic) |
-
-## kiln texlut
-
-Generate or apply game-engine horizontal strip 3D color grading LUTs.
-
-```sh
-kiln texlut [flags] [input-image]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lut file` |  | horizontal strip 3D LUT PNG file for -mode apply |
-| `-mode mode` | `apply` | operation mode (gen or apply) |
-| `-o file` |  | output image file (required; .png for gen, .png/.jpg/.jpeg for apply) |
-| `-preserve-alpha` | `true` | keep the original alpha channel unmodified in -mode apply |
-| `-preset preset` |  | LUT look preset (identity, teal-orange, noir-bw, vintage-warm, cyber-magenta, bleach-bypass, forest-emerald or horror-desat; defaults to identity in gen mode) |
-| `-size N` | `16` | LUT cube dimension N for -mode gen (8, 16 or 32; outputs N\*N x N strip PNG) |
-| `-strength strength` | `1` | LUT blend strength for -mode apply (0..1) |
-
-## kiln texmask
-
-Generate binary threshold, Sobel edge, morphological erode/dilate or exact Euclidean SDF masks from textures.
-
-```sh
-kiln texmask [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-invert` |  | invert output mask values |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `sdf` | mask mode (sdf, threshold, sobel, erode or dilate) |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-radius pixels` | `2` | morphological disk kernel radius in pixels for erode/dilate modes (1..32) |
-| `-softness width` |  | smoothstep feather width for threshold mode (0..0.5) |
-| `-source source` | `luma` | input channel source (luma, alpha, r, g or b) |
-| `-spread pixels` | `16` | SDF max distance spread in pixels (1..128) |
-| `-threshold threshold` | `0.5` | foreground threshold (0..1) |
-
-## kiln texnoise
-
-Generate strictly 2D-seamless procedural noise PNG textures.
-
-```sh
-kiln texnoise [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color-a color` | `#000000` | low-value hex color (#RRGGBB) |
-| `-color-b color` | `#ffffff` | high-value hex color (#RRGGBB) |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (0.1..4) |
-| `-gain persistence` | `0.5` | amplitude persistence per octave (0.1..0.9) |
-| `-height pixels` | `256` | output height in pixels (16..2048) |
-| `-invert` |  | invert output values (1 - x) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lacunarity multiplier` | `2` | integer frequency multiplier per octave (2..4) |
-| `-o file` |  | output PNG file (required) |
-| `-octaves octaves` | `4` | fractal octaves (1..8) |
-| `-scale frequency` | `4` | integer periodic cell frequency (1..64) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-type type` | `fbm` | noise type (perlin, fbm, ridged, voronoi-f1, voronoi-edge, voronoi-color, marble or wood-rings) |
-| `-width pixels` | `256` | output width in pixels (16..2048) |
-
-## kiln texoutline
-
-Add solid antialiased outline, radial outer glow and blurred drop shadow to transparent sprites or icons.
-
-```sh
-kiln texoutline [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-cutoff value` | `128` | minimum alpha value (0..255) treated as foreground |
-| `-expand` |  | auto-pad the canvas so outline, glow and shadow never clip |
-| `-glow-color color` | `#ffdd44` | outer glow hex color (#RRGGBB or #RRGGBBAA) |
-| `-glow-intensity intensity` | `0.8` | outer glow intensity multiplier (0..2) |
-| `-glow-radius pixels` |  | outer radial glow radius in pixels (0..64) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-outline-color color` | `#000000` | outline hex color (#RRGGBB or #RRGGBBAA) |
-| `-outline-width pixels` | `2` | solid outline width in pixels (0..64) |
-| `-shadow-blur pixels` |  | drop shadow Gaussian blur radius in pixels (0..32) |
-| `-shadow-color color` | `#000000` | drop shadow hex color (#RRGGBB or #RRGGBBAA) |
-| `-shadow-dx pixels` |  | drop shadow horizontal offset in pixels |
-| `-shadow-dy pixels` |  | drop shadow vertical offset in pixels |
-| `-shadow-opacity opacity` | `0.5` | drop shadow opacity (0..1) |
-
-## kiln texquant
-
-Quantize textures to N colors or retro console palettes with optional dithering.
-
-```sh
-kiln texquant [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-colors N` | `16` | target color count N for median-cut palette (2..256) |
-| `-dither mode` | `bayer4` | dithering mode (none, bayer4, bayer8 or floyd) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-palette palette` | `median-cut` | quantization palette (median-cut, gameboy, pico8, nes, cga, c64 or ps1-5bit) |
-| `-preserve-alpha` | `true` | preserve input alpha channel in output |
-| `-strength strength` | `1` | dithering strength (0..1) |
-
-## kiln texramp
-
-Generate procedural color ramp, particle glow, vignette, checker or calibration grid PNG textures.
-
-```sh
-kiln texramp [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` |  | orientation angle in degrees for linear and angular ramps |
-| `-cells count` | `8` | subdivision count per axis for checker and grid types (2..128) |
-| `-gamma exponent` | `1` | falloff curve exponent (0.1..8.0) |
-| `-height pixels` | `256` | output height in pixels (1..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-line-width pixels` | `2` | grid line thickness in pixels for grid type (1..16) |
-| `-o file` |  | output PNG file (required) |
-| `-smooth` |  | use smoothstep interpolation between ramp stops instead of linear |
-| `-stops stops` |  | comma-separated hex color stops (#RRGGBB or #RRGGBBAA with optional :pos in 0..1; defaults to #000000,#ffffff) |
-| `-type type` | `linear` | ramp type (linear, radial, angular, diamond, checker or grid) |
-| `-width pixels` | `256` | output width in pixels (1..4096) |
-
-## kiln texseam
-
-Make textures seamlessly tileable or audit border seam error.
-
-```sh
-kiln texseam [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-audit` |  | measure border seam error without writing an output image |
-| `-axis axis` | `xy` | tiling axis (xy, x or y) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `blend` | seamless synthesis mode (blend, mirror or edge) |
-| `-o file` |  | output PNG or JPEG file (required unless -audit) |
-| `-overlap fraction` | `0.25` | border feathering overlap fraction (0.05..0.5) |
-
-## kiln texsheet
-
-Pack ordered frames into a flipbook sprite sheet or unpack a sheet into frames.
-
-```sh
-kiln texsheet [flags] <frame1> [frame2 ...] | <sheet.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bg color` | `transparent` | background fill color (transparent, #RRGGBB or #RRGGBBAA; pack mode) |
-| `-cell-size WxH` |  | target cell resolution WxH in pixels for pack mode (defaults to first frame size) |
-| `-cols N` |  | grid columns N (0 = auto ceil(sqrt(frames)) in pack mode; >= 1 required in unpack mode) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-frames N` |  | maximum frames N to unpack (0 = cols\*rows; unpack mode) |
-| `-meta file` |  | optional output JSON manifest file with normalized UV rects (pack mode) |
-| `-mode mode` | `pack` | operation mode (pack or unpack) |
-| `-o .png` |  | output sprite sheet .png file (required in pack mode) |
-| `-out-dir directory` |  | output directory for unpacked frame\_NNN.png files (required in unpack mode) |
-| `-padding pixels` |  | padding in pixels between adjacent grid cells (>= 0) |
-| `-rows N` |  | grid rows N (>= 1 required in unpack mode) |
-
-## kiln texstamp
-
-Composite a decal, logo, stencil or grime overlay onto a texture.
-
-```sh
-kiln texstamp [flags] <base-image> <decal-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blend mode` | `normal` | blend mode (normal, multiply, screen, overlay or add) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output image file (required; .png, .jpg or .jpeg) |
-| `-opacity opacity` | `1` | stamp opacity (0..1) |
-| `-rotate degrees` |  | clockwise rotation in degrees around stamp center |
-| `-scale scale` | `1` | uniform decal scale factor (> 0) |
-| `-tile` |  | wrap out-of-bounds stamp pixels toroidally across opposite texture edges |
-| `-u U` | `0.5` | normalized horizontal center U in 0..1 |
-| `-v V` | `0.5` | normalized vertical center V in 0..1 |
-| `-x coord` |  | pixel X center coord on base image (mutually exclusive with -u/-v) |
-| `-y coord` |  | pixel Y center coord on base image (mutually exclusive with -u/-v) |
-
-## kiln theater
-
-Generate procedural proscenium stages, velvet seats, spotlight rigs, Art Deco ticket marquees, orchestra stands, 35mm film projectors, stage curtains and grand auditoriums.
-
-```sh
-kiln theater [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with opera, Art Deco, noir or concert lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `opera-crimson` | material style: opera-crimson, art-deco-gold, indie-noir, concert-neon |
-| `-type preset` | `proscenium-stage` | theater preset: proscenium-stage, velvet-seats, spotlight-rig, ticket-marquee, orchestra-stand, projector-booth, velvet-curtain, grand-auditorium |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln topo
-
-Apply Blender Edit Mode mesh topology and shading operations (subdivide, poke, flat, smooth, flip).
-
-```sh
-kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels count` | `1` | subdivision level count (1-4, used by subdivide) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-topo.glb) |
-| `-op op` | `subdivide` | topology or shading op: subdivide, poke, flat, smooth or flip |
-| `-poke-offset metres` |  | outward centroid offset in metres along each face normal (used by poke) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after topology or normal updates |
-
-## kiln trimtex
-
-Generate horizontally-seamless procedural PBR trim-sheet texture sets and UV band layout.
-
-```sh
-kiln trimtex [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx` |  | flip normal map green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for PBR maps and trimsheet.json (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture resolution in pixels (64..2048) |
-| `-theme theme` | `scifi-panel` | trim-sheet theme: scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
-| `-wear amount` | `0.3` | edge wear, grime, and roughness variation amount (0..1) |
-
-## kiln truss
-
-Convert mesh edges into structural truss struts, cages and joint nodes.
-
-```sh
-kiln truss [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color #RRGGBB` | `#3a4048` | strut material sRGB hex colour #RRGGBB |
-| `-feature-angle degrees` |  | dihedral angle threshold in degrees (0-180); when > 0, skips interior edges between faces flatter than this angle |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-original` |  | retain the original solid mesh underneath the generated truss frame |
-| `-metallic f` | `0.75` | strut material PBR metallic factor f in \[0, 1\] |
-| `-node-scale f` | `1.25` | joint node radius multiplier f relative to -radius (0.5-3.0) |
-| `-nodes` | `true` | place spherical/octahedral joint connector nodes at vertices incident to kept edges |
-| `-o .glb` |  | output .glb file path (required) |
-| `-radius metres` | `0.025` | strut cylinder radius in metres (> 0) |
-| `-roughness f` | `0.35` | strut material PBR roughness factor f in \[0, 1\] |
-| `-sides N` | `6` | radial segments N per strut (3-12) |
-
-## kiln unwrap
-
-Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
-
-```sh
-kiln unwrap [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | projection axis: y, x, or z |
-| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (required) |
-| `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
-| `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
-| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
-| `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
-
-## kiln uvxform
-
-Translate, scale/tile, rotate, flip, normalize or clamp UV coordinates on a GLB with optional material filtering.
-
-```sh
-kiln uvxform [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-channel channel` |  | UV channel to transform: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
-| `-clamp` |  | clamp output UV coordinates into \[0, 1\] after transforms |
-| `-flip-u` |  | mirror U coordinates around -pivot (2\*pivotU - u) |
-| `-flip-v` |  | mirror V coordinates around -pivot (2\*pivotV - v) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material index` | `-1` | restrict transform to primitives with this material index (-1 transforms all primitives) |
-| `-normalize` |  | remap UV bounding box into \[0, 1\] before applying transforms |
-| `-o file` |  | output GLB file (required, must end with .glb) |
-| `-offset u,v` | `0,0` | UV translation as u,v |
-| `-pivot u,v` | `0.5,0.5` | UV pivot u,v for -flip-u, -flip-v, -scale and -rotate |
-| `-recalc-tangents` | `true` | recompute glTF tangents on transformed primitives when -channel is 0 |
-| `-rotate degrees` |  | counter-clockwise UV rotation in degrees around -pivot |
-| `-scale su,sv` | `1,1` | UV scale/tiling as su,sv or uniform \`s\` around -pivot |
-
-## kiln vtxbake
-
-Bake procedural vertex color masks (ao, curvature, height, slope, island or 4-channel pack) into glTF COLOR\_0.
-
-```sh
-kiln vtxbake [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (0.1-4.0) |
-| `-invert` |  | invert baked channel values (1 - v) after contrast |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `ao` | vertex bake mode: ao, curvature, height, slope, island or pack (R=AO G=Curvature B=Height A=Slope) |
-| `-o .glb` |  | required output .glb path |
-| `-radius distance` |  | maximum AO ray distance in metres (0 = auto 0.25 \* bounding diagonal) |
-| `-samples count` | `16` | hemisphere ray count per vertex for ao/pack (4-64) |
-| `-seed seed` | `1` | deterministic seed for -mode island colors |
-
-## kiln weld
-
-Weld coincident vertices by distance while preserving hard-edge normals and UV seams.
-
-```sh
-kiln weld [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-dist meters` | `0.0001` | spatial merge threshold in meters (>0) |
-| `-ignore-uv` |  | weld vertices across UV seams regardless of -uv-tol |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-normal-deg degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
+| `-legs count` |  | support leg or column count (0 uses preset default, or 3..8) |
+| `-length meters` |  | platform length along X in meters (0 uses preset default) |
 | `-o file` |  | output GLB file (required) |
-| `-recalc-normals` |  | recompute area-weighted smooth normals after welding |
-| `-recalc-tangents` | `true` | recompute glTF tangents after welding |
-| `-uv-tol <0` | `0.0001` | maximum UV distance to allow welding (\<0 ignores UVs) |
+| `-preset preset` | `offshore` | oil rig preset: offshore, pumpjack, semisub, jackup, fortress |
+| `-seed seed` | `1` | deterministic PRNG seed for crane, armor, and flame variation |
+| `-segments segments` | `12` | radial segments for cylindrical legs, silos, and flames (6..32) |
+| `-steel-color color` |  | structural steel jacket and derrick color in #RRGGBB hex (empty uses preset default) |
+| `-warning-color color` |  | safety-yellow cranes, railings, and markings color in #RRGGBB hex (empty uses preset default) |
+| `-width meters` |  | platform width along Z in meters (0 uses preset default) |
 
-## kiln windmill
+## kiln meshpolicecar
 
-Generate procedural windmill, waterwheel mill, grain silo, millstone press, flour wagon, wooden sluice, hay crane, and mill homestead assets.
+Generate procedural police vehicle GLBs (cruiser, suv, swat, pursuit, spinner).
 
 ```sh
-kiln windmill [flags]
+kiln meshpolicecar [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-antennas antennas` | `2` | number of trunk/roof whip antennas (0..6) |
+| `-blue-light-color color` |  | emissive blue emergency light color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall vehicle height in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with pastoral golden-hour lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `dutch-brick` | architectural material style: dutch-brick, alpine-timber, stone-medieval, weathered-frontier |
-| `-type preset` | `dutch-windmill` | rural grain-mill preset: dutch-windmill, waterwheel-mill, grain-silo, millstone-press, flour-wagon, wooden-sluice, hay-crane, mill-homestead |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-length length` |  | overall vehicle length in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `cruiser` | vehicle preset: cruiser, suv, swat, pursuit, or spinner |
+| `-primary-color color` |  | primary body paint color in #RRGGBB hex (empty uses preset default) |
+| `-push-bar` | `true` | add front steel push-bumper ram bar |
+| `-red-light-color color` |  | emissive red emergency light color in #RRGGBB hex (empty uses preset default) |
+| `-secondary-color color` |  | contrasting door/roof panel color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial segments for wheels, pods, and lights (8..64) |
+| `-tire-color color` |  | rubber tire and pad color in #RRGGBB hex (empty uses preset default) |
+| `-trim-color color` |  | steel push-bar, rim, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses preset default) |
+| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
 
-## kiln winery
+## kiln meshambulance
 
-Generate procedural vineyard, winery and stone cellar props (cask racks, grape presses, vine rows, tasting bars, bottle vaults, copper stills, cellar arches and complete wine cellars).
+Generate procedural emergency ambulance GLBs (box, van, military, vintage, cyberpunk).
 
 ```sh
-kiln winery [flags]
+kiln meshambulance [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-cross-color color` |  | medical cross emblem PBR base color in #RRGGBB hex |
+| `-door-open fraction` |  | rear door or ramp open fraction in \[0, 1\] |
+| `-height height` | `2.9` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm cellar lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `tuscan-stone` | material style: tuscan-stone, bordeaux-oak, napa-modern, aged-crypt |
-| `-type preset` | `cask-rack` | winery preset: cask-rack, grape-press, vine-row, tasting-bar, bottle-vault, copper-still, cellar-arch, winery-cellar |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-length length` | `6.8` | overall vehicle length in meters (> 0) |
+| `-light-color color` |  | emergency lightbar and strobe emissive color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | body paint PBR base color in #RRGGBB hex |
+| `-preset preset` | `box` | ambulance preset: box, van, military, vintage, or cyberpunk |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `20` | radial segments for wheels, beacons, and thrusters (8..64) |
+| `-stripe-color color` |  | accent stripe or panel PBR base color in #RRGGBB hex |
+| `-tire-color color` |  | rubber tire and underbody PBR base color in #RRGGBB hex |
+| `-wheel-radius radius` | `0.44` | wheel or thruster radius in meters (> 0) |
+| `-width width` | `2.4` | overall vehicle width in meters (> 0) |
+
+## kiln meshtaxi
+
+Generate procedural urban taxi GLBs (nyc, london, tokyo, tuktuk, hovercab).
+
+```sh
+kiln meshtaxi [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-checkered` | `true` | include side checkered beltline or roofline accent trim |
+| `-chrome-color color` |  | chrome bumper, grille, and rim color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall vehicle height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall vehicle length in meters (0 uses preset default) |
+| `-light-color color` |  | emissive roof sign and accent light color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `nyc` | taxi preset: nyc, london, tokyo, tuktuk, or hovercab |
+| `-roof-sign` | `true` | include illuminated rooftop TAXI / FOR HIRE / lantern / holo-beacon sign |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle vehicle detail variation |
+| `-segments segments` | `18` | radial segments for wheels, lamps, and pods (8..48) |
+| `-tire-color color` |  | tire rubber color in #RRGGBB hex (empty uses preset default) |
+| `-trim-color color` |  | trim and checkered dark color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses preset default) |
+| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
+
+## kiln meshfiretruck
+
+Generate procedural aerial-ladder, pumper, airport ARFF, wildland brush, and vintage fire truck GLBs.
+
+```sh
+kiln meshfiretruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chrome-color color` |  | chrome grille, bumper, and ladder color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall cab/body height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder-angle degrees` | `22` | aerial ladder or turret elevation degrees (0..80) |
+| `-ladder-extend extension` | `0.35` | aerial ladder or turret boom extension factor (0..1) |
+| `-ladder-yaw degrees` |  | turntable or turret yaw degrees (-180..180) |
+| `-length length` |  | overall vehicle length in meters (0 uses preset default) |
+| `-light-color color` |  | emissive emergency lightbar color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | cab and body paint color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `ladder` | fire truck preset: ladder, pumper, airport, brush, or vintage |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and hardware variation |
+| `-segments segments` | `20` | radial segments for wheels, cylinders, and bells (8..48) |
+| `-stripe-color color` |  | reflective stripe or brass accent color in #RRGGBB hex (empty uses preset default) |
+| `-tire-color color` |  | matte rubber tire color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
+
+## kiln meshharvester
+
+Generate procedural grain combine, corn-head, forestry, desert spice crawler, and sci-fi planetary harvester GLBs.
+
+```sh
+kiln meshharvester [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auger-angle angle` | `25` | unloading auger or crane boom swing angle in degrees |
+| `-glass-color color` |  | tinted operator cab glass color in #RRGGBB hex |
+| `-header-color color` |  | header, reel, and accent trim color in #RRGGBB hex |
+| `-header-width width` | `7.2` | front header, intake scoop, or boom span width in meters (> 0) |
+| `-height height` | `3.9` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `8.8` | overall vehicle body length in meters (> 0) |
+| `-light-color color` |  | emissive work floodlight and amber beacon color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | primary painted body and hopper color in #RRGGBB hex |
+| `-preset preset` | `combine` | harvester preset: combine, corn, forestry, spice, or scifi |
+| `-reel-angle angle` |  | pickup reel or intake drum rotation angle in degrees |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical detail variation |
+| `-segments segments` | `18` | radial mesh segments for wheels, drums, and pipes (8..64) |
+| `-steel-color color` |  | cutter bar, auger chute, and hydraulic steel color in #RRGGBB hex |
+| `-tire-color color` |  | lugged rubber tire and crawler track color in #RRGGBB hex |
+| `-width width` | `3.4` | chassis body width in meters (> 0) |
+
+## kiln meshtractor
+
+Generate procedural agricultural tractor GLBs (farm, vintage, articulated, tracked, loader).
+
+```sh
+kiln meshtractor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cab` | `true` | include enclosed glazed operator cab (false uses open ROPS station) |
+| `-front-wheel-radius radius` |  | front tire or track pod radius in meters (0 uses preset default) |
+| `-glass-color color` |  | cab glass tint color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall tractor height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall tractor length in meters (0 uses preset default) |
+| `-light-color color` |  | emissive work light color in #RRGGBB hex (empty uses preset default) |
+| `-loader-lift lift` | `0.25` | front loader arm lift fraction in \[0, 1\] for loader preset |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `farm` | tractor preset: farm, vintage, articulated, tracked, or loader |
+| `-rear-wheel-radius radius` |  | rear tire or track pod radius in meters (0 uses preset default) |
+| `-rim-color color` |  | wheel rim and grille color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for tread and detail variation |
+| `-segments segments` | `24` | radial wheel and cylinder segments (8..64) |
+| `-tire-color color` |  | rubber tire and chassis color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall tractor width in meters (0 uses preset default) |
+
+## kiln meshsnowplow
+
+Generate procedural winter snowplow and snow-clearing vehicle GLBs (highway, snowcat, blower, pickup, arctic).
+
+```sh
+kiln meshsnowplow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-angle angle` | `15` | blade yaw or chute angle in degrees (-45..45) |
+| `-blade-color color` |  | snowplow blade or auger color in #RRGGBB hex (empty = preset default) |
+| `-blade-lift lift` |  | front blade lift height in meters (0..1.2) |
+| `-blade-width width` |  | front plow blade or auger width in meters (0 = preset default) |
+| `-glass-color color` |  | tinted cab glass color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall vehicle height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall vehicle length in meters (0 = preset default) |
+| `-light-color color` |  | emissive strobe and headlight color in #RRGGBB hex (empty = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | painted cab and hopper color in #RRGGBB hex (empty = preset default) |
+| `-preset preset` | `highway` | vehicle preset: highway, snowcat, blower, pickup, or arctic |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
+| `-segments segments` | `18` | radial segments for wheels, rollers, and beacons (8..48) |
+| `-steel-color color` |  | chassis and hydraulic steel color in #RRGGBB hex (empty = preset default) |
+| `-tire-color color` |  | tires and grouser tracks color in #RRGGBB hex (empty = preset default) |
+| `-width width` |  | overall vehicle width in meters (0 = preset default) |
+
+## kiln meshgarbage
+
+Generate procedural municipal garbage truck, recycling truck, street sweeper, and roll-off hauler GLBs (rearloader, frontloader, recycling, sweeper, rolloff).
+
+```sh
+kiln meshgarbage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm-angle angle` | `15` | compactor blade, fork arm, grabber, or brush angle in degrees (-30..120) |
+| `-body-color color` |  | painted compactor body or skip-bin PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-cab-color color` |  | painted cab PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-glass-color color` |  | tinted cab glass PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `3.3` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `8.4` | overall vehicle length in meters (> 0) |
+| `-light-color color` |  | emissive roof beacon and work-light color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `rearloader` | vehicle preset: rearloader, frontloader, recycling, sweeper, or rolloff |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
+| `-segments segments` | `18` | radial segments for wheels, cylinders, and beacons (8..64) |
+| `-steel-color color` |  | dark steel chassis, hydraulics, and rails PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-tailgate-angle angle` |  | rear hopper tailgate or roll-off tilt angle in degrees (0..75) |
+| `-tire-color color` |  | heavy rubber tire PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` | `0.52` | truck wheel outer radius in meters (> 0) |
+| `-width width` | `2.5` | overall vehicle width in meters (> 0) |
+
+## kiln meshminingrig
+
+Generate procedural mining rig GLBs (bucketwheel, headframe, drillrig, scifi, stampmill) with multi-material PBR.
+
+```sh
+kiln meshminingrig [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | safety handrail and trim color in #RRGGBB hex (empty = preset default) |
+| `-boom-angle degrees` | `14` | boom, backstay, mast, or ore chute elevation degrees (-30..75) |
+| `-buckets count` |  | digging buckets, pulley spokes, drill cutters, ore pods, or stamps count (0 = preset default, 4..32) |
+| `-glow-color color` |  | emissive work floodlights, beacons, or plasma beam color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall rig height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall rig length in meters (0 = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | painted superstructure, body, or shed color in #RRGGBB hex (empty = preset default) |
+| `-preset preset` | `bucketwheel` | mining rig preset: bucketwheel, headframe, drillrig, scifi, or stampmill |
+| `-seed seed` | `1` | deterministic PRNG seed for phase and detail variation |
+| `-segments segments` | `16` | radial cylinder and wheel tessellation segments (6..48) |
+| `-steel-color color` |  | structural steel or timber truss color in #RRGGBB hex (empty = preset default) |
+| `-track-color color` |  | forged-steel buckets, tracks, cables, or stamps color in #RRGGBB hex (empty = preset default) |
+| `-wheel-radius radius` |  | bucket wheel, sheave pulley, drill head, plasma collar, or flywheel radius in meters (0 = preset default) |
+| `-width width` |  | overall rig width in meters (0 = preset default) |
+
+## kiln meshdrill
+
+Generate procedural tunnel-boring machine, mole drill tank, pillar drill press, handheld power drill, and steampunk boring auger GLBs (tbm, mole, press, handheld, steampunk).
+
+```sh
+kiln meshdrill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bit-twist turns` | `2.5` | helical twist turns along the drill bit or auger (0.5..8.0) |
+| `-brass-color color` | `#c89238` | brass/copper fittings and gauge color in #RRGGBB hex |
+| `-flutes count` | `4` | helical flute or cutter spoke count (2..12) |
+| `-height height` |  | overall height in meters (0 selects preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall length in meters (0 selects preset default) |
+| `-light-color color` |  | emissive work light or furnace color in #RRGGBB hex (empty selects preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | painted body/housing color in #RRGGBB hex (empty selects preset default) |
+| `-preset preset` | `tbm` | drill preset: tbm, mole, press, handheld, or steampunk |
+| `-radius radius` |  | base radius in meters (0 selects preset default) |
+| `-rubber-color color` | `#1c1e22` | matte rubber grip and track color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware orientation variation |
+| `-segments segments` | `24` | radial mesh segments (8..64) |
+| `-steel-color color` | `#c8d0d8` | hardened-steel drill bit and cutter color in #RRGGBB hex |
+
+## kiln meshyacht
+
+Generate procedural superyacht, sport cruiser, sailing sloop, classic mahogany runabout, and catamaran yacht GLBs.
+
+```sh
+kiln meshyacht [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | underwater light, pool, and accent color in #RRGGBB hex (empty uses preset default) |
+| `-beam beam` |  | hull beam width in meters (0 uses preset default) |
+| `-deck-color color` |  | teak or mahogany deck color in #RRGGBB hex (empty uses preset default) |
+| `-decks decks` |  | number of superstructure decks (1..5; 0 uses preset default) |
+| `-glass-color color` |  | cabin window and windscreen color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | hull and cabin height in meters (0 uses preset default) |
+| `-hull-color color` |  | sculpted hull color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall yacht length in meters (0 uses preset default) |
+| `-mast-height height` |  | mast or radar tower height in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `superyacht` | yacht preset: superyacht, sport, sailing, runabout, or catamaran |
+| `-sails` |  | include billowing mainsail and jib sails (defaults true for sailing and catamaran) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `24` | hull and curve segments (8..64) |
+| `-trim-color color` |  | chrome railing, mast, and hardware color in #RRGGBB hex (empty uses preset default) |
+
+## kiln meshwagon
+
+Generate procedural Conestoga covered, merchant, Romani vardo, prisoner cage, and alchemist peddler wagon GLBs.
+
+```sh
+kiln meshwagon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | trim, crate, barrel, and panel accent color in #RRGGBB hex (empty uses preset default) |
+| `-canvas-color color` |  | canvas canopy, awning, or curtain color in #RRGGBB hex (empty uses preset default) |
+| `-cargo` | `true` | include preset cargo, lanterns, barrels, chains, and potion props |
+| `-height height` |  | overall wagon height in meters (0 uses preset default, otherwise 1.0..4.5) |
+| `-hoops count` |  | canopy hoop, rib, or bay count (0 uses preset default, otherwise 3..12) |
+| `-iron-color color` |  | forged iron tire, bar, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | wagon bed length in meters (0 uses preset default, otherwise 1.5..8.0) |
+| `-light-color color` |  | emissive lantern, window, and potion color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `covered` | wagon preset: covered, merchant, vardo, prisoner, or peddler |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and prop variation |
+| `-segments segments` | `16` | radial cylinder and arch segments (8..48) |
+| `-spokes wheel` |  | spokes per wheel (0 uses preset default, otherwise 6..20) |
+| `-wheel-radius radius` |  | rear spoked wheel radius in meters (0 uses preset default, otherwise 0.25..1.2) |
+| `-width width` |  | wagon bed width in meters (0 uses preset default, otherwise 0.8..3.5) |
+| `-wood-color color` |  | timber bed and wheel color in #RRGGBB hex (empty uses preset default) |
+
+## kiln meshstagecoach
+
+Generate procedural Wild West stagecoach, royal carriage, gothic hearse, armored escort, and mail coach GLBs.
+
+```sh
+kiln meshstagecoach [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | coach cabin color in #RRGGBB hex (empty uses preset default) |
+| `-front-wheel-radius radius` |  | front wheel radius in meters (0 uses preset default, otherwise 0.25..1.50) |
+| `-glass-color color` |  | tinted carriage window glass color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall coach height in meters (0 uses preset default, otherwise 1.6..5.0) |
+| `-iron-color color` |  | forged iron tire, spring, and rack color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns` | `true` | mount brass/iron carriage lanterns with emissive glow |
+| `-length length` |  | overall coach length in meters (0 uses preset default, otherwise 2.0..12.0) |
+| `-light-color color` |  | emissive carriage lantern glow color in #RRGGBB hex (empty uses preset default) |
+| `-luggage` | `true` | include strapped rooftop trunks or rear cargo coffers |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `western` | coach preset: western, royal, gothic, armored, or mail |
+| `-rear-wheel-radius radius` |  | rear wheel radius in meters (0 uses preset default, otherwise 0.25..1.50) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and luggage variation |
+| `-segments segments` | `20` | radial segments for wheels, hubs, and arches (8..48) |
+| `-spokes count` |  | wheel spoke count (0 uses preset default, otherwise 6..24) |
+| `-trim-color color` |  | gold/brass trim and molding color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall coach width in meters (0 uses preset default, otherwise 1.2..4.5) |
+| `-wood-color color` |  | spoked wheel and chassis wood color in #RRGGBB hex (empty uses preset default) |
+
+## kiln meshquadbike
+
+Generate procedural off-road ATV quadbike GLBs (utility, sport, military, amphibious, scifi).
+
+```sh
+kiln meshquadbike [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-frame-color color` |  | chassis and rack frame color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `1.18` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.15` | overall vehicle length in meters (> 0) |
+| `-light-color color` |  | emissive light color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | bodywork paint color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `utility` | quadbike preset: utility, sport, military, amphibious, or scifi |
+| `-racks` | `true` | include cargo racks, ammo crate, bed rails, or rear battery pack |
+| `-seat-color color` |  | saddle seat color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle tread variation |
+| `-segments segments` | `16` | radial segments for wheels and tubes (8..48) |
+| `-steer-angle angle` |  | front wheel and handlebar steering angle in degrees (-35..35) |
+| `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` | `0.31` | outer wheel radius in meters (> 0) |
+| `-width width` | `1.18` | overall vehicle width in meters (> 0) |
+
+## kiln meshsnowmobile
+
+Generate procedural snowmobile and polar hover-sled GLBs (sport, rescue, military, vintage, scifi).
+
+```sh
+kiln meshsnowmobile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glass-color color` |  | tinted windscreen color in #RRGGBB hex (default from preset) |
+| `-height height` | `1.22` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.85` | overall vehicle length in meters (> 0) |
+| `-light-color color` |  | emissive headlight, taillight, beacon, and vent color in #RRGGBB hex (default from preset) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | nose cowl and body panel color in #RRGGBB hex (default from preset) |
+| `-preset preset` | `sport` | snowmobile preset: sport, rescue, military, vintage, or scifi |
+| `-seat-color color` |  | contoured saddle seat color in #RRGGBB hex (default from preset) |
+| `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
+| `-segments segments` | `16` | curve and cylinder tessellation segments (8..48) |
+| `-ski-length length` | `1.05` | front steering ski length in meters (> 0) |
+| `-steer-angle angle` |  | front ski and handlebar steering angle in degrees (-35..35) |
+| `-track-color color` |  | rubber drive track, ski, and grip color in #RRGGBB hex (default from preset) |
+| `-track-length length` | `1.65` | rear caterpillar drive track length in meters (> 0) |
+| `-tunnel-color color` |  | aluminum tunnel, suspension strut, and hardware color in #RRGGBB hex (default from preset) |
+| `-width width` | `1.18` | overall ski-stance width in meters (> 0) |
+
+## kiln meshjetski
+
+Generate procedural racing, standup, rescue, touring, and hydrofoil personal watercraft GLBs.
+
+```sh
+kiln meshjetski [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | racing stripe and sponson accent color in #RRGGBB hex (empty uses preset default) |
+| `-deck-color color` |  | upper deck and cowl color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall craft height in meters (0 uses preset default) |
+| `-hull-color color` |  | lower hull fiberglass/carbon color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall hull length in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `racing` | watercraft preset: racing, standup, rescue, touring, or hydrofoil |
+| `-seat-color color` |  | matte saddle seat and rubber footwell color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hull variation |
+| `-segments segments` | `20` | longitudinal hull and tube tessellation segments (8..64) |
+| `-sponsons` | `true` | add contoured side hull stabilizer sponsons |
+| `-steer-angle angle` |  | handlebar and jet-nozzle steering angle in degrees (-40..40) |
+| `-trim-color color` |  | metallic jet-nozzle, handlebar, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | maximum beam width in meters (0 uses preset default) |
+
+## kiln meshgondola
+
+Generate procedural Alpine cable-car gondola, Venetian canal boat, sky-tram, vintage ropeway car, and sci-fi sky-pod GLBs.
+
+```sh
+kiln meshgondola [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | optional emissive cabin lamp, bow lantern, or nav-strip color in #RRGGBB hex |
+| `-body-color color` |  | optional painted cabin or lacquered hull color in #RRGGBB hex |
+| `-cable-length cable-length` |  | optional overhead haul-rope or guideway cable-length in meters (0 uses preset default) |
+| `-glass-color color` |  | optional tinted panoramic glass color in #RRGGBB hex |
+| `-hanger-height hanger-height` |  | optional suspension hanger-height above cabin roof in meters (0 uses preset default) |
+| `-height height` |  | optional hull or cabin height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | optional hull or cabin length in meters (0 uses preset default) |
+| `-metal-color color` |  | optional brushed steel hanger, ferro, or carriage color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `alpine` | gondola preset: alpine, venetian, tramway, vintage, or scifi |
+| `-seats seats` |  | optional passenger seats count (0 uses preset default, otherwise 2..32) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle silhouette variation |
+| `-segments segments` | `20` | radial and hull curve segments (8..64) |
+| `-trim-color color` |  | optional trim, upholstery, or beltline color in #RRGGBB hex |
+| `-width width` |  | optional hull or cabin width in meters (0 uses preset default) |
+
+## kiln meshkayak
+
+Generate procedural kayak and double-bladed paddle GLBs (touring, whitewater, tandem, inuit, fishing).
+
+```sh
+kiln meshkayak [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cockpits cockpits` |  | number of cockpits in \[1, 2\] (0 uses preset default) |
+| `-deck-color color` |  | upper deck color in #RRGGBB hex (empty uses preset default) |
+| `-depth depth` |  | hull depth in meters in \[0.18, 0.70\] (0 uses preset default) |
+| `-hull-color color` |  | lower hull color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall hull length in meters in \[1.5, 8.0\] (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paddle` | `true` | include resting double-bladed paddle on deck |
+| `-paddle-color color` |  | double-bladed paddle color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `touring` | kayak preset: touring, whitewater, tandem, inuit, or fishing |
+| `-rocker rocker` | `-1` | bow and stern rocker upturn factor in \[0.0, 0.50\] (\< 0 uses preset default) |
+| `-seat-color color` |  | seat pan and backrest color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle rigging and paddle variation |
+| `-segments segments` | `24` | hull cross-section segments (8..64) |
+| `-trim-color color` |  | coaming, hatches, rigging, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | hull beam width in meters in \[0.40, 1.50\] (0 uses preset default) |
+
+## kiln meshsleigh
+
+Generate procedural winter sleigh GLBs (holiday, troika, dogsled, bobsled, icequeen).
+
+```sh
+kiln meshsleigh [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | body lacquer/wood/fiberglass/crystal color in #RRGGBB hex (empty uses preset default) |
+| `-cargo` | `true` | include rear cargo bay items (gift sack & boxes, trunk, supply bag, gear, or crystal chest) |
+| `-height height` |  | overall sleigh height in meters (0 uses preset default, otherwise 0.45..2.4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns` | `true` | include twin carriage lanterns, trail lamps, marker lights, or frost lanterns |
+| `-length length` |  | overall sleigh length in meters (0 uses preset default, otherwise 1.2..6.0) |
+| `-light-color color` |  | lantern glow and rune emissive color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `holiday` | sleigh preset: holiday, troika, dogsled, bobsled, or icequeen |
+| `-runner-color color` |  | runner blade and stanchion color in #RRGGBB hex (empty uses preset default) |
+| `-runner-curl curl` | `1` | front runner upturn and scroll curl factor (0.0..1.5) |
+| `-seat-color color` |  | velvet/fur/canvas/foam seat color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle variation |
+| `-segments segments` | `20` | curve and radial tessellation segments (8..48) |
+| `-trim-color color` |  | gold/brass/lashing/silver trim color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall sleigh width in meters (0 uses preset default, otherwise 0.5..2.6) |
+
+## kiln meshglider
+
+Generate procedural sailplane, hang glider, RPG wind paraglider, Da Vinci ornithopter, or sci-fi exo-glider GLBs.
+
+```sh
+kiln meshglider [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | accent stripe, trim, ribbon, or brass color in #RRGGBB hex (empty uses preset default) |
+| `-dihedral degrees` | `4` | wing dihedral angle in degrees (-20..40) |
+| `-frame-color color` |  | structural frame, spar, or wood color in #RRGGBB hex (empty uses preset default) |
+| `-glass-color color` |  | tinted canopy or visor glass color in #RRGGBB hex (empty uses preset default) |
+| `-glow-color color` |  | emissive sci-fi plasma wing and thruster color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length meters` |  | overall length in meters (0 uses preset default, otherwise 0.3..25.0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `sailplane` | glider preset: sailplane, hangglider, rpg, davinci, or scifi |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle aerodynamic and cloth variation |
+| `-segments segments` | `20` | radial and airfoil subdivision segments (8..64) |
+| `-sweep-angle degrees` | `12` | wing sweep angle in degrees (-15..55) |
+| `-wing-color color` |  | primary wing or armor color in #RRGGBB hex (empty uses preset default) |
+| `-winglets` | `true` | add upturned winglets, tip fins, or wingtip flourishes |
+| `-wingspan meters` |  | overall wingspan in meters (0 uses preset default, otherwise 0.5..40.0) |
+
+## kiln meshzeppelin
+
+Generate procedural rigid zeppelin and dirigible airship GLBs (transatlantic, military, steampunk, cyberpunk, dreadnought).
+
+```sh
+kiln meshzeppelin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-engines nacelles` | `4` | number of outboard or underslung engine nacelles (0..8) |
+| `-fin-span fin span` | `6.4` | tail stabilizer fin span in meters (> 0) |
+| `-gondola-color #RRGGBB` |  | optional gondola or superstructure #RRGGBB hex color override |
+| `-hull-color #RRGGBB` |  | optional dirigible envelope #RRGGBB hex color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `48` | overall airship length in meters (> 0) |
+| `-light-color #RRGGBB` |  | optional emissive cabin window, searchlight, or holo #RRGGBB hex color override |
+| `-metal-color #RRGGBB` |  | optional metallic nacelle, propeller, or brass #RRGGBB hex color override |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `transatlantic` | zeppelin preset: transatlantic, military, steampunk, cyberpunk, or dreadnought |
+| `-prop-angle angle` | `22` | propeller blade rotation angle in degrees |
+| `-radius radius` | `6.8` | maximum hull radius in meters (> 0) |
+| `-ribs ribs` | `14` | number of structural hull ribs (4..48) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-segments segments` | `24` | radial hull segments (8..64) |
+| `-stripe-color #RRGGBB` |  | optional stripe or camouflage #RRGGBB hex color override |
+
+## kiln meshskateboard
+
+Generate procedural skateboard, longboard, retro cruiser, electric mountainboard, and hoverboard GLBs.
+
+```sh
+kiln meshskateboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | bushing, stripe, motor, or neon trim color in #RRGGBB hex (empty uses preset default) |
+| `-deck-color color` |  | deck underside/body color in #RRGGBB hex (empty uses preset default) |
+| `-grip-color color` |  | griptape or footpad color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kick-angle angle` |  | kicktail angle in degrees (0..45; 0 uses preset default) |
+| `-length length` |  | deck length in meters (0.30..2.50; 0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `street` | board preset: street, longboard, retro, electric, or hoverboard |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
+| `-segments segments` | `20` | radial and curve tessellation segments (8..64) |
+| `-thickness thickness` |  | deck thickness in meters (0.005..0.08; 0 uses preset default) |
+| `-truck-color color` |  | truck, hardware, or thruster housing color in #RRGGBB hex (empty uses preset default) |
+| `-truck-height height` |  | truck or thruster height in meters (0.02..0.20; 0 uses preset default) |
+| `-wheel-color color` |  | wheel urethane, tire, or repulsor glow color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` |  | wheel radius in meters (0.012..0.15; 0 uses preset default) |
+| `-width width` |  | deck width in meters (0.10..0.60; 0 uses preset default) |
+
+## kiln meshcanoe
+
+Generate procedural multi-material canoe GLBs (birchbark, cedar, outrigger, dugout, aluminum) with paddles.
+
+```sh
+kiln meshcanoe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beam beam` | `0.88` | maximum hull beam (width) in meters (> 0) |
+| `-depth depth` | `0.36` | amidships hull depth in meters (> 0) |
+| `-gunwale-color #RRGGBB` |  | optional gunwale and thwart sRGB #RRGGBB color override |
+| `-hull-color #RRGGBB` |  | optional hull sRGB #RRGGBB color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `4.8` | overall hull length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-paddle-color #RRGGBB` |  | optional paddle and lashing sRGB #RRGGBB color override |
+| `-paddles paddles` | `2` | number of resting wooden paddles (0..4) |
+| `-preset preset` | `birchbark` | canoe preset: birchbark, cedar, outrigger, dugout, or aluminum |
+| `-rib-color #RRGGBB` |  | optional interior rib sRGB #RRGGBB color override |
+| `-rocker rocker` | `0.1` | bow and stern keel rocker lift in meters (>= 0) |
+| `-sail` | `true` | include Polynesian crab-claw sail on outrigger preset |
+| `-seat-color #RRGGBB` |  | optional seat and sail sRGB #RRGGBB color override |
+| `-seats seats` | `2` | number of bench seats (0..4) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic variation |
+| `-segments segments` | `24` | longitudinal hull segments (8..64) |
+
+## kiln meshraft
+
+Generate procedural survival, river, tactical, emergency, and bamboo raft GLBs (castaway, whitewater, zodiac, liferaft, bamboo).
+
+```sh
+kiln meshraft [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | optional crate/oar/motor accent sRGB #RRGGBB color override |
+| `-cargo` | `true` | include cargo props, paddles, steering oars, or outboard motor |
+| `-hull-color #RRGGBB` |  | optional hull log/tube sRGB #RRGGBB color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `3.6` | overall raft length in meters (> 0) |
+| `-light-color #RRGGBB` |  | optional emissive rescue strobe/lantern sRGB #RRGGBB color override |
+| `-log-count count` | `7` | number of hull logs, bamboo culms, or deck slats count (3..16) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `castaway` | raft preset: castaway, whitewater, zodiac, liferaft, or bamboo |
+| `-rope-color #RRGGBB` |  | optional rope lashing/grab-line sRGB #RRGGBB color override |
+| `-sail` | `true` | include mast/sail, weather canopy, bow dodger, or deck shelter |
+| `-sail-color #RRGGBB` |  | optional sailcloth/canopy/deck sRGB #RRGGBB color override |
+| `-seed seed` | `1` | deterministic PRNG seed for organic variation |
+| `-segments segments` | `16` | radial and curve tessellation segments (8..64) |
+| `-tube-radius radius` | `0.22` | log or inflatable pontoon tube radius in meters (> 0) |
+| `-width width` | `2.2` | overall raft beam width in meters (> 0) |
+
+## kiln texbone
+
+Synthesize seamless procedural weathered bone, polished ivory, porous marrow, mineralized fossil, and catacomb ossuary PBR textures.
+
+```sh
+kiln texbone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-aging level` | `0.45` | weathering patina and crevice stain level (0..1) |
+| `-crack-density density` | `0.45` | desiccation crack or mineral vein density (0..1) |
+| `-gloss level` | `0.3` | surface polish and sheen level (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output bone PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-porosity level` | `0.35` | cortical pitting and trabecular pore level (0..1) |
+| `-preset preset` | `weathered` | bone material preset (weathered, ivory, porous, fossil, ossuary) |
+| `-scale scale` | `1` | feature tiling scale multiplier (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for bone grain, cracks, and layout |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
+## kiln meshblimp
+
+Generate procedural blimp aerial prop GLBs (stadium, patrol, barrage, tour, survey).
+
+```sh
+kiln meshblimp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fin-span span` | `4.6` | tail stabilizer fin span in meters (> 0) |
+| `-gondola-color color` |  | gondola and fairing color in #RRGGBB hex (default per preset) |
+| `-hull-color color` |  | envelope fabric color in #RRGGBB hex (default per preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-led-sign` | `true` | enable glowing side LED banner and navigation/telemetry beacons |
+| `-length length` | `24` | overall envelope length in meters (> 0) |
+| `-light-color color` |  | emissive LED banner and beacon color in #RRGGBB hex (default per preset) |
+| `-metal-color color` |  | propellers, struts, and hardware color in #RRGGBB hex (default per preset) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `stadium` | blimp preset: stadium, patrol, barrage, tour, or survey |
+| `-prop-angle angle` |  | propeller or fan rotation angle in degrees |
+| `-radius radius` | `4.2` | maximum envelope radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle variation |
+| `-segments segments` | `24` | radial envelope segments (8..64) |
+| `-stripe-color color` |  | livery stripe and tail fin color in #RRGGBB hex (default per preset) |
+
+## kiln meshscooter
+
+Generate procedural urban scooter GLBs (vespa, electric, delivery, trike, cyberpunk).
+
+```sh
+kiln meshscooter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cargo-box` |  | mount a painted rear insulated cargo box (always included on delivery preset) |
+| `-chrome-color color` |  | chrome bezel, mirror, rack, and fork color in #RRGGBB hex (default: preset palette) |
+| `-height height` | `1.12` | overall scooter height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.78` | overall scooter length in meters (> 0) |
+| `-light-color color` |  | emissive headlamp, LED dash, and rim glow color in #RRGGBB hex (default: preset palette) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | body fairing/stem color in #RRGGBB hex (default: preset palette) |
+| `-preset preset` | `vespa` | scooter preset: vespa, electric, delivery, trike, or cyberpunk |
+| `-seat-color color` |  | leather saddle seat and trim color in #RRGGBB hex (default: preset palette) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial mesh segments (8..64) |
+| `-steer-angle degrees` |  | front steering turn degrees (-45..45) |
+| `-tire-color color` |  | matte rubber tire and grip color in #RRGGBB hex (default: preset palette) |
+| `-wheel-radius radius` | `0.21` | wheel outer radius in meters (> 0) |
+| `-width width` | `0.68` | overall handlebar/body width in meters (> 0) |
+
+## kiln meshsled
+
+Generate procedural winter snow sled GLBs (flyer, toboggan, skeleton, snowracer, pulk).
+
+```sh
+kiln meshsled [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#b82924` | painted knees, cushion, bumpers, or cargo color in #RRGGBB hex |
+| `-cargo` | `true` | include pull rope, cushion, saddle bumpers, brake, or strapped expedition cargo |
+| `-curl-radius radius` | `0.12` | front runner or nose curl radius in meters (> 0) |
+| `-height height` | `0.24` | overall sled height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.35` | overall sled length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `flyer` | sled preset: flyer, toboggan, skeleton, snowracer, or pulk |
+| `-rope-color color` | `#b89c6f` | hemp pull rope, straps, and grip color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle organic and cargo variation |
+| `-segments segments` | `16` | curve and tube subdivision segments (6..48) |
+| `-slats slats` | `5` | deck or planking slats count (3..12) |
+| `-steel-color color` | `#c8cfd6` | steel runners, frame, and hardware color in #RRGGBB hex |
+| `-width width` | `0.54` | overall sled width in meters (> 0) |
+| `-wood-color color` | `#c68b4a` | varnished wood slats, deck, or hull color in #RRGGBB hex |
+
+## kiln texcoral
+
+Synthesize seamless procedural tropical brain-coral, honeycomb star-coral, bleached reef limestone, living reef crust, and bioluminescent deep-sea coral PBR textures.
+
+```sh
+kiln texcoral [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-variation variation` | `0.5` | colony pigment hue and patch variation (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output coral PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-pore-depth depth` | `0.55` | calcareous pore, septa, and valley recess depth (0..1) |
+| `-preset preset` | `brain` | coral biological preset (brain, honeycomb, bleached, reef, biolum) |
+| `-ridge-freq frequency` | `1` | labyrinth ridge and corallite frequency multiplier (0.25..4) |
+| `-scale scale` | `1` | overall seamless tiling scale (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for coral colony variation |
+| `-wetness wetness` | `0.45` | marine moisture sheen wetness lowering roughness (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln meshcarriage
+
+Generate procedural historical and fantasy carriage GLBs (landau, hansom, fairytale, imperial, noble).
+
+```sh
+kiln meshcarriage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | lacquered/painted coach body color in #RRGGBB hex (empty uses preset default) |
+| `-front-wheel-radius radius` |  | front spoked wheel radius in meters (0 uses preset default, otherwise 0.20..1.40) |
+| `-height height` |  | overall carriage height in meters (0 uses preset default, otherwise 1.0..6.0) |
+| `-hood-open open` | `0.35` | folding hood, apron door, or blind open amount (0..1) |
+| `-iron-color color` |  | forged iron wheel rim, axle, and spring color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns` | `true` | include brass carriage lanterns with emissive glow |
+| `-length length` |  | overall carriage length in meters (0 uses preset default, otherwise 1.2..10.0) |
+| `-light-color color` |  | emissive lantern and crystal window color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `landau` | carriage preset: landau, hansom, fairytale, imperial, or noble |
+| `-rear-wheel-radius radius` |  | rear spoked wheel radius in meters (0 uses preset default, otherwise 0.25..1.60) |
+| `-seat-color color` |  | tufted velvet upholstery and leather hood color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and hardware variation |
+| `-segments segments` | `16` | radial curve segments (8..48) |
+| `-spokes count` | `12` | spokes per wheel count (6..24) |
+| `-trim-color color` |  | gilded brass trim and finial color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall track width in meters (0 uses preset default, otherwise 0.8..5.0) |
+| `-wood-color color` |  | wooden wheel spoke, shaft, and roof color in #RRGGBB hex (empty uses preset default) |
+
+## kiln texfeather
+
+Synthesize seamless procedural overlapping hawk, peacock, swan, raven, and parrot plumage PBR textures.
+
+```sh
+kiln texfeather [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-barb-density density` | `0.65` | angled barb striation density (0..1) |
+| `-cols cols` | `4` | overlapping feather cols across the tile (2..32) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-iridescence strength` | `0.5` | structural iridescence and sheen strength (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | primary output feather PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-overlap overlap` | `0.55` | imbricated feather overlap factor (0..1) |
+| `-preset preset` | `hawk` | plumage species preset (hawk, peacock, swan, raven, parrot) |
+| `-rows rows` | `6` | overlapping feather rows across the tile (2..32) |
+| `-seed seed` | `1` | deterministic integer seed for feather jitter, barring, and barb variation |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
+## kiln textartan
+
+Synthesize seamless procedural Scottish Highland wool tartan, buffalo-check flannel, Black Watch clan plaid, estate tweed, and picnic gingham PBR textures.
+
+```sh
+kiln textartan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fuzz intensity` | `0.35` | brushed wool nap and fiber fuzz intensity (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | primary output tartan PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-preset preset` | `royal` | tartan plaid preset (royal, flannel, blackwatch, tweed, gingham) |
+| `-scale count` | `2` | full sett repeat count across the tile (1..16) |
+| `-seed seed` | `1` | deterministic integer seed for yarn slub, nap, and wear variation |
+| `-thread-count repeat` | `64` | warp and weft threads per sett repeat (16..256) |
+| `-wear amount` | `0.15` | surface abrasion and dye fade amount (0..1) |
+| `-weave-depth depth` | `0.55` | twill or plain-weave micro-relief depth (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
+## kiln texvelvet
+
+Synthesize seamless procedural crushed velvet, tufted Victorian upholstery, embossed Baroque damask, corduroy velveteen, and theater-curtain drape PBR textures.
+
+```sh
+kiln texvelvet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crush-amount amount` | `0.65` | swirling crushed nap patch amount (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output primary velvet PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness PNG file |
+| `-pile-strength strength` | `0.75` | velvet pile depth and micro-fuzz strength (0..1) |
+| `-preset preset` | `crushed` | velvet fabric preset (crushed, tufted, damask, corduroy, curtain) |
+| `-scale scale` | `1` | pattern tiling scale multiplier (0.25..16) |
+| `-seed seed` | `1` | deterministic integer seed for nap and fiber variation |
+| `-sheen sheen` | `0.7` | grazing anisotropic velvet sheen intensity (0..1) |
+| `-tuft-count count` | `4` | diamond tuft button grid repeat count (1..16) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
+## kiln texlace
+
+Synthesize seamless procedural Chantilly floral, Gothic spiderweb, crochet doily, gold filigree, and sheer curtain lace PBR textures.
+
+```sh
+kiln texlace [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-motif-density density` | `0.55` | embroidered medallion and scroll density (0..1) |
+| `-net-density density` | `0.55` | backing tulle and lattice net density (0..1) |
+| `-o file` |  | output lace PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `chantilly` | lace fabric preset (chantilly, gothic, crochet, filigree, curtain) |
+| `-scale scale` | `1` | pattern repeat scale (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for thread tension and wear variation |
+| `-thread-thickness thickness` | `0.5` | thread and cordonnet thickness (0.1..1) |
+| `-wear wear` | `0.15` | fraying, aging, and patina wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln texfelt
+
+Synthesize seamless procedural billiard baize, architectural acoustic wool, nomadic yurt wool, craft needle-felt, and vintage fur-felt PBR textures.
+
+```sh
+kiln texfelt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fiber-density density` | `0.65` | entangled wool fiber density (0..1) |
+| `-fuzz fuzz` | `0.55` | surface micro-nap and velvety fuzz (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output felt PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale height/displacement PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-pilling pilling` | `0.25` | raised wool nub and fiber clump pilling (0..1) |
+| `-preset preset` | `baize` | felt material preset (baize, acoustic, yurt, craft, hat) |
+| `-scale scale` | `1` | fiber and mottling tiling scale (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for fiber layout and wear variation |
+| `-wear wear` | `0.3` | chalk, ball-track, brushed sheen, or mottling wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln texsuede
+
+Synthesize seamless procedural brushed buckskin suede, nubuck leather, charcoal Alcantara microsuede, saddle-stitched suede panels, and distressed tactical suede PBR textures.
+
+```sh
+kiln texsuede [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-grain-scale scale` | `1` | micro-fiber suede grain frequency scale (0.25..4) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-nap-strength strength` | `0.55` | brushed directional nap cloud strength (0..1) |
+| `-o file` |  | primary output suede PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `buckskin` | suede material preset (buckskin, nubuck, alcantara, stitched, distressed) |
+| `-scale scale` | `4` | directional nap cloud and panel repeat scale (0.5..16) |
+| `-scuff-amount amount` | `0.35` | scuff streak and burnished wear amount (0..1) |
+| `-seed seed` | `1` | deterministic integer seed for nap, scuff, and panel variation |
+| `-stitching intensity` | `0.5` | recessed seam and saddle-stitching intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln texcork
+
+Synthesize seamless procedural pressed corkboard, natural wine-stopper cork, smoked acoustic cork, raw cork-oak bark, and hexagonal cork tile PBR textures.
+
+```sh
+kiln texcork [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-variation variation` | `0.5` | per-granule and per-tile tonal variation (0..1) |
+| `-grain-size size` | `1` | cork granule or bark plate size multiplier (0.25..4) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output cork texture PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-pore-depth depth` | `0.55` | lenticel pore, binder crevice, and fissure depth (0..1) |
+| `-preset preset` | `board` | cork material preset (board, natural, smoked, raw, tiled) |
+| `-scale scale` | `1` | pattern tiling frequency scale (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for cork granule and pore layout |
+| `-wear wear` | `0.25` | pin-hole, scuff, lichen, and chamfer wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln texchevron
+
+Synthesize seamless procedural chevron oak parquet, industrial safety barrier, veined marble tile, woven textile, and sci-fi armor PBR textures.
+
+```sh
+kiln texchevron [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `45` | chevron V-seam slant degrees (15..75) |
+| `-bevel-width width` | `0.04` | seam and chamfer bevel width fraction (0..0.25) |
+| `-cols count` | `4` | number of chevron V-column pairs across U count (1..32) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | primary output chevron PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `parquet` | chevron material preset (parquet, safety, marble, fabric, scifi) |
+| `-rows count` | `8` | number of chevron strips along V count (1..64) |
+| `-seed seed` | `1` | deterministic integer seed for grain, veining, and wear variation |
+| `-wear intensity` | `0.25` | scuff, chipping, and aging wear intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
+## kiln texfoam
+
+Synthesize seamless procedural acoustic wedge foam, ocean seafoam, styrofoam beads, open-cell sponge, and tactical EVA foam PBR textures.
+
+```sh
+kiln texfoam [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cell-density density` | `1` | bubble, bead, or pore density multiplier (0.25..4) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | primary output foam PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-pore-depth depth` | `0.5` | pore, seam, or tread relief depth (0..1) |
+| `-preset preset` | `acoustic` | foam material preset (acoustic, seafoam, styrofoam, sponge, eva) |
+| `-ridge-count count` | `4` | acoustic wedge or EVA diamond tread count (1..16) |
+| `-scale scale` | `1` | pattern tiling scale multiplier (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for cellular and noise variation |
+| `-wear wear` | `0.15` | surface scuffing, compression, and aging wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln texsatin
+
+Synthesize seamless procedural bridal champagne silk satin, draped crimson gown satin, kimono brocade, shot-silk taffeta, and quilted satin PBR textures.
+
+```sh
+kiln texsatin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fold-depth depth` | `0.55` | drape fold and pillow puff depth (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output primary satin PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale displacement/height map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `champagne` | silk satin material preset (champagne, crimson, kimono, shotsilk, quilted) |
+| `-quilt-size count` | `6` | diamond quilt or kimono motif cell count per tile (2..24) |
+| `-scale scale` | `1` | drape and motif tiling scale multiplier (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for drape and weave variation |
+| `-sheen sheen` | `0.75` | directional silk luster and specular sheen (0..1) |
+| `-thread-density density` | `96` | satin warp/weft thread density per tile (16..512) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln texpaisley
+
+Synthesize seamless procedural Kashmiri silk, bandana cotton, Victorian brocade, bohemian indigo linen, and 1970s velvet paisley PBR maps.
+
+```sh
+kiln texpaisley [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic-accent intensity` | `0.35` | metallic gold thread sheen intensity (0..1) |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-motif-density density` | `0.65` | paisley boteh and floral filler density (0..1) |
+| `-o file` |  | output primary paisley PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `kashmir` | paisley textile preset (kashmir, bandana, brocade, indigo, psychedelic) |
+| `-scale scale` | `1` | pattern tiling scale multiplier (0.25..4) |
+| `-seed seed` | `1` | deterministic integer seed for paisley motif placement and variation |
+| `-wear intensity` | `0.15` | fabric fading and fiber wear intensity (0..1) |
+| `-weave-depth depth` | `0.5` | textile weave and nap relief depth (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln texhoundstooth
+
+Synthesize seamless procedural woven wool houndstooth, detective tweed, puppytooth suiting, Prince of Wales glen check, and upholstery PBR textures.
+
+```sh
+kiln texhoundstooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fuzz fuzz` | `0.35` | wool micro-fiber nap and slub fuzz (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output houndstooth PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `classic` | houndstooth fabric preset (classic, tweed, puppytooth, glencheck, upholstery) |
+| `-scale scale` | `4` | houndstooth motif repeat scale per tile (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for yarn slubs, fiber fuzz, and wear |
+| `-thread-count count` | `8` | warp/weft yarns per motif count (4..32) |
+| `-wear wear` | `0.15` | fabric pilling and dye fading wear (0..1) |
+| `-weave-depth depth` | `0.55` | yarn twill relief and crevice depth (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
+## kiln meshdrumkit
+
+Generate procedural acoustic, heavy-metal, jazz, electronic, and taiko drum kit GLBs.
+
+```sh
+kiln meshdrumkit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bass-radius radius` |  | bass or main drum radius in meters (0 uses preset default) |
+| `-chrome-color color` |  | chrome hardware, rack, or trestle color in #RRGGBB hex (empty uses preset default) |
+| `-cymbal-color color` |  | spun-bronze cymbal or brass color in #RRGGBB hex (empty uses preset default) |
+| `-cymbals cymbals` |  | number of cymbals including hi-hat (0 uses preset default, 1..8) |
+| `-head-color color` |  | drumhead, mesh, or hide color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `rock` | drum kit preset: rock, metal, jazz, electronic, or taiko |
+| `-scale scale` | `1` | overall kit scale multiplier (> 0) |
+| `-seat-color color` |  | throne leather, rope, or accent color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and stick variation |
+| `-segments segments` | `24` | radial segments for drum shells and cymbals (8..48) |
+| `-shell-color color` |  | drum shell or barrel color in #RRGGBB hex (empty uses preset default) |
+| `-throne` | `true` | include cushioned drummer throne or performer stool |
+| `-toms toms` |  | number of toms or secondary drums (0 uses preset default, 1..8) |
+
+## kiln meshguitar
+
+Generate procedural electric, acoustic, flyingv, bass guitar, and medieval lute GLBs.
+
+```sh
+kiln meshguitar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` |  | optional #RRGGBB hex override for the guitar body or soundboard |
+| `-body-depth depth` |  | body depth in meters (0 uses preset default, 0.015..0.50) |
+| `-body-width width` |  | body width in meters (0 uses preset default, 0.12..1.20) |
+| `-chrome-color #RRGGBB` |  | optional #RRGGBB hex override for pickups, bridge, tuners, and frets |
+| `-frets frets` |  | number of frets (0 uses preset default, 8..28) |
+| `-guard-color #RRGGBB` |  | optional #RRGGBB hex override for the pickguard, fretboard, or rosette |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall instrument length in meters (0 uses preset default, 0.35..3.00) |
+| `-neck-color #RRGGBB` |  | optional #RRGGBB hex override for the neck, headstock, or lute bowl |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `electric` | instrument preset: electric, acoustic, flyingv, bass, or lute |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `24` | curve and radial resolution segments (8..64) |
+| `-stand` | `true` | include a grounded display stand (tubular A-frame or wooden lute cradle) |
+| `-string-color #RRGGBB` |  | optional #RRGGBB hex override for strings and A-frame stand tubing |
+| `-strings strings` |  | number of strings (0 uses preset default, 4..12) |
+
+## kiln meshgramophone
+
+Generate procedural antique gramophone and phonograph GLBs (victorian, cylinder, victrola, portable, steampunk).
+
+```sh
+kiln meshgramophone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-height height` | `0.18` | plinth or cabinet height in meters (> 0) |
+| `-base-width width` | `0.36` | plinth or cabinet width in meters (> 0) |
+| `-brass-color color` | `#d4a63a` | horn, tonearm, crank, and hardware color in #RRGGBB hex |
+| `-crank-angle angle` | `35` | side wind-up crank angle in degrees |
+| `-felt-color color` | `#1d5e3a` | turntable felt mat and acoustic cloth color in #RRGGBB hex |
+| `-horn-flutes flutes` | `8` | number of morning-glory horn flutes (0..24) |
+| `-horn-length length` | `0.48` | acoustic horn length in meters (> 0) |
+| `-horn-radius radius` | `0.22` | acoustic horn bell mouth radius in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-label-color color` | `#b82028` | record center paper label and emblem color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `victorian` | gramophone preset: victorian, cylinder, victrola, portable, or steampunk |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-segments segments` | `24` | radial lathe and cylinder segments (8..64) |
+| `-vinyl-color color` | `#141418` | 78-RPM shellac record or wax cylinder color in #RRGGBB hex |
+| `-wood-color color` | `#5c2e16` | plinth wood or suitcase leatherette color in #RRGGBB hex |
+
+## kiln meshserverrack
+
+Generate procedural datacenter, network, retro tape mainframe, tactical, and quantum AI server rack GLBs.
+
+```sh
+kiln meshserverrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cables` | `true` | include patch cables, conduits, or liquid-coolant tubes |
+| `-chassis-color #RRGGBB` |  | optional #RRGGBB override for cabinet/frame steel material |
+| `-depth depth` |  | cabinet depth in meters (0 uses preset default) |
+| `-door-open angle` |  | front door opening angle in degrees \[0, 135\] |
+| `-glass-color #RRGGBB` |  | optional #RRGGBB override for tinted glass door/window material |
+| `-height height` |  | cabinet height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-led-a-color #RRGGBB` |  | optional #RRGGBB override for primary emissive status LEDs / coolant tubes |
+| `-led-b-color #RRGGBB` |  | optional #RRGGBB override for secondary emissive status LEDs |
+| `-metal-color #RRGGBB` |  | optional #RRGGBB override for brushed aluminum faceplates and hardware |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `datacenter` | server rack preset: datacenter, network, retro, tactical, or quantum |
+| `-seed seed` | `1` | deterministic PRNG seed for blade layout, LEDs, and cables |
+| `-segments segments` | `14` | radial segments for cylinders, reels, and cables (6..48) |
+| `-units count` |  | rack unit count U in \[4, 48\] (0 uses preset default) |
+| `-width width` |  | cabinet width in meters (0 uses preset default) |
+
+## kiln meshjukebox
+
+Generate procedural jukebox hero prop GLBs (wurlitzer, chrome, wallbox, cyberpunk, steampunk).
+
+```sh
+kiln meshjukebox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-buttons buttons` |  | selection bank push-buttons (4..40, 0 = preset default) |
+| `-chrome-color color` |  | mirror chrome or brass trim color in #RRGGBB hex (empty = preset default) |
+| `-depth depth` |  | cabinet depth in meters (0 = preset default) |
+| `-grille-color color` |  | speaker grille cloth or baffle color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall prop height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-neon-a-color color` |  | primary emissive neon color in #RRGGBB hex (empty = preset default) |
+| `-neon-b-color color` |  | secondary emissive neon or title backlight color in #RRGGBB hex (empty = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `wurlitzer` | jukebox preset: wurlitzer, chrome, wallbox, cyberpunk, or steampunk |
+| `-records records` |  | visible vinyl records, pages, bars, or gears (1..24, 0 = preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical and light variation |
+| `-segments segments` | `20` | radial arch and dome segments (8..64) |
+| `-width width` |  | cabinet width in meters (0 = preset default) |
+| `-wood-color color` |  | cabinet wood, paint, or chassis color in #RRGGBB hex (empty = preset default) |
+
+## kiln meshpiano
+
+Generate procedural concert grand, saloon upright, Baroque harpsichord, Rhodes electric, and synth workstation piano GLBs.
+
+```sh
+kiln meshpiano [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include matching tufted bench or wooden swivel stool |
+| `-black-key-color color` |  | ebony black key color in #RRGGBB hex |
+| `-body-color color` |  | piano case color in #RRGGBB hex (empty uses preset default) |
+| `-brass-color color` |  | brass harp, pedal, hinge, or chrome hardware color in #RRGGBB hex |
+| `-felt-color color` |  | soundboard felt, bench cushion, or emissive synth LCD color in #RRGGBB hex |
+| `-height height` |  | closed case height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | front-to-back case length in meters (0 uses preset default) |
+| `-lid-angle angle` | `35` | propped lid opening angle in degrees (0..75) |
+| `-o file` |  | output GLB file (required) |
+| `-octaves octaves` |  | keyboard octaves (2..8, 0 uses preset default) |
+| `-preset preset` | `grand` | piano preset: grand, upright, harpsichord, electric, or synth |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | curve and lathe segments (8..64) |
+| `-white-key-color color` |  | ivory white key color in #RRGGBB hex |
+| `-width width` |  | left-to-right case width in meters (0 uses preset default) |
+
+## kiln meshmicroscope
+
+Generate procedural multi-material laboratory microscope GLBs (lab, antique, stereo, electron, scifi).
+
+```sh
+kiln meshmicroscope [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm-angle angle` |  | stand arm / viewing head tilt angle in degrees (-35..35) |
+| `-body-color #RRGGBB` |  | optional primary frame sRGB #RRGGBB color override |
+| `-glass-color #RRGGBB` |  | optional optical lenses and glass slide sRGB #RRGGBB color override |
+| `-height height` |  | base prop height in meters before -scale (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color #RRGGBB` |  | optional emissive illuminator, monitor, or hologram sRGB #RRGGBB color override |
+| `-metal-color #RRGGBB` |  | optional chrome/brass barrels and knobs sRGB #RRGGBB color override |
+| `-o file` |  | output GLB file (required) |
+| `-objectives int` |  | number of objective barrels on turret/array (0 = preset default; otherwise 1..6) |
+| `-preset preset` | `lab` | microscope preset: lab, antique, stereo, electron, or scifi |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial lathe/cylinder segments (8..64) |
+| `-slide` | `true` | include glass specimen slide, cover slip, and spring clips |
+| `-stage-color #RRGGBB` |  | optional matte specimen stage and trim sRGB #RRGGBB color override |
+
+## kiln meshcamera
+
+Generate procedural 35mm SLR, twin-reel cinema, CCTV surveillance, bellows field, and cinema rig camera GLBs.
+
+```sh
+kiln meshcamera [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | camera body or wood color in #RRGGBB hex; defaults to preset palette |
+| `-chrome-color color` |  | chrome, brass, or metal hardware color in #RRGGBB hex; defaults to preset palette |
+| `-glass-color color` |  | optical lens glass color in #RRGGBB hex; defaults to preset palette |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leather-color color` |  | leatherette, bellows, or grip color in #RRGGBB hex; defaults to preset palette |
+| `-led-color color` |  | emissive recording/IR LED or monitor color in #RRGGBB hex; defaults to preset palette |
+| `-lens-length length` | `1` | lens barrel length multiplier (0.3..3.0) |
+| `-lens-radius radius` | `1` | lens barrel radius multiplier (0.5..2.0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `slr` | camera preset: slr, cinema, cctv, bellows, or rig |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `24` | radial cylinder and lens segments (8..64) |
+| `-tilt angle` |  | camera head pitch angle in degrees (-60..60) |
+| `-tripod` |  | mount camera on a 3-leg tripod stand (defaults true for cinema and bellows) |
+
+## kiln meshconsole
+
+Generate procedural control console GLBs (bridge, nuclear, studio, radar, retro).
+
+```sh
+kiln meshconsole [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-buttons buttons` | `24` | number of backlit buttons, keys, or EQ buttons (0..96) |
+| `-chassis-color color` |  | console chassis/desk color in #RRGGBB hex (defaults to preset palette) |
+| `-depth depth` | `0.9` | overall console depth in meters (> 0) |
+| `-faders faders` | `8` | number of faders, throttle levers, switches, or faders (0..32) |
+| `-height height` | `1.15` | overall console height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-led-a-color color` |  | primary emissive indicator/SCRAM color in #RRGGBB hex |
+| `-led-b-color color` |  | secondary emissive indicator/status color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `bridge` | console preset: bridge, nuclear, studio, radar, or retro |
+| `-screen-color color` |  | emissive display, CRT, or gauge backlight color in #RRGGBB hex |
+| `-screens screens` | `2` | number of monitors, radar scopes, or dial/VU screens (0..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for control and indicator variation |
+| `-segments segments` | `16` | radial curvature segments (8..64) |
+| `-trim-color color` |  | brushed metal trim, bezel, and hardware color in #RRGGBB hex |
+| `-width width` | `1.8` | overall console width in meters (> 0) |
 
 ## kiln skill
 
