@@ -17434,6 +17434,33 @@ kiln meshmonastery [flags]
 | `-width width` | `18` | compound footprint width in meters (> 0) |
 | `-wood-color color` |  | carved timber balcony, door, and column color in #RRGGBB hex (default: preset palette) |
 
+## kiln meshmosque
+
+Generate procedural mosque landmark GLBs (ottoman, persian, moorish, mughal, sahel).
+
+```sh
+kiln meshmosque [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `16` | prayer hall depth in meters (> 0) |
+| `-dome-color color` |  | dome or roof color in #RRGGBB hex (preset default when empty) |
+| `-dome-radius radius` | `4.8` | central dome radius in meters (> 0) |
+| `-gold-color color` |  | gilded brass finial and lantern color in #RRGGBB hex (preset default when empty) |
+| `-hall-height height` | `8.5` | prayer hall wall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-minaret-height height` | `22` | minaret tower height in meters (> 0) |
+| `-minarets towers` | `4` | number of minaret towers (0..4) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `ottoman` | architectural preset: ottoman, persian, moorish, mughal, or sahel |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle architectural variation |
+| `-segments segments` | `20` | radial mesh segments (8..48) |
+| `-tile-color color` |  | glazed tile or inlay accent color in #RRGGBB hex (preset default when empty) |
+| `-trim-color color` |  | carved timber and arch trim color in #RRGGBB hex (preset default when empty) |
+| `-wall-color color` |  | wall masonry/marble/adobe color in #RRGGBB hex (preset default when empty) |
+| `-width width` | `16` | prayer hall width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
