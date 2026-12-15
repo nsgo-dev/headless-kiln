@@ -15915,6 +15915,27 @@ kiln meshclockworkorrery [flags]
 | `-style style` | `grand` | orrery style: grand, armillary, or arcane |
 | `-width width` | `1.2` | overall orrery width in meters (> 0) |
 
+## kiln meshobservatorydome
+
+Generate procedural astronomical observatory slit dome, telescope, and tower GLBs (classic, modern, steampunk).
+
+```sh
+kiln meshobservatorydome [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `8` | overall observatory footprint depth in meters (> 0) |
+| `-elev elevation` | `42` | telescope elevation angle in degrees (15..75) |
+| `-height height` | `10` | overall observatory height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing interior observatory console, windows, and warning beacon |
+| `-o file` |  | output GLB file (required) |
+| `-open opening` | `0.65` | dome slit shutter opening fraction (0.0..1.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
+| `-style style` | `classic` | observatory style: classic, modern, or steampunk |
+| `-width width` | `8` | overall observatory footprint width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
