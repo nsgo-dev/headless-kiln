@@ -16838,6 +16838,26 @@ kiln meshcontainership [flags]
 | `-style style` | `panamax` | freighter style: panamax, feeder, or bulk |
 | `-width width` | `32` | hull beam width in meters (> 0) |
 
+## kiln meshsailboat
+
+Generate procedural Bermudan cruising sloop, two-masted ocean ketch yacht, and gaff-rigged wooden cutter sailboat GLBs (sloop, ketch, cutter).
+
+```sh
+kiln meshsailboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall length depth along Z in meters (0 = style default; 0.5..50.0) |
+| `-height height` |  | overall masthead height along Y in meters (0 = style default; 0.5..50.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing warm cabin portlights and red/green bow navigation lights |
+| `-o file` |  | output GLB file (required) |
+| `-sails` | `true` | hoist billowing full sails (false leaves bare masts, booms, and rigging) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle sail billow and helm variation |
+| `-style style` | `sloop` | sailboat style: sloop, ketch, or cutter |
+| `-width width` |  | overall beam width along X in meters (0 = style default; 0.5..50.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
