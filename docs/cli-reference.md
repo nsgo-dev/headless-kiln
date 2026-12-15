@@ -20505,6 +20505,26 @@ kiln meshairhockey [flags]
 | `-strikers int` | `2` | number of mallets/strikers on the rink (2 or 4) |
 | `-theme theme` |  | material color theme: classic, neon, retro, or ice (default depends on preset) |
 
+## kiln meshtrampoline
+
+Generate procedural backyard, Olympic, park, rebounder, water, and octagonal trampoline GLBs.
+
+```sh
+kiln meshtrampoline [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder` | `true` | include access ladder or boarding step |
+| `-net` | `true` | include safety enclosure net and poles |
+| `-out file` |  | output GLB file (required) |
+| `-pad-color color` | `blue` | vinyl spring pad color: blue, green, red, black, or yellow |
+| `-preset preset` | `backyard` | trampoline preset: backyard, olympic, park, rebounder, water, or octagon |
+| `-radius radius` |  | mat/frame radius in meters (0 uses preset default, valid range 0.35..8.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for spring phase and weave variation |
+| `-springs springs` |  | visible radial springs count (0 uses preset default, valid range 8..120) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
