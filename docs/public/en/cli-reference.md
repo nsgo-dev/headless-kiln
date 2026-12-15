@@ -25780,6 +25780,35 @@ kiln meshnoticeboard [flags]
 | `-style style` | `village` | noticeboard style: village, trailhead, or shrine |
 | `-width width` |  | overall board width in meters (0 uses style default; 0.8..5.0) |
 
+## kiln texscale
+
+Generate seamless procedural dragon, scale-mail armor, and koi fish scale PBR textures.
+
+```sh
+kiln texscale [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` | `8` | overlapping scale columns across X (2..64) |
+| `-height height` |  | output texture height in pixels (16..4096; defaults to -size) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height) |
+| `-o file` |  | primary output scale texture PNG file (required) |
+| `-out-albedo file` |  | optional companion seamless albedo PNG file |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-metallic file` |  | optional companion seamless grayscale metallic PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-overlap overlap` | `0.55` | imbricated scale overlap factor (0.1..0.9) |
+| `-rows rows` | `10` | overlapping scale rows across Y (2..64) |
+| `-seed seed` | `42` | deterministic integer seed for scale jitter, pigment, and micro-detail |
+| `-size pixels` | `256` | square texture pixels (16..4096) when -width or -height is unset |
+| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi) |
+| `-wear intensity` | `0.35` | edge wear, patina, or organic mottling intensity (0..1) |
+| `-width width` |  | output texture width in pixels (16..4096; defaults to -size) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
