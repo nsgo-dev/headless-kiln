@@ -16956,6 +16956,31 @@ kiln texbamboo [flags]
 | `-weathering intensity` | `0.25` | age mottling, sun-bleach, and patina intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshfortress
+
+Generate procedural Vauban star-fort, coastal sea-fort, timber stockade, dwarven stronghold, and sci-fi shield citadel GLBs.
+
+```sh
+kiln meshfortress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | emissive brazier, shield-emitter, beacon, or banner color in #RRGGBB hex (default depends on preset) |
+| `-bastion-depth depth` | `4.5` | outward bastion projection depth in meters (> 0) |
+| `-bastions bastions` | `5` | number of corner bastions or casemate bays (3..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `starfort` | fortress preset: starfort, seafort, stockade, stronghold, or scifi |
+| `-radius radius` | `18` | main perimeter radius in meters (> 0) |
+| `-roof-color color` |  | roof, turret, and gate color in #RRGGBB hex (default depends on preset) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-segments segments` | `16` | radial segments for cylindrical towers, walls, and spires (6..64) |
+| `-towers` | `true` | add corner watchtowers, bartizans, or perimeter turret pylons |
+| `-trim-color color` |  | rampart deck, courtyard, and trim color in #RRGGBB hex (default depends on preset) |
+| `-wall-color color` |  | wall masonry/concrete/timber/alloy color in #RRGGBB hex (default depends on preset) |
+| `-wall-height height` | `6` | curtain wall height in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
