@@ -17833,6 +17833,26 @@ kiln meshanvilforge [flags]
 | `-tools` | `true` | include blacksmith cross-peen hammer, iron tongs, and forged steel billet on the anvil face |
 | `-width width` |  | overall X width in metres (0 uses style default; else in \[0.2, 20\]) |
 
+## kiln meshalchemyvat
+
+Generate procedural steampunk alchemist distillation vat, sci-fi bio-specimen stasis tank, and arcane mana-crystal containment cylinder GLBs.
+
+```sh
+kiln meshalchemyvat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall vat depth in meters (0 = style default) |
+| `-fill level` | `0.8` | internal liquid level fraction in \[0.0, 1.0\] |
+| `-height height` |  | overall vat height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing luminescent liquid, bubbles, core, and status gauges |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bubble positions and detail variation |
+| `-style style` | `alchemist` | vat style: alchemist, biotank, or arcane |
+| `-width width` |  | overall vat width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
