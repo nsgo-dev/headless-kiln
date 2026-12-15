@@ -25122,6 +25122,25 @@ kiln meshrunealtar [flags]
 | `-style style` | `enchanting` | altar style: enchanting, druidic, or obsidian |
 | `-width width` |  | altar footprint width in meters (0 uses style default) |
 
+## kiln meshcrystallamp
+
+Generate procedural fantasy crystal lamp GLBs (elven streetlamp, dwarven sconce pillar, wizard's desk lantern).
+
+```sh
+kiln meshcrystallamp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional overall depth in metres (0 uses style default) |
+| `-height metres` |  | optional overall height in metres (0 uses style default: 3.4m elven, 1.55m dwarven, 0.48m lantern) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate the crystal core with emissive glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for crystal facet and ornament variation |
+| `-style style` | `elven` | crystal lamp style: elven, dwarven, or lantern |
+| `-width metres` |  | optional overall width in metres (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
