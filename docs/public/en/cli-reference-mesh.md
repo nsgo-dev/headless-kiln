@@ -16657,6 +16657,26 @@ kiln meshreachstacker [flags]
 | `-style style` | `container` | reach stacker style: container, timber, or coil |
 | `-width width` | `4.2` | overall vehicle width in meters (> 0) |
 
+## kiln meshmonorail
+
+Generate procedural monorail train car and elevated guideway GLBs (straddle, retro, suspended).
+
+```sh
+kiln meshmonorail [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `15` | overall monorail car and guideway depth (length) in meters (> 0) |
+| `-height height` | `5.6` | overall monorail and guideway height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing LED nose headlights, tail strip, accent strips, and warm cabin interior glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle roof pod and guideway detail variation |
+| `-style style` | `straddle` | monorail style: straddle, retro, or suspended |
+| `-track` | `true` | include elevated concrete or steel guideway beam segment and support piers |
+| `-width width` | `3.2` | overall monorail width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
