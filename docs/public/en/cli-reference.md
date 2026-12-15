@@ -24880,6 +24880,26 @@ kiln meshplasmagun [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for variation |
 | `-style style` | `rifle` | weapon style: rifle, pistol, or cannon |
 
+## kiln meshsubmarinedock
+
+Generate procedural submarine pen drydock, deep-sea submersible moonpool, and harbor U-boat berth GLBs (pen, moonpool, berth).
+
+```sh
+kiln meshsubmarinedock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crane` | `true` | include overhead bridge crane, A-frame launch davits, or dockside jib crane |
+| `-depth depth` |  | overall dock bay depth in meters (0 uses style default) |
+| `-height height` |  | dock wall or gantry height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lights` | `true` | include emissive dock floodlights, moonpool glow, and navigation beacons |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for crane carriage and deck prop placement |
+| `-style style` | `pen` | submarine dock style: pen, moonpool, or berth |
+| `-width width` |  | overall dock bay width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
