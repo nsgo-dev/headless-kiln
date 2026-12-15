@@ -17181,6 +17181,26 @@ kiln meshdronequad [flags]
 | `-style style` | `cinema` | drone style: cinema (4-arm heavy-lift gimbal quadcopter), recon (shrouded tactical scouting UAV), or cargo (6-arm parcel delivery hexacopter) |
 | `-width meters` |  | target width in meters (0 uses style default; range \[0.15, 5.0\]) |
 
+## kiln meshjeep
+
+Generate a procedural off-road jeep GLB (military Willys, lifted trail 4x4, or safari canopy).
+
+```sh
+kiln meshjeep [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target length/depth in meters (0 uses style default; range \[1.5, 10.0\]) |
+| `-height meters` |  | target height in meters (0 uses style default; range \[0.8, 5.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing twin round headlamps, off-road lightbar, and red taillights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for wheel rotation and detail variation |
+| `-style style` | `military` | jeep style: military (WWII Willys MB), trail (lifted 4x4 Wrangler), or safari (open-air wildlife canopy) |
+| `-top` | `true` | include canvas canopy roof or roll-cage soft top |
+| `-width meters` |  | target width in meters (0 uses style default; range \[0.8, 6.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
