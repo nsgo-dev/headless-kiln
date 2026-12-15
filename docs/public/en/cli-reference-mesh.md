@@ -14779,6 +14779,27 @@ kiln meshnewsstand [flags]
 | `-style style` | `nyc` | newsstand style: nyc, parisian, or tokyo |
 | `-width width` |  | kiosk width in metres (0 uses style default) |
 
+## kiln meshcoaltower
+
+Generate procedural railroad concrete coaling tower, timber trestle coal stage, and mine coal tipple GLBs.
+
+```sh
+kiln meshcoaltower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chutes` | `true` | include counterweighted coal-delivery chutes or discharge hoppers |
+| `-coal` | `true` | include heaped coal bunker fill and spilled ground coal piles |
+| `-depth depth` |  | overall target depth along Z in meters (0 uses style default) |
+| `-height height` |  | overall target height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder` | `true` | include caged steel access ladder, catwalk, or timber stairs |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for coal heap and structural detail variation |
+| `-style style` | `concrete` | coaling tower style: concrete, timber, or tipple |
+| `-width width` |  | overall target width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
