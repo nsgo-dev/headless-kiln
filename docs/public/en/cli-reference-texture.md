@@ -5588,6 +5588,25 @@ kiln texlimestone [flags]
 | `-tint tint` | `natural` | mineral color tint (natural, cream, honey, chalk, slate, buff, or #RRGGBB) |
 | `-wear wear` | `0.3` | weathering, pitting, and erosion wear factor (0..1) |
 
+## kiln texpatina
+
+Synthesize seamless procedural oxidized copper roof, cast-bronze statue patina, and riveted copper hull PBR maps.
+
+```sh
+kiln texpatina [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output albedo PNG file or base path prefix for 5-map PBR set (required) |
+| `-repeat repeats` | `2` | periodic pattern repeats per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for patina variation |
+| `-size pixels` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `roof` | patina surface style (roof, bronze, riveted) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint blended into the verdigris patina |
+| `-wear intensity` | `0.55` | oxidation and weathering intensity in \[0..1\] (uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
