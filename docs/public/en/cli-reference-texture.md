@@ -6918,6 +6918,25 @@ kiln texperforatedmetal [flags]
 | `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex \`color\` override |
 | `-wear wear` | `0.15` | surface wear, edge scratching, and oxidation factor (0..1) |
 
+## kiln texasphaltstripe
+
+Synthesize seamless procedural striped road asphalt PBR textures (highway centerline, zebra crosswalk, parking stall).
+
+```sh
+kiln texasphaltstripe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeats` | `2` | lane or stripe pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for aggregate, cracks, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `highway` | road asphalt stripe style (highway, crosswalk, parking) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for road marking paint |
+| `-wear wear` | `0.3` | surface wear, paint chipping, tire scuffing, and crack weathering factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
