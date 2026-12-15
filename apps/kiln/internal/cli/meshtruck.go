@@ -1,0 +1,87 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshtruckCommand = &command{
+	name:    "meshtruck",
+	summary: "Generate procedural commercial and utility trucks (pickup, semi, dump, military, fire) as multi-material PBR GLB",
+	define:  mthkDefine,
+}
+
+type mthkResult struct {
+	result
+	author.MeshTruckReport
+}
+
+func mthkDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshTruckOptions()
+	var (
+		outPath    string
+		style      string
+		length     float64
+		bedAngle   float64
+		lit        bool
+		bodyColor  string
+		trimColor  string
+		wheelColor string
+		asJSON     bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "truck `style`: pickup, semi, dump, military, or fire")
+	fs.Float64Var(&length, "length", defaults.Length, "overall truck `length` in metres (0 uses style default: 5.4m pickup, 7.2m semi/dump/military, 8.5m fire)")
+	fs.Float64Var(&bedAngle, "bed-angle", defaults.BedAngle, "dump bed tilt `angle` in degrees in [0, 45] (used by dump style)")
+	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate headlights, taillights, and fire-truck emergency lightbar")
+	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "painted cab/body material sRGB `#RRGGBB` base color (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "chrome/steel trim material sRGB `#RRGGBB` base color (empty uses style default)")
+	fs.StringVar(&wheelColor, "wheel-color", defaults.WheelColor, "rubber tire material sRGB `#RRGGBB` base color (empty uses default dark rubber)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshtruck takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshtruck needs -o <output.glb>")
+		}
+
+		opts := author.MeshTruckOptions{
+			Style:      style,
+			Length:     length,
+			BedAngle:   bedAngle,
+			Lit:        lit,
+			BodyColor:  bodyColor,
+			TrimColor:  trimColor,
+			WheelColor: wheelColor,
+		}
+
+		rep, err := author.WriteMeshTruckGLB(outPath, opts)
+		if err != nil {
+			if strings.HasPrefix(err.Error(), "meshtruck: ") &&
+				!strings.Contains(err.Error(), "export glb") &&
+				!strings.Contains(err.Error(), "mkdir") &&
+				!strings.Contains(err.Error(), "write ") {
+				return usagef("%v", err)
+			}
+			return err
+		}
+
+		doc := mthkResult{
+			result:          result{Version: jsonVersion, Command: "meshtruck"},
+			MeshTruckReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%s, %.2fm, %d verts, %d tris, bed-angle=%.1f, lit=%t)\n",
+				rep.Output, rep.Style, rep.Length, rep.Vertices, rep.Triangles,
+				rep.BedAngle, rep.Lit)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
