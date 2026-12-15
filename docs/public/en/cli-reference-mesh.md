@@ -14701,6 +14701,25 @@ kiln meshsewingloom [flags]
 | `-tilt factor` | `0.35` | frame tilt or warp-angle factor in \[0, 1\] |
 | `-width width` |  | overall frame width in meters (0 uses style default: 1.40 quilt, 1.15 silk, 1.38 tapestry) |
 
+## kiln meshrailswitch
+
+Generate procedural railroad harp switch stands, mine-cart track lever switches, and motorized track point boxes.
+
+```sh
+kiln meshrailswitch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | target overall depth along Z in metres (0 uses style default) |
+| `-height metres` |  | target overall height along Y in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and surface variation |
+| `-style style` | `harp` | switch stand style: harp, minecart, or motor |
+| `-thrown` |  | pose lever, throw rod, target vane, and signal lamp in the thrown/diverging position |
+| `-width metres` |  | target overall width along X in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
