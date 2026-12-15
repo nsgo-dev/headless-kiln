@@ -14982,6 +14982,26 @@ kiln meshfortunebox [flags]
 | `-style style` | `automaton` | fortune cabinet style: automaton, omikuji, or oracle |
 | `-width width` |  | overall cabinet width in meters (0 uses style default) |
 
+## kiln meshstrengthtester
+
+Generate procedural carnival high-striker, arcade boxing punch-bag, and vintage grip-strength tester GLBs (highstriker, boxing, grip).
+
+```sh
+kiln meshstrengthtester [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth in meters (0 uses style default) |
+| `-height height` |  | overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive carnival marquee bulbs, arcade LED score display, and dial backlight |
+| `-o file` |  | output GLB file (required) |
+| `-score score` | `0.72` | normalized score reading in \[0, 1\] positioning the sliding puck, LED gauge, or dial needle |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-style style` | `highstriker` | strength-tester style: highstriker, boxing, or grip |
+| `-width width` |  | overall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
