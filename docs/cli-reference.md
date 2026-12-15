@@ -18823,6 +18823,32 @@ kiln meshsleigh [flags]
 | `-trim-color color` |  | gold/brass/lashing/silver trim color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | overall sleigh width in meters (0 uses preset default, otherwise 0.5..2.6) |
 
+## kiln meshglider
+
+Generate procedural sailplane, hang glider, RPG wind paraglider, Da Vinci ornithopter, or sci-fi exo-glider GLBs.
+
+```sh
+kiln meshglider [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | accent stripe, trim, ribbon, or brass color in #RRGGBB hex (empty uses preset default) |
+| `-dihedral degrees` | `4` | wing dihedral angle in degrees (-20..40) |
+| `-frame-color color` |  | structural frame, spar, or wood color in #RRGGBB hex (empty uses preset default) |
+| `-glass-color color` |  | tinted canopy or visor glass color in #RRGGBB hex (empty uses preset default) |
+| `-glow-color color` |  | emissive sci-fi plasma wing and thruster color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length meters` |  | overall length in meters (0 uses preset default, otherwise 0.3..25.0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `sailplane` | glider preset: sailplane, hangglider, rpg, davinci, or scifi |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle aerodynamic and cloth variation |
+| `-segments segments` | `20` | radial and airfoil subdivision segments (8..64) |
+| `-sweep-angle degrees` | `12` | wing sweep angle in degrees (-15..55) |
+| `-wing-color color` |  | primary wing or armor color in #RRGGBB hex (empty uses preset default) |
+| `-winglets` | `true` | add upturned winglets, tip fins, or wingtip flourishes |
+| `-wingspan meters` |  | overall wingspan in meters (0 uses preset default, otherwise 0.5..40.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
