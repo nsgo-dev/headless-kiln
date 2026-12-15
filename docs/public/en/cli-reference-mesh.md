@@ -20833,6 +20833,27 @@ kiln meshgaragedoor [flags]
 | `-style style` | `sectional` | garage door style: sectional, rollup, or glazed |
 | `-width width` | `3.6` | clear bay width in meters (2.0..8.0) |
 
+## kiln meshguardshack
+
+Generate procedural security checkpoint and gatehouse guard shack GLBs (modern, military, vintage).
+
+```sh
+kiln meshguardshack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2` | booth depth along Z in meters (1.2..6.0) |
+| `-height height` | `2.8` | booth height along Y in meters (2.1..5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing interior lamp, exterior security lights, and rooftop beacon/searchlight |
+| `-material preset` |  | cladding preset: aluminum, concrete, timber, steel, or weathered (empty uses style default) |
+| `-open fraction` | `0.35` | sliding pass window and hinged entrance door opening fraction in \[0.0, 1.0\] |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for sandbag, rooftop fixture, and interior prop variation |
+| `-style style` | `modern` | guard shack style: modern, military, or vintage |
+| `-width width` | `2.4` | booth width along X in meters (1.4..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
