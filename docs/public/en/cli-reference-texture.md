@@ -6348,6 +6348,25 @@ kiln texterracottaroof [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for clay or glaze base |
 | `-wear intensity` | `0.35` | weathering, dust, lichen, moss, and glaze wear intensity (0..1) |
 
+## kiln texstuccowall
+
+Synthesize seamless procedural Mediterranean lime stucco, sun-baked adobe plaster, and peeling colonial wall PBR texture sets.
+
+```sh
+kiln texstuccowall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required) |
+| `-repeat repeat` | `3` | macro plaster pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for plaster strokes, cracks, and weathering |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `mediterranean` | stucco wall style (mediterranean, adobe, peeling) |
+| `-tint #RRGGBB` |  | optional base plaster tint #RRGGBB hex color override |
+| `-wear intensity` | `0.35` | weathering, flaking, cracking, and pitting intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
