@@ -20256,6 +20256,27 @@ kiln meshbaseball [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for bat, ball, and prop placement |
 | `-width width` | `6` | overall prop width in meters (> 0) |
 
+## kiln meshfootball
+
+Generate procedural American football goalpost, college upright, down-marker chain set, blocking sled, endzone, and rugby post GLBs.
+
+```sh
+kiln meshfootball [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls int` |  | number of footballs to include (0..24; endzone preset defaults to 3) |
+| `-crossbar height` |  | crossbar height above ground in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pads pads` | `5` | number of blocking sled pads for sled preset (1..8) |
+| `-preset preset` | `goalpost` | football prop preset: goalpost, college, downmarker, sled, endzone, or rugby |
+| `-pylons` |  | include weighted orange endzone corner pylons (enabled by default for college and endzone) |
+| `-seed seed` | `1` | deterministic PRNG seed for wind ribbons, down number, and ball placement |
+| `-upright height` |  | upright height above crossbar in meters (0 uses preset default) |
+| `-width width` |  | crossbar, chain span, or sled width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
