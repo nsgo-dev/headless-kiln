@@ -21147,6 +21147,25 @@ kiln meshmissile [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle layout variation |
 
+## kiln meshbackpack
+
+Generate procedural game-ready backpack prop GLBs (tactical, adventurer, hiking, school, scifi, courier).
+
+```sh
+kiln meshbackpack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bedroll` |  | include rolled sleeping pad/bedroll on top (default true for adventurer and hiking) |
+| `-color color` |  | pack color palette: olive, tan, leather, navy, red, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pouches pouches` | `2` | number of external pouches (1..4) |
+| `-preset preset` | `tactical` | backpack preset: tactical, adventurer, hiking, school, scifi, or courier |
+| `-scale scale` | `1` | uniform scale multiplier (0.05..20.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle organic prop variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
