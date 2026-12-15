@@ -19635,6 +19635,28 @@ kiln meshfueltanker [flags]
 | `-style style` | `highway` | fuel tanker style: highway, airfield, or cryo |
 | `-width width` |  | overall tanker width in meters (0 uses style default) |
 
+## kiln meshcranetower
+
+Generate procedural construction and shipyard tower crane GLBs (hammerhead, luffing, gantry).
+
+```sh
+kiln meshcranetower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | mast or portal height in meters (0 uses style default; 12..120) |
+| `-jib length` |  | main jib or boom length in meters (0 uses style default; 12..100) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing red aviation obstruction lights and cab floodlights |
+| `-material preset` | `yellow` | paint preset: yellow, red, blue, orange, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural micro-detail |
+| `-style style` | `hammerhead` | tower crane style: hammerhead, luffing, or gantry |
+| `-trolley fraction` | `0.55` | trolley position fraction along jib in \[0.0, 1.0\] |
+| `-width width` |  | mast section or gantry rail span width in meters (0 uses style default; 1.2..48) |
+| `-yaw angle` |  | jib slew rotation angle in degrees (-180..180) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
