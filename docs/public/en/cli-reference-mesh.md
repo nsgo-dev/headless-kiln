@@ -17221,6 +17221,27 @@ kiln meshbulldozertrack [flags]
 | `-style style` | `mining` | bulldozer style: mining (high-drive heavy crawler with U-blade & 3-shank ripper), forestry (brush-guard sweeps, root-rake blade & towing winch), or armored (military bar-armor cage & track skirts) |
 | `-width meters` |  | target width in meters (0 uses style default; range \[0.5, 30.0\]) |
 
+## kiln meshforklifttruck
+
+Generate procedural forklift truck GLBs (warehouse, reach, telehandler).
+
+```sh
+kiln meshforklifttruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `3.1` | overall vehicle length along Z in metres (1.8..6.5) |
+| `-height metres` | `2.25` | overall overhead guard or mast height along Y in metres (1.6..4.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lift ratio` | `0.15` | fork carriage or telescopic boom elevation ratio (0.0..1.0) |
+| `-lit` | `true` | enable glowing LED mast work lights, amber warning beacon, and safety spotter |
+| `-o file` |  | output GLB file (required) |
+| `-pallet` | `true` | place a weathered wooden shipping pallet and strapped crate on the forks |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle cargo and detail variation |
+| `-style style` | `warehouse` | forklift style: warehouse, reach, or telehandler |
+| `-width metres` | `1.25` | overall chassis width along X in metres (0.8..3.2) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
