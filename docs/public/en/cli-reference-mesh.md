@@ -16094,6 +16094,26 @@ kiln meshsandbox [flags]
 | `-toys` | `true` | include sculpted sandcastle, plastic bucket, shovel, rake, and dump truck |
 | `-width width` | `2.1` | overall sandbox width in meters (0.80..12) |
 
+## kiln meshhydroplane
+
+Generate procedural twin-float bush seaplane, racing hydroplane boat, and amphibious flying boat GLBs (floatplane, racer, flyingboat).
+
+```sh
+kiln meshhydroplane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `7.8` | overall fuselage or hull depth in meters (1.5..40.0) |
+| `-height height` | `2.9` | overall aircraft height in meters (0.8..15.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate wingtip navigation lights and nose landing lamp |
+| `-o file` |  | output GLB file (required) |
+| `-prop angle` |  | propeller blade rotation angle in degrees |
+| `-seed seed` | `1` | deterministic PRNG seed for panel and livery variation |
+| `-style style` | `floatplane` | hydroplane style: floatplane, racer, or flyingboat |
+| `-width width` | `9.6` | overall wingspan or beam width in meters (1.5..40.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
