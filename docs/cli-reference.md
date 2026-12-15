@@ -16428,6 +16428,32 @@ kiln meshcastle [flags]
 | `-wall-height height` | `5.5` | curtain wall height in meters (> 0) |
 | `-width width` | `18` | outer curtain wall width along X in meters (> 0) |
 
+## kiln meshlighthouse
+
+Generate procedural lighthouse landmark GLBs (coastal, stone, harbor, pharos, scifi).
+
+```sh
+kiln meshlighthouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-radius radius` | `3.2` | tower base radius in meters (> 0) |
+| `-gallery-radius radius` | `2.4` | cantilevered gallery deck radius in meters (> 0) |
+| `-height height` | `24` | overall lighthouse height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` | `#ffdf7a` | emissive beacon and lantern color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `coastal` | lighthouse preset: coastal, stone, harbor, pharos, or scifi |
+| `-roof-color color` | `#2d5c4e` | roof, cupola, and ironwork color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for architectural variation |
+| `-segments segments` | `24` | radial tower segments (8..64) |
+| `-stone-color color` | `#787670` | foundation plinth and stone annex color in #RRGGBB hex |
+| `-stripe-color color` | `#c42820` | stripe and trim band color in #RRGGBB hex |
+| `-stripes count` | `5` | alternating horizontal stripe count (0..24) |
+| `-top-radius radius` | `1.8` | tower top radius in meters (> 0) |
+| `-tower-color color` | `#e8e6e0` | main tower masonry/metal color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
