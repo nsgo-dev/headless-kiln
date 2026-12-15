@@ -7637,6 +7637,25 @@ kiln texagedconcrete [flags]
 | `-tint tint` | `natural` | concrete color tint (natural, warm, cool, aged) |
 | `-wear wear` | `0.45` | spalling, cracking, and staining wear intensity (0..1; uses style default when omitted) |
 
+## kiln texslatefloor
+
+Synthesize seamless procedural cleft slate flagstone and architectural stone floor tile PBR textures.
+
+```sh
+kiln texslatefloor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | tile course repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `ashlar` | slate floor style (ashlar, multicolor, honed) |
+| `-tint tint` | `charcoal` | slate stone tint (charcoal, bluegrey, autumn, sage, graphite) |
+| `-wear wear` | `0.3` | surface scuffing, edge chipping, and crevice dust wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
