@@ -16537,6 +16537,26 @@ kiln meshboxtruck [flags]
 | `-style style` | `moving` | box truck style: moving, reefer, or armored |
 | `-width width` | `2.5` | overall truck body width in meters (1.8..3.6) |
 
+## kiln meshambulancevan
+
+Generate procedural modular box EMS ambulance, European high-roof paramedic van, and 4x4 military field ambulance GLBs.
+
+```sh
+kiln meshambulancevan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `6.4` | overall bumper-to-bumper depth in meters (4.2..9.5) |
+| `-height height` | `2.85` | overall roof height in meters (2.0..4.2) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable emissive headlights, emergency roof lightbar, and perimeter scene flashers |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | open rear twin medical bay doors to expose interior stretcher cot |
+| `-seed seed` | `1` | deterministic PRNG seed for antenna angle, wheel rotation, and equipment variation |
+| `-style style` | `modular` | ambulance style: modular, euro, or field |
+| `-width width` | `2.35` | overall body width in meters (1.6..3.6) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
