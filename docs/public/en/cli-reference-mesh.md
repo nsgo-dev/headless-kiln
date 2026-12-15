@@ -15064,6 +15064,27 @@ kiln meshbandstand [flags]
 | `-style style` | `victorian` | bandstand style: victorian, shell, or seaside |
 | `-width width` | `8` | overall bandstand width in meters (> 0) |
 
+## kiln meshshootinggallery
+
+Generate procedural carnival midway shooting-gallery booth, Wild-West target range, and tactical indoor firing-lane GLBs.
+
+```sh
+kiln meshshootinggallery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.6` | overall gallery depth in meters (1.2..10.0) |
+| `-height height` | `2.9` | overall gallery height in meters (1.8..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive marquee bulbs, lanterns, and range spotlights |
+| `-o file` |  | output GLB file (required) |
+| `-rifles rifles` | `2` | number of gallery rifles or shooting bench stations (0..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for target and prop placement |
+| `-style style` | `carnival` | shooting gallery style: carnival, western, or tactical |
+| `-targets targets` | `6` | number of targets per track or rail (2..16) |
+| `-width width` | `3.8` | overall gallery width in meters (1.5..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
