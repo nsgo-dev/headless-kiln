@@ -20875,6 +20875,26 @@ kiln meshmillmachine [flags]
 | `-style style` | `knee` | milling machine style: knee, cnc, or boring |
 | `-width metres` | `1.5` | overall machine width along X in metres (0.9..4.5) |
 
+## kiln meshcarwash
+
+Generate procedural automated car wash gantry, self-serve spray bay, and commercial truck wash arch GLBs.
+
+```sh
+kiln meshcarwash [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | portal arch or canopy height in meters (0 uses style default; 2.5..9.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | wash bay or lane length in meters (0 uses style default; 4.0..28.0) |
+| `-lit` | `true` | enable glowing stop/go LED traffic indicators and illuminated wash-cycle signage |
+| `-material preset` | `modern` | material preset: modern, retro, industrial, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for brush phase, boom angle, and fixture variation |
+| `-style style` | `gantry` | car wash style: gantry, selfserve, or truck |
+| `-width width` |  | wash bay or portal width in meters (0 uses style default; 3.0..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
