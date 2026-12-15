@@ -6899,6 +6899,25 @@ kiln texcheckerplate [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex base metal tint override |
 | `-wear wear` | `0.3` | surface wear, boot scuffs, grime, and rust factor (0..1) |
 
+## kiln texperforatedmetal
+
+Synthesize seamless procedural perforated steel sheet, slotted ventilation panel, and micro-perforated speaker grille PBR textures (albedo, normal, roughness, AO, height).
+
+```sh
+kiln texperforatedmetal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required) |
+| `-repeat repeats` | `4` | perforation grid repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for grain, foam, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `round` | perforated metal style (round, slotted, speaker) |
+| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex \`color\` override |
+| `-wear wear` | `0.15` | surface wear, edge scratching, and oxidation factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
