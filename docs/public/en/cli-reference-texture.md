@@ -7241,6 +7241,25 @@ kiln texbrushedtitanium [flags]
 | `-tint tint` | `raw` | titanium alloy finish tint (raw, gunmetal, anodized, champagne, stealth) |
 | `-wear wear` | `0.25` | surface micro-scratch, scuff, and oxide wear intensity (0..1) |
 
+## kiln texperforatedsteel
+
+Synthesize seamless procedural perforated sheet-metal PBR textures (staggered round-hole grate, slotted louver vent, hex acoustic grille).
+
+```sh
+kiln texperforatedsteel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `round` | perforated sheet style (round, slotted, hex) |
+| `-tint tint` | `galvanized` | sheet-metal finish tint (galvanized, gunmetal, stainless, anodized, rust) |
+| `-wear wear` | `0.3` | punch-edge burr burnish, oxidation, rust, and grime wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
