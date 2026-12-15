@@ -18760,6 +18760,26 @@ kiln meshchimneystack [flags]
 | `-style style` | `victorian` | chimney style: victorian, factory, or stone |
 | `-width meters` |  | target overall width in meters (0 = style default) |
 
+## kiln meshrockingchair
+
+Generate procedural Appalachian porch rocker, Victorian velvet parlor rocker, and woven wicker conservatory rocking chair GLBs.
+
+```sh
+kiln meshrockingchair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blanket` | `true` | include draped throw blanket folded over backrest or armrest |
+| `-depth depth` |  | overall rocking chair depth in meters (0 uses style default) |
+| `-height height` |  | overall rocking chair height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for wood, weave, and drape variation |
+| `-style style` | `porch` | rocking chair style: porch, victorian, or wicker |
+| `-tilt degrees` |  | rocking pitch angle in degrees (-12 to 12, positive tilts backward) |
+| `-width width` |  | overall rocking chair width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
