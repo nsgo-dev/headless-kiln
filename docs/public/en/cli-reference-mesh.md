@@ -16297,6 +16297,26 @@ kiln meshcranetruck [flags]
 | `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker |
 | `-width width` |  | overall chassis width in meters (0 uses style default) |
 
+## kiln meshroadroller
+
+Generate procedural vibratory compactor road roller, tandem double-drum roller, and Victorian steamroller GLBs.
+
+```sh
+kiln meshroadroller [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target length/depth in meters (0 uses style default) |
+| `-height meters` |  | target height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing work floodlights and amber warning beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bolts, tread lugs, and trim variation |
+| `-steer angle` |  | articulated steering angle in degrees (-30 to 30) |
+| `-style style` | `compactor` | road roller style: compactor, tandem, or steamroller |
+| `-width meters` |  | target width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
