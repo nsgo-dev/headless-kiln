@@ -18148,6 +18148,26 @@ kiln meshbellstand [flags]
 | `-swing degrees` |  | bell or striker swing degrees in \[-25, 25\] |
 | `-width metres` | `2.4` | stand width along X in metres (> 0) |
 
+## kiln meshgargoyleperch
+
+Generate procedural gothic stone gargoyle perches, dragon-chimera parapet waterspouts, and mossy abbey statues.
+
+```sh
+kiln meshgargoyleperch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | target overall depth along Z in metres (0 uses style default) |
+| `-height metres` |  | target overall height along Y in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable eerie glowing eye sockets and perched corbel lantern glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, moss, and stone variation |
+| `-style style` | `horned` | gargoyle perch style: horned, chimera, or mossy |
+| `-width metres` |  | target overall width along X in metres (0 uses style default) |
+| `-wings factor` | `0.65` | wing spread opening factor from 0.0 (folded) to 1.0 (wide open) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
