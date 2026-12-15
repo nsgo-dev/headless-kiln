@@ -5113,6 +5113,25 @@ kiln texsequin [flags]
 | `-tint tint` | `gold` | metallic or iridescent tint (gold, silver, rose, emerald, sapphire, obsidian, holo, or #RRGGBB; defaults by style when omitted) |
 | `-wear amount` | `0.12` | surface scuffing, micro-scratches, and edge tarnish amount (0..1) |
 
+## kiln texknurling
+
+Synthesize seamless procedural machined metal grip knurling PBR textures (diamond, straight, annular).
+
+```sh
+kiln texknurling [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG output (required) |
+| `-repeat repeats` | `16` | periodic knurling pitch repeats per tile (2..128) |
+| `-seed seed` | `42` | deterministic integer seed for lathe striations, tool chatter, and wear |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `diamond` | machined knurling pattern style (diamond, straight, annular) |
+| `-tint tint` | `steel` | metal alloy finish tint (steel, gunmetal, brass, titanium, anodized, copper, or #RRGGBB) |
+| `-wear intensity` | `0.3` | peak burnishing, edge wear, and oiled crevice grime intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
