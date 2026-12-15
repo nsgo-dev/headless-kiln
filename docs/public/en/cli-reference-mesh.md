@@ -20686,6 +20686,27 @@ kiln meshluggagecart [flags]
 | `-style style` | `bellhop` | cart style: bellhop, airport, or vintage |
 | `-width width` | `0.66` | overall cart width along X in meters (> 0) |
 
+## kiln meshhospitalcart
+
+Generate procedural hospital medical crash cart and surgical trolley GLBs (crash, surgical, scifi) with drawer bank, defibrillator ECG monitor, oxygen tank, sharps bin, and IV pole.
+
+```sh
+kiln meshhospitalcart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.56` | overall closed cart depth in meters (> 0) |
+| `-height height` | `1.38` | overall cart height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate defibrillator ECG readout, status LEDs, and sci-fi accent strips |
+| `-material preset` |  | material preset: er-red, stainless, scifi-white, icu-blue, or worn (default: style preset) |
+| `-open float` | `0.35` | pull-out fraction of the active supply drawer (0..1) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for instrument, vial, and caster variation |
+| `-style style` | `crash` | hospital cart style: crash, surgical, or scifi |
+| `-width width` | `0.78` | overall cart width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
