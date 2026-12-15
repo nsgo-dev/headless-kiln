@@ -6272,6 +6272,25 @@ kiln texcanvasfabric [flags]
 | `-tint #RRGGBB` |  | optional hex color #RRGGBB override for fabric dye tint |
 | `-wear wear` | `0.25` | fading, creasing, staining, or fraying wear intensity (0..1) |
 
+## kiln texbamboomat
+
+Synthesize seamless procedural woven split-bamboo screen mat, charred dark bamboo panel, and lashed coastal reed fencing PBR textures.
+
+```sh
+kiln texbamboomat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-repeat repeat` | `3` | periodic pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for fiber, node, and wear variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `woven` | bamboo mat material style (woven, charred, reed) |
+| `-tint tint` |  | optional hex color tint override (e.g. #d4a259) |
+| `-wear wear` | `0.2` | aging, scuffing, and weathering wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
