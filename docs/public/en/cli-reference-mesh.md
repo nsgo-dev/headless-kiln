@@ -17000,6 +17000,26 @@ kiln meshradarvan [flags]
 | `-style style` | `news` | radar van style: news, weather, or military |
 | `-width width` | `2.3` | overall vehicle width in meters (> 0) |
 
+## kiln meshstreetsweeper
+
+Generate procedural municipal street sweeper truck, compact sidewalk vacuum sweeper, and airport runway jet-blower sweeper GLBs.
+
+```sh
+kiln meshstreetsweeper [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-brushes` | `true` | deploy rotary gutter brushes outward in sweeping position |
+| `-depth depth` | `6.4` | overall vehicle depth (length) in meters (> 0) |
+| `-height height` | `2.9` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing headlights, taillights, and amber roof strobe |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for brush bristle and trim variation |
+| `-style style` | `municipal` | sweeper style: municipal, compact, or runway |
+| `-width width` | `2.5` | overall vehicle width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
