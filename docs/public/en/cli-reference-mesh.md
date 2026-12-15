@@ -18011,6 +18011,26 @@ kiln meshpylonscifi [flags]
 | `-style style` | `alien` | pylon style: alien, relay, or cyber |
 | `-width width` |  | overall X width in meters (0 uses style default; 0.60..8.00) |
 
+## kiln meshradararray
+
+Generate procedural military phased-array, deep-space telemetry, and air-search radar tower GLBs (phased, telemetry, airsearch).
+
+```sh
+kiln meshradararray [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall depth in metres (0 uses style default) |
+| `-height metres` |  | overall height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate aviation warning beacons and control-room telemetry strips |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-style style` | `phased` | radar installation style: phased, telemetry, or airsearch |
+| `-width metres` |  | overall width in metres (0 uses style default) |
+| `-yaw degrees` | `25` | antenna azimuth rotation in degrees (-180..180) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
