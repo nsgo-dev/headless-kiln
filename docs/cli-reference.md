@@ -16530,6 +16530,35 @@ kiln meshcryopod [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for bubbles, hoses, and bio-core variation |
 | `-segments segments` | `24` | radial subdivision segments (8..64) |
 
+## kiln texpebble
+
+Synthesize seamless procedural river pebbles, zen garden stones, mosaic courtyard paving, beach shingle, and wet stream cobbles PBR textures.
+
+```sh
+kiln texpebble [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-variation variation` | `0.55` | per-pebble color and mineral variation (0..1) |
+| `-density density` | `0.78` | pebble packing density (0.1..1) |
+| `-grout-depth depth` | `0.65` | recessed sand/mortar bed depth (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output primary pebble texture PNG file (required) |
+| `-out-albedo file` |  | optional companion albedo PNG file |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `river` | pebble surface preset (river, zen, mosaic, beach, stream) |
+| `-roundness roundness` | `0.75` | pebble silhouette and crown roundness (0..1) |
+| `-scale scale` | `1` | tiling scale multiplier (0.25..4) |
+| `-seed seed` | `42` | deterministic integer seed for pebble placement and mineral variation |
+| `-wetness wetness` | `0.3` | surface wetness and specular sheen (0..1; uses preset default when omitted) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
