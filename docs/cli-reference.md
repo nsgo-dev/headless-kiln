@@ -19920,6 +19920,34 @@ kiln meshtrumpet [flags]
 | `-silver-color color` | `#d8dce2` | silver-plated body, chrome slide, and mouthpiece color in #RRGGBB hex |
 | `-valves valves` | `3` | number of piston or rotary valves (0..4) |
 
+## kiln meshmainframe
+
+Generate procedural retro and sci-fi mainframe computer bank GLBs (ibm360, bunker, vaulttec, pdp, cyberpunk).
+
+```sh
+kiln meshmainframe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | secondary panel, door, and console color in #RRGGBB hex (empty uses preset default) |
+| `-bays bays` | `3` | number of cabinet bays (1..8) |
+| `-chassis-color color` |  | painted steel cabinet color in #RRGGBB hex (empty uses preset default) |
+| `-depth depth` | `1.05` | overall mainframe depth in meters (> 0) |
+| `-glass-color color` |  | tinted glass window, CRT, and tube color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `2.05` | overall mainframe height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-led-a-color color` |  | primary emissive LED, CRT trace, or conduit color in #RRGGBB hex (empty uses preset default) |
+| `-led-b-color color` |  | secondary emissive status lamp or filament color in #RRGGBB hex (empty uses preset default) |
+| `-lights lights` | `16` | status indicator lights per register row (0..64) |
+| `-metal-color color` |  | brushed metal trim, hub, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `ibm360` | mainframe preset: ibm360, bunker, vaulttec, pdp, or cyberpunk |
+| `-reels reels` | `2` | magnetic tape reels per tape bay (0..8) |
+| `-seed seed` | `1` | deterministic PRNG seed for lamp states and reel angles |
+| `-segments segments` | `20` | radial segments for tape reels, dials, and tubes (8..64) |
+| `-width width` | `2.8` | overall mainframe bank width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
