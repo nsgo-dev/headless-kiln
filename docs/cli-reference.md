@@ -19283,6 +19283,33 @@ kiln texsuede [flags]
 | `-stitching intensity` | `0.5` | recessed seam and saddle-stitching intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texcork
+
+Synthesize seamless procedural pressed corkboard, natural wine-stopper cork, smoked acoustic cork, raw cork-oak bark, and hexagonal cork tile PBR textures.
+
+```sh
+kiln texcork [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-variation variation` | `0.5` | per-granule and per-tile tonal variation (0..1) |
+| `-grain-size size` | `1` | cork granule or bark plate size multiplier (0.25..4) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output cork texture PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-pore-depth depth` | `0.55` | lenticel pore, binder crevice, and fissure depth (0..1) |
+| `-preset preset` | `board` | cork material preset (board, natural, smoked, raw, tiled) |
+| `-scale scale` | `1` | pattern tiling frequency scale (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for cork granule and pore layout |
+| `-wear wear` | `0.25` | pin-hole, scuff, lichen, and chamfer wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
