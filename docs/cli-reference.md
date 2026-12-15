@@ -19894,6 +19894,32 @@ kiln meshharp [flags]
 | `-width width` |  | overall prop width in meters (0 = preset default) |
 | `-wood-color color` |  | frame/wood material color in #RRGGBB hex (empty = preset default) |
 
+## kiln meshtrumpet
+
+Generate procedural brass trumpet, herald fanfare trumpet, cavalry bugle, French horn, and flugelhorn GLBs (jazz, herald, bugle, frenchhorn, flugelhorn).
+
+```sh
+kiln meshtrumpet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-banner` | `true` | attach hanging embroidered heraldic banner on herald preset |
+| `-banner-color color` | `#9e1b24` | heraldic cloth banner color in #RRGGBB hex |
+| `-bell-radius radius` | `0.062` | flared acoustic bell rim radius in meters (> 0) |
+| `-brass-color color` | `#d8a638` | polished golden brass tubing and bell color in #RRGGBB hex |
+| `-cord-color color` | `#b2222c` | braided cavalry bugle cord and tassel color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `0.48` | nominal instrument length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-pearl-color color` | `#f2efe8` | mother-of-pearl valve button inlay color in #RRGGBB hex |
+| `-preset preset` | `jazz` | trumpet preset: jazz, herald, bugle, frenchhorn, or flugelhorn |
+| `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and cloth variation |
+| `-segments segments` | `20` | radial tube and lathe segments (8..64) |
+| `-silver-color color` | `#d8dce2` | silver-plated body, chrome slide, and mouthpiece color in #RRGGBB hex |
+| `-valves valves` | `3` | number of piston or rotary valves (0..4) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
