@@ -24492,6 +24492,26 @@ kiln meshsolarpod [flags]
 | `-tilt tilt` | `28` | solar array elevation tilt angle in degrees (-60..60) |
 | `-width width` | `3.6` | overall deployed width in meters (> 0) |
 
+## kiln meshpowercore
+
+Generate procedural sci-fi fusion power core column, starship capacitor bank, and portable field generator GLBs.
+
+```sh
+kiln meshpowercore [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cells cells` |  | number of energy cells or magnetic pinch rings (0 uses style default, else 2..12) |
+| `-core-color color` | `cyan` | emissive plasma color: cyan, amber, or green |
+| `-depth depth` |  | overall unit depth in meters (0 uses style default) |
+| `-height height` |  | overall unit height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-style style` | `column` | power core style: column, capacitor, or portable |
+| `-width width` |  | overall unit width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
