@@ -5208,6 +5208,25 @@ kiln texterracotta [flags]
 | `-tint tint` | `terracotta` | clay base tint (terracotta, ochre, sienna, tuscan, adobe, rose or #RRGGBB) |
 | `-wear wear` | `0.35` | surface wear, efflorescence, and chipped edge patina (0..1) |
 
+## kiln texwroughtiron
+
+Synthesize seamless procedural hammered wrought-iron, ornamental scrollwork grille, and riveted forged metal PBR textures.
+
+```sh
+kiln texwroughtiron [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `2` | pattern tile repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `hammered` | wrought-iron surface style (hammered, scrollwork, lattice) |
+| `-tint tint` | `charcoal` | forged iron finish tint (charcoal, gunmetal, bronze, verdigris, rust) |
+| `-wear wear` | `0.35` | forge-scale oxidation, rust, and edge burnish wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
