@@ -5892,6 +5892,25 @@ kiln texdryearth [flags]
 | `-tint #RRGGBB` |  | optional base soil #RRGGBB hex \`tint\` override |
 | `-wear intensity` | `0.45` | fracture, erosion, and weathering intensity (0..1) |
 
+## kiln texredclay
+
+Synthesize seamless procedural red laterite, terracotta earth, and eroded canyon clay PBR texture maps.
+
+```sh
+kiln texredclay [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeat` | `2` | periodic pattern repeat count per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for mineral, crack, and pebble variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `laterite` | red clay terrain style (laterite, terracotta, canyon) |
+| `-tint #RRGGBB` |  | optional base clay #RRGGBB hex color \`tint\` override |
+| `-wear wear` | `0.35` | weathering, desiccation cracking, and dust wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
