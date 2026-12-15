@@ -18661,6 +18661,33 @@ kiln meshstagecoach [flags]
 | `-width width` |  | overall coach width in meters (0 uses preset default, otherwise 1.2..4.5) |
 | `-wood-color color` |  | spoked wheel and chassis wood color in #RRGGBB hex (empty uses preset default) |
 
+## kiln meshquadbike
+
+Generate procedural off-road ATV quadbike GLBs (utility, sport, military, amphibious, scifi).
+
+```sh
+kiln meshquadbike [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-frame-color color` |  | chassis and rack frame color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `1.18` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.15` | overall vehicle length in meters (> 0) |
+| `-light-color color` |  | emissive light color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | bodywork paint color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `utility` | quadbike preset: utility, sport, military, amphibious, or scifi |
+| `-racks` | `true` | include cargo racks, ammo crate, bed rails, or rear battery pack |
+| `-seat-color color` |  | saddle seat color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle tread variation |
+| `-segments segments` | `16` | radial segments for wheels and tubes (8..48) |
+| `-steer-angle angle` |  | front wheel and handlebar steering angle in degrees (-35..35) |
+| `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` | `0.31` | outer wheel radius in meters (> 0) |
+| `-width width` | `1.18` | overall vehicle width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

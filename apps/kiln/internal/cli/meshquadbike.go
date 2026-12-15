@@ -1,0 +1,128 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshquadbikeCommand = &command{
+	name:    "meshquadbike",
+	summary: "Generate procedural off-road ATV quadbike GLBs (utility, sport, military, amphibious, scifi)",
+	define:  mqdbDefine,
+}
+
+type mqdbResult struct {
+	result
+	author.MeshQuadbikeReport
+}
+
+func mqdbDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshQuadbikeOptions()
+	var (
+		outPath     string
+		preset      string
+		length      float64
+		width       float64
+		height      float64
+		wheelRadius float64
+		racks       bool
+		steerAngle  float64
+		segments    int
+		seed        int64
+		paintColor  string
+		frameColor  string
+		tireColor   string
+		seatColor   string
+		lightColor  string
+		asJSON      bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&preset, "preset", defaults.Preset, "quadbike `preset`: utility, sport, military, amphibious, or scifi")
+	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (> 0)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
+	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "outer wheel `radius` in meters (> 0)")
+	fs.BoolVar(&racks, "racks", defaults.Racks, "include cargo racks, ammo crate, bed rails, or rear battery pack")
+	fs.Float64Var(&steerAngle, "steer-angle", defaults.SteerAngle, "front wheel and handlebar steering `angle` in degrees (-35..35)")
+	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels and tubes (8..48)")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle tread variation")
+	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "bodywork paint `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "chassis and rack frame `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "rubber tire `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "saddle seat `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive light `color` in #RRGGBB hex (empty uses preset default)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshquadbike takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshquadbike needs -o <output.glb>")
+		}
+
+		preset = strings.ToLower(strings.TrimSpace(preset))
+		switch preset {
+		case "utility", "sport", "military", "amphibious", "scifi":
+		default:
+			return usagef("-preset must be utility, sport, military, amphibious, or scifi, got %q", preset)
+		}
+
+		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
+			return usagef("-length must be finite and > 0, got %v", length)
+		}
+		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+			return usagef("-width must be finite and > 0, got %v", width)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+			return usagef("-height must be finite and > 0, got %v", height)
+		}
+		if math.IsNaN(wheelRadius) || math.IsInf(wheelRadius, 0) || wheelRadius <= 0 {
+			return usagef("-wheel-radius must be finite and > 0, got %v", wheelRadius)
+		}
+		if math.IsNaN(steerAngle) || math.IsInf(steerAngle, 0) || math.Abs(steerAngle) > 35 {
+			return usagef("-steer-angle must be in [-35, 35], got %v", steerAngle)
+		}
+		if segments < 8 || segments > 48 {
+			return usagef("-segments must be in [8, 48], got %d", segments)
+		}
+
+		opts := author.MeshQuadbikeOptions{
+			Preset:      preset,
+			Length:      length,
+			Width:       width,
+			Height:      height,
+			WheelRadius: wheelRadius,
+			Racks:       racks,
+			SteerAngle:  steerAngle,
+			Segments:    segments,
+			Seed:        seed,
+			PaintColor:  paintColor,
+			FrameColor:  frameColor,
+			TireColor:   tireColor,
+			SeatColor:   seatColor,
+			LightColor:  lightColor,
+		}
+
+		rep, err := author.WriteMeshQuadbikeGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mqdbResult{
+			result:             result{Version: jsonVersion, Command: "meshquadbike"},
+			MeshQuadbikeReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (preset=%s, wheels=%d, racks=%t, steer=%.1f, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Preset, rep.Wheels, rep.Racks, rep.SteerAngle, rep.Vertices, rep.Triangles, rep.Submeshes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
