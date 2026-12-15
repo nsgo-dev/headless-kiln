@@ -24116,6 +24116,30 @@ kiln meshairlock [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, bolt, and breach variation |
 
+## kiln meshshieldgen
+
+Generate procedural sci-fi energy shield generator GLBs (dome, pylon, portable, relay).
+
+```sh
+kiln meshshieldgen [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` | `true` | energize emissive plasma core, emitter strips, and status beacons |
+| `-armor-color color` | `#3d4650` | gunmetal armor chassis color in #RRGGBB hex |
+| `-coil-color color` | `#c4783e` | copper induction coil color in #RRGGBB hex |
+| `-coils coils` |  | emitter/accelerator coils count (0 uses style default; range 2..12) |
+| `-core-color color` | `#24dcff` | emissive energy field core color in #RRGGBB hex |
+| `-depth depth` |  | overall Z depth in meters (0 uses style default) |
+| `-fins fins` |  | radiator or projector fins count (0 uses style default; range 3..8) |
+| `-height height` |  | overall Y height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for gimbal angle and conduit variation |
+| `-style style` | `dome` | generator style: dome, pylon, portable, or relay |
+| `-width width` |  | overall X width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
