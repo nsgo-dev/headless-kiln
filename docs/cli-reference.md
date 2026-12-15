@@ -20610,6 +20610,26 @@ kiln meshbleachers [flags]
 | `-rows rows` | `5` | number of seating rows (3..12) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 
+## kiln meshpodium
+
+Generate procedural winners podium, trophy plinth, press lectern, and ceremony stage GLBs (olympic, motorsport, lectern, esports, award, marble).
+
+```sh
+kiln meshpodium [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-backdrop` |  | include sponsor or ceremony backdrop wall (preset default applies if omitted) |
+| `-finish finish` |  | material finish: classic, racing, wood, esports, or marble (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mics int` |  | number of gooseneck microphones (0..3; lectern defaults to 2 if omitted) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `olympic` | podium preset: olympic, motorsport, lectern, esports, award, or marble |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for procedural detail variation |
+| `-trophy` | `true` | include championship trophy cup (preset default applies if omitted) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
