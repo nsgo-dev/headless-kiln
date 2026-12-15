@@ -13724,6 +13724,25 @@ kiln meshstonearch [flags]
 | `-style style` | `roman` | stone arch style: roman, gothic, or canyon |
 | `-width width` | `5.6` | overall arch width in meters (1.5..40) |
 
+## kiln meshcryptgate
+
+Generate a procedural Gothic cemetery wrought-iron crypt gate, catacomb mausoleum door, or Victorian estate gate GLB.
+
+```sh
+kiln meshcryptgate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `1.6` | gate structure depth in metres (> 0) |
+| `-height metres` | `4.6` | overall gate height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` |  | twin gate leaf opening factor in \[0, 1\] (0 = closed, 1 = swung open) |
+| `-seed seed` | `1` | deterministic weathering and detail seed |
+| `-style style` | `cemetery` | crypt gate style: cemetery, mausoleum, or iron |
+| `-width metres` | `4.8` | overall gate span in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
