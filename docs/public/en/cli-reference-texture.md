@@ -5683,6 +5683,25 @@ kiln texpinebark [flags]
 | `-tint #RGB` |  | optional #RGB or \`#RRGGBB\` hex tint applied to bark albedo |
 | `-wear wear` | `0.3` | bark weathering, flaking, moss, or ash wear factor (0..1) |
 
+## kiln texrustplate
+
+Synthesize seamless procedural weathered ship-hull steel plate, peeling painted bulkhead, and flaked oxide corrosion PBR maps.
+
+```sh
+kiln texrustplate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeat` | `2` | plate grid tile repeat count across U and V (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for plate variation, rust streaks, and oxide scales |
+| `-size pixels` | `512` | square texture resolution in pixels (32..2048) |
+| `-style style` | `hull` | corroded steel plate style (hull, peeling, flaked) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for base steel or paint |
+| `-wear intensity` | `0.55` | corrosion, rust-bleed, paint peeling, and pitting intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
