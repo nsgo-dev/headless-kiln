@@ -22521,6 +22521,26 @@ kiln meshtreasurepile [flags]
 | `-scale scale` | `1` | uniform output scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for scatter and prop placement |
 
+## kiln meshthrone
+
+Generate procedural royal, darklord, stone, baroque, ice, and scifi throne GLBs.
+
+```sh
+kiln meshthrone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-braziers` |  | include flanking fire braziers/pillars (default true for stone) |
+| `-canopy` |  | include tall draped throne canopy/backdrop (default true for baroque) |
+| `-color color` |  | theme color: crimson, royal, obsidian, gold, or ice (empty uses preset default) |
+| `-dais` | `true` | include stepped carpeted dais platform |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `royal` | throne preset: royal, darklord, stone, baroque, ice, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for sculptural detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
