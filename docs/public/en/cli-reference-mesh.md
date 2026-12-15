@@ -18876,6 +18876,26 @@ kiln meshweaponlocker [flags]
 | `-style style` | `military` | weapon locker style: military, scifi, or police |
 | `-width width` | `1.2` | cabinet width in meters (0.60..3.00) |
 
+## kiln meshammocrate
+
+Generate procedural olive-drab wooden military ammo crate, rugged polymer pelican tactical case, and sci-fi armored plasma ordnance pod GLBs.
+
+```sh
+kiln meshammocrate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | crate body depth in meters (0 uses style default) |
+| `-height height` |  | closed crate height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing status lock LEDs and plasma charge canisters on scifi style |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` | `0.65` | hinged lid opening fraction in \[0, 1\] (0 closed, 1 wide open) |
+| `-seed seed` | `1` | deterministic PRNG seed for interior ordnance and surface variation |
+| `-style style` | `wood` | ammo crate style: wood, tactical, or scifi |
+| `-width width` |  | crate body width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
