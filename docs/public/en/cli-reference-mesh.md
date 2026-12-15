@@ -15410,6 +15410,26 @@ kiln meshbirdcage [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
 | `-style style` | `victorian` | birdcage style: victorian, bamboo, or aviary |
 
+## kiln meshgreenhousebench
+
+Generate procedural botanical greenhouse potting and seedling bench GLBs (potting, nursery, victorian).
+
+```sh
+kiln meshgreenhousebench [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.7` | bench depth in meters (0.4..2.0) |
+| `-height height` | `0.85` | work surface height in meters (0.5..1.4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | include overhead LED grow-light bar with warm illumination |
+| `-o file` |  | output GLB file (required) |
+| `-pots int` | `6` | number of clay pots or planters (0..24) |
+| `-seed seed` | `1` | deterministic PRNG seed for pot, foliage, and prop variation |
+| `-style style` | `potting` | greenhouse bench style: potting, nursery, or victorian |
+| `-width width` | `1.6` | bench width in meters (0.6..4.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
