@@ -15614,6 +15614,27 @@ kiln meshharpsichord [flags]
 | `-style style` | `french` | harpsichord style: french, flemish, or spinet |
 | `-width width` |  | keyboard-end case width in meters (0 uses style default) |
 
+## kiln meshbowlinglane
+
+Generate procedural bowling alley lane, ball return, pin deck, and pinsetter masking unit GLBs (retro, cosmic, vintage).
+
+```sh
+kiln meshbowlinglane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls balls` | `4` | number of bowling balls on the return rack (0..8) |
+| `-depth depth` | `8.5` | lane section depth from approach to pinsetter back wall in meters (> 0) |
+| `-height height` | `2.4` | overhead masking unit and scoring console height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable backlit masking unit, neon gutter strips, foul light, and scoring monitor glow |
+| `-o file` |  | output GLB file (required) |
+| `-pins pins` | `10` | number of standing ten-pin bowling pins in triangle rack (0..10) |
+| `-seed seed` | `1` | deterministic PRNG seed for bowling ball colors and subtle pin placement variation |
+| `-style style` | `retro` | bowling alley style: retro, cosmic, or vintage |
+| `-width width` | `2` | total lane bay width including gutters and ball return in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
