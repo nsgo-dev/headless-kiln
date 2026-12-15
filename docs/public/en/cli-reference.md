@@ -25809,6 +25809,25 @@ kiln texscale [flags]
 | `-wear intensity` | `0.35` | edge wear, patina, or organic mottling intensity (0..1) |
 | `-width width` |  | output texture width in pixels (16..4096; defaults to -size) |
 
+## kiln meshsunclock
+
+Generate procedural monumental sun-clock GLBs (celestial, aztec, equatorial).
+
+```sh
+kiln meshsunclock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `3.2` | overall monument depth in metres (> 0) |
+| `-height metres` | `3.6` | overall monument height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-latitude angle` | `42` | polar gnomon / dial inclination angle in degrees (15..70) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `42` | deterministic PRNG seed for relief and ornament variation |
+| `-style style` | `celestial` | sun-clock style: celestial, aztec, or equatorial |
+| `-width metres` | `3.2` | overall monument width in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
