@@ -627,8 +627,8 @@ func mgrbBuildChassisAndCab(
 	chassisH := math.Max(0.18, H*0.065)
 	railW := math.Max(0.10, W*0.055)
 	railX := W * 0.24
-	chassisFrontZ := L*0.485
-	chassisBackZ := -L*0.465
+	chassisFrontZ := L * 0.485
+	chassisBackZ := -L * 0.465
 	chassisLen := chassisFrontZ - chassisBackZ
 	chassisMidZ := 0.5 * (chassisFrontZ + chassisBackZ)
 
@@ -948,8 +948,8 @@ func mgrbBuildRearLoader(cfg mgrbNormalizedOpts, rng *mgrbRNG, m *mgrbMats) {
 	for _, sign := range []float64{-1, 1} {
 		addTailgateBox(m.steel, sign*(bodyW*0.52), -tgH*0.86, -tailgateLen*0.74, 0.26, 0.06, 0.52)
 		// Vertical chrome grab handle rail.
-		gBot := mgrbRotAroundX(hinge, tgAng, mgrbV3{sign * (bodyW*0.52), -tgH * 0.68, -tailgateLen * 0.86})
-		gTop := mgrbRotAroundX(hinge, tgAng, mgrbV3{sign * (bodyW*0.52), -tgH * 0.22, -tailgateLen * 0.72})
+		gBot := mgrbRotAroundX(hinge, tgAng, mgrbV3{sign * (bodyW * 0.52), -tgH * 0.68, -tailgateLen * 0.86})
+		gTop := mgrbRotAroundX(hinge, tgAng, mgrbV3{sign * (bodyW * 0.52), -tgH * 0.22, -tailgateLen * 0.72})
 		mgrbAddCylinder(m.chrome, gBot, gTop, 0.022, 0.022, 10, true, true)
 		// Rear work beacons and brake/marker lights.
 		addTailgateBox(m.light, sign*(bodyW*0.36), 0.04, -tailgateLen*0.64, 0.14, 0.12, 0.08)

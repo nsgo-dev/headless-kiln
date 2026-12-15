@@ -1533,10 +1533,10 @@ type moilVec3 struct {
 	x, y, z float64
 }
 
-func moilAdd(a, b moilVec3) moilVec3       { return moilVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func moilSub(a, b moilVec3) moilVec3       { return moilVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func moilAdd(a, b moilVec3) moilVec3           { return moilVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func moilSub(a, b moilVec3) moilVec3           { return moilVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func moilScale(a moilVec3, s float64) moilVec3 { return moilVec3{a.x * s, a.y * s, a.z * s} }
-func moilDot(a, b moilVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func moilDot(a, b moilVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func moilLerp(a, b moilVec3, t float64) moilVec3 {
 	return moilVec3{

@@ -12,8 +12,8 @@ import (
 
 func TestBuildJetskiAllPresets(t *testing.T) {
 	presets := []struct {
-		name        string
-		minSubmesh  int
+		name       string
+		minSubmesh int
 	}{
 		{"racing", 6},
 		{"standup", 6},

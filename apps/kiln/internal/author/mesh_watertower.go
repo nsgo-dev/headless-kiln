@@ -1315,8 +1315,8 @@ type mwtrVec3 struct {
 	x, y, z float64
 }
 
-func mwtrAdd(a, b mwtrVec3) mwtrVec3       { return mwtrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mwtrSub(a, b mwtrVec3) mwtrVec3       { return mwtrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mwtrAdd(a, b mwtrVec3) mwtrVec3           { return mwtrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mwtrSub(a, b mwtrVec3) mwtrVec3           { return mwtrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mwtrScale(a mwtrVec3, s float64) mwtrVec3 { return mwtrVec3{a.x * s, a.y * s, a.z * s} }
 func mwtrLerp(a, b mwtrVec3, t float64) mwtrVec3 {
 	return mwtrVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

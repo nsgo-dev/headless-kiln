@@ -661,8 +661,8 @@ type mbldVec3 struct {
 	x, y, z float64
 }
 
-func mbldAdd(a, b mbldVec3) mbldVec3      { return mbldVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbldSub(a, b mbldVec3) mbldVec3      { return mbldVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbldAdd(a, b mbldVec3) mbldVec3           { return mbldVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbldSub(a, b mbldVec3) mbldVec3           { return mbldVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbldScale(a mbldVec3, s float64) mbldVec3 { return mbldVec3{a.x * s, a.y * s, a.z * s} }
 func mbldLerp(a, b mbldVec3, t float64) mbldVec3 {
 	return mbldVec3{
@@ -1623,13 +1623,13 @@ func mbldAddOperatorCab(mats *mbldPartSet, sp mbldCabSpec, rng *mbldRNG) {
 }
 
 type mbldRipperSpec struct {
-	zMount   float64 // rear face of hull where ripper mounts
-	yMount   float64 // mid-height of rear mounting bracket
-	width    float64 // beam width
-	shanks   int     // 1 for crawler/military/wheeled, 3 for mining, 2 for wasteland
-	jagged   bool    // wasteland spiked hook style
-	groundY  float64 // clearance above ground (e.g., 0.18)
-	segs     int
+	zMount  float64 // rear face of hull where ripper mounts
+	yMount  float64 // mid-height of rear mounting bracket
+	width   float64 // beam width
+	shanks  int     // 1 for crawler/military/wheeled, 3 for mining, 2 for wasteland
+	jagged  bool    // wasteland spiked hook style
+	groundY float64 // clearance above ground (e.g., 0.18)
+	segs    int
 }
 
 // mbldAddRearRipper builds a heavy rear hydraulic parallelogram ripper with shanks & hardened teeth.

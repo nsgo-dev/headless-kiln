@@ -1615,11 +1615,11 @@ type mrrcVec3 struct {
 	x, y, z float64
 }
 
-func mrrcAdd(a, b mrrcVec3) mrrcVec3      { return mrrcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mrrcSub(a, b mrrcVec3) mrrcVec3      { return mrrcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mrrcAdd(a, b mrrcVec3) mrrcVec3           { return mrrcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mrrcSub(a, b mrrcVec3) mrrcVec3           { return mrrcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mrrcScale(a mrrcVec3, s float64) mrrcVec3 { return mrrcVec3{a.x * s, a.y * s, a.z * s} }
-func mrrcDot(a, b mrrcVec3) float64       { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mrrcLen(a mrrcVec3) float64          { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mrrcDot(a, b mrrcVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mrrcLen(a mrrcVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mrrcLerp(a, b mrrcVec3, t float64) mrrcVec3 {
 	return mrrcVec3{

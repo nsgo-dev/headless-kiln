@@ -1542,11 +1542,11 @@ type mkykVec3 struct {
 	x, y, z float64
 }
 
-func mkykAdd(a, b mkykVec3) mkykVec3        { return mkykVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mkykSub(a, b mkykVec3) mkykVec3        { return mkykVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mkykAdd(a, b mkykVec3) mkykVec3           { return mkykVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mkykSub(a, b mkykVec3) mkykVec3           { return mkykVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mkykScale(a mkykVec3, s float64) mkykVec3 { return mkykVec3{a.x * s, a.y * s, a.z * s} }
-func mkykDot(a, b mkykVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mkykLen(a mkykVec3) float64            { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mkykDot(a, b mkykVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mkykLen(a mkykVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mkykCross(a, b mkykVec3) mkykVec3 {
 	return mkykVec3{

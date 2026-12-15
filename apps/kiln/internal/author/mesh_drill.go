@@ -562,10 +562,10 @@ type mdrlVec3 struct {
 	x, y, z float64
 }
 
-func mdrlAdd(a, b mdrlVec3) mdrlVec3       { return mdrlVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mdrlSub(a, b mdrlVec3) mdrlVec3       { return mdrlVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mdrlAdd(a, b mdrlVec3) mdrlVec3           { return mdrlVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mdrlSub(a, b mdrlVec3) mdrlVec3           { return mdrlVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mdrlScale(a mdrlVec3, s float64) mdrlVec3 { return mdrlVec3{a.x * s, a.y * s, a.z * s} }
-func mdrlDot(a, b mdrlVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mdrlDot(a, b mdrlVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mdrlCross(a, b mdrlVec3) mdrlVec3 {
 	return mdrlVec3{

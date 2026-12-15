@@ -622,8 +622,8 @@ type mtrctVec3 struct {
 	x, y, z float64
 }
 
-func mtrctAdd(a, b mtrctVec3) mtrctVec3      { return mtrctVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtrctSub(a, b mtrctVec3) mtrctVec3      { return mtrctVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtrctAdd(a, b mtrctVec3) mtrctVec3           { return mtrctVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtrctSub(a, b mtrctVec3) mtrctVec3           { return mtrctVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtrctScale(a mtrctVec3, s float64) mtrctVec3 { return mtrctVec3{a.x * s, a.y * s, a.z * s} }
 
 func mtrctCross(a, b mtrctVec3) mtrctVec3 {

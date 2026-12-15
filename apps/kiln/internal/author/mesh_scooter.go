@@ -524,8 +524,8 @@ type msctVec3 struct {
 	x, y, z float64
 }
 
-func msctAdd(a, b msctVec3) msctVec3       { return msctVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msctSub(a, b msctVec3) msctVec3       { return msctVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msctAdd(a, b msctVec3) msctVec3           { return msctVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msctSub(a, b msctVec3) msctVec3           { return msctVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msctScale(a msctVec3, s float64) msctVec3 { return msctVec3{a.x * s, a.y * s, a.z * s} }
 
 func msctCross(a, b msctVec3) msctVec3 {

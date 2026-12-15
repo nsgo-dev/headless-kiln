@@ -763,7 +763,7 @@ func mslgBuildHoliday(b *mslgBuilder, cfg mslgNormalizedOpts, rng *mslgRNG) {
 
 	// 7. Rear gift-sack cargo bay with wrapped gift boxes.
 	if cfg.cargo {
-		sackX := -W * 0.12 + rng.Range(-0.03, 0.03)
+		sackX := -W*0.12 + rng.Range(-0.03, 0.03)
 		sackZ := -L*0.32 + rng.Range(-0.02, 0.02)
 		sackBaseY := deckY + deckThick
 		sackH := (H - deckY) * 0.58
@@ -1109,7 +1109,7 @@ func mslgBuildDogsled(b *mslgBuilder, cfg mslgNormalizedOpts, rng *mslgRNG) {
 		default:
 			u := (t - 0.70) / 0.30
 			x = -W * 0.45
-			y = (handleTopY - W*0.22) * (1.0 - u) + skiH*u
+			y = (handleTopY-W*0.22)*(1.0-u) + skiH*u
 			z = handleZ + L*0.06*u
 		}
 		handlePts[i] = mslgVec3{x, y, z}
@@ -1569,11 +1569,11 @@ func mslgAddCarriageLantern(trimBk, lightBk *mslgBucket, mount, center mslgVec3,
 
 type mslgVec3 struct{ x, y, z float64 }
 
-func (v mslgVec3) add(o mslgVec3) mslgVec3   { return mslgVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mslgVec3) sub(o mslgVec3) mslgVec3   { return mslgVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mslgVec3) scale(s float64) mslgVec3  { return mslgVec3{v.x * s, v.y * s, v.z * s} }
-func (v mslgVec3) dot(o mslgVec3) float64    { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v mslgVec3) len() float64              { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
+func (v mslgVec3) add(o mslgVec3) mslgVec3  { return mslgVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mslgVec3) sub(o mslgVec3) mslgVec3  { return mslgVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mslgVec3) scale(s float64) mslgVec3 { return mslgVec3{v.x * s, v.y * s, v.z * s} }
+func (v mslgVec3) dot(o mslgVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mslgVec3) len() float64             { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
 func (v mslgVec3) cross(o mslgVec3) mslgVec3 {
 	return mslgVec3{
 		v.y*o.z - v.z*o.y,

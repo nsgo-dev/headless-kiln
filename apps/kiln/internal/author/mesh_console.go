@@ -575,8 +575,8 @@ type mcnsVec3 struct {
 	x, y, z float64
 }
 
-func mcnsAdd(a, b mcnsVec3) mcnsVec3       { return mcnsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcnsSub(a, b mcnsVec3) mcnsVec3       { return mcnsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcnsAdd(a, b mcnsVec3) mcnsVec3           { return mcnsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcnsSub(a, b mcnsVec3) mcnsVec3           { return mcnsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcnsScale(a mcnsVec3, s float64) mcnsVec3 { return mcnsVec3{a.x * s, a.y * s, a.z * s} }
 
 func mcnsCross(a, b mcnsVec3) mcnsVec3 {
@@ -1453,7 +1453,7 @@ func mcnsBuildStudio(cfg mcnsNormalizedOpts, rng *mcnsRNG, b *mcnsBuckets) {
 			// Mute / Solo backlit buttons right above each fader.
 			for j := 0; j < 2; j++ {
 				bx := lx + (float64(j)-0.5)*slotW*0.72
-				by := -deckLen*0.02
+				by := -deckLen * 0.02
 				bPos := mcnsAdd(deckCenter, mcnsAdd(mcnsScale(deckRight, bx), mcnsAdd(mcnsScale(deckUp, by), mcnsScale(deckFwd, D*0.010))))
 				bSub := b.ledB
 				if j == 0 {

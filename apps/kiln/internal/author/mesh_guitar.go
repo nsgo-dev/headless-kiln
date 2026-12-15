@@ -537,8 +537,8 @@ type mgtrVec3 struct {
 	x, y, z float64
 }
 
-func mgtrAdd3(a, b mgtrVec3) mgtrVec3      { return mgtrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mgtrSub3(a, b mgtrVec3) mgtrVec3      { return mgtrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mgtrAdd3(a, b mgtrVec3) mgtrVec3           { return mgtrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mgtrSub3(a, b mgtrVec3) mgtrVec3           { return mgtrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mgtrScale3(a mgtrVec3, s float64) mgtrVec3 { return mgtrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mgtrCross3(a, b mgtrVec3) mgtrVec3 {
@@ -1381,12 +1381,12 @@ func mgtrBuildElectric(cfg mgtrNormalizedOpts, rng *mgtrRNG, bufs mgtrBuffers) {
 		{0.44 * W, 0.12 * bodyH},
 		{0.50 * W, 0.28 * bodyH},
 		{0.44 * W, 0.45 * bodyH},
-		{0.34 * W, 0.57 * bodyH}, // treble waist
-		{0.40 * W, 0.72 * bodyH}, // lower (treble) horn outer
-		{0.34 * W, 0.85 * bodyH}, // lower horn tip
-		{0.24 * W, 0.80 * bodyH}, // treble cutaway inner
-		{0.15 * W, 0.73 * bodyH}, // neck pocket treble
-		{0.09 * W, 0.80 * bodyH}, // neck pocket top right
+		{0.34 * W, 0.57 * bodyH},  // treble waist
+		{0.40 * W, 0.72 * bodyH},  // lower (treble) horn outer
+		{0.34 * W, 0.85 * bodyH},  // lower horn tip
+		{0.24 * W, 0.80 * bodyH},  // treble cutaway inner
+		{0.15 * W, 0.73 * bodyH},  // neck pocket treble
+		{0.09 * W, 0.80 * bodyH},  // neck pocket top right
 		{-0.09 * W, 0.80 * bodyH}, // neck pocket top left
 		{-0.16 * W, 0.82 * bodyH}, // bass cutaway inner
 		{-0.26 * W, 0.96 * bodyH}, // upper (bass) horn inner
@@ -1663,12 +1663,12 @@ func mgtrBuildFlyingV(cfg mgtrNormalizedOpts, rng *mgtrRNG, bufs mgtrBuffers) {
 
 	// Sharp angular chevron V-body (CCW, twin lower pointed wings at Y = 0).
 	bodyPoly := []mgtrVec2{
-		{0.00 * W, 0.30 * bodyH}, // deep inner V-notch apex
-		{0.29 * W, 0.00 * bodyH}, // treble wing inner tip
-		{0.48 * W, 0.03 * bodyH}, // treble wing outer point
-		{0.50 * W, 0.14 * bodyH}, // treble wing outer corner
-		{0.18 * W, 0.86 * bodyH}, // treble shoulder
-		{0.09 * W, 0.92 * bodyH}, // neck heel right
+		{0.00 * W, 0.30 * bodyH},  // deep inner V-notch apex
+		{0.29 * W, 0.00 * bodyH},  // treble wing inner tip
+		{0.48 * W, 0.03 * bodyH},  // treble wing outer point
+		{0.50 * W, 0.14 * bodyH},  // treble wing outer corner
+		{0.18 * W, 0.86 * bodyH},  // treble shoulder
+		{0.09 * W, 0.92 * bodyH},  // neck heel right
 		{-0.09 * W, 0.92 * bodyH}, // neck heel left
 		{-0.18 * W, 0.86 * bodyH}, // bass shoulder
 		{-0.50 * W, 0.14 * bodyH}, // bass wing outer corner

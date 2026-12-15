@@ -587,11 +587,11 @@ type mgldVec3 struct {
 	x, y, z float64
 }
 
-func mgldAdd(a, b mgldVec3) mgldVec3       { return mgldVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mgldSub(a, b mgldVec3) mgldVec3       { return mgldVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mgldAdd(a, b mgldVec3) mgldVec3           { return mgldVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mgldSub(a, b mgldVec3) mgldVec3           { return mgldVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mgldScale(a mgldVec3, s float64) mgldVec3 { return mgldVec3{a.x * s, a.y * s, a.z * s} }
-func mgldDot(a, b mgldVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mgldLen(a mgldVec3) float64           { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mgldDot(a, b mgldVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mgldLen(a mgldVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 func mgldLerp(a, b mgldVec3, t float64) mgldVec3 {
 	return mgldVec3{
 		x: a.x + (b.x-a.x)*t,
@@ -1793,8 +1793,8 @@ func mgldBuildDaVinci(cfg mgldNormalizedOpts, rng *mgldRNG, ms *mgldMeshSet) {
 		ribEnds := []mgldVec3{
 			{sign * cradleW * 0.46, bodyY + 0.04*L, -0.34 * L},
 			{sign * halfSpan * 0.28, wingRootY + halfSpan*0.28*tanDih - 0.05*L, -0.36 * L},
-			{sign * halfSpan * 0.54, wingRootY + halfSpan*0.54*tanDih - 0.03*L, -0.32 * L - halfSpan*0.35*tanSweep},
-			{sign * halfSpan * 0.78, wingRootY + halfSpan*0.78*tanDih - 0.04*L, -0.24 * L - halfSpan*0.70*tanSweep},
+			{sign * halfSpan * 0.54, wingRootY + halfSpan*0.54*tanDih - 0.03*L, -0.32*L - halfSpan*0.35*tanSweep},
+			{sign * halfSpan * 0.78, wingRootY + halfSpan*0.78*tanDih - 0.04*L, -0.24*L - halfSpan*0.70*tanSweep},
 			tip,
 		}
 
@@ -1896,14 +1896,14 @@ func mgldBuildSciFi(cfg mgldNormalizedOpts, rng *mgldRNG, ms *mgldMeshSet) {
 		z := spineZ[i]
 		// Octagonal stealth armor cross-section.
 		ring := []mgldVec3{
-			{rx, packY - ry * 0.35, z},
-			{rx * 0.72, packY + ry * 0.65, z},
+			{rx, packY - ry*0.35, z},
+			{rx * 0.72, packY + ry*0.65, z},
 			{rx * 0.28, packY + ry, z},
 			{-rx * 0.28, packY + ry, z},
-			{-rx * 0.72, packY + ry * 0.65, z},
-			{-rx, packY - ry * 0.35, z},
-			{-rx * 0.65, packY - ry * 0.85, z},
-			{rx * 0.65, packY - ry * 0.85, z},
+			{-rx * 0.72, packY + ry*0.65, z},
+			{-rx, packY - ry*0.35, z},
+			{-rx * 0.65, packY - ry*0.85, z},
+			{rx * 0.65, packY - ry*0.85, z},
 		}
 		spineRings[i] = ring
 	}
@@ -1923,8 +1923,8 @@ func mgldBuildSciFi(cfg mgldNormalizedOpts, rng *mgldRNG, ms *mgldMeshSet) {
 			{rx * 0.5, y0 + ry, z},
 			{-rx * 0.5, y0 + ry, z},
 			{-rx, y0, z},
-			{-rx * 0.6, y0 - ry * 0.25, z},
-			{rx * 0.6, y0 - ry * 0.25, z},
+			{-rx * 0.6, y0 - ry*0.25, z},
+			{rx * 0.6, y0 - ry*0.25, z},
 		}
 	}
 	mgldAddLoftRings(&ms.glass, visorRings, true, true)

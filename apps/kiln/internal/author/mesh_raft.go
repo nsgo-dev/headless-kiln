@@ -546,11 +546,11 @@ type mrftVec3 struct {
 	x, y, z float64
 }
 
-func mrftAdd(a, b mrftVec3) mrftVec3       { return mrftVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mrftSub(a, b mrftVec3) mrftVec3       { return mrftVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mrftAdd(a, b mrftVec3) mrftVec3           { return mrftVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mrftSub(a, b mrftVec3) mrftVec3           { return mrftVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mrftScale(a mrftVec3, s float64) mrftVec3 { return mrftVec3{a.x * s, a.y * s, a.z * s} }
-func mrftDot(a, b mrftVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mrftLen(a mrftVec3) float64           { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mrftDot(a, b mrftVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mrftLen(a mrftVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mrftCross(a, b mrftVec3) mrftVec3 {
 	return mrftVec3{
@@ -1481,7 +1481,7 @@ func mrftBuildZodiac(cfg mrftNormalizedOpts, rng *mrftRNG, hull, rope, sail, acc
 		// Clamp bracket & vertical shaft leg.
 		mrftAddBoxYaw(sail, mrftVec3{0, transomY + transomH*0.35, transomZ - 0.02}, 0.16, 0.22, 0.14, 0)
 		legBotY := math.Max(0.12, deckY-0.18)
-		mrftAddBoxYaw(accent, mrftVec3{0, 0.5*(motorTopY-0.15+legBotY), transomZ - 0.14}, 0.08, motorTopY-0.15-legBotY, 0.16, 0)
+		mrftAddBoxYaw(accent, mrftVec3{0, 0.5 * (motorTopY - 0.15 + legBotY), transomZ - 0.14}, 0.08, motorTopY-0.15-legBotY, 0.16, 0)
 		// Gearcase torpedo & 3-blade propeller.
 		propY := legBotY + 0.04
 		mrftAddCylinder(accent, mrftVec3{0, propY, transomZ - 0.08}, mrftVec3{0, propY, transomZ - 0.28}, 0.055, 0.032, 10, 0, true, true)
