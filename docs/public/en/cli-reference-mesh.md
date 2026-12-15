@@ -19283,6 +19283,26 @@ kiln meshbarricadewall [flags]
 | `-viewport` | `true` | include recessed firing slit / viewing viewport embrasure |
 | `-width width` |  | overall wall width in meters (0 uses style default; 0.8..12.0) |
 
+## kiln meshfieldtent
+
+Generate procedural military command tent, inflatable field hospital shelter, and war-camp pavilion GLBs.
+
+```sh
+kiln meshfieldtent [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall footprint depth in meters including guy-lines (0 uses style default; 1.8..32.0) |
+| `-height height` |  | overall height in meters including chimney/finial (0 uses style default; 1.6..14.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` | `auto` | canopy material preset: auto, olive, tan, white, crimson, royal, or weathered |
+| `-open` | `true` | roll back entrance flaps to open the tent doorway |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cloth sag, stake tilt, and banner wave |
+| `-style style` | `military` | field tent style: military, medical, or pavilion |
+| `-width width` |  | overall footprint width in meters including guy-lines (0 uses style default; 1.8..24.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
