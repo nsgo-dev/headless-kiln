@@ -19310,6 +19310,33 @@ kiln texcork [flags]
 | `-wear wear` | `0.25` | pin-hole, scuff, lichen, and chamfer wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texchevron
+
+Synthesize seamless procedural chevron oak parquet, industrial safety barrier, veined marble tile, woven textile, and sci-fi armor PBR textures.
+
+```sh
+kiln texchevron [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `45` | chevron V-seam slant degrees (15..75) |
+| `-bevel-width width` | `0.04` | seam and chamfer bevel width fraction (0..0.25) |
+| `-cols count` | `4` | number of chevron V-column pairs across U count (1..32) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | primary output chevron PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `parquet` | chevron material preset (parquet, safety, marble, fabric, scifi) |
+| `-rows count` | `8` | number of chevron strips along V count (1..64) |
+| `-seed seed` | `1` | deterministic integer seed for grain, veining, and wear variation |
+| `-wear intensity` | `0.25` | scuff, chipping, and aging wear intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
