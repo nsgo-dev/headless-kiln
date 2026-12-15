@@ -6215,6 +6215,25 @@ kiln textatamiweave [flags]
 | `-tint override` |  | optional hex color override (#RRGGBB) blended into the rush albedo |
 | `-wear wear` | `0.2` | fiber fray, edge wear, and foot-traffic sheen wear intensity (0..1) |
 
+## kiln texleatherquilt
+
+Synthesize seamless procedural quilted leather PBR textures (chesterfield, gambeson, cockpit).
+
+```sh
+kiln texleatherquilt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `3` | diamond quilt repeat count per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for grain, mottling, and wear variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `chesterfield` | quilted leather style (chesterfield, gambeson, cockpit) |
+| `-tint tint` |  | optional hex color tint override for base leather (e.g. #8B2635) |
+| `-wear wear` | `0.25` | surface wear, rub marks, and creasing intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
