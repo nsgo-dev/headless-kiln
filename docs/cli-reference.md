@@ -18958,6 +18958,33 @@ kiln meshraft [flags]
 | `-tube-radius radius` | `0.22` | log or inflatable pontoon tube radius in meters (> 0) |
 | `-width width` | `2.2` | overall raft beam width in meters (> 0) |
 
+## kiln texbone
+
+Synthesize seamless procedural weathered bone, polished ivory, porous marrow, mineralized fossil, and catacomb ossuary PBR textures.
+
+```sh
+kiln texbone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-aging level` | `0.45` | weathering patina and crevice stain level (0..1) |
+| `-crack-density density` | `0.45` | desiccation crack or mineral vein density (0..1) |
+| `-gloss level` | `0.3` | surface polish and sheen level (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output bone PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-porosity level` | `0.35` | cortical pitting and trabecular pore level (0..1) |
+| `-preset preset` | `weathered` | bone material preset (weathered, ivory, porous, fossil, ossuary) |
+| `-scale scale` | `1` | feature tiling scale multiplier (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for bone grain, cracks, and layout |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
