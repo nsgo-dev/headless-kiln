@@ -15349,6 +15349,28 @@ kiln meshglassblower [flags]
 | `-style style` | `studio` | glassblowing station style: studio, venetian, or bench |
 | `-width width` |  | target footprint width in meters (0 uses style default; otherwise 0.4..12.0) |
 
+## kiln meshgrandfatherclock
+
+Generate procedural longcase pendulum grandfather clock GLBs with chime weights and moonphase dial (colonial, gothic, modern).
+
+```sh
+kiln meshgrandfatherclock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.34` | cabinet depth in meters (0.15..1.5) |
+| `-height height` | `2.15` | overall height in meters (0.8..5.0) |
+| `-hour hour` | `10` | clock hour hand position (0..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable warm backlit dial and interior cabinet glow |
+| `-minute minute` | `10` | clock minute hand position (0..60) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weight heights and moonphase angle |
+| `-style style` | `colonial` | grandfather clock style: colonial, gothic, or modern |
+| `-swing swing` | `0.25` | pendulum swing deflection (-1..1) |
+| `-width width` | `0.56` | cabinet width in meters (0.25..2.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
