@@ -23741,6 +23741,26 @@ kiln meshcubicle [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop, binder, and sticky note variation |
 
+## kiln meshwhiteboard
+
+Generate procedural whiteboard, corkboard, chalkboard, heist board, flipchart, and smartboard GLBs (rolling, detective, chalkboard, heist, flipchart, smartboard).
+
+```sh
+kiln meshwhiteboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | frame finish: aluminum, oak, black, cork, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-markers` | `true` | include tray markers, chalk, styluses, and eraser |
+| `-notes notes` | `6` | number of sticky notes or pinned clue cards (0..16) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `rolling` | board preset: rolling, detective, chalkboard, heist, flipchart, or smartboard |
+| `-scale multiplier` | `1` | overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for note layout and prop variation |
+| `-strings` | `true` | include red conspiracy string web for detective and heist presets |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
