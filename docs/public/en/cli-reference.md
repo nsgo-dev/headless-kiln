@@ -25540,6 +25540,26 @@ kiln meshironmaiden [flags]
 | `-style style` | `gothic` | sarcophagus style: gothic, reliquary, or crypt |
 | `-width width` | `0.95` | overall shoulder width in meters (0.4..3.0) |
 
+## kiln meshbountyboard
+
+Generate procedural RPG quest notice board, sheriff wanted board, and cyberpunk bounty terminal GLBs (medieval, western, cyberpunk).
+
+```sh
+kiln meshbountyboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | board depth in meters (0 uses style default) |
+| `-height height` |  | board height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate hanging lantern, oil lamp, or neon holographic displays |
+| `-notices notices` | `7` | number of posted quest notices, wanted posters, or holo contracts (0..16) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for poster layout and detail variation |
+| `-style style` | `medieval` | board style: medieval, western, or cyberpunk |
+| `-width width` |  | board width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
