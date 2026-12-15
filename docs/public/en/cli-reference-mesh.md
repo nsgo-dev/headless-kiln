@@ -13920,6 +13920,26 @@ kiln meshboathouse [flags]
 | `-style style` | `lakeside` | boathouse style: lakeside, nordic, or harbor |
 | `-width metres` | `6` | boathouse shed width along X in metres in \[3.5, 16.0\] |
 
+## kiln meshcrabtrap
+
+Generate procedural harbor fishing trap prop GLBs (lobster, kingcrab, creel).
+
+```sh
+kiln meshcrabtrap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-buoy` | `true` | include painted marker buoy or inflatable fender resting on the trap |
+| `-depth metres` |  | trap depth along Z in metres (0 uses style default) |
+| `-height metres` |  | trap body height along Y in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rope` | `true` | include coiled hemp haul line and bridle harness |
+| `-seed seed` | `1` | deterministic PRNG seed for slat, rope, and ballast variation |
+| `-style style` | `lobster` | trap style: lobster, kingcrab, or creel |
+| `-width metres` |  | trap width along X in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
