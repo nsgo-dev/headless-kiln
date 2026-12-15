@@ -16586,6 +16586,33 @@ kiln meshpier [flags]
 | `-width width` | `3.6` | pier deck width in meters (> 0) |
 | `-wood-color color` |  | primary deck, timber, concrete, or stone color in #RRGGBB hex (empty uses preset default) |
 
+## kiln meshaqueduct
+
+Generate procedural Roman stone, ruined, timber flume, industrial steel, and arcane mana aqueduct GLBs.
+
+```sh
+kiln meshaqueduct [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bay-span span` | `4.5` | center-to-center bay span in meters (> 0) |
+| `-bays bays` | `4` | number of arch or trestle bays (1..16) |
+| `-damage intensity` |  | weathering and collapse intensity (0..1) |
+| `-height height` | `9` | overall aqueduct height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss-color color` |  | moss, rubble, concrete, or crystal accent color in #RRGGBB hex (defaults to preset palette) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `roman` | aqueduct preset: roman, ruined, flume, industrial, or arcane |
+| `-seed seed` | `1` | deterministic PRNG seed for rubble, moss, and wave variation |
+| `-segments segments` | `16` | arch and pipe curve segments (6..48) |
+| `-stone-color color` |  | main masonry, timber, or steel color in #RRGGBB hex (defaults to preset palette) |
+| `-tiers tiers` | `2` | number of arcade or bracing tiers (1..3) |
+| `-trim-color color` |  | voussoir, cornice, catwalk, or bronze trim color in #RRGGBB hex (defaults to preset palette) |
+| `-water-color color` |  | flowing water or mana stream color in #RRGGBB hex (defaults to preset palette) |
+| `-water-level fraction` | `0.72` | channel water or mana fill fraction (0..1; 0 for dry) |
+| `-width width` | `2.2` | aqueduct deck width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
