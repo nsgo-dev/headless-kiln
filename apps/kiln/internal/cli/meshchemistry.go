@@ -1,0 +1,125 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshchemistryCommand = &command{
+	name:    "meshchemistry",
+	summary: "Generate procedural chemistry lab distillation glassware, alchemist retort, mad-scientist Tesla fluid, test-tube rack, and bioreactor GLBs",
+	define:  mchmDefine,
+}
+
+type mchmResult struct {
+	result
+	author.MeshChemistryReport
+}
+
+func mchmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshChemistryOptions()
+	var (
+		outPath     string
+		preset      string
+		scale       float64
+		width       float64
+		height      float64
+		tubes       int
+		flasks      int
+		segments    int
+		seed        int64
+		standColor  string
+		glassColor  string
+		fluidAColor string
+		fluidBColor string
+		flameColor  string
+		asJSON      bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&preset, "preset", defaults.Preset, "apparatus `preset`: distillation, alchemist, madlab, rack, or bioreactor")
+	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform overall `scale` multiplier (> 0)")
+	fs.Float64Var(&width, "width", defaults.Width, "bench footprint `width` in meters (> 0)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall apparatus `height` in meters (> 0)")
+	fs.IntVar(&tubes, "tubes", defaults.Tubes, "test tubes, condenser coil turns, or feed tubes `count` (2..16)")
+	fs.IntVar(&flasks, "flasks", defaults.Flasks, "auxiliary flasks or reagent vessels `count` (1..6)")
+	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe `segments` (8..64)")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for fluid levels and spark variation")
+	fs.StringVar(&standColor, "stand-color", "", "stand, tray, rack, or chassis `color` in #RRGGBB hex (preset default if empty)")
+	fs.StringVar(&glassColor, "glass-color", "", "borosilicate laboratory glass `color` in #RRGGBB hex (preset default if empty)")
+	fs.StringVar(&fluidAColor, "fluid-a-color", "", "primary chemical reagent A `color` in #RRGGBB hex (preset default if empty)")
+	fs.StringVar(&fluidBColor, "fluid-b-color", "", "secondary chemical reagent B `color` in #RRGGBB hex (preset default if empty)")
+	fs.StringVar(&flameColor, "flame-color", "", "burner flame, coals, plasma arc, or readout `color` in #RRGGBB hex (preset default if empty)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshchemistry takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshchemistry needs -o <output.glb>")
+		}
+
+		preset = strings.ToLower(strings.TrimSpace(preset))
+		switch preset {
+		case "distillation", "alchemist", "madlab", "rack", "bioreactor":
+		default:
+			return usagef("-preset must be distillation, alchemist, madlab, rack, or bioreactor, got %q", preset)
+		}
+
+		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+			return usagef("-scale must be finite and > 0, got %v", scale)
+		}
+		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+			return usagef("-width must be finite and > 0, got %v", width)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+			return usagef("-height must be finite and > 0, got %v", height)
+		}
+		if tubes < 2 || tubes > 16 {
+			return usagef("-tubes must be in [2, 16], got %d", tubes)
+		}
+		if flasks < 1 || flasks > 6 {
+			return usagef("-flasks must be in [1, 6], got %d", flasks)
+		}
+		if segments < 8 || segments > 64 {
+			return usagef("-segments must be in [8, 64], got %d", segments)
+		}
+
+		opts := author.MeshChemistryOptions{
+			Preset:      preset,
+			Scale:       scale,
+			Width:       width,
+			Height:      height,
+			Tubes:       tubes,
+			Flasks:      flasks,
+			Segments:    segments,
+			Seed:        seed,
+			StandColor:  standColor,
+			GlassColor:  glassColor,
+			FluidAColor: fluidAColor,
+			FluidBColor: fluidBColor,
+			FlameColor:  flameColor,
+		}
+
+		rep, err := author.WriteMeshChemistryGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mchmResult{
+			result:              result{Version: jsonVersion, Command: "meshchemistry"},
+			MeshChemistryReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (preset=%s, scale=%.2f, width=%.2f, height=%.2f, tubes=%d, flasks=%d, segments=%d, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Preset, rep.Scale, rep.Width, rep.Height, rep.Tubes, rep.Flasks, rep.Segments, rep.Vertices, rep.Triangles, rep.Submeshes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
