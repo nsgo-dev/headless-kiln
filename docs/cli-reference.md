@@ -22776,6 +22776,26 @@ kiln meshmri [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 | `-table-pos float` | `0.35` | patient table slide extension into bore (0.0..1.0) |
 
+## kiln meshgurney
+
+Generate procedural hospital gurney, ambulance cot, ICU bed, morgue table, abandoned gurney, and sci-fi medbay biobed GLBs.
+
+```sh
+kiln meshgurney [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: hospital, chrome, orange, rusted, or scifi (empty uses preset default) |
+| `-incline angle` | `15` | backrest tilt angle in degrees (0..60) |
+| `-iv` | `true` | include attached corner IV drip pole and hanging saline bag |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `er` | gurney preset: er, ambulance, icu, morgue, abandoned, or scifi |
+| `-rails` | `true` | raise chrome or molded side safety guardrails |
+| `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for caster swivel and cloth/wear variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
