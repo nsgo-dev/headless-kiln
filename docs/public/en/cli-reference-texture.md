@@ -6728,6 +6728,25 @@ kiln texsilverplate [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB or \`#RGB\` hex color override for the silver alloy |
 | `-wear wear` | `0.25` | surface handling smudge, patina, and scratch wear (0..1) |
 
+## kiln texgraffitiwall
+
+Synthesize seamless procedural urban graffiti concrete wall, street-art alley brick wall, and tagged glossy subway tile PBR texture sets.
+
+```sh
+kiln texgraffitiwall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-repeat repeat` | `2` | integer tile repeat count for panels, bricks, or tiles (1..16) |
+| `-seed seed` | `1` | deterministic integer seed for tags, drips, and surface distress |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `concrete` | graffiti wall style (concrete, brick, subway) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for graffiti accent palette |
+| `-wear intensity` | `0.35` | weathering, flaking paint, grime streaks, and crack intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
