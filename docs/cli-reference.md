@@ -23367,6 +23367,26 @@ kiln meshcashregister [flags]
 | `-scanner` |  | include a countertop handheld barcode scanner and card terminal |
 | `-seed seed` | `1` | deterministic PRNG seed for bill stacks, coins, and receipt variation |
 
+## kiln meshguardbooth
+
+Generate procedural guard booth, checkpoint, sentry box, tollbooth, and barrier gate GLBs (military, parking, sentry, toll, industrial, scifi).
+
+```sh
+kiln meshguardbooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: olive, white, wood, industrial, or scifi (empty uses preset default) |
+| `-gate` | `true` | include adjacent striped drop-arm barrier gate (defaults false for sentry unless set) |
+| `-gate-open` |  | raise barrier gate arm into open position |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive interior desk light, warning beacon, and status strips |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `military` | guard booth preset: military, parking, sentry, toll, industrial, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
