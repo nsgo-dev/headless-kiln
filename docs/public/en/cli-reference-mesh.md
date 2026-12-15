@@ -13802,6 +13802,26 @@ kiln mesharchbridge [flags]
 | `-style style` | `medieval` | arch bridge style: medieval, japanese, or venetian |
 | `-width meters` | `10` | bridge span length along X in meters (4..30) |
 
+## kiln meshweatherstation
+
+Generate procedural meteorological weather station GLBs (stevenson, alpine, planetary).
+
+```sh
+kiln meshweatherstation [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacon` | `true` | include emissive status beacon and telemetry indicator LEDs |
+| `-depth metres` |  | overall station footprint depth in metres (0 = style default) |
+| `-heading degrees` | `35` | wind vane and sensor head azimuth in degrees |
+| `-height metres` |  | total station mast height in metres (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `stevenson` | weather station style: stevenson, alpine, or planetary |
+| `-width metres` |  | overall station footprint width in metres (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
