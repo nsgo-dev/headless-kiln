@@ -6500,6 +6500,25 @@ kiln texhologrid [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for energy grid and glow |
 | `-wear intensity` | `0.25` | surface scuffing, micro-scratch, and wear intensity (0..1) |
 
+## kiln texceramicmosaic
+
+Synthesize seamless procedural Moroccan zellige star-and-cross ceramic, Roman stone tesserae, and glossy pool glass mosaic PBR texture sets.
+
+```sh
+kiln texceramicmosaic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `3` | mosaic pattern repeat count per tile axis (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for tile variation and weathering |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `zellige` | ceramic or tesserae mosaic style (zellige, roman, pool) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override for mosaic glaze or stone |
+| `-wear wear` | `0.25` | aging, crazing, chipping, and grime wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
