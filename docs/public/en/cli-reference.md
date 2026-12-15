@@ -24620,6 +24620,26 @@ kiln meshplasmacell [flags]
 | `-style style` | `canister` | cell style: canister, battery, or drum |
 | `-width width` |  | overall width in meters (0 uses style default; > 0 overrides) |
 
+## kiln meshdatadisk
+
+Generate procedural sci-fi optical data disk, cyberpunk datapad, and encrypted holocron storage GLBs.
+
+```sh
+kiln meshdatadisk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target depth in meters (0 uses style default) |
+| `-dock` | `true` | include reader dock, charging cradle, or pedestal dock |
+| `-glow color` | `cyan` | emissive data color: cyan, amber, violet, emerald, or crimson |
+| `-height meters` |  | target height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for circuit, LED, and sector variation |
+| `-style style` | `disk` | data storage style: disk, datapad, or holocron |
+| `-width meters` |  | target width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
