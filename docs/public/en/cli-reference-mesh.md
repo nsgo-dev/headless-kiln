@@ -14384,6 +14384,26 @@ kiln meshwinepress [flags]
 | `-style style` | `basket` | press style: basket (vineyard stave basket), beam (monastery lever-beam), or olive (Roman stone basin) |
 | `-width width` |  | target overall width along X in meters (0 = style default; 0.4..8.0) |
 
+## kiln meshstable
+
+Generate procedural RPG horse stable GLBs (medieval timber stalls, western livery porch, and manor stone stable).
+
+```sh
+kiln meshstable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional footprint depth in metres (0 uses style default) |
+| `-height metres` |  | optional overall ridge height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include stable props (hay mangers, trough/barrel, saddle, pitchfork, wheel, horseshoe, lanterns) |
+| `-seed seed` | `1` | deterministic PRNG seed for gate angles, straw scatter, and weathering variation |
+| `-stalls stalls` |  | number of horse stalls (1..5; 0 uses style default) |
+| `-style style` | `medieval` | stable style: medieval, western, or manor |
+| `-width metres` |  | optional footprint width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
