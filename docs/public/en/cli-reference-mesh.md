@@ -19003,6 +19003,28 @@ kiln meshtorpedorack [flags]
 | `-torpedoes torpedoes` | `-1` | number of loaded torpedoes (-1 fills all slots, 0..tiers\*slots) |
 | `-width width` |  | overall rack bay width in meters (0 uses style/slot default) |
 
+## kiln meshsonarstation
+
+Generate procedural submarine hydrophone sonar console, bathymetry cartography desk, and abyssal sensor station GLBs.
+
+```sh
+kiln meshsonarstation [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall station depth in meters (0 uses style default) |
+| `-headphones` | `true` | include acoustic headphones hung on a side hook with coiled cord |
+| `-height height` |  | overall station height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive waterfall spectrogram, bearing dial, and frequency indicators |
+| `-material preset` | `naval` | material preset: naval, vintage, titanium, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-recorder mode` | `auto` | secondary display mode: auto, stripchart, or monitors |
+| `-seed seed` | `1` | deterministic PRNG seed for spectrogram traces, bearing angle, and switch positions |
+| `-style style` | `submarine` | station style: submarine, bathymetry, or abyssal |
+| `-width width` |  | overall station width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
