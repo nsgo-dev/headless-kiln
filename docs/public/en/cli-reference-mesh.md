@@ -14325,6 +14325,27 @@ kiln meshgrainmill [flags]
 | `-style style` | `millstone` | grain mill style: millstone, quern, or roller |
 | `-width width` |  | overall footprint width in meters (0 uses style default; range 0.4..6.0) |
 
+## kiln meshbutterchurn
+
+Generate procedural farmhouse dairy butter churn GLBs (dasher, barrel, tabletop).
+
+```sh
+kiln meshbutterchurn [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall target depth in metres (0 uses style default) |
+| `-finish finish` |  | wood and metal finish: oak, aged, cedar, or painted (empty uses style default) |
+| `-height metres` |  | overall target height in metres (0 uses style default) |
+| `-hoops hoops` | `4` | number of metal barrel hoops (2..6) for dasher and barrel styles |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include companion dairy props (milk pail, butter dish, catch bucket, or butter board) |
+| `-seed seed` | `1` | deterministic PRNG seed for stave variation and companion prop placement |
+| `-style style` | `dasher` | butter churn style: dasher, barrel, or tabletop |
+| `-width metres` |  | overall target width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
