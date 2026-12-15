@@ -20306,6 +20306,26 @@ kiln meshradiodish [flags]
 | `-style style` | `observatory` | radio dish style: observatory, tactical, or rooftop |
 | `-yaw yaw` |  | azimuth yaw rotation in degrees around +Y |
 
+## kiln meshpostboxprop
+
+Generate procedural street postal mailbox and pillar postbox GLBs (american, british, japanese).
+
+```sh
+kiln meshpostboxprop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth along Z in meters (0 = style default; 0.25..2.0) |
+| `-height height` |  | overall height along Y in meters (0 = style default; 0.60..3.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` | `default` | material preset: default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel |
+| `-open fraction` |  | articulated pull-down mail drop chute opening fraction in \[0.0, 1.0\] |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bolt rotation and hardware detail variation |
+| `-style style` | `american` | postbox style: american, british, or japanese |
+| `-width width` |  | overall width along X in meters (0 = style default; 0.25..2.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
