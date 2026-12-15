@@ -17953,6 +17953,25 @@ kiln meshtreasurechest [flags]
 | `-style style` | `pirate` | treasure chest style: pirate, royal, or boss |
 | `-width width` |  | chest body width in meters (0 uses style default; range 0.3..10.0) |
 
+## kiln meshsphinx
+
+Generate procedural ancient desert sphinx monument GLBs (great, guardian, ruined).
+
+```sh
+kiln meshsphinx [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth in meters (0.8..80.0; 0 uses style default) |
+| `-height height` |  | overall height in meters (0.5..40.0; 0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate glowing temple brazier bowls and guardian eyes (false = extinguished) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, sandbank, and rubble variation |
+| `-style style` | `great` | sphinx monument style: great, guardian, or ruined |
+| `-width width` |  | overall width in meters (0.5..40.0; 0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
