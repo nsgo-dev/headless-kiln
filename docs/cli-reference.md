@@ -23308,6 +23308,25 @@ kiln meshshoppingcart [flags]
 | `-scale scale` | `1` | uniform world scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for caster angles and item placement |
 
+## kiln meshcooler
+
+Generate procedural insulated ice-chest cooler prop GLBs (classic, rotomolded, vintage, jug, wheeled, cryo).
+
+```sh
+kiln meshcooler [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | shell color override: red, blue, tan, orange, mint, or white (empty uses preset default) |
+| `-drinks int` | `4` | number of beverage cans or bottles nestled in ice (0..10) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` |  | open lid to reveal interior ice bed and drinks |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `classic` | cooler preset: classic, rotomolded, vintage, jug, wheeled, or cryo |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for ice and drink placement |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
