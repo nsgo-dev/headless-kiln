@@ -16577,6 +16577,26 @@ kiln meshsubwaytrain [flags]
 | `-style style` | `metro` | subway car style: metro, commuter, or retro |
 | `-width width` | `2.95` | carbody width in meters (2.0..4.5) |
 
+## kiln meshzamboni
+
+Generate procedural ice resurfacer Zamboni GLBs (arena, compact, vintage).
+
+```sh
+kiln meshzamboni [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall resurfacer depth in meters (0 uses style default) |
+| `-dump fraction` |  | front snow-hopper dump tilt fraction in \[0, 1\] |
+| `-height height` |  | overall resurfacer height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate headlights, work lamps, and amber rotating warning beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-style style` | `arena` | resurfacer style: arena, compact, or vintage |
+| `-width width` |  | overall resurfacer width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
