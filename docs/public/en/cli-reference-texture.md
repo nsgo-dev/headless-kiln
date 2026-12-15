@@ -7694,6 +7694,25 @@ kiln texwovenburlap [flags]
 | `-tint tint` | `natural` | cloth dye or fiber tint (natural, oatmeal, olive, khaki, charcoal) |
 | `-wear wear` | `0.3` | fraying, dirt, and sun-bleached fiber wear intensity (0..1) |
 
+## kiln texcrackedasphalt
+
+Generate seamless procedural weathered highway asphalt with tar-sealed cracks, freshly patched urban street asphalt, and rain-dampened oil-sheen parking lot tarmac PBR textures.
+
+```sh
+kiln texcrackedasphalt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory, file prefix, or albedo PNG path for the 5-map PBR set (required) |
+| `-repeat repeat` | `4` | crack network and patch repeat count per tile (1..64) |
+| `-seed seed` | `42` | deterministic integer seed for cracks, aggregate, patches, and puddles |
+| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `tarseal` | cracked asphalt surface style (tarseal, patched, wet) |
+| `-tint tint` | `none` | optional mineral or dust tint (none, charcoal, slate, warm, cool, ochre, rust, or #RRGGBB) |
+| `-wear wear` | `0.35` | crack density, pothole spalling, and aggregate raveling wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
