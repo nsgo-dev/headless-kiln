@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -520,7 +521,7 @@ var (
 	codeSpanRE = regexp.MustCompile("`[^`\\n]*`")
 )
 
-// TestPublicDocs checks the reader docs nsgo.dev renders from docs/public/<lang>/: every page opens with the front matter the site reads, a translation is of an English page and keeps its code blocks, and every relative link leads to a page, which the site may show in English, or to a file of the repository.
+// TestPublicDocs checks the reader docs nsgo.dev renders from docs/public/<lang>/: every page opens with the front matter the site reads, a translation is of an English page and keeps its code blocks, and every relative link leads to a page, which the site may show in English, or to a file of the repository, and to a heading of that page when it names one, such as a command of the reference pages.
 func TestPublicDocs(t *testing.T) {
 	langs, err := os.ReadDir(publicDocs)
 	if err != nil {
@@ -562,21 +563,111 @@ func TestPublicDocs(t *testing.T) {
 				}
 			}
 			for _, m := range mdLink.FindAllStringSubmatch(codeSpanRE.ReplaceAllString(fenceRE.ReplaceAllString(doc, ""), ""), -1) {
-				target, _, _ := strings.Cut(m[1], "#")
-				if target == "" || strings.Contains(target, "://") {
+				target, fragment, _ := strings.Cut(m[1], "#")
+				if strings.Contains(target, "://") {
 					continue
 				}
-				_, errHere := os.Stat(filepath.Join(dir, filepath.FromSlash(target)))
-				if errHere != nil && strings.HasSuffix(target, ".md") && !strings.Contains(target, "/") {
-					_, errHere = os.Stat(filepath.Join(publicDocs, "en", target))
+				linked := path
+				if target != "" {
+					linked = filepath.Join(dir, filepath.FromSlash(target))
+					_, errHere := os.Stat(linked)
+					if errHere != nil && strings.HasSuffix(target, ".md") && !strings.Contains(target, "/") {
+						linked = filepath.Join(publicDocs, "en", target)
+						_, errHere = os.Stat(linked)
+					}
+					if errHere != nil {
+						t.Errorf("%s links to %s: %v", path, m[1], errHere)
+						continue
+					}
 				}
-				if errHere != nil {
-					t.Errorf("%s links to %s: %v", path, m[1], errHere)
-				}
+				checkAnchor(t, path, m[1], linked, fragment)
 			}
 		}
 	}
 	if pages < 6 {
 		t.Errorf("found only %d pages under %s", pages, publicDocs)
+	}
+}
+
+// TestDocAnchors checks the links of the repository's own documents that name a heading of a Markdown page, such as a command of the reference pages, so a link to a section that moved fails.
+func TestDocAnchors(t *testing.T) {
+	docs := []string{readmeEN, readmeZH, filepath.Join(repoRoot, "AGENTS.md"), filepath.Join(repoRoot, "ARCHITECTURE.md")}
+	subjects, err := filepath.Glob(filepath.Join(repoRoot, "docs", "architecture", "*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range append(docs, subjects...) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range mdLink.FindAllStringSubmatch(codeSpanRE.ReplaceAllString(fenceRE.ReplaceAllString(string(data), ""), ""), -1) {
+			target, fragment, ok := strings.Cut(m[1], "#")
+			if !ok || strings.Contains(target, "://") {
+				continue
+			}
+			linked := path
+			if target != "" {
+				linked = filepath.Join(filepath.Dir(path), filepath.FromSlash(target))
+			}
+			checkAnchor(t, path, m[1], linked, fragment)
+		}
+	}
+}
+
+// checkAnchor fails unless the Markdown page linked has a heading whose anchor is fragment; it checks nothing for an empty fragment or a file that is not Markdown.
+func checkAnchor(t *testing.T, from, link, linked, fragment string) {
+	t.Helper()
+	if fragment == "" || !strings.HasSuffix(linked, ".md") {
+		return
+	}
+	data, err := os.ReadFile(linked)
+	if err != nil {
+		t.Errorf("%s links to %s: %v", from, link, err)
+		return
+	}
+	if !slices.Contains(headingAnchors(string(data)), fragment) {
+		t.Errorf("%s links to %s, but %s has no heading #%s", from, link, filepath.Base(linked), fragment)
+	}
+}
+
+// headingAnchors returns the anchors GitHub and nsgo.dev give a page's headings: lower case, spaces as hyphens, punctuation dropped, and -1, -2 and so on after a repeated one.
+func headingAnchors(doc string) []string {
+	var anchors []string
+	seen := map[string]int{}
+	inCode := false
+	for _, line := range strings.Split(doc, "\n") {
+		if strings.HasPrefix(line, "```") {
+			inCode = !inCode
+		}
+		text, ok := strings.CutPrefix(strings.TrimLeft(line, "#"), " ")
+		if inCode || !ok || !strings.HasPrefix(line, "#") || len(line)-len(strings.TrimLeft(line, "#")) > 6 {
+			continue
+		}
+		var b strings.Builder
+		for _, r := range strings.ToLower(strings.TrimSpace(text)) {
+			switch {
+			case r == ' ':
+				b.WriteRune('-')
+			case r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r):
+				b.WriteRune(r)
+			}
+		}
+		anchor := b.String()
+		if n := seen[anchor]; n > 0 {
+			anchor += "-" + strconv.Itoa(n)
+		}
+		seen[b.String()]++
+		anchors = append(anchors, anchor)
+	}
+	return anchors
+}
+
+// TestHeadingAnchors pins the anchors the link checks expect.
+func TestHeadingAnchors(t *testing.T) {
+	doc := "---\ntitle: x\n---\n# Title\n\n## kiln render\n\n```sh\n# not a heading\n```\n\n### Frames and `poses`, too\n\n## kiln render\n\n## 命令参考\n"
+	want := []string{"title", "kiln-render", "frames-and-poses-too", "kiln-render-1", "命令参考"}
+	if got := headingAnchors(doc); !slices.Equal(got, want) {
+		t.Errorf("headingAnchors = %q, want %q", got, want)
 	}
 }

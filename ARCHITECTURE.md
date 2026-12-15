@@ -74,7 +74,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 - `kiln assets` tests replay recorded library responses from an `httptest` server (`internal/assets/assetstest`) and use go-keyring's mock keychain; `KILN_LIVE_ASSETS=1` adds a smoke test against the real libraries.
 - `kiln gen` and `kiln character` tests script both providers with `httptest` fakes, job polling, multipart edits and uploads included, so no test reaches a billed endpoint.
 - `go vet ./...` and `go test ./...` from `apps/kiln` verify builds and tests across macOS, Windows and Linux in CI on every push to main, and on pull requests that touch per-system code, the module graph or goldens.
-- Tests enforce format descriptions that match their parsers' switches and accept every format file in the repository, same-run pixel determinism, cross-architecture pose goldens (`1e-4`), tolerant pixel goldens (`<= 64x36`), diagnostic code table coverage, generated [command reference](docs/public/en/cli-reference.md) parity and every runnable snippet in the [authoring guide](docs/public/en/authoring.md) and the READMEs.
+- Tests enforce format descriptions that match their parsers' switches and accept every format file in the repository, same-run pixel determinism, cross-architecture pose goldens (`1e-4`), tolerant pixel goldens (`<= 64x36`), diagnostic code table coverage, generated [command reference](docs/public/en/cli-reference.md) parity with each command on exactly one page and every runnable snippet in the [authoring guide](docs/public/en/authoring.md) and the READMEs.
 
 ## Subjects
 
