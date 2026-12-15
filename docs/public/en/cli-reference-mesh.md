@@ -20979,6 +20979,27 @@ kiln meshconveyorsort [flags]
 | `-style style` | `diverter` | conveyor junction style: diverter, incline, or curve |
 | `-width width` |  | conveyor bed width in metres (0 uses style default; 0.45..2.0) |
 
+## kiln meshloadingdock
+
+Generate procedural warehouse truck loading dock bay, factory freight platform, and starport cargo apron GLBs.
+
+```sh
+kiln meshloadingdock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `5` | overall dock and apron depth along Z in metres (2.8..12.0) |
+| `-height metres` | `4.8` | overall bay facade height along Y in metres (3.2..9.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate red/green dock-lock traffic signal and overhead bay floodlight |
+| `-material material` | `concrete` | surface material preset: concrete, weathered, industrial, or titanium |
+| `-open ratio` | `0.35` | bay roll-up or blast door opening ratio (0.0..1.0) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural detail variation |
+| `-style style` | `warehouse` | loading dock style: warehouse, factory, or starport |
+| `-width metres` | `6` | overall bay width along X in metres (3.5..14.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
