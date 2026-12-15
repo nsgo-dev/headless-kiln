@@ -22305,6 +22305,25 @@ kiln meshwatermill [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for structural and prop variation |
 | `-wheel-angle degrees` |  | waterwheel rotation angle in degrees (0..360) |
 
+## kiln meshbelltower
+
+Generate procedural church belfry, mission bell-wall, temple shoro, campanile, Orthodox, and ruined bell tower GLBs.
+
+```sh
+kiln meshbelltower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bells bells` | `1` | number of cast-bronze bells (1..4) |
+| `-finish finish` |  | tower structure finish: limestone, brick, stucco, cedar, mossy (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `gothic` | bell tower preset: gothic, mission, japanese, campanile, orthodox, ruined |
+| `-scale scale` | `1` | uniform model scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry and weathering variation |
+| `-spire` | `true` | include tall spire, cupola, or cross finial |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
