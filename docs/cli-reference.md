@@ -20403,6 +20403,26 @@ kiln meshdartboard [flags]
 | `-surround` | `true` | include foam catch ring and LED halo surround |
 | `-wood wood` | `oak` | cabinet and frame wood finish: oak, walnut, mahogany, or painted |
 
+## kiln meshtreadmill
+
+Generate procedural commercial treadmill, curved runner, folding treadmill, VR treadmill, rower, and elliptical GLBs.
+
+```sh
+kiln meshtreadmill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bottle` |  | include sport water bottle and draped gym towel accent |
+| `-console` | `true` | include display console and telemetry screen |
+| `-finish finish` | `charcoal` | frame finish: charcoal, silver, red, or cyber |
+| `-incline degrees` |  | deck incline angle in degrees (0..15) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `commercial` | cardio machine preset: commercial, curved, folding, vr, rower, or elliptical |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical variations |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
