@@ -23620,6 +23620,26 @@ kiln meshphotobooth [flags]
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for curtain ripple and photo strip variation |
 
+## kiln meshlocker
+
+Generate procedural school, gym, station, military, parcel, and horror locker bank GLBs.
+
+```sh
+kiln meshlocker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bays bays` | `4` | number of side-by-side locker bays (2..6) |
+| `-bench` |  | include wooden locker-room bench in front |
+| `-color color` |  | locker finish color: blue, gray, red, green, olive, or rusted (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open-bay 0..6` |  | 1-based index of locker door swung open (0..6, 0 = all closed) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `school` | locker preset: school, gym, station, military, parcel, or horror |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware, prop, and wear variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
