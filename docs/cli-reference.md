@@ -23347,6 +23347,26 @@ kiln meshturnstile [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle rotor angle and detail variation |
 
+## kiln meshcashregister
+
+Generate procedural cash register and retail POS terminal GLBs (antique, retro, pos, cafe, open, scifi).
+
+```sh
+kiln meshcashregister [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | optional chassis surface finish: brass, beige, black, chrome, or scifi |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate the display screen, price flags, or holographic emitter |
+| `-open` |  | slide the cash drawer open to reveal compartments, banknotes, and coins |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `antique` | cash register preset: antique, retro, pos, cafe, open, or scifi |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-scanner` |  | include a countertop handheld barcode scanner and card terminal |
+| `-seed seed` | `1` | deterministic PRNG seed for bill stacks, coins, and receipt variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
