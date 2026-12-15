@@ -16317,6 +16317,26 @@ kiln meshroadroller [flags]
 | `-style style` | `compactor` | road roller style: compactor, tandem, or steamroller |
 | `-width meters` |  | target width in meters (0 uses style default) |
 
+## kiln meshcombine
+
+Generate procedural agricultural grain combine harvester, corn-head harvester, and tracked hillside combine GLBs.
+
+```sh
+kiln meshcombine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auger` |  | swing the side grain unloading auger pipe outward |
+| `-depth depth` |  | overall depth along Z in meters (0 uses style default) |
+| `-height height` |  | overall height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate cab roof work floodlights and amber warning beacons |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for grain mound and detail variation |
+| `-style style` | `grain` | combine harvester style: grain, corn, or tracked |
+| `-width width` |  | overall width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
