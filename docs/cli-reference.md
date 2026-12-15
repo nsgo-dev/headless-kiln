@@ -22580,6 +22580,27 @@ kiln meshroyalbed [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic drape and cushion variation |
 
+## kiln meshbanquet
+
+Generate a procedural medieval great-hall banquet table setpiece GLB (royal, viking, tavern, gothic, outdoor, round).
+
+```sh
+kiln meshbanquet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-candles` | `true` | include lit table candelabras |
+| `-cloth` | `true` | include draped table runner or tablecloth |
+| `-feast` | `true` | populate table with platters, goblets, tankards, and bread |
+| `-finish finish` |  | material finish: royal, oak, viking, gothic, or rustic (empty selects preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `royal` | banquet preset: royal, viking, tavern, gothic, outdoor, or round |
+| `-scale scale` | `1` | uniform scale factor (> 0, \<= 10) |
+| `-seats int` | `8` | number of place settings (4..12) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement and cloth variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
