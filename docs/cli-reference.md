@@ -21206,6 +21206,25 @@ kiln meshhoverboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail placement |
 | `-theme theme` |  | color theme: retro, cyber, racer, stealth, or arctic (empty uses preset default) |
 
+## kiln meshgasmask
+
+Generate procedural tactical, vintage GP-5, industrial, plague-doctor, sci-fi, and display-stand gas mask GLBs.
+
+```sh
+kiln meshgasmask [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-filters canisters` | `2` | number of filter canisters: 1 or 2 (default 1 for vintage, 2 for others) |
+| `-hose` |  | include corrugated breathing hose (default true for vintage, false for others) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `tactical` | gas mask preset: tactical, vintage, industrial, plague, scifi, or stand |
+| `-scale factor` | `1` | uniform scale factor (> 0, \<= 100) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
+| `-tint tint` | `smoke` | eye lens tint: clear, amber, smoke, green, or cyber |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
