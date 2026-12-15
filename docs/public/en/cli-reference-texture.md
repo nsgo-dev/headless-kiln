@@ -5949,6 +5949,25 @@ kiln texbarbedwire [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for wire tint |
 | `-wear wear` | `0.35` | corrosion, grime, and scratch wear intensity (0..1) |
 
+## kiln texcobblewet
+
+Synthesize seamless procedural rain-slicked wet cobblestone, reflective puddle sett paving, and mossy rain-drenched medieval cobbles PBR maps.
+
+```sh
+kiln texcobblewet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `4` | cobble course repeat factor per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for stone layout, puddles, and moss |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `rain` | wet cobblestone surface style (rain, puddle, mossy) |
+| `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color \`override\` |
+| `-wear factor` | `0.35` | surface wear, puddle pooling, and moss encroachment factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
