@@ -25621,6 +25621,25 @@ kiln meshyurt [flags]
 | `-style style` | `steppe` | yurt style: steppe, warlord, or nordic |
 | `-width width` | `5.4` | footprint width along X in meters (> 0) |
 
+## kiln meshguildsign
+
+Generate procedural medieval hanging guild and shop sign GLBs (tavern, smithy, apothecary).
+
+```sh
+kiln meshguildsign [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | bracket projection depth in meters (0 uses style default) |
+| `-height height` |  | assembly height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate hanging lantern, forge ember, or glowing potion emblem |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle handmade variation |
+| `-style style` | `tavern` | guild sign style: tavern, smithy, or apothecary |
+| `-width width` |  | signboard width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
