@@ -5740,6 +5740,25 @@ kiln texbirch [flags]
 | `-tint tint` | `natural` | bark color tint (natural, warm, cool, aged) |
 | `-wear wear` | `0.45` | peeling, fissure, and weathering wear intensity (0..1; uses style default when omitted) |
 
+## kiln texforestfloor
+
+Synthesize seamless procedural woodland fallen autumn leaf litter, conifer pine-needle duff, and damp root-laced forest humus PBR texture sets.
+
+```sh
+kiln texforestfloor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory, prefix, or \`.png\` path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `4` | base pattern tiling repeat density (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for organic scatter and noise |
+| `-size size` | `512` | square texture size in pixels (32..4096) |
+| `-style style` | `autumn` | woodland terrain style (autumn, needles, humus) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex albedo color \`tint\` |
+| `-wear intensity` | `0.35` | decay, moisture, and weathering intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
