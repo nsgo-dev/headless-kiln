@@ -19700,6 +19700,27 @@ kiln meshlaunchramp [flags]
 | `-style style` | `stunt` | launch ramp style: stunt, motocross, or scifi |
 | `-width width` |  | overall ramp deck width in meters (0 uses style default; 2.0..20.0) |
 
+## kiln meshshipanchor
+
+Generate procedural nautical and naval ship anchor GLBs (admiralty, stockless, grapnel).
+
+```sh
+kiln meshshipanchor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chain` | `true` | include heavy coiled stud-link anchor chain attached to the shackle ring |
+| `-depth meters` |  | target depth in meters (0 uses style default) |
+| `-height meters` |  | target height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` |  | metal material preset: iron, naval\_steel, bronze, rusted, or galvanized (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for chain lay and barnacle clustering |
+| `-style style` | `admiralty` | anchor style: admiralty, stockless, or grapnel |
+| `-wear wear` | `0.25` | corroded barnacle and patina wear intensity in \[0.0, 1.0\] |
+| `-width meters` |  | target width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
