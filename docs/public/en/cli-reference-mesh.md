@@ -19324,6 +19324,27 @@ kiln meshsnipernest [flags]
 | `-style style` | `urban` | sniper nest style: urban, forest, or desert |
 | `-width width` |  | overall nest width in meters (0 uses style default; 1.2..10.0) |
 
+## kiln meshcontrolpanel
+
+Generate procedural wall-mounted industrial switchgear, sci-fi starship door-lock terminal, and nuclear analog meter control panel GLBs.
+
+```sh
+kiln meshcontrolpanel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 uses style default; 0.06..1.00) |
+| `-height height` |  | target overall height in meters (0 uses style default; 0.25..2.80) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive display screen, status LEDs, and indicator lamps |
+| `-material material` | `steel` | enclosure material preset: steel, enamel, titanium, weathered, or hazard |
+| `-open angle` |  | hinged service cover door opening angle in degrees (0..135) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for dial readings, switch angles, and indicator variation |
+| `-style style` | `industrial` | panel style: industrial, scifi, or nuclear |
+| `-width width` |  | target overall width in meters (0 uses style default; 0.20..2.50) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
