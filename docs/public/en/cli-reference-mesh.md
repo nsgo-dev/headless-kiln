@@ -18585,6 +18585,25 @@ kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-space space` | `object` | space of the cache positions: object (each mesh's node space) or world (against the rest-pose transforms) |
 | `-up-axis axis` | `y` | the cache's up axis, which maps to Kiln's y |
 
+## kiln meshdugout
+
+Generate procedural stadium baseball dugouts, curved soccer team shelters, and chain-link park softball dugouts.
+
+```sh
+kiln meshdugout [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.2` | shelter depth along Z in meters (1.2 to 5) |
+| `-gear` | `true` | include team gear (bats, helmets, water cooler / bottles, tactical board, equipment bag) |
+| `-height height` | `2.5` | overall roof height along +Y in meters (1.8 to 4.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for gear placement and detail variation |
+| `-style style` | `baseball` | dugout style: baseball, soccer, or park |
+| `-width width` | `6` | shelter span width along X in meters (2.4 to 18) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
