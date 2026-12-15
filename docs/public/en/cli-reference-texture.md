@@ -5436,6 +5436,25 @@ kiln textatami [flags]
 | `-tint tint` | `fresh` | igusa rush and border color tint (fresh, aged, amber, charcoal) |
 | `-wear intensity` | `0.25` | barefoot traffic wear and reed smoothing intensity (0..1) |
 
+## kiln texrubbermat
+
+Synthesize seamless procedural rubber mat PBR textures (gym, drainage, ribbed, puzzle).
+
+```sh
+kiln texrubbermat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeat` | `4` | pattern tile repeat count per edge (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for rubber grain and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `gym` | rubber mat style (gym, drainage, ribbed, puzzle) |
+| `-tint tint` | `charcoal` | base rubber tint (charcoal, slate, navy, terracotta, forest or #RRGGBB) |
+| `-wear wear` | `0.25` | surface scuffing, dust, and traffic wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
