@@ -16193,6 +16193,26 @@ kiln meshspeedboat [flags]
 | `-style style` | `runabout` | speedboat style: runabout, racer, or patrol |
 | `-width width` |  | hull beam width in meters (0 = style default, or 1.2..5.0) |
 
+## kiln meshlifeboat
+
+Generate procedural SOLAS enclosed lifeboats, classic clinker wooden ocean-liner lifeboats, and inflatable rescue rafts as GLBs (solas, wooden, raft).
+
+```sh
+kiln meshlifeboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chocks` | `true` | include steel or timber deck support cradle chocks |
+| `-depth depth` |  | hull length depth along Z in meters (0 uses style default) |
+| `-height height` |  | overall vessel height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing top SOS distress strobe beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hull, rope, and detail variation |
+| `-style style` | `solas` | lifeboat style: solas, wooden, or raft |
+| `-width width` |  | hull beam width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
