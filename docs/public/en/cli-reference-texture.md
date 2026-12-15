@@ -6690,6 +6690,25 @@ kiln texconcreteform [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for concrete tint |
 | `-wear intensity` | `0.3` | weathering, chipping, and streaking intensity (0..1) |
 
+## kiln texanodized
+
+Synthesize seamless procedural brushed anodized gunmetal aluminum, bead-blasted tactical titanium, and satin cobalt anodized alloy PBR texture sets.
+
+```sh
+kiln texanodized [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory where albedo.png, normal.png, roughness.png, ao.png, and height.png are written (required) |
+| `-repeat repeat` | `3` | machined panel or rib tiling repeat count (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for grain, scratches, and heat-tint variation |
+| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `gunmetal` | anodized metal style (gunmetal, titanium, cobalt) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for the anodized alloy dye |
+| `-wear wear` | `0.35` | edge abrasion and micro-scratch wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
