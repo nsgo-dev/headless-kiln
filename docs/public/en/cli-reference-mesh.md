@@ -16477,6 +16477,26 @@ kiln meshmailtruck [flags]
 | `-style style` | `llv` | mail truck style: llv, royal, or vintage |
 | `-width width` |  | vehicle body width in meters (0 uses style default) |
 
+## kiln meshdeliveryvan
+
+Generate procedural commercial delivery van GLBs (courier, box, camper).
+
+```sh
+kiln meshdeliveryvan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | optional target depth along Z in meters (0 uses style default) |
+| `-height meters` |  | optional target height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing LED headlights, taillights, and roof clearance marker lights |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | open rear barn doors, sliding side door, awning, or hydraulic liftgate to expose cargo |
+| `-seed seed` | `1` | deterministic PRNG seed for parcel stack layout and wheel tread phase |
+| `-style style` | `courier` | delivery van style: courier (high-roof parcel van), box (cutaway freight box), or camper (overland conversion) |
+| `-width meters` |  | optional target width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
