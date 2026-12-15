@@ -18382,6 +18382,25 @@ kiln meshthronechair [flags]
 | `-style style` | `royal` | throne style: royal, iron, or dwarven |
 | `-width width` |  | overall throne width in meters (0 uses style default) |
 
+## kiln meshshogitable
+
+Generate procedural Japanese shogi board tables (traditional floor shogiban, shogun castle lacquer set, and modern parlor club table) as GLBs.
+
+```sh
+kiln meshshogitable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.44` | overall footprint depth in meters (> 0; defaults per style when unset) |
+| `-height height` | `0.28` | board playing surface height in meters (> 0; defaults per style when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pieces` | `true` | include 9x9 mid-game tapered pentagonal wooden shogi pieces on board and captured pieces on komadai stands |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle piece placement and prop variation |
+| `-style style` | `traditional` | shogi table style: traditional, castle, club |
+| `-width width` | `0.86` | overall footprint width in meters (> 0; defaults per style when unset) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
