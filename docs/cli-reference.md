@@ -22659,6 +22659,25 @@ kiln meshspyglass [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle ornament variation |
 
+## kiln meshlifering
+
+Generate procedural maritime lifebuoy ring, pier rescue cabinet, dock post, vintage liner, poolside station, and ship-rail cradle GLBs.
+
+```sh
+kiln meshlifering [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color scheme` |  | lifebuoy color scheme: orange, red, white, yellow, or vintage (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-post` |  | include pier mounting post or stand (defaults true for cabinet, post, and pool) |
+| `-preset preset` | `ring` | lifebuoy preset: ring, cabinet, post, vintage, pool, or shiprail |
+| `-rope` | `true` | include looped grab rope and coiled throw line |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
