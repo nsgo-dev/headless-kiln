@@ -23678,6 +23678,25 @@ kiln meshpopcorn [flags]
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for popcorn mound and prop variation |
 
+## kiln meshhotdogcart
+
+Generate procedural NYC hot-dog, pretzel, ice-cream, coffee, boardwalk, and taco vendor cart GLBs.
+
+```sh
+kiln meshhotdogcart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | umbrella and accent color theme: nyc, red, yellow, pink, or green (empty uses preset default) |
+| `-condiments` | `true` | include ketchup/mustard bottles, napkin box, and beverage cooler |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `nyc` | vendor cart preset: nyc, pretzel, icecream, coffee, boardwalk, or taco |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
+| `-umbrella` | `true` | include tall striped octagonal vendor umbrella or canopy |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
