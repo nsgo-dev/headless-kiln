@@ -15990,6 +15990,25 @@ kiln meshtunnel [flags]
 | `-wall-color color` |  | primary wall/vault base color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `3.6` | tunnel interior width along X in meters (1.5..20.0) |
 
+## kiln meshgenerator
+
+Generate a procedural diesel, portable, transformer, steam dynamo, or sci-fi fusion power generator GLB.
+
+```sh
+kiln meshgenerator [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` |  | optional sRGB #RRGGBB override for the painted housing/engine/armor material |
+| `-frame-color #RRGGBB` |  | optional sRGB #RRGGBB override for the structural frame/skid/muffler material |
+| `-glow-color #RRGGBB` |  | optional sRGB #RRGGBB override for the emissive indicator/worklight/core material |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate status LEDs, floodlights, firebox, or fusion energy core |
+| `-o file` |  | output GLB file (required) |
+| `-scale float` | `1` | overall uniform scale multiplier in \[0.5, 2.0\] |
+| `-style string` | `diesel` | generator style: diesel, portable, transformer, steam, or fusion |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
