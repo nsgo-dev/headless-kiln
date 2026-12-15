@@ -17972,6 +17972,26 @@ kiln meshsphinx [flags]
 | `-style style` | `great` | sphinx monument style: great, guardian, or ruined |
 | `-width width` |  | overall width in meters (0.5..40.0; 0 uses style default) |
 
+## kiln meshziggurat
+
+Generate procedural stepped temple ziggurat GLBs (mesopotamian mudbrick ziggurat, mayan jungle stone pyramid, and dark obsidian arcane ritual ziggurat).
+
+```sh
+kiln meshziggurat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | base footprint depth in meters (0 uses style default; 6.0..80.0) |
+| `-height height` |  | stepped pyramid height in meters excluding roof-comb/spire (0 uses style default; 4.0..50.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing summit sanctuary braziers and arcane portal runes |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, moss, and masonry variation |
+| `-style style` | `mesopotamian` | ziggurat style: mesopotamian, mayan, or obsidian |
+| `-tiers tiers` | `4` | number of stepped pyramid tiers (3..7) |
+| `-width width` |  | base footprint width in meters (0 uses style default; 6.0..80.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
