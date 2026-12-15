@@ -19387,6 +19387,27 @@ kiln meshsolararray [flags]
 | `-tilt tilt` | `32` | panel elevation tilt angle in degrees (-85..85) |
 | `-width width` | `4.8` | overall array width in meters (0.6..40.0) |
 
+## kiln meshforkliftprop
+
+Generate procedural warehouse electric, rough-terrain yard, and sci-fi zero-G cargo exoloader forklift GLBs (warehouse, yard, scifi).
+
+```sh
+kiln meshforkliftprop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall canopy/mast height in meters (0 uses style default, else 1.4..5.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall forklift length in meters (0 uses style default, else 1.4..7.0) |
+| `-lift elevation` | `0.15` | normalized fork carriage elevation (0.0..1.0) |
+| `-lit` | `true` | enable emissive amber strobe beacon and work headlights |
+| `-material preset` |  | body finish preset: safety-yellow, industrial-orange, military-olive, steel-grey, or scifi-white (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for tire tread and hardware variation |
+| `-style style` | `warehouse` | forklift style: warehouse, yard, or scifi |
+| `-width width` |  | overall chassis width in meters (0 uses style default, else 0.7..4.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
