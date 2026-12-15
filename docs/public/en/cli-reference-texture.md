@@ -6861,6 +6861,25 @@ kiln texfoammat [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for primary mat tint |
 | `-wear wear` | `0.25` | surface scuffs, traffic polish, and chalk wear intensity (0..1) |
 
+## kiln texrubbergrid
+
+Synthesize seamless procedural studded, perforated, and ribbed rubber flooring PBR textures (albedo, normal, roughness, AO, height).
+
+```sh
+kiln texrubbergrid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for grain, scuff, and dust variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `coin` | rubber flooring style (coin, perforated, ribbed) |
+| `-tint #RRGGBB` |  | optional #RRGGBB or \`#RGB\` hex base rubber color override |
+| `-wear wear` | `0.25` | surface wear, scuffing, and dust accumulation factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
