@@ -23761,6 +23761,27 @@ kiln meshwhiteboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for note layout and prop variation |
 | `-strings` | `true` | include red conspiracy string web for detective and heist presets |
 
+## kiln meshsynth
+
+Generate procedural synthesizer, modular wall cabinet, stage keyboard rig, keytar, groovebox, and cyber console GLBs.
+
+```sh
+kiln meshsynth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cables` | `true` | include draping modular patch cables |
+| `-finish finish` | `walnut` | chassis and cheek finish: walnut, black, silver, retro, or cyber |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive LEDs, step pads, and oscilloscope display |
+| `-octaves octaves` | `3` | keyboard octaves (2..5) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `analog` | synthesizer preset: analog, modular, stage, keytar, groovebox, or cyber |
+| `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for knob angles, LEDs, and cable routing |
+| `-stand` | `true` | include X-frame/Z-frame keyboard stand and sustain pedal |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
