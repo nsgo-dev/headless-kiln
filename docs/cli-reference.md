@@ -16505,6 +16505,31 @@ kiln meshreactor [flags]
 | `-segments segments` | `24` | radial lathe and torus segments (8..64) |
 | `-trim-color color` | `#b8783e` | copper/brass coils and coolant pipes color in #RRGGBB hex |
 
+## kiln meshcryopod
+
+Generate procedural sci-fi cryopod, stasis tube, hypersleep chamber, medtank, specimen vat, and drop-pod cryo-capsule GLBs.
+
+```sh
+kiln meshcryopod [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#f0a824` | warning trim and console accent color in #RRGGBB hex |
+| `-chassis-color color` | `#4a5562` | armored alloy shell color in #RRGGBB hex |
+| `-fluid-color color` | `#2be4ff` | emissive cryo-fluid and interior glow color in #RRGGBB hex |
+| `-glass-color color` | `#8cd4e8` | tinted glass canopy color in #RRGGBB hex |
+| `-height height` | `2.35` | overall prop height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.2` | horizontal chamber length in meters (> 0, used by hypersleep) |
+| `-lid-open factor` |  | canopy or hatch opening factor in \[0, 1\] |
+| `-o file` |  | output GLB file (required) |
+| `-pipe-count int` | `4` | number of coolant hoses, neural cables, or thruster vents (0..12) |
+| `-preset preset` | `stasis` | cryopod preset: stasis, hypersleep, medtank, specimen, or capsule |
+| `-radius radius` | `0.55` | chamber radius / half-width in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for bubbles, hoses, and bio-core variation |
+| `-segments segments` | `24` | radial subdivision segments (8..64) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
