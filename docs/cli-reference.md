@@ -20650,6 +20650,26 @@ kiln meshpunchingbag [flags]
 | `-scale factor` | `1` | uniform scale factor in \[0.05, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for creasing, chain twist, and stance variation |
 
+## kiln meshsnowboard
+
+Generate procedural alpine snowboard, bindings, lodge rack, grind rail, and winter boots GLBs (freestyle, powder, alpine, rack, rail, boots).
+
+```sh
+kiln meshsnowboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bindings` | `true` | include highback strap bindings (or plate bindings for alpine) |
+| `-boards boards` | `4` | number of upright boards for the rack preset (2..6) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `freestyle` | snowboard preset: freestyle, powder, alpine, rack, rail, or boots |
+| `-scale scale` | `1` | uniform scale multiplier in \[0.1, 10.0\] |
+| `-seed seed` | `1` | deterministic PRNG seed for rack colorway and prop placement variation |
+| `-stance stance` | `duck` | binding stance: regular, goofy, or duck |
+| `-theme theme` | `alpine` | colorway theme: alpine, neon, wood, stealth, or retro |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
