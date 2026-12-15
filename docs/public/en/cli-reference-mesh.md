@@ -17262,6 +17262,25 @@ kiln meshgyrocopter [flags]
 | `-style style` | `sport` | gyrocopter style: sport, enclosed, or scrap |
 | `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
 
+## kiln meshgliderplane
+
+Generate procedural 3D glider aircraft GLBs (modern fiberglass competition sailplane, vintage 1930s wooden primary glider, ultralight hang-glider trike).
+
+```sh
+kiln meshgliderplane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bank angle` |  | wing bank roll angle in degrees (-15..15) |
+| `-depth length` |  | fuselage length in metres (0 uses style default) |
+| `-height height` |  | overall height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-style style` | `sailplane` | glider style: sailplane, vintage, or trike |
+| `-width width` |  | wingspan width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
