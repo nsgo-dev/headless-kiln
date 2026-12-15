@@ -6842,6 +6842,25 @@ kiln texpoolwater [flags]
 | `-tint #RRGGBB` |  | optional water color override #RRGGBB hex \`tint\` |
 | `-wear intensity` | `0.35` | ripple choppiness and wind turbulence intensity (0..1) |
 
+## kiln texfoammat
+
+Synthesize seamless procedural interlocking EVA gym puzzle foam mat, martial-arts dojo vinyl tatami, and padded wrestling mat PBR textures.
+
+```sh
+kiln texfoammat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `3` | pattern repeat count across the tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation and wear |
+| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
+| `-style style` | `puzzle` | mat surface style (puzzle, dojo, wrestling) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for primary mat tint |
+| `-wear wear` | `0.25` | surface scuffs, traffic polish, and chalk wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
