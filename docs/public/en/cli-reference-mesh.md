@@ -18344,6 +18344,25 @@ kiln meshwarhorn [flags]
 | `-style style` | `norse` | warhorn style: norse, royal, or dwarven |
 | `-width width` |  | overall horn span width in meters (0 = style default) |
 
+## kiln meshcraps
+
+Generate procedural casino & speakeasy craps dice table GLBs with chip rails, bumper walls, and dice props (vegas, speakeasy, brass).
+
+```sh
+kiln meshcraps [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.5` | overall craps table depth in meters (> 0) |
+| `-height height` | `1.06` | overall craps table rail height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include red casino dice, stickman curved rattan dice-hook, ON/OFF puck, and stacked player rail chips |
+| `-seed seed` | `1` | deterministic PRNG seed for dice placement and chip stacks |
+| `-style style` | `vegas` | craps table style: vegas, speakeasy, or brass |
+| `-width width` | `3.6` | overall craps table width (length) in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
