@@ -17557,6 +17557,26 @@ kiln meshjunkship [flags]
 | `-style style` | `merchant` | junk vessel style: merchant, river, or war |
 | `-width width` | `4.8` | hull beam width in meters (> 0) |
 
+## kiln meshtrawler
+
+Generate procedural North Atlantic stern trawler, Gulf shrimp outrigger boat, and weathered wooden coastal trawler GLBs.
+
+```sh
+kiln meshtrawler [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-booms factor` | `0.7` | outrigger or derrick boom deployment factor in \[0.0, 1.0\] |
+| `-depth metres` | `14.5` | trawler overall length along Z in metres in \[6.5, 36.0\] |
+| `-height metres` | `6.2` | trawler overall height from keel to masthead in metres in \[3.2, 16.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate wheelhouse windows, deck floodlights, and mast navigation lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for deck crates, fenders, and buoy variation |
+| `-style style` | `stern` | trawler style: stern, shrimp, or wooden |
+| `-width metres` | `5.4` | trawler hull beam width along X in metres in \[2.5, 14.0\] |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
