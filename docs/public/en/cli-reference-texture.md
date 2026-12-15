@@ -6158,6 +6158,25 @@ kiln texashground [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for base ash and soot tone |
 | `-wear wear` | `0.35` | erosion, ash buildup, and surface wear (0..1) |
 
+## kiln texcorrugatedrust
+
+Synthesize seamless procedural rusted corrugated iron, flaking shanty cladding, and weathered galvanized barn tin PBR textures.
+
+```sh
+kiln texcorrugatedrust [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `4` | corrugation tile repeat density across the sheet (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for corrosion, spangle, and weathering |
+| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
+| `-style style` | `rust` | corrugated weathered metal style (rust, shanty, barn) |
+| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex \`color\` override |
+| `-wear intensity` | `0.55` | corrosion, flaking, oxidation, and denting intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
