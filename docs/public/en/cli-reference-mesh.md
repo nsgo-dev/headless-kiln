@@ -16778,6 +16778,26 @@ kiln meshvikingboat [flags]
 | `-style style` | `drakkar` | Viking vessel style: drakkar, knarr, or karve |
 | `-width width` |  | overall hull beam width in meters (0 = style default) |
 
+## kiln meshtugboat
+
+Generate procedural tugboat and river pushboat GLBs (harbor, steam, pushboat).
+
+```sh
+kiln meshtugboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `13.5` | overall hull length (depth) in meters (3..100) |
+| `-fenders` | `true` | include bow rubber pudding bumper and hanging side tire fenders |
+| `-height height` | `6.8` | overall vessel height in meters (1.8..50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing bridge searchlight, wheelhouse interior, and navigation lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fender wear, towline coils, and deck gear |
+| `-style style` | `harbor` | tugboat style: harbor, steam, or pushboat |
+| `-width width` | `4.6` | hull beam width in meters (1.5..40) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
