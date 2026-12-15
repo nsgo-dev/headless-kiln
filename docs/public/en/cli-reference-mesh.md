@@ -21149,6 +21149,26 @@ kiln meshblacksmithforge [flags]
 | `-tools` | `true` | include hanging tongs and hammer tool rack plus wooden quench bucket |
 | `-width width` | `2.2` | hearth body width in meters (0.9..6.0) |
 
+## kiln meshspinningwheel
+
+Generate procedural fairytale and medieval spinning wheel GLB props (saxony, castle, greatwheel, fairytale, cottage, weathered).
+
+```sh
+kiln meshspinningwheel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-basket` |  | include woven yarn basket and 3-legged wooden milking stool (enabled by default for cottage preset) |
+| `-distaff` | `true` | include tall flax and raw wool distaff pole |
+| `-finish finish` |  | wood and hardware finish: oak, walnut, cherry, weathered, or gilded (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `saxony` | spinning wheel preset: saxony, castle, greatwheel, fairytale, cottage, or weathered |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle handmade variation |
+| `-spokes spokes` | `12` | turned wooden drive wheel spokes (8..16) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
