@@ -22403,6 +22403,26 @@ kiln meshsolartower [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and damage variation |
 
+## kiln meshsatellitedish
+
+Generate procedural radio telescope, military radar, rooftop satellite dish, comms array, radome, and sci-fi uplink GLBs.
+
+```sh
+kiln meshsatellitedish [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-azimuth degrees` |  | dish azimuth yaw rotation in degrees (0..360) |
+| `-beacon` | `true` | include red aviation/status warning beacon |
+| `-elevation degrees` | `45` | dish elevation tilt angle in degrees (15..85) |
+| `-finish finish` |  | surface finish: white, olive, galvanized, rusted, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `telescope` | dish preset: telescope, military, rooftop, array, radome, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic variation seed |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
