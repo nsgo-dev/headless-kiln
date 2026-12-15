@@ -21421,6 +21421,27 @@ kiln meshworkbench [flags]
 | `-tools` | `true` | populate desktop and backpanel with hand tools and station props |
 | `-vise` | `true` | include cast-iron, wooden, or pneumatic bench vise |
 
+## kiln meshradiotower
+
+Generate procedural open-world radio broadcast, cellular monopole, guyed mast, military comms, rooftop relay, and sci-fi uplink tower GLBs.
+
+```sh
+kiln meshradiotower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacon` | `true` | include emissive aviation obstruction or holographic warning beacon |
+| `-dishes int` | `2` | number of microwave dish drums or transceivers (0..6) |
+| `-finish finish` |  | surface finish: aviation, galvanized, rusted, olive, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `lattice` | tower preset: lattice, cell, guyed, military, rooftop, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for antenna azimuths and detail variation |
+| `-shelter` | `true` | include base equipment shelter, generator housing, or comms cabinet |
+| `-tower-height height` |  | tower height in meters (0 uses preset default; 3.0..120.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
