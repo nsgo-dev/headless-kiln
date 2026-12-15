@@ -19408,6 +19408,27 @@ kiln meshforkliftprop [flags]
 | `-style style` | `warehouse` | forklift style: warehouse, yard, or scifi |
 | `-width width` |  | overall chassis width in meters (0 uses style default, else 0.7..4.0) |
 
+## kiln meshhoverbike
+
+Generate procedural sci-fi and cyberpunk hoverbike speeder GLBs (cyberpunk, recon, wasteland).
+
+```sh
+kiln meshhoverbike [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall speeder height in meters (0 uses style default; else in \[0.6, 2.2\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall speeder length in meters (0 uses style default; else in \[1.8, 6.0\]) |
+| `-lit` | `true` | enable glowing plasma vents, anti-grav repulsor rings, headlights, and HUD |
+| `-material preset` |  | material preset: carbon, desert, rust, chrome, matte, or neon (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel, vent, and greeble variation |
+| `-skids` | `true` | deploy retractable landing skids (false retracts skids into underbelly) |
+| `-style style` | `cyberpunk` | hoverbike style: cyberpunk, recon, or wasteland |
+| `-width width` |  | overall speeder width in meters (0 uses style default; else in \[0.6, 2.5\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
