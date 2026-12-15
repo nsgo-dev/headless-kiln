@@ -19975,6 +19975,33 @@ kiln meshpinball [flags]
 | `-segments segments` | `16` | radial segments for curved parts (8..48) |
 | `-width width` |  | cabinet width along X in meters (0 uses preset default, else 0.20..2.00) |
 
+## kiln meshpooltable
+
+Generate procedural billiard, pool, snooker, barbox, and carom table GLBs (classic, snooker, barbox, modern, carom).
+
+```sh
+kiln meshpooltable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls` | `true` | include billiard, snooker, or carom balls on the baize |
+| `-brass-color color` |  | brass/chrome casting and hardware color in #RRGGBB hex (empty = preset default) |
+| `-cue-color color` |  | wooden cue shaft and rack color in #RRGGBB hex (empty = preset default) |
+| `-cues` | `true` | include resting wooden pool cues and chalk cube |
+| `-felt-color color` |  | baize playing cloth color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall table height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall table length in meters (0 = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-pocket-color color` |  | leather drop pocket and bumper color in #RRGGBB hex (empty = preset default) |
+| `-preset preset` | `classic` | table preset: classic, snooker, barbox, modern, or carom |
+| `-rack` | `true` | include wooden triangle ball rack |
+| `-seed seed` | `1` | deterministic PRNG seed for ball and cue placement variation |
+| `-segments segments` | `16` | radial lathe and sphere segments (8..48) |
+| `-width width` |  | overall table width in meters (0 = preset default) |
+| `-wood-color color` |  | table frame, rail, and leg color in #RRGGBB hex (empty = preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
