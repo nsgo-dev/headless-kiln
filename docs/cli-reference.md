@@ -17728,6 +17728,33 @@ kiln meshbank [flags]
 | `-vault-open fraction` |  | vault door swing fraction in \[0, 1\] (0=closed, 1=open) |
 | `-width width` | `16` | overall building width in meters (> 0; uses preset default when unset) |
 
+## kiln meshfirestation
+
+Generate procedural urban brick, modern municipal, rural volunteer, airport ARFF, and Victorian fire station GLBs.
+
+```sh
+kiln meshfirestation [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bays bays` | `2` | number of apparatus bays (1..6; uses preset default when unset) |
+| `-depth depth` | `12` | overall building depth in meters (> 0; uses preset default when unset) |
+| `-door-color color` |  | apparatus bay door and accent color in #RRGGBB hex (empty uses preset default) |
+| `-door-open fraction` | `0.25` | apparatus bay door open fraction (0..1) |
+| `-height height` | `8.2` | main building body height in meters (> 0; uses preset default when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` |  | emissive bay beacon and light color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `brick` | fire station preset: brick, modern, rural, airport, or victorian |
+| `-roof-color color` |  | roof and apron color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for architectural detail variation |
+| `-segments segments` | `16` | curve and radial detail segments (6..48) |
+| `-tower-height height` | `14.5` | hose/training/watch tower or siren pole height in meters (>= 0; uses preset default when unset) |
+| `-trim-color color` |  | stone, terracotta, or steel trim color in #RRGGBB hex (empty uses preset default) |
+| `-wall-color color` |  | exterior wall material color in #RRGGBB hex (empty uses preset default) |
+| `-width width` | `14` | overall building width in meters (> 0; uses preset default when unset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
