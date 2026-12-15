@@ -23721,6 +23721,26 @@ kiln meshwatercooler [flags]
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubbles and prop micro-variation |
 
+## kiln meshcubicle
+
+Generate procedural modular corporate office cubicle workstation GLBs (standard, quad, retro, modern, callcenter, security).
+
+```sh
+kiln meshcubicle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chair` | `true` | include ergonomic rolling office chair |
+| `-color color` | `gray` | acoustic fabric partition color: gray, blue, beige, charcoal, or green |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive computer screens, task lights, and badge readers |
+| `-monitors monitors` | `2` | number of computer monitors per workstation (1..3) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `standard` | cubicle preset: standard, quad, retro, modern, callcenter, or security |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop, binder, and sticky note variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
