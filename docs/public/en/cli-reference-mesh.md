@@ -17020,6 +17020,26 @@ kiln meshstreetsweeper [flags]
 | `-style style` | `municipal` | sweeper style: municipal, compact, or runway |
 | `-width width` | `2.5` | overall vehicle width in meters (> 0) |
 
+## kiln mesharmoredcar
+
+Generate procedural armored car GLBs (8x8 recon APC, 4x4 turreted scout car, and urban tactical SWAT carrier).
+
+```sh
+kiln mesharmoredcar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth length` | `6.8` | overall vehicle length along Z in meters (> 0) |
+| `-height height` | `2.8` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing headlights, taillights, and tactical roof strobe/lightbar |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for stowage and detail variation |
+| `-style style` | `recon` | armored car style: recon, scout, or swat |
+| `-turret angle` |  | roof turret yaw angle in degrees (-180..180) |
+| `-width width` | `2.7` | overall vehicle width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
