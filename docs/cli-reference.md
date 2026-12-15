@@ -18603,6 +18603,34 @@ kiln meshyacht [flags]
 | `-segments segments` | `24` | hull and curve segments (8..64) |
 | `-trim-color color` |  | chrome railing, mast, and hardware color in #RRGGBB hex (empty uses preset default) |
 
+## kiln meshwagon
+
+Generate procedural Conestoga covered, merchant, Romani vardo, prisoner cage, and alchemist peddler wagon GLBs.
+
+```sh
+kiln meshwagon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | trim, crate, barrel, and panel accent color in #RRGGBB hex (empty uses preset default) |
+| `-canvas-color color` |  | canvas canopy, awning, or curtain color in #RRGGBB hex (empty uses preset default) |
+| `-cargo` | `true` | include preset cargo, lanterns, barrels, chains, and potion props |
+| `-height height` |  | overall wagon height in meters (0 uses preset default, otherwise 1.0..4.5) |
+| `-hoops count` |  | canopy hoop, rib, or bay count (0 uses preset default, otherwise 3..12) |
+| `-iron-color color` |  | forged iron tire, bar, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | wagon bed length in meters (0 uses preset default, otherwise 1.5..8.0) |
+| `-light-color color` |  | emissive lantern, window, and potion color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `covered` | wagon preset: covered, merchant, vardo, prisoner, or peddler |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and prop variation |
+| `-segments segments` | `16` | radial cylinder and arch segments (8..48) |
+| `-spokes wheel` |  | spokes per wheel (0 uses preset default, otherwise 6..20) |
+| `-wheel-radius radius` |  | rear spoked wheel radius in meters (0 uses preset default, otherwise 0.25..1.2) |
+| `-width width` |  | wagon bed width in meters (0 uses preset default, otherwise 0.8..3.5) |
+| `-wood-color color` |  | timber bed and wheel color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
