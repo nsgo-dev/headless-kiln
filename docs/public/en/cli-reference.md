@@ -25182,6 +25182,24 @@ kiln meshportalring [flags]
 | `-style style` | `jumpgate` | portal ring style: jumpgate, astrolabe, or crystal |
 | `-width width` | `6` | overall portal span width in meters (> 0, \<= 200) |
 
+## kiln meshmanaforge
+
+Generate procedural fantasy mana forge GLBs (arcane, dwarven, crystal).
+
+```sh
+kiln meshmanaforge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.6` | overall forge depth along Z in meters (0.8..12.0) |
+| `-height height` | `3` | overall forge height along Y in meters (1.0..12.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for crystal facets, rune accents, and prop variation |
+| `-style style` | `arcane` | forge style: arcane, dwarven, or crystal |
+| `-width width` | `2.6` | overall forge width along X in meters (0.8..12.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
