@@ -24163,6 +24163,27 @@ kiln meshmininglaser [flags]
 | `-width width` |  | overall assembly width in meters (0 = style default) |
 | `-yaw degrees` |  | gimbal or turret azimuth degrees (-180..180) |
 
+## kiln meshspacesuit
+
+Generate procedural EVA spacesuit display stand, airlock suit locker, and heavy planetary exosuit GLBs (eva, locker, heavy).
+
+```sh
+kiln meshspacesuit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent accent` | `orange` | mission stripe accent palette: orange, blue, red, or gold |
+| `-depth depth` | `1` | base or locker bay depth in meters (0.5..4.0) |
+| `-height height` | `2.1` | overall rig height in meters (1.2..4.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hose routing and locker detail |
+| `-segments segments` | `20` | radial subdivision segments (8..48) |
+| `-style style` | `eva` | spacesuit style: eva, locker, or heavy |
+| `-visor-open` |  | raise the gold EVA sun visor shield |
+| `-width width` | `1.2` | base or locker bay width in meters (0.6..4.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
