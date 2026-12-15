@@ -15815,6 +15815,25 @@ kiln meshgolfcart [flags]
 | `-style style` | `course` | golf cart style: course, utility, or shuttle |
 | `-width width` |  | overall cart width in meters (0 uses style default) |
 
+## kiln meshclimbingframe
+
+Generate procedural playground climbing frame GLBs (dome, monkeybars, tower).
+
+```sh
+kiln meshclimbingframe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.2` | overall footprint depth in meters (> 0) |
+| `-height height` | `2.2` | overall structure height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rungs rungs` | `8` | number of ladder, monkey-bar, or climbing-net rungs (3..24) |
+| `-seed seed` | `1` | deterministic PRNG seed for color and hold placement variation |
+| `-style style` | `dome` | climbing frame style: dome, monkeybars, or tower |
+| `-width width` | `3.2` | overall footprint width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
