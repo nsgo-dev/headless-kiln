@@ -20710,6 +20710,26 @@ kiln mesharchery [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for arrow dispersion and wood variation |
 | `-theme theme` |  | material theme: medieval, olympic, woodland, or kyudo (empty uses preset default) |
 
+## kiln meshski
+
+Generate procedural alpine skis, vintage wooden skis, chairlift carrier, ski rack, slalom gate, and jump ramp GLBs.
+
+```sh
+kiln meshski [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pairs pairs` | `3` | number of ski pairs in rack preset (1..5) |
+| `-poles` | `true` | include ski poles, twin slalom gate poles, or jump guide flags |
+| `-preset preset` | `alpine` | ski prop preset: alpine, vintage, chairlift, rack, slalom, or jumpramp |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seats seats` | `4` | number of seats in chairlift preset (2..4) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-theme theme` | `alpine` | color theme: racing, alpine, vintage, or neon |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
