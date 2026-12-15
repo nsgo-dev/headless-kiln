@@ -6823,6 +6823,25 @@ kiln textrackrubber [flags]
 | `-tint #RRGGBB` |  | optional base rubber tint #RRGGBB hex color override |
 | `-wear intensity` | `0.25` | spike scuffs, chalk dust, and lane wear intensity (0..1) |
 
+## kiln texpoolwater
+
+Synthesize seamless procedural swimming pool caustic water, tropical turquoise lagoon, and woodland pond ripple PBR texture maps.
+
+```sh
+kiln texpoolwater [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `3` | pattern tiling repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for waves, caustics, and surface detail |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `pool` | water surface style (pool, lagoon, pond) |
+| `-tint #RRGGBB` |  | optional water color override #RRGGBB hex \`tint\` |
+| `-wear intensity` | `0.35` | ripple choppiness and wind turbulence intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
