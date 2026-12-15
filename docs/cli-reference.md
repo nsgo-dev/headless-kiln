@@ -16559,6 +16559,33 @@ kiln texpebble [flags]
 | `-wetness wetness` | `0.3` | surface wetness and specular sheen (0..1; uses preset default when omitted) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshpier
+
+Generate procedural waterfront pier, boardwalk, wharf, boathouse dock, and stone breakwater GLBs (fishing, boardwalk, wharf, boathouse, stone).
+
+```sh
+kiln meshpier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bays bays` | `5` | number of structural piling/support bays (2..24) |
+| `-deck-height height` | `1.4` | deck surface height above waterline Y=0 in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lantern-count int` | `2` | number of lanterns, streetlamps, or marker lamps (0..16) |
+| `-length length` | `12` | overall pier length in meters (> 0) |
+| `-light-color color` |  | emissive lantern, globe, or beacon color in #RRGGBB hex (empty uses preset default) |
+| `-metal-color color` |  | iron bollards, cleats, railings, and steel hardware color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-piling-color color` |  | wet lower pilings, braces, or base foundation color in #RRGGBB hex (empty uses preset default) |
+| `-piling-depth depth` | `2` | piling or foundation depth below waterline Y=0 in meters (>= 0) |
+| `-preset preset` | `fishing` | pier preset: fishing, boardwalk, wharf, boathouse, or stone |
+| `-rope-color color` |  | mooring rope, trim, hazard striping, or roof accent color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, piling, and masonry variation |
+| `-segments segments` | `12` | radial segments for pilings, bollards, lamps, and beacons (6..48) |
+| `-width width` | `3.6` | pier deck width in meters (> 0) |
+| `-wood-color color` |  | primary deck, timber, concrete, or stone color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
