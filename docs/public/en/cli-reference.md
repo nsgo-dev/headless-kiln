@@ -23862,6 +23862,26 @@ kiln meshmixingboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for fader, knob, and LED meter variation |
 | `-stand` | `true` | include floor console pedestal legs or flight-case stand |
 
+## kiln meshrecordplayer
+
+Generate procedural vinyl turntable, stereo console, suitcase, DJ deck, audiophile rig, and record crate GLBs.
+
+```sh
+kiln meshrecordplayer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cover` | `true` | include hinged clear tinted acrylic dust cover (or suitcase speaker lid) |
+| `-cover-open` |  | prop the hinged dust cover open at 45 degrees |
+| `-finish finish` |  | body and cabinet finish: walnut, black, silver, teal, or red (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `hifi` | record player preset: hifi, console, suitcase, dj, audiophile, or crate |
+| `-records int` | `8` | number of upright vinyl LP sleeves in console or crate (0..12) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for vinyl sleeve order, colors, and subtle variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
