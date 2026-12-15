@@ -24140,6 +24140,29 @@ kiln meshshieldgen [flags]
 | `-style style` | `dome` | generator style: dome, pylon, portable, or relay |
 | `-width width` |  | overall X width in meters (0 uses style default) |
 
+## kiln meshmininglaser
+
+Generate procedural sci-fi mining laser drill rig, tripod beam cutter, and orbital turret extractor GLBs.
+
+```sh
+kiln meshmininglaser [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beam` |  | include active emissive mining laser beam core |
+| `-beam-color color` | `orange` | emissive lens and beam color: orange, cyan, amber, or violet |
+| `-depth depth` |  | overall assembly depth in meters (0 = style default) |
+| `-elevation degrees` | `12` | emitter barrel elevation degrees (-25..65) |
+| `-height height` |  | overall assembly height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel, bolt, and fin variation |
+| `-segments segments` | `16` | radial cylinder and lens tessellation segments (8..48) |
+| `-style style` | `rig` | mining laser style: rig, tripod, or turret |
+| `-width width` |  | overall assembly width in meters (0 = style default) |
+| `-yaw degrees` |  | gimbal or turret azimuth degrees (-180..180) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
