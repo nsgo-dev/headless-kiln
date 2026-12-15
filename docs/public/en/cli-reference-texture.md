@@ -6101,6 +6101,25 @@ kiln texmossrock [flags]
 | `-tint #RRGGBB` |  | optional rock base #RRGGBB hex \`color\` tint override |
 | `-wear intensity` | `0.45` | moss, lichen, and weathering intensity (0..1) |
 
+## kiln texsnowdrift
+
+Synthesize seamless procedural wind-sculpted arctic snowdrifts, sun-glazed snowpack, and slushy trodden winter snow PBR maps.
+
+```sh
+kiln texsnowdrift [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeats` | `3` | wind drift pattern repeats across tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for snowdrift variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `powder` | snowdrift surface style (powder, crust, slush) |
+| `-tint color` |  | optional snow albedo #RRGGBB hex color override |
+| `-wear wear` | `0.35` | wind scour, refreeze glaze, or slush rut wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
