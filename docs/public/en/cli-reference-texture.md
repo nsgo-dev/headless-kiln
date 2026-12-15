@@ -6652,6 +6652,25 @@ kiln texpaintchip [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for the top paint coat |
 | `-wear intensity` | `0.45` | peeling, chipping, and weathering intensity (0..1) |
 
+## kiln texgoldleaf
+
+Synthesize seamless procedural gold-leaf gilding PBR textures (baroque, hammered, antique).
+
+```sh
+kiln texgoldleaf [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-repeat repeats` | `3` | tileable pattern repeats across each axis (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for leaf variation, hammer dimples, and craquelure |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `baroque` | gold-leaf gilding style (baroque, hammered, antique) |
+| `-tint #RRGGBB` |  | optional hex #RRGGBB \`color\` tint override for the gold foil |
+| `-wear intensity` | `0.3` | rubbing, tarnish, and bole exposure intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
