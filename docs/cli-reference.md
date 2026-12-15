@@ -15834,6 +15834,31 @@ kiln texcarbon [flags]
 | `-style style` | `twill` | carbon composite style (twill, plain, kevlar, forged, hexmesh) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texsandstone
+
+Synthesize procedural seamless stratified desert sandstone, red canyon cliff, Egyptian masonry, badlands, and columnar cliff PBR textures.
+
+```sh
+kiln texsandstone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 color` | `#c86d3b` | primary hex RGB mineral color (e.g. #c86d3b) |
+| `-color2 color` | `#e2b07a` | secondary hex RGB mineral color (e.g. #e2b07a) |
+| `-erosion intensity` | `0.45` | wind-warp and vertical fracture intensity (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, height, roughness, mask) |
+| `-o file` |  | output sandstone PNG file (required) |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-mask file` |  | optional companion hard-strata vs crevice mask PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness PNG file |
+| `-seed seed` | `1` | deterministic integer seed for geological strata and crack variation |
+| `-strata count` | `10` | horizontal sedimentary layer frequency count (3..24) |
+| `-style style` | `canyon` | sandstone geological style (canyon, desert, blocks, badlands, cliff) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
