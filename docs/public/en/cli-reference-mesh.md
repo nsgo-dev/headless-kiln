@@ -20326,6 +20326,27 @@ kiln meshpostboxprop [flags]
 | `-style style` | `american` | postbox style: american, british, or japanese |
 | `-width width` |  | overall width along X in meters (0 = style default; 0.25..2.0) |
 
+## kiln meshsupplydrop
+
+Generate procedural airdrop and orbital tactical supply crate GLBs (military parachute pallet, battle-royale care package, sci-fi orbital drop pod).
+
+```sh
+kiln meshsupplydrop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 uses style default; 0.6..4.0) |
+| `-height height` |  | target overall height in meters (0 uses style default; 0.6..4.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing locator beacon and smoke flare canister emissive lights |
+| `-material preset` | `default` | material preset: default, olive, desert, arctic, crimson, cobalt, or titanium |
+| `-open fraction` |  | hinged access doors/petals opening fraction (0.0=closed .. 1.0=open) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for loot and smoke variation |
+| `-style style` | `military` | supply drop style: military, carepackage, or orbital |
+| `-width width` |  | target overall width in meters (0 uses style default; 0.6..4.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
