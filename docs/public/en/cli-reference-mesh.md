@@ -15450,6 +15450,27 @@ kiln meshsunbed [flags]
 | `-towel` | `true` | include draped striped beach towel and chilled side drink prop |
 | `-width width` | `0.78` | lounger width in meters (> 0) |
 
+## kiln meshseedcabinet
+
+Generate procedural apothecary, botanical, and general-store seed & herb specimen cabinet GLBs.
+
+```sh
+kiln meshseedcabinet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` |  | drawer or bin columns (0 uses style default) |
+| `-depth depth` |  | cabinet depth in meters (0 uses style default) |
+| `-height height` |  | cabinet height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open open` | `3` | number of drawers pulled partly open |
+| `-rows rows` |  | drawer rows (0 uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for drawer and prop variation |
+| `-style style` | `apothecary` | cabinet style: apothecary, botanical, or generalstore |
+| `-width width` |  | cabinet width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
