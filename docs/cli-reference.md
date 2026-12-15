@@ -17088,6 +17088,33 @@ kiln meshshrine [flags]
 | `-width width` | `3.2` | overall shrine width in meters (> 0) |
 | `-wood-color color` | `#b83224` | timber, ironwork, or gilded trim color in #RRGGBB hex |
 
+## kiln meshtemple
+
+Generate procedural Greek, Mayan, Egyptian, East Asian, and ruined temple landmark GLBs.
+
+```sh
+kiln meshtemple [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | altar, brazier, or ornamental accent color in #RRGGBB hex (preset default if empty) |
+| `-columns-x N` | `6` | column count across width N (2..16) |
+| `-columns-z N` | `10` | column count along length N (2..24) |
+| `-damage damage` |  | weathering and ruin damage factor in \[0, 1\] |
+| `-height height` | `8` | overall temple height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `16` | temple length along Z in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `greek` | temple preset: greek, mayan, egyptian, asian, or ruined |
+| `-roof-color color` |  | roof tile or cap color in #RRGGBB hex (preset default if empty) |
+| `-seed seed` | `1` | deterministic PRNG seed for ruin and overgrowth placement |
+| `-segments segments` | `16` | radial segments for columns and round details (6..48) |
+| `-steps N` | `3` | platform or terrace step count N (1..12) |
+| `-stone-color color` |  | masonry stone color in #RRGGBB hex (preset default if empty) |
+| `-trim-color color` |  | bronze, gold, lacquer, or moss trim color in #RRGGBB hex (preset default if empty) |
+| `-width width` | `10` | temple width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
