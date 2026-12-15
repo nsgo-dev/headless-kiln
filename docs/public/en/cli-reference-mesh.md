@@ -14083,6 +14083,25 @@ kiln meshfishingpier [flags]
 | `-style style` | `coastal` | fishing pier style: coastal, boardwalk, or lake |
 | `-width width` |  | overall pier deck width in meters (0 uses style default) |
 
+## kiln meshlightship
+
+Generate procedural coast-guard lightship, harbor tugboat, and coastal research vessel GLBs.
+
+```sh
+kiln meshlightship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall vessel length/depth in meters (0 uses style default) |
+| `-height height` |  | overall vessel height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive Fresnel beacon, navigation lights, and glowing cabin windows |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle deck and mast variation |
+| `-style style` | `lightship` | vessel style: lightship, tugboat, or research |
+| `-width width` |  | hull beam width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
