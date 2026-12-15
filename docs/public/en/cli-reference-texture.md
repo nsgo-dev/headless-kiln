@@ -7808,6 +7808,25 @@ kiln texsandstonewall [flags]
 | `-tint #RRGGBB` |  | optional base sandstone #RRGGBB hex color \`override\` |
 | `-wear factor` | `0.35` | wind erosion, plaster spalling, and mortar recession factor (0..1) |
 
+## kiln texwetconcrete
+
+Synthesize seamless procedural rain-slicked concrete sidewalk, wet underground parking garage, and storm-drenched brutalist rooftop PBR maps.
+
+```sh
+kiln texwetconcrete [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `4` | concrete slab repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for slab variation, cracks, and puddles |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `sidewalk` | wet concrete surface style (sidewalk, garage, rooftop) |
+| `-tint #RRGGBB` |  | optional base concrete #RRGGBB hex color \`override\` |
+| `-wear factor` | `0.35` | puddle coverage, wetness contrast, and surface wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
