@@ -20002,6 +20002,33 @@ kiln meshpooltable [flags]
 | `-width width` |  | overall table width in meters (0 = preset default) |
 | `-wood-color color` |  | table frame, rail, and leg color in #RRGGBB hex (empty = preset default) |
 
+## kiln meshslotmachine
+
+Generate procedural casino slot machine and pachinko arcade GLBs (vegas, modern, antique, pachinko, cyberpunk).
+
+```sh
+kiln meshslotmachine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cabinet-color color` |  | cabinet body color in #RRGGBB hex (default per preset) |
+| `-chrome-color color` |  | chrome, brass, or metal trim color in #RRGGBB hex (default per preset) |
+| `-depth depth` | `0.56` | cabinet depth in meters (> 0) |
+| `-height height` | `1.72` | overall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lever-angle angle` | `22` | side pull-lever or launch knob angle in degrees (-15..75) |
+| `-neon-a color` |  | primary emissive marquee/trim color in #RRGGBB hex (default per preset) |
+| `-neon-b color` |  | secondary emissive button/accent color in #RRGGBB hex (default per preset) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `vegas` | slot machine preset: vegas, modern, antique, pachinko, or cyberpunk |
+| `-reel-color color` |  | reel drum or playfield color in #RRGGBB hex (default per preset) |
+| `-reels reels` | `3` | number of spinning symbol reels (1..5) |
+| `-seed seed` | `1` | deterministic PRNG seed for reel phase and detail variation |
+| `-segments segments` | `20` | radial segments for curved parts (8..64) |
+| `-stool` |  | include a padded swivel casino stool in front of the cabinet |
+| `-width width` | `0.62` | cabinet width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
