@@ -21695,6 +21695,25 @@ kiln meshpump [flags]
 | `-scale scale` | `1` | uniform mesh scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical and weathering variation |
 
+## kiln meshfoundry
+
+Generate procedural industrial foundry ladle, smelter, ingot casting bench, electric-arc furnace, dwarven magma basin, and crucible GLBs.
+
+```sh
+kiln meshfoundry [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `iron` | surface finish: iron, rusted, brick, dwarven, or industrial |
+| `-ingots ingots` | `4` | number of stacked cast metal ingots (0..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-molten` | `true` | include glowing molten metal pool and pour stream |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `ladle` | foundry preset: ladle, smelter, ingot, arc, dwarven, or crucible |
+| `-scale scale` | `1` | uniform world scale multiplier (0.05..100) |
+| `-seed seed` | `1` | deterministic PRNG seed for brick, charcoal, and ingot variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
