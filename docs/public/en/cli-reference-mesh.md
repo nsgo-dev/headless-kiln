@@ -13685,6 +13685,27 @@ kiln meshcairn [flags]
 | `-style style` | `trail` | cairn style: trail, inukshuk, or burial |
 | `-width width` |  | footprint width along X in meters (0 uses style default) |
 
+## kiln meshdolmen
+
+Generate procedural Neolithic portal dolmen, Stonehenge trilithon, and covered stone barrow GLBs.
+
+```sh
+kiln meshdolmen [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-curbstones count` | `10` | surrounding curb boulder or cobble ring count (0..24) |
+| `-depth depth` | `3` | overall monument depth in meters (> 0) |
+| `-height height` | `2.6` | overall monument height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lichen` | `true` | include weathered lichen stone accents |
+| `-moss` | `true` | include mossy turf pads, crevice moss, and overgrowth |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rock weathering and boulder placement |
+| `-style style` | `portal` | dolmen style: portal, trilithon, or barrow |
+| `-width width` | `3.6` | overall monument width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
