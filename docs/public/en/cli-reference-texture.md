@@ -5778,6 +5778,25 @@ kiln texcrackedmud [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex albedo tint blended over the style palette |
 | `-wear wear` | `0.35` | rim chipping, micro-cracking, and windblown dust wear factor (0..1; uses style default when omitted) |
 
+## kiln texmuddyground
+
+Synthesize seamless procedural muddy ground PBR texture sets (ruts, trench, marsh: albedo, normal, roughness, ao, height).
+
+```sh
+kiln texmuddyground [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `2` | integer tile repeat count for ruts, churn, and drainage features (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for mud relief, footprints, puddles, and debris |
+| `-size resolution` | `512` | square texture resolution in pixels (32..4096) |
+| `-style style` | `ruts` | muddy ground style (ruts, trench, marsh) |
+| `-tint tint` |  | optional soil color tint (brown, clay, peat, silt, ochre, or #RRGGBB hex) |
+| `-wear wear` | `0.5` | rain saturation, puddle depth, and churn wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
