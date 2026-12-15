@@ -13843,6 +13843,25 @@ kiln meshbeehivebox [flags]
 | `-tiers boxes` | `3` | number of stacked brood and honey super boxes on langstroth (2..4) |
 | `-width width` |  | optional target overall width in meters (0 uses style default, otherwise 0.15..10) |
 
+## kiln meshtrellis
+
+Generate procedural garden rose-vine trellis arch, vineyard grape trellis row, and cedar planter wall trellis GLBs.
+
+```sh
+kiln meshtrellis [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall trellis depth in meters (0 uses style default; 0.2..10.0) |
+| `-height height` |  | overall trellis height in meters (0 uses style default; 0.8..12.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for vine, leaf, and bloom variation |
+| `-style style` | `arch` | trellis style: arch, vineyard, or wall |
+| `-vines` | `true` | include climbing woody vines, foliage clusters, and roses or grape clusters |
+| `-width width` |  | overall trellis width in meters (0 uses style default; 0.4..20.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
