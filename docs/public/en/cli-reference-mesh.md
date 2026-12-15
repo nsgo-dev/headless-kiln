@@ -18421,6 +18421,26 @@ kiln meshdais [flags]
 | `-style style` | `royal` | dais style: royal, arcane, or scifi |
 | `-width width` | `6` | overall dais width in meters (> 0) |
 
+## kiln meshoctagonring
+
+Generate procedural MMA octagon fight cage, underground chain-link fight pit, and cyberpunk energy-barrier combat octagon GLBs.
+
+```sh
+kiln meshoctagonring [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 uses style default) |
+| `-height height` |  | target overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive broadcast LEDs, underground floodlights, or cyber neon barriers |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | fighter entry gate door swing fraction in \[0.0, 1.0\] (0.0 closed, 1.0 open) |
+| `-seed seed` | `1` | deterministic PRNG seed for ringside prop placement variation |
+| `-style style` | `mma` | combat octagon style: mma, underground, or cyber |
+| `-width width` |  | target overall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
