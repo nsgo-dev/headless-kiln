@@ -19799,6 +19799,28 @@ kiln meshhologramtable [flags]
 | `-style style` | `starmap` | hologram table style: starmap, terrain, or citygrid |
 | `-width width` |  | overall table width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
 
+## kiln meshreactorcore
+
+Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, and heavy-water fission reactor GLBs.
+
+```sh
+kiln meshreactorcore [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-catwalk` | `true` | include circular service catwalk with safety railings and access ladder |
+| `-coils count` |  | magnetic containment coil ring count (0 = style default; otherwise in \[3, 16\]) |
+| `-diameter diameter` |  | overall reactor diameter in meters (0 = style default; otherwise in \[2.0, 24.0\]) |
+| `-height height` |  | overall reactor height in meters (0 = style default; otherwise in \[2.5, 32.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing plasma/Cherenkov energy core and radiation status beacons |
+| `-material preset` | `titanium` | material preset: titanium, industrial, copper, ceramic, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-pipes count` |  | heavy coolant manifold pipe count (0 = style default; otherwise in \[2, 12\]) |
+| `-seed seed` | `1` | deterministic PRNG seed for conduit, valve, and hardware variation |
+| `-style style` | `warp` | reactor core style: warp, tokamak, or fission |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
