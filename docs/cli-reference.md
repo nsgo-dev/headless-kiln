@@ -16798,6 +16798,32 @@ kiln meshhovercraft [flags]
 | `-skirt-height height` |  | air-cushion skirt height in meters (0 uses preset default) |
 | `-width width` |  | overall width in meters (0 uses preset default) |
 
+## kiln meshmech
+
+Generate procedural battle-mech, scout walker, exo-loader, spider-mech, and siege walker GLBs (assault, scout, loader, spider, siege).
+
+```sh
+kiln meshmech [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | hazard and insignia trim color in #RRGGBB hex (empty uses preset default) |
+| `-arm-length factor` | `1` | arm and weapon-mount length scale factor (0.4..2.5) |
+| `-armor-color color` |  | painted armored hull color in #RRGGBB hex (empty uses preset default) |
+| `-frame-color color` |  | dark gunmetal frame and barrel color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall mech height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leg-length factor` | `1` | leg length scale factor (0.4..2.5) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `assault` | mech preset: assault, scout, loader, spider, or siege |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical variation |
+| `-segments segments` | `16` | radial segments for cylindrical joints, barrels, and domes (8..48) |
+| `-torso-width factor` | `1` | torso width scale factor (0.4..2.5) |
+| `-torso-yaw degrees` |  | upper torso or turret yaw degrees around +Y |
+| `-visor-color color` |  | cockpit canopy and sensor optic color in #RRGGBB hex (empty uses preset default) |
+| `-weapon-scale factor` | `1` | weapon size scale factor (0.3..2.5) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
