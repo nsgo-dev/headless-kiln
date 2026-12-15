@@ -20891,6 +20891,26 @@ kiln meshwarhammer [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for forging and rune variation |
 | `-spikes` | `true` | include crown, beak, and striking-face spikes |
 
+## kiln meshgreatsword
+
+Generate procedural two-handed greatsword, claymore, zweihander, colossal, flamberge, runeblade, and stone-pedestal hero sword GLBs.
+
+```sh
+kiln meshgreatsword [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-len length` |  | blade length in meters (0 uses preset default) |
+| `-finish finish` | `steel` | metal and grip finish: steel, darkiron, gilded, weathered, or arcane |
+| `-fuller` | `true` | include recessed central fuller or rune channel |
+| `-glow` |  | include emissive rune and edge accents |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `claymore` | greatsword preset: claymore, zweihander, colossal, flamberge, runeblade, or pedestal |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for forged wear, runes, and stone pedestal detail |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
