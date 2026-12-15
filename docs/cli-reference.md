@@ -21888,6 +21888,26 @@ kiln texleaf [flags]
 | `-veins veins` | `0.7` | leaf midrib and lateral veins normal relief strength (0..1) |
 | `-wet wetness` | `0.25` | surface wetness and roughness reduction (0..1; uses preset default when omitted) |
 
+## kiln texscifi
+
+Synthesize seamless procedural sci-fi hull paneling, bulkhead plating, deck grating, cyberpunk conduits, and weathered starship PBR textures.
+
+```sh
+kiln texscifi [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel width` | `0.035` | panel seam bevel width (0.002..0.25) |
+| `-emissive` | `true` | generate emissive status strips, conduits, and indicator accents |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or \`.png\` file prefix (required) |
+| `-panels density` | `4` | base panel grid subdivision density (1..32) |
+| `-preset preset` | `hull` | sci-fi paneling material preset (hull, corridor, bulkhead, deck, cyber, weathered) |
+| `-seed seed` | `1` | deterministic integer seed for panel layout, greebles, and surface wear |
+| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
+| `-wear intensity` | `0.25` | edge wear, scratches, and grime intensity (0..1; uses preset default when omitted) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
