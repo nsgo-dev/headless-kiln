@@ -21107,6 +21107,26 @@ kiln meshpinballprop [flags]
 | `-style style` | `classic` | pinball cabinet style: classic, modern, or vintage |
 | `-width width` |  | cabinet width in meters (0 uses style default; custom 0.42..1.10) |
 
+## kiln meshjukeboxprop
+
+Generate procedural 1950s Wurlitzer arched bubble-tube jukebox, 1970s diner vinyl jukebox, and cyberpunk holographic wall-mount jukebox GLBs.
+
+```sh
+kiln meshjukeboxprop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth in metres (0 preserves style proportion) |
+| `-height height` |  | overall height in metres (0 uses style default: 1.54 classic, 1.42 diner, 1.28 cyber) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate rainbow/neon pilasters, bubble-tube trim, and backlit song-title strip |
+| `-material material` |  | cabinet material preset: walnut, cherry, turquoise, chrome, or obsidian (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bubble-tube beads, vinyl rack variation, and equalizer bars |
+| `-style style` | `classic` | jukebox style: classic, diner, or cyber |
+| `-width width` |  | overall width in metres (0 preserves style proportion) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
