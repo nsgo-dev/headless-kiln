@@ -16959,6 +16959,26 @@ kiln meshloggingtruck [flags]
 | `-style style` | `semi` | logging truck style: semi, grapple, or forwarder |
 | `-width meters` | `2.6` | overall truck width along X in meters in \[1.8, 5.0\] |
 
+## kiln meshtanktruck
+
+Generate procedural stainless fuel tanker semi-truck, airport jet-fuel refueler bowser, and municipal water-spray tanker truck GLBs.
+
+```sh
+kiln meshtanktruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth length` | `10.8` | overall truck length in meters (> 0) |
+| `-hatches hatches` | `4` | number of top tank dome hatches (2..5) |
+| `-height height` | `3.6` | overall truck height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing headlights, taillights, and amber warning beacons |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical detail variation |
+| `-style style` | `fuel` | tank truck style: fuel, aviation, or water |
+| `-width width` | `2.6` | overall truck width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
