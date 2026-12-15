@@ -21381,6 +21381,26 @@ kiln meshperiscope [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle fixture and angle variation |
 
+## kiln meshabacus
+
+Generate procedural historical, school, and merchant counting abacus prop GLBs (suanpan, soroban, school, russian, roman, merchant).
+
+```sh
+kiln meshabacus [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-columns count` | `13` | number of bead rods or slots count (7..15) |
+| `-finish finish` |  | material finish: rosewood, bamboo, rainbow, bronze, or ebony (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `suanpan` | abacus preset: suanpan, soroban, school, russian, roman, or merchant |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle bead and prop placement variation |
+| `-stand` |  | mount the abacus on an angled desk display easel or plinth |
+| `-value number` | `12345` | deterministic non-negative number displayed by bead positions |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
