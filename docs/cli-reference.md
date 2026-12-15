@@ -19710,6 +19710,33 @@ kiln meshprojector [flags]
 | `-segments segments` | `24` | radial segments for cylindrical optics and reels (8..64) |
 | `-tilt-angle degrees` |  | head pitch tilt degrees (-45..45, positive pitches upward) |
 
+## kiln meshtelevision
+
+Generate procedural television and CCTV monitor stack GLBs (vintage, crt80s, oled, spaceage, stack).
+
+```sh
+kiln meshtelevision [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-antenna` | `true` | add rabbit-ear / dipole television antenna |
+| `-bezel-color color` |  | override bezel, controls, and cable color in #RRGGBB hex |
+| `-cabinet-color color` |  | override main cabinet color in #RRGGBB hex |
+| `-chrome-color color` |  | override chrome, brass, and aluminum hardware color in #RRGGBB hex |
+| `-depth depth` |  | override overall depth in meters (0 uses preset default, else 0.05..20) |
+| `-glow-color color` |  | override emissive screen glow color in #RRGGBB hex |
+| `-height height` |  | override overall height in meters (0 uses preset default, else 0.05..20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-legs` | `true` | add splayed legs, pedestal stand, rubber feet, or rack base |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `vintage` | television preset: vintage, crt80s, oled, spaceage, or stack |
+| `-screen-color color` |  | override dark screen glass color in #RRGGBB hex |
+| `-screen-on` | `true` | enable glowing emissive screen phosphor and power indicator |
+| `-seed seed` | `1` | deterministic PRNG seed for dial, antenna, and stack variation |
+| `-segments segments` | `16` | curved screen, dial, and cylinder tessellation segments (8..48) |
+| `-width width` |  | override overall width in meters (0 uses preset default, else 0.05..20) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
