@@ -23882,6 +23882,25 @@ kiln meshrecordplayer [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for vinyl sleeve order, colors, and subtle variation |
 
+## kiln meshsewingmachine
+
+Generate procedural vintage Singer treadle, tabletop, modern electric, industrial Juki, tailor table, and serger sewing machine GLBs.
+
+```sh
+kiln meshsewingmachine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cloth` | `true` | include draped fabric swatch feeding under the presser foot |
+| `-finish finish` |  | surface finish: blackgold, white, mint, industrial, or weathered (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `treadle` | sewing machine preset: treadle, vintage, modern, industrial, tailor, or serger |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cloth drape and prop variation |
+| `-spools spools` | `2` | number of colorful thread spools or cones (1..6) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
