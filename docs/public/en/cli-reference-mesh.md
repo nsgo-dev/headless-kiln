@@ -14404,6 +14404,27 @@ kiln meshstable [flags]
 | `-style style` | `medieval` | stable style: medieval, western, or manor |
 | `-width metres` |  | optional footprint width in metres (0 uses style default) |
 
+## kiln meshhitchingpost
+
+Generate procedural hitching post prop GLBs (western saloon rail and water trough, victorian cast-iron horse-head post, and medieval tavern tether post).
+
+```sh
+kiln meshhitchingpost [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall footprint depth in meters (0 uses style default; 0.30..4.00) |
+| `-height height` |  | main post/rail height in meters (0 uses style default; 0.50..3.50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lantern` |  | include wrought-iron bracket and hanging emissive lantern (default true for tavern) |
+| `-o file` |  | output GLB file (required) |
+| `-reins` | `true` | include draped coiled braided hemp/leather tether reins |
+| `-seed seed` | `1` | deterministic PRNG seed for weathered timber, stone, and rope variation |
+| `-style style` | `western` | hitching post style: western, victorian, or tavern |
+| `-trough` |  | include iron-banded wooden horse watering trough with translucent water (default true for western) |
+| `-width width` |  | overall prop width in meters (0 uses style default; 0.30..6.00) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
