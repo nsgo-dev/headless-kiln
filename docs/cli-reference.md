@@ -17246,6 +17246,33 @@ kiln meshpowerplant [flags]
 | `-warning-color color` |  | aviation warning stripe and insulator color in #RRGGBB hex (default depends on preset) |
 | `-width width` | `56` | station footprint width along Z in meters (> 0) |
 
+## kiln meshgraveyard
+
+Generate procedural graveyard environment diorama GLBs (gothic, medieval, haunted, japanese, memorial).
+
+```sh
+kiln meshgraveyard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `12` | plot depth along Z in meters (4..60) |
+| `-fence` | `true` | include perimeter wall or wrought-iron fence |
+| `-gate` | `true` | include front entrance gate or archway |
+| `-glow-color color` |  | emissive lantern and brazier glow color in #RRGGBB hex (default per preset) |
+| `-graves graves` | `12` | number of graves or headstone plots (2..64) |
+| `-ground-color color` |  | earth, turf, or gravel ground color in #RRGGBB hex (default per preset) |
+| `-iron-color color` |  | wrought-iron fence, gate, and hardware color in #RRGGBB hex (default per preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leaning factor` | `0.35` | headstone weathering tilt factor (0..1) |
+| `-moss-color color` |  | moss and turf accent color in #RRGGBB hex (default per preset) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `gothic` | graveyard preset: gothic, medieval, haunted, japanese, or memorial |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `12` | radial and curve segments (6..32) |
+| `-stone-color color` |  | headstone and monument stone color in #RRGGBB hex (default per preset) |
+| `-width width` | `12` | plot width along X in meters (4..60) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
