@@ -14840,6 +14840,26 @@ kiln meshsignalsbox [flags]
 | `-style style` | `victorian` | signal box style: victorian, industrial, or alpine |
 | `-width metres` | `5.6` | main cabin footprint width along X in metres (> 0) |
 
+## kiln meshticketmachine
+
+Generate procedural transit ticket kiosk, Japanese JR rail fare vending machine, and vintage ticket dispenser GLBs (metro, japanese, vintage).
+
+```sh
+kiln meshticketmachine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` | `true` | include overhead glare canopy, backlit route-map lightboard, or domed glass crown |
+| `-depth depth` |  | overall depth in meters (0 uses style default) |
+| `-height height` |  | overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for screen UI, ticket roll, and detail variation |
+| `-segments segments` | `24` | radial segments for curved parts (8..64) |
+| `-style style` | `metro` | ticket machine style: metro, japanese, or vintage |
+| `-width width` |  | overall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
