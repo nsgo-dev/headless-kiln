@@ -19366,6 +19366,27 @@ kiln meshturbinejet [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for plumbing, fasteners, and trim variation |
 | `-style style` | `turbofan` | engine style: turbofan, fighter, or plasma |
 
+## kiln meshsolararray
+
+Generate procedural ground-mount tracking solar farm, deployable orbital gold-foil wing, and off-grid camp solar array GLBs (ground, orbital, camp).
+
+```sh
+kiln meshsolararray [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.6` | overall array depth in meters (0.4..25.0) |
+| `-height height` | `2.8` | overall installation height in meters (0.3..15.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate inverter charge-status and telemetry LEDs |
+| `-material preset` |  | material preset: monocrystalline, polycrystalline, orbital-gold, or tactical-matte (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cell variation and cable routing |
+| `-style style` | `ground` | solar array style: ground, orbital, or camp |
+| `-tilt tilt` | `32` | panel elevation tilt angle in degrees (-85..85) |
+| `-width width` | `4.8` | overall array width in meters (0.6..40.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
