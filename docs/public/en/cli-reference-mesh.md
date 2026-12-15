@@ -18286,6 +18286,25 @@ kiln meshaltarstone [flags]
 | `-style style` | `druid` | altar style: druid, cathedral, or obsidian |
 | `-width width` |  | overall altar width in meters (0 uses style default) |
 
+## kiln meshgoatable
+
+Generate procedural East-Asian Go/Weiqi board tables (floor goban, scholar courtyard table, and tournament table).
+
+```sh
+kiln meshgoatable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.95` | overall footprint depth along Z in meters (> 0) |
+| `-height height` | `0.36` | board or tabletop height along +Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for mid-game stone layout and subtle placement variation |
+| `-stones` | `true` | include mid-game black & white biconvex Go stones and stone bowls |
+| `-style style` | `goban` | Go table style: goban, scholar, or tournament |
+| `-width width` | `1.1` | overall footprint width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
