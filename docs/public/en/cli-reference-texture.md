@@ -5132,6 +5132,25 @@ kiln texknurling [flags]
 | `-tint tint` | `steel` | metal alloy finish tint (steel, gunmetal, brass, titanium, anodized, copper, or #RRGGBB) |
 | `-wear intensity` | `0.3` | peak burnishing, edge wear, and oiled crevice grime intensity (0..1) |
 
+## kiln texmacrame
+
+Synthesize seamless procedural knotted macrame, rope lattice, and cargo-netting PBR textures (diamond, cargo, braid).
+
+```sh
+kiln texmacrame [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory or file \`prefix\` for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | lattice or column pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for twist, fiber, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (32..4096) |
+| `-style style` | `diamond` | knotted-cord pattern style (diamond, cargo, braid) |
+| `-tint #RRGGBB` |  | optional cord #RRGGBB hex color or named \`tint\` (natural, ecru, hemp, terracotta, indigo, olive, charcoal) |
+| `-wear intensity` | `0.25` | fiber fraying, fuzz, and weathering intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
