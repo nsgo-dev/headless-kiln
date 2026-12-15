@@ -16613,6 +16613,33 @@ kiln meshaqueduct [flags]
 | `-water-level fraction` | `0.72` | channel water or mana fill fraction (0..1; 0 for dry) |
 | `-width width` | `2.2` | aqueduct deck width in meters (> 0) |
 
+## kiln meshcanal
+
+Generate procedural modular canal environment GLBs (venetian, amsterdam, lock, japanese, scifi).
+
+```sh
+kiln meshcanal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bollards` | `true` | include canal-side bollards, mooring poles, railings, winches, or lanterns |
+| `-bridge` | `true` | include spanning arched footbridge, lock service gantry, or overhead pipe conduits |
+| `-channel-width width` | `4.8` | inner water channel width in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `12` | canal segment length along Z in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `venetian` | canal preset: venetian, amsterdam, lock, japanese, or scifi |
+| `-quay-color color` |  | quay walkway color in #RRGGBB hex (empty uses preset default) |
+| `-quay-width width` | `2.4` | walkway width on each canal bank in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for stone, cobble, and wave variation |
+| `-segments segments` | `16` | arch, cylinder, and water mesh segments (6..64) |
+| `-trim-color color` |  | railing, bollard, bridge, or accent color in #RRGGBB hex (empty uses preset default) |
+| `-wall-color color` |  | embankment wall color in #RRGGBB hex (empty uses preset default) |
+| `-wall-height height` | `2.2` | embankment wall height from bed to quay in meters (> 0) |
+| `-water-color color` |  | canal water or glowing coolant color in #RRGGBB hex (empty uses preset default) |
+| `-water-level ratio` | `0.55` | normalized water fill ratio relative to wall-height (0.10..0.95) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
