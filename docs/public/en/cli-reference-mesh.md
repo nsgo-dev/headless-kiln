@@ -13900,6 +13900,26 @@ kiln meshraisedbed [flags]
 | `-style style` | `cedar` | planter bed style: cedar, corrugated, or coldframe |
 | `-width width` | `2` | bed width along X in meters (0.6..6.0) |
 
+## kiln meshboathouse
+
+Generate procedural lakeside timber boathouse, Nordic fjord naust, and coastal harbor slipway boathouse GLBs.
+
+```sh
+kiln meshboathouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `8.5` | boathouse shed depth along Z in metres in \[4.5, 22.0\] |
+| `-height metres` | `4.8` | boathouse peak height above deck in metres in \[2.8, 10.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate dock lantern, beacon lamp, and interior windows with emissive glow |
+| `-o file` |  | output GLB file (required) |
+| `-piling-height metres` | `1.6` | dock piling height from Y=0 to deck level in metres in \[0.5, 4.5\] |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, shingle, and prop variation |
+| `-style style` | `lakeside` | boathouse style: lakeside, nordic, or harbor |
+| `-width metres` | `6` | boathouse shed width along X in metres in \[3.5, 16.0\] |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
