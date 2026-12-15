@@ -25936,6 +25936,25 @@ kiln texdamascus [flags]
 | `-warp strength` | `0.75` | domain-warp swirl turbulence strength (0..2) |
 | `-width width` |  | optional output texture width in pixels (16..4096; overrides -size) |
 
+## kiln meshlanternpost
+
+Generate procedural medieval timber crossroads, Victorian gaslight, and fantasy elven twin-arm lantern post GLBs.
+
+```sh
+kiln meshlanternpost [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth in metres (0 preserves style proportion) |
+| `-height height` |  | overall post height in metres (0 uses style default: 3.2 timber, 3.6 victorian, 3.8 elven) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate the candle flame, gas mantle, or elven crystal core |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic detail variation |
+| `-style style` | `timber` | lantern post style: timber, victorian, or elven |
+| `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
