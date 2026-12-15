@@ -21166,6 +21166,26 @@ kiln meshbackpack [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic prop variation |
 
+## kiln meshgrapple
+
+Generate procedural grappling hook and grapple launcher prop GLBs (medieval, launcher, ninja, steampunk, scifi, boarding).
+
+```sh
+kiln meshgrapple [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-deployed` | `true` | open/spread grapple prongs (false folds prongs compactly) |
+| `-finish finish` |  | material finish: iron, tactical, brass, scifi, or weathered (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | grapple preset: medieval, launcher, ninja, steampunk, scifi, or boarding |
+| `-prongs int` |  | number of grapple flukes/prongs (3..5; 0 uses preset default) |
+| `-rope` | `true` | include coiled climbing rope or tether cable |
+| `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle coil and craft variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
