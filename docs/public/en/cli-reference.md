@@ -25481,6 +25481,25 @@ kiln meshstocks [flags]
 | `-style style` | `foot` | stocks style: foot, double, covered, or pillory |
 | `-width width` |  | overall width in meters (0 uses style default; 0.6..4.0) |
 
+## kiln meshbonfire
+
+Generate procedural 3D game-checkpoint bonfire, signal beacon pyre, and campfire tripod GLBs (souls, beacon, camp).
+
+```sh
+kiln meshbonfire [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.6` | overall footprint depth in metres (\[0.4, 10.0\]) |
+| `-height height` | `1.8` | overall vertical height scale in metres (\[0.4, 10.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing emissive embers and sculpted flame tongues (false for cold ash) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic stone, bone, log, and flame variation |
+| `-style style` | `souls` | bonfire style: souls, beacon, or camp |
+| `-width width` | `1.6` | overall footprint width in metres (\[0.4, 10.0\]) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
