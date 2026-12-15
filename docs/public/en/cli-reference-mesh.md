@@ -16637,6 +16637,26 @@ kiln meshcablecar [flags]
 | `-style style` | `street` | cable car style: street, aerial, or funicular |
 | `-width metres` |  | optional overall width in metres (0 uses style default) |
 
+## kiln meshreachstacker
+
+Generate procedural seaport container reach stacker, timber log-handler stacker, and steel-mill coil handler GLBs (container, timber, coil).
+
+```sh
+kiln meshreachstacker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `11.4` | overall vehicle depth (length) in meters (> 0) |
+| `-elev angle` | `24` | telescoping boom elevation angle in degrees (5..60) |
+| `-height height` | `4.6` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing boom work floodlights, headlights, and amber warning beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for tire tread phase and subtle industrial detail variation |
+| `-style style` | `container` | reach stacker style: container, timber, or coil |
+| `-width width` | `4.2` | overall vehicle width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
