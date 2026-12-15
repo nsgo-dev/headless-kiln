@@ -5474,6 +5474,25 @@ kiln texcanvas [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint overriding style base tone |
 | `-wear wear` | `0.35` | surface aging, crease, grime, and fiber fray wear factor (0..1; uses style default when omitted) |
 
+## kiln texbasalt
+
+Synthesize seamless procedural hexagonal columnar basalt, volcanic vesicular lava rock, and fractured cliff-face basalt PBR textures.
+
+```sh
+kiln texbasalt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeats` | `4` | periodic pattern repeats per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `columnar` | volcanic basalt terrain style (columnar, vesicular, cliff) |
+| `-tint tint` | `charcoal` | basalt mineral tint (charcoal, obsidian, iron, ash, mossy) |
+| `-wear wear` | `0.35` | surface chipping, lichen, and weathering wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
