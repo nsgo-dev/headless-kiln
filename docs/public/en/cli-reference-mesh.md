@@ -18168,6 +18168,26 @@ kiln meshgargoyleperch [flags]
 | `-width metres` |  | target overall width along X in metres (0 uses style default) |
 | `-wings factor` | `0.65` | wing spread opening factor from 0.0 (folded) to 1.0 (wide open) |
 
+## kiln meshpulpit
+
+Generate procedural cathedral oak pulpit, gothic stone lectern pulpit, and mahogany courtroom rostrum GLBs.
+
+```sh
+kiln meshpulpit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-book` | `true` | include open illuminated manuscript or tome resting on the reading desk |
+| `-depth depth` |  | overall pulpit depth in meters (0 uses style default) |
+| `-height height` |  | overall pulpit height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include flanking brass reading lamps or wax candle sconces |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic ornament and candle variation |
+| `-style style` | `cathedral` | pulpit style: cathedral, gothic, or rostrum |
+| `-width width` |  | overall pulpit width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
