@@ -18401,6 +18401,26 @@ kiln meshshogitable [flags]
 | `-style style` | `traditional` | shogi table style: traditional, castle, club |
 | `-width width` | `0.86` | overall footprint width in meters (> 0; defaults per style when unset) |
 
+## kiln meshdais
+
+Generate procedural ceremonial throne, arcane ritual, and sci-fi command dais GLBs (royal, arcane, scifi).
+
+```sh
+kiln meshdais [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `6` | overall dais depth in meters (> 0) |
+| `-height height` | `1.8` | overall dais height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate corner braziers, arcane floor runes, or sci-fi holo-ring strips |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle architectural variation |
+| `-steps tiers` | `3` | number of platform step tiers (2..5) |
+| `-style style` | `royal` | dais style: royal, arcane, or scifi |
+| `-width width` | `6` | overall dais width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
