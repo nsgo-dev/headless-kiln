@@ -13764,6 +13764,25 @@ kiln meshcathedralarch [flags]
 | `-style style` | `nave` | cathedral arch style: nave, rose, or cloister |
 | `-width width` | `6` | bay span width along X in meters (> 0) |
 
+## kiln meshstonehenge
+
+Generate procedural Neolithic stone circle henge, Highland standing-stone ring, and arcane ley-line solstice circle GLBs.
+
+```sh
+kiln meshstonehenge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `24` | overall henge diameter along Z in metres (> 0) |
+| `-height metres` | `5.5` | tallest monolith or trilithon height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-ruined ratio` | `0.35` | weathering and toppled stone ratio in \[0, 1\] |
+| `-seed seed` | `1` | deterministic PRNG seed for stone irregularity, lichen, and fallen slabs |
+| `-style style` | `classic` | stone circle style: classic, highland, or arcane |
+| `-width metres` | `24` | overall henge diameter along X in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
