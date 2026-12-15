@@ -16757,6 +16757,27 @@ kiln meshpirateship [flags]
 | `-style style` | `galleon` | ship style: galleon, brigantine, or ghost |
 | `-width width` |  | hull beam width in meters (0 = style default) |
 
+## kiln meshvikingboat
+
+Generate procedural Nordic clinker-built Viking drakkar longship, knarr cargo vessel, and karve coastal raider GLBs.
+
+```sh
+kiln meshvikingboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hull length (depth) in meters (0 = style default) |
+| `-height height` |  | midships hull freeboard height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-oars` | `true` | deploy rowing oars through side oarports |
+| `-sails` | `true` | hoist billowing striped square sail (false furls sail on yard) |
+| `-seed seed` | `1` | deterministic PRNG seed for shield patterns, sail ripple, and cargo jitter |
+| `-shields shields` | `-1` | round Viking shields per side (0..14; -1 = style default) |
+| `-style style` | `drakkar` | Viking vessel style: drakkar, knarr, or karve |
+| `-width width` |  | overall hull beam width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
