@@ -17121,6 +17121,26 @@ kiln meshmissiletruck [flags]
 | `-style style` | `mlrs` | missile truck style: mlrs, sam, or scifi |
 | `-width metres` | `3` | nominal chassis width in metres (> 0) |
 
+## kiln meshflatbedtruck
+
+Generate a procedural commercial utility, heavy highway semi, or rural farm flatbed truck GLB.
+
+```sh
+kiln meshflatbedtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall truck depth (length) in metres (0 uses style default; range \[3.0, 22.0\]) |
+| `-height height` |  | overall truck height in metres (0 uses style default; range \[1.5, 6.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive glowing headlights, taillights, and amber roof/side clearance markers |
+| `-loaded` | `true` | populate the flatbed deck with strapped cargo (pallets/crates, lumber/I-beams, or hay bales) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo stack and detail variation |
+| `-style style` | `utility` | flatbed truck style: utility, semi, or farm |
+| `-width width` |  | overall truck width in metres (0 uses style default; range \[1.2, 6.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
