@@ -20165,6 +20165,34 @@ kiln meshboxing [flags]
 | `-stools` | `true` | include corner fighter stools and ringside bell |
 | `-white-color color` | `#eceae4` | neutral corner pad, rope, or strap color in #RRGGBB hex |
 
+## kiln meshbasketball
+
+Generate procedural NBA arena hoop, streetball gooseneck hoop, portable driveway hoop, indoor half-court, and Pop-A-Shot arcade basketball GLBs.
+
+```sh
+kiln meshbasketball [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-backboard-height height` | `1.07` | backboard height in meters (> 0) |
+| `-backboard-width width` | `1.83` | backboard width in meters (> 0) |
+| `-ball` | `true` | include ribbed leather basketball(s) with black seams |
+| `-ball-color color` |  | pebbled leather basketball color in #RRGGBB hex (default: preset palette) |
+| `-glass-color color` |  | tempered glass, acrylic, or backboard panel color in #RRGGBB hex (default: preset palette) |
+| `-height height` | `3.05` | rim height above floor in meters (> 0; scales arcade unit proportionally) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-net-color color` |  | braided nylon or metallic chain net color in #RRGGBB hex (default: preset palette) |
+| `-o file` |  | output GLB file (required) |
+| `-pad-color color` |  | protective foam padding, ballast base, or ramp color in #RRGGBB hex (default: preset palette) |
+| `-post-color color` |  | steel stanchion, gooseneck, or frame color in #RRGGBB hex (default: preset palette) |
+| `-preset preset` | `arena` | basketball prop preset: arena, streetball, driveway, court, or arcade |
+| `-rim-color color` |  | breakaway steel rim color in #RRGGBB hex (default: preset palette) |
+| `-rim-radius radius` | `0.229` | breakaway steel rim radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for ball placement and clock variation |
+| `-segments segments` | `20` | radial mesh segments for poles, rims, and basketballs (8..48) |
+| `-shot-clock` | `true` | include glowing LED 24-second shot clock or arcade scoreboard |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
