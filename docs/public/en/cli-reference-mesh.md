@@ -18228,6 +18228,26 @@ kiln meshconfessional [flags]
 | `-style style` | `gothic` | confessional booth style: gothic, baroque, or abbey |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
+## kiln meshpokertable
+
+Generate procedural casino Texas Hold'em oval, Western saloon octagonal, and VIP high-roller poker table GLBs.
+
+```sh
+kiln meshpokertable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chips` | `true` | include clay poker chip stacks, dealer button, card shoe, and dealt playing cards |
+| `-depth depth` |  | overall table depth in meters (0 = style default) |
+| `-height height` |  | table rail height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing recessed under-rail LED strip (casino/vip) or kerosene lamp flame (saloon) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for chip stacks, pot scatter, and card angles |
+| `-style style` | `casino` | poker table style: casino, saloon, or vip |
+| `-width width` |  | overall table width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
