@@ -22285,6 +22285,26 @@ kiln meshwatchtower [flags]
 | `-stairs` | `true` | include access ladder or switchback stairs |
 | `-tower-height height` |  | support structure height in meters (0 uses preset default) |
 
+## kiln meshwatermill
+
+Generate procedural medieval riverside watermill building landmark GLBs (medieval, stone, frontier, japanese, ruined, dual).
+
+```sh
+kiln meshwatermill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish palette override: medieval, stone, frontier, japanese, or mossy (empty uses preset default) |
+| `-flume` | `true` | include elevated wooden water flume chute |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | watermill preset: medieval, stone, frontier, japanese, ruined, or dual |
+| `-sacks` | `true` | include stacked grain/flour sacks and millstone by entrance |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and prop variation |
+| `-wheel-angle degrees` |  | waterwheel rotation angle in degrees (0..360) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
