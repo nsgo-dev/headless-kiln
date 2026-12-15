@@ -5569,6 +5569,25 @@ kiln texobsidian [flags]
 | `-tint tint` | `jet` | volcanic mineral sheen tint (jet, indigo, mahogany, emerald, silver) |
 | `-wear wear` | `0.25` | volcanic ash dust, edge chipping, and abrasion wear (0..1) |
 
+## kiln texlimestone
+
+Synthesize seamless procedural limestone ashlar, karst cliff strata, and fossiliferous honed stone PBR textures.
+
+```sh
+kiln texlimestone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `ashlar` | limestone material style (ashlar, strata, fossil) |
+| `-tint tint` | `natural` | mineral color tint (natural, cream, honey, chalk, slate, buff, or #RRGGBB) |
+| `-wear wear` | `0.3` | weathering, pitting, and erosion wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
