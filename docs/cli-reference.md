@@ -21127,6 +21127,26 @@ kiln meshmedkit [flags]
 | `-scale scale` | `1` | uniform scale factor (0.1..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for interior supply and detail variation |
 
+## kiln meshmissile
+
+Generate procedural guided missile, SAM launcher, cruise missile, silo ballistic missile, rocket pod, and sci-fi torpedo GLBs.
+
+```sh
+kiln meshmissile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bands` | `true` | include yellow and red ordnance identification bands |
+| `-dolly` | `true` | include wheeled munitions dolly, launcher base, or stand |
+| `-finish finish` |  | fuselage finish: white, olive, stealth, arctic, or scifi (empty uses preset default) |
+| `-fins fins` | `4` | stabilizer fins count: 4 or 6 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `airtoair` | ordnance preset: airtoair, sam, cruise, silo, pod, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle layout variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
