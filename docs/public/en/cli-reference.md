@@ -24576,6 +24576,28 @@ kiln meshforcefield [flags]
 | `-style style` | `gate` | forcefield style: gate, cover, or lasergrid |
 | `-width width` |  | overall barrier width in meters (0 uses style default) |
 
+## kiln meshlasercannon
+
+Generate procedural sci-fi quad turbolaser battery, orbital anti-ship beam turret, and heavy tripod laser cannon GLBs.
+
+```sh
+kiln meshlasercannon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth in meters (0.40..30; 0 uses style default) |
+| `-glow` | `true` | illuminate emissive focusing lenses, muzzle cores, and power indicators |
+| `-height height` |  | overall height in meters (0.40..20; 0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lens-color color` |  | emissive lens color: red, green, or cyan (default: style preset) |
+| `-o file` |  | output GLB file (required) |
+| `-pitch degrees` | `12` | barrel elevation degrees (-20..75) |
+| `-seed seed` | `1` | deterministic PRNG seed for hull greeble and detail variation |
+| `-style style` | `quad` | laser cannon style: quad, orbital, or tripod |
+| `-width width` |  | overall width in meters (0.40..25; 0 uses style default) |
+| `-yaw degrees` |  | turret azimuth degrees (-180..180) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
