@@ -17301,6 +17301,26 @@ kiln meshtractorfarm [flags]
 | `-style style` | `modern` | tractor style: modern, vintage, or articulated |
 | `-width width` | `2.55` | tractor overall width in meters (> 0) |
 
+## kiln meshatv
+
+Generate procedural 4x4 utility quad bike ATV, motocross sport quad, and tactical recon 4-wheeler GLBs.
+
+```sh
+kiln meshatv [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth (length) in metres (0 preserves style proportion) |
+| `-height height` |  | overall height in metres (0 uses style default: 1.28 utility, 1.12 sport, 1.72 tactical) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate twin front LED headlights and rear brake taillight |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle tread and detail variation |
+| `-steer steering` |  | front wheel and handlebar steering angle in degrees (-30..30) |
+| `-style style` | `utility` | ATV style: utility, sport, or tactical |
+| `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
