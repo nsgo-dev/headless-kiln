@@ -18110,6 +18110,33 @@ kiln meshcarnival [flags]
 | `-width width` | `3.2` | overall prop width in meters (> 0) |
 | `-wood color` | `#6d4528` | painted timber booth and counter color in #RRGGBB hex |
 
+## kiln meshcarousel
+
+Generate procedural Victorian, Venetian, haunted, playground, and steampunk carousel GLBs.
+
+```sh
+kiln meshcarousel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy-a color` |  | primary canopy stripe color in #RRGGBB hex (preset default if omitted) |
+| `-canopy-b color` |  | secondary canopy stripe color in #RRGGBB hex (preset default if omitted) |
+| `-gold color` |  | brass hardware, poles, and trim color in #RRGGBB hex (preset default if omitted) |
+| `-height height` | `5.4` | overall carousel height in meters (0.5..40, preset-tuned if omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light color` |  | emissive marquee bulb and lamp color in #RRGGBB hex (preset default if omitted) |
+| `-mounts count` | `8` | mounts per ring count (2..32, preset-tuned if omitted) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `victorian` | carousel preset: victorian, venetian, haunted, playground, or steampunk |
+| `-radius radius` | `4.2` | turntable outer radius in meters (0.8..30, preset-tuned if omitted) |
+| `-rings rings` | `2` | concentric mount rings (1..3, preset-tuned if omitted) |
+| `-roof-pitch pitch` | `0.42` | canopy roof pitch ratio (0.05..1.5, preset-tuned if omitted) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `24` | radial mesh segments (12..64) |
+| `-spin-angle degrees` |  | turntable rotation degrees |
+| `-wood color` |  | wooden deck and mount color in #RRGGBB hex (preset default if omitted) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
