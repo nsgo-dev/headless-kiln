@@ -25281,6 +25281,25 @@ kiln meshmimicchest [flags]
 | `-style style` | `classic` | mimic chest style: classic, ironbound, or eldritch |
 | `-width width` | `1.1` | overall chest width in meters (0.2..20) |
 
+## kiln meshpendulumtrap
+
+Generate procedural dungeon swinging pendulum trap GLBs (axe, scythe, flail).
+
+```sh
+kiln meshpendulumtrap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.8` | overall trap corridor depth in meters (> 0) |
+| `-height height` | `4.4` | overall trap structure height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry and detail variation |
+| `-style style` | `axe` | pendulum trap style: axe, scythe, or flail |
+| `-swing degrees` | `22` | pendulum swing pose degrees (-75..75) |
+| `-width width` | `3.6` | overall corridor archway span width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
