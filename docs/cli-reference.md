@@ -16105,6 +16105,26 @@ kiln texmetalgrid [flags]
 | `-transparent` | `true` | emit transparent alpha (A=0) in open holes for alpha-cutout fences and catwalks |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshrocket
+
+Generate a procedural multi-material rocket, booster, lander, or missile GLB (retro, orbital, booster, lander, missile).
+
+```sh
+kiln meshrocket [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fins int` |  | number of radial fins or landing legs (0 = style default: 3 retro, 4 orbital/booster/lander/missile; otherwise 3..6) |
+| `-glow-color #RRGGBB` |  | optional thruster exhaust and viewport emissive sRGB #RRGGBB colour override |
+| `-height metres` |  | overall rocket height in metres (0 = style default: 12 retro/booster, 24 orbital, 6.5 lander, 8 missile) |
+| `-hull-color #RRGGBB` |  | optional primary fuselage sRGB #RRGGBB colour override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | add glowing emissive thruster exhaust and viewport/porthole glow |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `retro` | rocket style: retro, orbital, booster, lander, or missile |
+| `-trim-color #RRGGBB` |  | optional fins, foil, or landing-leg sRGB #RRGGBB colour override |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
