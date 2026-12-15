@@ -7751,6 +7751,25 @@ kiln texbrickherringbone [flags]
 | `-tint #RRGGBB` |  | optional base brick #RRGGBB hex color \`tint\` override |
 | `-wear wear` | `0.35` | weathering, edge chipping, and joint sand/grime wear (0..1) |
 
+## kiln texwoodshingles
+
+Synthesize seamless procedural split cedar shakes, tapered red-cedar shingles, and moss-crested scalloped wood shingles PBR texture maps.
+
+```sh
+kiln texwoodshingles [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeat` | `4` | periodic course repeat count per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for wood grain, shake width, and moss variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `weathered` | wood shingle roofing style (weathered, cedar, scalloped) |
+| `-tint #RRGGBB` |  | optional base wood #RRGGBB hex color \`tint\` override |
+| `-wear wear` | `0.35` | weathering, splits, lichen, and moss wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
