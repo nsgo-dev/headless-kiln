@@ -16009,6 +16009,31 @@ kiln meshgenerator [flags]
 | `-scale float` | `1` | overall uniform scale multiplier in \[0.5, 2.0\] |
 | `-style string` | `diesel` | generator style: diesel, portable, transformer, steam, or fusion |
 
+## kiln texslate
+
+Synthesize seamless procedural cleaved slate, hexagonal basalt, shale cliff, obsidian, and slate tile PBR textures.
+
+```sh
+kiln texslate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 #RRGGBB` |  | primary rock #RRGGBB hex color (defaults to style palette) |
+| `-color2 #RRGGBB` |  | secondary rock #RRGGBB hex color (defaults to style palette) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-o file` |  | output primary slate texture PNG file (required) |
+| `-out-height file` |  | optional grayscale heightmap PNG file |
+| `-out-mask file` |  | optional shelf-vs-crevice mask PNG file |
+| `-out-roughness file` |  | optional grayscale roughness PNG file |
+| `-scale frequency` | `8` | fracture or column spatial frequency (1..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-sharpness sharpness` | `0.7` | cleavage step and facet sharpness (0..1) |
+| `-style style` | `cleaved` | dark rock and slate style (cleaved, basalt, shale, obsidian, tiles) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
