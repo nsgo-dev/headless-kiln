@@ -19740,6 +19740,25 @@ kiln meshbuoymarker [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for rivet, weathering, and sensor orientation variation |
 | `-style style` | `channel` | buoy style: channel, weather, or mooring |
 
+## kiln meshlighthouseprop
+
+Generate procedural coastal lighthouse tower and beacon GLBs (coastal, skeletal, scifi).
+
+```sh
+kiln meshlighthouseprop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-radius radius` | `3.2` | foundation plinth radius in meters (1.2..12.0) |
+| `-height height` | `22` | overall tower height in meters (8.0..80.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate the rotating Fresnel lens or laser beacon core |
+| `-material preset` |  | material preset: classic, weathered, iron, titanium, or granite (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for lens angle and detail variation |
+| `-style style` | `coastal` | lighthouse style: coastal, skeletal, or scifi |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
