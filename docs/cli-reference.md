@@ -16374,6 +16374,32 @@ kiln meshwaterfall [flags]
 | `-water-color color` | `#2c7da0` | flowing water, ice, or mana color in #RRGGBB hex |
 | `-width width` | `4.5` | overall cliff and cascade width in meters (> 0) |
 
+## kiln meshcolumns
+
+Generate procedural classical colonnade, ruined portico, gothic cloister, Egyptian hypostyle, and sci-fi pillar array GLBs.
+
+```sh
+kiln meshcolumns [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | accent band, rubble, or emissive light strip color in #RRGGBB hex (empty uses preset default) |
+| `-column-height height` | `4.2` | column order height in meters (> 0) |
+| `-column-radius radius` | `0.34` | column shaft base radius in meters (> 0) |
+| `-count N` | `4` | number of columns in the row N (2..16) |
+| `-damage damage` |  | weathering and fracture damage intensity (0..1) |
+| `-floor-color color` |  | stylobate, paving, or deck plating color in #RRGGBB hex (empty uses preset default) |
+| `-flutes flutes` | `16` | vertical shaft flutes (0 to disable, or 6..32) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `colonnade` | architectural preset: colonnade, ruined, cloister, hypostyle, or scifi |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `24` | radial lathe segments (8..64) |
+| `-spacing spacing` | `2.4` | center-to-center column spacing in meters (> 0) |
+| `-stone-color color` |  | main shaft stone, marble, or alloy color in #RRGGBB hex (empty uses preset default) |
+| `-trim-color color` |  | plinth, capital, entablature, and arch trim color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
