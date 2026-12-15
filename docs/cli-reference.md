@@ -17141,6 +17141,31 @@ kiln meshhangar [flags]
 | `-trim-color color` |  | structural rib, guide line, and trim color in #RRGGBB hex (default depends on preset) |
 | `-width width` | `20` | hangar span width along X in meters (> 0) |
 
+## kiln meshhelipad
+
+Generate procedural helipad and VTOL landing pad GLBs (rooftop, offshore, hospital, military, scifi).
+
+```sh
+kiln meshhelipad [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-deck-color color` | `#4c5259` | landing deck surface color in #RRGGBB hex |
+| `-deck-height height` | `1.8` | landing deck elevation height above ground in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` | `#28e070` | emissive perimeter beacon and hologram color in #RRGGBB hex |
+| `-light-count count` | `8` | perimeter beacon count (0..64) |
+| `-marking-color color` | `#e6b81c` | painted H-marking and aiming circle color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `rooftop` | helipad preset: rooftop, offshore, hospital, military, or scifi |
+| `-radius radius` | `7.5` | landing pad outer radius in meters (> 0) |
+| `-safety-net` | `true` | add perimeter safety net frame, railings, sandbag wall, or blast deflectors |
+| `-seed seed` | `1` | deterministic PRNG seed for wind direction and prop variation |
+| `-segments segments` | `24` | radial segments for circular curves and poles (6..64) |
+| `-steel-color color` | `#606a73` | structural steel truss and frame color in #RRGGBB hex |
+| `-windsock` | `true` | add windsock pole or atmospheric sensor mast |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
