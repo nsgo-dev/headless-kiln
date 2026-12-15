@@ -16233,6 +16233,27 @@ kiln meshzeppelinhangar [flags]
 | `-style style` | `airdock` | zeppelin hangar style: airdock, barn, or steampunk |
 | `-width width` | `36` | overall hangar span width in meters (14.0..120.0) |
 
+## kiln meshdumptruck
+
+Generate procedural heavy construction dump truck, open-pit mining haul truck, and articulated off-road dumper GLBs.
+
+```sh
+kiln meshdumptruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall truck depth (length) in meters (0 uses style default) |
+| `-height height` |  | overall truck height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable emissive headlights, taillights, and amber roof warning beacon |
+| `-loaded` |  | include mounded gravel or ore cargo fill inside the dump bed |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo mound and surface variation |
+| `-style style` | `construction` | dump truck style: construction, mining, or articulated |
+| `-tip tip` |  | hydraulic dump-bed tip ratio (0.0 flat to 1.0 full dump) |
+| `-width width` |  | overall truck width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
