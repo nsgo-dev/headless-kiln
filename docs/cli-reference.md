@@ -15968,6 +15968,28 @@ kiln meshtrack [flags]
 | `-style style` | `railroad` | track style: railroad, minecart, tram, bumper, or monorail |
 | `-tie-color color` |  | sleeper/tie or beam base color in #RRGGBB hex (empty uses style default) |
 
+## kiln meshtunnel
+
+Generate procedural modular timber mineshaft, brick sewer, metro tube, highway road, and sci-fi corridor tunnel GLBs.
+
+```sh
+kiln meshtunnel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glow-color color` |  | emissive light fixture color in #RRGGBB hex (empty uses style default) |
+| `-height height` | `3.2` | tunnel interior height along Y in meters (1.8..16.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `6` | tunnel module length along Z in meters (1.0..40.0) |
+| `-lit` | `true` | include glowing emissive ceiling or wall light fixtures |
+| `-o file` |  | output GLB file (required) |
+| `-rib-color color` |  | structural rib/timber/steel color in #RRGGBB hex (empty uses style default) |
+| `-ribs ribs` | `4` | number of structural arch or timber support ribs along length (2..12) |
+| `-style style` | `mine` | tunnel style: mine, sewer, metro, highway, or scifi |
+| `-wall-color color` |  | primary wall/vault base color in #RRGGBB hex (empty uses style default) |
+| `-width width` | `3.6` | tunnel interior width along X in meters (1.5..20.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
