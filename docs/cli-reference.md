@@ -20111,6 +20111,32 @@ kiln meshroulette [flags]
 | `-width width` | `1.25` | overall table width in meters (> 0) |
 | `-wood-color color` | `#5a2414` | table wood, lacquer, or alloy color in #RRGGBB hex |
 
+## kiln meshgym
+
+Generate procedural gym and fitness equipment GLBs (powerrack, cable, dumbbells, calisthenics, cardio).
+
+```sh
+kiln meshgym [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#d62828` | accent trim, J-hooks, and LED console tint color in #RRGGBB hex |
+| `-bench` | `true` | include adjustable leather-padded weight bench where applicable |
+| `-chrome-color color` | `#d4d8de` | brushed/knurled chrome bar and handle color in #RRGGBB hex |
+| `-depth depth` | `1.55` | reference equipment depth in meters (> 0) |
+| `-frame-color color` | `#1e2126` | powder-coated steel frame color in #RRGGBB hex |
+| `-height height` | `2.2` | reference equipment height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pad-color color` | `#242024` | stitched leather bench and saddle color in #RRGGBB hex |
+| `-plates int` | `3` | weight plate pairs, stack density, or dumbbell rack fill (0..8) |
+| `-preset preset` | `powerrack` | gym equipment preset: powerrack, cable, dumbbells, calisthenics, or cardio |
+| `-rubber-color color` | `#181a1e` | matte rubber plates, mat, and belt color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle angle and hardware variation |
+| `-segments segments` | `20` | radial subdivision segments (8..64) |
+| `-width width` | `1.45` | reference equipment width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
