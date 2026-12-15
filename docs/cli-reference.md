@@ -16981,6 +16981,35 @@ kiln meshfortress [flags]
 | `-wall-color color` |  | wall masonry/concrete/timber/alloy color in #RRGGBB hex (default depends on preset) |
 | `-wall-height height` | `6` | curtain wall height in meters (> 0) |
 
+## kiln texshingle
+
+Synthesize seamless procedural cedar wood shake, Victorian fish-scale, asphalt, mossy cabin, and diamond slate roof shingle PBR textures.
+
+```sh
+kiln texshingle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` | `6` | shingle columns across X (2..64) |
+| `-grain-strength intensity` | `0.65` | wood grain, mineral grit, or slate cleavage intensity (0..1.5) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output channel mode (albedo, normal, roughness, height, ao) |
+| `-moss-amount amount` | `0.2` | damp moss and lichen growth amount under overhangs (0..1) |
+| `-o file` |  | output primary shingle texture PNG file (required) |
+| `-out-albedo file` |  | optional companion albedo PNG file |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-overlap overlap` | `0.35` | course overhang overlap fraction (0.05..0.75) |
+| `-preset preset` | `cedar` | shingle material and geometry preset (cedar, fishscale, asphalt, mossy, diamond) |
+| `-rows rows` | `8` | shingle course rows across Y (2..64) |
+| `-seed seed` | `1` | deterministic integer seed for shingle variation |
+| `-weathering amount` | `0.35` | surface aging, fading, and edge wear amount (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
