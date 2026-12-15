@@ -15946,6 +15946,28 @@ kiln meshstage [flags]
 | `-truss-color color` |  | truss/frame/post color in #RRGGBB hex (empty uses style default) |
 | `-width width` |  | stage footprint width in meters (0 uses style default) |
 
+## kiln meshtrack
+
+Generate procedural modular railway track, minecart rail, tramway, buffer stop, and monorail guideway GLBs.
+
+```sh
+kiln meshtrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ballast` | `true` | include trapezoidal gravel ballast embankment bed (default true for railroad/bumper, false for others) |
+| `-ballast-color color` |  | ballast/slab base color in #RRGGBB hex (empty uses style default) |
+| `-curve angle` |  | horizontal bend arc angle in degrees (-90..90) |
+| `-gauge gauge` |  | rail gauge spacing in meters (0 uses style default: 1.435 standard, 0.75 minecart, 0.85 monorail) |
+| `-glow` | `true` | include emissive alignment guide strips on monorail guideway (default true for monorail, false for others) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `6` | track segment arc length in meters (1.0..40.0) |
+| `-o file` |  | output GLB file (required) |
+| `-rail-color color` |  | steel rail base color in #RRGGBB hex (empty uses style default) |
+| `-style style` | `railroad` | track style: railroad, minecart, tram, bumper, or monorail |
+| `-tie-color color` |  | sleeper/tie or beam base color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
