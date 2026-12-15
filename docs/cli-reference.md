@@ -16183,6 +16183,25 @@ kiln meshtruck [flags]
 | `-trim-color #RRGGBB` |  | chrome/steel trim material sRGB #RRGGBB base color (empty uses style default) |
 | `-wheel-color #RRGGBB` |  | rubber tire material sRGB #RRGGBB base color (empty uses default dark rubber) |
 
+## kiln meshtrain
+
+Generate procedural rail vehicles (steam, boxcar, metro, bullet, tram) with multi-material PBR carbody, bogies, wheels, and optional glowing lights.
+
+```sh
+kiln meshtrain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` |  | primary carbody sRGB #RRGGBB color (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | car length in metres (0 uses style default around 11.0m) |
+| `-lit` | `true` | illuminate front headlamp and passenger cabin windows |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `steam` | rail vehicle style: steam, boxcar, metro, bullet, or tram |
+| `-trim-color #RRGGBB` |  | trim, brass, or livery stripe sRGB #RRGGBB color (empty uses style default) |
+| `-wheel-color #RRGGBB` |  | bogie, wheel, and underframe sRGB #RRGGBB color (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
