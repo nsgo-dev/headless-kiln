@@ -17793,6 +17793,26 @@ kiln meshbookcase [flags]
 | `-style style` | `wizard` | bookcase style: wizard, victorian, or rustic |
 | `-width width` |  | overall bookcase width in meters (0 = style default) |
 
+## kiln meshpotionrack
+
+Generate procedural RPG alchemy potion rack GLBs (apothecary counter rack, arcane brass carousel, witch's gnarled shelf).
+
+```sh
+kiln meshpotionrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall rack depth in meters (0 = style default) |
+| `-fill density` | `0.85` | bottle fill density in \[0.0, 1.0\] |
+| `-height height` |  | overall rack height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing luminescent potion liquids (ruby, emerald, mana-blue, amber) and candle flames |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bottle placement, shapes, colors, and prop variation |
+| `-style style` | `apothecary` | rack style: apothecary, arcane, or witch |
+| `-width width` |  | overall rack width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
