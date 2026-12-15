@@ -25983,6 +25983,35 @@ kiln texbraid [flags]
 | `-wear wear` | `0.2` | aging, fray, scuff, or tarnish wear intensity (0..1) |
 | `-width width` | `256` | output texture width in pixels (16..2048) |
 
+## kiln texcorrugated
+
+Synthesize seamless procedural galvanized corrugated metal roofing, ribbed shipping container steel, rusted scrap iron, and painted cladding PBR maps.
+
+```sh
+kiln texcorrugated [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #RRGGBB` |  | optional base paint or metal tint #RRGGBB hex \`color\` override |
+| `-depth depth` | `1` | corrugation profile relief depth (0.1..2) |
+| `-height height` |  | optional output texture height in pixels (16..4096; 0 uses -size) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height) |
+| `-o file` |  | output primary corrugated metal PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-metallic file` |  | optional companion grayscale metallic map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-ribs ribs` | `8` | corrugated ribs across tile width (2..64) |
+| `-seams seams` | `2` | horizontal sheet overlap seams per tile (0..8) |
+| `-seed seed` | `1` | deterministic integer seed for spangle, rust, and weathering |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `galvanized` | corrugated metal style (galvanized, container, rusted, painted) |
+| `-wear intensity` | `0.35` | rust, paint chipping, dents, and grime intensity (0..1) |
+| `-width width` |  | optional output texture width in pixels (16..4096; 0 uses -size) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
