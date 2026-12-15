@@ -16557,6 +16557,26 @@ kiln meshambulancevan [flags]
 | `-style style` | `modular` | ambulance style: modular, euro, or field |
 | `-width width` | `2.35` | overall body width in meters (1.6..3.6) |
 
+## kiln meshsubwaytrain
+
+Generate procedural stainless-steel urban subway metro car, commuter railcar, and retro elevated train car GLBs.
+
+```sh
+kiln meshsubwaytrain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth length` | `18` | carbody length along Z in meters (8.0..28.0) |
+| `-height height` | `3.65` | overall car height from rail tread to roof top in meters (2.8..5.2) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing headlights, red tail markers, amber LED headsign, and warm cabin strip |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | slide passenger doors open to reveal interior seats and grab poles |
+| `-seed seed` | `1` | deterministic PRNG seed for underbody and rooftop detail variation |
+| `-style style` | `metro` | subway car style: metro, commuter, or retro |
+| `-width width` | `2.95` | carbody width in meters (2.0..4.5) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
