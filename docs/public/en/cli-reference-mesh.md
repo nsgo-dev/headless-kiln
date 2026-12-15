@@ -14544,6 +14544,25 @@ kiln meshsmokehouse [flags]
 | `-style style` | `timber` | smokehouse style: timber, stone, or barrel |
 | `-width width` |  | overall footprint width in meters (0 uses style default) |
 
+## kiln meshhearth
+
+Generate procedural medieval hearth and fireplace GLBs (tavern, bakery, greathall).
+
+```sh
+kiln meshhearth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hearth depth in meters (0 = style default, or 0.5..4.0) |
+| `-height height` |  | overall hearth height in meters (0 = style default, or 1.2..8.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing coals, embers, and stylized flames |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry, fire, and prop variation |
+| `-style style` | `tavern` | hearth style: tavern, bakery, or greathall |
+| `-width width` |  | overall hearth width in meters (0 = style default, or 0.8..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
