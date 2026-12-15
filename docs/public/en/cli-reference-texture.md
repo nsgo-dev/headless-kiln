@@ -6139,6 +6139,25 @@ kiln texparquetwood [flags]
 | `-tint #RRGGBB` |  | optional wood stain #RRGGBB hex \`color\` override |
 | `-wear intensity` | `0.25` | varnish scuff, patina, and joint wear intensity (0..1) |
 
+## kiln texashground
+
+Synthesize seamless procedural volcanic ash, smoldering charcoal embers, and burned wildfire soot ground PBR maps.
+
+```sh
+kiln texashground [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeat` | `3` | tiling pattern repeat frequency per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for ash, ember, and cinder variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `volcanic` | ash ground style (volcanic, embers, wildfire) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for base ash and soot tone |
+| `-wear wear` | `0.35` | erosion, ash buildup, and surface wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
