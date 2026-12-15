@@ -19445,6 +19445,32 @@ kiln texhoundstooth [flags]
 | `-weave-depth depth` | `0.55` | yarn twill relief and crevice depth (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshdrumkit
+
+Generate procedural acoustic, heavy-metal, jazz, electronic, and taiko drum kit GLBs.
+
+```sh
+kiln meshdrumkit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bass-radius radius` |  | bass or main drum radius in meters (0 uses preset default) |
+| `-chrome-color color` |  | chrome hardware, rack, or trestle color in #RRGGBB hex (empty uses preset default) |
+| `-cymbal-color color` |  | spun-bronze cymbal or brass color in #RRGGBB hex (empty uses preset default) |
+| `-cymbals cymbals` |  | number of cymbals including hi-hat (0 uses preset default, 1..8) |
+| `-head-color color` |  | drumhead, mesh, or hide color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `rock` | drum kit preset: rock, metal, jazz, electronic, or taiko |
+| `-scale scale` | `1` | overall kit scale multiplier (> 0) |
+| `-seat-color color` |  | throne leather, rope, or accent color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and stick variation |
+| `-segments segments` | `24` | radial segments for drum shells and cymbals (8..48) |
+| `-shell-color color` |  | drum shell or barrel color in #RRGGBB hex (empty uses preset default) |
+| `-throne` | `true` | include cushioned drummer throne or performer stool |
+| `-toms toms` |  | number of toms or secondary drums (0 uses preset default, 1..8) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
