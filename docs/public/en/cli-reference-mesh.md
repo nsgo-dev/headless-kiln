@@ -15023,6 +15023,26 @@ kiln meshbumpercar [flags]
 | `-style style` | `retro` | bumper car style: retro, neon, or vintage |
 | `-width width` |  | overall car width in meters (0 uses style default) |
 
+## kiln meshcircustent
+
+Generate procedural circus big-top, medieval tournament pavilion, and carnival sideshow tent GLBs.
+
+```sh
+kiln meshcircustent [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `10` | tent footprint depth in meters (> 0; defaults per style when unset) |
+| `-height height` | `8.5` | overall tent height to finial tip in meters (> 0; defaults per style when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate warm emissive marquee archway and string bulbs |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for pennant flutter, rope sag, and prop variation |
+| `-stripes stripes` | `16` | alternating canvas stripes count (6..36; defaults per style when unset) |
+| `-style style` | `bigtop` | tent style: bigtop, pavilion, sideshow |
+| `-width width` | `14` | tent footprint width in meters (> 0; defaults per style when unset) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
