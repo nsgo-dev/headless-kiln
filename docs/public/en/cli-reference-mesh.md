@@ -18818,6 +18818,25 @@ kiln meshdiningchair [flags]
 | `-style style` | `medieval` | chair style: medieval, bistro, or modern |
 | `-width width` | `0.5` | chair seat reference width in meters (> 0) |
 
+## kiln meshchaiselounge
+
+Generate procedural chaise lounge furniture GLBs (victorian, modern, resort) with sculpted cushions, style frames, and optional bolster pillow.
+
+```sh
+kiln meshchaiselounge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall head-to-foot depth in meters (0 uses style default) |
+| `-height height` |  | overall backrest height above floor in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pillow` | `true` | include cylindrical bolster pillow or headrest cushion at head end |
+| `-seed seed` | `1` | deterministic PRNG seed for upholstery and finish variation |
+| `-style style` | `victorian` | chaise lounge style: victorian, modern, or resort |
+| `-width width` |  | overall seat width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
