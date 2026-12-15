@@ -16879,6 +16879,26 @@ kiln meshgantrycrane [flags]
 | `-trolley position` | `0.5` | trolley horizontal position along boom or bridge (0.0..1.0) |
 | `-width width` | `18` | portal span width in meters (4.0..80.0) |
 
+## kiln meshartillery
+
+Generate procedural field howitzer, naval deck cannon, and siege mortar artillery GLBs (howitzer, naval, mortar).
+
+```sh
+kiln meshartillery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `5.8` | overall gun depth/length in metres (> 0) |
+| `-elev angle` | `18` | barrel elevation angle in degrees (0..65) |
+| `-height metres` | `2.1` | overall artillery height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rivet, bolt, and shell stack variation |
+| `-shells` | `true` | include stacked brass artillery shell casings beside carriage |
+| `-style style` | `howitzer` | artillery style: howitzer, naval, or mortar |
+| `-width metres` | `2.4` | overall carriage width in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
