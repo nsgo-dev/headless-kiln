@@ -18031,6 +18031,26 @@ kiln meshradararray [flags]
 | `-width metres` |  | overall width in metres (0 uses style default) |
 | `-yaw degrees` | `25` | antenna azimuth rotation in degrees (-180..180) |
 
+## kiln meshcraneboom
+
+Generate procedural heavy industrial lifting crane GLBs (tower, mobile, gantry).
+
+```sh
+kiln meshcraneboom [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall depth in metres along Z (0 uses style default) |
+| `-height metres` |  | overall height in metres along Y (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate cab interior, boom floodlights, and red aviation mast beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for trolley, hoist, and rigging variation |
+| `-style style` | `tower` | industrial crane style: tower, mobile, or gantry |
+| `-width metres` |  | overall width in metres along X (0 uses style default) |
+| `-yaw angle` | `20` | boom slewing angle in degrees (-180..180) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
