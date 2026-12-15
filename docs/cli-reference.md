@@ -17701,6 +17701,33 @@ kiln meshlibrary [flags]
 | `-width width` | `16` | overall Z-axis width in meters (> 0; defaults to preset size when unset) |
 | `-wood-color color` |  | oak/mahogany/timber base color in #RRGGBB hex (empty uses preset default) |
 
+## kiln meshbank
+
+Generate procedural bank building and vault chamber GLBs (classical, frontier, artdeco, vault, cyberpunk).
+
+```sh
+kiln meshbank [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | emissive ticker/status or boardwalk accent color in #RRGGBB hex (empty uses preset default) |
+| `-columns count` | `6` | column, fin, or vault locking-bolt count (2..16; uses preset default when unset) |
+| `-depth depth` | `12` | overall building depth in meters (> 0; uses preset default when unset) |
+| `-glass-color color` |  | tinted window and atrium glass color in #RRGGBB hex (empty uses preset default) |
+| `-gold-color color` |  | gilded brass trim and medallion color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `10.5` | overall building height in meters (> 0; uses preset default when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | brushed steel/bronze/tin hardware color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `classical` | bank preset: classical, frontier, artdeco, vault, or cyberpunk |
+| `-seed seed` | `1` | deterministic PRNG seed for architectural detail variation |
+| `-segments segments` | `24` | radial curve segments for columns, arches, and vault door (8..64) |
+| `-steps steps` | `5` | entry stair steps (1..12; uses preset default when unset) |
+| `-stone-color color` |  | stone/brick/concrete structure color in #RRGGBB hex (empty uses preset default) |
+| `-vault-open fraction` |  | vault door swing fraction in \[0, 1\] (0=closed, 1=open) |
+| `-width width` | `16` | overall building width in meters (> 0; uses preset default when unset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
