@@ -16267,6 +16267,33 @@ kiln meshbike [flags]
 | `-style style` | `bicycle` | vehicle style: bicycle, sport, chopper, scooter, or lightcycle |
 | `-trim-color color` | `#cfd5dc` | chrome rim, fork, and exhaust color in #RRGGBB hex |
 
+## kiln meshcrater
+
+Generate procedural impact crater and caldera terrain-feature GLBs (lunar, meteor, bomb, caldera, alien).
+
+```sh
+kiln meshcrater [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | ejecta boulder/meteorite/crystal color in #RRGGBB hex (empty = preset default) |
+| `-central-peak factor` | `0.35` | central rebound peak factor in \[0, 1\] |
+| `-depth depth` | `1.2` | crater basin depth in meters (> 0) |
+| `-ejecta boulders` | `18` | number of scattered ejecta boulders or shards (0..200) |
+| `-floor-color color` |  | crater floor/puddle/glow color in #RRGGBB hex (empty = preset default) |
+| `-ground-color color` |  | outer terrain/regolith color in #RRGGBB hex (empty = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-noise roughness` | `0.25` | procedural terrain roughness amplitude in \[0, 1\] |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `lunar` | crater preset: lunar, meteor, bomb, caldera, or alien |
+| `-radius radius` | `4` | crater rim radius in meters (> 0) |
+| `-rim-color color` |  | fractured inner rock/rim color in #RRGGBB hex (empty = preset default) |
+| `-rim-height height` | `0.55` | raised rim height in meters (>= 0) |
+| `-rings rings` | `24` | radial terrain rings (8..96) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `48` | angular terrain segments (12..128) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
