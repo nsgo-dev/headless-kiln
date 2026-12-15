@@ -21946,6 +21946,26 @@ kiln meshbrazier [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal and flame variation |
 
+## kiln meshcandelabra
+
+Generate procedural candelabra, floor candlestand, gothic sconce, menorah, and melted-wax candle cluster GLBs.
+
+```sh
+kiln meshcandelabra [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arms arms` | `5` | number of candle arms (3, 5, or 7) |
+| `-drips` | `true` | include melted wax drip ridges |
+| `-finish finish` | `brass` | metal finish: brass, silver, iron, gilded, or weathered |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive teardrop candle flames |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `table` | candelabra preset: table, floor, gothic, wall, menorah, or melted |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for candle height and wax drip variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
