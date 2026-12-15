@@ -20262,6 +20262,28 @@ kiln meshfuseboxwall [flags]
 | `-style style` | `industrial` | fuse box style: industrial, residential, or rusty |
 | `-width width` | `0.48` | enclosure width in meters (> 0) |
 
+## kiln meshlabcentrifuge
+
+Generate procedural bio-lab and sci-fi centrifuge GLBs (benchtop, floor, scifi).
+
+```sh
+kiln meshlabcentrifuge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | chassis depth in meters (0 uses style default) |
+| `-height height` |  | chassis height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing digital RPM/timer readout and status LEDs |
+| `-material material` |  | chassis material preset: clinical, steel, biohazard, or scifi (empty uses style default) |
+| `-open factor` | `0.45` | hinged lid opening factor (0..1) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for sample liquid variation |
+| `-style style` | `benchtop` | centrifuge style: benchtop, floor, or scifi |
+| `-tubes tubes` | `8` | number of seated sample test tubes in the rotor (4..12) |
+| `-width width` |  | chassis width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
