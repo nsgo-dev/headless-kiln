@@ -14022,6 +14022,26 @@ kiln meshseawall [flags]
 | `-style style` | `concrete` | seawall style: concrete, quay, or tetrapod |
 | `-width width` | `8` | section width along shoreline in meters (2..40) |
 
+## kiln meshdrydock
+
+Generate procedural naval graving drydock basin, timber slipway, and sci-fi orbital drydock cradle GLBs.
+
+```sh
+kiln meshdrydock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blocks blocks` | `9` | number of keel blocks, slipway sleepers, or orbital lattice ribs (3..32) |
+| `-depth depth` | `36` | overall drydock depth (length along Z) in meters (12..120) |
+| `-gate` | `true` | include sea-gate caisson, winch house, or forward docking collar |
+| `-height height` | `10` | overall drydock height in meters (4..40) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and articulation variation |
+| `-style style` | `graving` | drydock style: graving, slipway, orbital |
+| `-width width` | `18` | overall drydock width in meters (6..60) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
