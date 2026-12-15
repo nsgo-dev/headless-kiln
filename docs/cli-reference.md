@@ -23093,6 +23093,24 @@ kiln meshshoji [flags]
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for grain and damage variation |
 
+## kiln meshlawnmower
+
+Generate procedural lawnmower prop GLBs (push, riding, zeroturn, reel, robot, electric).
+
+```sh
+kiln meshlawnmower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bag` | `true` | include rear grass-catcher bag attachment |
+| `-color color` |  | body paint color: red, green, yellow, orange, or blue (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `push` | lawnmower preset: push, riding, zeroturn, reel, robot, or electric |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for tire tread and fabric variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
