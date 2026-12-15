@@ -7336,6 +7336,25 @@ kiln texslatecliff [flags]
 | `-tint tint` | `bluegrey` | mineral rockface tint (bluegrey, ochre, charcoal, moss, iron) |
 | `-wear wear` | `0.35` | erosion, crevice debris, and weathering wear intensity (0..1) |
 
+## kiln texwovenrattan
+
+Synthesize seamless procedural woven rattan, open-hex Viennese chair cane, interlaced wicker, and tropical palm-reed PBR textures.
+
+```sh
+kiln texwovenrattan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | weave pattern repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for strand and fiber variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `cane` | woven rattan basketry style (cane, wicker, tropical) |
+| `-tint tint` | `natural` | rattan and cane finish tint (natural, honey, bleached, espresso, weathered) |
+| `-wear wear` | `0.25` | fiber fraying, sun-bleach scuffing, and crevice patina wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
