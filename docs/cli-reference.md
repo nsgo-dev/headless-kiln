@@ -16294,6 +16294,33 @@ kiln meshcrater [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `48` | angular terrain segments (12..128) |
 
+## kiln meshsatellite
+
+Generate procedural orbital satellite, space telescope, CubeSat, weather drum, and deep-space relay GLBs (comms, telescope, cubesat, relay, weather).
+
+```sh
+kiln meshsatellite [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#2ad8ff` | emissive beacon and sensor lens color in #RRGGBB hex |
+| `-body-length length` | `1.8` | main bus length in meters (> 0) |
+| `-body-radius radius` | `0.85` | main bus radius in meters (> 0) |
+| `-deploy-angle angle` |  | solar wing or door deployment angle in degrees (-90..90) |
+| `-dish-radius radius` | `0.75` | primary parabolic dish or sensor radius in meters (> 0) |
+| `-foil-color color` | `#d4a234` | gold MLI thermal foil color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` | `#b8c0c8` | brushed aluminum and structural metal color in #RRGGBB hex |
+| `-metallic metallic` | `0.78` | base structural metal metallic factor (0.0..1.0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `comms` | satellite preset: comms, telescope, cubesat, relay, or weather |
+| `-roughness roughness` | `0.36` | base structural metal roughness (0.04..1.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for antenna and hardware variation |
+| `-segments segments` | `24` | radial curvature segments (8..64) |
+| `-solar-color color` | `#182d5a` | photovoltaic solar panel color in #RRGGBB hex |
+| `-wing-span span` | `6.4` | overall solar wing or radiator span in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
