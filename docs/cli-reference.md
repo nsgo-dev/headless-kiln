@@ -20911,6 +20911,26 @@ kiln meshgreatsword [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for forged wear, runes, and stone pedestal detail |
 
+## kiln meshflintlock
+
+Generate procedural flintlock weapon GLBs (pistol, blunderbuss, musket, dueling, double, steampunk).
+
+```sh
+kiln meshflintlock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bayonet` |  | attach triangular socket bayonet |
+| `-finish finish` | `brass` | metal fittings finish: brass, silver, iron, weathered, or gilded |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `pistol` | flintlock preset: pistol, blunderbuss, musket, dueling, double, or steampunk |
+| `-ramrod` | `true` | include under-barrel wooden ramrod |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wood, flint, and wear variation |
+| `-stand` |  | include tabletop display stand |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
