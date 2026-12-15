@@ -19391,6 +19391,33 @@ kiln texsatin [flags]
 | `-thread-density density` | `96` | satin warp/weft thread density per tile (16..512) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texpaisley
+
+Synthesize seamless procedural Kashmiri silk, bandana cotton, Victorian brocade, bohemian indigo linen, and 1970s velvet paisley PBR maps.
+
+```sh
+kiln texpaisley [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic-accent intensity` | `0.35` | metallic gold thread sheen intensity (0..1) |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-motif-density density` | `0.65` | paisley boteh and floral filler density (0..1) |
+| `-o file` |  | output primary paisley PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `kashmir` | paisley textile preset (kashmir, bandana, brocade, indigo, psychedelic) |
+| `-scale scale` | `1` | pattern tiling scale multiplier (0.25..4) |
+| `-seed seed` | `1` | deterministic integer seed for paisley motif placement and variation |
+| `-wear intensity` | `0.15` | fabric fading and fiber wear intensity (0..1) |
+| `-weave-depth depth` | `0.5` | textile weave and nap relief depth (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
