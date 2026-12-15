@@ -17675,6 +17675,26 @@ kiln meshcatapultsiege [flags]
 | `-style style` | `onager` | siege catapult style: onager, mangonel, or firepot |
 | `-width width` |  | overall chassis width in meters (0 uses style default) |
 
+## kiln meshdhowsail
+
+Generate procedural Arabian Gulf and Indian Ocean lateen dhow sailboat GLBs (sambuk, jalboot, baghlah).
+
+```sh
+kiln meshdhowsail [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` | `13.5` | hull length along Z in meters (5.0..45.0) |
+| `-height meters` | `11.5` | overall rig height in meters (3.5..35.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on the brass stern cabin lantern |
+| `-o file` |  | output GLB file (required) |
+| `-sail factor` | `0.8` | lateen sail deploy and billow factor (0.0..1.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo and rigging variation |
+| `-style style` | `sambuk` | dhow style: sambuk, jalboot, baghlah |
+| `-width meters` | `4.2` | hull beam width in meters (1.5..14.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
