@@ -14662,6 +14662,25 @@ kiln meshlevelcrossing [flags]
 | `-style style` | `american` | level crossing style: american, japanese, or rural |
 | `-width width` | `4.5` | barrier arm span width in meters (1.8..12.0) |
 
+## kiln meshcorral
+
+Generate a procedural Old West split-rail horse corral, rodeo chute-gate arena pen, or medieval livestock paddock GLB.
+
+```sh
+kiln meshcorral [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `6` | enclosure depth along Z in metres (> 0) |
+| `-height metres` | `1.5` | fence rail height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` |  | gate swing opening factor in \[0, 1\] (0 = closed, 1 = fully open) |
+| `-seed seed` | `1` | deterministic PRNG seed for timber, hay, and hurdle variation |
+| `-style style` | `western` | corral style: western, rodeo, or medieval |
+| `-width metres` | `8` | enclosure width along X in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
