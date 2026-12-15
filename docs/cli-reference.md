@@ -18439,6 +18439,34 @@ kiln meshharvester [flags]
 | `-tire-color color` |  | lugged rubber tire and crawler track color in #RRGGBB hex |
 | `-width width` | `3.4` | chassis body width in meters (> 0) |
 
+## kiln meshtractor
+
+Generate procedural agricultural tractor GLBs (farm, vintage, articulated, tracked, loader).
+
+```sh
+kiln meshtractor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cab` | `true` | include enclosed glazed operator cab (false uses open ROPS station) |
+| `-front-wheel-radius radius` |  | front tire or track pod radius in meters (0 uses preset default) |
+| `-glass-color color` |  | cab glass tint color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall tractor height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall tractor length in meters (0 uses preset default) |
+| `-light-color color` |  | emissive work light color in #RRGGBB hex (empty uses preset default) |
+| `-loader-lift lift` | `0.25` | front loader arm lift fraction in \[0, 1\] for loader preset |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `farm` | tractor preset: farm, vintage, articulated, tracked, or loader |
+| `-rear-wheel-radius radius` |  | rear tire or track pod radius in meters (0 uses preset default) |
+| `-rim-color color` |  | wheel rim and grille color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for tread and detail variation |
+| `-segments segments` | `24` | radial wheel and cylinder segments (8..64) |
+| `-tire-color color` |  | rubber tire and chassis color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall tractor width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
