@@ -14604,6 +14604,25 @@ kiln meshhorsewagon [flags]
 | `-style style` | `haywagon` | wagon style: haywagon, buckboard, or carriage |
 | `-width width` |  | wagon body width in meters (0 uses style default, otherwise 0.8..3.2) |
 
+## kiln meshwoodstove
+
+Generate procedural antique potbelly woodstove, homestead cookstove range, and Nordic modern glass-door woodstove GLBs.
+
+```sh
+kiln meshwoodstove [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall stove depth in meters (0 uses style default) |
+| `-height height` |  | overall stove height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate firebox with glowing embers and flames |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for firewood and ember variation |
+| `-style style` | `potbelly` | woodstove style: potbelly, range, or nordic |
+| `-width width` |  | overall stove width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
