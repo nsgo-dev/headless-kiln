@@ -22025,6 +22025,26 @@ kiln meshtrafficlight [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and detail variation |
 | `-state state` | `green` | active lamp state: red, yellow, green, or off |
 
+## kiln meshcrystalball
+
+Generate procedural fortune-teller crystal ball, wizard pedestal, arcane conduit, and tarot centerpiece GLBs.
+
+```sh
+kiln meshcrystalball [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `violet` | arcane glow and crystal tint color: violet, cyan, emerald, amber, or crimson |
+| `-finish finish` |  | stand material finish: brass, silver, iron, gold, or stone (default: preset finish) |
+| `-glow` | `true` | include emissive inner swirling arcane core and rune accents |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `oracle` | crystal ball preset: oracle, pedestal, fortune, gothic, conduit, or tripod |
+| `-rings` |  | include floating concentric brass astrolabe rings (enabled by default for pedestal) |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for nebula swirls, card scatter, and wax drips |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
