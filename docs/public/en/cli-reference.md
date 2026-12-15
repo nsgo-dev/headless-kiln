@@ -24919,6 +24919,29 @@ kiln meshmechhead [flags]
 | `-style style` | `gundam` | mecha head style: gundam, cyclops, or titan |
 | `-width width` |  | overall head width in meters (0 uses style default) |
 
+## kiln meshmechleg
+
+Generate procedural giant mech leg assembly GLBs (chicken, heavy, spider).
+
+```sh
+kiln meshmechleg [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armor` | `true` | include outer chamfered armor plates, kneecap shields, and thigh shrouds |
+| `-depth meters` |  | optional target depth along Z in meters (0 uses style default) |
+| `-finish finish` |  | armor paint finish: olive, gunmetal, desert, arctic, or industrial (empty uses style default) |
+| `-height meters` |  | optional target height along Y in meters (0 uses style default) |
+| `-hydraulics` | `true` | include hydraulic shock pistons and rubber cable conduits |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical bolt phase and conduit variation |
+| `-segments segments` | `16` | radial segments for cylindrical drums, pistons, and cables (8..32) |
+| `-side side` | `right` | leg side: right or left (mirrors geometry across X) |
+| `-style style` | `chicken` | mech leg style: chicken (reverse-joint), heavy (assault walker), or spider (quadruped strut) |
+| `-width meters` |  | optional target width along X in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
