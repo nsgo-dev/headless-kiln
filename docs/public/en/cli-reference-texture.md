@@ -7523,6 +7523,25 @@ kiln texleatherstitch [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for base leather hide |
 | `-wear intensity` | `0.35` | edge scuffing, pull-up patina, and crease wear intensity (0..1; uses style default when omitted) |
 
+## kiln texcobblestreet
+
+Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, and rain-slicked Victorian basalt street PBR textures.
+
+```sh
+kiln texcobblestreet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeat` | `4` | periodic pattern repeat count per tile (2..16) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `fan` | cobblestone street pattern style (fan, medieval, wet) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex stone albedo tint |
+| `-wear wear` | `0.35` | surface wear, edge chipping, and weathering wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
