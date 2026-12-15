@@ -7127,6 +7127,25 @@ kiln texventlouver [flags]
 | `-tint tint` |  | optional #RRGGBB hex color tint override for frame and louver blades |
 | `-wear intensity` | `0.3` | dust, rust streaks, paint chipping, soot, and edge-wear intensity (0..1) |
 
+## kiln texkevlarweave
+
+Synthesize seamless procedural tactical Kevlar weave, aramid composite twill, and military ripstop nylon PBR textures.
+
+```sh
+kiln texkevlarweave [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory or file prefix for 5-map PBR PNG output (required) |
+| `-repeat repeats` | `4` | periodic weave pattern repeats per tile (1..64) |
+| `-seed seed` | `42` | deterministic integer seed for fiber striations, dye jitter, and wear |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `ballistic` | tactical fabric weave style (ballistic, aramid, ripstop) |
+| `-tint override` |  | optional hex color override (#RRGGBB) for primary fabric fibers |
+| `-wear intensity` | `0.2` | tactical scuffing, crest abrasion, and dust intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
