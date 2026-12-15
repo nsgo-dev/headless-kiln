@@ -16798,6 +16798,26 @@ kiln meshtugboat [flags]
 | `-style style` | `harbor` | tugboat style: harbor, steam, or pushboat |
 | `-width width` | `4.6` | hull beam width in meters (1.5..40) |
 
+## kiln meshferryboat
+
+Generate procedural car ferry, high-speed commuter catamaran, and heritage harbor ferry GLBs.
+
+```sh
+kiln meshferryboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `26` | hull overall depth (length) in meters (8..96) |
+| `-height height` | `8.4` | overall vessel height in meters (3..32) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing cabin windows, bridge panels, deck lamps, and navigation mast lights |
+| `-o file` |  | output GLB file (required) |
+| `-ramp` | `true` | include lower bow/stern hinged vehicle or boarding loading ramp |
+| `-seed seed` | `1` | deterministic PRNG seed for deck furniture and detail variation |
+| `-style style` | `carferry` | ferry style: carferry, commuter, or heritage |
+| `-width width` | `9.6` | hull beam width in meters (3.5..36) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
