@@ -16221,6 +16221,32 @@ kiln meshbus [flags]
 | `-style style` | `city` | bus style: city, doubledecker, school, coach, or shuttle |
 | `-trim-color #RRGGBB` |  | trim/bumper/rub-rail material sRGB #RRGGBB base color (empty = style default) |
 
+## kiln meshufo
+
+Generate procedural flying saucer, alien scout craft, tripod walker, abduction disk, and mothership GLBs (saucer, scout, abductor, tripod, mothership).
+
+```sh
+kiln meshufo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#2d333d` | dark mechanical trim, vents, and strut color in #RRGGBB hex |
+| `-beam-height height` | `4.5` | abduction tractor-beam cone height in meters (>= 0) |
+| `-dome-color color` | `#3a6b8c` | glossy tinted cupola dome color in #RRGGBB hex |
+| `-dome-radius radius` | `1.25` | upper cupola dome radius in meters (> 0) |
+| `-glow-color color` | `#48ff9c` | emissive rim lights, visor, tractor beam, and reactor color in #RRGGBB hex |
+| `-height height` | `1.35` | overall craft body height in meters (> 0) |
+| `-hull-color color` | `#b6c0cc` | brushed metallic alien alloy hull color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leg-count count` | `3` | number of landing pods, tripod legs, or hangar bays count (2..8) |
+| `-lights-count lights` | `12` | number of rim viewport lights (0..64) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `saucer` | UFO preset: saucer, scout, abductor, tripod, or mothership |
+| `-radius radius` | `3.2` | outer hull radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-segments segments` | `32` | radial lathe segments (8..64) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
