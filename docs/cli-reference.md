@@ -19148,6 +19148,33 @@ kiln texfeather [flags]
 | `-seed seed` | `1` | deterministic integer seed for feather jitter, barring, and barb variation |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln textartan
+
+Synthesize seamless procedural Scottish Highland wool tartan, buffalo-check flannel, Black Watch clan plaid, estate tweed, and picnic gingham PBR textures.
+
+```sh
+kiln textartan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fuzz intensity` | `0.35` | brushed wool nap and fiber fuzz intensity (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | primary output tartan PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-preset preset` | `royal` | tartan plaid preset (royal, flannel, blackwatch, tweed, gingham) |
+| `-scale count` | `2` | full sett repeat count across the tile (1..16) |
+| `-seed seed` | `1` | deterministic integer seed for yarn slub, nap, and wear variation |
+| `-thread-count repeat` | `64` | warp and weft threads per sett repeat (16..256) |
+| `-wear amount` | `0.15` | surface abrasion and dye fade amount (0..1) |
+| `-weave-depth depth` | `0.55` | twill or plain-weave micro-relief depth (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
