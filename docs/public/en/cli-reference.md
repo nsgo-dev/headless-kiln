@@ -24204,6 +24204,27 @@ kiln meshlander [flags]
 | `-style style` | `lunar` | lander style: lunar, cargo, or colony |
 | `-width width` | `4.8` | overall lander footprint width in meters (1.5..24.0) |
 
+## kiln meshcommandchair
+
+Generate procedural sci-fi bridge captain's chair, admiral command dais throne, and armored tactical combat seat GLBs.
+
+```sh
+kiln meshcommandchair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-console` | `true` | include armrest control consoles, tactical tablet, or joystick pods |
+| `-depth depth` |  | target overall depth in meters (0 uses style default; 0.5..4.0) |
+| `-glow` | `true` | enable emissive console keys, displays, and status trim |
+| `-height height` |  | target overall height in meters (0 uses style default; 0.6..4.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for control layout variation |
+| `-style style` | `captain` | command chair style: captain, admiral, or tactical |
+| `-swivel angle` |  | upper seat yaw angle in degrees (-180..180) |
+| `-width width` |  | target overall width in meters (0 uses style default; 0.5..4.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
