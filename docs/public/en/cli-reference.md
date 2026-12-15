@@ -25102,6 +25102,26 @@ kiln meshskullthrone [flags]
 | `-style style` | `bone` | throne style: bone, warlord, or lich |
 | `-width metres` | `2.6` | overall throne width in metres (0.8..12.0) |
 
+## kiln meshrunealtar
+
+Generate procedural RPG rune altar GLBs (enchanting, druidic, obsidian).
+
+```sh
+kiln meshrunealtar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | altar footprint depth in meters (0 uses style default) |
+| `-glow intensity` | `1` | emissive rune and crystal intensity multiplier (>= 0) |
+| `-height height` |  | overall altar height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pillars int` |  | number of surrounding pillars, monoliths, or braziers (2..8; 0 uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-style style` | `enchanting` | altar style: enchanting, druidic, or obsidian |
+| `-width width` |  | altar footprint width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
