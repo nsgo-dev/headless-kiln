@@ -19256,6 +19256,33 @@ kiln texfelt [flags]
 | `-wear wear` | `0.3` | chalk, ball-track, brushed sheen, or mottling wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texsuede
+
+Synthesize seamless procedural brushed buckskin suede, nubuck leather, charcoal Alcantara microsuede, saddle-stitched suede panels, and distressed tactical suede PBR textures.
+
+```sh
+kiln texsuede [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-grain-scale scale` | `1` | micro-fiber suede grain frequency scale (0.25..4) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-nap-strength strength` | `0.55` | brushed directional nap cloud strength (0..1) |
+| `-o file` |  | primary output suede PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `buckskin` | suede material preset (buckskin, nubuck, alcantara, stitched, distressed) |
+| `-scale scale` | `4` | directional nap cloud and panel repeat scale (0.5..16) |
+| `-scuff-amount amount` | `0.35` | scuff streak and burnished wear amount (0..1) |
+| `-seed seed` | `1` | deterministic integer seed for nap, scuff, and panel variation |
+| `-stitching intensity` | `0.5` | recessed seam and saddle-stitching intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
