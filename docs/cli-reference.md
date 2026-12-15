@@ -22955,6 +22955,25 @@ kiln meshfume [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for glassware placement and detail variation |
 
+## kiln meshxray
+
+Generate procedural hospital, airport-security, dental, and vintage X-ray prop GLBs (radiology, lightbox, mobile, airport, dental, vintage).
+
+```sh
+kiln meshxray [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-films film` | `2` | number of radiograph film sheets on lightbox (1..4) |
+| `-finish finish` | `clinical` | surface finish palette: clinical, gray, chrome, airport, or weathered |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive glowing lightbox, collimator lamp, and monitor screens |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `radiology` | X-ray prop preset: radiology, lightbox, mobile, airport, dental, or vintage |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
