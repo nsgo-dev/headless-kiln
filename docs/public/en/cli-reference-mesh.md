@@ -17201,6 +17201,26 @@ kiln meshjeep [flags]
 | `-top` | `true` | include canvas canopy roof or roll-cage soft top |
 | `-width meters` |  | target width in meters (0 uses style default; range \[0.8, 6.0\]) |
 
+## kiln meshbulldozertrack
+
+Generate a procedural tracked bulldozer GLB (mining, forestry, or armored).
+
+```sh
+kiln meshbulldozertrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target depth/length in meters (0 uses style default; range \[0.5, 30.0\]) |
+| `-height meters` |  | target height in meters (0 uses style default; range \[0.5, 20.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lift ratio` | `0.25` | blade lift and rear ripper drop ratio in \[0.0, 1.0\] |
+| `-lit` | `true` | enable glowing cab work floodlights and amber roof warning beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for track shoe and surface micro-variation |
+| `-style style` | `mining` | bulldozer style: mining (high-drive heavy crawler with U-blade & 3-shank ripper), forestry (brush-guard sweeps, root-rake blade & towing winch), or armored (military bar-armor cage & track skirts) |
+| `-width meters` |  | target width in meters (0 uses style default; range \[0.5, 30.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
