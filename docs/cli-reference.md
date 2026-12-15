@@ -16202,6 +16202,25 @@ kiln meshtrain [flags]
 | `-trim-color #RRGGBB` |  | trim, brass, or livery stripe sRGB #RRGGBB color (empty uses style default) |
 | `-wheel-color #RRGGBB` |  | bogie, wheel, and underframe sRGB #RRGGBB color (empty uses style default) |
 
+## kiln meshbus
+
+Generate procedural buses (city, doubledecker, school, coach, shuttle) with multi-material PBR and lit headlights/marquee.
+
+```sh
+kiln meshbus [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` |  | painted body material sRGB #RRGGBB base color (empty = style default) |
+| `-glass-color #RRGGBB` |  | tinted glass material sRGB #RRGGBB base color (empty = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | vehicle length in metres (0 = style default: 11.0 city/coach, 10.0 doubledecker/school, 5.5 shuttle) |
+| `-lit` | `true` | illuminate headlights, taillights, and destination marquee |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `city` | bus style: city, doubledecker, school, coach, or shuttle |
+| `-trim-color #RRGGBB` |  | trim/bumper/rub-rail material sRGB #RRGGBB base color (empty = style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
