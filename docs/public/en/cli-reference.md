@@ -24861,6 +24861,25 @@ kiln meshgravitywell [flags]
 | `-style style` | `core` | gravity well style: core, lift, or singularity |
 | `-width width` |  | overall X-axis width in meters (0 uses style default) |
 
+## kiln meshplasmagun
+
+Generate procedural sci-fi infantry plasma rifle, alien plasma pistol, and heavy squad plasma cannon GLBs.
+
+```sh
+kiln meshplasmagun [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-energy color` |  | plasma energy color: cyan, green, or magenta (empty uses style default) |
+| `-finish finish` |  | hull surface finish: slate, white, stealth, or alien (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-optic` |  | include top reflex optic or targeting pod (default true for rifle, false otherwise) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for variation |
+| `-style style` | `rifle` | weapon style: rifle, pistol, or cannon |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
