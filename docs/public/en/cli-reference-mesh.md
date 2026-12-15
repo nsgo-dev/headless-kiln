@@ -17616,6 +17616,26 @@ kiln meshgondolaboat [flags]
 | `-style style` | `classic` | Venetian gondola style: classic, felze, or festival |
 | `-width width` |  | overall hull beam width in meters (0 uses style default) |
 
+## kiln meshdestroyer
+
+Generate procedural stealth guided-missile destroyer, WWII twin-funnel fleet destroyer, and sci-fi railgun corvette GLBs.
+
+```sh
+kiln meshdestroyer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `84` | overall hull length depth along Z in meters (20..240) |
+| `-height height` | `20` | overall warship height from keel to mast top in meters (6..60) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing bridge windows, mast navigation lights, and deck floodlights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for radar orientation and deck detail variation |
+| `-style style` | `stealth` | destroyer style: stealth, ww2, corvette |
+| `-turret angle` |  | main bow turret yaw angle in degrees (-60..60) |
+| `-width width` | `14` | overall hull beam width in meters (4..40) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
