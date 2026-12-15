@@ -24942,6 +24942,26 @@ kiln meshmechleg [flags]
 | `-style style` | `chicken` | mech leg style: chicken (reverse-joint), heavy (assault walker), or spider (quadruped strut) |
 | `-width meters` |  | optional target width along X in meters (0 uses style default) |
 
+## kiln meshdragonstatue
+
+Generate procedural fantasy dragon statue, imperial bronze dragon pillar, and heraldic dragon bust GLBs (guardian, imperial, bust).
+
+```sh
+kiln meshdragonstatue [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | target Z depth in metres (0 preserves style proportion) |
+| `-glow` | `true` | include emissive ruby/jade eyes and glowing pearl orb |
+| `-height metres` | `3.2` | total monument height in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-plinth` | `true` | include carved pedestal plinth or heraldic shield base |
+| `-seed seed` | `1` | deterministic PRNG seed for horn curl, tail coil, and wing pitch variation |
+| `-style style` | `guardian` | monument style: guardian, imperial, or bust |
+| `-width metres` |  | target X width in metres (0 preserves style proportion) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
