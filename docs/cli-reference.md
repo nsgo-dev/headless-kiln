@@ -21108,6 +21108,25 @@ kiln meshammobox [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
 
+## kiln meshmedkit
+
+Generate procedural health-pickup medkit prop GLBs (classic, military, scifi, open, aed, wallstation).
+
+```sh
+kiln meshmedkit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | case color theme: white, red, olive, yellow, or scifi (empty uses preset default) |
+| `-emblem emblem` | `cross` | medical emblem relief: cross, caduceus, heart, or plus |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` |  | open lid or cabinet door with interior medical supplies (defaults true for -preset open) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `classic` | medkit preset: classic, military, scifi, open, aed, or wallstation |
+| `-scale scale` | `1` | uniform scale factor (0.1..20.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for interior supply and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
