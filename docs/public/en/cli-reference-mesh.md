@@ -17380,6 +17380,25 @@ kiln meshcanoecraft [flags]
 | `-style style` | `birchbark` | canoe style: birchbark, cedar, or aluminum |
 | `-width width` | `0.9` | canoe beam width along X in meters (0.55..1.8) |
 
+## kiln meshkayakboat
+
+Generate procedural kayak watercraft GLBs (touring, whitewater, fishing) with stowed double-bladed paddle.
+
+```sh
+kiln meshkayakboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | kayak hull length depth along Z in meters (1.50..7.50; 0 uses style default) |
+| `-height height` |  | kayak hull height along Y in meters (0.22..0.90; 0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-paddle` | `true` | include double-bladed feathered paddle stowed on deck |
+| `-seed seed` | `1` | deterministic PRNG seed for rigging and stow variation |
+| `-style style` | `touring` | kayak style: touring, whitewater, or fishing |
+| `-width width` |  | kayak hull beam width along X in meters (0.40..1.80; 0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
