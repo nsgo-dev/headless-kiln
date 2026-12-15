@@ -23327,6 +23327,26 @@ kiln meshcooler [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for ice and drink placement |
 
+## kiln meshturnstile
+
+Generate procedural subway, speedgate, full-height, vintage, stadium, and cyber turnstile GLBs.
+
+```sh
+kiln meshturnstile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | cabinet housing finish: steel, dark, brass, yellow, or cyber (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanes lanes` | `1` | number of side-by-side passage lanes (1..4) |
+| `-lit` | `true` | include emissive green/red lane status arrows and contactless card pad glow |
+| `-open` |  | retract speedgate wings / cyber barriers and show green go status |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `subway` | turnstile preset: subway, speedgate, fullheight, vintage, stadium, or cyber |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle rotor angle and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
