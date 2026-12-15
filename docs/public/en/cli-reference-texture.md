@@ -5512,6 +5512,25 @@ kiln texcorkboard [flags]
 | `-tint tint` | `natural` | cork color tint (natural, honey, smoked, bleach, espresso) |
 | `-wear wear` | `0.25` | surface aging, pinholes, and patina wear (0..1) |
 
+## kiln textravertine
+
+Synthesize seamless procedural Roman pitted travertine limestone, vein-cut ashlar, and Versailles paver PBR textures.
+
+```sh
+kiln textravertine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeats` | `2` | pattern repeats per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `veincut` | travertine stone style (veincut, ashlar, versailles) |
+| `-tint tint` | `roman` | mineral color tint (roman, ivory, walnut, silver, gold, or #RRGGBB) |
+| `-wear wear` | `0.35` | surface pitting, chipping, and weathering wear (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
