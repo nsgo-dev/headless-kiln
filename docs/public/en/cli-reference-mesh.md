@@ -17040,6 +17040,26 @@ kiln mesharmoredcar [flags]
 | `-turret angle` |  | roof turret yaw angle in degrees (-180..180) |
 | `-width width` | `2.7` | overall vehicle width in meters (> 0) |
 
+## kiln meshgrader
+
+Generate procedural 6-wheel motor grader GLBs (road, mining, snow) with arched gooseneck beam, rotating moldboard blade, rear ripper, and panoramic cab.
+
+```sh
+kiln meshgrader [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade angle` | `22` | center moldboard blade yaw angle in degrees (-45..45) |
+| `-depth depth` | `9.2` | overall vehicle depth (length) in meters (> 0) |
+| `-height height` | `3.4` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate headlights, cab floodlights, and amber roof warning beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for tire lug, bolt, and detail variation |
+| `-style style` | `road` | grader style: road, mining, or snow |
+| `-width width` | `3.6` | overall footprint width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
