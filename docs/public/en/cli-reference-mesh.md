@@ -20409,6 +20409,26 @@ kiln meshsolarheater [flags]
 | `-tubes tube` | `18` | evacuated glass tube or riser count (6..36) |
 | `-width width` |  | overall collector width along X in meters (0 = style default; 0.8..12.0) |
 
+## kiln meshatmkiosk
+
+Generate procedural bank ATM & self-service street kiosk GLBs (lobby, wall, cyber).
+
+```sh
+kiln meshatmkiosk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth along Z in meters (0 = style default; 0.30..3.00) |
+| `-height height` |  | overall height along Y in meters (0 = style default; 1.00..3.50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable recessed glowing touchscreen, backlit marquee header, green card-slot bezel, and status LEDs |
+| `-material preset` |  | material preset: bank-blue, brushed-steel, obsidian, or neon-slate (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel trim, vent louvers, and cyber conduit variation |
+| `-style style` | `lobby` | kiosk style: lobby, wall, or cyber |
+| `-width width` |  | overall width along X in meters (0 = style default; 0.40..4.00) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
