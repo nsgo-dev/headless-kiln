@@ -18662,6 +18662,25 @@ kiln meshcanopybed [flags]
 | `-style style` | `royal` | canopy bed style: royal, gothic, or tropical |
 | `-width width` |  | target footprint width in meters (0 uses style default; otherwise 0.5..10.0) |
 
+## kiln meshwardrobe
+
+Generate procedural antique armoire, Victorian mirrored wardrobe, and tactical gear locker GLBs (armoire, victorian, locker).
+
+```sh
+kiln meshwardrobe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 uses style default; otherwise 0.3..4.0) |
+| `-height height` |  | target overall height in meters (0 uses style default; otherwise 0.8..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` | `0.25` | hinged double-door opening fraction (0.0 closed .. 1.0 wide open) |
+| `-seed seed` | `1` | deterministic PRNG seed for interior garment and prop variation |
+| `-style style` | `armoire` | wardrobe style: armoire, victorian, or locker |
+| `-width width` |  | target overall width in meters (0 uses style default; otherwise 0.4..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
