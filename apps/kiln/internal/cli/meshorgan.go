@@ -1,0 +1,129 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshorganCommand = &command{
+	name:    "meshorgan",
+	summary: "Generate procedural pipe and console organ GLBs (cathedral, hammond, baroque, haunted, theater)",
+	define:  morgDefine,
+}
+
+type morgResult struct {
+	result
+	author.MeshOrganReport
+}
+
+func morgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshOrganOptions()
+	var (
+		outPath   string
+		preset    string
+		width     float64
+		depth     float64
+		height    float64
+		pipeCount int
+		manuals   int
+		bench     bool
+		segments  int
+		seed      int64
+		woodColor string
+		pipeColor string
+		goldColor string
+		keyColor  string
+		glowColor string
+		asJSON    bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&preset, "preset", defaults.Preset, "organ `preset`: cathedral, hammond, baroque, haunted, or theater")
+	fs.Float64Var(&width, "width", defaults.Width, "overall organ `width` in meters (0 = preset default)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "overall organ `depth` in meters (0 = preset default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall organ `height` in meters (0 = preset default)")
+	fs.IntVar(&pipeCount, "pipe-count", defaults.PipeCount, "number of facade organ `pipes` or drawbars (0 = preset default, or 5..96)")
+	fs.IntVar(&manuals, "manuals", defaults.Manuals, "number of keyboard `manuals` (0 = preset default, or 1..5)")
+	fs.BoolVar(&bench, "bench", defaults.Bench, "include a matching grounded organ bench in front of the console")
+	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for cylindrical pipes, turned legs, and finials (6..48)")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for drawstop, drawbar, and candle variation")
+	fs.StringVar(&woodColor, "wood-color", "", "optional organ case wood `color` override in #RRGGBB hex")
+	fs.StringVar(&pipeColor, "pipe-color", "", "optional organ pipe/metal `color` override in #RRGGBB hex")
+	fs.StringVar(&goldColor, "gold-color", "", "optional gilded trim/hardware `color` override in #RRGGBB hex")
+	fs.StringVar(&keyColor, "key-color", "", "optional ivory key/candle `color` override in #RRGGBB hex")
+	fs.StringVar(&glowColor, "glow-color", "", "optional emissive lamp/candle/tab `color` override in #RRGGBB hex")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshorgan takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshorgan needs -o <output.glb>")
+		}
+
+		preset = strings.ToLower(strings.TrimSpace(preset))
+		switch preset {
+		case "cathedral", "hammond", "baroque", "haunted", "theater":
+		default:
+			return usagef("-preset must be cathedral, hammond, baroque, haunted, or theater, got %q", preset)
+		}
+
+		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+			return usagef("-width must be 0 or finite > 0, got %v", width)
+		}
+		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+			return usagef("-depth must be 0 or finite > 0, got %v", depth)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+			return usagef("-height must be 0 or finite > 0, got %v", height)
+		}
+		if pipeCount != 0 && (pipeCount < 5 || pipeCount > 96) {
+			return usagef("-pipe-count must be 0 or in [5, 96], got %d", pipeCount)
+		}
+		if manuals != 0 && (manuals < 1 || manuals > 5) {
+			return usagef("-manuals must be 0 or in [1, 5], got %d", manuals)
+		}
+		if segments < 6 || segments > 48 {
+			return usagef("-segments must be in [6, 48], got %d", segments)
+		}
+
+		opts := author.MeshOrganOptions{
+			Preset:    preset,
+			Width:     width,
+			Depth:     depth,
+			Height:    height,
+			PipeCount: pipeCount,
+			Manuals:   manuals,
+			Bench:     bench,
+			Segments:  segments,
+			Seed:      seed,
+			WoodColor: woodColor,
+			PipeColor: pipeColor,
+			GoldColor: goldColor,
+			KeyColor:  keyColor,
+			GlowColor: glowColor,
+		}
+
+		rep, err := author.WriteMeshOrganGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := morgResult{
+			result:          result{Version: jsonVersion, Command: "meshorgan"},
+			MeshOrganReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (preset=%s, %.2fx%.2fx%.2fm, pipes=%d, manuals=%d, bench=%t, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Preset, rep.Width, rep.Depth, rep.Height, rep.PipeCount, rep.Manuals, rep.Bench,
+				rep.Vertices, rep.Triangles, rep.Submeshes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}

@@ -19790,6 +19790,33 @@ kiln meshradio [flags]
 | `-segments segments` | `20` | radial curve segments (8..64) |
 | `-width width` |  | cabinet width in metres (0 uses preset default) |
 
+## kiln meshorgan
+
+Generate procedural pipe and console organ GLBs (cathedral, hammond, baroque, haunted, theater).
+
+```sh
+kiln meshorgan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include a matching grounded organ bench in front of the console |
+| `-depth depth` |  | overall organ depth in meters (0 = preset default) |
+| `-glow-color color` |  | optional emissive lamp/candle/tab color override in #RRGGBB hex |
+| `-gold-color color` |  | optional gilded trim/hardware color override in #RRGGBB hex |
+| `-height height` |  | overall organ height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key-color color` |  | optional ivory key/candle color override in #RRGGBB hex |
+| `-manuals manuals` |  | number of keyboard manuals (0 = preset default, or 1..5) |
+| `-o file` |  | output GLB file (required) |
+| `-pipe-color color` |  | optional organ pipe/metal color override in #RRGGBB hex |
+| `-pipe-count pipes` |  | number of facade organ pipes or drawbars (0 = preset default, or 5..96) |
+| `-preset preset` | `cathedral` | organ preset: cathedral, hammond, baroque, haunted, or theater |
+| `-seed seed` | `1` | deterministic PRNG seed for drawstop, drawbar, and candle variation |
+| `-segments segments` | `16` | radial segments for cylindrical pipes, turned legs, and finials (6..48) |
+| `-width width` |  | overall organ width in meters (0 = preset default) |
+| `-wood-color color` |  | optional organ case wood color override in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
