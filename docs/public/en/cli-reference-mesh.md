@@ -18129,6 +18129,25 @@ kiln meshportico [flags]
 | `-style style` | `doric` | portico style: doric, corinthian, or ruined |
 | `-width width` | `12` | overall portico width along X in meters (> 0) |
 
+## kiln meshbellstand
+
+Generate a procedural Japanese bonsho temple bell pavilion, medieval timber belfry frame, or nautical brass ship-bell stanchion GLB.
+
+```sh
+kiln meshbellstand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `2.4` | stand depth along Z in metres (> 0) |
+| `-height metres` | `3.2` | stand height along Y in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for patina, timber, and detail variation |
+| `-style style` | `bonsho` | bell stand style: bonsho, belfry, or nautical |
+| `-swing degrees` |  | bell or striker swing degrees in \[-25, 25\] |
+| `-width metres` | `2.4` | stand width along X in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
