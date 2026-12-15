@@ -69,7 +69,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&tileRes, "tile-res", scene.DefaultTerrainTileRes, fmt.Sprintf("grid cells per tile per axis at LOD0 `N` (%d-%d)", scene.MinTerrainTileRes, scene.MaxTerrainTileRes))
 	fs.IntVar(&lods, "lods", scene.DefaultTerrainTileLODs, fmt.Sprintf("halving-resolution LOD count per tile `N` (%d-%d)", scene.MinTerrainTileLODs, scene.MaxTerrainTileLODs))
 	fs.Float64Var(&skirt, "skirt", scene.DefaultTerrainTileSkirt, "downward boundary skirt depth in `metres` (>= 0; 0 disables skirts)")
-	fs.StringVar(&outDir, "out-dir", filepath.Join("out", "terrain-tiles"), "output `directory` for tile_*.glb files and tiles.json")
+	fs.StringVar(&outDir, "out-dir", "out/terrain-tiles", "output `directory` for tile_*.glb files and tiles.json")
 	fs.StringVar(&sceneOut, "scene", "", "optional output NSGo Game version-4 `.scene.yaml` assembling all LOD0 tiles in world space")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
