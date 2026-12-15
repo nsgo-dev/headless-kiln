@@ -25719,6 +25719,25 @@ kiln meshbilliard [flags]
 | `-style style` | `pub` | billiard table style: pub, snooker, or modern |
 | `-width width` |  | overall table width along X in meters (0 = style default) |
 
+## kiln meshkennel
+
+Generate procedural wooden hound doghouse, medieval castle hunting kennel stall, and military K9 chainlink enclosure GLBs (doghouse, medieval, military).
+
+```sh
+kiln meshkennel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bowls` | `true` | include food/water bowls, feed trough, or water bucket props |
+| `-depth depth` |  | kennel depth in meters (0 uses style default; otherwise 0.5..8.0) |
+| `-height height` |  | kennel height in meters (0 uses style default; otherwise 0.5..5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, shingle, and straw variation |
+| `-style style` | `doghouse` | kennel style: doghouse, medieval, or military |
+| `-width width` |  | kennel width in meters (0 uses style default; otherwise 0.5..8.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
