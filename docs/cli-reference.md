@@ -22184,6 +22184,26 @@ kiln meshpillory [flags]
 | `-scale factor` | `1` | uniform scale factor (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for timber, hardware, and weathering variation |
 
+## kiln meshwindturbine
+
+Generate procedural wind turbine, offshore monopile, vertical Darrieus, prairie farm windmill, micro off-grid, and sci-fi ducted energy spire GLBs.
+
+```sh
+kiln meshwindturbine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` |  | rotor spin angle in degrees (0..360) |
+| `-beacon` | `true` | include emissive red aviation warning light on nacelle |
+| `-blades blades` | `3` | number of rotor blades (2..6) |
+| `-finish finish` |  | surface finish: white, offshore, weathered, galvanized, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `modern` | wind turbine preset: modern, offshore, vertical, prairie, micro, or scifi |
+| `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
