@@ -15775,6 +15775,26 @@ kiln meshweightbench [flags]
 | `-style style` | `olympic` | bench style: olympic, incline, or cage |
 | `-width width` |  | overall frame width in meters (0 uses style default) |
 
+## kiln meshkayakrack
+
+Generate procedural lakeside kayak and canoe storage rack GLBs with hulls, paddles, and life-vest hooks (lakeside, marina, canoe).
+
+```sh
+kiln meshkayakrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.1` | overall rack depth in meters (> 0) |
+| `-height height` | `2.1` | overall rack height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-paddles` | `true` | include leaning kayak or canoe paddles |
+| `-seed seed` | `1` | deterministic PRNG seed for hull palette and prop variation |
+| `-style style` | `lakeside` | kayak rack style: lakeside, marina, or canoe |
+| `-tiers tiers` | `3` | number of vertical storage tiers (1..4) |
+| `-width width` | `2.4` | overall rack width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
