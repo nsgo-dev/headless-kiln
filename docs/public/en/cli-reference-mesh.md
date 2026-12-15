@@ -20070,6 +20070,27 @@ kiln meshvendingdrink [flags]
 | `-style style` | `japanese` | vending machine style: japanese, american, or cyber |
 | `-width metres` |  | optional overall width in metres (0 uses style default) |
 
+## kiln meshpayphonebooth
+
+Generate procedural street telephone booth and payphone kiosk GLBs (british, nyc, japanese).
+
+```sh
+kiln meshpayphonebooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.05` | overall booth depth in meters (0.75..2.20) |
+| `-height height` | `2.45` | overall booth height in meters (1.95..3.60) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable illuminated interior ceiling lamp and backlit transom sign |
+| `-material preset` | `default` | material preset: default, weathered, chrome, or night |
+| `-open fraction` | `0.25` | door opening fraction in \[0.0, 1.0\] (0 = closed, 1 = fully open) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle interior and hardware variation |
+| `-style style` | `british` | booth style: british, nyc, or japanese |
+| `-width width` | `1.05` | overall booth width in meters (0.75..2.20) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
