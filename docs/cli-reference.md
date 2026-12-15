@@ -21753,6 +21753,26 @@ kiln meshcrusher [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for rock and detail variation |
 
+## kiln meshhopper
+
+Generate procedural industrial bulk-material hopper and chute GLBs (ore, forklift, grain, concrete, rail, scifi).
+
+```sh
+kiln meshhopper [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | primary hopper finish color: yellow, blue, rusted, galvanized, or scifi (empty uses preset default) |
+| `-fill` | `true` | include bulk ore, gravel, or grain fill mound inside hopper |
+| `-grate` | `true` | include top steel grizzly screening grate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder` | `true` | include maintenance access ladder and handrails |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `ore` | hopper preset: ore, forklift, grain, concrete, rail, or scifi |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for ore chunks, fill mound, and surface variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
