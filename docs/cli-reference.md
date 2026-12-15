@@ -17782,6 +17782,33 @@ kiln meshbazaar [flags]
 | `-width width` | `6.4` | overall bazaar width in meters (> 0) |
 | `-wood-color color` |  | timber/crate base color in #RRGGBB hex (empty uses preset default) |
 
+## kiln meshprison
+
+Generate procedural prison compound, cellblock, Alcatraz, sheriff jail, and sci-fi detention GLBs.
+
+```sh
+kiln meshprison [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cells cells` | `6` | number of prison cells per row or bay (1..24) |
+| `-concrete-color color` | `#8b8d89` | concrete, stone, or timber wall color in #RRGGBB hex |
+| `-glass-color color` | `#2d4a5c` | watchtower and booth glazing color in #RRGGBB hex |
+| `-height height` | `8.5` | overall structure height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `24` | overall compound or building length along X in meters (> 0) |
+| `-light-color color` | `#ffcf70` | emissive searchlight, lamp, or laser-grid color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `compound` | prison preset: compound, cellblock, alcatraz, sheriff, or scifi |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle architectural variation |
+| `-segments segments` | `16` | radial segments for cylindrical and curved elements (6..48) |
+| `-steel-color color` | `#32373d` | forged steel bars, catwalk, and gate color in #RRGGBB hex |
+| `-tiers tiers` | `2` | number of stacked cellblock tiers (1..4) |
+| `-towers towers` | `4` | number of guard watchtowers or security towers (0..8) |
+| `-width width` | `18` | overall compound or building width along Z in meters (> 0) |
+| `-wire-color color` | `#8c949c` | razor-wire, trim, and hardware color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
