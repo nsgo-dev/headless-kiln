@@ -20568,6 +20568,27 @@ kiln meshdivingboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 | `-tiers tiers` | `3` | number of diving platform tiers for tower preset (1..3) |
 
+## kiln meshscoreboard
+
+Generate procedural stadium, arena jumbotron, baseball, gym, esports, and tabletop scoreboard GLBs.
+
+```sh
+kiln meshscoreboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-away score` | `17` | away team score displayed on LED/flip panels (0..99) |
+| `-board-height height` |  | scoreboard cabinet height in meters (0 uses preset default) |
+| `-home score` | `24` | home team score displayed on LED/flip panels (0..99) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `stadium` | scoreboard preset: stadium, jumbotron, baseball, gym, esports, or tabletop |
+| `-seed seed` | `1` | deterministic PRNG seed for clock time, innings, and indicator variation |
+| `-theme theme` | `classic` | color theme: classic, modern, retro, or esports |
+| `-truss` | `true` | include structural steel support truss, pylons, or rigging frame |
+| `-width width` |  | scoreboard cabinet width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
