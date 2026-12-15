@@ -6082,6 +6082,25 @@ kiln texlavaflow [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override |
 | `-wear wear` | `0.35` | volcanic ash, cooling crust, and pumice dust wear (0..1) |
 
+## kiln texmossrock
+
+Synthesize seamless procedural mossy granite boulder, lichen-crusted cliff stone, and wet stream-bed rock PBR textures.
+
+```sh
+kiln texmossrock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `3` | rock formation repeat cells per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for rock fracture and organic growth |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `forest` | mossy rock material style (forest, lichen, stream) |
+| `-tint #RRGGBB` |  | optional rock base #RRGGBB hex \`color\` tint override |
+| `-wear intensity` | `0.45` | moss, lichen, and weathering intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
