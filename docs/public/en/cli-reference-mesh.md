@@ -17457,6 +17457,26 @@ kiln meshicebreaker [flags]
 | `-style style` | `research` | icebreaker style: research, nuclear, or cutter |
 | `-width metres` | `20` | hull beam width in metres (> 0) |
 
+## kiln meshpontoonboat
+
+Generate a procedural twin-pontoon boat GLB (leisure lake cruiser, utility river work barge, or fishing pontoon deck boat).
+
+```sh
+kiln meshpontoonboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` | `true` | include folding bimini top canopy |
+| `-depth metres` | `6.8` | overall hull length in metres (> 0) |
+| `-height metres` | `2.4` | overall height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate navigation, docking, helm, and deck courtesy lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic detail and prop layout seed |
+| `-style style` | `leisure` | pontoon boat style: leisure, utility, or fishing |
+| `-width metres` | `2.6` | overall beam width in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
