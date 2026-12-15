@@ -133,7 +133,7 @@ func mbldrDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mbldrResult{
-			result:     result{Version: jsonVersion, Command: "meshbilliard"},
+			result:      result{Version: jsonVersion, Command: "meshbilliard"},
 			mbldrReport: rep,
 		}
 		if !asJSON {
@@ -255,18 +255,18 @@ func (m *mbldrMats) all() []*mbldrSubmesh {
 }
 
 type mbldrPalette struct {
-	woodColor   math3d.Vec4
-	woodRough   float32
-	woodMetal   float32
-	feltColor   math3d.Vec4
-	metalColor  math3d.Vec4
-	metalRough  float32
-	metalMetal  float32
-	leatherCol  math3d.Vec4
-	cueWoodCol  math3d.Vec4
-	accentCol   math3d.Vec4
-	glowCol     math3d.Vec4
-	glowEmis    math3d.Vec3
+	woodColor  math3d.Vec4
+	woodRough  float32
+	woodMetal  float32
+	feltColor  math3d.Vec4
+	metalColor math3d.Vec4
+	metalRough float32
+	metalMetal float32
+	leatherCol math3d.Vec4
+	cueWoodCol math3d.Vec4
+	accentCol  math3d.Vec4
+	glowCol    math3d.Vec4
+	glowEmis   math3d.Vec3
 }
 
 func mbldrBuildPalette(style string) mbldrPalette {
@@ -299,7 +299,7 @@ func mbldrBuildPalette(style string) mbldrPalette {
 		p.woodColor = mbldrSRGBVec4(0.10, 0.11, 0.13)
 		p.woodRough = 0.40
 		p.woodMetal = 0.18
-		p.feltColor = mbldrSRGBVec4(0.08, 0.34, 0.66) // electric tournament blue
+		p.feltColor = mbldrSRGBVec4(0.08, 0.34, 0.66)  // electric tournament blue
 		p.metalColor = mbldrSRGBVec4(0.78, 0.81, 0.85) // brushed steel / chrome
 		p.metalRough = 0.20
 		p.metalMetal = 0.92
@@ -579,16 +579,16 @@ func mbldrWriteGLB(outPath string, opts mbldrOptions) (mbldrReport, error) {
 // ---------------------------------------------------------------------------
 
 type mbldrTableSpec struct {
-	w, d, h    float64
-	railW      float64 // wooden top rail width
-	cushW      float64 // rubber cushion nose depth
-	railH      float64 // height of rail top above felt bed
-	feltY      float64 // Y height of playing felt surface
-	apronH     float64 // vertical cabinet apron height below rail
-	pocketR    float64 // corner pocket opening radius
-	sidePR     float64 // side pocket opening radius
-	playHalfX  float64 // playable felt half-length (inside cushions)
-	playHalfZ  float64 // playable felt half-width (inside cushions)
+	w, d, h   float64
+	railW     float64 // wooden top rail width
+	cushW     float64 // rubber cushion nose depth
+	railH     float64 // height of rail top above felt bed
+	feltY     float64 // Y height of playing felt surface
+	apronH    float64 // vertical cabinet apron height below rail
+	pocketR   float64 // corner pocket opening radius
+	sidePR    float64 // side pocket opening radius
+	playHalfX float64 // playable felt half-length (inside cushions)
+	playHalfZ float64 // playable felt half-width (inside cushions)
 }
 
 func mbldrComputeSpec(w, d, h, railFrac, apronFrac, pocketFrac float64) mbldrTableSpec {
@@ -991,9 +991,9 @@ func mbldrBuildPoolBalls(sp mbldrTableSpec, rng *mbldrRNG, m *mbldrMats, withRac
 
 	// 15 balls in 5 rows; center of row 3 (index 4) is the black 8-ball.
 	palette := []*mbldrSubmesh{
-		m.ballYellow,                                     // row 0 (1)
-		m.ballBlue, m.ballRed,                            // row 1 (2)
-		m.ballAccent, m.ballBlack, m.ballGreen,           // row 2 (3, center=8-ball)
+		m.ballYellow,          // row 0 (1)
+		m.ballBlue, m.ballRed, // row 1 (2)
+		m.ballAccent, m.ballBlack, m.ballGreen, // row 2 (3, center=8-ball)
 		m.ballRed, m.ballYellow, m.ballBlue, m.ballAccent, // row 3 (4)
 		m.ballGreen, m.ballAccent, m.ballRed, m.ballYellow, m.ballBlue, // row 4 (5)
 	}
@@ -1040,11 +1040,11 @@ func mbldrBuildSnookerBalls(sp mbldrTableSpec, rng *mbldrRNG, m *mbldrMats, with
 	// 6 colored balls on championship spots.
 	baulkX := -sp.playHalfX * 0.56
 	dRad := sp.playHalfZ * 0.34
-	mbldrAddUVSphere(m.ballYellow, baulkX, sp.feltY+r, dRad, r, mbldrSphereSegs, mbldrSphereRings)   // yellow
-	mbldrAddUVSphere(m.ballGreen, baulkX, sp.feltY+r, -dRad, r, mbldrSphereSegs, mbldrSphereRings)   // green
-	mbldrAddUVSphere(m.wood, baulkX, sp.feltY+r, 0, r, mbldrSphereSegs, mbldrSphereRings)           // brown
-	mbldrAddUVSphere(m.ballBlue, 0, sp.feltY+r, 0, r, mbldrSphereSegs, mbldrSphereRings)            // blue (center)
-	mbldrAddUVSphere(m.ballAccent, apexX-r*2.4, sp.feltY+r, 0, r, mbldrSphereSegs, mbldrSphereRings) // pink (pyramid)
+	mbldrAddUVSphere(m.ballYellow, baulkX, sp.feltY+r, dRad, r, mbldrSphereSegs, mbldrSphereRings)        // yellow
+	mbldrAddUVSphere(m.ballGreen, baulkX, sp.feltY+r, -dRad, r, mbldrSphereSegs, mbldrSphereRings)        // green
+	mbldrAddUVSphere(m.wood, baulkX, sp.feltY+r, 0, r, mbldrSphereSegs, mbldrSphereRings)                 // brown
+	mbldrAddUVSphere(m.ballBlue, 0, sp.feltY+r, 0, r, mbldrSphereSegs, mbldrSphereRings)                  // blue (center)
+	mbldrAddUVSphere(m.ballAccent, apexX-r*2.4, sp.feltY+r, 0, r, mbldrSphereSegs, mbldrSphereRings)      // pink (pyramid)
 	mbldrAddUVSphere(m.ballBlack, sp.playHalfX*0.84, sp.feltY+r, 0, r, mbldrSphereSegs, mbldrSphereRings) // black
 
 	// White cue ball inside the D.

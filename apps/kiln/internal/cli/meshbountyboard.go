@@ -618,9 +618,9 @@ func (b *mbnbBuilder) buildMedieval(opts mbnbOptions) {
 		b.woodPrimary.addBox(mbnbVec3{px, plinthH + postW*0.35, 0}, postW*1.35, postW*0.70, D*0.68)
 		// Iron anchor straps clamping post to stone plinth
 		for _, zSide := range []float64{-1, 1} {
-			b.ironDark.addBox(mbnbVec3{px, plinthH + postW*0.75, zSide * (postW*0.56)}, postW*0.35, postW*1.25, 0.016)
-			b.ironDark.addBox(mbnbVec3{px, plinthH + postW*0.50, zSide * (postW*0.60)}, 0.026, 0.026, 0.024)
-			b.ironDark.addBox(mbnbVec3{px, plinthH + postW*1.05, zSide * (postW*0.60)}, 0.026, 0.026, 0.024)
+			b.ironDark.addBox(mbnbVec3{px, plinthH + postW*0.75, zSide * (postW * 0.56)}, postW*0.35, postW*1.25, 0.016)
+			b.ironDark.addBox(mbnbVec3{px, plinthH + postW*0.50, zSide * (postW * 0.60)}, 0.026, 0.026, 0.024)
+			b.ironDark.addBox(mbnbVec3{px, plinthH + postW*1.05, zSide * (postW * 0.60)}, 0.026, 0.026, 0.024)
 		}
 		// Main vertical oak post
 		postH := eaveY - plinthH + 0.04

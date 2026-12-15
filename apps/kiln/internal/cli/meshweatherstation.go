@@ -932,7 +932,7 @@ func mwstAddCup(s *mwstSubmesh, center, dir mwstVec3, radius float64, rings, seg
 				uf := float64(i) / float64(segs)
 				ang := uf * 2 * math.Pi
 				ca, sa := math.Cos(ang), math.Sin(ang)
-				localDir := uVec.scale(sp*ca).add(vVec.scale(sp*sa)).add(f.scale(-cp))
+				localDir := uVec.scale(sp * ca).add(vVec.scale(sp * sa)).add(f.scale(-cp))
 				p := center.add(localDir.scale(r))
 				n := localDir
 				if flip {

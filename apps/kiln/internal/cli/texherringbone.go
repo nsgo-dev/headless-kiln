@@ -572,7 +572,7 @@ func thrrgEvalParquet(u, v float64, cell thrrgCell, cfg thrrgConfig, wear float6
 	// Height: subtle per-plank lippage + bevel + fine grain relief.
 	lippage := cell.brickShift * 0.025
 	hVal := 0.12 + plankMask*(0.62+0.18*bevel+lippage+(fiber-0.5)*0.03-poreDip*0.04)
-	crevice := (1.0 - plankMask) * 0.95 + (1.0 - bevel) * 0.25
+	crevice := (1.0-plankMask)*0.95 + (1.0-bevel)*0.25
 
 	return col, rough, hVal, crevice
 }
@@ -646,7 +646,7 @@ func thrrgEvalBrick(u, v float64, cell thrrgCell, cfg thrrgConfig, wear float64,
 	brickHeight := 0.58 + 0.24*bevel + brickTilt + (clayFine-0.5)*0.07 - pitting*0.09 - chipMask*0.18
 	mortarHeight := 0.14 + clayFine*0.08
 	hVal := thrrgLerp(mortarHeight, brickHeight, brickMask)
-	crevice := (1.0 - brickMask) * 0.95 + (1.0 - bevel) * 0.30 + pitting * 0.15
+	crevice := (1.0-brickMask)*0.95 + (1.0-bevel)*0.30 + pitting*0.15
 
 	return col, rough, hVal, crevice
 }
@@ -703,7 +703,7 @@ func thrrgEvalTile(u, v float64, cell thrrgCell, cfg thrrgConfig, wear float64, 
 	tileHeight := 0.62 + 0.22*bevel + 0.06*dome + (ripple-0.5)*0.025 + cell.brickShift*0.015
 	groutHeight := 0.18 + microGrain*0.04
 	hVal := thrrgLerp(groutHeight, tileHeight, tileMask)
-	crevice := (1.0 - tileMask) * 0.90 + (1.0 - bevel) * 0.20
+	crevice := (1.0-tileMask)*0.90 + (1.0-bevel)*0.20
 
 	return col, rough, hVal, crevice
 }

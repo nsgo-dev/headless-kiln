@@ -526,9 +526,9 @@ func mfengBuildLadder(opts mfengOptions, rng *mfengRNG, b *mfengBuckets) {
 
 	// Main crimson body core (upper & lower sections leaving wheel cutout clearance).
 	mfengAddBox(b.body, 0, 1.72, bodyMidZ, halfW*2.0, 1.00, bodyLen)
-	mfengAddBox(b.body, 0, 1.04, 0.25, halfW*2.0, 0.42, 3.35)     // ahead of rear tandem
-	mfengAddBox(b.body, 0, 1.04, -4.58, halfW*2.0, 0.42, 0.64)    // behind rear tandem
-	mfengAddBox(b.darkSteel, 0, 1.05, -2.90, 1.48, 0.50, 2.75)    // inner wheel well box
+	mfengAddBox(b.body, 0, 1.04, 0.25, halfW*2.0, 0.42, 3.35)                  // ahead of rear tandem
+	mfengAddBox(b.body, 0, 1.04, -4.58, halfW*2.0, 0.42, 0.64)                 // behind rear tandem
+	mfengAddBox(b.darkSteel, 0, 1.05, -2.90, 1.48, 0.50, 2.75)                 // inner wheel well box
 	mfengAddBox(b.aluminum, 0, 2.25, bodyMidZ, halfW*1.96, 0.08, bodyLen-0.06) // diamond-plate top deck
 
 	// Continuous reflective safety stripe along body sides.
@@ -795,8 +795,8 @@ func mfengBuildPumper(opts mfengOptions, rng *mfengRNG, b *mfengBuckets) {
 	// Left & right high side walls forming the open top hose bed trough.
 	for _, sx := range []float64{-1, 1} {
 		mfengAddBox(b.body, sx*(halfW-0.30), 1.80, bodyMidZ, 0.60, 1.24, bodyLen)
-		mfengAddBox(b.body, sx*(halfW-0.30), 1.02, -0.58, 0.60, 0.44, 1.46)  // ahead of rear axle
-		mfengAddBox(b.body, sx*(halfW-0.30), 1.02, -3.42, 0.60, 0.44, 1.20)  // behind rear axle
+		mfengAddBox(b.body, sx*(halfW-0.30), 1.02, -0.58, 0.60, 0.44, 1.46) // ahead of rear axle
+		mfengAddBox(b.body, sx*(halfW-0.30), 1.02, -3.42, 0.60, 0.44, 1.20) // behind rear axle
 		mfengAddBox(b.aluminum, sx*(halfW-0.30), 2.44, bodyMidZ, 0.58, 0.06, bodyLen-0.04)
 		// Reflective safety stripe.
 		mfengAddBox(b.stripe, sx*(halfW+0.008), 1.44, -0.58, 0.02, 0.14, 1.46)

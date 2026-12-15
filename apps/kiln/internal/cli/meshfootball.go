@@ -309,13 +309,13 @@ func (m *mfblSubmesh) addQuad(a, b, c, d uint32) {
 }
 
 type mfblMatSet struct {
-	post   *mfblSubmesh // optic-yellow painted steel posts (white for rugby)
-	pad    *mfblSubmesh // team-color vinyl-wrapped foam padding
-	pylon  *mfblSubmesh // bright safety-orange pylons, wind ribbons, target rings
+	post    *mfblSubmesh // optic-yellow painted steel posts (white for rugby)
+	pad     *mfblSubmesh // team-color vinyl-wrapped foam padding
+	pylon   *mfblSubmesh // bright safety-orange pylons, wind ribbons, target rings
 	leather *mfblSubmesh // pebbled leather footballs
-	white  *mfblSubmesh // white laces, stripes, numerals, trim
-	steel  *mfblSubmesh // galvanized steel frame, runners, chains, poles
-	rubber *mfblSubmesh // dark rubber bases, down-box housing, straps, tee block
+	white   *mfblSubmesh // white laces, stripes, numerals, trim
+	steel   *mfblSubmesh // galvanized steel frame, runners, chains, poles
+	rubber  *mfblSubmesh // dark rubber bases, down-box housing, straps, tee block
 }
 
 func mfblNewMatSet() *mfblMatSet {

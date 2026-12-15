@@ -35,15 +35,15 @@ var texsanddunesCommand = &command{
 }
 
 type tsndnsOptions struct {
-	OutDir   string
-	Style    string
-	Size     int
-	Repeat   int
-	TintHex  string
-	HasTint  bool
-	TintRGB  tsndnsRGB
-	Wear     float64
-	Seed     int64
+	OutDir  string
+	Style   string
+	Size    int
+	Repeat  int
+	TintHex string
+	HasTint bool
+	TintRGB tsndnsRGB
+	Wear    float64
+	Seed    int64
 }
 
 type tsndnsPaths struct {
@@ -55,20 +55,20 @@ type tsndnsPaths struct {
 }
 
 type tsndnsReport struct {
-	OutDir           string     `json:"outDir"`
-	Style            string     `json:"style"`
-	Size             int        `json:"size"`
-	Repeat           int        `json:"repeat"`
-	Tint             string     `json:"tint,omitempty"`
-	Wear             float64    `json:"wear"`
-	Seed             int64      `json:"seed"`
+	OutDir           string      `json:"outDir"`
+	Style            string      `json:"style"`
+	Size             int         `json:"size"`
+	Repeat           int         `json:"repeat"`
+	Tint             string      `json:"tint,omitempty"`
+	Wear             float64     `json:"wear"`
+	Seed             int64       `json:"seed"`
 	Maps             tsndnsPaths `json:"maps"`
-	MeanLuminance    float64    `json:"meanLuminance"`
-	ContrastStdDev   float64    `json:"contrastStdDev"`
-	MeanHeight       float64    `json:"meanHeight"`
-	MeanRoughness    float64    `json:"meanRoughness"`
-	MeanAO           float64    `json:"meanAO"`
-	SeamlessEdgeDiff float64    `json:"seamlessEdgeDiff"`
+	MeanLuminance    float64     `json:"meanLuminance"`
+	ContrastStdDev   float64     `json:"contrastStdDev"`
+	MeanHeight       float64     `json:"meanHeight"`
+	MeanRoughness    float64     `json:"meanRoughness"`
+	MeanAO           float64     `json:"meanAO"`
+	SeamlessEdgeDiff float64     `json:"seamlessEdgeDiff"`
 }
 
 type tsndnsResult struct {
@@ -188,7 +188,7 @@ func tsndnsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		rep.Maps = paths
 
 		doc := tsndnsResult{
-			result:      result{Version: jsonVersion, Command: "texsanddunes"},
+			result:       result{Version: jsonVersion, Command: "texsanddunes"},
 			tsndnsReport: rep,
 		}
 		if !asJSON {
@@ -241,20 +241,20 @@ func tsndnsWritePNG(path string, img *image.NRGBA) error {
 }
 
 type tsndnsStyleParams struct {
-	crestColor        tsndnsRGB
-	midColor          tsndnsRGB
-	troughColor       tsndnsRGB
-	accentColor       tsndnsRGB // dark basalt streak / shell dark / mineral band
-	speckColor        tsndnsRGB // bright quartz / pale shell / dusty highlight
-	rippleSkew        float64  // asymmetry of windward vs leeward slope (0.5 = symmetric, >0.5 = sharp leeward)
-	crestSharpness    float64  // power shaping on ripple crest
-	warpStrength      float64  // lateral undulation of ripple lines
-	secondaryWeight   float64  // secondary harmonic ripple strength
-	swellWeight       float64  // broad periodic dune undulation
-	baseRoughCrest    float64
-	baseRoughTrough   float64
-	normalStrength    float64
-	aoStrength        float64
+	crestColor      tsndnsRGB
+	midColor        tsndnsRGB
+	troughColor     tsndnsRGB
+	accentColor     tsndnsRGB // dark basalt streak / shell dark / mineral band
+	speckColor      tsndnsRGB // bright quartz / pale shell / dusty highlight
+	rippleSkew      float64   // asymmetry of windward vs leeward slope (0.5 = symmetric, >0.5 = sharp leeward)
+	crestSharpness  float64   // power shaping on ripple crest
+	warpStrength    float64   // lateral undulation of ripple lines
+	secondaryWeight float64   // secondary harmonic ripple strength
+	swellWeight     float64   // broad periodic dune undulation
+	baseRoughCrest  float64
+	baseRoughTrough float64
+	normalStrength  float64
+	aoStrength      float64
 }
 
 func tsndnsStyleConfig(style string) tsndnsStyleParams {
@@ -300,7 +300,7 @@ func tsndnsStyleConfig(style string) tsndnsStyleParams {
 			troughColor:     tsndnsRGB{0.56, 0.38, 0.19}, // warm terracotta-ochre trough
 			accentColor:     tsndnsRGB{0.44, 0.29, 0.15}, // heavier wind-sorted mineral grains
 			speckColor:      tsndnsRGB{0.97, 0.90, 0.72}, // sparkling quartz micro-grain glint
-			rippleSkew:      0.72,                       // sharp leeward slip face
+			rippleSkew:      0.72,                        // sharp leeward slip face
 			crestSharpness:  1.45,
 			warpStrength:    0.30,
 			secondaryWeight: 0.16,

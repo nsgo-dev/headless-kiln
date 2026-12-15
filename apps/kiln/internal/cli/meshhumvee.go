@@ -908,14 +908,14 @@ func mhmwvBuildCabinAndWindshield(ms *mhmwvMeshSet, lay mhmwvLayout, opts mhmwvO
 
 	// Upper armored cabin greenhouse (tapered inward slightly from beltY to roofY)
 	cabHex := [8][3]float64{
-		{-hw, lay.beltY, cabRearZ},          // 0: L B Rear
-		{+hw, lay.beltY, cabRearZ},          // 1: R B Rear
-		{+roofHW, lay.roofY, cabRearZ},      // 2: R T Rear
-		{-roofHW, lay.roofY, cabRearZ},      // 3: L T Rear
-		{-hw, lay.beltY, cowlZ},             // 4: L B Front
-		{+hw, lay.beltY, cowlZ},             // 5: R B Front
-		{+roofHW, lay.roofY, wsTopZ},        // 6: R T Front
-		{-roofHW, lay.roofY, wsTopZ},        // 7: L T Front
+		{-hw, lay.beltY, cabRearZ},     // 0: L B Rear
+		{+hw, lay.beltY, cabRearZ},     // 1: R B Rear
+		{+roofHW, lay.roofY, cabRearZ}, // 2: R T Rear
+		{-roofHW, lay.roofY, cabRearZ}, // 3: L T Rear
+		{-hw, lay.beltY, cowlZ},        // 4: L B Front
+		{+hw, lay.beltY, cowlZ},        // 5: R B Front
+		{+roofHW, lay.roofY, wsTopZ},   // 6: R T Front
+		{-roofHW, lay.roofY, wsTopZ},   // 7: L T Front
 	}
 	if opts.Style == "cargo" {
 		// Cargo style has a canvas soft-top roof cap over the steel A/B-pillars
@@ -1142,14 +1142,14 @@ func mhmwvBuildSlantBackDetails(ms *mhmwvMeshSet, lay mhmwvLayout, rng *mhmwvRNG
 
 	// Iconic 45-degree sloped slant-back fastback armored rear hull
 	slantHex := [8][3]float64{
-		{-hw, lay.beltY, rearZ},          // 0: L B Rear
-		{+hw, lay.beltY, rearZ},          // 1: R B Rear
+		{-hw, lay.beltY, rearZ},            // 0: L B Rear
+		{+hw, lay.beltY, rearZ},            // 1: R B Rear
 		{+roofHW, lay.beltY + 0.06, rearZ}, // 2: R T Rear (low tailgate edge)
 		{-roofHW, lay.beltY + 0.06, rearZ}, // 3: L T Rear
-		{-hw, lay.beltY, cabRearZ},       // 4: L B Front
-		{+hw, lay.beltY, cabRearZ},       // 5: R B Front
-		{+roofHW, lay.roofY, cabRearZ},   // 6: R T Front
-		{-roofHW, lay.roofY, cabRearZ},   // 7: L T Front
+		{-hw, lay.beltY, cabRearZ},         // 4: L B Front
+		{+hw, lay.beltY, cabRearZ},         // 5: R B Front
+		{+roofHW, lay.roofY, cabRearZ},     // 6: R T Front
+		{-roofHW, lay.roofY, cabRearZ},     // 7: L T Front
 	}
 	mhmwvAddHexa(ms.armor, slantHex)
 

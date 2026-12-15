@@ -1051,7 +1051,7 @@ func msnbBuildMilitary(b *msnbBuilder, w, d, h float64, lit, detail bool, rng *m
 	red.addBox(0, frontEaveY+roofThick*0.15, d*0.5+roofOverFront-0.02, w+roofOverSide*2, 0.065, 0.036)
 
 	// 6. Rooftop red beacon light with steel mast and protective cage.
-	beaconZ := d*0.22
+	beaconZ := d * 0.22
 	beaconBaseY := roofMidY + roofThick*0.5 + math.Tan(roofSlope)*(beaconZ-roofMidZ)
 	mastH := beaconH * 0.42
 	steel.addCylinder(0, beaconBaseY-0.01, beaconZ, 0.042, 0.032, mastH+0.01, 10, true, true)
@@ -1139,8 +1139,8 @@ func msnbAddDiagonalStripes(red, white *msnbSubmesh, cx, y0, cz, panelW, panelH,
 		// using Sutherland-Hodgman on the 4-vertex rectangle.
 		hw := panelW * 0.5
 		poly := [][2]float64{{-hw, 0}, {hw, 0}, {hw, panelH}, {-hw, panelH}}
-		poly = msnbClipHalfPlane(poly, 1, -1, d0)   // u - v >= d0
-		poly = msnbClipHalfPlane(poly, -1, 1, -d1)  // -(u - v) >= -d1  => u - v <= d1
+		poly = msnbClipHalfPlane(poly, 1, -1, d0)  // u - v >= d0
+		poly = msnbClipHalfPlane(poly, -1, 1, -d1) // -(u - v) >= -d1  => u - v <= d1
 		if len(poly) < 3 {
 			continue
 		}

@@ -40,14 +40,14 @@ var texforestfloorCommand = &command{
 }
 
 type tfrflConfig struct {
-	Style    string
-	Size     int
-	Repeat   int
-	Tint     string
-	TintRGB  tfrflRGB
-	HasTint  bool
-	Wear     float64
-	Seed     int64
+	Style   string
+	Size    int
+	Repeat  int
+	Tint    string
+	TintRGB tfrflRGB
+	HasTint bool
+	Wear    float64
+	Seed    int64
 }
 
 type tfrflOutputs struct {

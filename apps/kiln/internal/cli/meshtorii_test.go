@@ -15,12 +15,12 @@ import (
 func TestMeshToriiPresetsAndMeshValidity(t *testing.T) {
 	dir := t.TempDir()
 	presets := []struct {
-		name           string
-		wantCount      int
-		wantRope       bool
-		wantLanterns   bool
-		wantFinish     string
-		minSubmeshes   int
+		name         string
+		wantCount    int
+		wantRope     bool
+		wantLanterns bool
+		wantFinish   string
+		minSubmeshes int
 	}{
 		{"myojin", 1, true, false, "vermilion", 5},
 		{"shinmei", 1, false, false, "cedar", 2},

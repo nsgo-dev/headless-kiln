@@ -1035,23 +1035,23 @@ func mxryBuildVintage(b *mxryBuilder, opts mxryOptions, rng *mxryRNG) {
 }
 
 type mxryPalette struct {
-	frameColor     math3d.Vec4
-	frameRough     float32
-	frameMetal     float32
-	darkColor      math3d.Vec4
-	darkRough      float32
-	darkMetal      float32
-	metalColor     math3d.Vec4
-	metalRough     float32
-	metalMetal     float32
-	accentColor    math3d.Vec4
-	accentRough    float32
-	accentMetal    float32
-	glassColor     math3d.Vec4
-	lightboxColor  math3d.Vec4
-	lightboxEmiss  math3d.Vec3
-	filmColor      math3d.Vec4
-	filmEmiss      math3d.Vec3
+	frameColor    math3d.Vec4
+	frameRough    float32
+	frameMetal    float32
+	darkColor     math3d.Vec4
+	darkRough     float32
+	darkMetal     float32
+	metalColor    math3d.Vec4
+	metalRough    float32
+	metalMetal    float32
+	accentColor   math3d.Vec4
+	accentRough   float32
+	accentMetal   float32
+	glassColor    math3d.Vec4
+	lightboxColor math3d.Vec4
+	lightboxEmiss math3d.Vec3
+	filmColor     math3d.Vec4
+	filmEmiss     math3d.Vec3
 }
 
 func mxryResolvePalette(finish string, lit bool) mxryPalette {

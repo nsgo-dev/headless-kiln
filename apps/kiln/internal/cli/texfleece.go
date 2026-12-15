@@ -60,14 +60,14 @@ type tflceResult struct {
 }
 
 type tflceOptions struct {
-	Size       int
-	Style      string
-	Repeat     int
-	Tint       string
-	TintRGB    tflceRGB
-	HasCustom  bool
-	Wear       float64
-	Seed       int64
+	Size      int
+	Style     string
+	Repeat    int
+	Tint      string
+	TintRGB   tflceRGB
+	HasCustom bool
+	Wear      float64
+	Seed      int64
 }
 
 type tflceMaps struct {

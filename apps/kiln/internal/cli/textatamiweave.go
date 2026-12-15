@@ -635,9 +635,9 @@ func tttmwEvalHeriBorder(u, v, along, across, distLong, distShort, seamMask, her
 	// Uses integer repeat along the length [0,2) so it tiles seamlessly at mat ends.
 	const motifRepeats = 16.0
 	_, mfU := tttmwFloorFrac(along * motifRepeats)
-	dx := math.Abs(mfU-0.5) * 2.0      // [0, 1]
-	dy := math.Abs(hAcross-0.5) * 2.0  // [0, 1]
-	diamondDist := dx + dy             // 0 at center, 1 at diamond edge
+	dx := math.Abs(mfU-0.5) * 2.0     // [0, 1]
+	dy := math.Abs(hAcross-0.5) * 2.0 // [0, 1]
+	diamondDist := dx + dy            // 0 at center, 1 at diamond edge
 	outerDiamond := 1.0 - tttmwSmoothstep(0.06, 0.14, math.Abs(diamondDist-0.78))
 	innerDiamond := 1.0 - tttmwSmoothstep(0.05, 0.12, math.Abs(diamondDist-0.36))
 	edgePiping := (1.0 - tttmwSmoothstep(0.04, 0.11, math.Abs(hAcross-0.16))) +

@@ -230,7 +230,7 @@ func TestMeshPlatformBenchDeterminismAndDimensions(t *testing.T) {
 	if math.Abs(repCompact.BoundsMin[1]) > 1e-4 || math.Abs(repLarge.BoundsMin[1]) > 1e-4 {
 		t.Fatalf("expected both modern benches grounded: compact=%v large=%v", repCompact.BoundsMin, repLarge.BoundsMin)
 	}
-	if (repLarge.BoundsMax[0]-repLarge.BoundsMin[0]) <= (repCompact.BoundsMax[0]-repCompact.BoundsMin[0])+2.0 {
+	if (repLarge.BoundsMax[0] - repLarge.BoundsMin[0]) <= (repCompact.BoundsMax[0]-repCompact.BoundsMin[0])+2.0 {
 		t.Fatalf("expected wider bench X span: compact=%v..%v large=%v..%v",
 			repCompact.BoundsMin[0], repCompact.BoundsMax[0], repLarge.BoundsMin[0], repLarge.BoundsMax[0])
 	}

@@ -505,7 +505,7 @@ func tcbwvEvalTwill(u, v float64, opts tcbwvOptions) tcbwvSample {
 	fx := gx - math.Floor(gx)
 	fy := gy - math.Floor(gy)
 
-	phase := ((ix + iy) % 4 + 4) % 4
+	phase := ((ix+iy)%4 + 4) % 4
 	isWarp := phase < 2
 
 	// Local coordinates: across in [-1, 1] across tow width, along in [0, 2] over the 2-cell over-span.

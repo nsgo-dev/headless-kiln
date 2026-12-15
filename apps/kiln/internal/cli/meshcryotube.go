@@ -149,7 +149,7 @@ func mcrtbDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mcrtbResult{
-			result:     result{Version: jsonVersion, Command: "meshcryotube"},
+			result:      result{Version: jsonVersion, Command: "meshcryotube"},
 			mcrtbReport: rep,
 		}
 		if !asJSON {
@@ -784,7 +784,7 @@ func mcrtbBuildRack(mats *mcrtbMaterials, opts mcrtbOptions, rng *mcrtbRNG) {
 	headerY := rackH - 0.10
 	mcrtbAddBeveledBox(mats.composite, mcrtbVec3{0, headerY, rackD * 0.5}, mcrtbVec3{rackW + 0.10, 0.16, 0.12}, 0.018)
 	mcrtbAddBox(mats.frame, mcrtbVec3{0, headerY, -rackD * 0.5}, mcrtbVec3{rackW + 0.08, 0.16, 0.10})
-	mcrtbAddBox(mats.frame, mcrtbVec3{0, rackH * 0.5, -rackD * 0.5 - 0.02}, mcrtbVec3{rackW, rackH - 0.12, 0.05})
+	mcrtbAddBox(mats.frame, mcrtbVec3{0, rackH * 0.5, -rackD*0.5 - 0.02}, mcrtbVec3{rackW, rackH - 0.12, 0.05})
 
 	// Master status beacon bar on front header fascia.
 	mcrtbAddBox(mats.frame, mcrtbVec3{0, headerY, rackD*0.5 + 0.058}, mcrtbVec3{0.78, 0.065, 0.024})
@@ -1206,12 +1206,12 @@ type mcrtbVec3 struct {
 	x, y, z float64
 }
 
-func mcrtbAdd(a, b mcrtbVec3) mcrtbVec3     { return mcrtbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcrtbSub(a, b mcrtbVec3) mcrtbVec3     { return mcrtbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcrtbAdd(a, b mcrtbVec3) mcrtbVec3           { return mcrtbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcrtbSub(a, b mcrtbVec3) mcrtbVec3           { return mcrtbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcrtbScale(a mcrtbVec3, s float64) mcrtbVec3 { return mcrtbVec3{a.x * s, a.y * s, a.z * s} }
-func mcrtbDot(a, b mcrtbVec3) float64      { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mcrtbLen(a mcrtbVec3) float64         { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
-func mcrtbIdentityVec(p mcrtbVec3) mcrtbVec3 { return p }
+func mcrtbDot(a, b mcrtbVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mcrtbLen(a mcrtbVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mcrtbIdentityVec(p mcrtbVec3) mcrtbVec3      { return p }
 
 func mcrtbCross(a, b mcrtbVec3) mcrtbVec3 {
 	return mcrtbVec3{

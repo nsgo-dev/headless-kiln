@@ -189,7 +189,7 @@ func tmsrkxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := tmsrkxResult{
-			result:      result{Version: jsonVersion, Command: "texmossrock"},
+			result:       result{Version: jsonVersion, Command: "texmossrock"},
 			tmsrkxReport: report,
 		}
 		if !asJSON {

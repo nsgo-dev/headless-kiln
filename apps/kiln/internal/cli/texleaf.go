@@ -80,30 +80,30 @@ type txlfRGB struct {
 }
 
 type txlfPresetSpec struct {
-	name             string
-	defaultWet       float64
-	baseSoilA        txlfRGB
-	baseSoilB        txlfRGB
-	soilRoughness    float64
-	leafRoughMin     float64
-	leafRoughMax     float64
-	sizeMin          float64
-	sizeMax          float64
-	aspectMin        float64
-	aspectMax        float64
-	palette          []txlfRGB
-	veinTint         txlfRGB
-	veinTintAmt      float64
-	normalStrength   float64
-	creviceDarken    float64
-	curlAmount       float64
-	twigCountFactor  float64
-	mossySubstrate   bool
-	glossyRainSheen  bool
-	densityScale     float64
-	shapeKind        int
-	secondaryKind    int
-	secondaryProb    float64
+	name            string
+	defaultWet      float64
+	baseSoilA       txlfRGB
+	baseSoilB       txlfRGB
+	soilRoughness   float64
+	leafRoughMin    float64
+	leafRoughMax    float64
+	sizeMin         float64
+	sizeMax         float64
+	aspectMin       float64
+	aspectMax       float64
+	palette         []txlfRGB
+	veinTint        txlfRGB
+	veinTintAmt     float64
+	normalStrength  float64
+	creviceDarken   float64
+	curlAmount      float64
+	twigCountFactor float64
+	mossySubstrate  bool
+	glossyRainSheen bool
+	densityScale    float64
+	shapeKind       int
+	secondaryKind   int
+	secondaryProb   float64
 }
 
 const (
@@ -631,7 +631,7 @@ func txlfGenerate(opts txlfOptions, spec txlfPresetSpec) (txlfMaps, txlfReport) 
 		col := txlfRGB{
 			r: txlfClamp01(baseCol.r*valJitter + hueShift),
 			g: txlfClamp01(baseCol.g*valJitter - hueShift*0.5),
-			b: txlfClamp01(baseCol.b*valJitter),
+			b: txlfClamp01(baseCol.b * valJitter),
 		}
 
 		kind := spec.shapeKind
@@ -1138,7 +1138,7 @@ func txlfShapeMonstera(lx, ly, veinFreq, phase float64) (float64, float64) {
 
 	// Fenestration slits angled along lateral veins on outer blade.
 	if math.Abs(ly) > 0.26 && lx > -0.62 && lx < 0.72 {
-		slitCoord := (lx - 0.58*math.Abs(ly)) * 4.5 * math.Pi + phase*0.35
+		slitCoord := (lx-0.58*math.Abs(ly))*4.5*math.Pi + phase*0.35
 		slitVal := math.Cos(slitCoord)
 		if slitVal > 0.80 {
 			slitSDF := (slitVal - 0.80) * 0.85

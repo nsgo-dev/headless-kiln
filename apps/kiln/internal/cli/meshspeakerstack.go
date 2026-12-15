@@ -781,7 +781,7 @@ func mspsBuildFestival(opts mspsOptions, rng *mspsRNG, b *mspsBuckets) {
 
 		// Telemetry LED strip on right side of line-array element.
 		ledPos := mspsAdd(cabCenter, mspsScale(fNorm, arrD*0.5+0.018))
-		mspsAddOrientedBox(b.led, mspsVec3{arrW*0.44, ledPos.y, ledPos.z}, mspsVec3{0.026, 0.014, 0.010}, tilt, 0, 0)
+		mspsAddOrientedBox(b.led, mspsVec3{arrW * 0.44, ledPos.y, ledPos.z}, mspsVec3{0.026, 0.014, 0.010}, tilt, 0, 0)
 
 		// Rear power/Speakon link jumper cable between adjacent cabinets.
 		if i > 0 {
@@ -1178,7 +1178,7 @@ func mspsBuildBoombox(opts mspsOptions, rng *mspsRNG, b *mspsBuckets) {
 	mspsAddTubePath(b.chrome, handlePts, 0.013, 10)
 
 	// Extended telescoping chrome whip antenna rising at an angle from top-right rear.
-	antBase := mspsVec3{bbW*0.42, topY, -bbD*0.36}
+	antBase := mspsVec3{bbW * 0.42, topY, -bbD * 0.36}
 	antTip := mspsVec3{bbW*0.42 + 0.22, topY + 0.56, -bbD*0.36 - 0.08}
 	mspsAddCylinder(b.chrome, antBase, antTip, 0.007, 0.003, 10, true, true)
 	mspsAddCylinder(b.chrome, antTip, mspsAdd(antTip, mspsVec3{0.006, 0.014, -0.002}), 0.008, 0.006, 10, true, true)

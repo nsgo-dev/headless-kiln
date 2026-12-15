@@ -189,10 +189,10 @@ type mdwbVec3 struct {
 	x, y, z float64
 }
 
-func mdwbAdd(a, b mdwbVec3) mdwbVec3       { return mdwbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mdwbSub(a, b mdwbVec3) mdwbVec3       { return mdwbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mdwbAdd(a, b mdwbVec3) mdwbVec3           { return mdwbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mdwbSub(a, b mdwbVec3) mdwbVec3           { return mdwbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mdwbScale(a mdwbVec3, s float64) mdwbVec3 { return mdwbVec3{a.x * s, a.y * s, a.z * s} }
-func mdwbDot(a, b mdwbVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mdwbDot(a, b mdwbVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mdwbCross(a, b mdwbVec3) mdwbVec3 {
 	return mdwbVec3{

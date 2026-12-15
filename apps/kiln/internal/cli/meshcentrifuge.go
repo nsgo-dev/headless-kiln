@@ -140,7 +140,7 @@ func mcntfDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mcntfResult{
-			result:     result{Version: jsonVersion, Command: "meshcentrifuge"},
+			result:      result{Version: jsonVersion, Command: "meshcentrifuge"},
 			mcntfReport: rep,
 		}
 		if !asJSON {
@@ -950,9 +950,9 @@ func mcntfBuildAerospace(opts mcntfOptions, rng *mcntfRNG, housing, accent, roto
 // mcntfBuildVintage builds a retro 1950s cast-iron hand-crank clamp lab centrifuge.
 func mcntfBuildVintage(opts mcntfOptions, rng *mcntfRNG, housing, accent, rotor, glass, sample, display *mcntfSubmesh) {
 	// Cast-iron C-clamp bench mount grounded on y=0.
-	housing.addBox(0, 0.016, 0, 0.14, 0.032, 0.12)   // lower foot plate
+	housing.addBox(0, 0.016, 0, 0.14, 0.032, 0.12)      // lower foot plate
 	housing.addBox(-0.055, 0.070, 0, 0.030, 0.11, 0.10) // vertical C-clamp spine
-	housing.addBox(0, 0.125, 0, 0.15, 0.028, 0.11)   // upper bench lip
+	housing.addBox(0, 0.125, 0, 0.15, 0.028, 0.11)      // upper bench lip
 
 	// Threaded clamping screw with T-bar handle under the clamp.
 	rotor.addCylinder(0.02, 0.008, 0, 0.012, 0.012, 0.105, 10, true, true)

@@ -290,10 +290,10 @@ func mfrsPaletteForStyle(style string, lit bool) mfrsPalette {
 			canopyA:    mfrsMatSpec{color: [3]float32{0.12, 0.34, 0.72}, roughness: 0.56, metallic: 0.04}, // blue tarpaulin
 			canopyB:    mfrsMatSpec{color: [3]float32{0.94, 0.88, 0.74}, roughness: 0.52, metallic: 0.02}, // cream vinyl banner / stripe
 			crate:      mfrsMatSpec{color: [3]float32{0.11, 0.48, 0.56}, roughness: 0.42, metallic: 0.04}, // stacked plastic crates
-			fruitRed:   mfrsMatSpec{color: [3]float32{0.84, 0.14, 0.32}, roughness: 0.26, metallic: 0.0}, // dragonfruit / wax apples
-			fruitOrg:   mfrsMatSpec{color: [3]float32{0.96, 0.60, 0.10}, roughness: 0.25, metallic: 0.0}, // ripe mangoes
-			fruitGrn:   mfrsMatSpec{color: [3]float32{0.16, 0.42, 0.18}, roughness: 0.30, metallic: 0.0}, // watermelons
-			fruitYel:   mfrsMatSpec{color: [3]float32{0.94, 0.82, 0.16}, roughness: 0.30, metallic: 0.0}, // golden pomelos
+			fruitRed:   mfrsMatSpec{color: [3]float32{0.84, 0.14, 0.32}, roughness: 0.26, metallic: 0.0},  // dragonfruit / wax apples
+			fruitOrg:   mfrsMatSpec{color: [3]float32{0.96, 0.60, 0.10}, roughness: 0.25, metallic: 0.0},  // ripe mangoes
+			fruitGrn:   mfrsMatSpec{color: [3]float32{0.16, 0.42, 0.18}, roughness: 0.30, metallic: 0.0},  // watermelons
+			fruitYel:   mfrsMatSpec{color: [3]float32{0.94, 0.82, 0.16}, roughness: 0.30, metallic: 0.0},  // golden pomelos
 			brass:      mfrsMatSpec{color: [3]float32{0.84, 0.22, 0.16}, roughness: 0.35, metallic: 0.35}, // crimson banner accent & scale
 			slate:      mfrsMatSpec{color: [3]float32{0.12, 0.13, 0.15}, roughness: 0.86, metallic: 0.0},
 			bulb:       bulb,
@@ -302,15 +302,15 @@ func mfrsPaletteForStyle(style string, lit bool) mfrsPalette {
 		return mfrsPalette{
 			wood:       mfrsMatSpec{color: [3]float32{0.58, 0.41, 0.24}, roughness: 0.74, metallic: 0.0}, // aged pine timber
 			frameMetal: mfrsMatSpec{color: [3]float32{0.22, 0.23, 0.25}, roughness: 0.45, metallic: 0.82},
-			canopyA:    mfrsMatSpec{color: [3]float32{0.78, 0.16, 0.15}, roughness: 0.84, metallic: 0.0}, // red canvas stripe
-			canopyB:    mfrsMatSpec{color: [3]float32{0.94, 0.91, 0.85}, roughness: 0.84, metallic: 0.0}, // cream-white stripe
-			crate:      mfrsMatSpec{color: [3]float32{0.66, 0.50, 0.30}, roughness: 0.78, metallic: 0.0}, // pine slats
-			fruitRed:   mfrsMatSpec{color: [3]float32{0.80, 0.12, 0.11}, roughness: 0.22, metallic: 0.0}, // glossy red apples
-			fruitOrg:   mfrsMatSpec{color: [3]float32{0.95, 0.46, 0.08}, roughness: 0.32, metallic: 0.0}, // bright oranges
-			fruitGrn:   mfrsMatSpec{color: [3]float32{0.44, 0.68, 0.18}, roughness: 0.26, metallic: 0.0}, // green pears
-			fruitYel:   mfrsMatSpec{color: [3]float32{0.96, 0.84, 0.14}, roughness: 0.28, metallic: 0.0}, // yellow lemons
+			canopyA:    mfrsMatSpec{color: [3]float32{0.78, 0.16, 0.15}, roughness: 0.84, metallic: 0.0},  // red canvas stripe
+			canopyB:    mfrsMatSpec{color: [3]float32{0.94, 0.91, 0.85}, roughness: 0.84, metallic: 0.0},  // cream-white stripe
+			crate:      mfrsMatSpec{color: [3]float32{0.66, 0.50, 0.30}, roughness: 0.78, metallic: 0.0},  // pine slats
+			fruitRed:   mfrsMatSpec{color: [3]float32{0.80, 0.12, 0.11}, roughness: 0.22, metallic: 0.0},  // glossy red apples
+			fruitOrg:   mfrsMatSpec{color: [3]float32{0.95, 0.46, 0.08}, roughness: 0.32, metallic: 0.0},  // bright oranges
+			fruitGrn:   mfrsMatSpec{color: [3]float32{0.44, 0.68, 0.18}, roughness: 0.26, metallic: 0.0},  // green pears
+			fruitYel:   mfrsMatSpec{color: [3]float32{0.96, 0.84, 0.14}, roughness: 0.28, metallic: 0.0},  // yellow lemons
 			brass:      mfrsMatSpec{color: [3]float32{0.83, 0.66, 0.27}, roughness: 0.25, metallic: 0.92}, // burnished brass scale
-			slate:      mfrsMatSpec{color: [3]float32{0.14, 0.16, 0.17}, roughness: 0.88, metallic: 0.0}, // chalkboard slate
+			slate:      mfrsMatSpec{color: [3]float32{0.14, 0.16, 0.17}, roughness: 0.88, metallic: 0.0},  // chalkboard slate
 			bulb:       bulb,
 		}
 	}
@@ -1033,7 +1033,7 @@ func mfrsBuildMarket(opts mfrsOptions, w, d, h float64, rng *mfrsRNG, p *mfrsPar
 			{mesh: p.fruitGrn, rx: 0.040, ry: 0.056, rz: 0.040, profile: mfrsPearProfile, stems: true},
 			{mesh: p.fruitYel, rx: 0.034, ry: 0.048, rz: 0.034, profile: mfrsLemonProfile, stems: false},
 		}
-		halfBinD := deckD*0.44
+		halfBinD := deckD * 0.44
 		for i, sp := range specs {
 			bx := -deckW*0.5 + 0.03 + (float64(i)+0.5)*binW + float64(i)*0.03
 			for _, tier := range []float64{-0.25, 0.25} {
@@ -1123,7 +1123,7 @@ func mfrsBuildMarket(opts mfrsOptions, w, d, h float64, rng *mfrsRNG, p *mfrsPar
 		// Chalkboard price sign mounted on front-left post + standing A-frame board.
 		signW := math.Min(0.56, w*0.24)
 		signH := 0.34
-		signX := -w*0.32
+		signX := -w * 0.32
 		signY := frontTopY - 0.32
 		signZ := frontZ + 0.04
 		p.wood.addBox(signX, signY, signZ, signW+0.06, signH+0.06, 0.032)
@@ -1150,7 +1150,7 @@ func mfrsBuildBazaar(opts mfrsOptions, w, d, h float64, rng *mfrsRNG, p *mfrsPar
 	postTopY := h * 0.84
 
 	// Two large spoked wooden carriage wheels on the left end (-X).
-	axleX := -cartW*0.30
+	axleX := -cartW * 0.30
 	p.frameMetal.addCylinder(
 		mfrsV3(axleX, wheelR, -cartD*0.56),
 		mfrsV3(axleX, wheelR, cartD*0.56),
@@ -1176,7 +1176,7 @@ func mfrsBuildBazaar(opts mfrsOptions, w, d, h float64, rng *mfrsRNG, p *mfrsPar
 	// Front stabilizing legs on the right end (+X) grounded at y=0.
 	legX := cartW * 0.36
 	for _, sz := range []float64{-1, 1} {
-		lz := sz * (cartD*0.42)
+		lz := sz * (cartD * 0.42)
 		p.wood.addBox(legX, bedY*0.5, lz, 0.068, bedY, 0.068)
 		p.frameMetal.addBox(legX, 0.025, lz, 0.082, 0.05, 0.082)
 	}

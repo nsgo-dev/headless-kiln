@@ -606,9 +606,9 @@ func mfrgAddHollowCabinet(outer, liner *mfrgSubmesh, x0, y0, z0, x1, y1, z1, wal
 	iy0, iy1 := y0+wallT, y1-wallT
 	iz0, iz1 := z0+wallT, z1-0.004
 	if ix1-ix0 > 2*lt && iy1-iy0 > 2*lt && iz1-iz0 > lt {
-		liner.addBox(ix0, iy0, iz0, ix1, iy1, iz0+lt)       // rear liner
-		liner.addBox(ix0, iy0, iz0+lt, ix0+lt, iy1, iz1)    // left liner
-		liner.addBox(ix1-lt, iy0, iz0+lt, ix1, iy1, iz1)    // right liner
+		liner.addBox(ix0, iy0, iz0, ix1, iy1, iz0+lt)          // rear liner
+		liner.addBox(ix0, iy0, iz0+lt, ix0+lt, iy1, iz1)       // left liner
+		liner.addBox(ix1-lt, iy0, iz0+lt, ix1, iy1, iz1)       // right liner
 		liner.addBox(ix0+lt, iy1-lt, iz0+lt, ix1-lt, iy1, iz1) // ceiling liner
 		liner.addBox(ix0+lt, iy0, iz0+lt, ix1-lt, iy0+lt, iz1) // floor liner
 	}
@@ -937,10 +937,10 @@ func mfrgBuildModern(opts mfrgOptions, rng *mfrgRNG, b *mfrgBuilders) {
 	// Rear door slab behind alcove
 	b.body.addHingedBox(lx0, ly0, cabFrontZ+0.012, lx1, ly1, alcZ, leftPivot, leftAngle, 0)
 	// Front cheeks around alcove
-	b.body.addHingedBox(lx0, ly0, alcZ, lx1, alcY0, hd, leftPivot, leftAngle, 0)          // below alcove
-	b.body.addHingedBox(lx0, alcY1, alcZ, lx1, ly1, hd, leftPivot, leftAngle, 0)          // above alcove
-	b.body.addHingedBox(lx0, alcY0, alcZ, alcX0, alcY1, hd, leftPivot, leftAngle, 0)      // left of alcove
-	b.body.addHingedBox(alcX1, alcY0, alcZ, lx1, alcY1, hd, leftPivot, leftAngle, 0)      // right of alcove
+	b.body.addHingedBox(lx0, ly0, alcZ, lx1, alcY0, hd, leftPivot, leftAngle, 0)     // below alcove
+	b.body.addHingedBox(lx0, alcY1, alcZ, lx1, ly1, hd, leftPivot, leftAngle, 0)     // above alcove
+	b.body.addHingedBox(lx0, alcY0, alcZ, alcX0, alcY1, hd, leftPivot, leftAngle, 0) // left of alcove
+	b.body.addHingedBox(alcX1, alcY0, alcZ, lx1, alcY1, hd, leftPivot, leftAngle, 0) // right of alcove
 	// Dispenser dark interior backplate, paddle, drip tray, and nozzle
 	b.dark.addHingedBox(alcX0, alcY0, alcZ, alcX1, alcY1, alcZ+0.008, leftPivot, leftAngle, 0)
 	b.dark.addHingedBox(alcX0+0.04, alcY0+0.04, alcZ+0.008, alcX1-0.04, alcY0+0.19, alcZ+0.022, leftPivot, leftAngle, 0)

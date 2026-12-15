@@ -215,11 +215,11 @@ type mtrchVec3 struct {
 	x, y, z float64
 }
 
-func mtrchV(x, y, z float64) mtrchVec3           { return mtrchVec3{x, y, z} }
-func mtrchAdd(a, b mtrchVec3) mtrchVec3          { return mtrchVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtrchSub(a, b mtrchVec3) mtrchVec3          { return mtrchVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtrchV(x, y, z float64) mtrchVec3            { return mtrchVec3{x, y, z} }
+func mtrchAdd(a, b mtrchVec3) mtrchVec3           { return mtrchVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtrchSub(a, b mtrchVec3) mtrchVec3           { return mtrchVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtrchScale(a mtrchVec3, s float64) mtrchVec3 { return mtrchVec3{a.x * s, a.y * s, a.z * s} }
-func mtrchDot(a, b mtrchVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mtrchDot(a, b mtrchVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mtrchCross(a, b mtrchVec3) mtrchVec3 {
 	return mtrchVec3{

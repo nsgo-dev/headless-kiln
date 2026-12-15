@@ -998,18 +998,18 @@ func mychbBuildBowRails(ms *mychbMeshSet, d mychbDims) {
 }
 
 type mychbSuperInfo struct {
-	flyY      float64
-	flyZ0     float64
-	flyZ1     float64
-	flyHW     float64
-	archZ     float64
-	archTopY  float64
-	mainZ0    float64
-	mainZ1    float64
-	mainTopY  float64
-	bridgeY   float64
-	bridgeZ1  float64
-	bridgeHW  float64
+	flyY     float64
+	flyZ0    float64
+	flyZ1    float64
+	flyHW    float64
+	archZ    float64
+	archTopY float64
+	mainZ0   float64
+	mainZ1   float64
+	mainTopY float64
+	bridgeY  float64
+	bridgeZ1 float64
+	bridgeHW float64
 }
 
 func mychbBuildSuperstructure(ms *mychbMeshSet, d mychbDims) mychbSuperInfo {

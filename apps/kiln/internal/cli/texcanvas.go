@@ -50,14 +50,14 @@ type tcnvsStyleSpec struct {
 }
 
 type tcnvsOptions struct {
-	Style      string
-	Size       int
-	Repeat     int
-	TintHex    string
-	TintColor  tcnvsRGB
-	HasTint    bool
-	Wear       float64
-	Seed       int64
+	Style     string
+	Size      int
+	Repeat    int
+	TintHex   string
+	TintColor tcnvsRGB
+	HasTint   bool
+	Wear      float64
+	Seed      int64
 }
 
 type tcnvsOutputPaths struct {
@@ -776,7 +776,7 @@ func tcnvsEvaluateAged(u, v float64, opts tcnvsOptions, spec tcnvsStyleSpec, see
 
 	// Height: coarse duck weave + slub bumps + frayed fiber fuzz.
 	heightVal := 0.12 + 0.66*weaveDome + 0.08*isThickSlub*weaveDome + 0.06*(twist-0.5)*weaveDome
-	heightVal += 0.07*(frayFuzz-0.5)*(0.4+0.6*wearPatch)
+	heightVal += 0.07 * (frayFuzz - 0.5) * (0.4 + 0.6*wearPatch)
 	heightVal = tcnvsClamp01(heightVal)
 
 	// Albedo: vintage military olive-khaki, sun-bleached highlights, mildew/grime pockets.

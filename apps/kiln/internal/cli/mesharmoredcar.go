@@ -749,8 +749,8 @@ func marmcAddSpareWheel(m *marmcMats, center marmcVec3, outerR, tireW, side floa
 	p1 := marmcVec3{center.x + side*halfW, center.y, center.z}
 	m.rubber.addCylinder(p0, p1, outerR*0.96, outerR*0.96, 20, true, true)
 	m.rubber.addTorus(center, marmcVec3{side, 0, 0}, outerR*0.76, tireW*0.42, 20, 8)
-	m.wheelHub.addCylinder(p0, marmcVec3{center.x + side*(halfW + 0.02), center.y, center.z}, rimR, rimR, 16, true, true)
-	m.gunmetal.addCylinder(center, marmcVec3{center.x + side*(halfW + 0.07), center.y, center.z}, rimR*0.30, rimR*0.24, 10, false, true)
+	m.wheelHub.addCylinder(p0, marmcVec3{center.x + side*(halfW+0.02), center.y, center.z}, rimR, rimR, 16, true, true)
+	m.gunmetal.addCylinder(center, marmcVec3{center.x + side*(halfW+0.07), center.y, center.z}, rimR*0.30, rimR*0.24, 10, false, true)
 }
 
 // marmcAddSmokeBank adds an angled cluster of smoke-grenade launcher tubes in turret-local space.

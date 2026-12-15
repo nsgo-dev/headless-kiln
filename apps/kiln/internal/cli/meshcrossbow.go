@@ -1093,8 +1093,8 @@ func mxcbBuildRepeating(mb *mxcbBuffers, opts mxcbOptions, rng *rand.Rand) {
 func mxcbBuildTactical(mb *mxcbBuffers, opts mxcbOptions, rng *rand.Rand) {
 	jitter := (rng.Float64() - 0.5) * 0.008
 	// Skeletonized tactical buttstock (upper comb, lower strut, buttpad, thumbhole opening).
-	mb.stock.addBox(0, -0.004, -0.26, 0.034, 0.032, 0.30) // upper comb
-	mb.stock.addBox(0, -0.095, -0.30, 0.028, 0.022, 0.22) // lower strut
+	mb.stock.addBox(0, -0.004, -0.26, 0.034, 0.032, 0.30)  // upper comb
+	mb.stock.addBox(0, -0.095, -0.30, 0.028, 0.022, 0.22)  // lower strut
 	mb.stock.addBox(0, -0.048, -0.41, 0.038, 0.118, 0.022) // rubberized buttpad
 	mb.stock.addOrientedBox(
 		mxcbVec3{0, -0.052, -0.29},
@@ -1112,8 +1112,8 @@ func mxcbBuildTactical(mb *mxcbBuffers, opts mxcbOptions, rng *rand.Rand) {
 		mxcbVec3{0, -0.39, 0.92},
 		0.018, 0.058, 0.022,
 	)
-	mb.hardware.addBox(0, -0.052, -0.06, 0.016, 0.006, 0.085) // guard bottom
-	mb.hardware.addBox(0, -0.034, -0.02, 0.016, 0.040, 0.008) // guard front
+	mb.hardware.addBox(0, -0.052, -0.06, 0.016, 0.006, 0.085)  // guard bottom
+	mb.hardware.addBox(0, -0.034, -0.02, 0.016, 0.040, 0.008)  // guard front
 	mb.hardware.addBox(0, -0.034, -0.085, 0.007, 0.028, 0.009) // trigger blade
 
 	// Machined receiver & vented forend rail.

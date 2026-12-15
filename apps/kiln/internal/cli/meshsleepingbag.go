@@ -624,7 +624,7 @@ func mslbResolvePalette(preset, colorName string) mslbPalette {
 		pal.padRough = 0.68
 	case "shelter":
 		pal.shellRough = 0.48
-		pal.pad = mslbColorRGB{0.13, 0.36, 0.68}      // survival blue poly tarp
+		pal.pad = mslbColorRGB{0.13, 0.36, 0.68} // survival blue poly tarp
 		pal.padRough = 0.44
 		pal.straps = mslbColorRGB{0.26, 0.29, 0.22}   // tactical backpack canvas
 		pal.hardware = mslbColorRGB{0.62, 0.64, 0.66} // steel lantern & grommets
@@ -961,7 +961,7 @@ func (b *mslbBuilder) buildRolled(opts mslbOptions, rng *mslbRNG) {
 			// Subtle organic fabric wave.
 			wobble := 1.0 + 0.018*math.Sin(ang*5.0+tx*4.0) + rng.rangeFloat(-0.004, 0.004)
 			y := cy + math.Sin(ang)*rLocal*wobble
-			z := math.Cos(ang)*rLocal*wobble
+			z := math.Cos(ang) * rLocal * wobble
 			ring[j] = mslbVec3{x, y, z}
 		}
 		rings[ix] = ring

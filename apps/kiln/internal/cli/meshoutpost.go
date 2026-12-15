@@ -810,7 +810,7 @@ func moutpBuildMilitary(cfg moutpOptions, rng *moutpRNG, m moutpMaterials) {
 
 		// Front (+Z) and back (-Z) runs along X.
 		for _, sz := range []float64{-1, 1} {
-			countX := int(math.Floor((parapetX*2.0) / (bagL * 0.94)))
+			countX := int(math.Floor((parapetX * 2.0) / (bagL * 0.94)))
 			if countX < 3 {
 				countX = 3
 			}
@@ -1681,10 +1681,10 @@ func moutpAddTri(sm *moutpSubmesh, a, b, c moutpVec3) {
 // Math, color, PRNG, and IO helpers
 // ---------------------------------------------------------------------------
 
-func moutpAdd(a, b moutpVec3) moutpVec3          { return moutpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func moutpSub(a, b moutpVec3) moutpVec3          { return moutpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func moutpAdd(a, b moutpVec3) moutpVec3           { return moutpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func moutpSub(a, b moutpVec3) moutpVec3           { return moutpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func moutpScale(a moutpVec3, s float64) moutpVec3 { return moutpVec3{a.x * s, a.y * s, a.z * s} }
-func moutpLen(a moutpVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func moutpLen(a moutpVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func moutpLerp(a, b moutpVec3, t float64) moutpVec3 {
 	return moutpVec3{

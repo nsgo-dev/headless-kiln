@@ -206,15 +206,15 @@ type mwdsSlot struct {
 }
 
 type mwdsPalette struct {
-	iron    *mwdsMeshBuilder
-	nickel  *mwdsMeshBuilder
-	stone   *mwdsMeshBuilder
-	bark    *mwdsMeshBuilder
-	birch   *mwdsMeshBuilder
-	coal    *mwdsMeshBuilder
-	glass   *mwdsMeshBuilder
-	glow    *mwdsMeshBuilder
-	slots   []mwdsSlot
+	iron   *mwdsMeshBuilder
+	nickel *mwdsMeshBuilder
+	stone  *mwdsMeshBuilder
+	bark   *mwdsMeshBuilder
+	birch  *mwdsMeshBuilder
+	coal   *mwdsMeshBuilder
+	glass  *mwdsMeshBuilder
+	glow   *mwdsMeshBuilder
+	slots  []mwdsSlot
 }
 
 func mwdsNewPalette(lit bool) *mwdsPalette {
@@ -1044,8 +1044,8 @@ func mwdsBuildPotbelly(pal *mwdsPalette, rng *mwdsRNG, lit bool) {
 	// Firebox door assembly on +Z face (y=0.52..0.82).
 	doorZ := 0.268
 	// Outer door surround frame.
-	pal.iron.addBox(0, 0.805, doorZ, 0.130, 0.020, 0.034)  // top rail
-	pal.iron.addBox(0, 0.515, doorZ, 0.130, 0.020, 0.034)  // bottom rail
+	pal.iron.addBox(0, 0.805, doorZ, 0.130, 0.020, 0.034)      // top rail
+	pal.iron.addBox(0, 0.515, doorZ, 0.130, 0.020, 0.034)      // bottom rail
 	pal.iron.addBox(-0.112, 0.660, doorZ, 0.020, 0.145, 0.034) // left stile
 	pal.iron.addBox(0.112, 0.660, doorZ, 0.020, 0.145, 0.034)  // right stile
 	// Mullion crossbars over mica window.

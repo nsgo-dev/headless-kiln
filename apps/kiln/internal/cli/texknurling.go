@@ -696,7 +696,7 @@ func tknrlSynthesizeAnnular(
 			// Edge-wear mask along chamfered island rims and annular groove lips.
 			islandRim := tknrlSmoothstep(0.22, 0.62, island) * (1.0 - tknrlSmoothstep(0.68, 0.95, island))
 			wearNoise := tknrlPeriodicFBM(u, v, opts.Repeat*2, opts.Repeat*2, 3, seed^0xb7e1)
-			edgeWear := tknrlClamp01((islandRim*0.95+annRim*0.85) * wear * (0.55 + 0.90*wearNoise))
+			edgeWear := tknrlClamp01((islandRim*0.95 + annRim*0.85) * wear * (0.55 + 0.90*wearNoise))
 
 			// Recessed channel AO & trapped grime.
 			channelMask := 1.0 - hFinal

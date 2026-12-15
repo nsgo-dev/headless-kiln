@@ -1135,7 +1135,7 @@ func mhvcrAddPlanformBand(sm *mhvcrSubmesh, halfW0, halfL0, halfW1, halfL1, y0, 
 		x0, z0, nx0, nz0 := mhvcrHullPoint(u, halfW0, halfL0, bowTaper)
 		x1, z1, nx1, nz1 := mhvcrHullPoint(u, halfW1, halfL1, bowTaper)
 
-		dx := (x1 - x0)*nx0 + (z1 - z0)*nz0
+		dx := (x1-x0)*nx0 + (z1-z0)*nz0
 		dy := y1 - y0
 		snx, sny, snz := mhvcrNormalize3(nx0*dy, -dx, nz0*dy)
 		snx1, sny1, snz1 := mhvcrNormalize3(nx1*dy, -dx, nz1*dy)
@@ -1701,8 +1701,8 @@ func mhvcrBasisFromEuler(yaw, pitch, roll float64) (mhvcrVec3, mhvcrVec3, mhvcrV
 	return mhvcrNormalizeVec(ux), mhvcrNormalizeVec(uy), mhvcrNormalizeVec(uz)
 }
 
-func mhvcrAdd(a, b mhvcrVec3) mhvcrVec3         { return mhvcrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mhvcrSub(a, b mhvcrVec3) mhvcrVec3         { return mhvcrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mhvcrAdd(a, b mhvcrVec3) mhvcrVec3           { return mhvcrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mhvcrSub(a, b mhvcrVec3) mhvcrVec3           { return mhvcrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mhvcrScale(a mhvcrVec3, s float64) mhvcrVec3 { return mhvcrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mhvcrNormalizeVec(v mhvcrVec3) mhvcrVec3 {

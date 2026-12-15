@@ -1302,8 +1302,8 @@ type mmtdVec3 struct {
 	x, y, z float64
 }
 
-func mmtdAdd(a, b mmtdVec3) mmtdVec3        { return mmtdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mmtdSub(a, b mmtdVec3) mmtdVec3        { return mmtdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mmtdAdd(a, b mmtdVec3) mmtdVec3           { return mmtdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mmtdSub(a, b mmtdVec3) mmtdVec3           { return mmtdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mmtdScale(a mmtdVec3, s float64) mmtdVec3 { return mmtdVec3{a.x * s, a.y * s, a.z * s} }
 func mmtdLerp(a, b mmtdVec3, t float64) mmtdVec3 {
 	return mmtdVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

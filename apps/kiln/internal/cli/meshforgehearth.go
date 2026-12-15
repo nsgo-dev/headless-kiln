@@ -1292,7 +1292,7 @@ func mfghtBuildDwarven(c *mfghtCollector, opts mfghtOptions, rng *mfghtRNG) {
 	troughX := w*0.5 + 0.24
 	c.stone.addBox(troughX, hearthY*0.42, -d*0.18, 0.42, hearthY*0.84, 0.46)
 	c.iron.addFrustum(troughX, hearthY*0.84, -d*0.18, 0.16, 0.16, hearthY*0.84+0.24, 0.21, 0.21, 10, true, false)
-	c.brass.addTorus(mfghtVec3{troughX, hearthY*0.84 + 0.23, -d*0.18}, 0.21, 0.018, 12, 6, 'y')
+	c.brass.addTorus(mfghtVec3{troughX, hearthY*0.84 + 0.23, -d * 0.18}, 0.21, 0.018, 12, 6, 'y')
 	if opts.Lit {
 		c.ember.addFrustum(troughX, hearthY*0.84+0.16, -d*0.18, 0.17, 0.17, hearthY*0.84+0.20, 0.18, 0.18, 10, false, true)
 	} else {

@@ -164,10 +164,10 @@ type mgsmVec3 struct {
 	x, y, z float64
 }
 
-func mgsmAdd(a, b mgsmVec3) mgsmVec3      { return mgsmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mgsmSub(a, b mgsmVec3) mgsmVec3      { return mgsmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mgsmAdd(a, b mgsmVec3) mgsmVec3           { return mgsmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mgsmSub(a, b mgsmVec3) mgsmVec3           { return mgsmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mgsmScale(v mgsmVec3, s float64) mgsmVec3 { return mgsmVec3{v.x * s, v.y * s, v.z * s} }
-func mgsmDot(a, b mgsmVec3) float64       { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mgsmDot(a, b mgsmVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mgsmCross(a, b mgsmVec3) mgsmVec3 {
 	return mgsmVec3{
 		a.y*b.z - a.z*b.y,

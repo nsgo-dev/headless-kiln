@@ -710,7 +710,7 @@ func msgbBuildVictorian(m *msgbMaterialSet, opts msgbOptions, rng *msgbRNG) {
 	m.interior.addBox(0, (sillY+eaveY)*0.5, -d*0.5+wallT+0.04, w-wallT*2, eaveY-sillY-0.1, 0.08)
 
 	frameW := w * 0.68
-	frameZ := d*0.12
+	frameZ := d * 0.12
 	quadY := floorY + 0.48
 	// Cast-iron quadrant bed & rear timber block-instrument shelf.
 	m.interior.addBox(0, floorY+0.26, frameZ, frameW, 0.44, 0.42)

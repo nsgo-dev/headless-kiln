@@ -496,7 +496,7 @@ func (m *mrsbMesh) addLeaf(base, dir, up mrsbV3, length, width, arch, cup float6
 			wFrac = 0.0
 		}
 		halfW := 0.5 * width * wFrac
-		rise := arch * math.Sin(t*math.Pi*0.85) - 0.15*arch*t*t
+		rise := arch*math.Sin(t*math.Pi*0.85) - 0.15*arch*t*t
 		center := mrsbAdd(mrsbAdd(base, mrsbMul(d, length*t)), mrsbMul(nUp, rise))
 		cupOffset := mrsbMul(nUp, cup*wFrac)
 		midPts[i] = center

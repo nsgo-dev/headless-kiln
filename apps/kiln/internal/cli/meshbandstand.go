@@ -673,7 +673,7 @@ func mbdsBuildMaterials(opts mbdsOptions) [7]scenemodel.Material {
 		copperR    float32 = 0.42
 		copperM    float32 = 0.56
 		deckCol    [3]float32
-		deckR      float32 = 0.52
+		deckR      float32    = 0.52
 		brassCol   [3]float32 = [3]float32{0.80, 0.62, 0.24}
 		plasterCol [3]float32
 		plasterR   float32 = 0.70

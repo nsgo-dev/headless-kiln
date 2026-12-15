@@ -877,7 +877,7 @@ func mclbAddClapperStick(mats *mclbMats, cfg mclbConfig, xMin, xMax, y0, y1, z0,
 				target = mats.stripeDark
 			}
 		} else {
-			if ((i % 2) + 2) % 2 == 0 {
+			if ((i%2)+2)%2 == 0 {
 				target = mats.stripeDark
 			} else {
 				target = mats.stripeLit

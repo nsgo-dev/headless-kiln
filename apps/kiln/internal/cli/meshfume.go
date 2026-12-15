@@ -160,23 +160,23 @@ func mfumDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 type mfumPalette struct {
-	enclosure     [3]float32
-	enclosureR    float32
-	enclosureM    float32
-	epoxy         [3]float32
-	epoxyR        float32
-	glass         [3]float32
-	glassAlpha    float32
-	reagent       [3]float32
-	reagentEmiss  [3]float32
-	steel         [3]float32
-	steelR        float32
-	steelM        float32
-	rubber        [3]float32
-	rubberR       float32
-	lampBase      [3]float32
-	lampEmiss     [3]float32
-	lampOffBase   [3]float32
+	enclosure    [3]float32
+	enclosureR   float32
+	enclosureM   float32
+	epoxy        [3]float32
+	epoxyR       float32
+	glass        [3]float32
+	glassAlpha   float32
+	reagent      [3]float32
+	reagentEmiss [3]float32
+	steel        [3]float32
+	steelR       float32
+	steelM       float32
+	rubber       [3]float32
+	rubberR      float32
+	lampBase     [3]float32
+	lampEmiss    [3]float32
+	lampOffBase  [3]float32
 }
 
 func mfumDefaultFinishForPreset(preset string) string {
@@ -884,9 +884,9 @@ func (b *mfumBuilder) buildClassicHood(abandoned bool) {
 	// Lower chemical storage base cabinet (y: 0.0 .. 0.88).
 	kickH := 0.09
 	baseH := 0.88
-	enc.addBox(-hw+0.03, 0, -hd+0.02, hw-0.03, kickH, hd-0.06)          // recessed toe-kick plinth
-	enc.addBox(-hw, kickH, -hd, hw, baseH, hd-0.02)                     // main cabinet carcass
-	rub.addBox(-hw+0.02, 0, hd-0.065, hw-0.02, kickH, hd-0.055)         // black kick strip
+	enc.addBox(-hw+0.03, 0, -hd+0.02, hw-0.03, kickH, hd-0.06)  // recessed toe-kick plinth
+	enc.addBox(-hw, kickH, -hd, hw, baseH, hd-0.02)             // main cabinet carcass
+	rub.addBox(-hw+0.02, 0, hd-0.065, hw-0.02, kickH, hd-0.055) // black kick strip
 
 	// Double lower cabinet doors with handles.
 	doorGap := 0.008
@@ -1053,12 +1053,12 @@ func (b *mfumBuilder) buildGlovebox() {
 	chY0 := standH
 	chY1 := 1.82
 	wallT := 0.045
-	enc.addBox(-hw, chY0, -hd, hw, chY0+0.05, hd)                        // floor plate
+	enc.addBox(-hw, chY0, -hd, hw, chY0+0.05, hd)                               // floor plate
 	epx.addBox(-hw+wallT, chY0+0.05, -hd+wallT, hw-wallT, chY0+0.068, hd-wallT) // removable work liner
-	enc.addBox(-hw, chY0+0.05, -hd, hw, chY1, -hd+wallT)                // back wall
-	enc.addBox(-hw, chY0+0.05, -hd, -hw+wallT, chY1, hd-0.14)           // left wall
-	enc.addBox(hw-wallT, chY0+0.05, -hd, hw, chY1, hd-0.14)             // right wall
-	enc.addBox(-hw, chY1-0.05, -hd, hw, chY1, hd-0.18)                  // roof plate
+	enc.addBox(-hw, chY0+0.05, -hd, hw, chY1, -hd+wallT)                        // back wall
+	enc.addBox(-hw, chY0+0.05, -hd, -hw+wallT, chY1, hd-0.14)                   // left wall
+	enc.addBox(hw-wallT, chY0+0.05, -hd, hw, chY1, hd-0.14)                     // right wall
+	enc.addBox(-hw, chY1-0.05, -hd, hw, chY1, hd-0.18)                          // roof plate
 	// Lower front sill & upper gauge fascia.
 	enc.addBox(-hw, chY0+0.05, hd-0.05, hw, chY0+0.14, hd)
 	enc.addBox(-hw, chY1-0.16, hd-0.18, hw, chY1, hd-0.12)

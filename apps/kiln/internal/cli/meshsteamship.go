@@ -1348,7 +1348,7 @@ func mstmsBuildSteamLaunch(ms *mstmsMeshSet, opts mstmsOptions, rng *mstmsRNG) {
 	// Gently arched striped awning panels (alternating cream canvas & burgundy/crimson stripes)
 	stripeCount := 9
 	stripeL := awningL / float64(stripeCount)
-	archLift := math.Max(0.12, W*0.07 + rng.rangeFloat(-0.01, 0.01))
+	archLift := math.Max(0.12, W*0.07+rng.rangeFloat(-0.01, 0.01))
 	for i := 0; i < stripeCount; i++ {
 		z0 := awningZ - awningL*0.5 + float64(i)*stripeL
 		z1 := z0 + stripeL

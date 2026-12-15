@@ -1113,9 +1113,9 @@ func mabgBuildJapanese(bufs *mabgBuffers, opts mabgOptions, rng *mabgRNG) {
 		}
 	}
 
-	buildRailStrip(0.10, 0.055, 0.052, false)             // bottom curb beam (ji-fuku)
-	buildRailStrip(railH*0.56, 0.036, 0.038, false)       // mid rail (hirageta)
-	buildRailStrip(railH, 0.048, 0.058, true)             // top handrail (kasagi) with sori end flare
+	buildRailStrip(0.10, 0.055, 0.052, false)       // bottom curb beam (ji-fuku)
+	buildRailStrip(railH*0.56, 0.036, 0.038, false) // mid rail (hirageta)
+	buildRailStrip(railH, 0.048, 0.058, true)       // top handrail (kasagi) with sori end flare
 
 	// Vertical main posts (hashira) + burnished brass giboshi onion finials.
 	for i := 0; i < postCount; i++ {
@@ -1171,14 +1171,14 @@ func mabgAddGiboshi(bufs *mabgBuffers, x, baseY, z, scale float64) {
 	s := scale / 0.075
 	profile := [][2]float64{
 		{0.068 * s, baseY + 0.00},
-		{0.076 * s, baseY + 0.02 * s},
-		{0.058 * s, baseY + 0.045 * s},
-		{0.082 * s, baseY + 0.085 * s},
-		{0.086 * s, baseY + 0.125 * s},
-		{0.072 * s, baseY + 0.165 * s},
-		{0.042 * s, baseY + 0.205 * s},
-		{0.018 * s, baseY + 0.235 * s},
-		{0.003 * s, baseY + 0.260 * s},
+		{0.076 * s, baseY + 0.02*s},
+		{0.058 * s, baseY + 0.045*s},
+		{0.082 * s, baseY + 0.085*s},
+		{0.086 * s, baseY + 0.125*s},
+		{0.072 * s, baseY + 0.165*s},
+		{0.042 * s, baseY + 0.205*s},
+		{0.018 * s, baseY + 0.235*s},
+		{0.003 * s, baseY + 0.260*s},
 	}
 	mabgAddLathe(&bufs.brass, x, z, profile, 12)
 }

@@ -191,10 +191,10 @@ type mtbfVec3 struct {
 	x, y, z float64
 }
 
-func (v mtbfVec3) add(o mtbfVec3) mtbfVec3    { return mtbfVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mtbfVec3) sub(o mtbfVec3) mtbfVec3    { return mtbfVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mtbfVec3) scale(s float64) mtbfVec3   { return mtbfVec3{v.x * s, v.y * s, v.z * s} }
-func (v mtbfVec3) dot(o mtbfVec3) float64     { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mtbfVec3) add(o mtbfVec3) mtbfVec3  { return mtbfVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mtbfVec3) sub(o mtbfVec3) mtbfVec3  { return mtbfVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mtbfVec3) scale(s float64) mtbfVec3 { return mtbfVec3{v.x * s, v.y * s, v.z * s} }
+func (v mtbfVec3) dot(o mtbfVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
 func (v mtbfVec3) cross(o mtbfVec3) mtbfVec3 {
 	return mtbfVec3{
 		v.y*o.z - v.z*o.y,

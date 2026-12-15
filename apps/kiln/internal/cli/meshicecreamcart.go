@@ -830,7 +830,7 @@ func miccBuildGelato(opts miccOptions, rng *miccRNG, mp *miccParts) {
 	panelW := (w - 0.16) * 0.45
 	panelH := boxH * 0.66
 	for _, sx := range []float64{-1, 1} {
-		px := sx * (w*0.24)
+		px := sx * (w * 0.24)
 		for _, sz := range []float64{-1, 1} {
 			mp.trim.addBox(px, boxMidY, sz*(d*0.5+0.008), panelW, panelH, 0.016)
 			// Brass framing bead around each inlay panel.

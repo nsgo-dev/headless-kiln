@@ -187,7 +187,7 @@ func TestMeshCargoShipFlagsAndDeterminism(t *testing.T) {
 	if repLarge.BoundsMax[1] <= repSmall.BoundsMax[1]*1.7 {
 		t.Fatalf("expected custom height to scale vessel: small=%.2f large=%.2f", repSmall.BoundsMax[1], repLarge.BoundsMax[1])
 	}
-	if (repLarge.BoundsMax[2]-repLarge.BoundsMin[2]) <= (repSmall.BoundsMax[2]-repSmall.BoundsMin[2])*1.8 {
+	if (repLarge.BoundsMax[2] - repLarge.BoundsMin[2]) <= (repSmall.BoundsMax[2]-repSmall.BoundsMin[2])*1.8 {
 		t.Fatalf("expected custom depth to scale vessel length")
 	}
 }

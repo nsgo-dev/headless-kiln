@@ -217,10 +217,10 @@ type mbtcVec3 struct {
 	x, y, z float64
 }
 
-func mbtcAdd(a, b mbtcVec3) mbtcVec3       { return mbtcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbtcSub(a, b mbtcVec3) mbtcVec3       { return mbtcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbtcAdd(a, b mbtcVec3) mbtcVec3         { return mbtcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbtcSub(a, b mbtcVec3) mbtcVec3         { return mbtcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbtcMul(a mbtcVec3, s float64) mbtcVec3 { return mbtcVec3{a.x * s, a.y * s, a.z * s} }
-func mbtcDot(a, b mbtcVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mbtcDot(a, b mbtcVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
 func mbtcCross(a, b mbtcVec3) mbtcVec3 {
 	return mbtcVec3{
 		a.y*b.z - a.z*b.y,

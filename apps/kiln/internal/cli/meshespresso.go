@@ -51,14 +51,14 @@ const (
 )
 
 type mespOptions struct {
-	Preset      string
-	Scale       float64
-	Groups      int
-	GroupsSet   bool
-	Cups        int
-	Grinder     bool
-	Color       string
-	Seed        int64
+	Preset    string
+	Scale     float64
+	Groups    int
+	GroupsSet bool
+	Cups      int
+	Grinder   bool
+	Color     string
+	Seed      int64
 }
 
 type mespReport struct {
@@ -563,10 +563,10 @@ func mespBuildCommercialMachine(slots *[mespMatCount]mespMatSlot, cfg mespResolv
 
 	// Four leveling feet (rubber pad + chrome stem).
 	footOffsets := [][2]float64{
-		{-width*0.44, -depth*0.40},
-		{width*0.44, -depth*0.40},
-		{-width*0.44, depth*0.36},
-		{width*0.44, depth*0.36},
+		{-width * 0.44, -depth * 0.40},
+		{width * 0.44, -depth * 0.40},
+		{-width * 0.44, depth * 0.36},
+		{width * 0.44, depth * 0.36},
 	}
 	for _, fo := range footOffsets {
 		slots[mespMatHandle].sub.addCylinder(cx+fo[0], 0, fo[1], 0.022, 0.020, 0.012, 12, true, true)
@@ -811,7 +811,7 @@ func mespBuildVintageTower(slots *[mespMatCount]mespMatSlot, cfg mespResolvedCon
 		ang := -math.Pi*0.72 - float64(i%4)*0.34
 		rCup := baseR + 0.085
 		cupX := cx + math.Cos(ang)*rCup
-		cupZ := math.Sin(ang)*rCup
+		cupZ := math.Sin(ang) * rCup
 		stackLevel := i / 4
 		mespAddEspressoCup(slots, cupX, float64(stackLevel)*0.056, cupZ, 1.0, rng.float64()*math.Pi*2, stackLevel == 0)
 	}
@@ -1321,10 +1321,10 @@ type mespVec3 struct {
 	x, y, z float64
 }
 
-func (v mespVec3) add(o mespVec3) mespVec3 { return mespVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mespVec3) sub(o mespVec3) mespVec3 { return mespVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mespVec3) add(o mespVec3) mespVec3  { return mespVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mespVec3) sub(o mespVec3) mespVec3  { return mespVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
 func (v mespVec3) scale(s float64) mespVec3 { return mespVec3{v.x * s, v.y * s, v.z * s} }
-func (v mespVec3) dot(o mespVec3) float64  { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mespVec3) dot(o mespVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
 func (v mespVec3) cross(o mespVec3) mespVec3 {
 	return mespVec3{
 		v.y*o.z - v.z*o.y,

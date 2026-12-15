@@ -682,7 +682,7 @@ func mccdBuildCart(b *mccdBuilder, opts mccdOptions) {
 	mccdAddBox(b.whiteEnamel, rackX, rackY, 0, 0.22, 0.028, bodyD*0.86)
 	// Chrome brackets supporting the side rack.
 	for _, sz := range []float64{-1, 1} {
-		bz := sz * (bodyD*0.32)
+		bz := sz * (bodyD * 0.32)
 		mccdAddTube(b.steel,
 			math3d.Vec3{X: float32(bodyW * 0.5), Y: float32(rackY - 0.16), Z: float32(bz)},
 			math3d.Vec3{X: float32(rackX + 0.08), Y: float32(rackY - 0.01), Z: float32(bz)},

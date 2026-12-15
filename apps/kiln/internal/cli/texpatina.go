@@ -55,14 +55,14 @@ type tptnaStyleConfig struct {
 }
 
 type tptnaOptions struct {
-	style    string
-	size     int
-	repeat   int
-	tint     string
-	hasTint  bool
-	tintRGB  tptnaRGB
-	wear     float64
-	seed     int64
+	style   string
+	size    int
+	repeat  int
+	tint    string
+	hasTint bool
+	tintRGB tptnaRGB
+	wear    float64
+	seed    int64
 }
 
 type tptnaPaths struct {

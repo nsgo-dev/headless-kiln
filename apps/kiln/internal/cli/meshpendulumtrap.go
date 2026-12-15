@@ -174,10 +174,10 @@ type mpdtVec3 struct {
 	x, y, z float64
 }
 
-func mpdtAdd(a, b mpdtVec3) mpdtVec3         { return mpdtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mpdtSub(a, b mpdtVec3) mpdtVec3         { return mpdtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mpdtAdd(a, b mpdtVec3) mpdtVec3           { return mpdtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mpdtSub(a, b mpdtVec3) mpdtVec3           { return mpdtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mpdtScale(a mpdtVec3, s float64) mpdtVec3 { return mpdtVec3{a.x * s, a.y * s, a.z * s} }
-func mpdtDot(a, b mpdtVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mpdtDot(a, b mpdtVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mpdtCross(a, b mpdtVec3) mpdtVec3 {
 	return mpdtVec3{
@@ -792,7 +792,7 @@ func mpdtBuildAxeTrap(ms *mpdtMeshSet, opts mpdtOptions, rng *mpdtRNG) {
 	ms.iron.addFrustum(mpdtVec3{0, pivotY, -axleHalfZ}, mpdtVec3{0, pivotY, axleHalfZ}, 0.085, 0.085, 16, true, true)
 	// Front & back pillow-block bearing brackets.
 	for _, sz := range []float64{-1, 1} {
-		bz := sz * (D*0.46)
+		bz := sz * (D * 0.46)
 		ms.iron.addBox(0, pivotY+0.06, bz, 0.34, 0.30, 0.14)
 		ms.bronze.addFrustum(mpdtVec3{0, pivotY, bz - sz*0.08}, mpdtVec3{0, pivotY, bz + sz*0.08}, 0.125, 0.125, 16, true, true)
 	}

@@ -24,14 +24,14 @@ var meshmaildropCommand = &command{
 }
 
 const (
-	mmdrDefaultStyle     = "pillar"
-	mmdrDefaultSeed      = int64(1)
-	mmdrMinDim           = 0.15
-	mmdrMaxDim           = 6.0
-	mmdrMaxOpenAngle     = 65.0
-	mmdrCylSegs          = 24
-	mmdrSmallCylSegs     = 12
-	mmdrArchSegs         = 14
+	mmdrDefaultStyle = "pillar"
+	mmdrDefaultSeed  = int64(1)
+	mmdrMinDim       = 0.15
+	mmdrMaxDim       = 6.0
+	mmdrMaxOpenAngle = 65.0
+	mmdrCylSegs      = 24
+	mmdrSmallCylSegs = 12
+	mmdrArchSegs     = 14
 )
 
 type mmdrOptions struct {

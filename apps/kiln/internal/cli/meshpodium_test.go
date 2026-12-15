@@ -14,12 +14,12 @@ import (
 
 func TestMeshPodiumAllPresets(t *testing.T) {
 	presets := []struct {
-		name           string
-		wantFinish     string
-		wantTrophy     bool
-		wantBackdrop   bool
-		wantMics       int
-		minSubmeshes   int
+		name         string
+		wantFinish   string
+		wantTrophy   bool
+		wantBackdrop bool
+		wantMics     int
+		minSubmeshes int
 	}{
 		{"olympic", "classic", true, false, 0, 5},
 		{"motorsport", "racing", true, true, 0, 7},

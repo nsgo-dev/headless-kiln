@@ -14,9 +14,9 @@ import (
 
 func TestMeshBatteringRamAllStylesAndValidity(t *testing.T) {
 	cases := []struct {
-		style          string
-		minSubmeshes   int
-		wantMaterials  []string
+		style         string
+		minSubmeshes  int
+		wantMaterials []string
 	}{
 		{
 			style:         "covered",

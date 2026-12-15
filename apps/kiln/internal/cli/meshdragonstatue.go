@@ -135,7 +135,7 @@ func mdrgsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mdrgsResult{
-			result:     result{Version: jsonVersion, Command: "meshdragonstatue"},
+			result:      result{Version: jsonVersion, Command: "meshdragonstatue"},
 			mdrgsReport: rep,
 		}
 		if !asJSON {

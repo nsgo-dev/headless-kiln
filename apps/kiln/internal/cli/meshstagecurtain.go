@@ -225,14 +225,14 @@ type mstgcSubmesh struct {
 }
 
 type mstgcBuckets struct {
-	velvet   *mstgcSubmesh
-	gold     *mstgcSubmesh
-	arch     *mstgcSubmesh
-	floor    *mstgcSubmesh
-	apron    *mstgcSubmesh
-	hood     *mstgcSubmesh
-	bulb     *mstgcSubmesh
-	rigging  *mstgcSubmesh
+	velvet  *mstgcSubmesh
+	gold    *mstgcSubmesh
+	arch    *mstgcSubmesh
+	floor   *mstgcSubmesh
+	apron   *mstgcSubmesh
+	hood    *mstgcSubmesh
+	bulb    *mstgcSubmesh
+	rigging *mstgcSubmesh
 }
 
 func mstgcNewBuckets() *mstgcBuckets {

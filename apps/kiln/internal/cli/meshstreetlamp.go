@@ -1202,12 +1202,12 @@ func mstlBuildCyber(opts mstlOptions, rng *mstlRNG, ms *mstlMeshSet) {
 // --- Material palette & scene assembly ---
 
 type mstlFinishPalette struct {
-	poleColor  [3]float32
-	poleRough  float32
-	poleMetal  float32
-	trimColor  [3]float32
-	trimRough  float32
-	trimMetal  float32
+	poleColor [3]float32
+	poleRough float32
+	poleMetal float32
+	trimColor [3]float32
+	trimRough float32
+	trimMetal float32
 }
 
 func mstlFinishForName(finish string) mstlFinishPalette {

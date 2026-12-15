@@ -578,21 +578,21 @@ type mprtcLayout struct {
 	styloFrontZ float64
 	styloBackZ  float64
 
-	colBaseY    float64
-	colTopY     float64
-	colH        float64
-	colRadius   float64
-	frontColZ   float64
-	backWallZ   float64
-	colXs       []float64
-	brokenCols  map[int]float64 // column index -> fraction of height remaining (ruined style)
-	ruinSide    float64         // +1 for right corner collapse, -1 for left corner collapse
+	colBaseY   float64
+	colTopY    float64
+	colH       float64
+	colRadius  float64
+	frontColZ  float64
+	backWallZ  float64
+	colXs      []float64
+	brokenCols map[int]float64 // column index -> fraction of height remaining (ruined style)
+	ruinSide   float64         // +1 for right corner collapse, -1 for left corner collapse
 
-	entabTopY   float64
-	entabH      float64
-	pedBaseY    float64
-	pedPeakY    float64
-	pedHalfW    float64
+	entabTopY float64
+	entabH    float64
+	pedBaseY  float64
+	pedPeakY  float64
+	pedHalfW  float64
 }
 
 func mprtcBuild(opts mprtcOptions) (*scenemodel.Built, mprtcReport, error) {

@@ -200,10 +200,10 @@ type mchpVec3 struct {
 	x, y, z float64
 }
 
-func mchpAdd(a, b mchpVec3) mchpVec3        { return mchpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mchpSub(a, b mchpVec3) mchpVec3        { return mchpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mchpAdd(a, b mchpVec3) mchpVec3           { return mchpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mchpSub(a, b mchpVec3) mchpVec3           { return mchpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mchpScale(a mchpVec3, s float64) mchpVec3 { return mchpVec3{a.x * s, a.y * s, a.z * s} }
-func mchpDot(a, b mchpVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mchpDot(a, b mchpVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mchpCross(a, b mchpVec3) mchpVec3 {
 	return mchpVec3{
@@ -1300,7 +1300,7 @@ func mchpBuildRack(p *mchpParts, rng *mchpRNG) {
 		for _, sp := range spots {
 			bx := sp.x + rng.rangeF(-0.02, 0.02)
 			bz := rng.rangeF(-0.015, 0.015)
-			p.pineWood.addBox(mchpVec3{bx, sy + 0.009, bz}, mchpVec3{sp.r*2.25, 0.018, sp.r*2.25})
+			p.pineWood.addBox(mchpVec3{bx, sy + 0.009, bz}, mchpVec3{sp.r * 2.25, 0.018, sp.r * 2.25})
 			rind := p.cheeseRind
 			if sp.redWax {
 				rind = p.redWax

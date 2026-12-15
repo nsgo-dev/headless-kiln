@@ -194,11 +194,11 @@ type mpkmVec3 struct {
 	x, y, z float64
 }
 
-func mpkmV3(x, y, z float64) mpkmVec3          { return mpkmVec3{x, y, z} }
-func mpkmAdd(a, b mpkmVec3) mpkmVec3           { return mpkmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mpkmSub(a, b mpkmVec3) mpkmVec3           { return mpkmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mpkmV3(x, y, z float64) mpkmVec3           { return mpkmVec3{x, y, z} }
+func mpkmAdd(a, b mpkmVec3) mpkmVec3            { return mpkmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mpkmSub(a, b mpkmVec3) mpkmVec3            { return mpkmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mpkmScale3(a mpkmVec3, s float64) mpkmVec3 { return mpkmVec3{a.x * s, a.y * s, a.z * s} }
-func mpkmDot(a, b mpkmVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mpkmDot(a, b mpkmVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mpkmCross(a, b mpkmVec3) mpkmVec3 {
 	return mpkmVec3{

@@ -1041,7 +1041,7 @@ func mbnqBuildOutdoor(opts mbnqOptions, rng *mbnqRNG, b mbnqBuckets) {
 
 	// Pennant bunting along the two long rails.
 	pennantCount := int(math.Max(4, math.Round(tableLen/0.38)))
-	step := (postX * 2 - 0.24) / float64(pennantCount)
+	step := (postX*2 - 0.24) / float64(pennantCount)
 	for _, sz := range []float64{-1, 1} {
 		for i := 0; i < pennantCount; i++ {
 			px := -postX + 0.12 + (float64(i)+0.5)*step

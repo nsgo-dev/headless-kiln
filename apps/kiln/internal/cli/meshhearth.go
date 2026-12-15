@@ -206,18 +206,18 @@ type mhrtSlot struct {
 }
 
 type mhrtParts struct {
-	stone      *mhrtMesh
-	limestone  *mhrtMesh
-	brick      *mhrtMesh
-	soot       *mhrtMesh
-	oak        *mhrtMesh
-	iron       *mhrtMesh
-	pewter     *mhrtMesh
-	brass      *mhrtMesh
-	bread      *mhrtMesh
-	wax        *mhrtMesh
-	embers     *mhrtMesh
-	flames     *mhrtMesh
+	stone     *mhrtMesh
+	limestone *mhrtMesh
+	brick     *mhrtMesh
+	soot      *mhrtMesh
+	oak       *mhrtMesh
+	iron      *mhrtMesh
+	pewter    *mhrtMesh
+	brass     *mhrtMesh
+	bread     *mhrtMesh
+	wax       *mhrtMesh
+	embers    *mhrtMesh
+	flames    *mhrtMesh
 }
 
 func mhrtNewParts() *mhrtParts {
@@ -663,12 +663,12 @@ func (m *mhrtMesh) addArchBlock(cx, cy, rIn, rOut, a0, a1, z0, z1 float64) {
 	out1B := math3d.Vec3{X: out1F.X, Y: out1F.Y, Z: float32(z0)}
 
 	// Assume a1 > a0 (counter-clockwise in XY)
-	m.addQuad(in0F, out0F, out1F, in1F, 1, 1) // +Z front
-	m.addQuad(out0B, in0B, in1B, out1B, 1, 1) // -Z back
+	m.addQuad(in0F, out0F, out1F, in1F, 1, 1)   // +Z front
+	m.addQuad(out0B, in0B, in1B, out1B, 1, 1)   // -Z back
 	m.addQuad(out0F, out0B, out1B, out1F, 1, 1) // outer rim
-	m.addQuad(in1F, in1B, in0B, in0F, 1, 1) // inner soffit
-	m.addQuad(in0B, out0B, out0F, in0F, 1, 1) // start face
-	m.addQuad(out1B, in1B, in1F, out1F, 1, 1) // end face
+	m.addQuad(in1F, in1B, in0B, in0F, 1, 1)     // inner soffit
+	m.addQuad(in0B, out0B, out0F, in0F, 1, 1)   // start face
+	m.addQuad(out1B, in1B, in1F, out1F, 1, 1)   // end face
 }
 
 // addFlameTongue builds a stylized organic twisting flame tongue rooted at (cx, cy, cz).
@@ -918,7 +918,7 @@ func mhrtBuildTavern(p *mhrtParts, lit bool, rng *mhrtRNG) {
 	}
 	// Horizontal swinging arm extending over the fire center
 	cauldronX := -0.06
-	cauldronZ := (fireboxBackZ + bodyFrontZ) * 0.5 + 0.02
+	cauldronZ := (fireboxBackZ+bodyFrontZ)*0.5 + 0.02
 	armEnd := math3d.Vec3{X: float32(cauldronX + 0.16), Y: float32(craneTopY - 0.04), Z: float32(cauldronZ)}
 	armStart := math3d.Vec3{X: float32(cranePivotX), Y: float32(craneTopY - 0.04), Z: float32(cranePivotZ)}
 	p.iron.addCylinder(armStart, armEnd, 0.015, 0.013, 8)

@@ -14,11 +14,11 @@ import (
 
 func TestMeshShipWheelPresetsAndValidity(t *testing.T) {
 	presets := []struct {
-		name            string
-		wantSpokes      int
-		wantFinish      string
-		wantBinnacle    bool
-		minSubmeshes    int
+		name         string
+		wantSpokes   int
+		wantFinish   string
+		wantBinnacle bool
+		minSubmeshes int
 	}{
 		{"galleon", 8, "mahogany", false, 5},
 		{"double", 8, "oak", true, 6},

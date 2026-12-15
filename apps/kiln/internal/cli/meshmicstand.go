@@ -896,9 +896,9 @@ func mmcsBuildStudio(bs *mmcsBuilders, opts mmcsOptions, rng *rand.Rand) {
 // mmcsBuildBroadcast builds a desk-clamped articulated spring scissor boom arm holding a black SM7B broadcast mic.
 func mmcsBuildBroadcast(bs *mmcsBuilders, opts mmcsOptions, rng *rand.Rand) {
 	// Heavy desk C-clamp resting on y=0.
-	bs.base.addBox(mmcsVec3{0, 0.010, 0}, 0.068, 0.020, 0.082) // lower jaw
+	bs.base.addBox(mmcsVec3{0, 0.010, 0}, 0.068, 0.020, 0.082)      // lower jaw
 	bs.base.addBox(mmcsVec3{0, 0.048, -0.032}, 0.068, 0.076, 0.018) // spine
-	bs.base.addBox(mmcsVec3{0, 0.082, 0}, 0.068, 0.018, 0.082) // upper jaw
+	bs.base.addBox(mmcsVec3{0, 0.082, 0}, 0.068, 0.018, 0.082)      // upper jaw
 	// Clamping screw & T-handle.
 	bs.tube.addCylinder(mmcsVec3{0, 0.020, 0.010}, mmcsVec3{0, 0.072, 0.010}, 0.006, 0.006, 10, true)
 	bs.foam.addCylinder(mmcsVec3{-0.028, 0.010, 0.046}, mmcsVec3{0.028, 0.010, 0.046}, 0.0055, 0.0055, 10, true)

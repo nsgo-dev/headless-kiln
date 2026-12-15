@@ -971,7 +971,7 @@ func mgchBuildCyber(cols, capsules int, rng *mgchRNG, p *mgchParts) {
 		for i := 0; i < 4; i++ {
 			ang := math.Pi/4 + float64(i)*(math.Pi/2)
 			sx := cx + math.Cos(ang)*(chamR+0.014)
-			sz := math.Sin(ang)*(chamR+0.014)
+			sz := math.Sin(ang) * (chamR + 0.014)
 			mgchAddRotBox(p.cabinet, sx, (chamY0+chamY1)*0.5, sz, 0.036, chamY1-chamY0+0.02, 0.036, 0, -ang, 0)
 			mgchAddRotBox(p.accent, cx+math.Cos(ang)*(chamR+0.030), (chamY0+chamY1)*0.5, math.Sin(ang)*(chamR+0.030), 0.010, chamY1-chamY0-0.04, 0.010, 0, -ang, 0)
 		}

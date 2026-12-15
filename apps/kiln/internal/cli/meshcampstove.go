@@ -752,7 +752,7 @@ func mcstStoveBuildSuitcase(bs *mcstStoveBuilderSet, rng *rand.Rand, lit, cookwa
 			bs.flameBlue.addCylinder([3]float64{bx, flameY, 0}, [3]float64{bx, flameY + 0.005, 0}, 0.036, 0.038, 18, true, true)
 			petals := 16
 			for p := 0; p < petals; p++ {
-				ang := (float64(p)+rng.Float64()*0.25)/float64(petals)*2*math.Pi
+				ang := (float64(p) + rng.Float64()*0.25) / float64(petals) * 2 * math.Pi
 				ca, sa := math.Cos(ang), math.Sin(ang)
 				base := [3]float64{bx + 0.034*ca, flameY + 0.002, 0.034 * sa}
 				dir := [3]float64{0.55 * ca, 0.82 + rng.Float64()*0.15, 0.55 * sa}
@@ -946,7 +946,7 @@ func mcstStoveBuildCanister(bs *mcstStoveBuilderSet, rng *rand.Rand, lit, cookwa
 		bs.flameBlue.addCylinder([3]float64{0, flameY, 0}, [3]float64{0, flameY + 0.005, 0}, 0.018, 0.021, 16, true, true)
 		petals := 18
 		for p := 0; p < petals; p++ {
-			ang := (float64(p)+rng.Float64()*0.2)/float64(petals)*2*math.Pi
+			ang := (float64(p) + rng.Float64()*0.2) / float64(petals) * 2 * math.Pi
 			ca, sa := math.Cos(ang), math.Sin(ang)
 			base := [3]float64{0.017 * ca, flameY + 0.002, 0.017 * sa}
 			dir := [3]float64{0.68 * ca, 0.72 + rng.Float64()*0.12, 0.68 * sa}

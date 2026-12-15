@@ -1121,8 +1121,8 @@ func mamoBuildPresetSciFi(ms *mamoMeshSet, opts mamoOptions, rng *mamoRNG) {
 	)
 
 	// 4 rubberized/metal shock feet resting on y=0
-	for _, sx := range []float64{-packL*0.38, packL*0.38} {
-		for _, sz := range []float64{-packW*0.36, packW*0.36} {
+	for _, sx := range []float64{-packL * 0.38, packL * 0.38} {
+		for _, sz := range []float64{-packW * 0.36, packW * 0.36} {
 			mamoAddBeveledBox(ms.hardware, sx, 0.009, sz, 0.056, 0.018, 0.044, 0.008, mamoIdentity())
 		}
 	}
@@ -1136,7 +1136,7 @@ func mamoBuildPresetSciFi(ms *mamoMeshSet, opts mamoOptions, rng *mamoRNG) {
 	}
 
 	// Armored corner bumper ribs
-	for _, sx := range []float64{-packL*0.44, packL*0.44} {
+	for _, sx := range []float64{-packL * 0.44, packL * 0.44} {
 		mamoAddBox(ms.hardware, sx, baseY+packH*0.5, 0, 0.028, packH+0.008, packW+0.010, mamoIdentity())
 	}
 
@@ -1228,7 +1228,7 @@ func mamoBuildPresetStack(ms *mamoMeshSet, opts mamoOptions, rng *mamoRNG) {
 
 	// Compact slatted wooden pallet resting cleanly on y=0
 	// 3 stringer beams
-	for _, sz := range []float64{-palW*0.42, 0, palW*0.42} {
+	for _, sz := range []float64{-palW * 0.42, 0, palW * 0.42} {
 		mamoAddBox(ms.wood, 0, 0.034, sz, palL, 0.068, 0.056, mamoIdentity())
 	}
 	// 5 top deck boards

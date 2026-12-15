@@ -118,7 +118,10 @@ func TestMeshParkingMeterFlagsAndColors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expired false: %v", err)
 	}
-	findInd := func(parts []struct{ name string; r, g float32 }) (float32, float32) {
+	findInd := func(parts []struct {
+		name string
+		r, g float32
+	}) (float32, float32) {
 		for _, p := range parts {
 			if p.name == "meter_indicator" {
 				return p.r, p.g
@@ -126,16 +129,28 @@ func TestMeshParkingMeterFlagsAndColors(t *testing.T) {
 		}
 		return 0, 0
 	}
-	collect := func(bParts []struct{ name string; r, g float32 }, exp bool) (float32, float32) {
+	collect := func(bParts []struct {
+		name string
+		r, g float32
+	}, exp bool) (float32, float32) {
 		_ = exp
 		return findInd(bParts)
 	}
-	var expParts, actParts []struct{ name string; r, g float32 }
+	var expParts, actParts []struct {
+		name string
+		r, g float32
+	}
 	for _, p := range builtExp.Drawables[0].Parts {
-		expParts = append(expParts, struct{ name string; r, g float32 }{p.Material.Name, p.Material.BaseColor.X, p.Material.BaseColor.Y})
+		expParts = append(expParts, struct {
+			name string
+			r, g float32
+		}{p.Material.Name, p.Material.BaseColor.X, p.Material.BaseColor.Y})
 	}
 	for _, p := range builtAct.Drawables[0].Parts {
-		actParts = append(actParts, struct{ name string; r, g float32 }{p.Material.Name, p.Material.BaseColor.X, p.Material.BaseColor.Y})
+		actParts = append(actParts, struct {
+			name string
+			r, g float32
+		}{p.Material.Name, p.Material.BaseColor.X, p.Material.BaseColor.Y})
 	}
 	er, eg := collect(expParts, true)
 	ar, ag := collect(actParts, false)

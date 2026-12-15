@@ -966,15 +966,15 @@ func mwsmBuildTopLoad(b *mwsmBuilders, opts mwsmOptions, rng *mwsmRNG) {
 
 	// Hollow top rim cabinet (4 side walls + bottom base so inner tub is recessed cleanly).
 	wallT := 0.055
-	b.cabinet.addBox(0, footH+0.12, 0, w, 0.24, d)                                       // lower motor base
-	b.cabinet.addBox(0, footH+bodyH*0.5, d*0.5-wallT*0.5, w, bodyH, wallT)               // front wall
-	b.cabinet.addBox(0, footH+bodyH*0.5, -d*0.5+wallT*0.5, w, bodyH, wallT)              // back wall
-	b.cabinet.addBox(-w*0.5+wallT*0.5, footH+bodyH*0.5, 0, wallT, bodyH, d-wallT*2)      // left wall
-	b.cabinet.addBox(w*0.5-wallT*0.5, footH+bodyH*0.5, 0, wallT, bodyH, d-wallT*2)       // right wall
-	b.cabinet.addBox(0, cabH-0.015, d*0.5-0.045, w, 0.030, 0.09)                         // front top deck lip
-	b.cabinet.addBox(0, cabH-0.015, -d*0.5+0.075, w, 0.030, 0.15)                        // rear top deck lip
-	b.cabinet.addBox(-w*0.5+0.055, cabH-0.015, 0.015, 0.11, 0.030, d-0.24)               // left deck lip
-	b.cabinet.addBox(w*0.5-0.055, cabH-0.015, 0.015, 0.11, 0.030, d-0.24)                // right deck lip
+	b.cabinet.addBox(0, footH+0.12, 0, w, 0.24, d)                                  // lower motor base
+	b.cabinet.addBox(0, footH+bodyH*0.5, d*0.5-wallT*0.5, w, bodyH, wallT)          // front wall
+	b.cabinet.addBox(0, footH+bodyH*0.5, -d*0.5+wallT*0.5, w, bodyH, wallT)         // back wall
+	b.cabinet.addBox(-w*0.5+wallT*0.5, footH+bodyH*0.5, 0, wallT, bodyH, d-wallT*2) // left wall
+	b.cabinet.addBox(w*0.5-wallT*0.5, footH+bodyH*0.5, 0, wallT, bodyH, d-wallT*2)  // right wall
+	b.cabinet.addBox(0, cabH-0.015, d*0.5-0.045, w, 0.030, 0.09)                    // front top deck lip
+	b.cabinet.addBox(0, cabH-0.015, -d*0.5+0.075, w, 0.030, 0.15)                   // rear top deck lip
+	b.cabinet.addBox(-w*0.5+0.055, cabH-0.015, 0.015, 0.11, 0.030, d-0.24)          // left deck lip
+	b.cabinet.addBox(w*0.5-0.055, cabH-0.015, 0.015, 0.11, 0.030, d-0.24)           // right deck lip
 
 	// Stainless perforated top-load inner drum basket + central spiral agitator.
 	tubR := 0.245

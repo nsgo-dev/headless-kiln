@@ -91,10 +91,10 @@ type tbrkbRGB struct {
 }
 
 type tbrkbSample struct {
-	col        tbrkbRGB
-	height     float64
-	roughness  float64
-	creviceAO  float64
+	col       tbrkbRGB
+	height    float64
+	roughness float64
+	creviceAO float64
 }
 
 func tbrkbDefine(a *app, fs *flag.FlagSet) func(args []string) error {

@@ -567,7 +567,7 @@ func (b *mplrBuilder) buildStanding(centerX, baseY float64, open, padlock, aged 
 		// Iron collar band near base of post.
 		b.iron.addBox(px-postW*0.56, baseY+baseH+0.12, -postW*0.56, px+postW*0.56, baseY+baseH+0.17, postW*0.56)
 		// Iron tie-down ring bolted to outer face of post.
-		ringX := px + side*(postW*0.5 + 0.025)
+		ringX := px + side*(postW*0.5+0.025)
 		ringY := baseY + baseH + 0.88
 		b.iron.addBox(px+side*postW*0.48, ringY-0.03, -0.03, ringX+side*0.015, ringY+0.03, 0.03)
 		b.iron.addTorus(mplrVec3{ringX + side*0.03, ringY - 0.04, 0}, mplrVec3{0, 0, 1}, 0.045, 0.011, 12, 6)
@@ -1179,8 +1179,8 @@ func mplrPivotRotZ(pivot mplrVec3, angle float64) mplrXform {
 	}
 }
 
-func mplrAdd(a, b mplrVec3) mplrVec3         { return mplrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mplrSub(a, b mplrVec3) mplrVec3         { return mplrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mplrAdd(a, b mplrVec3) mplrVec3           { return mplrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mplrSub(a, b mplrVec3) mplrVec3           { return mplrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mplrScale(a mplrVec3, s float64) mplrVec3 { return mplrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mplrCross(a, b mplrVec3) mplrVec3 {

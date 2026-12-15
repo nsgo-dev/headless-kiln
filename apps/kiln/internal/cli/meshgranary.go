@@ -140,7 +140,7 @@ func mgrnyDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mgrnyResult{
-			result:     result{Version: jsonVersion, Command: "meshgranary"},
+			result:      result{Version: jsonVersion, Command: "meshgranary"},
 			mgrnyReport: rep,
 		}
 		if !asJSON {

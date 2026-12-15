@@ -1291,10 +1291,10 @@ type mbrbVec3 struct {
 	x, y, z float64
 }
 
-func mbrbAdd(a, b mbrbVec3) mbrbVec3         { return mbrbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbrbSub(a, b mbrbVec3) mbrbVec3         { return mbrbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbrbAdd(a, b mbrbVec3) mbrbVec3           { return mbrbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbrbSub(a, b mbrbVec3) mbrbVec3           { return mbrbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbrbScale(a mbrbVec3, s float64) mbrbVec3 { return mbrbVec3{a.x * s, a.y * s, a.z * s} }
-func mbrbDot(a, b mbrbVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mbrbDot(a, b mbrbVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mbrbCross(a, b mbrbVec3) mbrbVec3 {
 	return mbrbVec3{

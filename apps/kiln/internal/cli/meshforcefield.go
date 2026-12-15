@@ -654,7 +654,7 @@ func mffdBuildStyleCover(b *mffdBuilder, opts mffdOptions) {
 		p1 := arcPoint(sb[1], 0, 0)
 		mid := p0.add(p1).scale(0.5)
 		segLen := p1.sub(p0).length()
-		yaw := math.Atan2(-(p1.Z - p0.Z), p1.X - p0.X)
+		yaw := math.Atan2(-(p1.Z - p0.Z), p1.X-p0.X)
 		baseDepth := d * 0.44
 
 		// Heavy armored base housing segment.

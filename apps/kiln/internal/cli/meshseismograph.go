@@ -178,10 +178,10 @@ type msmghVec3 struct {
 	x, y, z float64
 }
 
-func msmghAdd3(a, b msmghVec3) msmghVec3       { return msmghVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msmghSub3(a, b msmghVec3) msmghVec3       { return msmghVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msmghAdd3(a, b msmghVec3) msmghVec3         { return msmghVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msmghSub3(a, b msmghVec3) msmghVec3         { return msmghVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msmghMul3(a msmghVec3, s float64) msmghVec3 { return msmghVec3{a.x * s, a.y * s, a.z * s} }
-func msmghDot3(a, b msmghVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
+func msmghDot3(a, b msmghVec3) float64           { return a.x*b.x + a.y*b.y + a.z*b.z }
 func msmghCross3(a, b msmghVec3) msmghVec3 {
 	return msmghVec3{
 		a.y*b.z - a.z*b.y,

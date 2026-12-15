@@ -797,7 +797,7 @@ func msmtAddBellows(mats *msmtMats, cx, y0, cz, scale float64, mirrorX bool) {
 	folds := 5
 	for i := 0; i < folds; i++ {
 		fy0 := y0 + 0.04*s + float64(i)*(0.20*s/float64(folds))
-		fy1 := fy0 + (0.20*s / float64(folds))
+		fy1 := fy0 + (0.20 * s / float64(folds))
 		inset := 0.035 * s
 		if i%2 == 1 {
 			inset = 0.01 * s

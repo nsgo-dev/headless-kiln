@@ -53,14 +53,14 @@ type tcrcbResult struct {
 }
 
 type tcrcbOptions struct {
-	Size       int
-	Style      string
-	Repeat     int
-	Tint       string
-	HasTint    bool
-	TintRGB    tcrcbRGB
-	Wear       float64
-	Seed       int64
+	Size    int
+	Style   string
+	Repeat  int
+	Tint    string
+	HasTint bool
+	TintRGB tcrcbRGB
+	Wear    float64
+	Seed    int64
 }
 
 type tcrcbMaps struct {
@@ -87,44 +87,44 @@ type tcrcbRGB struct {
 }
 
 type tcrcbStyleSpec struct {
-	name             string
-	maskBase         tcrcbRGB
-	maskDark         tcrcbRGB
-	traceColor       tcrcbRGB
-	traceAccent      tcrcbRGB
-	padColor         tcrcbRGB
-	pinColor         tcrcbRGB
-	icBody           tcrcbRGB
-	icMark           tcrcbRGB
-	spreaderColor    tcrcbRGB
-	silkColor        tcrcbRGB
-	smdBody          tcrcbRGB
-	wearColor        tcrcbRGB
-	holeColor        tcrcbRGB
-	maskRough        float64
-	traceRough       float64
-	padRough         float64
-	icRough          float64
-	defaultWear      float64
-	traceWidth       float64
-	viaOuterRadius   float64
-	viaInnerRadius   float64
-	normalStrength   float64
-	hasGlowingBus    bool
-	hasHeatSpreader  bool
-	isVintage        bool
-	microViaGrid     bool
+	name            string
+	maskBase        tcrcbRGB
+	maskDark        tcrcbRGB
+	traceColor      tcrcbRGB
+	traceAccent     tcrcbRGB
+	padColor        tcrcbRGB
+	pinColor        tcrcbRGB
+	icBody          tcrcbRGB
+	icMark          tcrcbRGB
+	spreaderColor   tcrcbRGB
+	silkColor       tcrcbRGB
+	smdBody         tcrcbRGB
+	wearColor       tcrcbRGB
+	holeColor       tcrcbRGB
+	maskRough       float64
+	traceRough      float64
+	padRough        float64
+	icRough         float64
+	defaultWear     float64
+	traceWidth      float64
+	viaOuterRadius  float64
+	viaInnerRadius  float64
+	normalStrength  float64
+	hasGlowingBus   bool
+	hasHeatSpreader bool
+	isVintage       bool
+	microViaGrid    bool
 }
 
 type tcrcbChip struct {
-	cx, cy      float64 // center in grid coordinates [0, gridN)
-	hw, hh      float64 // half-width and half-height in grid units
-	pinsX       int     // pins along top/bottom edges
-	pinsY       int     // pins along left/right edges
-	isSpreader  bool    // brushed metal heat-spreader die pad
-	isDIP       bool    // dual-in-line package (pins on two sides only)
-	pin1Corner  int     // 0..3
-	tone        float64
+	cx, cy     float64 // center in grid coordinates [0, gridN)
+	hw, hh     float64 // half-width and half-height in grid units
+	pinsX      int     // pins along top/bottom edges
+	pinsY      int     // pins along left/right edges
+	isSpreader bool    // brushed metal heat-spreader die pad
+	isDIP      bool    // dual-in-line package (pins on two sides only)
+	pin1Corner int     // 0..3
+	tone       float64
 }
 
 type tcrcbSMD struct {
@@ -150,15 +150,15 @@ type tcrcbVia struct {
 }
 
 type tcrcbBoard struct {
-	gridN      int
-	chips      []tcrcbChip
-	smds       []tcrcbSMD
-	traces     []tcrcbTraceSeg
-	vias       []tcrcbVia
-	traceGrid  [][]int // spatial bucket per cell (gridN * gridN)
-	viaGrid    [][]int
-	chipGrid   [][]int
-	smdGrid    [][]int
+	gridN     int
+	chips     []tcrcbChip
+	smds      []tcrcbSMD
+	traces    []tcrcbTraceSeg
+	vias      []tcrcbVia
+	traceGrid [][]int // spatial bucket per cell (gridN * gridN)
+	viaGrid   [][]int
+	chipGrid  [][]int
+	smdGrid   [][]int
 }
 
 func tcrcbDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -571,8 +571,8 @@ func tcrcbBuildBoard(opts tcrcbOptions, spec tcrcbStyleSpec) *tcrcbBoard {
 				smd := tcrcbSMD{
 					cx:    math.Mod(float64(rx)+float64(rw)*0.5, float64(gridN)),
 					cy:    math.Mod(float64(ry)+float64(rh)*0.5, float64(gridN)),
-					hw:    float64(rw)*0.36,
-					hh:    float64(rh)*0.36,
+					hw:    float64(rw) * 0.36,
+					hh:    float64(rh) * 0.36,
 					horiz: horiz,
 					isCap: tcrcbHash1(hBase+4, seedU^0x19a3) > 0.45,
 					tone:  tcrcbHash1(hBase+5, seedU^0x19a3),

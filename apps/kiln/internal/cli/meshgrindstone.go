@@ -864,8 +864,8 @@ func mgrsBuildElectric(cfg mgrsNormalizedOpts, rng *mgrsRNG, m *mgrsMaterials) {
 		for i := 0; i < guardSegs; i++ {
 			a0 := math.Pi*0.25 + float64(i)/float64(guardSegs)*math.Pi*1.45
 			a1 := math.Pi*0.25 + float64(i+1)/float64(guardSegs)*math.Pi*1.45
-			p0 := [3]float64{wx, motorY + math.Sin(a0)*guardR, math.Cos(a0)*guardR}
-			p1 := [3]float64{wx, motorY + math.Sin(a1)*guardR, math.Cos(a1)*guardR}
+			p0 := [3]float64{wx, motorY + math.Sin(a0)*guardR, math.Cos(a0) * guardR}
+			p1 := [3]float64{wx, motorY + math.Sin(a1)*guardR, math.Cos(a1) * guardR}
 			m.wood.addBeam(p0, p1, wheelW+0.026, 0.016)
 		}
 		// Inner guard side plate.

@@ -309,10 +309,10 @@ func ttrztStylePreset(style string) ttrztStyleConfig {
 			normalStrength:   3.4,
 			aoStrength:       1.45,
 			swatches: []ttrztChipSwatch{
-				{color: ttrztRGB{0.84, 0.83, 0.79}, veinColor: ttrztRGB{0.94, 0.93, 0.90}, roughness: 0.12, heightAdd: 0.17, weight: 0.30},               // pale quartz
-				{color: ttrztRGB{0.71, 0.62, 0.50}, veinColor: ttrztRGB{0.83, 0.75, 0.63}, roughness: 0.18, heightAdd: 0.14, weight: 0.26},               // warm travertine
+				{color: ttrztRGB{0.84, 0.83, 0.79}, veinColor: ttrztRGB{0.94, 0.93, 0.90}, roughness: 0.12, heightAdd: 0.17, weight: 0.30},                // pale quartz
+				{color: ttrztRGB{0.71, 0.62, 0.50}, veinColor: ttrztRGB{0.83, 0.75, 0.63}, roughness: 0.18, heightAdd: 0.14, weight: 0.26},                // warm travertine
 				{color: ttrztRGB{0.80, 0.64, 0.30}, veinColor: ttrztRGB{0.93, 0.80, 0.46}, roughness: 0.13, heightAdd: 0.18, weight: 0.18, isBrass: true}, // gold/brass shards
-				{color: ttrztRGB{0.30, 0.33, 0.37}, veinColor: ttrztRGB{0.44, 0.47, 0.52}, roughness: 0.16, heightAdd: 0.13, weight: 0.26},               // dark slate/basalt chip
+				{color: ttrztRGB{0.30, 0.33, 0.37}, veinColor: ttrztRGB{0.44, 0.47, 0.52}, roughness: 0.16, heightAdd: 0.13, weight: 0.26},                // dark slate/basalt chip
 			},
 		}
 	default: // venetian

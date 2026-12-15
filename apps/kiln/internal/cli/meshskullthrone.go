@@ -1324,7 +1324,7 @@ func msktBuildWarlordThrone(stone, iron, bronze, cloth, bone, dark, flame *msktM
 	haloCenter := msktVec3{0, seatTopY + backH*0.26, backZ - 0.04}
 	for i := 0; i < nSwords; i++ {
 		u := float64(i)/float64(nSwords-1)*2.0 - 1.0 // -1 .. +1
-		angle := u * 1.02 + rng.rangeF(-0.04, 0.04)
+		angle := u*1.02 + rng.rangeF(-0.04, 0.04)
 		// Central swords tower highest; outer swords fan wider.
 		swordLen := backH * (0.86 - 0.24*math.Abs(u) + rng.rangeF(-0.05, 0.05))
 		dir := msktVec3{math.Sin(angle), math.Cos(angle), rng.rangeF(-0.06, 0.08)}.norm()

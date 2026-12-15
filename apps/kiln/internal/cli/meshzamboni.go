@@ -1440,7 +1440,7 @@ func (b *mzmbiBuilder) mzmbiBuildArena(cfg mzmbiOptions) {
 	// Wrap-around stainless operator handrails & rear work-lamp arch.
 	railTopY := 1.88
 	for _, s := range []float64{-1, 1} {
-		rx := s * (w*0.42)
+		rx := s * (w * 0.42)
 		b.stainless.addCylinder(mzmbiV3{rx, deckY, -1.34}, mzmbiV3{rx, railTopY, -1.34}, 0.020, 0.020, 10, true, true)
 		b.stainless.addCylinder(mzmbiV3{rx, deckY, -0.56}, mzmbiV3{rx, railTopY - 0.18, -0.56}, 0.020, 0.020, 10, true, true)
 		b.stainless.addCylinder(mzmbiV3{rx, railTopY, -1.34}, mzmbiV3{rx, railTopY - 0.18, -0.56}, 0.020, 0.020, 10, true, true)

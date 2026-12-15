@@ -782,8 +782,8 @@ func mcltCoalBuildTimber(m *mcltCoalMaterials, opts mcltCoalOptions, w, d, h flo
 // screening house with roof monitor, long inclined steel-truss conveyor bridge,
 // twin inverted-pyramid discharge hoppers, catwalk, caged ladder, and coal heaps.
 func mcltCoalBuildTipple(m *mcltCoalMaterials, opts mcltCoalOptions, w, d, h float64, rng *mcltCoalRNG) {
-	clearH := h * 0.38     // ~6.25m clearance for hopper cars underneath
-	houseH := h * 0.34     // ~5.6m screening house walls
+	clearH := h * 0.38 // ~6.25m clearance for hopper cars underneath
+	houseH := h * 0.34 // ~5.6m screening house walls
 	houseTopY := clearH + houseH
 	roofRise := h - houseTopY - 0.85
 

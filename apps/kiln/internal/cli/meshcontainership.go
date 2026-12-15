@@ -183,10 +183,10 @@ type mcntsVec3 struct {
 	x, y, z float64
 }
 
-func mcntsAdd(a, b mcntsVec3) mcntsVec3         { return mcntsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcntsSub(a, b mcntsVec3) mcntsVec3         { return mcntsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcntsAdd(a, b mcntsVec3) mcntsVec3           { return mcntsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcntsSub(a, b mcntsVec3) mcntsVec3           { return mcntsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcntsScale(a mcntsVec3, s float64) mcntsVec3 { return mcntsVec3{a.x * s, a.y * s, a.z * s} }
-func mcntsDot(a, b mcntsVec3) float64           { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mcntsDot(a, b mcntsVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mcntsCross(a, b mcntsVec3) mcntsVec3 {
 	return mcntsVec3{

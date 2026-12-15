@@ -473,7 +473,7 @@ func tplscEvalAged(u, v float64, rep int, wear float64, hasTint bool, tint tplsc
 	}
 	col = tplscLerpRGB(col, chalkHighlight, blisterDome*0.35)
 	// Micro-grain luminance variation.
-	grainDelta := (microGrain - 0.5)*0.055 + (grit - 0.5)*0.025
+	grainDelta := (microGrain-0.5)*0.055 + (grit-0.5)*0.025
 	col = tplscRGB{
 		r: tplscClamp(col.r+grainDelta, 0, 1),
 		g: tplscClamp(col.g+grainDelta*0.98, 0, 1),

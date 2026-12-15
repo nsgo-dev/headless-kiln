@@ -653,7 +653,7 @@ func miglBuildSnowStyle(b *miglBuilder, opts miglOptions, rng *miglRNG) {
 
 	// Spiral-coursed beveled snow blocks across courses tiers, leaving a smoke vent at top.
 	courses := opts.Courses
-	maxElev := 0.90 // Leave top ~10% open for smoke vent
+	maxElev := 0.90   // Leave top ~10% open for smoke vent
 	winAngle := -0.62 // Front-left upper quadrant window
 	winHalfAng := 0.24
 	winTierLo := courses / 2

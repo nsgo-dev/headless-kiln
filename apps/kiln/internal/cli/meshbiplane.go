@@ -190,32 +190,32 @@ func (m *mbplnMaterials) all() []*mbplnSubmesh {
 }
 
 type mbplnLayout struct {
-	span          float64 // Total wingspan (X)
-	length        float64 // Total fuselage length (Z)
-	height        float64 // Target overall height (Y)
-	fuseHalfW     float64 // Max fuselage half-width
-	fuseHalfH     float64 // Max fuselage half-height
-	noseZ         float64 // Firewall / front cowling Z
-	tailZ         float64 // Tailpost Z
-	wingZ         float64 // Lower wing quarter-chord Z
-	stagger       float64 // Forward offset of upper wing relative to lower wing
-	wingGap       float64 // Vertical separation between lower and upper wing
-	upperWingY    float64 // Upper wing root Y in local frame
-	lowerWingY    float64 // Lower wing root Y in local frame
-	chord         float64 // Wing chord
-	dihedral      float64 // Lower wing dihedral angle (radians)
-	cockpitZ      float64 // Cockpit center Z
-	wheelZ        float64 // Main wheel axle Z
-	wheelY        float64 // Main wheel axle Y (negative in local frame)
-	wheelRadius   float64 // Main wheel outer radius
-	wheelTrack    float64 // Half-track width of main landing gear
-	tailSkidZ     float64 // Tail skid/wheel contact Z
-	tailSkidY     float64 // Tail skid/wheel bottom Y in local frame
-	propZ         float64 // Propeller hub Z
-	propRadius    float64 // Propeller blade radius
-	propAngleRad  float64 // Propeller rotation angle in radians
-	cowlRadius    float64 // Engine cowling radius
-	cowlLength    float64 // Engine cowling length
+	span         float64 // Total wingspan (X)
+	length       float64 // Total fuselage length (Z)
+	height       float64 // Target overall height (Y)
+	fuseHalfW    float64 // Max fuselage half-width
+	fuseHalfH    float64 // Max fuselage half-height
+	noseZ        float64 // Firewall / front cowling Z
+	tailZ        float64 // Tailpost Z
+	wingZ        float64 // Lower wing quarter-chord Z
+	stagger      float64 // Forward offset of upper wing relative to lower wing
+	wingGap      float64 // Vertical separation between lower and upper wing
+	upperWingY   float64 // Upper wing root Y in local frame
+	lowerWingY   float64 // Lower wing root Y in local frame
+	chord        float64 // Wing chord
+	dihedral     float64 // Lower wing dihedral angle (radians)
+	cockpitZ     float64 // Cockpit center Z
+	wheelZ       float64 // Main wheel axle Z
+	wheelY       float64 // Main wheel axle Y (negative in local frame)
+	wheelRadius  float64 // Main wheel outer radius
+	wheelTrack   float64 // Half-track width of main landing gear
+	tailSkidZ    float64 // Tail skid/wheel contact Z
+	tailSkidY    float64 // Tail skid/wheel bottom Y in local frame
+	propZ        float64 // Propeller hub Z
+	propRadius   float64 // Propeller blade radius
+	propAngleRad float64 // Propeller rotation angle in radians
+	cowlRadius   float64 // Engine cowling radius
+	cowlLength   float64 // Engine cowling length
 }
 
 func mbplnBuild(opts mbplnOptions) (*scenemodel.Built, mbplnReport, error) {

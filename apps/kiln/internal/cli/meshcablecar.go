@@ -845,7 +845,7 @@ func mcbcrBuildStreet(ms *mcbcrMeshSet, open bool, rng *mcbcrRNG) {
 		// Secondary track brake lever.
 		mcbcrAddCylinder(ms.brass,
 			[3]float64{0.10, deckY + 0.16, gripZ + endSign*0.08},
-			[3]float64{0.10, deckY + 1.12, gripZ + endSign*(0.08 + leverTilt*0.65)},
+			[3]float64{0.10, deckY + 1.12, gripZ + endSign*(0.08+leverTilt*0.65)},
 			0.018, 0.016, 8, true, true)
 
 		// Front/rear brass-bezeled headlamp mounted on the dasher apron.
@@ -1448,7 +1448,7 @@ func mcbcrAddSlattedBench(wood, steel *mcbcrSubmesh, cx, floorY, cz, length, fac
 		mcbcrAddBox(wood, backX, by, cz, 0.032, 0.085, length)
 	}
 	// Cast-iron bench legs and armrests.
-	for _, zOff := range []float64{-length*0.44, 0, length * 0.44} {
+	for _, zOff := range []float64{-length * 0.44, 0, length * 0.44} {
 		mcbcrAddBox(steel, cx-0.12, floorY+0.21, cz+zOff, 0.04, 0.42, 0.04)
 		mcbcrAddBox(steel, cx+0.12, floorY+0.21, cz+zOff, 0.04, 0.42, 0.04)
 		mcbcrAddBox(steel, cx, seatY-0.02, cz+zOff, 0.32, 0.04, 0.04)

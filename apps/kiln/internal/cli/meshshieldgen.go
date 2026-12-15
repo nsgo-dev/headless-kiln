@@ -198,10 +198,10 @@ type msgnVec3 struct {
 	x, y, z float64
 }
 
-func msgnAdd3(a, b msgnVec3) msgnVec3      { return msgnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msgnSub3(a, b msgnVec3) msgnVec3      { return msgnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msgnAdd3(a, b msgnVec3) msgnVec3         { return msgnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msgnSub3(a, b msgnVec3) msgnVec3         { return msgnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msgnMul3(a msgnVec3, s float64) msgnVec3 { return msgnVec3{a.x * s, a.y * s, a.z * s} }
-func msgnDot3(a, b msgnVec3) float64       { return a.x*b.x + a.y*b.y + a.z*b.z }
+func msgnDot3(a, b msgnVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func msgnCross3(a, b msgnVec3) msgnVec3 {
 	return msgnVec3{

@@ -213,19 +213,19 @@ type mobkrSlot struct {
 }
 
 type mobkrParts struct {
-	roseGranite  *mobkrMesh
-	sandstone    *mobkrMesh
-	gildedGold   *mobkrMesh
-	agedBronze   *mobkrMesh
-	runicBasalt  *mobkrMesh
-	carvedSlate  *mobkrMesh
-	arcaneBrass  *mobkrMesh
-	obsidian     *mobkrMesh
-	ashenBasalt  *mobkrMesh
-	forgedIron   *mobkrMesh
-	solarFlame   *mobkrMesh
-	arcaneCyan   *mobkrMesh
-	cursedRift   *mobkrMesh
+	roseGranite *mobkrMesh
+	sandstone   *mobkrMesh
+	gildedGold  *mobkrMesh
+	agedBronze  *mobkrMesh
+	runicBasalt *mobkrMesh
+	carvedSlate *mobkrMesh
+	arcaneBrass *mobkrMesh
+	obsidian    *mobkrMesh
+	ashenBasalt *mobkrMesh
+	forgedIron  *mobkrMesh
+	solarFlame  *mobkrMesh
+	arcaneCyan  *mobkrMesh
+	cursedRift  *mobkrMesh
 }
 
 func mobkrNewParts() *mobkrParts {

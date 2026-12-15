@@ -706,11 +706,11 @@ func mnwsAddDrinkCooler(b *mnwsBuilder, rng *mnwsRNG, x0, y0, z0, x1, y1, z1 flo
 	}
 	wall := 0.035
 	// Outer shell: back, left, right, top, bottom
-	b.addBox(mnwsMatDark, x0, y0, z0, x1, y1, z0+wall)             // back
-	b.addBox(mnwsMatBody, x0, y0, z0, x0+wall, y1, z1)             // left
-	b.addBox(mnwsMatBody, x1-wall, y0, z0, x1, y1, z1)             // right
-	b.addBox(mnwsMatBody, x0, y1-wall, z0, x1, y1, z1)             // top
-	b.addBox(mnwsMatDark, x0, y0, z0, x1, y0+0.14, z1)             // compressor base
+	b.addBox(mnwsMatDark, x0, y0, z0, x1, y1, z0+wall)                           // back
+	b.addBox(mnwsMatBody, x0, y0, z0, x0+wall, y1, z1)                           // left
+	b.addBox(mnwsMatBody, x1-wall, y0, z0, x1, y1, z1)                           // right
+	b.addBox(mnwsMatBody, x0, y1-wall, z0, x1, y1, z1)                           // top
+	b.addBox(mnwsMatDark, x0, y0, z0, x1, y0+0.14, z1)                           // compressor base
 	b.addBox(mnwsMatTrim, x0+0.05, y0+0.03, z1-0.01, x1-0.05, y0+0.11, z1+0.008) // vent grille
 
 	// Illuminated interior back panel
@@ -769,11 +769,11 @@ func mnwsBuildNYC(b *mnwsBuilder, rng *mnwsRNG, w, d, h float64) {
 	b.addBox(mnwsMatCounter, -hw+wallT, plinthH, -hd+wallT, hw-wallT, plinthH+0.04, hd-wallT)
 
 	// 2. Main steel kiosk enclosure: back wall, left/right side walls, lower front wall
-	b.addBox(mnwsMatBody, -hw, plinthH, -hd, hw, canopyY, -hd+wallT)                  // back wall
-	b.addBox(mnwsMatBody, -hw, plinthH, -hd, -hw+wallT, canopyY, hd)                  // left wall
-	b.addBox(mnwsMatBody, hw-wallT, plinthH, -hd, hw, canopyY, hd)                    // right wall
-	b.addBox(mnwsMatBody, -hw, plinthH, hd-wallT, hw, counterY, hd)                   // lower front wall
-	b.addBox(mnwsMatBody, -hw, canopyY-0.28, hd-wallT, hw, canopyY, hd)               // upper front header wall
+	b.addBox(mnwsMatBody, -hw, plinthH, -hd, hw, canopyY, -hd+wallT)                         // back wall
+	b.addBox(mnwsMatBody, -hw, plinthH, -hd, -hw+wallT, canopyY, hd)                         // left wall
+	b.addBox(mnwsMatBody, hw-wallT, plinthH, -hd, hw, canopyY, hd)                           // right wall
+	b.addBox(mnwsMatBody, -hw, plinthH, hd-wallT, hw, counterY, hd)                          // lower front wall
+	b.addBox(mnwsMatBody, -hw, canopyY-0.28, hd-wallT, hw, canopyY, hd)                      // upper front header wall
 	b.addBox(mnwsMatDark, -hw+wallT, canopyY-0.30, hd-0.14, hw-wallT, canopyY-0.18, hd+0.02) // retracted roll-up shutter box
 
 	// Corner steel bumper guards & vertical pilasters
@@ -1102,10 +1102,10 @@ func mnwsBuildTokyo(b *mnwsBuilder, rng *mnwsRNG, w, d, h float64) {
 	b.addBox(mnwsMatCounter, -hw+wallT, plinthH, -hd+wallT, hw-wallT, plinthH+0.03, hd-wallT)
 
 	// 2. Modular commuter kiosk shell (sleek charcoal steel + crisp anodized aluminum trim)
-	b.addBox(mnwsMatBody, -hw, plinthH, -hd, hw, headerY, -hd+wallT)       // back wall
-	b.addBox(mnwsMatBody, -hw, plinthH, -hd, -hw+wallT, headerY, hd)       // left wall
-	b.addBox(mnwsMatBody, hw-wallT, plinthH, -hd, hw, headerY, hd)         // right wall
-	b.addBox(mnwsMatBody, -hw, plinthH, hd-wallT, hw, counterY, hd)        // lower front apron
+	b.addBox(mnwsMatBody, -hw, plinthH, -hd, hw, headerY, -hd+wallT) // back wall
+	b.addBox(mnwsMatBody, -hw, plinthH, -hd, -hw+wallT, headerY, hd) // left wall
+	b.addBox(mnwsMatBody, hw-wallT, plinthH, -hd, hw, headerY, hd)   // right wall
+	b.addBox(mnwsMatBody, -hw, plinthH, hd-wallT, hw, counterY, hd)  // lower front apron
 
 	// Horizontal aluminum architectural reveal strips on side walls
 	for _, ry := range []float64{counterY, 0.5 * (counterY + headerY), headerY - 0.06} {

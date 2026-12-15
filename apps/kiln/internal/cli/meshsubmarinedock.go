@@ -250,8 +250,8 @@ type msbdVec3 struct {
 	x, y, z float64
 }
 
-func msbdAdd(a, b msbdVec3) msbdVec3          { return msbdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msbdSub(a, b msbdVec3) msbdVec3          { return msbdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msbdAdd(a, b msbdVec3) msbdVec3              { return msbdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msbdSub(a, b msbdVec3) msbdVec3              { return msbdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msbdScaleVec(a msbdVec3, s float64) msbdVec3 { return msbdVec3{a.x * s, a.y * s, a.z * s} }
 
 func msbdCross(a, b msbdVec3) msbdVec3 {

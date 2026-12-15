@@ -30,16 +30,16 @@ var meshrifleCommand = &command{
 }
 
 type mrflOptions struct {
-	Preset         string
-	Scale          float64
-	Scope          bool
-	ScopeSet       bool
-	Bipod          bool
-	BipodSet       bool
-	Suppressor     bool
-	SuppressorSet  bool
-	Finish         string
-	Seed           int64
+	Preset        string
+	Scale         float64
+	Scope         bool
+	ScopeSet      bool
+	Bipod         bool
+	BipodSet      bool
+	Suppressor    bool
+	SuppressorSet bool
+	Finish        string
+	Seed          int64
 }
 
 type mrflReport struct {
@@ -1172,7 +1172,7 @@ func mrflBuildBullpup(mats *mrflMats, scope, bipod, suppressor bool, rng *mrflRN
 
 	// Rear-mounted bullpup magazine behind pistol grip.
 	magLean := rng.rangeF(0.0, 0.012)
-	mats.magazine.addOrientedBox(mrflVec3{-0.155, -0.030, 0.0}, mrflVec3{-0.138+magLean, -0.175, 0.0}, 0.060, 0.026)
+	mats.magazine.addOrientedBox(mrflVec3{-0.155, -0.030, 0.0}, mrflVec3{-0.138 + magLean, -0.175, 0.0}, 0.060, 0.026)
 	mats.furniture.addBox(-0.136+magLean, -0.180, 0.0, 0.066, 0.012, 0.030)
 
 	// Forward thumbhole pistol grip + full-hand knuckle guard + angled foregrip.
@@ -1284,7 +1284,7 @@ func mrflBuildRack(mats *mrflMats, scope, bipod, suppressor bool, rng *mrflRNG) 
 	for _, side := range []float64{-1, 1} {
 		px := side * (rackW*0.5 - 0.028)
 		mats.receiver.addBox(px, rackH*0.5+0.035, -0.10, 0.042, rackH, 0.042)
-		mats.receiver.addOrientedBox(mrflVec3{px, 0.07, 0.14}, mrflVec3{px, rackH*0.72, -0.09}, 0.028, 0.032)
+		mats.receiver.addOrientedBox(mrflVec3{px, 0.07, 0.14}, mrflVec3{px, rackH * 0.72, -0.09}, 0.028, 0.032)
 		// Base steel corner brackets.
 		mats.steel.addBox(px, 0.035, 0.0, 0.050, 0.076, rackD+0.012)
 	}

@@ -190,10 +190,10 @@ type mdstVec3 struct {
 	x, y, z float64
 }
 
-func mdstAdd(a, b mdstVec3) mdstVec3         { return mdstVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mdstSub(a, b mdstVec3) mdstVec3         { return mdstVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mdstAdd(a, b mdstVec3) mdstVec3           { return mdstVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mdstSub(a, b mdstVec3) mdstVec3           { return mdstVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mdstScale(a mdstVec3, s float64) mdstVec3 { return mdstVec3{a.x * s, a.y * s, a.z * s} }
-func mdstDot(a, b mdstVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mdstDot(a, b mdstVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mdstCross(a, b mdstVec3) mdstVec3 {
 	return mdstVec3{
@@ -878,8 +878,8 @@ func mdstAddPotStillCore(s *mdstSlots, cx, cz, scale float64, glow bool, rng *md
 	}
 	// Firebox handle.
 	s.trim.addCylinder(
-		mdstVec3{cx + 0.16*scale, 0.27*scale, doorZ + 0.06*scale},
-		mdstVec3{cx + 0.22*scale, 0.27*scale, doorZ + 0.10*scale},
+		mdstVec3{cx + 0.16*scale, 0.27 * scale, doorZ + 0.06*scale},
+		mdstVec3{cx + 0.22*scale, 0.27 * scale, doorZ + 0.10*scale},
 		0.014*scale, 0.014*scale, 8, true, true,
 	)
 	// Rear brick chimney flue stub.

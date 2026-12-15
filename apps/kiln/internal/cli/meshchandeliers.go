@@ -1107,7 +1107,7 @@ func mchndAddAntlerBeam(
 		x := math.Cos(ang) * (rHub + (rx-rHub)*radFrac)
 		z := math.Sin(ang) * (rHub + (rz-rHub)*radFrac)
 		// Sweeps outward, dips slightly, then curves upward like real red-deer/elk beams.
-		y := hubY + (-0.04*math.Sin(t*math.Pi) + 0.26*t*t) * scale
+		y := hubY + (-0.04*math.Sin(t*math.Pi)+0.26*t*t)*scale
 		pts[i] = [3]float64{x, y, z}
 	}
 	antlerB.addTubePath(pts, 0.024*scale, 0.006*scale, 8)

@@ -179,10 +179,10 @@ type mwktVec3 struct {
 	x, y, z float64
 }
 
-func mwktAdd(a, b mwktVec3) mwktVec3         { return mwktVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mwktSub(a, b mwktVec3) mwktVec3         { return mwktVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mwktAdd(a, b mwktVec3) mwktVec3            { return mwktVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mwktSub(a, b mwktVec3) mwktVec3            { return mwktVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mwktScale3(a mwktVec3, s float64) mwktVec3 { return mwktVec3{a.x * s, a.y * s, a.z * s} }
-func mwktDot(a, b mwktVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mwktDot(a, b mwktVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mwktCross(a, b mwktVec3) mwktVec3 {
 	return mwktVec3{

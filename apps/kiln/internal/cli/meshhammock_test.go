@@ -16,9 +16,9 @@ func TestMeshHammockAllStylesAndValidity(t *testing.T) {
 	dir := t.TempDir()
 
 	styles := []struct {
-		name        string
-		minSubmesh  int
-		expectMat   string
+		name       string
+		minSubmesh int
+		expectMat  string
 	}{
 		{"stand", 6, "laminated_teak"},
 		{"pirate", 6, "oak_timber"},

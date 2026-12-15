@@ -441,7 +441,7 @@ func tcrgrEvalRust(
 	macroRust := tcrgrPeriodicFBM(u, v, 4, 4, 4, seed^0x303)
 	midRust := tcrgrPeriodicFBM(u*1.0+0.17, v*1.0+0.31, 8, 8, 4, seed^0x404)
 	f1, f2, _ := tcrgrPeriodicVoronoi(u, v, 10, 10, seed^0x505)
-	blister := tcrgrClamp01(1.0 - (f2 - f1)*3.2)
+	blister := tcrgrClamp01(1.0 - (f2-f1)*3.2)
 	pitting := tcrgrPeriodicFBM(u, v, 24, 24, 3, seed^0x606)
 
 	// Vertical rust streaks running downward from overlap seams and bolt washers.
@@ -483,7 +483,7 @@ func tcrgrEvalRust(
 
 	// Heightmap: sinusoidal ribs + sheet overlap step + pitted rust crust + raised hex bolts.
 	hVal := 0.16 + 0.56*sinWave + sheetOverlapLift - 0.08*seamCrevice
-	hVal += rustMask * ((pitting - 0.45)*0.11 + blister*0.04 - deepRust*0.03)
+	hVal += rustMask * ((pitting-0.45)*0.11 + blister*0.04 - deepRust*0.03)
 	hVal += boltHeight*0.18 - boltCrevice*0.04
 
 	// Roughness: shiny bare steel peaks (~0.24-0.38) vs rough pitted iron oxide (~0.80-0.96).
@@ -802,7 +802,7 @@ func tcrgrVerticalDripField(u, v float64, ribs, sheetRows int, rowV float64, see
 	rowKey := uint64(((int(math.Floor(rowPos)) % sheetRows) + sheetRows) % sheetRows)
 	lengthFactor := 0.45 + 0.95*tcrgrHash2D(int(ribKey), int(rowKey), seed^0x902)
 
-	vert := math.Exp(-dv * 5.2 / lengthFactor) * tcrgrSmoothstep(0.0, 0.015, dv)
+	vert := math.Exp(-dv*5.2/lengthFactor) * tcrgrSmoothstep(0.0, 0.015, dv)
 	streakTex := 0.65 + 0.35*tcrgrPeriodicFBM(u, v, ribs*2, 12, 2, seed^0x903)
 	return tcrgrClamp01(horiz * vert * streakTex)
 }

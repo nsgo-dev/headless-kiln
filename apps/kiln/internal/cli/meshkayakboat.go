@@ -1711,10 +1711,10 @@ func mkykbAddTri(sm *mkykbSubmesh, a, b, c mkykbVec3) {
 // Math, Color, PRNG, and IO Helpers
 // ---------------------------------------------------------------------------
 
-func mkykbAdd(a, b mkykbVec3) mkykbVec3          { return mkykbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mkykbSub(a, b mkykbVec3) mkykbVec3          { return mkykbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mkykbAdd(a, b mkykbVec3) mkykbVec3           { return mkykbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mkykbSub(a, b mkykbVec3) mkykbVec3           { return mkykbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mkykbScale(a mkykbVec3, s float64) mkykbVec3 { return mkykbVec3{a.x * s, a.y * s, a.z * s} }
-func mkykbLen(a mkykbVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mkykbLen(a mkykbVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mkykbCross(a, b mkykbVec3) mkykbVec3 {
 	return mkykbVec3{

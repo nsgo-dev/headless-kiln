@@ -715,8 +715,8 @@ func msynBuildAnalog(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 		baseY = standTop + 0.015
 	} else {
 		// Rubber desktop feet.
-		for _, sx := range []float64{-bodyW*0.44, bodyW*0.44} {
-			for _, sz := range []float64{-bodyD*0.40, bodyD*0.40} {
+		for _, sx := range []float64{-bodyW * 0.44, bodyW * 0.44} {
+			for _, sz := range []float64{-bodyD * 0.40, bodyD * 0.40} {
 				msynAddCylinder(b.stand, msynVec3{sx, 0, sz}, msynVec3{sx, baseY, sz}, 0.018, 0.015, 10, true, true)
 			}
 		}
@@ -729,7 +729,7 @@ func msynBuildAnalog(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 	// Angled upper control panel cabinet (Minimoog-inspired tilted faceplate).
 	tiltRad := 0.62 // ~35.5 deg tilted toward player (+Z)
 	panelDepth := 0.21
-	panelCenter := msynVec3{0, baseY + baseH + panelH*0.46, -bodyD*0.24}
+	panelCenter := msynVec3{0, baseY + baseH + panelH*0.46, -bodyD * 0.24}
 	panelBasis := msynBasisRotX(tiltRad)
 	msynAddOrientedBox(b.chassis, panelCenter, panelBasis, innerW, 0.036, panelDepth)
 
@@ -966,15 +966,15 @@ func msynBuildStage(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 		halfW := upperW * 0.40
 		for _, sx := range []float64{-halfW, halfW} {
 			// Vertical/angled upper-tier riser columns.
-			msynAddCylinder(b.stand, msynVec3{sx, tier1Y, -lowerD*0.36}, msynVec3{sx, tier2Y + 0.03, -lowerD*0.42}, 0.015, 0.014, 10, true, true)
+			msynAddCylinder(b.stand, msynVec3{sx, tier1Y, -lowerD * 0.36}, msynVec3{sx, tier2Y + 0.03, -lowerD * 0.42}, 0.015, 0.014, 10, true, true)
 			// Upper cantilevered support arms tilted slightly toward player.
-			msynAddCylinder(b.stand, msynVec3{sx, tier2Y + 0.02, -lowerD*0.42}, msynVec3{sx, tier2Y - 0.03, -lowerD*0.42 + upperD*0.85}, 0.013, 0.012, 10, true, true)
+			msynAddCylinder(b.stand, msynVec3{sx, tier2Y + 0.02, -lowerD * 0.42}, msynVec3{sx, tier2Y - 0.03, -lowerD*0.42 + upperD*0.85}, 0.013, 0.012, 10, true, true)
 		}
 		// Upper crossbar.
-		msynAddCylinder(b.stand, msynVec3{-halfW, tier2Y + 0.01, -lowerD*0.42}, msynVec3{halfW, tier2Y + 0.01, -lowerD*0.42}, 0.013, 0.013, 10, true, true)
+		msynAddCylinder(b.stand, msynVec3{-halfW, tier2Y + 0.01, -lowerD * 0.42}, msynVec3{halfW, tier2Y + 0.01, -lowerD * 0.42}, 0.013, 0.013, 10, true, true)
 	} else {
 		// Compact studio riser brackets between lower and upper tiers.
-		for _, sx := range []float64{-upperW*0.38, upperW*0.38} {
+		for _, sx := range []float64{-upperW * 0.38, upperW * 0.38} {
 			msynAddBox(b.stand, sx, tier1Y+0.12, -lowerD*0.36, 0.026, 0.20, 0.04)
 		}
 	}
@@ -989,15 +989,15 @@ func msynBuildStage(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 	msynAddPitchModWheels(b, msynVec3{-lowerW*0.5 + 0.085, tier1Y + lowerH + 0.002, lowerD*0.5 - 0.085}, msynIdentityBasis(), 0.024, 0.014)
 
 	// Workstation center LCD and drawbar/slider strip.
-	msynAddOscilloscope(b, msynVec3{0, tier1Y + lowerH, -lowerD*0.20}, msynIdentityBasis(), 0.14, 0.068, opts.Lit, rng)
+	msynAddOscilloscope(b, msynVec3{0, tier1Y + lowerH, -lowerD * 0.20}, msynIdentityBasis(), 0.14, 0.068, opts.Lit, rng)
 	for i := 0; i < 6; i++ {
 		lx := -lowerW*0.36 + float64(i)*0.032
-		msynAddSlider(b, msynVec3{lx, tier1Y + lowerH, -lowerD*0.18}, msynIdentityBasis(), 0.085, rng.rangeF(0.2, 0.85))
+		msynAddSlider(b, msynVec3{lx, tier1Y + lowerH, -lowerD * 0.18}, msynIdentityBasis(), 0.085, rng.rangeF(0.2, 0.85))
 	}
 
 	// Upper tier: angled lead/pad synthesizer.
 	upperBasis := msynBasisRotX(0.20)
-	upperCenter := msynVec3{0, tier2Y + 0.045, -lowerD*0.18}
+	upperCenter := msynVec3{0, tier2Y + 0.045, -lowerD * 0.18}
 	upperH := 0.072
 	msynAddOrientedBox(b.chassis, upperCenter, upperBasis, upperW-0.04, upperH, upperD)
 	for _, side := range []float64{-1, 1} {
@@ -1022,20 +1022,20 @@ func msynBuildStage(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 
 	// Sheet-music rack mounted above the upper tier.
 	rackBasis := msynBasisRotX(1.18)
-	rackCenter := msynVec3{0, tier2Y + 0.24, -lowerD*0.44}
+	rackCenter := msynVec3{0, tier2Y + 0.24, -lowerD * 0.44}
 	msynAddOrientedBox(b.stand, rackCenter, rackBasis, 0.44, 0.008, 0.24)
 	// Music rack bottom lip ledge.
 	msynAddOrientedBox(b.stand, msynVec3{0, tier2Y + 0.13, -lowerD*0.44 + 0.04}, msynIdentityBasis(), 0.44, 0.010, 0.045)
 	// Support struts connecting rack to upper rear chassis.
 	for _, sx := range []float64{-0.14, 0.14} {
-		msynAddCylinder(b.stand, msynVec3{sx, tier2Y + 0.06, -lowerD*0.36}, msynVec3{sx, tier2Y + 0.14, -lowerD*0.44}, 0.006, 0.006, 8, true, true)
+		msynAddCylinder(b.stand, msynVec3{sx, tier2Y + 0.06, -lowerD * 0.36}, msynVec3{sx, tier2Y + 0.14, -lowerD * 0.44}, 0.006, 0.006, 8, true, true)
 	}
 
 	// Optional audio/MIDI interconnect cables between upper and lower tiers.
 	if opts.Cables {
-		for _, sx := range []float64{-upperW*0.22, upperW*0.22} {
-			p0 := msynVec3{sx, tier2Y + 0.04, -lowerD*0.33}
-			p1 := msynVec3{sx * 1.1, tier1Y + lowerH*0.5, -lowerD*0.50}
+		for _, sx := range []float64{-upperW * 0.22, upperW * 0.22} {
+			p0 := msynVec3{sx, tier2Y + 0.04, -lowerD * 0.33}
+			p1 := msynVec3{sx * 1.1, tier1Y + lowerH*0.5, -lowerD * 0.50}
 			msynAddPatchCable(b, p0, p1, msynVec3{0, 0, -1}, 0.08, 0.005)
 		}
 	}
@@ -1140,17 +1140,17 @@ func msynBuildGroovebox(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 	tiltRad := 0.14
 	if opts.Stand {
 		// Angled desktop studio riser stand.
-		for _, sx := range []float64{-w*0.40, w*0.40} {
+		for _, sx := range []float64{-w * 0.40, w * 0.40} {
 			msynAddBox(b.stand, sx, 0.012, 0, 0.024, 0.024, d*0.92)
-			msynAddCylinder(b.stand, msynVec3{sx, 0.018, -d*0.36}, msynVec3{sx, 0.12, -d*0.36}, 0.010, 0.010, 8, true, true)
-			msynAddCylinder(b.stand, msynVec3{sx, 0.018, d*0.34}, msynVec3{sx, 0.048, d*0.34}, 0.010, 0.010, 8, true, true)
+			msynAddCylinder(b.stand, msynVec3{sx, 0.018, -d * 0.36}, msynVec3{sx, 0.12, -d * 0.36}, 0.010, 0.010, 8, true, true)
+			msynAddCylinder(b.stand, msynVec3{sx, 0.018, d * 0.34}, msynVec3{sx, 0.048, d * 0.34}, 0.010, 0.010, 8, true, true)
 		}
-		msynAddCylinder(b.stand, msynVec3{-w*0.40, 0.06, -d*0.36}, msynVec3{w*0.40, 0.06, -d*0.36}, 0.009, 0.009, 8, true, true)
+		msynAddCylinder(b.stand, msynVec3{-w * 0.40, 0.06, -d * 0.36}, msynVec3{w * 0.40, 0.06, -d * 0.36}, 0.009, 0.009, 8, true, true)
 		baseY = 0.048
 		tiltRad = 0.24
 	} else {
-		for _, sx := range []float64{-w*0.42, w*0.42} {
-			for _, sz := range []float64{-d*0.40, d*0.40} {
+		for _, sx := range []float64{-w * 0.42, w * 0.42} {
+			for _, sz := range []float64{-d * 0.40, d * 0.40} {
 				msynAddCylinder(b.stand, msynVec3{sx, 0, sz}, msynVec3{sx, baseY, sz}, 0.012, 0.010, 8, true, true)
 			}
 		}
@@ -1171,7 +1171,7 @@ func msynBuildGroovebox(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 	// 4x4 MPC-style velocity drum pad grid on left-front quadrant.
 	padSize := math.Min(0.036, (innerW*0.48)/4.6)
 	padGap := padSize * 1.18
-	padOriginX := -innerW*0.24
+	padOriginX := -innerW * 0.24
 	padOriginZ := d * 0.14
 	for r := 0; r < 4; r++ {
 		for c := 0; c < 4; c++ {
@@ -1248,11 +1248,11 @@ func msynBuildCyber(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 			// Lower base runner on floor.
 			msynAddBox(b.stand, sx, 0.02, 0, 0.048, 0.04, 0.48)
 			// Swept diagonal spine blade.
-			msynAddCylinder(b.stand, msynVec3{sx, 0.03, -0.18}, msynVec3{sx, standH*0.55, 0.14}, 0.024, 0.020, 6, true, true)
-			msynAddCylinder(b.stand, msynVec3{sx, standH*0.55, 0.14}, msynVec3{sx, standH, -0.12}, 0.020, 0.018, 6, true, true)
+			msynAddCylinder(b.stand, msynVec3{sx, 0.03, -0.18}, msynVec3{sx, standH * 0.55, 0.14}, 0.024, 0.020, 6, true, true)
+			msynAddCylinder(b.stand, msynVec3{sx, standH * 0.55, 0.14}, msynVec3{sx, standH, -0.12}, 0.020, 0.018, 6, true, true)
 			if opts.Lit {
 				// Glowing edge accent along pedestal blade.
-				msynAddCylinder(b.ledCool, msynVec3{sx, 0.05, -0.15}, msynVec3{sx, standH*0.55, 0.17}, 0.005, 0.005, 6, false, false)
+				msynAddCylinder(b.ledCool, msynVec3{sx, 0.05, -0.15}, msynVec3{sx, standH * 0.55, 0.17}, 0.005, 0.005, 6, false, false)
 			}
 		}
 		// Central floating spine bridge.
@@ -1277,7 +1277,7 @@ func msynBuildCyber(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 	// Capacitive touch-slider strips and metallic precision encoders.
 	for i := 0; i < 6; i++ {
 		lx := -bodyW*0.36 + float64(i)*(bodyW*0.72/5.0)
-		msynAddKnob(b, msynVec3{lx, baseY + bodyH, -bodyD*0.14}, msynIdentityBasis(), 0.015, 0.016, rng.rangeF(-2.5, 2.5))
+		msynAddKnob(b, msynVec3{lx, baseY + bodyH, -bodyD * 0.14}, msynIdentityBasis(), 0.015, 0.016, rng.rangeF(-2.5, 2.5))
 		if opts.Lit {
 			msynAddBox(b.ledCool, lx, baseY+bodyH+0.003, -bodyD*0.28, 0.010, 0.004, 0.072)
 		}
@@ -1285,8 +1285,8 @@ func msynBuildCyber(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 
 	// Floating holographic wave-display fin above the rear edge.
 	holoBasis := msynBasisRotX(1.22)
-	holoCenter := msynVec3{0, baseY + bodyH + 0.15, -bodyD*0.36}
-	msynAddOrientedBox(b.metal, msynVec3{0, baseY + bodyH + 0.016, -bodyD*0.36}, msynIdentityBasis(), bodyW*0.56, 0.018, 0.032)
+	holoCenter := msynVec3{0, baseY + bodyH + 0.15, -bodyD * 0.36}
+	msynAddOrientedBox(b.metal, msynVec3{0, baseY + bodyH + 0.016, -bodyD * 0.36}, msynIdentityBasis(), bodyW*0.56, 0.018, 0.032)
 	if opts.Lit {
 		// Holographic frame rails and floating frequency bars.
 		holoW := bodyW * 0.54
@@ -1308,25 +1308,25 @@ func msynBuildCyber(opts msynOptions, rng *msynRNG, b *msynBuckets) {
 	// Optional glowing fiber-optic patch conduits looping from console rear to wings.
 	if opts.Cables {
 		for _, side := range []float64{-1, 1} {
-			p0 := msynVec3{side * bodyW * 0.22, baseY + bodyH, -bodyD*0.42}
-			p1 := msynVec3{side * bodyW * 0.44, baseY + bodyH*0.6, -bodyD*0.24}
+			p0 := msynVec3{side * bodyW * 0.22, baseY + bodyH, -bodyD * 0.42}
+			p1 := msynVec3{side * bodyW * 0.44, baseY + bodyH*0.6, -bodyD * 0.24}
 			msynAddPatchCable(b, p0, p1, msynVec3{0, 1, -0.4}, 0.035, 0.0055)
 		}
 	}
 }
 
 type msynPalette struct {
-	chassis  [3]float64
-	wood     [3]float64
-	metal    [3]float64
-	ledWarm  [3]float64
-	ledCool  [3]float64
-	cable    [3]float64
-	stand    [3]float64
-	woodMet  float32
-	woodRgh  float32
-	chasMet  float32
-	chasRgh  float32
+	chassis [3]float64
+	wood    [3]float64
+	metal   [3]float64
+	ledWarm [3]float64
+	ledCool [3]float64
+	cable   [3]float64
+	stand   [3]float64
+	woodMet float32
+	woodRgh float32
+	chasMet float32
+	chasRgh float32
 }
 
 func msynFinishPalette(finish string) msynPalette {

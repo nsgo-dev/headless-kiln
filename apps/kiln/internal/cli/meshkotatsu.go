@@ -177,8 +177,8 @@ type mktsVec3 struct {
 	x, y, z float64
 }
 
-func mktsAdd(a, b mktsVec3) mktsVec3         { return mktsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mktsSub(a, b mktsVec3) mktsVec3         { return mktsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mktsAdd(a, b mktsVec3) mktsVec3            { return mktsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mktsSub(a, b mktsVec3) mktsVec3            { return mktsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mktsScale3(a mktsVec3, s float64) mktsVec3 { return mktsVec3{a.x * s, a.y * s, a.z * s} }
 
 func mktsCross(a, b mktsVec3) mktsVec3 {

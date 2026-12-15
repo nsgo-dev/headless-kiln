@@ -1102,7 +1102,7 @@ func msrcpBuildNordic(mats, lidMats *msrcpMats, rng *msrcpRNG) {
 	helmZ := -0.58
 	msrcpAddSphere(lidMats.iron, 0, topY+0.075, helmZ, 0.155, 0.115, 0.165, 12, 16)
 	msrcpAddCylinder(lidMats.bronze, 0, topY+0.02, helmZ, 0.162, 0.158, 0.036, 16, true, true)
-	msrcpAddBox(lidMats.bronze, 0, topY+0.135, helmZ, 0.036, 0.095, 0.32) // crest ridge
+	msrcpAddBox(lidMats.bronze, 0, topY+0.135, helmZ, 0.036, 0.095, 0.32)     // crest ridge
 	msrcpAddBox(lidMats.bronze, 0, topY+0.06, helmZ+0.16, 0.038, 0.08, 0.045) // nasal guard
 	// Sweeping curved segmented horns (linen-ivory bone + bronze base collars).
 	for _, sx := range []float64{-1, 1} {

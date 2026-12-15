@@ -216,7 +216,7 @@ func mstrcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mstrcResult{
-			result:     result{Version: jsonVersion, Command: "meshstreetcar"},
+			result:      result{Version: jsonVersion, Command: "meshstreetcar"},
 			mstrcReport: rep,
 		}
 		if !asJSON {
@@ -634,15 +634,15 @@ func mstrcWriteFileAtomic(path string, data []byte) error {
 
 func mstrcBuildVintage(b *mstrcBuilder, opts mstrcOptions, baseY float64) {
 	const (
-		totalLen    = 9.2
-		saloonLen   = 5.0
-		width       = 2.42
-		gauge       = 1.435
-		wheelR      = 0.34
-		floorY      = 0.78
-		beltY       = 1.62
-		eaveY       = 2.66
-		clereTopY   = 3.18
+		totalLen  = 9.2
+		saloonLen = 5.0
+		width     = 2.42
+		gauge     = 1.435
+		wheelR    = 0.34
+		floorY    = 0.78
+		beltY     = 1.62
+		eaveY     = 2.66
+		clereTopY = 3.18
 	)
 
 	if opts.Tracks {
@@ -691,7 +691,7 @@ func mstrcBuildVintage(b *mstrcBuilder, opts mstrcOptions, baseY float64) {
 	for _, end := range []float64{-1, 1} {
 		bz := end * saloonHalf
 		for _, side := range []float64{-1, 1} {
-			mstrcAddBox(b.parts[mstrcMatRoof], [3]float64{side * (width*0.33), winCenterY, bz}, [3]float64{width * 0.30, winH + 0.04, 0.10})
+			mstrcAddBox(b.parts[mstrcMatRoof], [3]float64{side * (width * 0.33), winCenterY, bz}, [3]float64{width * 0.30, winH + 0.04, 0.10})
 		}
 	}
 
@@ -981,16 +981,16 @@ func mstrcBuildModern(b *mstrcBuilder, opts mstrcOptions, baseY float64) {
 
 func mstrcBuildDoubleDecker(b *mstrcBuilder, opts mstrcOptions, baseY float64) {
 	const (
-		totalLen    = 9.4
-		width       = 2.08 // Distinctively narrow heritage urban tram
-		gauge       = 1.067
-		wheelR      = 0.34
-		floor1Y     = 0.72
-		belt1Y      = 1.52
-		deck2Y      = 2.48
-		belt2Y      = 3.16
-		eave2Y      = 4.18
-		roofTopY    = 4.48
+		totalLen = 9.4
+		width    = 2.08 // Distinctively narrow heritage urban tram
+		gauge    = 1.067
+		wheelR   = 0.34
+		floor1Y  = 0.72
+		belt1Y   = 1.52
+		deck2Y   = 2.48
+		belt2Y   = 3.16
+		eave2Y   = 4.18
+		roofTopY = 4.48
 	)
 
 	if opts.Tracks {

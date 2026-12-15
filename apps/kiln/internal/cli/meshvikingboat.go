@@ -525,15 +525,15 @@ func mvkbtWriteFileAtomic(path string, data []byte) error {
 // [0] hullOak, [1] deckPine, [2] carvedTrim, [3] sailRed, [4] sailCream,
 // [5] shieldBlue, [6] shieldGold, [7] iron, [8] rope.
 func mvkbtMaterials(style string) [9]scenemodel.Material {
-	hullCol := math3d.Vec4{X: 0.20, Y: 0.12, Z: 0.07, W: 1}     // pine-tarred dark oak
-	deckCol := math3d.Vec4{X: 0.46, Y: 0.33, Z: 0.19, W: 1}     // weathered pine planks
-	trimCol := math3d.Vec4{X: 0.74, Y: 0.56, Z: 0.24, W: 1}     // gilded Norse bronze-ochre
-	sailRedCol := math3d.Vec4{X: 0.62, Y: 0.14, Z: 0.12, W: 1}  // madder crimson wool
+	hullCol := math3d.Vec4{X: 0.20, Y: 0.12, Z: 0.07, W: 1}      // pine-tarred dark oak
+	deckCol := math3d.Vec4{X: 0.46, Y: 0.33, Z: 0.19, W: 1}      // weathered pine planks
+	trimCol := math3d.Vec4{X: 0.74, Y: 0.56, Z: 0.24, W: 1}      // gilded Norse bronze-ochre
+	sailRedCol := math3d.Vec4{X: 0.62, Y: 0.14, Z: 0.12, W: 1}   // madder crimson wool
 	sailCreamCol := math3d.Vec4{X: 0.88, Y: 0.83, Z: 0.72, W: 1} // unbleached cream wool
-	blueCol := math3d.Vec4{X: 0.14, Y: 0.27, Z: 0.48, W: 1}     // woad blue shield paint
-	goldCol := math3d.Vec4{X: 0.78, Y: 0.58, Z: 0.16, W: 1}     // weld yellow shield paint
-	ironCol := math3d.Vec4{X: 0.18, Y: 0.19, Z: 0.21, W: 1}     // wrought iron
-	ropeCol := math3d.Vec4{X: 0.54, Y: 0.44, Z: 0.29, W: 1}     // tarred hemp rope
+	blueCol := math3d.Vec4{X: 0.14, Y: 0.27, Z: 0.48, W: 1}      // woad blue shield paint
+	goldCol := math3d.Vec4{X: 0.78, Y: 0.58, Z: 0.16, W: 1}      // weld yellow shield paint
+	ironCol := math3d.Vec4{X: 0.18, Y: 0.19, Z: 0.21, W: 1}      // wrought iron
+	ropeCol := math3d.Vec4{X: 0.54, Y: 0.44, Z: 0.29, W: 1}      // tarred hemp rope
 
 	switch style {
 	case "knarr":
@@ -856,12 +856,12 @@ func mvkbtBuildDragonProwAndTail(s *mvkbtSlots, hp mvkbtHullProfile) {
 	// Sweeping S-curved stempost rising into the arched dragon neck (+Z).
 	neckPts := [][3]float64{
 		{0, keelBowY + 0.05, halfL - 0.18},
-		{0, (keelBowY + bowY) * 0.55, halfL + 0.22 * scale},
-		{0, bowY + 0.35 * scale, halfL + 0.58 * scale},
-		{0, bowY + 1.05 * scale, halfL + 0.82 * scale},
-		{0, bowY + 1.78 * scale, halfL + 0.76 * scale},
-		{0, bowY + 2.28 * scale, halfL + 0.56 * scale},
-		{0, bowY + 2.52 * scale, halfL + 0.88 * scale},
+		{0, (keelBowY + bowY) * 0.55, halfL + 0.22*scale},
+		{0, bowY + 0.35*scale, halfL + 0.58*scale},
+		{0, bowY + 1.05*scale, halfL + 0.82*scale},
+		{0, bowY + 1.78*scale, halfL + 0.76*scale},
+		{0, bowY + 2.28*scale, halfL + 0.56*scale},
+		{0, bowY + 2.52*scale, halfL + 0.88*scale},
 	}
 	neckRadii := []float64{
 		0.14 * scale,
@@ -908,17 +908,17 @@ func mvkbtBuildDragonProwAndTail(s *mvkbtSlots, hp mvkbtHullProfile) {
 	// Carved fangs & projecting dragon tongue.
 	for _, side := range []float64{-1, 1} {
 		s.carvedTrim.addCylinder(
-			[3]float64{side * 0.07 * scale, headC[1] - 0.02 * scale, headC[2] + 0.44 * scale},
-			[3]float64{side * 0.06 * scale, headC[1] - 0.13 * scale, headC[2] + 0.46 * scale},
+			[3]float64{side * 0.07 * scale, headC[1] - 0.02*scale, headC[2] + 0.44*scale},
+			[3]float64{side * 0.06 * scale, headC[1] - 0.13*scale, headC[2] + 0.46*scale},
 			0.022*scale, 0.004*scale, 6, true, true,
 		)
 		// Swept-back gilded dragon horns & brow ridges.
-		hornBase := [3]float64{side * 0.12 * scale, headC[1] + 0.10 * scale, headC[2] - 0.05 * scale}
-		hornMid := [3]float64{side * 0.22 * scale, headC[1] + 0.30 * scale, headC[2] - 0.26 * scale}
-		hornTip := [3]float64{side * 0.26 * scale, headC[1] + 0.48 * scale, headC[2] - 0.44 * scale}
+		hornBase := [3]float64{side * 0.12 * scale, headC[1] + 0.10*scale, headC[2] - 0.05*scale}
+		hornMid := [3]float64{side * 0.22 * scale, headC[1] + 0.30*scale, headC[2] - 0.26*scale}
+		hornTip := [3]float64{side * 0.26 * scale, headC[1] + 0.48*scale, headC[2] - 0.44*scale}
 		s.carvedTrim.addTaperedTubePath([][3]float64{hornBase, hornMid, hornTip}, []float64{0.042 * scale, 0.028 * scale, 0.008 * scale}, 6, true)
 		// Glowing/gilded sculpted eyes.
-		s.carvedTrim.addSphere([3]float64{side * 0.145 * scale, headC[1] + 0.06 * scale, headC[2] + 0.10 * scale}, 0.042*scale, 8, 6)
+		s.carvedTrim.addSphere([3]float64{side * 0.145 * scale, headC[1] + 0.06*scale, headC[2] + 0.10*scale}, 0.042*scale, 8, 6)
 	}
 	// Curled crimson dragon tongue.
 	s.sailRed.addTiltedBox(
@@ -930,14 +930,14 @@ func mvkbtBuildDragonProwAndTail(s *mvkbtSlots, hp mvkbtHullProfile) {
 	// Soaring curled dragon tail sternpost (-Z).
 	tailPts := [][3]float64{
 		{0, keelBowY + 0.05, -halfL + 0.18},
-		{0, (keelBowY + bowY) * 0.55, -halfL - 0.20 * scale},
-		{0, bowY + 0.42 * scale, -halfL - 0.55 * scale},
-		{0, bowY + 1.15 * scale, -halfL - 0.72 * scale},
-		{0, bowY + 1.85 * scale, -halfL - 0.54 * scale},
-		{0, bowY + 2.22 * scale, -halfL - 0.18 * scale},
-		{0, bowY + 2.12 * scale, -halfL + 0.14 * scale},
-		{0, bowY + 1.82 * scale, -halfL + 0.12 * scale},
-		{0, bowY + 1.72 * scale, -halfL - 0.12 * scale},
+		{0, (keelBowY + bowY) * 0.55, -halfL - 0.20*scale},
+		{0, bowY + 0.42*scale, -halfL - 0.55*scale},
+		{0, bowY + 1.15*scale, -halfL - 0.72*scale},
+		{0, bowY + 1.85*scale, -halfL - 0.54*scale},
+		{0, bowY + 2.22*scale, -halfL - 0.18*scale},
+		{0, bowY + 2.12*scale, -halfL + 0.14*scale},
+		{0, bowY + 1.82*scale, -halfL + 0.12*scale},
+		{0, bowY + 1.72*scale, -halfL - 0.12*scale},
 	}
 	tailRadii := []float64{
 		0.13 * scale,
@@ -965,10 +965,10 @@ func mvkbtBuildKnarrPosts(s *mvkbtSlots, hp mvkbtHullProfile) {
 	for _, dir := range []float64{-1.0, 1.0} {
 		pts := [][3]float64{
 			{0, keelEndY + 0.05, dir * (halfL - 0.18)},
-			{0, (keelEndY + sheerEndY) * 0.55, dir * (halfL + 0.22 * scale)},
-			{0, sheerEndY + 0.35 * scale, dir * (halfL + 0.52 * scale)},
-			{0, sheerEndY + 1.05 * scale, dir * (halfL + 0.68 * scale)},
-			{0, sheerEndY + 1.55 * scale, dir * (halfL + 0.52 * scale)},
+			{0, (keelEndY + sheerEndY) * 0.55, dir * (halfL + 0.22*scale)},
+			{0, sheerEndY + 0.35*scale, dir * (halfL + 0.52*scale)},
+			{0, sheerEndY + 1.05*scale, dir * (halfL + 0.68*scale)},
+			{0, sheerEndY + 1.55*scale, dir * (halfL + 0.52*scale)},
 		}
 		radii := []float64{0.16 * scale, 0.16 * scale, 0.14 * scale, 0.12 * scale, 0.10 * scale}
 		s.hullOak.addTaperedTubePath(pts, radii, 9, true)
@@ -992,14 +992,14 @@ func mvkbtBuildKarveSerpentPosts(s *mvkbtSlots, hp mvkbtHullProfile) {
 	for _, dir := range []float64{-1.0, 1.0} {
 		pts := [][3]float64{
 			{0, keelEndY + 0.04, dir * (halfL - 0.16)},
-			{0, (keelEndY + sheerEndY) * 0.54, dir * (halfL + 0.18 * scale)},
-			{0, sheerEndY + 0.35 * scale, dir * (halfL + 0.46 * scale)},
-			{0, sheerEndY + 1.02 * scale, dir * (halfL + 0.60 * scale)},
-			{0, sheerEndY + 1.56 * scale, dir * (halfL + 0.42 * scale)},
-			{0, sheerEndY + 1.76 * scale, dir * (halfL + 0.12 * scale)},
-			{0, sheerEndY + 1.60 * scale, dir * (halfL - 0.10 * scale)},
-			{0, sheerEndY + 1.38 * scale, dir * (halfL - 0.04 * scale)},
-			{0, sheerEndY + 1.36 * scale, dir * (halfL + 0.14 * scale)},
+			{0, (keelEndY + sheerEndY) * 0.54, dir * (halfL + 0.18*scale)},
+			{0, sheerEndY + 0.35*scale, dir * (halfL + 0.46*scale)},
+			{0, sheerEndY + 1.02*scale, dir * (halfL + 0.60*scale)},
+			{0, sheerEndY + 1.56*scale, dir * (halfL + 0.42*scale)},
+			{0, sheerEndY + 1.76*scale, dir * (halfL + 0.12*scale)},
+			{0, sheerEndY + 1.60*scale, dir * (halfL - 0.10*scale)},
+			{0, sheerEndY + 1.38*scale, dir * (halfL - 0.04*scale)},
+			{0, sheerEndY + 1.36*scale, dir * (halfL + 0.14*scale)},
 		}
 		radii := []float64{
 			0.115 * scale, 0.115 * scale, 0.105 * scale, 0.095 * scale,

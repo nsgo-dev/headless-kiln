@@ -245,10 +245,10 @@ func mhmkPaletteForStyle(style string) mhmkPalette {
 
 type mhmkV3 [3]float64
 
-func mhmkAdd(a, b mhmkV3) mhmkV3      { return mhmkV3{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
-func mhmkSub(a, b mhmkV3) mhmkV3      { return mhmkV3{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+func mhmkAdd(a, b mhmkV3) mhmkV3           { return mhmkV3{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
+func mhmkSub(a, b mhmkV3) mhmkV3           { return mhmkV3{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
 func mhmkScale(a mhmkV3, s float64) mhmkV3 { return mhmkV3{a[0] * s, a[1] * s, a[2] * s} }
-func mhmkDot(a, b mhmkV3) float64     { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
+func mhmkDot(a, b mhmkV3) float64          { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
 func mhmkCross(a, b mhmkV3) mhmkV3 {
 	return mhmkV3{
 		a[1]*b[2] - a[2]*b[1],
@@ -1265,7 +1265,7 @@ func mhmkBuildCamp(p *mhmkParts, opts mhmkOptions, rng *mhmkRNG) {
 
 	// Suspension paracords from carabiners to gathered hammock ends
 	for _, side := range []float64{-1, 1} {
-		carabiner := mhmkV3{side*(poleX-poleR*1.3-0.044), strapY, 0}
+		carabiner := mhmkV3{side * (poleX - poleR*1.3 - 0.044), strapY, 0}
 		endIdx := 0
 		if side > 0 {
 			endIdx = nu
@@ -1284,9 +1284,9 @@ func mhmkBuildCamp(p *mhmkParts, opts mhmkOptions, rng *mhmkRNG) {
 		apex := mhmkV3{leftEdge[0], bugApexY, 0}
 		p.canvasStripe.addTube([]mhmkV3{
 			leftEdge,
-			mhmkV3{leftEdge[0], (leftEdge[1]+bugApexY)*0.54, leftEdge[2] * 0.65},
+			mhmkV3{leftEdge[0], (leftEdge[1] + bugApexY) * 0.54, leftEdge[2] * 0.65},
 			apex,
-			mhmkV3{rightEdge[0], (rightEdge[1]+bugApexY)*0.54, rightEdge[2] * 0.65},
+			mhmkV3{rightEdge[0], (rightEdge[1] + bugApexY) * 0.54, rightEdge[2] * 0.65},
 			rightEdge,
 		}, ropeRad*1.2, 6, true)
 	}

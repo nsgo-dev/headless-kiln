@@ -505,15 +505,15 @@ func (s *mgndbSlots) all() []*mgndbSubmesh {
 // --- Venetian gondola hull profile helpers ---
 
 type mgndbHullMetrics struct {
-	width   float64
-	depth   float64
-	hullH   float64
-	totalH  float64
-	halfD   float64
-	wallT   float64
-	floorY  float64
-	cockZ0  float64
-	cockZ1  float64
+	width  float64
+	depth  float64
+	hullH  float64
+	totalH float64
+	halfD  float64
+	wallT  float64
+	floorY float64
+	cockZ0 float64
+	cockZ1 float64
 }
 
 func mgndbNewHullMetrics(style string, width, depth, height float64) mgndbHullMetrics {

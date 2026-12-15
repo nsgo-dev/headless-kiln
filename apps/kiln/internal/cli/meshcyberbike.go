@@ -141,7 +141,7 @@ func mcybkDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mcybkResult{
-			result:     result{Version: jsonVersion, Command: "meshcyberbike"},
+			result:      result{Version: jsonVersion, Command: "meshcyberbike"},
 			mcybkReport: rep,
 		}
 		if !asJSON {
@@ -819,13 +819,13 @@ func mcybkBuildLightcycle(b *mcybkBuilder, kickstand bool) {
 
 	// --- Continuous Sleek Monocoque Fuselage ---
 	fuselageRings := [][]math3d.Vec3{
-		mcybkOctRing(1.30, 0.44, 0.09, 0.04, 0.05),   // razor nose tip
-		mcybkOctRing(0.95, 0.66, 0.22, 0.14, 0.16),   // front wheel arch bridge
-		mcybkOctRing(0.45, 0.62, 0.30, 0.20, 0.24),   // wide mid-body intake
-		mcybkOctRing(-0.05, 0.56, 0.28, 0.18, 0.24),  // rider cockpit waist
-		mcybkOctRing(-0.55, 0.62, 0.25, 0.16, 0.20),  // rear haunch
-		mcybkOctRing(-1.05, 0.68, 0.18, 0.11, 0.12),  // rear wheel bridge
-		mcybkOctRing(-1.32, 0.58, 0.08, 0.04, 0.05),  // streamlined tail tip
+		mcybkOctRing(1.30, 0.44, 0.09, 0.04, 0.05),  // razor nose tip
+		mcybkOctRing(0.95, 0.66, 0.22, 0.14, 0.16),  // front wheel arch bridge
+		mcybkOctRing(0.45, 0.62, 0.30, 0.20, 0.24),  // wide mid-body intake
+		mcybkOctRing(-0.05, 0.56, 0.28, 0.18, 0.24), // rider cockpit waist
+		mcybkOctRing(-0.55, 0.62, 0.25, 0.16, 0.20), // rear haunch
+		mcybkOctRing(-1.05, 0.68, 0.18, 0.11, 0.12), // rear wheel bridge
+		mcybkOctRing(-1.32, 0.58, 0.08, 0.04, 0.05), // streamlined tail tip
 	}
 	b.body.addLoft(fuselageRings, true, true)
 
@@ -976,7 +976,7 @@ func mcybkBuildHover(b *mcybkBuilder, kickstand bool) {
 	// --- Ergonomic Rider Saddle & Backrest ---
 	b.rubber.addBox(0, deckY+0.26, -0.22, 0.30, 0.09, 0.52)
 	b.rubber.addOrientedBox(
-		math3d.Vec3{X: 0, Y: deckY+0.39, Z: -0.48},
+		math3d.Vec3{X: 0, Y: deckY + 0.39, Z: -0.48},
 		math3d.Vec3{X: 1, Y: 0, Z: 0},
 		math3d.Vec3{X: 0, Y: 0.84, Z: 0.54},
 		math3d.Vec3{X: 0, Y: -0.54, Z: 0.84},

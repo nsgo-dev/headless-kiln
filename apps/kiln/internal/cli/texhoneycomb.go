@@ -538,8 +538,8 @@ func txhcShadeArmor(u, v float64, hs txhcHexSample, nx, ny int, bevel, depth flo
 
 	// Periodic diagonal micro-twill weave on the pad surface.
 	weaveFreq := float64(nx * 6)
-	twillA := math.Sin(2*math.Pi*(u*weaveFreq+v*weaveFreq)) * 0.5 + 0.5
-	twillB := math.Sin(2*math.Pi*(u*weaveFreq-v*weaveFreq)) * 0.5 + 0.5
+	twillA := math.Sin(2*math.Pi*(u*weaveFreq+v*weaveFreq))*0.5 + 0.5
+	twillB := math.Sin(2*math.Pi*(u*weaveFreq-v*weaveFreq))*0.5 + 0.5
 	weave := (twillA*0.6 + twillB*0.4)
 	microGrain := txhcPeriodicFBM(u, v, nx*4, ny*4, 3, seed+307)
 

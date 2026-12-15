@@ -523,7 +523,7 @@ func mwgbnBuildOlympic(cfg mwgbnNormalizedOpts, rng *mwgbnRNG, m *mwgbnMaterials
 		for hi, hf := range []float64{0.34, 0.62} {
 			anchor := mwgbnLerp3(braceBot, braceTop, hf)
 			hornStart := [3]float64{anchor[0] + sx*tube*0.42, anchor[1], anchor[2]}
-			hornEnd := [3]float64{anchor[0] + sx*(tube*0.42 + 0.24), anchor[1] + 0.018, anchor[2]}
+			hornEnd := [3]float64{anchor[0] + sx*(tube*0.42+0.24), anchor[1] + 0.018, anchor[2]}
 			m.chrome.addCylinder(hornStart, hornEnd, 0.024, 0.024, 12, true, true)
 			m.rubber.addCylinder(hornStart, mwgbnLerp3(hornStart, hornEnd, 0.14), 0.036, 0.036, 12, true, true)
 
@@ -703,7 +703,7 @@ func mwgbnBuildCage(cfg mwgbnNormalizedOpts, rng *mwgbnRNG, m *mwgbnMaterials) {
 		// Rear plate storage horns on outer sides of back posts (2 tiers).
 		for hi, hy := range []float64{0.42, 0.88} {
 			hornStart := [3]float64{x + sx*tube*0.5, hy, -halfD}
-			hornEnd := [3]float64{x + sx*(tube*0.5 + 0.26), hy + 0.012, -halfD}
+			hornEnd := [3]float64{x + sx*(tube*0.5+0.26), hy + 0.012, -halfD}
 			m.chrome.addCylinder(hornStart, hornEnd, 0.024, 0.024, 12, true, true)
 			m.rubber.addCylinder(hornStart, mwgbnLerp3(hornStart, hornEnd, 0.14), 0.038, 0.038, 12, true, true)
 			if cfg.plates > 0 && hi == 0 {

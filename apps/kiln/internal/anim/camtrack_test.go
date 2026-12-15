@@ -14,9 +14,14 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
+// loadPelicanForCamTrack loads a copy of the pelican example made in a temporary directory. A cutscene names its scene by a path relative to its own directory, which cannot cross volumes, and the tests write their cutscenes to temporary directories: on Windows runners the checkout and the temporary directory are on different drives.
 func loadPelicanForCamTrack(t *testing.T) (*scene.Scene, string) {
 	t.Helper()
-	scenePath := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	dir := filepath.Join(t.TempDir(), "pelican")
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join("..", "..", "examples", "pelican"))); err != nil {
+		t.Fatalf("copy the pelican example: %v", err)
+	}
+	scenePath := filepath.Join(dir, "pelican.scene.yaml")
 	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
 	if err != nil {
 		t.Fatalf("scene.Load: %v", err)

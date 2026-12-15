@@ -890,18 +890,18 @@ func mctbsBuildTransit(b *mctbsBuilder, doorsOpen bool) {
 
 func mctbsBuildDoubleDecker(b *mctbsBuilder, doorsOpen bool) {
 	const (
-		halfW    = 1.275 // 2.55m wide
-		halfL    = 5.30  // 10.60m long
-		floorY   = 0.38
-		lowBelt  = 1.22
-		lowTop   = 2.18
-		upBelt   = 2.66
-		upTop    = 3.74
-		roofY    = 4.18
-		tireR    = 0.50
-		tireW    = 0.30
-		frontZ   = 2.95
-		rearZ    = -2.65
+		halfW   = 1.275 // 2.55m wide
+		halfL   = 5.30  // 10.60m long
+		floorY  = 0.38
+		lowBelt = 1.22
+		lowTop  = 2.18
+		upBelt  = 2.66
+		upTop   = 3.74
+		roofY   = 4.18
+		tireR   = 0.50
+		tireW   = 0.30
+		frontZ  = 2.95
+		rearZ   = -2.65
 	)
 
 	// --- Wheels & axles ---

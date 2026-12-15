@@ -395,7 +395,7 @@ func mwzdMaterials(style string, glow bool) [8]scenemodel.Material {
 		crystalCol = math3d.Vec4{X: 0.96, Y: 0.84, Z: 0.42, W: 1} // starlight gold glass
 		crystalEm = math3d.Vec3{X: 1.85, Y: 1.45, Z: 0.45}
 	case "enchanter":
-		woodCol = math3d.Vec4{X: 0.11, Y: 0.08, Z: 0.09, W: 1}    // gothic blackened dark oak
+		woodCol = math3d.Vec4{X: 0.11, Y: 0.08, Z: 0.09, W: 1} // gothic blackened dark oak
 		woodRough = 0.54
 		trimCol = math3d.Vec4{X: 0.08, Y: 0.06, Z: 0.07, W: 1}
 		leatherCol = math3d.Vec4{X: 0.24, Y: 0.09, Z: 0.22, W: 1} // deep plum grimoire leather

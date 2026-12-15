@@ -191,8 +191,8 @@ type mbsbVec3 struct {
 	x, y, z float64
 }
 
-func mbsbAdd(a, b mbsbVec3) mbsbVec3         { return mbsbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbsbSub(a, b mbsbVec3) mbsbVec3         { return mbsbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbsbAdd(a, b mbsbVec3) mbsbVec3           { return mbsbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbsbSub(a, b mbsbVec3) mbsbVec3           { return mbsbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbsbScale(a mbsbVec3, s float64) mbsbVec3 { return mbsbVec3{a.x * s, a.y * s, a.z * s} }
 
 func mbsbDot(a, b mbsbVec3) float64 {
@@ -747,7 +747,7 @@ func mbsbBuildBackstop(mats *mbsbMats, opts mbsbOptions, rng *mbsbRNG) {
 		if opts.bats > 1 {
 			frac = float64(i) / float64(opts.bats-1)
 		}
-		bx := (-centerHalf*0.75) + frac*(centerHalf*1.5) + rng.rangeFloat(-0.04, 0.04)
+		bx := (-centerHalf * 0.75) + frac*(centerHalf*1.5) + rng.rangeFloat(-0.04, 0.04)
 		bz := rearZ + 0.24 + rng.rangeFloat(-0.03, 0.03)
 		dir := mbsbVec3{rng.rangeFloat(-0.08, 0.08), 1.0, -0.22}
 		mbsbAddBat(mats, mbsbVec3{bx, padH, bz}, dir, 0.84+rng.rangeFloat(-0.03, 0.03))

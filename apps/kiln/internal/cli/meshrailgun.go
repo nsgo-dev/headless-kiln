@@ -19,15 +19,15 @@ import (
 )
 
 const (
-	mrlgDefaultStyle     = "rifle"
-	mrlgDefaultCharge    = 1.0
-	mrlgDefaultSeed      = int64(1)
-	mrlgMinElevation     = -15.0
-	mrlgMaxElevation     = 60.0
-	mrlgMinCoils         = 2
-	mrlgMaxCoils         = 24
-	mrlgMinCharge        = 0.0
-	mrlgMaxCharge        = 2.0
+	mrlgDefaultStyle  = "rifle"
+	mrlgDefaultCharge = 1.0
+	mrlgDefaultSeed   = int64(1)
+	mrlgMinElevation  = -15.0
+	mrlgMaxElevation  = 60.0
+	mrlgMinCoils      = 2
+	mrlgMaxCoils      = 24
+	mrlgMinCharge     = 0.0
+	mrlgMaxCharge     = 2.0
 )
 
 var meshrailgunCommand = &command{
@@ -925,9 +925,9 @@ func mrlgBuildTripod(cfg mrlgNormalizedOpts, rng *mrlgRNG, mats *mrlgMaterials) 
 
 	// Three leg endpoints grounded on y = 0.025 (with spade foot pads reaching y = 0).
 	legFeet := []mrlgVec3{
-		{-0.68, 0.025, 0.56},  // front-left leg
-		{0.68, 0.025, 0.56},   // front-right leg
-		{0.00, 0.025, -0.84},  // rear trail leg
+		{-0.68, 0.025, 0.56}, // front-left leg
+		{0.68, 0.025, 0.56},  // front-right leg
+		{0.00, 0.025, -0.84}, // rear trail leg
 	}
 	braceNodes := make([]mrlgVec3, 3)
 	centerRing := mrlgVec3{0, 0.36, -0.08}

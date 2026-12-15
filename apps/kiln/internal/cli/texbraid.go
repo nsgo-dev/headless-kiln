@@ -924,7 +924,7 @@ func txbrWireRibbonProfile(x, halfW, filaments float64) (env, fil float64) {
 	// Slightly domed ribbon envelope with crisp edges.
 	env = math.Pow(1.0-t*t*t*t, 0.35)
 	// Map [-halfW, halfW] -> [0, filaments] for cylindrical individual steel wires.
-	uFil := ((x / halfW) * 0.5 + 0.5) * filaments
+	uFil := ((x/halfW)*0.5 + 0.5) * filaments
 	f := uFil - math.Floor(uFil)
 	d := 2.0*f - 1.0 // [-1, 1] across one individual wire
 	fil = math.Sqrt(math.Max(0, 1.0-d*d))

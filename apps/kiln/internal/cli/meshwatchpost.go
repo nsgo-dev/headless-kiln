@@ -124,7 +124,7 @@ func mwtchDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mwtchResult{
-			result:     result{Version: jsonVersion, Command: "meshwatchpost"},
+			result:      result{Version: jsonVersion, Command: "meshwatchpost"},
 			mwtchReport: rep,
 		}
 		if !asJSON {
@@ -558,12 +558,12 @@ func mwtchWriteGLB(outPath string, opts mwtchOptions) (mwtchReport, error) {
 // catwalk balcony, panoramic windowed cab, hipped shingled roof, lightning rod,
 // and rooftop radio antenna.
 func mwtchBuildLookout(rng *mwtchRNG, m mwtchMaterials) {
-	baseHalf := 1.85   // stilt spread at ground
-	topHalf := 1.48    // stilt spread at deck underside (slight batter)
-	deckY := 7.60      // catwalk floor height
-	deckHalf := 2.45   // overhanging wraparound balcony half-extent
-	cabHalf := 1.68    // cabin footprint half-extent
-	cabH := 2.65       // cabin wall height
+	baseHalf := 1.85 // stilt spread at ground
+	topHalf := 1.48  // stilt spread at deck underside (slight batter)
+	deckY := 7.60    // catwalk floor height
+	deckHalf := 2.45 // overhanging wraparound balcony half-extent
+	cabHalf := 1.68  // cabin footprint half-extent
+	cabH := 2.65     // cabin wall height
 	roofBaseY := deckY + cabH
 	roofH := 1.72
 
@@ -1514,10 +1514,10 @@ func mwtchBasisFromEuler(yaw, pitch, roll float64) (mwtchVec3, mwtchVec3, mwtchV
 	return mwtchNormalizeVec(ux), mwtchNormalizeVec(uy), mwtchNormalizeVec(uz)
 }
 
-func mwtchAdd(a, b mwtchVec3) mwtchVec3         { return mwtchVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mwtchSub(a, b mwtchVec3) mwtchVec3         { return mwtchVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mwtchAdd(a, b mwtchVec3) mwtchVec3           { return mwtchVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mwtchSub(a, b mwtchVec3) mwtchVec3           { return mwtchVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mwtchScale(a mwtchVec3, s float64) mwtchVec3 { return mwtchVec3{a.x * s, a.y * s, a.z * s} }
-func mwtchLen(a mwtchVec3) float64             { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mwtchLen(a mwtchVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mwtchCross(a, b mwtchVec3) mwtchVec3 {
 	return mwtchVec3{

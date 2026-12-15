@@ -155,10 +155,10 @@ type mchlfVec3 struct {
 	x, y, z float64
 }
 
-func mchlfAdd(a, b mchlfVec3) mchlfVec3        { return mchlfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mchlfSub(a, b mchlfVec3) mchlfVec3        { return mchlfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mchlfAdd(a, b mchlfVec3) mchlfVec3           { return mchlfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mchlfSub(a, b mchlfVec3) mchlfVec3           { return mchlfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mchlfScale(v mchlfVec3, s float64) mchlfVec3 { return mchlfVec3{v.x * s, v.y * s, v.z * s} }
-func mchlfDot(a, b mchlfVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mchlfDot(a, b mchlfVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mchlfCross(a, b mchlfVec3) mchlfVec3 {
 	return mchlfVec3{
@@ -775,13 +775,13 @@ func mchlfBuildDetachableGrip(rig *mchlfRig, gripY, scale float64, heavy bool) {
 	)
 	// Pivot pin & oscillation damper shock absorber
 	rig.machined.addCylinder(
-		mchlfVec3{-0.10*scale, gripY - 0.14*scale, 0},
-		mchlfVec3{0.10*scale, gripY - 0.14*scale, 0},
+		mchlfVec3{-0.10 * scale, gripY - 0.14*scale, 0},
+		mchlfVec3{0.10 * scale, gripY - 0.14*scale, 0},
 		0.026*scale, 0.026*scale, 10, true, true,
 	)
 	rig.footrest.addCylinder(
-		mchlfVec3{0.08*scale, gripY - 0.22*scale, -0.05*scale},
-		mchlfVec3{0.08*scale, gripY - 0.05*scale, -0.05*scale},
+		mchlfVec3{0.08 * scale, gripY - 0.22*scale, -0.05 * scale},
+		mchlfVec3{0.08 * scale, gripY - 0.05*scale, -0.05 * scale},
 		0.024*scale, 0.024*scale, 10, true, true,
 	)
 
@@ -804,12 +804,12 @@ func mchlfBuildDetachableGrip(rig *mchlfRig, gripY, scale float64, heavy bool) {
 		sz := side * bodyL * 0.26
 		rig.machined.addCylinder(
 			mchlfVec3{-bodyW*0.5 - 0.14*scale, gripY + 0.01*scale, sz},
-			mchlfVec3{-bodyW*0.42, gripY + 0.01*scale, sz},
+			mchlfVec3{-bodyW * 0.42, gripY + 0.01*scale, sz},
 			0.036*scale, 0.036*scale, 10, true, true,
 		)
 		rig.machined.addCoilSpring(
 			mchlfVec3{-bodyW*0.5 - 0.13*scale, gripY + 0.01*scale, sz},
-			mchlfVec3{-bodyW*0.45, gripY + 0.01*scale, sz},
+			mchlfVec3{-bodyW * 0.45, gripY + 0.01*scale, sz},
 			0.042*scale, 0.008*scale, 5,
 		)
 	}
@@ -817,8 +817,8 @@ func mchlfBuildDetachableGrip(rig *mchlfRig, gripY, scale float64, heavy bool) {
 	// Operating lever arm + opening roller on +X side
 	rig.machined.addBox(mchlfVec3{bodyW*0.5 + 0.09*scale, gripY + 0.02*scale, 0}, 0.18*scale, 0.032*scale, 0.06*scale)
 	rig.footrest.addCylinder(
-		mchlfVec3{bodyW*0.5 + 0.17*scale, gripY + 0.02*scale, -0.045*scale},
-		mchlfVec3{bodyW*0.5 + 0.17*scale, gripY + 0.02*scale, 0.045*scale},
+		mchlfVec3{bodyW*0.5 + 0.17*scale, gripY + 0.02*scale, -0.045 * scale},
+		mchlfVec3{bodyW*0.5 + 0.17*scale, gripY + 0.02*scale, 0.045 * scale},
 		0.042*scale, 0.042*scale, 12, true, true,
 	)
 
@@ -878,8 +878,8 @@ func mchlfBuildFixedGrip(rig *mchlfRig, gripY, scale float64) {
 	// Twin clamping bolts
 	for _, sz := range []float64{-0.075 * scale, 0.075 * scale} {
 		rig.machined.addCylinder(
-			mchlfVec3{-0.085*scale, gripY + 0.04*scale, sz},
-			mchlfVec3{0.085*scale, gripY + 0.04*scale, sz},
+			mchlfVec3{-0.085 * scale, gripY + 0.04*scale, sz},
+			mchlfVec3{0.085 * scale, gripY + 0.04*scale, sz},
 			0.014*scale, 0.014*scale, 8, true, true,
 		)
 	}

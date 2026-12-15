@@ -575,7 +575,7 @@ func mrggBuildGarden(bufs *mrggBuffers, opts mrggOptions, rng *mrggRNG) {
 		for i := 0; i <= 14; i++ {
 			t := float64(i) / 14.0
 			ang := t * math.Pi * 1.65
-			x := side * (scrollAmp * 0.35 + scrollAmp*0.52*math.Sin(t*math.Pi) + scrollAmp*0.16*math.Cos(ang)*scrollCurl)
+			x := side * (scrollAmp*0.35 + scrollAmp*0.52*math.Sin(t*math.Pi) + scrollAmp*0.16*math.Cos(ang)*scrollCurl)
 			y := cradleBotY - h*0.18 + t*h*0.24 + h*0.025*math.Sin(ang)
 			z := stakeZ*(1-t) + glassCenterZ*t
 			lowScroll = append(lowScroll, mrggV(x, y, z))
@@ -948,7 +948,7 @@ func mrggBuildFarm(bufs *mrggBuffers, opts mrggOptions, rng *mrggRNG) {
 			tickH = 0.0055
 		}
 		for _, side := range []float64{-1, 1} {
-			xOuter := side * (boardW*0.46)
+			xOuter := side * (boardW * 0.46)
 			xInner := side * (boardW*0.46 - tickLen)
 			mrggAddOrientedBox(&bufs.iron,
 				mrggV(xInner, ty, boardZ+boardThick*0.52),

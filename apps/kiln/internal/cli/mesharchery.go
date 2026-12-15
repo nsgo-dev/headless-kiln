@@ -634,10 +634,10 @@ func marcBuildPresetStrawbale(b *marcBuilder, opts marcOptions) {
 	baleD := 0.52
 
 	// Bottom row: two side-by-side hay bales.
-	marcAddHayBale(b, marcVec3{-baleW*0.51, baleH * 0.5, 0}, baleW, baleH, baleD, 0.02)
+	marcAddHayBale(b, marcVec3{-baleW * 0.51, baleH * 0.5, 0}, baleW, baleH, baleD, 0.02)
 	marcAddHayBale(b, marcVec3{baleW * 0.51, baleH * 0.5, 0.02}, baleW, baleH, baleD, -0.03)
 	// Second row: two hay bales stacked above.
-	marcAddHayBale(b, marcVec3{-baleW*0.49, baleH * 1.5, -0.01}, baleW, baleH, baleD, -0.01)
+	marcAddHayBale(b, marcVec3{-baleW * 0.49, baleH * 1.5, -0.01}, baleW, baleH, baleD, -0.01)
 	marcAddHayBale(b, marcVec3{baleW * 0.49, baleH * 1.5, 0.01}, baleW, baleH, baleD, 0.02)
 	// Top bale centered.
 	marcAddHayBale(b, marcVec3{0, baleH * 2.5, 0}, baleW, baleH, baleD, 0.0)
@@ -853,7 +853,7 @@ func marcAddEmbeddedArrows(b *marcBuilder, center marcVec3, spreadR, frontOffset
 
 		// Slight yaw/pitch variation for realistic arrow impact angles.
 		yaw := (b.rng.float64() - 0.5) * 0.22
-		pitch := (b.rng.float64() - 0.5) * 0.16 - 0.05
+		pitch := (b.rng.float64()-0.5)*0.16 - 0.05
 
 		impact := marcTargetTransform(center, tilt, marcVec3{lx, ly, frontOffset})
 		n := marcTargetNormal(tilt)
@@ -1171,8 +1171,8 @@ type marcVec3 struct {
 	x, y, z float64
 }
 
-func marcAdd3(a, b marcVec3) marcVec3        { return marcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func marcSub3(a, b marcVec3) marcVec3        { return marcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func marcAdd3(a, b marcVec3) marcVec3           { return marcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func marcSub3(a, b marcVec3) marcVec3           { return marcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func marcScale3(a marcVec3, s float64) marcVec3 { return marcVec3{a.x * s, a.y * s, a.z * s} }
 
 func marcLerp3(a, b marcVec3, t float64) marcVec3 {

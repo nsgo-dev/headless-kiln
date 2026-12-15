@@ -1250,12 +1250,12 @@ func mrpbAddOrientedBox(sm *mrpbSubmesh, center, ax, ay, az mrpbVec3, hx, hy, hz
 		}
 	}
 	// 6 outward-facing quads (CCW when viewed from outside).
-	mrpbAddQuadUV(sm, pt(-1, 1, 1), pt(1, 1, 1), pt(1, 1, -1), pt(-1, 1, -1), hx*2, hz*2)      // +Y
-	mrpbAddQuadUV(sm, pt(-1, -1, -1), pt(1, -1, -1), pt(1, -1, 1), pt(-1, -1, 1), hx*2, hz*2)  // -Y
-	mrpbAddQuadUV(sm, pt(1, -1, 1), pt(1, -1, -1), pt(1, 1, -1), pt(1, 1, 1), hz*2, hy*2)      // +X
-	mrpbAddQuadUV(sm, pt(-1, -1, -1), pt(-1, -1, 1), pt(-1, 1, 1), pt(-1, 1, -1), hz*2, hy*2)  // -X
-	mrpbAddQuadUV(sm, pt(-1, -1, 1), pt(1, -1, 1), pt(1, 1, 1), pt(-1, 1, 1), hx*2, hy*2)      // +Z
-	mrpbAddQuadUV(sm, pt(1, -1, -1), pt(-1, -1, -1), pt(-1, 1, -1), pt(1, 1, -1), hx*2, hy*2)  // -Z
+	mrpbAddQuadUV(sm, pt(-1, 1, 1), pt(1, 1, 1), pt(1, 1, -1), pt(-1, 1, -1), hx*2, hz*2)     // +Y
+	mrpbAddQuadUV(sm, pt(-1, -1, -1), pt(1, -1, -1), pt(1, -1, 1), pt(-1, -1, 1), hx*2, hz*2) // -Y
+	mrpbAddQuadUV(sm, pt(1, -1, 1), pt(1, -1, -1), pt(1, 1, -1), pt(1, 1, 1), hz*2, hy*2)     // +X
+	mrpbAddQuadUV(sm, pt(-1, -1, -1), pt(-1, -1, 1), pt(-1, 1, 1), pt(-1, 1, -1), hz*2, hy*2) // -X
+	mrpbAddQuadUV(sm, pt(-1, -1, 1), pt(1, -1, 1), pt(1, 1, 1), pt(-1, 1, 1), hx*2, hy*2)     // +Z
+	mrpbAddQuadUV(sm, pt(1, -1, -1), pt(-1, -1, -1), pt(-1, 1, -1), pt(1, 1, -1), hx*2, hy*2) // -Z
 }
 
 func mrpbAddCylinder(sm *mrpbSubmesh, p0, p1 mrpbVec3, r0, r1 float64, segs int, capEnds bool) {
@@ -1641,11 +1641,11 @@ func mrpbAddTri(sm *mrpbSubmesh, a, b, c mrpbVec3) {
 // Math, Color, PRNG, and IO Helpers
 // ---------------------------------------------------------------------------
 
-func mrpbAdd(a, b mrpbVec3) mrpbVec3         { return mrpbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mrpbSub(a, b mrpbVec3) mrpbVec3         { return mrpbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mrpbAdd(a, b mrpbVec3) mrpbVec3           { return mrpbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mrpbSub(a, b mrpbVec3) mrpbVec3           { return mrpbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mrpbScale(a mrpbVec3, s float64) mrpbVec3 { return mrpbVec3{a.x * s, a.y * s, a.z * s} }
-func mrpbDot(a, b mrpbVec3) float64          { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mrpbLen(a mrpbVec3) float64             { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mrpbDot(a, b mrpbVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mrpbLen(a mrpbVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mrpbCross(a, b mrpbVec3) mrpbVec3 {
 	return mrpbVec3{

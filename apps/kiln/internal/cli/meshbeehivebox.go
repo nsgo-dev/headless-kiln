@@ -1263,9 +1263,9 @@ func mbhbBuildSkep(m *mbhbMaterials, opts mbhbOptions, rng *mbhbRNG) {
 // -----------------------------------------------------------------------------
 
 func mbhbBuildTopbar(m *mbhbMaterials, opts mbhbOptions, rng *mbhbRNG) {
-	bodyLen := 0.96  // along X
-	topW := 0.44     // along Z at top rim
-	botW := 0.24     // along Z at trough floor
+	bodyLen := 0.96 // along X
+	topW := 0.44    // along Z at top rim
+	botW := 0.24    // along Z at trough floor
 	troughH := 0.30
 	floorY := 0.52
 	topY := floorY + troughH

@@ -1541,12 +1541,12 @@ func (m *marbtSubmesh) addBasisBox(c, u, v, w marbtVec3, sx, sy, sz float64) {
 		uw  float64
 		vw  float64
 	}{
-		{[4]int{4, 5, 6, 7}, w, sx, sy},          // +w
-		{[4]int{1, 0, 3, 2}, w.mul(-1), sx, sy},  // -w
-		{[4]int{5, 1, 2, 6}, u, sz, sy},          // +u
-		{[4]int{0, 4, 7, 3}, u.mul(-1), sz, sy},  // -u
-		{[4]int{3, 7, 6, 2}, v, sx, sz},          // +v
-		{[4]int{0, 1, 5, 4}, v.mul(-1), sx, sz},  // -v
+		{[4]int{4, 5, 6, 7}, w, sx, sy},         // +w
+		{[4]int{1, 0, 3, 2}, w.mul(-1), sx, sy}, // -w
+		{[4]int{5, 1, 2, 6}, u, sz, sy},         // +u
+		{[4]int{0, 4, 7, 3}, u.mul(-1), sz, sy}, // -u
+		{[4]int{3, 7, 6, 2}, v, sx, sz},         // +v
+		{[4]int{0, 1, 5, 4}, v.mul(-1), sx, sz}, // -v
 	}
 	for _, f := range faces {
 		i0 := m.addVertex(p[f.idx[0]], f.n, 0, 0)

@@ -173,11 +173,11 @@ type mprgtVec3 struct {
 
 func mprgtV3(x, y, z float64) mprgtVec3 { return mprgtVec3{x: x, y: y, z: z} }
 
-func (v mprgtVec3) add(o mprgtVec3) mprgtVec3  { return mprgtVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mprgtVec3) sub(o mprgtVec3) mprgtVec3  { return mprgtVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mprgtVec3) scale(s float64) mprgtVec3  { return mprgtVec3{v.x * s, v.y * s, v.z * s} }
-func (v mprgtVec3) dot(o mprgtVec3) float64    { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v mprgtVec3) len() float64               { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
+func (v mprgtVec3) add(o mprgtVec3) mprgtVec3 { return mprgtVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mprgtVec3) sub(o mprgtVec3) mprgtVec3 { return mprgtVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mprgtVec3) scale(s float64) mprgtVec3 { return mprgtVec3{v.x * s, v.y * s, v.z * s} }
+func (v mprgtVec3) dot(o mprgtVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mprgtVec3) len() float64              { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
 func (v mprgtVec3) cross(o mprgtVec3) mprgtVec3 {
 	return mprgtVec3{
 		x: v.y*o.z - v.z*o.y,
@@ -867,7 +867,7 @@ func mprgtBuildBoardwalk(g *mprgtGeom, w, d, h, openAmt float64, rng *mprgtRNG) 
 	// Overhead scalloped Victorian gable fascia above the archway.
 	fasciaBaseY := archSpringY + archInnerR*0.62
 	fasciaW := passageHalf*2.0 + 0.55
-	fasciaH := h*0.16
+	fasciaH := h * 0.16
 	g.accentWhite.addBox(0, fasciaBaseY+fasciaH*0.42, 0, fasciaW, fasciaH*0.84, archDepth+0.10)
 	// Peaked Victorian gable crest
 	g.trim.addGablePrism(0, fasciaBaseY+fasciaH*0.84, 0, fasciaW+0.24, archDepth+0.24, h*0.14)

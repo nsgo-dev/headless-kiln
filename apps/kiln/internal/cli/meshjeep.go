@@ -657,18 +657,18 @@ func (m *mjeepMesh) addCurvedCanopy(xHalf, yBase, archH, zBack, zFront, thicknes
 // -----------------------------------------------------------------------------
 
 type mjeepPalette struct {
-	bodyPaint      *mjeepMesh
-	bodyAccent     *mjeepMesh
-	frameSteel     *mjeepMesh
-	metalChrome    *mjeepMesh
-	rubberTire     *mjeepMesh
-	canvasFabric   *mjeepMesh
-	canvasStripe   *mjeepMesh
-	jerrycanSteel  *mjeepMesh
+	bodyPaint       *mjeepMesh
+	bodyAccent      *mjeepMesh
+	frameSteel      *mjeepMesh
+	metalChrome     *mjeepMesh
+	rubberTire      *mjeepMesh
+	canvasFabric    *mjeepMesh
+	canvasStripe    *mjeepMesh
+	jerrycanSteel   *mjeepMesh
 	windshieldGlass *mjeepMesh
-	headlampLight  *mjeepMesh
-	taillampLight  *mjeepMesh
-	specs          []mjeepMatSpec
+	headlampLight   *mjeepMesh
+	taillampLight   *mjeepMesh
+	specs           []mjeepMatSpec
 }
 
 func mjeepNewPalette(opts mjeepOptions) *mjeepPalette {
@@ -687,19 +687,19 @@ func mjeepNewPalette(opts mjeepOptions) *mjeepPalette {
 	}
 
 	var (
-		paintColor    math3d.Vec4
-		paintMetal    float32
-		paintRough    float32
-		paintClear    float32
-		accentColor   math3d.Vec4
-		accentRough   float32
-		canvasColor   math3d.Vec4
-		stripeColor   math3d.Vec4
-		jerryColor    math3d.Vec4
-		headEmissive  math3d.Vec3
-		headColor     math3d.Vec4
-		tailEmissive  math3d.Vec3
-		tailColor     math3d.Vec4
+		paintColor   math3d.Vec4
+		paintMetal   float32
+		paintRough   float32
+		paintClear   float32
+		accentColor  math3d.Vec4
+		accentRough  float32
+		canvasColor  math3d.Vec4
+		stripeColor  math3d.Vec4
+		jerryColor   math3d.Vec4
+		headEmissive math3d.Vec3
+		headColor    math3d.Vec4
+		tailEmissive math3d.Vec3
+		tailColor    math3d.Vec4
 	)
 
 	switch opts.Style {
@@ -845,24 +845,24 @@ func mjeepNewPalette(opts mjeepOptions) *mjeepPalette {
 // -----------------------------------------------------------------------------
 
 type mjeepDim struct {
-	frontAxleZ   float64
-	rearAxleZ    float64
-	trackHalfX   float64
-	tireR        float64
-	tireW        float64
-	rimR         float64
-	treadDepth   float64
-	chassisY     float64
-	tubHalfW     float64
-	tubFrontZ    float64 // firewall / cowl
-	tubRearZ     float64 // tailgate
-	tubFloorY    float64
-	tubTopY      float64
-	hoodFrontZ   float64 // 7-slot grille front
-	hoodHalfW    float64
-	hoodTopY     float64
-	fenderY      float64
-	windshieldH  float64
+	frontAxleZ     float64
+	rearAxleZ      float64
+	trackHalfX     float64
+	tireR          float64
+	tireW          float64
+	rimR           float64
+	treadDepth     float64
+	chassisY       float64
+	tubHalfW       float64
+	tubFrontZ      float64 // firewall / cowl
+	tubRearZ       float64 // tailgate
+	tubFloorY      float64
+	tubTopY        float64
+	hoodFrontZ     float64 // 7-slot grille front
+	hoodHalfW      float64
+	hoodTopY       float64
+	fenderY        float64
+	windshieldH    float64
 	windshieldTilt float64
 }
 

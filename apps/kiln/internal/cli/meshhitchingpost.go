@@ -648,7 +648,7 @@ func mhtpBuildWestern(b *mhtpBuckets, rng *mhtpRNG, width, depth, height float64
 
 	// Coiled leather/hemp reins draped over the hitching rail.
 	if withReins {
-		reinX := -halfSpan * 0.28 + (rng.float64()-0.5)*0.16
+		reinX := -halfSpan*0.28 + (rng.float64()-0.5)*0.16
 		mhtpBuildDrapedReins(b.rope, rng, reinX, railY, railZ, railThick*0.58, height*0.58)
 	}
 
@@ -916,8 +916,8 @@ func mhtpBuildHorseHeadFinial(b *mhtpBuckets, cx, baseY, cz, s float64) math3d.V
 	// Sculpted mane crest along the back of the neck.
 	for i := 0; i < 6; i++ {
 		t := float64(i) / 5.0
-		my := baseY + (0.04 + t*0.22)*s
-		mz := cz - (0.068 - t*0.020)*s
+		my := baseY + (0.04+t*0.22)*s
+		mz := cz - (0.068-t*0.020)*s
 		b.iron.addBox(cx, my, mz, 0.018*s, 0.042*s, 0.032*s)
 	}
 
@@ -1100,7 +1100,7 @@ func mhtpBuildLanternBracketAndLamp(b *mhtpBuckets, px, by, pz, dirX, reach floa
 		mz := pz + math.Sin(ang)*mullionR
 		b.iron.addCylinderBetween(
 			math3d.Vec3{X: float32(mx), Y: float32(roofBaseY), Z: float32(mz)},
-			math3d.Vec3{X: float32(mx * 0.9 + tipX*0.1), Y: float32(bodyBotY), Z: float32(mz*0.9 + pz*0.1)},
+			math3d.Vec3{X: float32(mx*0.9 + tipX*0.1), Y: float32(bodyBotY), Z: float32(mz*0.9 + pz*0.1)},
 			0.009, 6,
 		)
 	}

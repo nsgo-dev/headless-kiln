@@ -35,17 +35,17 @@ var meshbollardCommand = &command{
 }
 
 type mblxOptions struct {
-	Preset      string
-	Scale       float64
-	Count       int
-	CountSet    bool
-	Spacing     float64
-	Chain       bool
-	ChainSet    bool
-	Lit         bool
-	LitSet      bool
-	Color       string
-	Seed        int64
+	Preset   string
+	Scale    float64
+	Count    int
+	CountSet bool
+	Spacing  float64
+	Chain    bool
+	ChainSet bool
+	Lit      bool
+	LitSet   bool
+	Color    string
+	Seed     int64
 }
 
 type mblxResolved struct {

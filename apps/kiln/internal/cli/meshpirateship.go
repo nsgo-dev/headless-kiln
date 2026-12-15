@@ -370,17 +370,17 @@ func mprshWriteFileAtomic(path string, data []byte) error {
 // mprshMaterials returns the 8 PBR materials ordered as:
 // [0] hull, [1] deck, [2] trim, [3] iron, [4] sail, [5] flag, [6] rigging, [7] lantern.
 func mprshMaterials(style string, lit bool) [8]scenemodel.Material {
-	hullCol := math3d.Vec4{X: 0.16, Y: 0.09, Z: 0.05, W: 1}  // dark tarred oak
+	hullCol := math3d.Vec4{X: 0.16, Y: 0.09, Z: 0.05, W: 1} // dark tarred oak
 	hullRough := float32(0.62)
-	deckCol := math3d.Vec4{X: 0.44, Y: 0.30, Z: 0.18, W: 1}  // weathered lighter deck oak
+	deckCol := math3d.Vec4{X: 0.44, Y: 0.30, Z: 0.18, W: 1} // weathered lighter deck oak
 	deckRough := float32(0.68)
-	trimCol := math3d.Vec4{X: 0.84, Y: 0.66, Z: 0.22, W: 1}  // gilded brass scrollwork
+	trimCol := math3d.Vec4{X: 0.84, Y: 0.66, Z: 0.22, W: 1} // gilded brass scrollwork
 	trimMetal := float32(0.82)
 	trimRough := float32(0.28)
-	ironCol := math3d.Vec4{X: 0.14, Y: 0.15, Z: 0.17, W: 1}  // dark cast iron
-	sailCol := math3d.Vec4{X: 0.89, Y: 0.84, Z: 0.72, W: 1}  // weathered cream canvas
-	flagCol := math3d.Vec4{X: 0.09, Y: 0.09, Z: 0.10, W: 1}  // pirate black flag
-	rigCol := math3d.Vec4{X: 0.36, Y: 0.28, Z: 0.18, W: 1}   // tarred hemp rope
+	ironCol := math3d.Vec4{X: 0.14, Y: 0.15, Z: 0.17, W: 1} // dark cast iron
+	sailCol := math3d.Vec4{X: 0.89, Y: 0.84, Z: 0.72, W: 1} // weathered cream canvas
+	flagCol := math3d.Vec4{X: 0.09, Y: 0.09, Z: 0.10, W: 1} // pirate black flag
+	rigCol := math3d.Vec4{X: 0.36, Y: 0.28, Z: 0.18, W: 1}  // tarred hemp rope
 	lanternCol := math3d.Vec4{X: 1.00, Y: 0.78, Z: 0.30, W: 1}
 	lanternEm := math3d.Vec3{X: 2.30, Y: 1.40, Z: 0.35}
 

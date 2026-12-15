@@ -1216,8 +1216,8 @@ func mknlBuildMilitary(opts mknlOptions, rng *mknlRNG, m *mknlMats) {
 		standH := 0.18
 		// Tubular steel bowl stand frame.
 		m.iron.addBox(standX, padH+standH, standZ, standW, 0.022, standL)
-		for _, sx := range []float64{-standW*0.44, standW*0.44} {
-			for _, sz := range []float64{-standL*0.44, standL*0.44} {
+		for _, sx := range []float64{-standW * 0.44, standW * 0.44} {
+			for _, sz := range []float64{-standL * 0.44, standL * 0.44} {
 				m.iron.addCylinderY(standX+sx, padH+standH*0.5, standZ+sz, 0.014, standH, 8)
 			}
 		}

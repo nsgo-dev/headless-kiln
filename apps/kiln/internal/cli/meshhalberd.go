@@ -1391,8 +1391,8 @@ func mhlbBuildMaterials(preset, finish string) [6]scenemodel.Material {
 	}
 
 	// Hardwood shaft & leather/velvet grip & silk tassel.
-	shaftCol := math3d.Vec4{X: 0.34, Y: 0.22, Z: 0.12, W: 1.0} // ash/walnut
-	gripCol := math3d.Vec4{X: 0.16, Y: 0.10, Z: 0.06, W: 1.0}  // dark leather
+	shaftCol := math3d.Vec4{X: 0.34, Y: 0.22, Z: 0.12, W: 1.0}  // ash/walnut
+	gripCol := math3d.Vec4{X: 0.16, Y: 0.10, Z: 0.06, W: 1.0}   // dark leather
 	tasselCol := math3d.Vec4{X: 0.64, Y: 0.08, Z: 0.09, W: 1.0} // crimson silk
 
 	switch preset {

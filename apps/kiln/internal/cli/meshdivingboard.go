@@ -292,8 +292,8 @@ type mdvbVec3 struct {
 	x, y, z float64
 }
 
-func mdvbAdd(a, b mdvbVec3) mdvbVec3          { return mdvbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mdvbSub(a, b mdvbVec3) mdvbVec3          { return mdvbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mdvbAdd(a, b mdvbVec3) mdvbVec3              { return mdvbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mdvbSub(a, b mdvbVec3) mdvbVec3              { return mdvbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mdvbScaleVec(a mdvbVec3, s float64) mdvbVec3 { return mdvbVec3{a.x * s, a.y * s, a.z * s} }
 
 func mdvbCross(a, b mdvbVec3) mdvbVec3 {

@@ -627,19 +627,19 @@ func (s *mmltkSub) addDomeY(cx, cy, cz, rx, ry, rz float64, segs, rings int) {
 }
 
 type mmltkMeshSet struct {
-	body        *mmltkSub
-	liveryPri   *mmltkSub
-	liveryAcc   *mmltkSub
-	rubber      *mmltkSub
-	metal       *mmltkSub
-	chrome      *mmltkSub
-	glass       *mmltkSub
-	interior    *mmltkSub
-	mailTote    *mmltkSub
-	parcel      *mmltkSub
-	headlight   *mmltkSub
-	taillight   *mmltkSub
-	beacon      *mmltkSub
+	body      *mmltkSub
+	liveryPri *mmltkSub
+	liveryAcc *mmltkSub
+	rubber    *mmltkSub
+	metal     *mmltkSub
+	chrome    *mmltkSub
+	glass     *mmltkSub
+	interior  *mmltkSub
+	mailTote  *mmltkSub
+	parcel    *mmltkSub
+	headlight *mmltkSub
+	taillight *mmltkSub
+	beacon    *mmltkSub
 }
 
 func mmltkNewMeshSet() *mmltkMeshSet {
@@ -669,15 +669,15 @@ func (ms *mmltkMeshSet) allSubs() []*mmltkSub {
 }
 
 type mmltkPalette struct {
-	bodyCol     [3]float32
-	bodyRough   float32
-	bodyMetal   float32
-	priCol      [3]float32
-	priRough    float32
-	priMetal    float32
-	accCol      [3]float32
-	accRough    float32
-	accMetal    float32
+	bodyCol   [3]float32
+	bodyRough float32
+	bodyMetal float32
+	priCol    [3]float32
+	priRough  float32
+	priMetal  float32
+	accCol    [3]float32
+	accRough  float32
+	accMetal  float32
 }
 
 func mmltkStylePalette(style string) mmltkPalette {

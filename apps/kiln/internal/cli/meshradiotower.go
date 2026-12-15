@@ -1467,9 +1467,9 @@ func mrtwAddParabolicDish(radome, metal *mrtwSubmesh, pos math3d.Vec3, yaw, pitc
 	for k := 0; k < 3; k++ {
 		ang := float64(k) * (2.0 * math.Pi / 3.0)
 		rim := math3d.Vec3{
-			X: pos.X + fwd.X*float32(ringD[3]) + (u.X*float32(math.Cos(ang)) + v.X*float32(math.Sin(ang)))*float32(radius*0.90),
-			Y: pos.Y + fwd.Y*float32(ringD[3]) + (u.Y*float32(math.Cos(ang)) + v.Y*float32(math.Sin(ang)))*float32(radius*0.90),
-			Z: pos.Z + fwd.Z*float32(ringD[3]) + (u.Z*float32(math.Cos(ang)) + v.Z*float32(math.Sin(ang)))*float32(radius*0.90),
+			X: pos.X + fwd.X*float32(ringD[3]) + (u.X*float32(math.Cos(ang))+v.X*float32(math.Sin(ang)))*float32(radius*0.90),
+			Y: pos.Y + fwd.Y*float32(ringD[3]) + (u.Y*float32(math.Cos(ang))+v.Y*float32(math.Sin(ang)))*float32(radius*0.90),
+			Z: pos.Z + fwd.Z*float32(ringD[3]) + (u.Z*float32(math.Cos(ang))+v.Z*float32(math.Sin(ang)))*float32(radius*0.90),
 		}
 		mrtwAddStrut(metal, rim, focus, 0.016, 6)
 	}

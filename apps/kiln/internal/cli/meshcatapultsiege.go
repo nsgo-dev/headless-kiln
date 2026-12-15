@@ -185,8 +185,8 @@ type mctpsVec3 struct {
 
 func mctpsV3(x, y, z float64) mctpsVec3 { return mctpsVec3{x: x, y: y, z: z} }
 
-func (v mctpsVec3) add(o mctpsVec3) mctpsVec3  { return mctpsVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mctpsVec3) sub(o mctpsVec3) mctpsVec3  { return mctpsVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mctpsVec3) add(o mctpsVec3) mctpsVec3 { return mctpsVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mctpsVec3) sub(o mctpsVec3) mctpsVec3 { return mctpsVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
 func (v mctpsVec3) scale(s float64) mctpsVec3 { return mctpsVec3{v.x * s, v.y * s, v.z * s} }
 func (v mctpsVec3) dot(o mctpsVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
 func (v mctpsVec3) cross(o mctpsVec3) mctpsVec3 {

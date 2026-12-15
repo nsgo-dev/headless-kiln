@@ -1598,10 +1598,10 @@ func mcncrAddTri(sm *mcncrSubmesh, a, b, c mcncrVec3) {
 // Math, Color, PRNG, and IO Helpers
 // ---------------------------------------------------------------------------
 
-func mcncrAdd(a, b mcncrVec3) mcncrVec3         { return mcncrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcncrSub(a, b mcncrVec3) mcncrVec3         { return mcncrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcncrAdd(a, b mcncrVec3) mcncrVec3           { return mcncrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcncrSub(a, b mcncrVec3) mcncrVec3           { return mcncrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcncrScale(a mcncrVec3, s float64) mcncrVec3 { return mcncrVec3{a.x * s, a.y * s, a.z * s} }
-func mcncrLen(a mcncrVec3) float64             { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mcncrLen(a mcncrVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mcncrCross(a, b mcncrVec3) mcncrVec3 {
 	return mcncrVec3{

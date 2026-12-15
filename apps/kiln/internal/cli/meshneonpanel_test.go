@@ -14,12 +14,12 @@ import (
 
 func TestMeshNeonPanelStylesAndMeshValidity(t *testing.T) {
 	styles := []struct {
-		name      string
-		wantW     float64
-		wantD     float64
-		wantH     float64
-		minMats   int
-		minTris   int
+		name    string
+		wantW   float64
+		wantD   float64
+		wantH   float64
+		minMats int
+		minTris int
 	}{
 		{"vertical", 0.90, 0.34, 3.40, 7, 1500},
 		{"marquee", 3.20, 0.42, 1.35, 7, 1500},

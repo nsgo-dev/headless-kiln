@@ -216,16 +216,16 @@ func msdbxWriteFileAtomic(path string, data []byte) error {
 // ---------------------------------------------------------------------------
 
 type msdbxMaterialSet struct {
-	cedar     *msdbxSubmesh
-	bench     *msdbxSubmesh
-	painted   *msdbxSubmesh
-	sand      *msdbxSubmesh
-	canvasA   *msdbxSubmesh
-	canvasB   *msdbxSubmesh
-	plasticR  *msdbxSubmesh
-	plasticB  *msdbxSubmesh
-	plasticY  *msdbxSubmesh
-	hardware  *msdbxSubmesh
+	cedar    *msdbxSubmesh
+	bench    *msdbxSubmesh
+	painted  *msdbxSubmesh
+	sand     *msdbxSubmesh
+	canvasA  *msdbxSubmesh
+	canvasB  *msdbxSubmesh
+	plasticR *msdbxSubmesh
+	plasticB *msdbxSubmesh
+	plasticY *msdbxSubmesh
+	hardware *msdbxSubmesh
 }
 
 func msdbxNewMaterialSet() *msdbxMaterialSet {
@@ -1401,7 +1401,7 @@ func msdbxBuildOctagonStyle(ms *msdbxMaterialSet, opts msdbxOptions, rng *rand.R
 	sandHeight := func(x, z float64) float64 {
 		r := math.Hypot(x, z) / math.Max(0.1, innerApothem)
 		dome := math.Exp(-r*r*1.8) * moundAmp
-		ripple := math.Sin(x*3.5+phaseA)*math.Cos(z*3.5+phaseB)*(moundAmp*0.32)
+		ripple := math.Sin(x*3.5+phaseA) * math.Cos(z*3.5+phaseB) * (moundAmp * 0.32)
 		pit := -math.Exp(-math.Pow((x-innerApothem*0.38)/0.25, 2)-math.Pow((z-innerApothem*0.25)/0.25, 2)) * (moundAmp * 0.55)
 		return sandBaseY + dome + ripple + pit
 	}

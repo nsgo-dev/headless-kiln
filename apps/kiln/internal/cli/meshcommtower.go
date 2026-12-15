@@ -120,7 +120,7 @@ func mctwrDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mctwrResult{
-			result:     result{Version: jsonVersion, Command: "meshcommtower"},
+			result:      result{Version: jsonVersion, Command: "meshcommtower"},
 			mctwrReport: rep,
 		}
 		if !asJSON {
@@ -238,8 +238,8 @@ type mctwrVec3 struct {
 	x, y, z float64
 }
 
-func mctwrAdd(a, b mctwrVec3) mctwrVec3        { return mctwrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mctwrSub(a, b mctwrVec3) mctwrVec3        { return mctwrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mctwrAdd(a, b mctwrVec3) mctwrVec3           { return mctwrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mctwrSub(a, b mctwrVec3) mctwrVec3           { return mctwrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mctwrScale(a mctwrVec3, s float64) mctwrVec3 { return mctwrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mctwrCross(a, b mctwrVec3) mctwrVec3 {

@@ -474,7 +474,7 @@ func tobsnEvalConchoidal(u, v float64, opts tobsnOptions, pal tobsnTintSpec) tob
 	chipMask := 0.0
 	if opts.Wear > 0.001 {
 		chipField := tobsnPeriodicFBM(u, v, tobsnMaxInt(8, rep*8), tobsnMaxInt(8, rep*8), 3, seed^0x3c6ef372)
-		chipMask = tobsnClamp01((ridgeMask+subRidgeMask*0.7)*tobsnSmoothstep(0.55-0.22*opts.Wear, 0.85, chipField)*opts.Wear*1.4)
+		chipMask = tobsnClamp01((ridgeMask + subRidgeMask*0.7) * tobsnSmoothstep(0.55-0.22*opts.Wear, 0.85, chipField) * opts.Wear * 1.4)
 		height -= chipMask * 0.09
 	}
 
@@ -490,9 +490,9 @@ func tobsnEvalConchoidal(u, v float64, opts tobsnOptions, pal tobsnTintSpec) tob
 	// Matte volcanic ash dust settling into fracture ridges and abraded crevices.
 	ashColor := tobsnRGB{0.26, 0.25, 0.24}
 	ashNoise := tobsnPeriodicFBM(u, v, tobsnMaxInt(6, rep*5), tobsnMaxInt(6, rep*5), 3, seed^0xa54ff53a)
-	ashMask := tobsnClamp01((ridgeMask*0.85+subRidgeMask*0.5+chipMask*0.7)*
-		tobsnSmoothstep(0.32-0.18*opts.Wear, 0.78, ashNoise)*
-		(0.25+0.85*opts.Wear))
+	ashMask := tobsnClamp01((ridgeMask*0.85 + subRidgeMask*0.5 + chipMask*0.7) *
+		tobsnSmoothstep(0.32-0.18*opts.Wear, 0.78, ashNoise) *
+		(0.25 + 0.85*opts.Wear))
 	col = tobsnMixRGB(col, ashColor, ashMask*0.62)
 
 	// Roughness: glassy low roughness on cleaved faces, matte on ash-dusted fracture ridges.
@@ -615,8 +615,8 @@ func tobsnSampleSnowflakeLayer(u, v float64, period int, spawnProb, maxRadius fl
 			}
 
 			angle := math.Atan2(ry, rx)
-			petals := float64(5 + int(h%4))          // 5..8 main radiating lobes
-			needles := float64(13 + int((h>>4)%7))   // 13..19 fine needle rays
+			petals := float64(5 + int(h%4))        // 5..8 main radiating lobes
+			needles := float64(13 + int((h>>4)%7)) // 13..19 fine needle rays
 			phase1 := tobsnHashUnit(h^0x4567def0) * 2.0 * math.Pi
 			phase2 := tobsnHashUnit(h^0x5678ef01) * 2.0 * math.Pi
 			sizeScale := 0.60 + 0.55*tobsnHashUnit(h^0x6789f012)

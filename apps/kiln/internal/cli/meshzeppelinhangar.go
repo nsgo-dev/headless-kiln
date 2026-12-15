@@ -1442,24 +1442,24 @@ func mzphgBuildSteampunk(b *mzphgBuckets, opts mzphgOptions, rng *mzphgRNG) {
 // -----------------------------------------------------------------------------
 
 type mzphgPalette struct {
-	cladding   [3]float32
-	claddingR  float32
-	claddingM  float32
-	steel      [3]float32
-	steelR     float32
-	steelM     float32
-	door       [3]float32
-	doorR      float32
-	doorM      float32
-	trim       [3]float32
-	trimR      float32
-	trimM      float32
-	glazing    [3]float32
-	concrete   [3]float32
-	beaconCol  [3]float32
-	beaconEm   math3d.Vec3
-	floodCol   [3]float32
-	floodEm    math3d.Vec3
+	cladding  [3]float32
+	claddingR float32
+	claddingM float32
+	steel     [3]float32
+	steelR    float32
+	steelM    float32
+	door      [3]float32
+	doorR     float32
+	doorM     float32
+	trim      [3]float32
+	trimR     float32
+	trimM     float32
+	glazing   [3]float32
+	concrete  [3]float32
+	beaconCol [3]float32
+	beaconEm  math3d.Vec3
+	floodCol  [3]float32
+	floodEm   math3d.Vec3
 }
 
 func mzphgStylePalette(style string, lit bool) mzphgPalette {

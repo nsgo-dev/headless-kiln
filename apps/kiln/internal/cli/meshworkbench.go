@@ -690,7 +690,7 @@ func mwbhBuildGarage(opts mwbhOptions, rng *mwbhRNG, p *mwbhParts) {
 	p.frame.addBox(cabX, cabY0+cabH*0.5, 0, cabW, cabH, d-0.12)
 	// Four casters under the rolling cabinet.
 	for _, cx := range []float64{cabX - cabW*0.38, cabX + cabW*0.38} {
-		for _, cz := range []float64{-d*0.32, d * 0.32} {
+		for _, cz := range []float64{-d * 0.32, d * 0.32} {
 			p.pegboard.addCylX(cx-0.016, cx+0.016, 0.042, cz, 0.042, 0.042, 10)
 		}
 	}
@@ -915,9 +915,9 @@ func mwbhBuildElectronics(opts mwbhOptions, rng *mwbhRNG, p *mwbhParts) {
 
 	// Cantilevered steel lab legs + rear crossbeam.
 	for _, sx := range []float64{-w*0.5 + 0.07, w*0.5 - 0.07} {
-		p.frame.addBox(sx, 0.025, 0, 0.06, 0.05, d-0.08)            // floor foot rail
-		p.frame.addBox(sx, legH*0.5, -d*0.24, 0.055, legH, 0.075)   // main upright
-		p.frame.addBox(sx, legH-0.03, 0.04, 0.05, 0.055, d-0.12)    // top support arm
+		p.frame.addBox(sx, 0.025, 0, 0.06, 0.05, d-0.08)          // floor foot rail
+		p.frame.addBox(sx, legH*0.5, -d*0.24, 0.055, legH, 0.075) // main upright
+		p.frame.addBox(sx, legH-0.03, 0.04, 0.05, 0.055, d-0.12)  // top support arm
 	}
 	p.frame.addBox(0, 0.24, -d*0.24, w-0.14, 0.05, 0.04)
 
@@ -1010,7 +1010,7 @@ func mwbhBuildAlchemist(opts mwbhOptions, rng *mwbhRNG, p *mwbhParts) {
 	// Heavy medieval trestle legs with bottom skids and pegged stretcher.
 	lx := w*0.5 - 0.24
 	for _, sx := range []float64{-lx, lx} {
-		p.frame.addBox(sx, 0.045, 0, 0.10, 0.09, d-0.10)      // floor skid
+		p.frame.addBox(sx, 0.045, 0, 0.10, 0.09, d-0.10)       // floor skid
 		p.frame.addBox(sx, legH*0.5, 0, 0.11, legH-0.06, 0.14) // central trestle post
 		// Diagonal knee braces.
 		p.frame.addBoxRot(sx, legH*0.62, 0.18, 0.065, 0.34, 0.065, 0.55, 0, 0)

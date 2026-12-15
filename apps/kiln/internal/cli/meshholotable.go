@@ -245,7 +245,9 @@ func (v mhltVec3) rotZ(a float64) mhltVec3 {
 	c, s := math.Cos(a), math.Sin(a)
 	return mhltVec3{v.x*c - v.y*s, v.x*s + v.y*c, v.z}
 }
-func (v mhltVec3) to32() math3d.Vec3 { return math3d.Vec3{X: float32(v.x), Y: float32(v.y), Z: float32(v.z)} }
+func (v mhltVec3) to32() math3d.Vec3 {
+	return math3d.Vec3{X: float32(v.x), Y: float32(v.y), Z: float32(v.z)}
+}
 
 type mhltMeshBuf struct {
 	positions []math3d.Vec3

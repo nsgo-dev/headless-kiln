@@ -55,13 +55,13 @@ type ttrvtStyleSpec struct {
 }
 
 type ttrvtTintSpec struct {
-	name        string
-	stoneLight  ttrvtRGB
-	stoneMid    ttrvtRGB
-	stoneDark   ttrvtRGB
-	veinColor   ttrvtRGB
-	pitDust     ttrvtRGB
-	groutColor  ttrvtRGB
+	name       string
+	stoneLight ttrvtRGB
+	stoneMid   ttrvtRGB
+	stoneDark  ttrvtRGB
+	veinColor  ttrvtRGB
+	pitDust    ttrvtRGB
+	groutColor ttrvtRGB
 }
 
 type ttrvtOptions struct {
@@ -128,9 +128,9 @@ type ttrvtTileSample struct {
 }
 
 type ttrvtVersaillesRect struct {
-	id         uint64
-	x0, y0     int
-	w, h       int
+	id     uint64
+	x0, y0 int
+	w, h   int
 }
 
 // 6x6 exact modular French / Versailles pattern (18 interlocking tiles, 36 cells, zero gaps or overlaps).

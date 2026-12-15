@@ -265,15 +265,15 @@ func mdvcBuildModel(opts mdvcOptions) (*scenemodel.Built, mdvcReport, error) {
 		mat scenemodel.Material
 	}
 
-	stoneCol := mdvcSRGB(0xc4, 0xba, 0xa3) // warm French mortared limestone
-	slateCol := mdvcSRGB(0x36, 0x3e, 0x48) // dark roof slate
-	paintCol := mdvcSRGB(0xe5, 0xe7, 0xdc) // cottage white/sage painted timber
-	oakCol := mdvcSRGB(0x5b, 0x41, 0x2b)   // aged oak
+	stoneCol := mdvcSRGB(0xc4, 0xba, 0xa3)  // warm French mortared limestone
+	slateCol := mdvcSRGB(0x36, 0x3e, 0x48)  // dark roof slate
+	paintCol := mdvcSRGB(0xe5, 0xe7, 0xdc)  // cottage white/sage painted timber
+	oakCol := mdvcSRGB(0x5b, 0x41, 0x2b)    // aged oak
 	copperCol := mdvcSRGB(0x52, 0x8b, 0x77) // weathered verdigris copper
-	ironCol := mdvcSRGB(0x26, 0x28, 0x2d)  // dark forged iron
+	ironCol := mdvcSRGB(0x26, 0x28, 0x2d)   // dark forged iron
 	recessCol := mdvcSRGB(0x16, 0x15, 0x14) // deep interior shadow recess
-	glowCol := mdvcSRGB(0xff, 0xb8, 0x4d)  // warm amber lantern glass
-	birdCol := mdvcSRGB(0xd8, 0xd6, 0xd0)  // manor dove plumage
+	glowCol := mdvcSRGB(0xff, 0xb8, 0x4d)   // warm amber lantern glass
+	birdCol := mdvcSRGB(0xd8, 0xd6, 0xd0)   // manor dove plumage
 	birdRough := float32(0.76)
 
 	switch cfg.style {
@@ -283,11 +283,11 @@ func mdvcBuildModel(opts mdvcOptions) (*scenemodel.Built, mdvcReport, error) {
 		oakCol = mdvcSRGB(0x69, 0x4b, 0x30)   // warm garden oak
 		copperCol = mdvcSRGB(0x63, 0x98, 0x82)
 	case "rookery":
-		stoneCol = mdvcSRGB(0x6a, 0x6b, 0x6e) // dark weathered castle stone
-		slateCol = mdvcSRGB(0x26, 0x2b, 0x34) // charcoal gothic slate
-		oakCol = mdvcSRGB(0x3a, 0x2a, 0x1e)   // dark weathered rookery timber
+		stoneCol = mdvcSRGB(0x6a, 0x6b, 0x6e)  // dark weathered castle stone
+		slateCol = mdvcSRGB(0x26, 0x2b, 0x34)  // charcoal gothic slate
+		oakCol = mdvcSRGB(0x3a, 0x2a, 0x1e)    // dark weathered rookery timber
 		copperCol = mdvcSRGB(0x8e, 0x6e, 0x42) // aged brass scroll tube caps
-		birdCol = mdvcSRGB(0x18, 0x1a, 0x22)  // obsidian raven plumage
+		birdCol = mdvcSRGB(0x18, 0x1a, 0x22)   // obsidian raven plumage
 		birdRough = 0.48
 	}
 

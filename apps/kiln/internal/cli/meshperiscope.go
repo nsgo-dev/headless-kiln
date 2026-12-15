@@ -132,7 +132,7 @@ func mprscDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mprscResult{
-			result:     result{Version: jsonVersion, Command: "meshperiscope"},
+			result:      result{Version: jsonVersion, Command: "meshperiscope"},
 			mprscReport: rep,
 		}
 		if !asJSON {

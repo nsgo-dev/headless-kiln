@@ -202,60 +202,60 @@ func mmnqPresetDefaults(preset string) mmnqPresetSpec {
 			defaultPose:   "neutral",
 			defaultFinish: "linen",
 			secondaryHex:  "#4a3020", secondaryR: 0.46, secondaryM: 0.02,
-			metalHex:      "#caa042", metalR: 0.24, metalM: 0.90,
-			plinthHex:     "#3b2416", plinthR: 0.48, plinthM: 0.02, plinthAlpha: 1.0, plinthGlass: false,
-			accentHex:     "#2e241c", accentR: 0.80, accentM: 0.00,
-			emissiveHex:   "#00e5ff", emissiveGain: 0.0,
+			metalHex: "#caa042", metalR: 0.24, metalM: 0.90,
+			plinthHex: "#3b2416", plinthR: 0.48, plinthM: 0.02, plinthAlpha: 1.0, plinthGlass: false,
+			accentHex: "#2e241c", accentR: 0.80, accentM: 0.00,
+			emissiveHex: "#00e5ff", emissiveGain: 0.0,
 		}
 	case "artist":
 		return mmnqPresetSpec{
 			defaultPose:   "action",
 			defaultFinish: "wood",
 			secondaryHex:  "#7d5330", secondaryR: 0.50, secondaryM: 0.02,
-			metalHex:      "#c49c48", metalR: 0.28, metalM: 0.88,
-			plinthHex:     "#633f22", plinthR: 0.46, plinthM: 0.02, plinthAlpha: 1.0, plinthGlass: false,
-			accentHex:     "#382414", accentR: 0.62, accentM: 0.04,
-			emissiveHex:   "#00e5ff", emissiveGain: 0.0,
+			metalHex: "#c49c48", metalR: 0.28, metalM: 0.88,
+			plinthHex: "#633f22", plinthR: 0.46, plinthM: 0.02, plinthAlpha: 1.0, plinthGlass: false,
+			accentHex: "#382414", accentR: 0.62, accentM: 0.04,
+			emissiveHex: "#00e5ff", emissiveGain: 0.0,
 		}
 	case "crashtest":
 		return mmnqPresetSpec{
 			defaultPose:   "neutral",
 			defaultFinish: "yellow",
 			secondaryHex:  "#22252a", secondaryR: 0.58, secondaryM: 0.12,
-			metalHex:      "#8e96a0", metalR: 0.34, metalM: 0.84,
-			plinthHex:     "#343940", plinthR: 0.48, plinthM: 0.62, plinthAlpha: 1.0, plinthGlass: false,
-			accentHex:     "#141618", accentR: 0.36, accentM: 0.06,
-			emissiveHex:   "#00e5ff", emissiveGain: 0.0,
+			metalHex: "#8e96a0", metalR: 0.34, metalM: 0.84,
+			plinthHex: "#343940", plinthR: 0.48, plinthM: 0.62, plinthAlpha: 1.0, plinthGlass: false,
+			accentHex: "#141618", accentR: 0.36, accentM: 0.06,
+			emissiveHex: "#00e5ff", emissiveGain: 0.0,
 		}
 	case "horror":
 		return mmnqPresetSpec{
 			defaultPose:   "contrapposto",
 			defaultFinish: "weathered",
 			secondaryHex:  "#4a4640", secondaryR: 0.90, secondaryM: 0.04,
-			metalHex:      "#6e5242", metalR: 0.74, metalM: 0.52,
-			plinthHex:     "#7b776e", plinthR: 0.86, plinthM: 0.04, plinthAlpha: 1.0, plinthGlass: false,
-			accentHex:     "#24201c", accentR: 0.92, accentM: 0.02,
-			emissiveHex:   "#00e5ff", emissiveGain: 0.0,
+			metalHex: "#6e5242", metalR: 0.74, metalM: 0.52,
+			plinthHex: "#7b776e", plinthR: 0.86, plinthM: 0.04, plinthAlpha: 1.0, plinthGlass: false,
+			accentHex: "#24201c", accentR: 0.92, accentM: 0.02,
+			emissiveHex: "#00e5ff", emissiveGain: 0.0,
 		}
 	case "cyber":
 		return mmnqPresetSpec{
 			defaultPose:   "action",
 			defaultFinish: "chrome",
 			secondaryHex:  "#1b2028", secondaryR: 0.32, secondaryM: 0.46,
-			metalHex:      "#a8b4c4", metalR: 0.20, metalM: 0.92,
-			plinthHex:     "#284056", plinthR: 0.08, plinthM: 0.12, plinthAlpha: 0.42, plinthGlass: true,
-			accentHex:     "#12161c", accentR: 0.30, accentM: 0.60,
-			emissiveHex:   "#1ce8ff", emissiveGain: 2.6,
+			metalHex: "#a8b4c4", metalR: 0.20, metalM: 0.92,
+			plinthHex: "#284056", plinthR: 0.08, plinthM: 0.12, plinthAlpha: 0.42, plinthGlass: true,
+			accentHex: "#12161c", accentR: 0.30, accentM: 0.60,
+			emissiveHex: "#1ce8ff", emissiveGain: 2.6,
 		}
 	default: // fashion
 		return mmnqPresetSpec{
 			defaultPose:   "contrapposto",
 			defaultFinish: "white",
 			secondaryHex:  "#d2d5da", secondaryR: 0.32, secondaryM: 0.06,
-			metalHex:      "#d4dae2", metalR: 0.14, metalM: 0.94,
-			plinthHex:     "#94b8c8", plinthR: 0.06, plinthM: 0.06, plinthAlpha: 0.36, plinthGlass: true,
-			accentHex:     "#525860", accentR: 0.40, accentM: 0.42,
-			emissiveHex:   "#00e5ff", emissiveGain: 0.0,
+			metalHex: "#d4dae2", metalR: 0.14, metalM: 0.94,
+			plinthHex: "#94b8c8", plinthR: 0.06, plinthM: 0.06, plinthAlpha: 0.36, plinthGlass: true,
+			accentHex: "#525860", accentR: 0.40, accentM: 0.42,
+			emissiveHex: "#00e5ff", emissiveGain: 0.0,
 		}
 	}
 }

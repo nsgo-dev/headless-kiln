@@ -206,10 +206,10 @@ type msphxVec3 struct {
 	x, y, z float64
 }
 
-func msphxAdd(a, b msphxVec3) msphxVec3          { return msphxVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msphxSub(a, b msphxVec3) msphxVec3          { return msphxVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msphxAdd(a, b msphxVec3) msphxVec3           { return msphxVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msphxSub(a, b msphxVec3) msphxVec3           { return msphxVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msphxScale(a msphxVec3, s float64) msphxVec3 { return msphxVec3{a.x * s, a.y * s, a.z * s} }
-func msphxDot(a, b msphxVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func msphxDot(a, b msphxVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func msphxCross(a, b msphxVec3) msphxVec3 {
 	return msphxVec3{
@@ -339,14 +339,14 @@ func (s *msphxSubmesh) addTrapezoidBox(center msphxVec3, bw, bd, tw, td, h, rx, 
 	hy := h * 0.5
 
 	v := [8]msphxVec3{
-		{-bhx, -hy, bhz}, // 0: bot front-left
-		{bhx, -hy, bhz},  // 1: bot front-right
-		{bhx, -hy, -bhz}, // 2: bot back-right
+		{-bhx, -hy, bhz},  // 0: bot front-left
+		{bhx, -hy, bhz},   // 1: bot front-right
+		{bhx, -hy, -bhz},  // 2: bot back-right
 		{-bhx, -hy, -bhz}, // 3: bot back-left
-		{-thx, hy, thz},  // 4: top front-left
-		{thx, hy, thz},   // 5: top front-right
-		{thx, hy, -thz},  // 6: top back-right
-		{-thx, hy, -thz}, // 7: top back-left
+		{-thx, hy, thz},   // 4: top front-left
+		{thx, hy, thz},    // 5: top front-right
+		{thx, hy, -thz},   // 6: top back-right
+		{-thx, hy, -thz},  // 7: top back-left
 	}
 	quads := [6][4]int{
 		{0, 1, 5, 4}, // +Z front

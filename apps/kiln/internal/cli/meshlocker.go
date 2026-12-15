@@ -136,7 +136,7 @@ func mlckrDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mlckrResult{
-			result:     result{Version: jsonVersion, Command: "meshlocker"},
+			result:      result{Version: jsonVersion, Command: "meshlocker"},
 			mlckrReport: rep,
 		}
 		if !asJSON {

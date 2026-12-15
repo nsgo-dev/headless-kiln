@@ -14,10 +14,10 @@ import (
 
 func TestMeshGrapplePresetsAndMeshValidity(t *testing.T) {
 	presets := []struct {
-		name           string
-		defaultProngs  int
-		defaultFinish  string
-		minMaterials   int
+		name          string
+		defaultProngs int
+		defaultFinish string
+		minMaterials  int
 	}{
 		{"medieval", 4, "iron", 4},
 		{"launcher", 3, "tactical", 5},

@@ -145,39 +145,39 @@ func mtkmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 type mtkmPalette struct {
-	bodyName     string
-	bodyColor    [3]float32
-	bodyMetal    float32
-	bodyRough    float32
-	enamelName   string
-	enamelColor  [3]float32
-	enamelMetal  float32
-	enamelRough  float32
-	bezelName    string
-	bezelColor   [3]float32
-	bezelMetal   float32
-	bezelRough   float32
-	metalName    string
-	metalColor   [3]float32
-	metalMetal   float32
-	metalRough   float32
-	screenName   string
-	screenColor  [3]float32
-	screenEmit   [3]float32
-	screenRough  float32
-	signName     string
-	signColor    [3]float32
-	signEmit     [3]float32
-	signRough    float32
-	accentName   string
-	accentColor  [3]float32
-	accentEmit   [3]float32
-	accentMetal  float32
-	accentRough  float32
-	glassName    string
-	glassColor   [4]float32
-	glassEmit    [3]float32
-	glassRough   float32
+	bodyName    string
+	bodyColor   [3]float32
+	bodyMetal   float32
+	bodyRough   float32
+	enamelName  string
+	enamelColor [3]float32
+	enamelMetal float32
+	enamelRough float32
+	bezelName   string
+	bezelColor  [3]float32
+	bezelMetal  float32
+	bezelRough  float32
+	metalName   string
+	metalColor  [3]float32
+	metalMetal  float32
+	metalRough  float32
+	screenName  string
+	screenColor [3]float32
+	screenEmit  [3]float32
+	screenRough float32
+	signName    string
+	signColor   [3]float32
+	signEmit    [3]float32
+	signRough   float32
+	accentName  string
+	accentColor [3]float32
+	accentEmit  [3]float32
+	accentMetal float32
+	accentRough float32
+	glassName   string
+	glassColor  [4]float32
+	glassEmit   [3]float32
+	glassRough  float32
 }
 
 func mtkmSelectPalette(style string) mtkmPalette {
@@ -574,8 +574,8 @@ func mtkmBuildMetro(m *mtkmMaterialSet, opts mtkmOptions, rng *mtkmRNG) {
 	m.metal.addBox(0, plinthH+0.015, 0, w*0.96, 0.03, d*0.94)
 	for _, sx := range []float64{-1, 1} {
 		for _, sz := range []float64{-1, 1} {
-			bx := sx * (w*0.44)
-			bz := sz * (d*0.40)
+			bx := sx * (w * 0.44)
+			bz := sz * (d * 0.40)
 			m.metal.addCylinder(mtkmVec3{bx, 0, bz}, mtkmVec3{bx, 0.035, bz}, 0.016, 0.014, 8, true, true)
 		}
 	}

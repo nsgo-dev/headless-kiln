@@ -876,7 +876,7 @@ func madkBuildFantasy(g *madkGeom, w, d, h float64, gangway, beacons bool, rng *
 	for _, side := range []float64{-1, 1} {
 		for _, frac := range []float64{0.35, 0.65, 0.90} {
 			bz := pierZ0 + pierLen*frac
-			bx := side * (pierW*0.46)
+			bx := side * (pierW * 0.46)
 			g.iron.addCylinder(madkV3(bx, deckY+0.18, bz), madkV3(bx, deckY+0.78, bz), 0.16, 0.14, 10, true, true)
 			g.iron.addCylinder(madkV3(bx, deckY+0.74, bz), madkV3(bx, deckY+0.88, bz), 0.22, 0.20, 10, true, true)
 			g.iron.addBeam(madkV3(bx-0.28, deckY+0.62, bz), madkV3(bx+0.28, deckY+0.62, bz), 0.09, 0.09)
@@ -989,7 +989,7 @@ func madkBuildFantasy(g *madkGeom, w, d, h float64, gangway, beacons bool, rng *
 		for _, side := range []float64{-1, 1} {
 			for _, frac := range []float64{0.32, 0.62, 0.92} {
 				lz := pierZ0 + pierLen*frac
-				lx := side * (pierW*0.48)
+				lx := side * (pierW * 0.48)
 				postBot := madkV3(lx, deckY+0.18, lz)
 				postTop := madkV3(lx, deckY+2.55, lz)
 				hookTip := madkV3(lx+side*0.52, deckY+2.38, lz)

@@ -1576,10 +1576,10 @@ func mtrcfAddTri(sm *mtrcfSubmesh, a, b, c mtrcfVec3) {
 // Math, Color, PRNG, and Atomic IO Helpers
 // ---------------------------------------------------------------------------
 
-func mtrcfAdd(a, b mtrcfVec3) mtrcfVec3          { return mtrcfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtrcfSub(a, b mtrcfVec3) mtrcfVec3          { return mtrcfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtrcfAdd(a, b mtrcfVec3) mtrcfVec3           { return mtrcfVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtrcfSub(a, b mtrcfVec3) mtrcfVec3           { return mtrcfVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtrcfScale(a mtrcfVec3, s float64) mtrcfVec3 { return mtrcfVec3{a.x * s, a.y * s, a.z * s} }
-func mtrcfLen(a mtrcfVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mtrcfLen(a mtrcfVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mtrcfLerp(a, b mtrcfVec3, t float64) mtrcfVec3 {
 	return mtrcfVec3{

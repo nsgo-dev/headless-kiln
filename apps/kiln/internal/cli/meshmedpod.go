@@ -721,7 +721,7 @@ func mmpdBuildAutopod(opts mmpdOptions, rng *mmpdRNG, b *mmpdBuckets) {
 	for i := 0; i <= segs; i++ {
 		ang := math.Pi * float64(i) / float64(segs)
 		gantryPts[i] = mmpdVec3{gantryHalfW * math.Cos(ang), bedTopY + gantryArchH*math.Sin(ang), scanZ}
-		emissivePts[i] = mmpdVec3{(gantryHalfW - W*0.045) * math.Cos(ang), bedTopY + (gantryArchH - W*0.045)*math.Sin(ang), scanZ}
+		emissivePts[i] = mmpdVec3{(gantryHalfW - W*0.045) * math.Cos(ang), bedTopY + (gantryArchH-W*0.045)*math.Sin(ang), scanZ}
 	}
 	mmpdAddTubePath(b.shell, gantryPts, W*0.048, 10, true)
 	mmpdAddTubePath(b.emissive, emissivePts, W*0.013, 8, false)
@@ -999,8 +999,8 @@ func mmpdBuildField(opts mmpdOptions, rng *mmpdRNG, b *mmpdBuckets) {
 		}
 		// Longitudinal lower tie-bar connecting front and rear legs on each side.
 		mmpdAddCylinder(b.chassis,
-			mmpdVec3{sx * (legTopX+legBotX)*0.5, bedY * 0.42, -legBotZ * 0.94},
-			mmpdVec3{sx * (legTopX+legBotX)*0.5, bedY * 0.42, legBotZ * 0.94},
+			mmpdVec3{sx * (legTopX + legBotX) * 0.5, bedY * 0.42, -legBotZ * 0.94},
+			mmpdVec3{sx * (legTopX + legBotX) * 0.5, bedY * 0.42, legBotZ * 0.94},
 			W*0.015, W*0.015, 8, true, true)
 	}
 	// Cross-bracing X struts at head and foot ends.
@@ -1025,8 +1025,8 @@ func mmpdBuildField(opts mmpdOptions, rng *mmpdRNG, b *mmpdBuckets) {
 		mmpdAddCross3D(b.cross, mmpdVec3{sx * (bedW*0.5 + W*0.017), bedY, bedD * 0.22}, mmpdVec3{sx, 0, 0}, mmpdVec3{0, 1, 0}, crossSz, crossSz*0.32, W*0.010)
 		// Folding side guard rails.
 		mmpdAddCylinder(b.steel,
-			mmpdVec3{sx * (bedW*0.48), bedY + H*0.095, -bedD * 0.30},
-			mmpdVec3{sx * (bedW*0.48), bedY + H*0.095, bedD * 0.24},
+			mmpdVec3{sx * (bedW * 0.48), bedY + H*0.095, -bedD * 0.30},
+			mmpdVec3{sx * (bedW * 0.48), bedY + H*0.095, bedD * 0.24},
 			W*0.012, W*0.012, 8, true, true)
 		for _, gz := range []float64{-bedD * 0.26, bedD * 0.20} {
 			mmpdAddCylinder(b.steel,
@@ -1072,7 +1072,7 @@ func mmpdBuildField(opts mmpdOptions, rng *mmpdRNG, b *mmpdBuckets) {
 	for i := 0; i <= segs; i++ {
 		ang := math.Pi * float64(i) / float64(segs)
 		p := mmpdVec3{archHalfW * math.Cos(ang), archPivot.y + archH*math.Sin(ang), archPivot.z}
-		s := mmpdVec3{(archHalfW - W*0.035) * math.Cos(ang), archPivot.y + (archH - W*0.035)*math.Sin(ang), archPivot.z}
+		s := mmpdVec3{(archHalfW - W*0.035) * math.Cos(ang), archPivot.y + (archH-W*0.035)*math.Sin(ang), archPivot.z}
 		archPts[i] = mmpdRotateAroundPivotX(p, archPivot, archTilt)
 		scanStripPts[i] = mmpdRotateAroundPivotX(s, archPivot, archTilt)
 	}
@@ -1124,7 +1124,7 @@ func mmpdBuildField(opts mmpdOptions, rng *mmpdRNG, b *mmpdBuckets) {
 
 	// 7. Ruggedized field triage monitor clipped to +X rail.
 	monX := bedW*0.5 + W*0.10
-	monZ := -bedD * 0.24 + rng.rangeFloat(-D*0.04, D*0.04)
+	monZ := -bedD*0.24 + rng.rangeFloat(-D*0.04, D*0.04)
 	monY := bedY + H*0.19
 	mmpdAddCylinder(b.steel, mmpdVec3{bedW * 0.48, bedY + H*0.05, monZ}, mmpdVec3{monX, monY - H*0.06, monZ}, W*0.013, W*0.011, 8, true, true)
 	ux := mmpdVec3{0.20, 0, 0.98}.norm()

@@ -181,10 +181,10 @@ type mfrbtVec3 struct {
 	x, y, z float64
 }
 
-func mfrbtAdd(a, b mfrbtVec3) mfrbtVec3          { return mfrbtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mfrbtSub(a, b mfrbtVec3) mfrbtVec3          { return mfrbtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mfrbtAdd(a, b mfrbtVec3) mfrbtVec3           { return mfrbtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mfrbtSub(a, b mfrbtVec3) mfrbtVec3           { return mfrbtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mfrbtScale(a mfrbtVec3, s float64) mfrbtVec3 { return mfrbtVec3{a.x * s, a.y * s, a.z * s} }
-func mfrbtDot(a, b mfrbtVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mfrbtDot(a, b mfrbtVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mfrbtCross(a, b mfrbtVec3) mfrbtVec3 {
 	return mfrbtVec3{
@@ -794,7 +794,7 @@ func mfrbtAddWheelhouse(rig *mfrbtRig, baseCenter mfrbtVec3, whW, whH, whD, face
 			rig.hullPaint.addBox(mfrbtVec3{wx, baseCenter.y + 0.08, baseCenter.z}, wingW, 0.16, whD*0.64)
 			rig.hullPaint.addBox(mfrbtVec3{wx, baseCenter.y + lowerH*0.48, baseCenter.z + faceDirZ*whD*0.30}, wingW, lowerH*0.85, 0.10)
 			// Wing tip navigation light housing.
-			navPos := mfrbtVec3{baseCenter.x + sx*(whW*0.5 + wingW*0.92), baseCenter.y + lowerH*0.95, baseCenter.z + faceDirZ*whD*0.26}
+			navPos := mfrbtVec3{baseCenter.x + sx*(whW*0.5+wingW*0.92), baseCenter.y + lowerH*0.95, baseCenter.z + faceDirZ*whD*0.26}
 			rig.deckDark.addBox(navPos, 0.14, 0.16, 0.14)
 			if lit {
 				rig.glow.addEllipsoid(mfrbtAdd(navPos, mfrbtVec3{0, 0.02, faceDirZ * 0.06}), 0.06, 0.06, 0.06, 8, 5)

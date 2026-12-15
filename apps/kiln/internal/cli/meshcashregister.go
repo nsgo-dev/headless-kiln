@@ -127,7 +127,7 @@ func mcrgrDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mcrgrResult{
-			result:     result{Version: jsonVersion, Command: "meshcashregister"},
+			result:      result{Version: jsonVersion, Command: "meshcashregister"},
 			mcrgrReport: rep,
 		}
 		if !asJSON {
@@ -142,32 +142,32 @@ func mcrgrDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 type mcrgrPalette struct {
 	finishName string
 
-	bodyColor   [3]float32
-	bodyRough   float32
-	bodyMetal   float32
+	bodyColor [3]float32
+	bodyRough float32
+	bodyMetal float32
 
 	drawerColor [3]float32
 	drawerRough float32
 	drawerMetal float32
 
-	keysColor   [3]float32
-	keysRough   float32
-	keysMetal   float32
+	keysColor [3]float32
+	keysRough float32
+	keysMetal float32
 
 	screenOn    [3]float32
 	screenOff   [3]float32
 	screenGain  float32
 	screenRough float32
 
-	paperColor  [3]float32
-	paperRough  float32
+	paperColor [3]float32
+	paperRough float32
 
-	billColor   [3]float32
-	billRough   float32
+	billColor [3]float32
+	billRough float32
 
-	coinColor   [3]float32
-	coinRough   float32
-	coinMetal   float32
+	coinColor [3]float32
+	coinRough float32
+	coinMetal float32
 }
 
 func mcrgrDefaultFinish(preset string) string {
@@ -378,8 +378,8 @@ type mcrgrVec3 struct {
 	x, y, z float64
 }
 
-func mcrgrAdd(a, b mcrgrVec3) mcrgrVec3          { return mcrgrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcrgrSub(a, b mcrgrVec3) mcrgrVec3          { return mcrgrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcrgrAdd(a, b mcrgrVec3) mcrgrVec3           { return mcrgrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcrgrSub(a, b mcrgrVec3) mcrgrVec3           { return mcrgrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcrgrScale(a mcrgrVec3, s float64) mcrgrVec3 { return mcrgrVec3{a.x * s, a.y * s, a.z * s} }
 
 func mcrgrCross(a, b mcrgrVec3) mcrgrVec3 {

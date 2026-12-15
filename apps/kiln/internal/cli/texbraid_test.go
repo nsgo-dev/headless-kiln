@@ -14,14 +14,14 @@ func TestTexBraidAllStylesAndMaps(t *testing.T) {
 	dir := t.TempDir()
 
 	styles := []struct {
-		name          string
-		wantMetalMin  float64
-		wantMetalMax  float64
-		wantRoughMin  float64
-		wantRoughMax  float64
-		strands       string
-		tightness     string
-		wear          string
+		name         string
+		wantMetalMin float64
+		wantMetalMax float64
+		wantRoughMin float64
+		wantRoughMax float64
+		strands      string
+		tightness    string
+		wear         string
 	}{
 		{
 			name:         "rope",

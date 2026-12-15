@@ -756,17 +756,17 @@ func mrcpBuildAudiophile(b *mrcpBuilders, opts mrcpOptions, rng *mrcpRNG) {
 	// High-end stacked hi-fi listening rig: 2-tier rack with vacuum-tube stereo amp,
 	// top turntable, and flanking floorstanding tower speakers.
 	const (
-		rackW     = 0.54
-		rackD     = 0.42
-		shelf1Y   = 0.08
-		shelf2Y   = 0.36
-		shelfT    = 0.024
-		postR     = 0.014
-		speakerX  = 0.50
-		speakerW  = 0.24
-		speakerD  = 0.30
-		speakerH  = 0.94
-		spikeH    = 0.026
+		rackW    = 0.54
+		rackD    = 0.42
+		shelf1Y  = 0.08
+		shelf2Y  = 0.36
+		shelfT   = 0.024
+		postR    = 0.014
+		speakerX = 0.50
+		speakerW = 0.24
+		speakerD = 0.30
+		speakerH = 0.94
+		spikeH   = 0.026
 	)
 
 	// 4 vertical machined aluminum rack posts grounded at Y = 0.
@@ -812,13 +812,13 @@ func mrcpBuildAudiophile(b *mrcpBuilders, opts mrcpOptions, rng *mrcpRNG) {
 	// Front amplifier faceplate controls: dual rotary knobs & illuminated power indicator.
 	for _, kx := range []float64{-0.145, 0.145} {
 		b.brass.addCylinderAxis(
-			[3]float64{kx, ampBaseY + ampH*0.5, ampD*0.5},
+			[3]float64{kx, ampBaseY + ampH*0.5, ampD * 0.5},
 			[3]float64{kx, ampBaseY + ampH*0.5, ampD*0.5 + 0.024},
 			0.021, 0.019, 18, true, true,
 		)
 	}
 	b.glow.addCylinderAxis(
-		[3]float64{0, ampBaseY + ampH*0.5, ampD*0.5},
+		[3]float64{0, ampBaseY + ampH*0.5, ampD * 0.5},
 		[3]float64{0, ampBaseY + ampH*0.5, ampD*0.5 + 0.008},
 		0.007, 0.007, 12, true, true,
 	)

@@ -1097,10 +1097,10 @@ func mibxBuildMerchandiser(w, d, h, open float64, rng *mibxRNG, p *mibxParts) {
 	baseY := skidH
 
 	// Two steel skid rails + cross braces on ground at y = 0.
-	for _, sz := range []float64{-d*0.36, d * 0.36} {
+	for _, sz := range []float64{-d * 0.36, d * 0.36} {
 		p.zinc.addBox(0, skidH*0.5, sz, w-0.08, skidH, 0.065)
 	}
-	for _, sx := range []float64{-w*0.42, w * 0.42} {
+	for _, sx := range []float64{-w * 0.42, w * 0.42} {
 		p.darkIron.addBox(sx, skidH*0.5, 0, 0.055, skidH, d-0.12)
 	}
 

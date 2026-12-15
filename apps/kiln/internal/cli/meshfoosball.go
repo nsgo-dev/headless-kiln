@@ -330,18 +330,18 @@ type mfsbPalette struct {
 
 func mfsbResolvePalette(cfg mfsbConfig) mfsbPalette {
 	pal := mfsbPalette{
-		pitchHex:  "#1d6b38",
+		pitchHex:   "#1d6b38",
 		pitchRough: 0.56,
-		linesHex:  "#f2f4ef",
-		chromeHex: "#d8dee4",
-		rubberHex: "#1a1c1f",
-		teamAHex:  "#c82626",
-		teamBHex:  "#1f56b8",
-		ballHex:   "#f5f4ee",
-		goalHex:   "#aeb6bf",
-		goalRough: 0.30,
-		goalMetal: 0.84,
-		glassHex:  "#c6e2ea",
+		linesHex:   "#f2f4ef",
+		chromeHex:  "#d8dee4",
+		rubberHex:  "#1a1c1f",
+		teamAHex:   "#c82626",
+		teamBHex:   "#1f56b8",
+		ballHex:    "#f5f4ee",
+		goalHex:    "#aeb6bf",
+		goalRough:  0.30,
+		goalMetal:  0.84,
+		glassHex:   "#c6e2ea",
 	}
 
 	switch cfg.finish {

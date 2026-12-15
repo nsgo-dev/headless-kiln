@@ -168,20 +168,20 @@ func (r *mtpdRNG) rangeF(lo, hi float64) float64 {
 }
 
 type mtpdPalette struct {
-	hullColor      [3]float64
-	hullRough      float32
-	hullMetal      float32
-	warheadColor   [3]float64
-	warheadRough   float32
-	warheadMetal   float32
-	bronzeColor    [3]float64
-	bronzeRough    float32
-	bronzeMetal    float32
-	steelColor     [3]float64
-	steelRough     float32
-	steelMetal     float32
-	emissiveColor  [3]float64
-	emissiveBoost  float64
+	hullColor     [3]float64
+	hullRough     float32
+	hullMetal     float32
+	warheadColor  [3]float64
+	warheadRough  float32
+	warheadMetal  float32
+	bronzeColor   [3]float64
+	bronzeRough   float32
+	bronzeMetal   float32
+	steelColor    [3]float64
+	steelRough    float32
+	steelMetal    float32
+	emissiveColor [3]float64
+	emissiveBoost float64
 }
 
 func mtpdResolveFinish(preset, finish string) string {
