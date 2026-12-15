@@ -26088,6 +26088,26 @@ kiln meshsentrybox [flags]
 | `-style style` | `royal` | sentry box style: royal, military, or stone |
 | `-width width` |  | footprint width in metres (0 uses style default) |
 
+## kiln meshropebridge
+
+Generate procedural suspension rope bridge GLBs (jungle, himalayan, dungeon).
+
+```sh
+kiln meshropebridge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-damaged` |  | include broken, missing, or tilted planks and snapped suspenders |
+| `-depth depth` | `1.8` | walkable deck depth along Z in meters (0.6..8) |
+| `-height height` | `3.2` | anchor tower or pylon height in meters (1.2..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-sag factor` | `0.35` | catenary droop factor (0..1) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank jitter, damage, and flag wave |
+| `-style style` | `jungle` | bridge style: jungle, himalayan, or dungeon |
+| `-width width` | `12` | bridge span width along X in meters (2..60) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
