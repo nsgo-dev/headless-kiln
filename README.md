@@ -150,7 +150,7 @@ go vet ./...
 go test ./...
 ```
 
-After changing a command or flag, regenerate [docs/public/en/cli-reference.md](docs/public/en/cli-reference.md) with `go test ./internal/cli -run TestReference -update`. See [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) before making changes.
+After changing a command or flag, regenerate the [command reference](docs/public/en/cli-reference.md) pages, `docs/public/en/cli-reference*.md`, with `go test ./internal/cli -run TestReference -update`. See [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) before making changes.
 
 ## License
 

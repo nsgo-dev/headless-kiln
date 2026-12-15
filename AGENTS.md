@@ -19,7 +19,7 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 ## Verification
 
 - Run the vet and test commands in [README.md](README.md#development) from `apps/kiln`. CI runs them on macOS, Windows and Linux (on pull requests, macOS and Windows only when `.github/scripts/desktop-scope.sh` says so), so render tests must hold on all three.
-- After changing a CLI command or flag, regenerate [docs/public/en/cli-reference.md](docs/public/en/cli-reference.md) with `go test ./internal/cli -run TestReference -update`.
+- After changing a CLI command or flag, regenerate the [command reference](docs/public/en/cli-reference.md) pages, `docs/public/en/cli-reference*.md`, with `go test ./internal/cli -run TestReference -update`; a command's name prefix picks its page.
 
 ## Documentation
 
@@ -30,5 +30,5 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 - Record user-visible outcomes as one-clause bullets with author credits (`(#12 by @alice)`) in a kebab-case `changelog.d/` fragment (`### Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), never directly in `CHANGELOG.md`.
 - Fold `changelog.d/` into `CHANGELOG.md` at release time, and remove the published section once its GitHub Release is live.
 - Do not keep roadmap files in the repository; track planned work and gaps in GitHub Issues.
-- Keep `README.md` and `README.zh-CN.md` equivalent, and each `docs/public/zh/` page equivalent to its English page (`authoring.md` and the generated `cli-reference.md` stay English-only); everything else, including code comments, is English.
+- Keep `README.md` and `README.zh-CN.md` equivalent, and each `docs/public/zh/` page equivalent to its English page (`authoring.md` and the generated `cli-reference*.md` pages stay English-only); everything else, including code comments, is English.
 - Keep documentation on the code branch and reconcile it during merges.

@@ -150,7 +150,7 @@ go vet ./...
 go test ./...
 ```
 
-修改命令或参数后，用 `go test ./internal/cli -run TestReference -update` 重新生成[命令参考](docs/public/en/cli-reference.md)。改动代码前请先阅读 [ARCHITECTURE.md](ARCHITECTURE.md) 与 [AGENTS.md](AGENTS.md)。
+修改命令或参数后，用 `go test ./internal/cli -run TestReference -update` 重新生成[命令参考](docs/public/en/cli-reference.md)的各页 `docs/public/en/cli-reference*.md`。改动代码前请先阅读 [ARCHITECTURE.md](ARCHITECTURE.md) 与 [AGENTS.md](AGENTS.md)。
 
 ## 许可证
 
