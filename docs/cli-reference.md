@@ -16640,6 +16640,33 @@ kiln meshcanal [flags]
 | `-water-color color` |  | canal water or glowing coolant color in #RRGGBB hex (empty uses preset default) |
 | `-water-level ratio` | `0.55` | normalized water fill ratio relative to wall-height (0.10..0.95) |
 
+## kiln meshstadium
+
+Generate procedural sports stadium and arena landmark GLBs (football, baseball, athletics, dome, scifi).
+
+```sh
+kiln meshstadium [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-concrete-color color` | `#9ea4ad` | concrete and steel structure color in #RRGGBB hex |
+| `-height height` | `32` | overall architectural height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `160` | overall stadium length along X in meters (> 0) |
+| `-light-color color` | `#fff4d6` | emissive floodlight, scoreboard, and neon color in #RRGGBB hex |
+| `-light-towers count` | `4` | floodlight tower / pylon count (0..8) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `football` | stadium preset: football, baseball, athletics, dome, or scifi |
+| `-roof-color color` | `#dde3ea` | roof canopy and dome shell color in #RRGGBB hex |
+| `-roof-cover fraction` | `0.65` | roof canopy coverage fraction (0..1) |
+| `-seat-color color` | `#1e5aa8` | tiered grandstand seating color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
+| `-segments segments` | `48` | circumferential tessellation segments (16..96) |
+| `-tiers tiers` | `2` | grandstand seating tiers (1..4) |
+| `-turf-color color` | `#2d7a36` | pitch and field turf color in #RRGGBB hex |
+| `-width width` | `130` | overall stadium width along Z in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
