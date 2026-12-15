@@ -14125,6 +14125,25 @@ kiln meshdockcrane [flags]
 | `-trolley fraction` | `0.62` | trolley position along boom fraction (0.1..0.95) |
 | `-width width` |  | target crane width in meters along X (0 uses style default) |
 
+## kiln meshpiergate
+
+Generate procedural harbor marina security pier gates, Victorian boardwalk archways, and coastal customs checkpoints.
+
+```sh
+kiln meshpiergate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall gate depth along Z in meters (0 uses style default) |
+| `-height height` |  | overall gate height along +Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | gate or barrier opening fraction in \[0, 1\] (0 closed, 1 fully open) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle weathering and hardware variation |
+| `-style style` | `marina` | pier gate style: marina, boardwalk, or customs |
+| `-width width` |  | overall gate width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
