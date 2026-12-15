@@ -16377,6 +16377,26 @@ kiln meshschoolbus [flags]
 | `-style style` | `classic` | school bus style: classic, transit, or short |
 | `-width width` |  | overall body width in meters (0 = style default; otherwise in \[1.6, 6.0\]) |
 
+## kiln meshcitybus
+
+Generate procedural low-floor municipal transit bus, London double-decker bus, and intercity highway coach GLBs.
+
+```sh
+kiln meshcitybus [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth length` |  | overall bus length in meters (0 uses style default; else in \[6.0, 20.0\]) |
+| `-doors` |  | slide or fold curbside passenger doors open |
+| `-height height` |  | overall bus height in meters (0 uses style default; else in \[2.2, 6.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate headlights, rear brake lights, and amber LED route destination board |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for route LED matrix, vents, and trim details |
+| `-style style` | `transit` | city bus style: transit, doubledecker, or coach |
+| `-width width` |  | overall bus width in meters (0 uses style default; else in \[1.8, 4.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
