@@ -15900,6 +15900,31 @@ kiln meshbalcony [flags]
 | `-style style` | `iron` | balcony style: iron, stone, modern, fireescape, or medieval |
 | `-width width` | `2.6` | balcony width in meters (> 0) |
 
+## kiln texwarning
+
+Synthesize seamless procedural industrial hazard stripes, chevrons, caution borders, radiation decals, and sci-fi airlock PBR maps.
+
+```sh
+kiln texwarning [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 #RRGGBB` | `#f2b705` | primary safety hazard #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#1c1e21` | secondary contrast #RRGGBB hex color |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, roughness, metallic, mask) |
+| `-o file` |  | output primary hazard warning PNG file (required) |
+| `-out-mask file` |  | optional extra grayscale stripe pattern mask PNG file |
+| `-out-metallic file` |  | optional extra grayscale metallic mask PNG file |
+| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-seed seed` | `1` | deterministic integer seed for paint chipping and scuff variation |
+| `-stripes count` | `6` | stripe repeat count per tile (2..24) |
+| `-style style` | `stripes` | hazard layout style (stripes, chevron, border, radiation, airlock) |
+| `-wear intensity` | `0.3` | chipped paint and scuffing intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
