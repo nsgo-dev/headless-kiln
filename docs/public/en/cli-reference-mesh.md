@@ -16034,6 +16034,26 @@ kiln meshcatamaran [flags]
 | `-style style` | `beach` | catamaran style: beach, cruiser, or polynesian |
 | `-width width` |  | overall beam width in meters (0 uses style default; or 1.0..40.0) |
 
+## kiln meshcampchair
+
+Generate procedural folding canvas camp chair, wooden director's chair, and Adirondack firepit chair GLBs.
+
+```sh
+kiln meshcampchair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 uses style default; 0.15..3.0) |
+| `-folded` |  | generate collapsed stowed transport state instead of deployed |
+| `-height height` |  | target overall height in meters (0 uses style default; 0.4..3.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mug` | `true` | include enamel camp mug in cupholder or on armrest |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fabric and enamel color variation |
+| `-style style` | `folding` | camp chair style: folding, director, or adirondack |
+| `-width width` |  | target overall width in meters (0 uses style default; 0.15..3.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
