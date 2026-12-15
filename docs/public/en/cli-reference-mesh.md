@@ -18604,6 +18604,25 @@ kiln meshdugout [flags]
 | `-style style` | `baseball` | dugout style: baseball, soccer, or park |
 | `-width width` | `6` | shelter span width along X in meters (2.4 to 18) |
 
+## kiln meshskirack
+
+Generate procedural alpine ski and snowboard rack GLBs (lodge chalet, resort steel corral, vintage backcountry).
+
+```sh
+kiln meshskirack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall rack depth in meters (0 uses style default) |
+| `-fill fraction` | `0.8` | rack slot occupancy fraction of skis, snowboards, and poles (0.0..1.0) |
+| `-height height` |  | overall rack height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for equipment layout, colors, and lean angles |
+| `-style style` | `lodge` | ski rack style: lodge, resort, or vintage |
+| `-width width` |  | overall rack width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
