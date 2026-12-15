@@ -17597,6 +17597,25 @@ kiln meshsteamship [flags]
 | `-style style` | `riverboat` | steamship style: riverboat, paddle, or launch |
 | `-width width` |  | hull beam width along X in meters (0 uses style default; 1.5..24.0) |
 
+## kiln meshgondolaboat
+
+Generate procedural Venetian canal gondola GLBs (classic, felze, festival).
+
+```sh
+kiln meshgondolaboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hull depth (length) in meters (0 uses style default) |
+| `-height height` |  | overall gondola height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate ornate bow brass lantern and festival lamps with emissive glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, tuft, and tassel micro-variation |
+| `-style style` | `classic` | Venetian gondola style: classic, felze, or festival |
+| `-width width` |  | overall hull beam width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
