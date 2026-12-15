@@ -18856,6 +18856,26 @@ kiln mesharmchair [flags]
 | `-style style` | `wingback` | armchair style: wingback, lounge, or castle |
 | `-width width` | `0.9` | armchair overall width in meters (> 0) |
 
+## kiln meshweaponlocker
+
+Generate procedural tactical, sci-fi, and police armory weapon locker GLBs (military, scifi, police).
+
+```sh
+kiln meshweaponlocker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.62` | cabinet depth in meters (0.38..1.60) |
+| `-height height` | `2.05` | cabinet height in meters (1.20..3.20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing internal rack LEDs and keypad status indicators |
+| `-o file` |  | output GLB file (required) |
+| `-open opening` | `0.65` | hinged double door opening fraction (0.0 closed .. 1.0 wide open) |
+| `-seed seed` | `1` | deterministic PRNG seed for weapon and gear micro-variation |
+| `-style style` | `military` | weapon locker style: military, scifi, or police |
+| `-width width` | `1.2` | cabinet width in meters (0.60..3.00) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
