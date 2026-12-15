@@ -6937,6 +6937,25 @@ kiln texasphaltstripe [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for road marking paint |
 | `-wear wear` | `0.3` | surface wear, paint chipping, tire scuffing, and crack weathering factor (0..1) |
 
+## kiln texweldedseam
+
+Synthesize seamless procedural welded steel hull plates, riveted battleship armor, and heat-blued TIG stainless weld seam PBR textures (albedo, normal, roughness, AO, height).
+
+```sh
+kiln texweldedseam [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeats` | `2` | plate pattern repeats per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for plate, weld, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `hull` | welded steel plate style (hull, armor, tig) |
+| `-tint #RRGGBB` |  | optional base paint or steel #RRGGBB hex \`color\` override |
+| `-wear wear` | `0.3` | surface wear, rust, scratches, and oxidation intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
