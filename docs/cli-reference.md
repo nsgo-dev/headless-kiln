@@ -21050,6 +21050,26 @@ kiln meshshotgun [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for loose shell placement and weathering |
 | `-shells shells` | `4` | number of loose 12-gauge shells beside the shotgun (0..12) |
 
+## kiln meshbomb
+
+Generate procedural bomb and explosive objective prop GLBs (cartoon, aerial, c4, dynamite, depthcharge, scifi).
+
+```sh
+kiln meshbomb [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | casing material finish: iron, olive, tactical, red, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `cartoon` | bomb preset: cartoon, aerial, c4, dynamite, depthcharge, or scifi |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for fuse curl, spark rays, and wiring variation |
+| `-spark` | `true` | include lit spark or emissive armed LED/countdown readout |
+| `-stand` | `true` | include ordnance cradle or wheeled dolly |
+| `-sticks sticks` | `7` | number of dynamite sticks for the dynamite preset (3..9) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
