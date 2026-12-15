@@ -16397,6 +16397,26 @@ kiln meshcitybus [flags]
 | `-style style` | `transit` | city bus style: transit, doubledecker, or coach |
 | `-width width` |  | overall bus width in meters (0 uses style default; else in \[1.8, 4.0\]) |
 
+## kiln meshgarbagetruck
+
+Generate procedural municipal garbage truck GLBs (rearloader, frontloader, sideloader).
+
+```sh
+kiln meshgarbagetruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` |  | deploy/lift rear hopper blade, front forks, or side grabber arm |
+| `-depth length` |  | truck length along Z in meters (0 uses style default: 9.20 rearloader, 9.80 frontloader, 8.60 sideloader) |
+| `-height height` |  | truck height in meters (0 uses style default: 3.35 rearloader, 3.65 frontloader, 3.25 sideloader) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing headlights, taillights, and amber roof strobe beacons |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for trim, beacon, and equipment detail variation |
+| `-style style` | `rearloader` | garbage truck style: rearloader, frontloader, or sideloader |
+| `-width width` |  | truck width in meters (0 uses style default: 2.55 rearloader, 2.60 frontloader, 2.50 sideloader) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
