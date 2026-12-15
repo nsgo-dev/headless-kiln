@@ -24720,6 +24720,27 @@ kiln meshdropship [flags]
 | `-vtol-angle angle` |  | VTOL thruster pod pitch angle in degrees in \[-90, 90\] |
 | `-width width` |  | overall wingspan width in meters (0 = style default; otherwise in \[4.0, 60.0\]) |
 
+## kiln meshcyberbike
+
+Generate procedural cyberpunk neon street superbike, hubless lightcycle, and armored nomad hoverbike GLBs.
+
+```sh
+kiln meshcyberbike [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth length` |  | overall vehicle length in meters (0 uses style default; else in \[1.2, 6.0\]) |
+| `-height height` |  | overall vehicle height in meters (0 uses style default; else in \[0.6, 3.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kickstand` | `true` | include side kickstand (street/lightcycle) or landing skids (hover) |
+| `-lit` | `true` | illuminate neon rim rings, chassis light strips, headlights, and thrusters |
+| `-neon theme` |  | neon accent theme: cyan, magenta, red, amber, or lime (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel bolts, vents, and trim variation |
+| `-style style` | `street` | cyberbike style: street, lightcycle, or hover |
+| `-width width` |  | overall vehicle width in meters (0 uses style default; else in \[0.4, 3.0\]) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
