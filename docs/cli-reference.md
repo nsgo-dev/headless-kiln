@@ -21010,6 +21010,26 @@ kiln meshtorpedo [flags]
 | `-scale scale` | `1` | uniform world scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and banding variation |
 
+## kiln meshmine
+
+Generate procedural tactical, naval, and sci-fi hazard mine prop GLBs (naval, antitank, claymore, bouncing, proximity, space).
+
+```sh
+kiln meshmine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armed` | `true` | include emissive armed sensor LED, dome, laser, or energy core bands |
+| `-chain` | `true` | include mooring chain and seabed anchor weight for naval mine |
+| `-finish finish` |  | surface finish: olive, rusted, naval, tactical, or scifi (empty uses preset default) |
+| `-horns horns` | `10` | number of contact horns for naval and space mines (6..18) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `naval` | mine preset: naval, antitank, claymore, bouncing, proximity, or space |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
