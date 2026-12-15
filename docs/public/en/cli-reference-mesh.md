@@ -18978,6 +18978,31 @@ kiln meshradarconsole [flags]
 | `-sweep angle` | `42` | radar sweep beam angle in degrees (0..360) |
 | `-width width` |  | overall console width in meters (0 uses style default) |
 
+## kiln meshtorpedorack
+
+Generate procedural submarine torpedo storage rack, loading cradle, and photon torpedo magazine bay GLBs (wwii, modern, scifi).
+
+```sh
+kiln meshtorpedorack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clamps` | `true` | include hinged cradle retaining clamps, bolts, and saddle liners |
+| `-height height` |  | overall rack height in meters (0 uses style/tier default) |
+| `-hoist` | `true` | include overhead hoist rail, trolley, winch drum, and lifting slings |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall rack length in meters (0 uses style default) |
+| `-loading state` | `stowed` | loading state: stowed, loading, or ready |
+| `-material preset` | `auto` | material preset: auto, naval-steel, olive-drab, weathered-iron, stealth-grey, or titanium-holo |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical variation |
+| `-slots slots` | `2` | number of horizontal torpedo slots per tier (1..4) |
+| `-style style` | `wwii` | torpedo rack style: wwii, modern, or scifi |
+| `-tiers tiers` | `2` | number of vertical storage tiers (1..4) |
+| `-torpedoes torpedoes` | `-1` | number of loaded torpedoes (-1 fills all slots, 0..tiers\*slots) |
+| `-width width` |  | overall rack bay width in meters (0 uses style/slot default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
