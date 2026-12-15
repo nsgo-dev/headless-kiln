@@ -17647,6 +17647,33 @@ kiln meshcinema [flags]
 | `-wall-color color` |  | facade wall color in #RRGGBB hex (empty uses preset default) |
 | `-width width` | `14` | building or screen width in meters (> 0) |
 
+## kiln meshcircus
+
+Generate procedural circus tent and pavilion GLB landmarks (bigtop, twinpole, royal, haunted, bazaar).
+
+```sh
+kiln meshcircus [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-guy-ropes` | `true` | add perimeter guy-ropes and ground stakes |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` |  | emissive carnival bulb or lantern color in #RRGGBB hex (default per preset) |
+| `-o file` |  | output GLB file (required) |
+| `-peak-height height` | `8.5` | roof peak height in meters (> wall-height) |
+| `-pole-color color` |  | timber or metal pole and stake color in #RRGGBB hex (default per preset) |
+| `-poles poles` | `12` | perimeter support poles count (4..32) |
+| `-preset preset` | `bigtop` | tent preset: bigtop, twinpole, royal, haunted, or bazaar |
+| `-radius radius` | `6` | tent base radius in meters (> 0) |
+| `-rope-color color` |  | guy-rope, braid, and hardware color in #RRGGBB hex (default per preset) |
+| `-seed seed` | `1` | deterministic PRNG seed for flag, lantern, and lean variation |
+| `-segments segments` | `32` | radial and roof curve segments (8..64) |
+| `-stripe-a-color color` |  | primary canvas stripe color in #RRGGBB hex (default per preset) |
+| `-stripe-b-color color` |  | secondary canvas stripe color in #RRGGBB hex (default per preset) |
+| `-stripes stripes` | `16` | alternating fabric stripes around perimeter (4..64) |
+| `-wall-height height` | `3.2` | side wall eave height in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
