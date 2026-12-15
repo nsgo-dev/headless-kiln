@@ -17577,6 +17577,26 @@ kiln meshtrawler [flags]
 | `-style style` | `stern` | trawler style: stern, shrimp, or wooden |
 | `-width metres` | `5.4` | trawler hull beam width along X in metres in \[2.5, 14.0\] |
 
+## kiln meshsteamship
+
+Generate procedural vintage steamship GLBs (riverboat, paddle, launch).
+
+```sh
+kiln meshsteamship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hull length depth along Z in meters (0 uses style default; 4.0..60.0) |
+| `-height height` |  | overall vessel height to funnel crown in meters (0 uses style default; 1.8..28.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on cabin windows, portholes, bow searchlight, and brass deck lanterns |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hull, deck, and prop detail variation |
+| `-spin angle` |  | paddlewheel or propeller rotation angle in degrees |
+| `-style style` | `riverboat` | steamship style: riverboat, paddle, or launch |
+| `-width width` |  | hull beam width along X in meters (0 uses style default; 1.5..24.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
