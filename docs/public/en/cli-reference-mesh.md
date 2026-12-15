@@ -13665,6 +13665,26 @@ kiln meshruinedpillar [flags]
 | `-style style` | `classical` | ruined pillar style: classical, dungeon, or egyptian |
 | `-width width` | `1.2` | plinth base width in meters (> 0) |
 
+## kiln meshcairn
+
+Generate procedural mountain trail stacked rock cairn, Inuit inukshuk landmark, and Nordic burial mound cairn GLBs (trail, inukshuk, burial).
+
+```sh
+kiln meshcairn [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | footprint depth along Z in meters (0 uses style default) |
+| `-glow` |  | enable subtle emissive carved rune accents |
+| `-height height` |  | overall landmark height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss factor` | `0.45` | moss and lichen coverage factor in \[0, 1\] |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rock displacement, stacking jitter, and scatter |
+| `-style style` | `trail` | cairn style: trail, inukshuk, or burial |
+| `-width width` |  | footprint width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
