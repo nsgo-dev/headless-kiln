@@ -20937,6 +20937,27 @@ kiln meshtollbooth [flags]
 | `-style style` | `highway` | toll booth style: highway, automated, or customs |
 | `-width width` |  | overall canopy and lane width along X in meters (0 uses style default; range 3.0..14.0) |
 
+## kiln meshgasstation
+
+Generate procedural roadside gas station canopy and refueling island GLBs (modern, retro, outpost).
+
+```sh
+kiln meshgasstation [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height meters` | `5.6` | overall canopy roofline height along Y in meters (3.8..10.0) |
+| `-islands islands` | `2` | number of refueling pump islands under the canopy (1..3) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length meters` | `18` | overall canopy span length along X in meters (8.0..48.0) |
+| `-lit` | `true` | enable recessed under-canopy LED fixtures, fascia strip lighting, and pump display glow |
+| `-material preset` |  | colorway preset: standard, corporate, desert, or weathered (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fixture and accessory variation |
+| `-style style` | `modern` | gas station canopy style: modern, retro, or outpost |
+| `-width meters` | `10` | overall canopy drive-through width along Z in meters (5.0..28.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
