@@ -20429,6 +20429,28 @@ kiln meshatmkiosk [flags]
 | `-style style` | `lobby` | kiosk style: lobby, wall, or cyber |
 | `-width width` |  | overall width along X in meters (0 = style default; 0.40..4.00) |
 
+## kiln meshticketgate
+
+Generate procedural subway fare gate and transit turnstile bank GLBs (subway, tripod, fullheight).
+
+```sh
+kiln meshticketgate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth along Z in meters (0 = style default; 0.4..10.0) |
+| `-height height` |  | overall height along Y in meters (0 = style default; 0.6..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanes lanes` | `2` | number of passage lanes (1..4) |
+| `-lit` | `true` | enable glowing IC card tap reader pads, ticket slot guides, and green/red lane arrow indicators |
+| `-material preset` | `steel` | material finish preset: steel, dark, brass, or transit |
+| `-open fraction` |  | flap retraction or rotor opening fraction (0..1) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for lane indicator direction and rotor variation |
+| `-style style` | `subway` | ticket gate style: subway, tripod, or fullheight |
+| `-width width` |  | overall bank width along X in meters (0 = style default; 0.5..20.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
