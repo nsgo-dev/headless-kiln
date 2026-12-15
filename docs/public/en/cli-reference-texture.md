@@ -5056,6 +5056,25 @@ kiln texrattan [flags]
 | `-tint tint` | `natural` | rattan finish tint (natural, honey, walnut, bleached, ebony) |
 | `-wear wear` | `0.15` | surface wear, fiber fray, and patina aging factor (0..1) |
 
+## kiln texherringbone
+
+Synthesize seamless procedural herringbone parquet, paving brick, glazed ceramic tile, and tweed fabric PBR texture sets.
+
+```sh
+kiln texherringbone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or \`.png\` file prefix (required) |
+| `-repeat repeats` | `4` | herringbone pattern repeats across the tile (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for per-piece variation and surface wear |
+| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
+| `-style style` | `parquet` | herringbone material style (parquet, brick, tile, tweed) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint applied to the base material palette |
+| `-wear intensity` | `0.25` | surface wear, grime, chipping, or abrasion intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
