@@ -18056,6 +18056,33 @@ kiln meshapothecary [flags]
 | `-width width` | `6.4` | building width in meters (> 0) |
 | `-wood-color color` | `#4a3222` | timber framing, door, and herb-box color in #RRGGBB hex |
 
+## kiln meshpolicestation
+
+Generate procedural police precinct, modern HQ, Japanese koban, county sheriff, and cyberpunk precinct bunker GLBs.
+
+```sh
+kiln meshpolicestation [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-antenna-height height` |  | rooftop radio tower or mast height in meters (0 uses preset default) |
+| `-blue-color color` |  | iconic glowing blue police globe and signage color in #RRGGBB hex (empty uses preset default) |
+| `-bollards bollards` | `6` | number of front security bollards (0..24) |
+| `-depth depth` |  | building footprint depth in meters (0 uses preset default) |
+| `-glass-color color` |  | tinted office and booth window glass color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | main building roof height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` |  | secondary beacon, red koban globe, or warm window glow color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `precinct` | police station preset: precinct, modern, koban, sheriff, or cyberpunk |
+| `-seed seed` | `1` | deterministic variation seed for lit windows, rooftop units, and hardware |
+| `-segments segments` | `16` | radial segments for globes, arches, bollards, and masts (8..48) |
+| `-stories stories` |  | number of building stories (0 uses preset default, 1..12) |
+| `-trim-color color` |  | limestone, timber, or architectural trim color in #RRGGBB hex (empty uses preset default) |
+| `-wall-color color` |  | primary masonry, concrete, or armor wall color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | building footprint width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
