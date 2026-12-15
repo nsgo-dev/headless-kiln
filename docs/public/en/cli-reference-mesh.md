@@ -15146,6 +15146,26 @@ kiln meshpuppetstage [flags]
 | `-style style` | `punch` | puppet theater style: punch, marionette, or kamishibai |
 | `-width width` |  | theater footprint width in meters (0 uses style default) |
 
+## kiln meshtheaterseat
+
+Generate procedural cinema, gilded opera-house, and VIP recliner theater seating row GLBs.
+
+```sh
+kiln meshtheaterseat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | row footprint depth in meters (0 uses style default; 0.45..1.80) |
+| `-folded` |  | fold flip-up seats upright (cinema/opera) or stow recliner footrests upright (recliner) |
+| `-height height` |  | overall backrest height in meters (0 uses style default; 0.70..1.80) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seats seats` | `3` | number of seats in the row (1..8) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle upholstery and plaque variation |
+| `-style style` | `cinema` | seating style: cinema, opera, or recliner |
+| `-width width` |  | per-seat center-to-center width in meters (0 uses style default; 0.40..1.50) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
