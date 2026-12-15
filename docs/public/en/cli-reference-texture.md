@@ -7298,6 +7298,25 @@ kiln texbamboofloor [flags]
 | `-tint tint` |  | optional base color tint (#RRGGBB or named: natural, honey, carbonized, espresso, blonde, sage, amber, walnut) |
 | `-wear intensity` | `0.25` | surface scuffing, varnish dulling, and seam grime intensity (0..1) |
 
+## kiln texvolcanicrock
+
+Synthesize seamless procedural volcanic basalt lava crust, glowing magma-vein caldera rock, and fractured obsidian PBR textures.
+
+```sh
+kiln texvolcanicrock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `basalt` | volcanic rock surface style (basalt, magma, obsidian) |
+| `-tint tint` | `charcoal` | volcanic mineral tint (charcoal, ash, sulfur, ember, iron) |
+| `-wear wear` | `0.35` | pyroclastic ash, mineral crusting, and weathering wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
