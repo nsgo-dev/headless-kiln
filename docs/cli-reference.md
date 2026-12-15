@@ -19578,6 +19578,33 @@ kiln meshjukebox [flags]
 | `-width width` |  | cabinet width in meters (0 = preset default) |
 | `-wood-color color` |  | cabinet wood, paint, or chassis color in #RRGGBB hex (empty = preset default) |
 
+## kiln meshpiano
+
+Generate procedural concert grand, saloon upright, Baroque harpsichord, Rhodes electric, and synth workstation piano GLBs.
+
+```sh
+kiln meshpiano [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include matching tufted bench or wooden swivel stool |
+| `-black-key-color color` |  | ebony black key color in #RRGGBB hex |
+| `-body-color color` |  | piano case color in #RRGGBB hex (empty uses preset default) |
+| `-brass-color color` |  | brass harp, pedal, hinge, or chrome hardware color in #RRGGBB hex |
+| `-felt-color color` |  | soundboard felt, bench cushion, or emissive synth LCD color in #RRGGBB hex |
+| `-height height` |  | closed case height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | front-to-back case length in meters (0 uses preset default) |
+| `-lid-angle angle` | `35` | propped lid opening angle in degrees (0..75) |
+| `-o file` |  | output GLB file (required) |
+| `-octaves octaves` |  | keyboard octaves (2..8, 0 uses preset default) |
+| `-preset preset` | `grand` | piano preset: grand, upright, harpsichord, electric, or synth |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | curve and lathe segments (8..64) |
+| `-white-key-color color` |  | ivory white key color in #RRGGBB hex |
+| `-width width` |  | left-to-right case width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
