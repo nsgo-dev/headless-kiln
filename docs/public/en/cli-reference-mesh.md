@@ -20347,6 +20347,26 @@ kiln meshsupplydrop [flags]
 | `-style style` | `military` | supply drop style: military, carepackage, or orbital |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.6..4.0) |
 
+## kiln meshwaterheater
+
+Generate procedural basement and utility water heater and boiler tank GLBs (standing, boiler, tankless).
+
+```sh
+kiln meshwaterheater [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target overall depth in meters (0 = style default, otherwise 0.20..6.00) |
+| `-height meters` |  | target overall height in meters (0 = style default, otherwise 0.20..6.00) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing pilot flame, firebox glow, or digital temperature readout |
+| `-material preset` |  | tank body material preset: enamel, galvanized, castiron, copper, or rusted (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for valve wheel angles, dial needles, and rivet variation |
+| `-style style` | `standing` | water heater style: standing, boiler, or tankless |
+| `-width meters` |  | target overall width in meters (0 = style default, otherwise 0.20..6.00) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
