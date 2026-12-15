@@ -24962,6 +24962,27 @@ kiln meshdragonstatue [flags]
 | `-style style` | `guardian` | monument style: guardian, imperial, or bust |
 | `-width metres` |  | target X width in metres (0 preserves style proportion) |
 
+## kiln meshportalgate
+
+Generate procedural fantasy portal gate GLBs (arcane, demonic, waygate).
+
+```sh
+kiln meshportalgate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` | `true` | include swirling translucent emissive portal vortex membrane |
+| `-chevrons int` | `7` | number of glowing rune keystones or crystals around the arch (3..12) |
+| `-depth depth` | `3.2` | overall dais depth in meters (> 0) |
+| `-height height` | `6.4` | overall gate height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic stone, shards, and crystal variation |
+| `-steps` | `true` | include stepped dais or plinth base |
+| `-style style` | `arcane` | portal gate style: arcane, demonic, or waygate |
+| `-width width` | `5.6` | overall gate width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
