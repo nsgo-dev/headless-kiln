@@ -26031,6 +26031,25 @@ kiln meshhammock [flags]
 | `-style style` | `stand` | hammock style: stand, pirate, or camp |
 | `-width metres` | `3.2` | overall span length along X in metres (1.6..6.0) |
 
+## kiln meshmaildrop
+
+Generate procedural urban street postbox and mail-drop prop GLBs (pillar, street, japanese).
+
+```sh
+kiln meshmaildrop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall prop depth in meters (0 uses style default; 0.15..6.0) |
+| `-height height` |  | overall prop height in meters (0 uses style default; 0.15..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open-angle angle` |  | mail chute or slot flap opening angle in degrees (0..65) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-style style` | `pillar` | postbox style: pillar, street, or japanese |
+| `-width width` |  | overall prop width in meters (0 uses style default; 0.15..6.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
