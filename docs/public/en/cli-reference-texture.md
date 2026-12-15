@@ -6405,6 +6405,25 @@ kiln texmarblevein [flags]
 | `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color override |
 | `-wear wear` | `0.15` | surface polish wear, micro-etching, and fissure wear (0..1) |
 
+## kiln texbasaltcolumn
+
+Synthesize seamless procedural Giant's Causeway hexagonal basalt columns, weathered coastal sea-stack basalt, and glowing-seam volcanic rift basalt PBR maps.
+
+```sh
+kiln texbasaltcolumn [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `4` | hexagonal column repeat count per tile axis (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for column layout, stepping, and surface detail |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `causeway` | basalt column style (causeway, coastal, rift) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex base basalt \`color\` override |
+| `-wear intensity` | `0.35` | weathering, edge chipping, and surface wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
