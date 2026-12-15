@@ -19337,6 +19337,33 @@ kiln texchevron [flags]
 | `-wear intensity` | `0.25` | scuff, chipping, and aging wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texfoam
+
+Synthesize seamless procedural acoustic wedge foam, ocean seafoam, styrofoam beads, open-cell sponge, and tactical EVA foam PBR textures.
+
+```sh
+kiln texfoam [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cell-density density` | `1` | bubble, bead, or pore density multiplier (0.25..4) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | primary output foam PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-pore-depth depth` | `0.5` | pore, seam, or tread relief depth (0..1) |
+| `-preset preset` | `acoustic` | foam material preset (acoustic, seafoam, styrofoam, sponge, eva) |
+| `-ridge-count count` | `4` | acoustic wedge or EVA diamond tread count (1..16) |
+| `-scale scale` | `1` | pattern tiling scale multiplier (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for cellular and noise variation |
+| `-wear wear` | `0.15` | surface scuffing, compression, and aging wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
