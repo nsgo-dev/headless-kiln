@@ -18441,6 +18441,25 @@ kiln meshoctagonring [flags]
 | `-style style` | `mma` | combat octagon style: mma, underground, or cyber |
 | `-width width` |  | target overall width in meters (0 uses style default) |
 
+## kiln meshwrestlingring
+
+Generate procedural pro wrestling, championship boxing, and Lucha Libre arena ring GLBs.
+
+```sh
+kiln meshwrestlingring [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | ring platform depth in meters (0 uses style default) |
+| `-height height` |  | overall corner post height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate LED corner ring posts and apron broadcast strips |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for skirt pleat and detail variation |
+| `-style style` | `pro` | ring style: pro, boxing, or lucha |
+| `-width width` |  | ring platform width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
