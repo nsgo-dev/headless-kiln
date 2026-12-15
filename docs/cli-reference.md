@@ -19763,6 +19763,33 @@ kiln meshchemistry [flags]
 | `-tubes count` | `6` | test tubes, condenser coil turns, or feed tubes count (2..16) |
 | `-width width` | `0.78` | bench footprint width in meters (> 0) |
 
+## kiln meshradio
+
+Generate a procedural vintage cathedral, boombox, military, Bakelite, or ham radio GLB.
+
+```sh
+kiln meshradio [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | optional sRGB #RRGGBB override for knobs, handset, and trim accents |
+| `-antenna-length length` |  | whip antenna length in metres (0 uses preset default) |
+| `-body-color #RRGGBB` |  | optional sRGB #RRGGBB override for radio cabinet casing |
+| `-chrome-color #RRGGBB` |  | optional sRGB #RRGGBB override for chrome trims, louvers, and antenna |
+| `-depth depth` |  | cabinet depth in metres (0 uses preset default) |
+| `-dial-color #RRGGBB` |  | optional sRGB #RRGGBB override for backlit frequency dial and VU meters |
+| `-dial-glow intensity` | `1` | emissive backlit dial and meter intensity (0..4, 0 disables glow) |
+| `-grille-color #RRGGBB` |  | optional sRGB #RRGGBB override for speaker cloth and perforated grille |
+| `-height height` |  | cabinet height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-knobs knobs` |  | number of rotary tuning knobs (0 uses preset default, 1..12) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `cathedral` | radio preset: cathedral, boombox, military, bakelite, or ham |
+| `-seed seed` | `1` | deterministic PRNG seed for dial needles, knobs, and switch states |
+| `-segments segments` | `20` | radial curve segments (8..64) |
+| `-width width` |  | cabinet width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
