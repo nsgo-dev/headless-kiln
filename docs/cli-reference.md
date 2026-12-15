@@ -19631,6 +19631,32 @@ kiln meshmicroscope [flags]
 | `-slide` | `true` | include glass specimen slide, cover slip, and spring clips |
 | `-stage-color #RRGGBB` |  | optional matte specimen stage and trim sRGB #RRGGBB color override |
 
+## kiln meshcamera
+
+Generate procedural 35mm SLR, twin-reel cinema, CCTV surveillance, bellows field, and cinema rig camera GLBs.
+
+```sh
+kiln meshcamera [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | camera body or wood color in #RRGGBB hex; defaults to preset palette |
+| `-chrome-color color` |  | chrome, brass, or metal hardware color in #RRGGBB hex; defaults to preset palette |
+| `-glass-color color` |  | optical lens glass color in #RRGGBB hex; defaults to preset palette |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leather-color color` |  | leatherette, bellows, or grip color in #RRGGBB hex; defaults to preset palette |
+| `-led-color color` |  | emissive recording/IR LED or monitor color in #RRGGBB hex; defaults to preset palette |
+| `-lens-length length` | `1` | lens barrel length multiplier (0.3..3.0) |
+| `-lens-radius radius` | `1` | lens barrel radius multiplier (0.5..2.0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `slr` | camera preset: slr, cinema, cctv, bellows, or rig |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `24` | radial cylinder and lens segments (8..64) |
+| `-tilt angle` |  | camera head pitch angle in degrees (-60..60) |
+| `-tripod` |  | mount camera on a 3-leg tripod stand (defaults true for cinema and bellows) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
