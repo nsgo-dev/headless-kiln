@@ -6576,6 +6576,25 @@ kiln texknitwool [flags]
 | `-tint color` |  | optional hex RGB color override for primary yarn (e.g. #c89d6c) |
 | `-wear wear` | `0.15` | wool pilling, fuzz, and fade wear intensity (0..1) |
 
+## kiln textweedwool
+
+Synthesize seamless procedural Scottish herringbone Harris tweed, houndstooth suiting, and Highland tartan wool PBR textures.
+
+```sh
+kiln textweedwool [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for yarn, fleck, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `herringbone` | wool weave style (herringbone, houndstooth, tartan) |
+| `-tint override` |  | optional hex color override (e.g. #4a6b52 or #7a3b2e) |
+| `-wear intensity` | `0.15` | fabric nap wear, pilling, and fading intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
