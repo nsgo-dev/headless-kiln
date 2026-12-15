@@ -13607,6 +13607,64 @@ kiln meshpergola [flags]
 | `-vines` | `true` | include draped vines, wisteria blossoms, or planter foliage |
 | `-width width` | `3.8` | pergola span width along X in meters (1.5..12.0) |
 
+## kiln meshbirdbath
+
+Generate procedural garden birdbath prop GLBs (classical, bronze, tiered).
+
+```sh
+kiln meshbirdbath [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.62` | overall basin depth in meters (0.20..3.00) |
+| `-height height` | `0.88` | overall birdbath height in meters (0.30..3.50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic variation |
+| `-style style` | `classical` | birdbath style: classical, bronze, or tiered |
+| `-water` | `true` | include translucent rippled water disc in the basin |
+| `-width width` | `0.62` | overall basin width in meters (0.20..3.00) |
+
+## kiln meshruinedwall
+
+Generate procedural ruined wall modular kit GLBs (castle, concrete, temple).
+
+```sh
+kiln meshruinedwall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-damage factor` | `0.55` | breach and crumble intensity factor (0.0..1.0) |
+| `-depth depth` | `0.7` | wall depth (thickness) along Z in meters (0.25..4.0) |
+| `-height height` | `3.6` | intact wall height along Y in meters (1.2..16.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fracture profile, rubble, and foliage variation |
+| `-style style` | `castle` | ruined wall style: castle, concrete, or temple |
+| `-width width` | `6` | wall section width along X in meters (1.5..30.0) |
+
+## kiln meshruinedpillar
+
+Generate procedural broken classical fluted marble column, shattered dungeon ashlar pier, and Egyptian temple column stump GLBs.
+
+```sh
+kiln meshruinedpillar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-break ratio` | `0.58` | fracture height ratio along the shaft (0..1) |
+| `-depth depth` | `1.2` | plinth base depth in meters (> 0) |
+| `-flutes flutes` | `16` | shaft flutes count for classical columns (0 or 6..32) |
+| `-height height` | `3.8` | intact reference column height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fracture profile, fallen drums, and rubble |
+| `-style style` | `classical` | ruined pillar style: classical, dungeon, or egyptian |
+| `-width width` | `1.2` | plinth base width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
