@@ -14245,6 +14245,24 @@ kiln meshsteamengine [flags]
 | `-style style` | `mill` | steam engine style: mill, traction, or dynamo |
 | `-width width` |  | optional overall width along X in meters (0 uses style default) |
 
+## kiln meshclockworkgear
+
+Generate procedural steampunk clockwork gearwork GLBs (train, escapement, planetary).
+
+```sh
+kiln meshclockworkgear [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.72` | overall assembly depth in meters (> 0) |
+| `-height height` | `1.85` | overall assembly height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for gear phasing and detail variation |
+| `-style style` | `train` | clockwork style: train, escapement, or planetary |
+| `-width width` | `2.4` | overall assembly width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
