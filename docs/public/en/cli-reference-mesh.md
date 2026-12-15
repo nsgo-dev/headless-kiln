@@ -18267,6 +18267,25 @@ kiln meshdrumwar [flags]
 | `-style style` | `odaiko` | drum style: odaiko, tribal, or parade |
 | `-width width` | `1.4` | overall drum assembly width in meters (> 0) |
 
+## kiln meshaltarstone
+
+Generate procedural druid standing-stone altar, gothic marble cathedral high altar, and obsidian ritual altar GLBs.
+
+```sh
+kiln meshaltarstone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall altar depth in meters (0 uses style default) |
+| `-height height` |  | overall altar height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing ritual runes, candle flames, and brazier embers |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rock weathering, moss, and rune variation |
+| `-style style` | `druid` | altar style: druid, cathedral, or obsidian |
+| `-width width` |  | overall altar width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
