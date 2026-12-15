@@ -21908,6 +21908,25 @@ kiln texscifi [flags]
 | `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
 | `-wear intensity` | `0.25` | edge wear, scratches, and grime intensity (0..1; uses preset default when omitted) |
 
+## kiln texcarbonfiber
+
+Synthesize seamless procedural carbon-fiber composite PBR textures (twill, plain, forged, kevlar, dry, tinted).
+
+```sh
+kiln texcarbonfiber [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cells repeats` | `8` | weave or flake repeats per tile (2..64) |
+| `-gloss glossiness` | `0.85` | clearcoat glossiness (0..1; uses preset default when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-preset preset` | `twill` | carbon-fiber composite preset (twill, plain, forged, kevlar, dry, tinted) |
+| `-seed seed` | `42` | deterministic integer seed for fiber and flake variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-tint tint` | `charcoal` | clearcoat or resin tint (charcoal, red, blue, gold, green) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
