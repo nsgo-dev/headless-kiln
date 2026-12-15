@@ -15716,6 +15716,26 @@ kiln meshskatepark [flags]
 | `-style style` | `quarterpipe` | skatepark obstacle style: quarterpipe, funbox, or plaza |
 | `-width width` | `3.6` | overall obstacle width along X in meters (> 0) |
 
+## kiln meshlifeguardchair
+
+Generate procedural beachfront timber lifeguard chair, poolside stainless stand, and baywatch observation tower GLBs.
+
+```sh
+kiln meshlifeguardchair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall footprint depth in meters (> 0; 0 uses style default) |
+| `-gear` | `true` | include hanging life-ring and rescue buoy or paddleboard |
+| `-height height` |  | reference chair or tower height in meters (> 0; 0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for gear angle and flag wave variation |
+| `-style style` | `beach` | lifeguard chair style: beach, pool, or tower |
+| `-umbrella` | `true` | include sun umbrella or shade canopy |
+| `-width width` |  | overall chair or deck width in meters (> 0; 0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
