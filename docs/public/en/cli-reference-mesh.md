@@ -19966,6 +19966,27 @@ kiln meshstreetbench [flags]
 | `-slats slats` | `5` | number of contoured seat and backrest slats per zone (3..9) |
 | `-style style` | `park` | street bench style: park, plaza, or transit |
 
+## kiln meshroadbarrier
+
+Generate procedural water-filled plastic traffic barrier, striped A-frame sawhorse roadblock, and automatic boom-arm checkpoint gate GLBs.
+
+```sh
+kiln meshroadbarrier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.55` | base footprint depth along Z in meters (0.25..1.5) |
+| `-height height` | `1.05` | barrier height along Y in meters (0.6..2.2) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2` | overall barrier length along X in meters (0.8..6.0) |
+| `-lit` |  | enable emissive top amber warning beacon lights and checkpoint status LEDs |
+| `-material preset` | `standard` | material preset: standard, weathered, highvis, or tactical |
+| `-open fraction` |  | boom-arm lift fraction for boomgate (0..1; 0=closed, 1=raised) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cap orientation, beacon phase, and hardware variation |
+| `-style style` | `plastic` | barrier style: plastic, sawhorse, or boomgate |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
