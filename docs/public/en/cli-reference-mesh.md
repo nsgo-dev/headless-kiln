@@ -15995,6 +15995,25 @@ kiln meshfishingboat [flags]
 | `-style style` | `trawler` | fishing boat style: trawler, lobster, or dory |
 | `-width width` |  | overall beam width in meters (0 uses style default; 1.0..20.0) |
 
+## kiln meshseesaw
+
+Generate procedural playground classic plank teeter-totter, spring-mounted rocker seesaw, and 4-seat quad park seesaw GLBs.
+
+```sh
+kiln meshseesaw [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 uses style default; 0.3..4.0) |
+| `-height height` |  | target overall height in meters (0 uses style default; 0.4..3.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for color and detail variation |
+| `-style style` | `classic` | seesaw style: classic, spring, or quad |
+| `-tilt angle` | `10` | beam tilt angle in degrees (-20..20) |
+| `-width width` |  | target overall width along beam axis in meters (0 uses style default; 1.0..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
