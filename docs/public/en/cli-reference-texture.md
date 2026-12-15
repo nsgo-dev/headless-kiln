@@ -7013,6 +7013,25 @@ kiln texporcelain [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` tint override for the glaze body |
 | `-wear wear` | `0.15` | surface wear, micro-scratches, crazing, and glaze aging factor (0..1) |
 
+## kiln texmosaicglass
+
+Synthesize seamless procedural Gothic cathedral stained glass, Art-Nouveau Tiffany glass mosaic, and architectural glass block PBR texture sets.
+
+```sh
+kiln texmosaicglass [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or \`.png\` file prefix (required) |
+| `-repeat repeats` | `3` | pattern repeats across the tile (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for pane colors, swirls, and surface wear |
+| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
+| `-style style` | `cathedral` | glass mosaic style (cathedral, tiffany, glassblock) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint applied to the glass palette |
+| `-wear intensity` | `0.2` | patina, oxidation, dust, and grime intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
