@@ -24533,6 +24533,28 @@ kiln meshioncannon [flags]
 | `-style style` | `planetary` | ion cannon style: planetary, orbital, or siege |
 | `-width width` |  | overall footprint width in meters (0 uses style default) |
 
+## kiln meshhologram
+
+Generate procedural sci-fi hologram projector pedestal, cyberpunk holo-kiosk, and tactical star-map emitter GLBs.
+
+```sh
+kiln meshhologram [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` | `true` | emit active holographic projection geometry and light cone |
+| `-color color` | `cyan` | holographic emitter color theme: cyan, magenta, amber, emerald, or crimson |
+| `-depth depth` | `1.8` | overall footprint depth in meters (> 0) |
+| `-height height` | `2.6` | overall projector and projection height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rings rings` | `3` | number of orbital or holographic rings (1..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for orbital, shutter, and panel variation |
+| `-segments segments` | `24` | radial curve segments (12..64) |
+| `-style style` | `pedestal` | hologram projector style: pedestal, kiosk, or starmap |
+| `-width width` | `1.8` | overall footprint width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
