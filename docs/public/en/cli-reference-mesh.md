@@ -17537,6 +17537,26 @@ kiln meshgalleon [flags]
 | `-style style` | `pirate` | galleon style: pirate, royal, or treasure |
 | `-width metres` |  | overall ship beam and yardarm width in metres (0 = style default) |
 
+## kiln meshjunkship
+
+Generate procedural East-Asian imperial merchant junk, river trading junk, and coastal pirate war junk GLBs with bamboo-battened lug sails.
+
+```sh
+kiln meshjunkship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `15` | hull overall depth (length) in meters (> 0) |
+| `-height height` | `12.5` | overall vessel and mast height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate hanging red paper and silk stern and cabin lanterns |
+| `-o file` |  | output GLB file (required) |
+| `-sail factor` | `0.8` | battened lug-sail billow and deploy factor in \[0.0, 1.0\] |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo, rigging, and wind wave variation |
+| `-style style` | `merchant` | junk vessel style: merchant, river, or war |
+| `-width width` | `4.8` | hull beam width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
