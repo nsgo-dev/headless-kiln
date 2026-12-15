@@ -25262,6 +25262,25 @@ kiln meshtavernbar [flags]
 | `-style style` | `medieval` | tavern bar style: medieval, saloon, or pirate |
 | `-width width` | `3.2` | counter width along X in meters (1.6..8.0) |
 
+## kiln meshmimicchest
+
+Generate procedural RPG mimic monster treasure chest GLBs (classic, ironbound, eldritch).
+
+```sh
+kiln meshmimicchest [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.72` | overall chest depth in meters (0.2..20) |
+| `-height height` | `0.78` | overall closed chest height in meters (0.2..20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mouth ratio` | `0.68` | jaw openness ratio (0..1; 0 closed disguise, 1 wide lunging maw) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fangs, coins, eyes, and tentacles |
+| `-style style` | `classic` | mimic chest style: classic, ironbound, or eldritch |
+| `-width width` | `1.1` | overall chest width in meters (0.2..20) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
