@@ -18495,6 +18495,34 @@ kiln meshsnowplow [flags]
 | `-tire-color color` |  | tires and grouser tracks color in #RRGGBB hex (empty = preset default) |
 | `-width width` |  | overall vehicle width in meters (0 = preset default) |
 
+## kiln meshgarbage
+
+Generate procedural municipal garbage truck, recycling truck, street sweeper, and roll-off hauler GLBs (rearloader, frontloader, recycling, sweeper, rolloff).
+
+```sh
+kiln meshgarbage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm-angle angle` | `15` | compactor blade, fork arm, grabber, or brush angle in degrees (-30..120) |
+| `-body-color color` |  | painted compactor body or skip-bin PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-cab-color color` |  | painted cab PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-glass-color color` |  | tinted cab glass PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `3.3` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `8.4` | overall vehicle length in meters (> 0) |
+| `-light-color color` |  | emissive roof beacon and work-light color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `rearloader` | vehicle preset: rearloader, frontloader, recycling, sweeper, or rolloff |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
+| `-segments segments` | `18` | radial segments for wheels, cylinders, and beacons (8..64) |
+| `-steel-color color` |  | dark steel chassis, hydraulics, and rails PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-tailgate-angle angle` |  | rear hopper tailgate or roll-off tilt angle in degrees (0..75) |
+| `-tire-color color` |  | heavy rubber tire PBR base color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` | `0.52` | truck wheel outer radius in meters (> 0) |
+| `-width width` | `2.5` | overall vehicle width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
