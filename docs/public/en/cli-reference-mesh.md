@@ -20388,6 +20388,27 @@ kiln meshmanholecover [flags]
 | `-thickness thickness` |  | cover and collar thickness in meters (0 = style default; 0.02..0.30) |
 | `-width width` |  | outer frame width in meters for square grate style (0 = style default; 0.30..2.50) |
 
+## kiln meshsolarheater
+
+Generate procedural rooftop solar water heater and thermal collector GLBs (tubes, flatplate, trough).
+
+```sh
+kiln meshsolarheater [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall footprint depth along Z in meters (0 = style default; 0.8..8.0) |
+| `-height height` |  | overall peak height along Y in meters (0 = style default; 0.8..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` | `galvanized` | surface preset: galvanized, white, stainless, weathered, or industrial |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for valve, bolt, and plumbing variation |
+| `-style style` | `tubes` | solar heater style: tubes, flatplate, or trough |
+| `-tilt tilt` | `35` | collector tilt angle in degrees (10.0..65.0) |
+| `-tubes tube` | `18` | evacuated glass tube or riser count (6..36) |
+| `-width width` |  | overall collector width along X in meters (0 = style default; 0.8..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
