@@ -25500,6 +25500,25 @@ kiln meshbonfire [flags]
 | `-style style` | `souls` | bonfire style: souls, beacon, or camp |
 | `-width width` | `1.6` | overall footprint width in metres (\[0.4, 10.0\]) |
 
+## kiln meshtrapdoor
+
+Generate procedural floor trapdoor and escape hatch GLBs (cellar, pit, bunker).
+
+```sh
+kiln meshtrapdoor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.2` | outer frame depth in meters (> 0) |
+| `-height height` | `0.55` | curb and shaft height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | door opening fraction in \[0, 1\] |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry and plank variation |
+| `-style style` | `cellar` | trapdoor style: cellar, pit, or bunker |
+| `-width width` | `1.2` | outer frame width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
