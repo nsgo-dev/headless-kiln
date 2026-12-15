@@ -19882,6 +19882,26 @@ kiln meshsubmarinehull [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for mast, hatch, and vent layout variation |
 | `-style style` | `nuclear` | submarine style: nuclear, wwii, or research |
 
+## kiln meshspaceprobe
+
+Generate procedural deep-space satellite and planetary reconnaissance probe GLBs (voyager, orbiter, recon).
+
+```sh
+kiln meshspaceprobe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-diameter diameter` |  | primary dish or spherical hull diameter in meters (0 uses style default) |
+| `-height height` |  | overall spacecraft height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing telemetry beacons, optical sensor rings, and propulsion accents |
+| `-material material` | `nasa` | surface material preset: nasa, stealth, scientific, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for MLI foil facets and micro-details |
+| `-span span` |  | overall wing or boom span in meters (0 uses style default) |
+| `-style style` | `voyager` | space probe style: voyager, orbiter, or recon |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
