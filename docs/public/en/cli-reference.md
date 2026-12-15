@@ -24900,6 +24900,25 @@ kiln meshsubmarinedock [flags]
 | `-style style` | `pen` | submarine dock style: pen, moonpool, or berth |
 | `-width width` |  | overall dock bay width in meters (0 uses style default) |
 
+## kiln meshmechhead
+
+Generate procedural giant mecha armored head, sensor pod turret, and cybernetic titan helm GLBs.
+
+```sh
+kiln meshmechhead [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall head depth in meters (0 uses style default) |
+| `-height height` |  | overall head height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `20` | curved surface segments (8..48) |
+| `-style style` | `gundam` | mecha head style: gundam, cyclops, or titan |
+| `-width width` |  | overall head width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
