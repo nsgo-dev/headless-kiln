@@ -5398,6 +5398,25 @@ kiln texfleece [flags]
 | `-tint tint` | `natural` | wool dye tint (natural, cream, oatmeal, charcoal, forest, navy, burgundy, camel, or #RRGGBB hex) |
 | `-wear intensity` | `0.25` | surface matting, pilling, and wear intensity (0..1) |
 
+## kiln texacoustic
+
+Synthesize seamless procedural recording studio acoustic foam and timber diffuser PBR textures (wedge, pyramid, diffuser).
+
+```sh
+kiln texacoustic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeats` | `2` | panel tile repeats per axis (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for micro-grain and block variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `wedge` | acoustic panel style (wedge, pyramid, diffuser) |
+| `-tint tint` | `charcoal` | surface color tint (charcoal, slate, crimson, cobalt, ochre, walnut, natural; defaults to natural for diffuser) |
+| `-wear wear` | `0.15` | dust, ridge scuffing, and aging wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
