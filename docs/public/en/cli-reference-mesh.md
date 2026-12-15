@@ -20958,6 +20958,27 @@ kiln meshgasstation [flags]
 | `-style style` | `modern` | gas station canopy style: modern, retro, or outpost |
 | `-width meters` | `10` | overall canopy drive-through width along Z in meters (5.0..28.0) |
 
+## kiln meshconveyorsort
+
+Generate procedural warehouse parcel sorting conveyor junction GLBs (diverter, incline, curve).
+
+```sh
+kiln meshconveyorsort [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | conveyor deck height above floor in metres (0 uses style default; 0.45..1.8) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | conveyor bed run length or curve span in metres (0 uses style default; 1.6..10.0) |
+| `-lit` | `true` | enable glowing laser barcode scanner beam and Andon stack-light tower |
+| `-material material` | `industrial` | frame material preset: industrial, galvanized, safety-yellow, stainless, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-parcels parcels` | `3` | number of cardboard shipping parcels on the belt (0..5) |
+| `-seed seed` | `1` | deterministic PRNG seed for parcel placement and detail variation |
+| `-style style` | `diverter` | conveyor junction style: diverter, incline, or curve |
+| `-width width` |  | conveyor bed width in metres (0 uses style default; 0.45..2.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
