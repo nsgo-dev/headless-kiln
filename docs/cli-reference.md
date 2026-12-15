@@ -17461,6 +17461,32 @@ kiln meshmosque [flags]
 | `-wall-color color` |  | wall masonry/marble/adobe color in #RRGGBB hex (preset default when empty) |
 | `-width width` | `16` | prayer hall width in meters (> 0) |
 
+## kiln meshairfield
+
+Generate procedural airfield runway, ATC tower, and airstrip environment GLBs (modern, ww2, desert, carrier, bush).
+
+```sh
+kiln meshairfield [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asphalt-color color` | `#2d3138` | runway deck color in #RRGGBB hex |
+| `-glass-color color` | `#4a7c9b` | tinted control-cab glass color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` | `#ffaa33` | emissive runway edge and strobe light color in #RRGGBB hex |
+| `-light-pairs pairs` | `6` | number of runway edge light pairs (0..24) |
+| `-marking-color color` | `#e8e6de` | painted runway markings color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `modern` | airfield preset: modern, ww2, desert, carrier, or bush |
+| `-runway-length length` | `36` | runway strip length in meters (> 0) |
+| `-runway-width width` | `10` | runway strip width in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle environment variation |
+| `-segments segments` | `16` | radial segments for cylindrical and domed geometry (8..48) |
+| `-tower-color color` | `#9aa0a8` | ATC tower and structure color in #RRGGBB hex |
+| `-tower-height height` | `9.5` | control tower or main mast height in meters (> 0) |
+| `-windsock` | `true` | include windsock mast and segmented fabric cone |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
