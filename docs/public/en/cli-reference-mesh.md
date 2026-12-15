@@ -20173,6 +20173,29 @@ kiln meshairconditioner [flags]
 | `-style style` | `split` | air-conditioner style: split, rooftop, or window |
 | `-width width` |  | cabinet width in meters (0 = style default) |
 
+## kiln meshsecuritycam
+
+Generate procedural wall and ceiling security CCTV camera GLBs (bullet, dome, cyber).
+
+```sh
+kiln meshsecuritycam [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.42` | camera assembly depth in meters (0.05..5) |
+| `-height height` | `0.26` | camera assembly height in meters (0.05..5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing red recording tally LED, infrared LED ring, and status indicators |
+| `-material material` | `auto` | surface material preset: auto, white, charcoal, industrial, tactical, or cyber |
+| `-out file` |  | output GLB file (required) |
+| `-pitch pitch` | `-18` | camera head tilt pitch angle in degrees (-90..90) |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..20) |
+| `-seed seed` | `1` | deterministic PRNG seed for conduit drape, fastener orientation, and detail variation |
+| `-style style` | `bullet` | camera style: bullet, dome, or cyber |
+| `-width width` | `0.24` | camera assembly width in meters (0.05..5) |
+| `-yaw yaw` |  | camera head pan yaw angle in degrees (-180..180) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
