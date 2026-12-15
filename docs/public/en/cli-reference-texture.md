@@ -7561,6 +7561,25 @@ kiln texhexpaver [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex paver albedo tint |
 | `-wear wear` | `0.35` | surface wear, edge chipping, and weathering wear factor (0..1) |
 
+## kiln texbrassplate
+
+Synthesize seamless procedural riveted steampunk brass hull plate, engine-turned perlage guilloche, and aged naval beveled brass panel PBR textures.
+
+```sh
+kiln texbrassplate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `riveted` | brass plate surface style (riveted, perlage, naval) |
+| `-tint tint` | `antique` | brass finish tint (antique, polished, naval, bronze, verdigris) |
+| `-wear wear` | `0.35` | tarnish, verdigris patina, and surface scratch wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
