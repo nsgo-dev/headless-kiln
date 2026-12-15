@@ -13940,6 +13940,26 @@ kiln meshcrabtrap [flags]
 | `-style style` | `lobster` | trap style: lobster, kingcrab, or creel |
 | `-width metres` |  | trap width along X in metres (0 uses style default) |
 
+## kiln meshfishrack
+
+Generate procedural coastal fish drying rack, fishmonger ice market stall, and wooden fishing-rod dock stand GLBs (drying, market, rods).
+
+```sh
+kiln meshfishrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count count` |  | fish per spar, market display fish per row, or fishing rod count (0 uses style default, max 32) |
+| `-depth depth` |  | overall rack or stall depth in meters (0 uses style default) |
+| `-height height` |  | overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include companion props (barrel, salt bucket, brass scale, tackle box, landing net, bait bucket) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic placement variation |
+| `-style style` | `drying` | fish rack style: drying (Nordic stockfish A-frame), market (harbor ice stall), or rods (pier rod stand) |
+| `-width width` |  | overall rack or stall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
