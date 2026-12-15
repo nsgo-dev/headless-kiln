@@ -25002,6 +25002,25 @@ kiln meshmagicmirror [flags]
 | `-style style` | `gilded` | magic mirror style: gilded, gothic, or tabletop |
 | `-width width` | `1.1` | overall mirror width in meters (> 0; auto-adjusted per style when unset) |
 
+## kiln meshwarbanner
+
+Generate procedural medieval heraldic war standard, tribal trophy totem banner, and samurai sashimono battle flag GLBs.
+
+```sh
+kiln meshwarbanner [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.55` | base stand depth in meters (0.25..2.0) |
+| `-height height` | `3` | total standard height in meters (1.5..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cloth ripples, battle wear, and trophy variation |
+| `-style style` | `heraldic` | war banner style: heraldic, tribal, or samurai |
+| `-width width` | `1.1` | overall banner or crossbar width in meters (0.4..3.0) |
+| `-wind intensity` | `0.45` | cloth billow and wave intensity (0.0..1.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
