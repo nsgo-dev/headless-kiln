@@ -18070,6 +18070,26 @@ kiln meshobeliskrune [flags]
 | `-style style` | `egyptian` | obelisk style: egyptian, arcane, or cursed |
 | `-width width` |  | overall obelisk width in meters (0 = style default, or 0.8..10.0) |
 
+## kiln meshorganpipe
+
+Generate procedural cathedral, gothic, and steam-calliope pipe organ GLBs.
+
+```sh
+kiln meshorganpipe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include organist bench and radiating wooden pedalboard in front of console |
+| `-depth depth` |  | overall organ depth in meters (0 = style default, or 0.8..6.0) |
+| `-height height` |  | overall organ height in meters (0 = style default, or 2.2..14.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing music-desk candelabra, brass lamps, or steam-gauge lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for stop pulls, candle heights, and detail variation |
+| `-style style` | `cathedral` | organ style: cathedral, gothic, or calliope |
+| `-width width` |  | overall organ width in meters (0 = style default, or 1.5..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
