@@ -19364,6 +19364,33 @@ kiln texfoam [flags]
 | `-wear wear` | `0.15` | surface scuffing, compression, and aging wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texsatin
+
+Synthesize seamless procedural bridal champagne silk satin, draped crimson gown satin, kimono brocade, shot-silk taffeta, and quilted satin PBR textures.
+
+```sh
+kiln texsatin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fold-depth depth` | `0.55` | drape fold and pillow puff depth (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output primary satin PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale displacement/height map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `champagne` | silk satin material preset (champagne, crimson, kimono, shotsilk, quilted) |
+| `-quilt-size count` | `6` | diamond quilt or kimono motif cell count per tile (2..24) |
+| `-scale scale` | `1` | drape and motif tiling scale multiplier (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for drape and weave variation |
+| `-sheen sheen` | `0.75` | directional silk luster and specular sheen (0..1) |
+| `-thread-density density` | `96` | satin warp/weft thread density per tile (16..512) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
