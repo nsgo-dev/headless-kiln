@@ -5607,6 +5607,25 @@ kiln texpatina [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint blended into the verdigris patina |
 | `-wear intensity` | `0.55` | oxidation and weathering intensity in \[0..1\] (uses style default when omitted) |
 
+## kiln texwetasphalt
+
+Synthesize seamless procedural wet asphalt, puddled city street, tar-cracked highway, and oil-slick parking lot PBR textures.
+
+```sh
+kiln texwetasphalt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | macro surface feature repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for aggregate, puddles, and cracks |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `puddled` | wet asphalt surface style (puddled, cracked, oilslick) |
+| `-tint tint` | `charcoal` | wet tarmac color tint (charcoal, slate, warm, midnight) |
+| `-wear intensity` | `0.35` | traffic abrasion, aggregate exposure, and weathering intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
