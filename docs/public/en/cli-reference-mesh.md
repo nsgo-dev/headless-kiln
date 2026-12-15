@@ -20811,6 +20811,28 @@ kiln meshbandsaw [flags]
 | `-style style` | `woodshop` | bandsaw style: woodshop, metal, or sawmill |
 | `-width width` |  | overall bandsaw width in metres (0 uses style default; range \[0.4, 3.5\]) |
 
+## kiln meshgaragedoor
+
+Generate procedural residential sectional, commercial roll-up, and industrial glazed garage door GLBs.
+
+```sh
+kiln meshgaragedoor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bollards` | `true` | include yellow steel protective bollard posts flanking the jambs |
+| `-depth depth` | `0.65` | wall surround and housing depth in meters (0.30..2.50) |
+| `-height height` | `2.7` | clear bay height in meters (2.0..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable backlit exterior keypad, photo-eye LEDs, and glowing bay status indicator |
+| `-material material` | `default` | surface material preset: default, white, galvanized, charcoal, cedar, firehouse, or weathered |
+| `-open fraction` |  | raised or rolled door opening fraction in \[0.0, 1.0\] (0 = closed, 1 = fully open) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel, slat, and hardware variation |
+| `-style style` | `sectional` | garage door style: sectional, rollup, or glazed |
+| `-width width` | `3.6` | clear bay width in meters (2.0..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
