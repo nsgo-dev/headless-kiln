@@ -15002,6 +15002,27 @@ kiln meshstrengthtester [flags]
 | `-style style` | `highstriker` | strength-tester style: highstriker, boxing, or grip |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
+## kiln meshbumpercar
+
+Generate procedural carnival bumper car and dodgem GLBs (retro, neon, vintage).
+
+```sh
+kiln meshbumpercar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | body color theme override: red, turquoise, yellow, cyan, magenta, emerald, cream, or cobalt |
+| `-depth depth` |  | overall car depth (length) in meters (0 uses style default) |
+| `-height height` |  | body height in meters excluding trolley pole (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate headlights, taillights, and neon LED strips |
+| `-o file` |  | output GLB file (required) |
+| `-pole` | `true` | include rear flexible steel ceiling-grid trolley power pole |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-style style` | `retro` | bumper car style: retro, neon, or vintage |
+| `-width width` |  | overall car width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
