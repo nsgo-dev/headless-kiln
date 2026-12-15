@@ -13706,6 +13706,24 @@ kiln meshdolmen [flags]
 | `-style style` | `portal` | dolmen style: portal, trilithon, or barrow |
 | `-width width` | `3.6` | overall monument width in meters (> 0) |
 
+## kiln meshstonearch
+
+Generate procedural monumental stone archway GLBs (roman, gothic, canyon).
+
+```sh
+kiln meshstonearch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.8` | front-to-back arch depth in meters (0.5..20) |
+| `-height height` | `6.2` | overall arch height in meters (2..40) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, moss, and rock strata |
+| `-style style` | `roman` | stone arch style: roman, gothic, or canyon |
+| `-width width` | `5.6` | overall arch width in meters (1.5..40) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
