@@ -21070,6 +21070,25 @@ kiln meshbomb [flags]
 | `-stand` | `true` | include ordnance cradle or wheeled dolly |
 | `-sticks sticks` | `7` | number of dynamite sticks for the dynamite preset (3..9) |
 
+## kiln meshlootbox
+
+Generate procedural supply-drop crates, sci-fi rarity loot pods, battle-royale air-drops, tactical weapon cases, and relic lockbox GLBs.
+
+```sh
+kiln meshlootbox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacon` |  | attach a vertical signal antenna and strobe beacon |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` |  | hinge lid open at an angle revealing interior tray and loot |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `scifi` | lootbox preset: scifi, airdrop, weaponcase, legendary, cyber, or open |
+| `-rarity tier` | `rare` | rarity emissive tier: common, rare, epic, legendary, or mythic |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
