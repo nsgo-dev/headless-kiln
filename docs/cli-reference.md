@@ -18000,6 +18000,34 @@ kiln meshtheater [flags]
 | `-tiers tiers` | `3` | number of gallery, balcony, or shell tiers (1..6) |
 | `-width width` | `18` | overall theater width along X in meters (> 0) |
 
+## kiln meshinn
+
+Generate procedural roadside inn, ryokan, chalet, caravanserai, and retro motel GLBs.
+
+```sh
+kiln meshinn [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chimney` | `true` | include masonry chimney, bath vent, windcatcher, or rooftop HVAC stack |
+| `-glass-color color` |  | window glazing color in #RRGGBB hex (defaults to preset palette) |
+| `-glow-color color` |  | emissive window/lantern/neon color in #RRGGBB hex (defaults to preset palette) |
+| `-height height` | `8.5` | overall building height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `14` | overall building footprint length along X in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `coaching` | inn preset: coaching, ryokan, chalet, caravanserai, or motel |
+| `-roof-color color` |  | roof tile/slate/shingle color in #RRGGBB hex (defaults to preset palette) |
+| `-rooms rooms` | `4` | guest rooms / window bays per main facade (2..8) |
+| `-seed seed` | `1` | deterministic PRNG seed for lit room patterns and subtle variation |
+| `-segments segments` | `16` | radial segments for arches, columns, and lanterns (6..48) |
+| `-sign` | `true` | include hanging inn lantern sign, paper lanterns, portal braziers, or neon motel pylon |
+| `-stories stories` | `2` | number of stories (1..4) |
+| `-wall-color color` |  | wall masonry/plaster/stucco color in #RRGGBB hex (defaults to preset palette) |
+| `-width width` | `10` | overall building footprint width along Z in meters (> 0) |
+| `-wood-color color` |  | timber/balcony/trim color in #RRGGBB hex (defaults to preset palette) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
