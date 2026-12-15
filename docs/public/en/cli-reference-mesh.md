@@ -19068,6 +19068,28 @@ kiln meshfilecabinet [flags]
 | `-style style` | `steel` | cabinet style: steel, library, or vault |
 | `-width width` | `0.48` | overall cabinet width in meters (> 0) |
 
+## kiln meshcoffeetable
+
+Generate procedural living-room coffee table GLBs (modern glass & walnut, rustic iron-banded trunk, Japanese low kotatsu).
+
+```sh
+kiln meshcoffeetable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | table depth in meters (0 uses style default) |
+| `-drawer` | `true` | include under-top storage drawer (modern), brass trunk clasps (rustic), or under-table heater unit (kotatsu) |
+| `-height height` |  | tabletop height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material material` |  | hardwood material preset: walnut, oak, cherry, cedar, or ebony (default depends on style) |
+| `-out file` |  | output GLB file (required) |
+| `-props` | `true` | include tabletop props (stacked art books, ceramic tray, and mug) |
+| `-seed seed` | `1` | deterministic PRNG seed for tabletop prop placement and subtle variation |
+| `-shelf` | `true` | include lower slatted shelf (modern), base rail plinth (rustic), or quilted futon skirt (kotatsu) |
+| `-style style` | `modern` | coffee table style: modern, rustic, or kotatsu |
+| `-width width` |  | table width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
