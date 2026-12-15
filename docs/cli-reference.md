@@ -16400,6 +16400,34 @@ kiln meshcolumns [flags]
 | `-stone-color color` |  | main shaft stone, marble, or alloy color in #RRGGBB hex (empty uses preset default) |
 | `-trim-color color` |  | plinth, capital, entablature, and arch trim color in #RRGGBB hex (empty uses preset default) |
 
+## kiln meshcastle
+
+Generate procedural medieval, fairytale, ruined, kasbah, and dread fortress castle GLBs.
+
+```sh
+kiln meshcastle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-banner-color color` |  | override banner or dread slit glow color in #RRGGBB hex (empty uses preset palette) |
+| `-battlements` | `true` | add crenelated battlements or spikes along parapets |
+| `-depth depth` | `18` | outer curtain wall depth along Z in meters (> 0) |
+| `-gate-color color` |  | override timber or iron gate color in #RRGGBB hex (empty uses preset palette) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-height height` | `12` | central keep height in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | castle preset: medieval, fairytale, ruined, kasbah, or dread |
+| `-roof-color color` |  | override roof tile or spire color in #RRGGBB hex (empty uses preset palette) |
+| `-seed seed` | `1` | deterministic PRNG seed for rubble, banners, and tower variation |
+| `-segments segments` | `16` | radial segments for cylindrical towers, domes, and spires (8..64) |
+| `-stone-color color` |  | override main masonry color in #RRGGBB hex (empty uses preset palette) |
+| `-tower-radius radius` | `2` | corner watchtower base radius in meters (> 0) |
+| `-towers towers` | `4` | number of perimeter towers (0..8) |
+| `-trim-color color` |  | override trim and molding color in #RRGGBB hex (empty uses preset palette) |
+| `-wall-height height` | `5.5` | curtain wall height in meters (> 0) |
+| `-width width` | `18` | outer curtain wall width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
