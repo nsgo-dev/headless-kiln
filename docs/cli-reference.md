@@ -21618,6 +21618,25 @@ kiln meshcompressor [flags]
 | `-scale float` | `1` | overall uniform scale multiplier in \[0.25, 4.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hose and detail variation |
 
+## kiln meshlift
+
+Generate procedural hydraulic scissor lift, two-post car lift, freight cage, pallet jack, engine hoist, and sci-fi grav-lift GLBs.
+
+```sh
+kiln meshlift [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `yellow` | painted steel color scheme: yellow, blue, red, orange, or scifi |
+| `-elevation extension` | `0.35` | normalized lift extension height (0.0..1.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `scissor` | lift preset: scissor, carlift, freight, palletjack, enginehoist, or scifi |
+| `-rails` | `true` | include safety guardrails and protective barriers |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
