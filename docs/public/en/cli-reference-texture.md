@@ -5227,6 +5227,25 @@ kiln texwroughtiron [flags]
 | `-tint tint` | `charcoal` | forged iron finish tint (charcoal, gunmetal, bronze, verdigris, rust) |
 | `-wear wear` | `0.35` | forge-scale oxidation, rust, and edge burnish wear intensity (0..1) |
 
+## kiln texshoji
+
+Synthesize seamless procedural Japanese shoji washi-paper screen, kumiko cedar lattice, and koshi panel PBR textures.
+
+```sh
+kiln texshoji [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeats` | `4` | lattice cell repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for wood grain, washi fibers, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `grid` | Japanese shoji lattice style (grid, asanoha, koshi) |
+| `-tint tint` | `hinoki` | wood and washi color tint (hinoki, cedar, smoked, ebony, ivory) |
+| `-wear wear` | `0.2` | paper aging, foxing, and wood patina wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
