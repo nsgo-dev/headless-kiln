@@ -16720,6 +16720,32 @@ kiln meshdam [flags]
 | `-water-level level` | `0.78` | normalized reservoir level relative to dam height (0.10..0.98) |
 | `-width width` | `48` | dam span width in meters (> 0) |
 
+## kiln meshcolosseum
+
+Generate procedural Roman colosseum, ruined arena, Greek theater, tournament tilt-ring, and sci-fi holo-stadium GLBs.
+
+```sh
+kiln meshcolosseum [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | imperial box, banner, bronze, or neon color in #RRGGBB hex (default depends on preset) |
+| `-bays bays` | `28` | radial arcade bays around the perimeter (8..64) |
+| `-damage factor` | `0.45` | ruined collapse and rubble factor (0..1) |
+| `-height height` | `16` | overall outer wall or roof height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `roman` | colosseum preset: roman, ruined, greek, tournament, or scifi |
+| `-radius-x radius` | `28` | outer semi-major radius along X in meters (> 0) |
+| `-radius-z radius` | `22` | outer semi-minor radius along Z in meters (> 0) |
+| `-sand-color color` |  | arena floor sand/orchestra/energy color in #RRGGBB hex (default depends on preset) |
+| `-seat-rows rows` | `10` | interior stepped seating rows (3..24) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-stone-color color` |  | outer facade travertine/marble/armor color in #RRGGBB hex (default depends on preset) |
+| `-tiers tiers` | `3` | stacked facade tiers (1..5) |
+| `-trim-color color` |  | interior seating stone/timber/deck color in #RRGGBB hex (default depends on preset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
