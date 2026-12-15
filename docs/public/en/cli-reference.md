@@ -25040,6 +25040,24 @@ kiln meshbatteringram [flags]
 | `-swing degrees` |  | ram beam swing degrees \[-25, 25\] (negative pullback, positive strike) |
 | `-width width` | `2.4` | overall carriage width in meters \[1.0, 12.0\] |
 
+## kiln meshalchemystand
+
+Generate procedural RPG fantasy alchemy workbench, glass alembic distillation rack, and apothecary potion shelf GLBs.
+
+```sh
+kiln meshalchemystand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.8` | stand depth in meters (0.4..2.0) |
+| `-height height` | `0.9` | worktop or counter height in meters (0.5..2.4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for flask placement, liquid levels, and prop variation |
+| `-style style` | `workbench` | alchemy stand style: workbench, distiller, or apothecary |
+| `-width width` | `1.6` | stand width in meters (0.6..4.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
