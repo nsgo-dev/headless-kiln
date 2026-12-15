@@ -23073,6 +23073,26 @@ kiln meshkotatsu [flags]
 | `-tatami` | `true` | include woven tatami floor mat base with brocade border |
 | `-tea` | `true` | include teapot, teacups, and mikan tangerine bowl (or preset tabletop props) |
 
+## kiln meshshoji
+
+Generate procedural Japanese shoji screen, folding byobu, yukimi-shoji, moon-window, fusuma, and torn dojo partition GLBs.
+
+```sh
+kiln meshshoji [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `cedar` | wood and trim finish: cedar, darkwood, lacquer, bamboo, or aged |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable warm backlit translucent paper glow |
+| `-open open` | `0.25` | sliding door open fraction or folding zigzag angle factor (0..1) |
+| `-out file` |  | output GLB file (required) |
+| `-panels panels` | `4` | number of screen panels (2..6) |
+| `-preset preset` | `sliding` | shoji preset: sliding, folding, yukimi, moon, fusuma, or torn |
+| `-scale scale` | `1` | uniform world scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for grain and damage variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
