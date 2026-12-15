@@ -6804,6 +6804,25 @@ kiln texclaycourt [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex base color override |
 | `-wear wear` | `0.35` | surface wear, scuff, and loose-dust intensity (0..1) |
 
+## kiln textrackrubber
+
+Synthesize seamless procedural Olympic tartan running track, cobalt-blue Mondo track, and speckled gym rubber flooring PBR maps.
+
+```sh
+kiln textrackrubber [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeats` | `3` | running lanes or interlocking gym tile repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for granules, speckles, and wear |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `olympic` | athletic rubber surface style (olympic, blue, gym) |
+| `-tint #RRGGBB` |  | optional base rubber tint #RRGGBB hex color override |
+| `-wear intensity` | `0.25` | spike scuffs, chalk dust, and lane wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
