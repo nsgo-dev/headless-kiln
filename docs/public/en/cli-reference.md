@@ -24598,6 +24598,28 @@ kiln meshlasercannon [flags]
 | `-width width` |  | overall width in meters (0.40..25; 0 uses style default) |
 | `-yaw degrees` |  | turret azimuth degrees (-180..180) |
 
+## kiln meshplasmacell
+
+Generate procedural sci-fi plasma energy cell, fusion battery pack, and industrial plasma fuel drum GLBs (canister, battery, drum).
+
+```sh
+kiln meshplasmacell [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-charge charge` | `0.85` | energy charge level in \[0, 1\] for plasma fill and indicator bars |
+| `-depth depth` |  | overall depth in meters (0 uses style default; > 0 overrides) |
+| `-height height` |  | overall height in meters (0 uses style default; > 0 overrides) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-plasma color` | `cyan` | emissive plasma core color: cyan, green, magenta, amber, or blue |
+| `-ribs count` | `4` | protective armor rib, cooling fin, or strut count (2..12) |
+| `-seed seed` | `1` | deterministic PRNG seed for plasma filament, valve, and bolt variation |
+| `-segments segments` | `24` | radial subdivision segments (8..64) |
+| `-style style` | `canister` | cell style: canister, battery, or drum |
+| `-width width` |  | overall width in meters (0 uses style default; > 0 overrides) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
