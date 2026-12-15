@@ -7108,6 +7108,25 @@ kiln texacoustictile [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the primary tile surface |
 | `-wear intensity` | `0.25` | surface dust, yellowing, scuffing, and edge wear intensity (0..1) |
 
+## kiln texventlouver
+
+Synthesize seamless procedural industrial HVAC, factory storm-shutter, and sci-fi bulkhead exhaust louver PBR textures.
+
+```sh
+kiln texventlouver [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output directory or file prefix for 5-map PBR PNG output (required) |
+| `-repeat repeats` | `3` | periodic louver bay repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for metal grain, spangle, rust, and wear |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `hvac` | louver vent architectural style (hvac, factory, scifi) |
+| `-tint tint` |  | optional #RRGGBB hex color tint override for frame and louver blades |
+| `-wear intensity` | `0.3` | dust, rust streaks, paint chipping, soot, and edge-wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
