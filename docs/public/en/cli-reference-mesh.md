@@ -16617,6 +16617,26 @@ kiln meshsnowcat [flags]
 | `-style style` | `groomer` | snowcat style: groomer, polar, or quadtrack |
 | `-width width` | `3.8` | overall track-to-track width in meters \[2.0, 8.0\] |
 
+## kiln meshcablecar
+
+Generate procedural cable car GLBs (San Francisco street cable car, alpine aerial tramway cabin, hillside funicular railcar).
+
+```sh
+kiln meshcablecar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional overall depth in metres (0 uses style default) |
+| `-height metres` |  | optional overall height in metres (0 uses style default: 3.15m street, 6.2m aerial, 3.65m funicular) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate headlights and warm interior cabin lights |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | slide cabin doors open |
+| `-seed seed` | `1` | deterministic PRNG seed for livery, trim, and detail variation |
+| `-style style` | `street` | cable car style: street, aerial, or funicular |
+| `-width metres` |  | optional overall width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
