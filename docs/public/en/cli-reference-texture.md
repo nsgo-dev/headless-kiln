@@ -5170,6 +5170,25 @@ kiln texcircuitboard [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex tint applied to the solder mask |
 | `-wear wear` | `0.2` | surface oxidation, flux residue, and micro-scratch wear (0..1; uses style default when omitted) |
 
+## kiln texcheckplate
+
+Synthesize seamless procedural industrial diamond tread, five-bar checker-plate, and studded catwalk steel floor PBR textures.
+
+```sh
+kiln texcheckplate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory or file prefix for albedo, normal, roughness, AO, and height PNGs (required) |
+| `-repeat repeats` | `8` | pattern cell repeats per tile along U and V (1..64) |
+| `-seed seed` | `42` | deterministic integer seed for surface wear, scratches, and grime variation |
+| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `diamond` | industrial tread plate style (diamond, fivebar, studded) |
+| `-tint tint` |  | optional metal or coating tint (#RRGGBB or steel, aluminum, gunmetal, galvanized, safety-yellow, oxide) |
+| `-wear intensity` | `0.3` | foot-traffic scuffing, corner grime, and rust intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
