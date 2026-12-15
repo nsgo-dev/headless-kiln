@@ -15043,6 +15043,27 @@ kiln meshcircustent [flags]
 | `-style style` | `bigtop` | tent style: bigtop, pavilion, sideshow |
 | `-width width` | `14` | tent footprint width in meters (> 0; defaults per style when unset) |
 
+## kiln meshbandstand
+
+Generate procedural park music bandstand, acoustic concert bandshell, and seaside promenade pavilion GLBs (victorian, shell, seaside).
+
+```sh
+kiln meshbandstand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `8` | overall bandstand depth in meters (> 0) |
+| `-height height` | `6.5` | overall bandstand height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate warm chandelier, stage footlights, and festoon concert lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle architectural variation |
+| `-sides sides` | `8` | number of polygon sides for victorian or seaside pavilion (6..12) |
+| `-steps steps` | `4` | number of front entry steps (2..8) |
+| `-style style` | `victorian` | bandstand style: victorian, shell, or seaside |
+| `-width width` | `8` | overall bandstand width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
