@@ -7656,6 +7656,25 @@ kiln texslatefloor [flags]
 | `-tint tint` | `charcoal` | slate stone tint (charcoal, bluegrey, autumn, sage, graphite) |
 | `-wear wear` | `0.3` | surface scuffing, edge chipping, and crevice dust wear intensity (0..1) |
 
+## kiln texceramicgrid
+
+Synthesize seamless procedural glazed subway brick, swimming-pool mosaic, and grimy clinical ceramic grid tile PBR textures.
+
+```sh
+kiln texceramicgrid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeats` | `4` | tile grid repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for tile, crack, and grime variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `subway` | ceramic tile grid style (subway, pool, clinical) |
+| `-tint tint` | `auto` | ceramic glaze tint (auto, white, turquoise, mint, cobalt, ivory, sage or #RRGGBB) |
+| `-wear wear` | `0.35` | grime, cracked glaze, chipped edges, and grout mildew wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
