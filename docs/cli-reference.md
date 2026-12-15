@@ -16904,6 +16904,31 @@ kiln meshviaduct [flags]
 | `-spans spans` | `3` | number of modular spans (1..12) |
 | `-stone-color color` |  | masonry or concrete structure color in #RRGGBB hex (preset default if empty) |
 
+## kiln meshtrebuchet
+
+Generate procedural medieval and fantasy trebuchet siege engine GLBs (counterweight, warwolf, traction, rampart, arcane).
+
+```sh
+kiln meshtrebuchet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm-angle degrees` | `25` | throwing arm pose degrees \[-45, 75\] |
+| `-height height` | `4.8` | overall frame height in meters \[1.5, 40\] |
+| `-iron-color color` |  | forged iron or gilded bronze hardware color in #RRGGBB hex (default depends on preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `5.6` | overall chassis length in meters \[1.5, 40\] |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `counterweight` | trebuchet preset: counterweight, warwolf, traction, rampart, or arcane |
+| `-rope-color color` |  | hemp rope sling and cordage color in #RRGGBB hex (default depends on preset) |
+| `-seed seed` | `1` | deterministic PRNG seed for stone faceting and detail variation |
+| `-segments segments` | `16` | radial segments for wheels, axles, ropes, and projectiles \[6, 48\] |
+| `-stone-color color` |  | stone boulder or arcane crystal color in #RRGGBB hex (default depends on preset) |
+| `-wheel-radius radius` | `0.55` | transport wheel radius in meters \[0.15, 2.5\] |
+| `-width width` | `2.8` | overall frame width in meters \[0.8, 25\] |
+| `-wood-color color` |  | timber frame and beam color in #RRGGBB hex (default depends on preset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
