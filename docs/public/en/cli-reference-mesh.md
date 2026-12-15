@@ -19110,6 +19110,28 @@ kiln meshstasisvat [flags]
 | `-style style` | `cloning` | stasis vat style: biopod, cloning, or hazmat |
 | `-width width` | `1.4` | overall footprint width in meters (> 0) |
 
+## kiln meshprinteroffice
+
+Generate procedural office copier, wide-format blueprint plotter, and retro dot-matrix printer GLBs.
+
+```sh
+kiln meshprinteroffice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall printer depth in meters (0 uses style default) |
+| `-height height` |  | overall printer height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glowing LCD control panel and status indicator LEDs |
+| `-material preset` |  | material preset: office, charcoal, beige, industrial, or cleanroom (empty uses style default) |
+| `-open` |  | articulate scanner lid or print-zone hood open and extend paper trays |
+| `-out file` |  | output GLB file (required) |
+| `-paper` | `true` | include stacked paper trays, rolled blueprint media, or fanfold continuous paper |
+| `-seed seed` | `1` | deterministic PRNG seed for printhead position and paper sheet variation |
+| `-style style` | `copier` | printer style: copier, plotter, or dotmatrix |
+| `-width width` |  | overall printer width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
