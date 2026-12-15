@@ -17973,6 +17973,33 @@ kiln meshpostoffice [flags]
 | `-wall-color color` |  | wall masonry/timber color in #RRGGBB hex (default depends on preset) |
 | `-width width` |  | building footprint width in meters (0 uses preset default) |
 
+## kiln meshtheater
+
+Generate procedural theater landmark GLBs (opera, globe, proscenium, broadway, concert).
+
+```sh
+kiln meshtheater [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-columns columns` | `6` | number of facade columns or structural bays (2..16) |
+| `-curtain-color color` | `#8e1b26` | velvet curtain and seating color in #RRGGBB hex |
+| `-curtain-open fraction` | `0.55` | stage curtain opening fraction in \[0, 1\] |
+| `-gold-color color` | `#d4a843` | gilded bronze trim, arch, and marquee color in #RRGGBB hex |
+| `-height height` | `16` | overall theater height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `24` | overall theater length along Z in meters (> 0) |
+| `-light-color color` | `#ffd98a` | emissive footlight, marquee, and foyer color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `opera` | theater preset: opera, globe, proscenium, broadway, or concert |
+| `-roof-color color` | `#4d8c78` | copper dome, thatch, deck, or plaza color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for architectural variation |
+| `-segments segments` | `20` | curve, dome, and column segments (8..64) |
+| `-stone-color color` | `#dfd5c3` | primary stone, plaster, brick, or shell color in #RRGGBB hex |
+| `-tiers tiers` | `3` | number of gallery, balcony, or shell tiers (1..6) |
+| `-width width` | `18` | overall theater width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
