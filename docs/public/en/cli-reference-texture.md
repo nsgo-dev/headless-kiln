@@ -6766,6 +6766,25 @@ kiln texastroturf [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex grass color \`tint\` override |
 | `-wear wear` | `0.25` | surface foot-traffic and scuff wear intensity (0..1) |
 
+## kiln texcourtmaple
+
+Generate seamless procedural hardwood maple basketball court, multi-sport gym strip, and vintage scuffed school gym PBR texture sets.
+
+```sh
+kiln texcourtmaple [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `3` | maple strip tile repeat factor (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for board tone, grain, and scuffs |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `pro` | maple court flooring style (pro, gym, vintage) |
+| `-tint #RRGGBB` |  | optional wood base #RRGGBB hex \`color\` override |
+| `-wear wear` | `0.25` | scuffing, varnish dulling, and traffic wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
