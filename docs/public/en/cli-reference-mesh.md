@@ -14720,6 +14720,26 @@ kiln meshrailswitch [flags]
 | `-thrown` |  | pose lever, throw rod, target vane, and signal lamp in the thrown/diverging position |
 | `-width metres` |  | target overall width along X in metres (0 uses style default) |
 
+## kiln meshtrainbuffer
+
+Generate procedural European steel rail buffer stop, heavy hydraulic terminal bumper, and wooden timber bump-post GLBs.
+
+```sh
+kiln meshtrainbuffer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.4` | track bed depth in meters along Z (1.6..8.0) |
+| `-gauge gauge` | `1.435` | rail gauge spacing in meters (0.6..2.2; standard 1.435) |
+| `-height height` | `1.25` | buffer stop height in meters above track bed (0.7..2.6) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamp` | `true` | include emissive red end-of-track marker lamp and stop sign |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for ballast and weathering variation |
+| `-style style` | `steel` | buffer stop style: steel, hydraulic, or timber |
+| `-width width` | `2.6` | track bed and sleeper width in meters (1.4..5.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
