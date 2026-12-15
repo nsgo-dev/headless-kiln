@@ -22896,6 +22896,26 @@ kiln meshwinerack [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bottle placement and bottle variation |
 
+## kiln meshcentrifuge
+
+Generate procedural laboratory, industrial, aerospace, and sci-fi centrifuge GLBs (bench, floor, industrial, aerospace, vintage, scifi).
+
+```sh
+kiln meshcentrifuge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: clinical, steel, industrial, vintage, or scifi (empty uses preset default) |
+| `-glow` | `true` | enable backlit LED display, indicator lights, and glowing sample vials |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` |  | open lid, door, hatch, or canopy revealing rotor and sample tubes |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `bench` | centrifuge preset: bench, floor, industrial, aerospace, vintage, or scifi |
+| `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for rotor angle and sample variation |
+| `-tubes 4..12` | `8` | number of sample vials in rotor (4..12) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
