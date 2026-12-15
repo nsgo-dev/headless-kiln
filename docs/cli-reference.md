@@ -17755,6 +17755,33 @@ kiln meshfirestation [flags]
 | `-wall-color color` |  | exterior wall material color in #RRGGBB hex (empty uses preset default) |
 | `-width width` | `14` | overall building width in meters (> 0; uses preset default when unset) |
 
+## kiln meshbazaar
+
+Generate procedural bazaar and market-street GLB environment kits (souk, medieval, nightmarket, moroccan, cyberpunk).
+
+```sh
+kiln meshbazaar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-awning-a-color color` |  | primary awning/canopy color in #RRGGBB hex (empty uses preset default) |
+| `-awning-b-color color` |  | secondary awning/accent color in #RRGGBB hex (empty uses preset default) |
+| `-awnings` | `true` | include overhead draped canopies, pitched awnings, or rain canopies |
+| `-height height` | `4.2` | overall arcade/canopy height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns` | `true` | include emissive hanging lanterns or neon signboards |
+| `-length length` | `12` | bazaar street length in meters (> 0) |
+| `-light-color color` |  | emissive lantern/neon glow color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `souk` | bazaar preset: souk, medieval, nightmarket, moroccan, or cyberpunk |
+| `-seed seed` | `1` | deterministic PRNG seed for stall prop and canopy variation |
+| `-segments segments` | `12` | arch, curve, and cylindrical segments (6..32) |
+| `-stalls bays` | `4` | number of merchant stall bays per side (1..12) |
+| `-wall-color color` |  | wall/paving base color in #RRGGBB hex (empty uses preset default) |
+| `-width width` | `6.4` | overall bazaar width in meters (> 0) |
+| `-wood-color color` |  | timber/crate base color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
