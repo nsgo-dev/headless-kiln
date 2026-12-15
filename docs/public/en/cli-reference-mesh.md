@@ -20153,6 +20153,26 @@ kiln meshdumpsterbin [flags]
 | `-style style` | `alley` | container style: alley, rolloff, or recycling |
 | `-width width` |  | overall container width along X in meters (0 = style default, or 0.5..10.0) |
 
+## kiln meshairconditioner
+
+Generate procedural exterior HVAC split-system condenser, rooftop dual-fan chiller, and retro window-mount air-conditioner GLBs.
+
+```sh
+kiln meshairconditioner [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-brackets` | `true` | include L-shaped steel mounting brackets and support hardware |
+| `-depth depth` |  | cabinet depth in meters (0 = style default) |
+| `-height height` |  | cabinet height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material material` |  | cabinet material preset: white, beige, galvanized, weathered, or dark (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fan angle and detail variation |
+| `-style style` | `split` | air-conditioner style: split, rooftop, or window |
+| `-width width` |  | cabinet width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
