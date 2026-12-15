@@ -19429,6 +19429,26 @@ kiln meshhoverbike [flags]
 | `-style style` | `cyberpunk` | hoverbike style: cyberpunk, recon, or wasteland |
 | `-width width` |  | overall speeder width in meters (0 uses style default; else in \[0.6, 2.5\]) |
 
+## kiln meshdrillrig
+
+Generate procedural mining and deep-core drill rig GLBs (core, quarry, asteroid).
+
+```sh
+kiln meshdrillrig [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `4.4` | overall rig chassis depth in meters (1.5..20.0) |
+| `-height height` | `6.2` | derrick mast height in meters (2.0..24.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing warning beacon, work lamps, and plasma/console emissives |
+| `-material preset` |  | material preset: industrial, weathered, military, or scifi (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and auger rotation variation |
+| `-style style` | `core` | drill rig style: core, quarry, or asteroid |
+| `-width width` | `3.2` | overall rig footprint width in meters (1.2..16.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
