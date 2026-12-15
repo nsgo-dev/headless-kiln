@@ -7089,6 +7089,25 @@ kiln texceramicglaze [flags]
 | `-tint #RRGGBB` |  | optional glaze #RRGGBB hex \`color\` override |
 | `-wear wear` | `0.15` | surface wear, crazing patina, and glaze abrasion factor (0..1) |
 
+## kiln texacoustictile
+
+Synthesize seamless procedural studio acoustic foam, fissured mineral ceiling tile, and slatted oak acoustic panel PBR textures.
+
+```sh
+kiln texacoustictile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output directory or file prefix for 5-map PBR PNG output (required) |
+| `-repeat repeats` | `4` | periodic tile repeats per axis (1..64) |
+| `-seed seed` | `42` | deterministic integer seed for pores, fissures, wood grain, and wear |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `foam` | acoustic tile pattern style (foam, ceiling, slat) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the primary tile surface |
+| `-wear intensity` | `0.25` | surface dust, yellowing, scuffing, and edge wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
