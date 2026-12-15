@@ -14225,6 +14225,26 @@ kiln meshairshipdock [flags]
 | `-style style` | `steampunk` | airship dock style: steampunk, fantasy, or dieselpunk |
 | `-width width` |  | overall dock base or pier width in meters (0 uses style default) |
 
+## kiln meshsteamengine
+
+Generate procedural Victorian stationary mill steam engine, wheeled traction engine, and steampunk dynamo turbine GLBs.
+
+```sh
+kiln meshsteamengine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | optional overall depth along Z in meters (0 uses style default) |
+| `-flywheel-angle angle` |  | flywheel and crank rotation angle in degrees |
+| `-glow` | `true` | include emissive firebox embers or dynamo arc-lamp glow |
+| `-height height` |  | optional overall height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rivet, coal, and pipe variation |
+| `-style style` | `mill` | steam engine style: mill, traction, or dynamo |
+| `-width width` |  | optional overall width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
