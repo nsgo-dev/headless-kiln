@@ -24410,6 +24410,28 @@ kiln meshbiolab [flags]
 | `-vials vials` | `6` | number of specimen vials or reagent canisters (0..12) |
 | `-width width` |  | overall station width in meters (0 uses style default) |
 
+## kiln meshhydroponics
+
+Generate procedural sci-fi hydroponics grow pod, aeroponic tower, and Mars bio-dome planter GLBs (rack, tower, pod).
+
+```sh
+kiln meshhydroponics [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall bay depth in meters (0 uses style default) |
+| `-glass` | `true` | include translucent glass enclosure or mist chamber panels |
+| `-height height` |  | overall bay height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive grow LED bars, halos, and climate display |
+| `-o file` |  | output GLB file (required) |
+| `-plants` | `true` | include procedural leafy crop clusters and sprouts |
+| `-seed seed` | `1` | deterministic PRNG seed for foliage and detail variation |
+| `-style style` | `rack` | hydroponics style: rack, tower, or pod |
+| `-tiers tiers` |  | number of vertical grow tiers (1..6, 0 uses style default) |
+| `-width width` |  | overall bay width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
