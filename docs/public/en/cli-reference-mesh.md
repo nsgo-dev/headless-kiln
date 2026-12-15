@@ -16074,6 +16074,26 @@ kiln meshplanetarium [flags]
 | `-tilt tilt` | `35` | latitude gimbal tilt angle in degrees (0..90) |
 | `-width width` | `2.4` | overall footprint width in meters (0.40..20) |
 
+## kiln meshsandbox
+
+Generate procedural playground timber sandbox, shaded canopy sandpit, and pirate-boat sandbox GLBs.
+
+```sh
+kiln meshsandbox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` | `true` | include overhead striped canvas sun-shade canopy |
+| `-depth depth` | `2.1` | overall sandbox depth in meters (0.80..12) |
+| `-height height` | `1.85` | overall canopy or mast height in meters (0.25..6) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for sand mounds and toy placement |
+| `-style style` | `canopy` | sandbox style: canopy, octagon, or boat |
+| `-toys` | `true` | include sculpted sandcastle, plastic bucket, shovel, rake, and dump truck |
+| `-width width` | `2.1` | overall sandbox width in meters (0.80..12) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
