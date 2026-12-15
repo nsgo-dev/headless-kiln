@@ -18325,6 +18325,25 @@ kiln meshdiningtable [flags]
 | `-style style` | `medieval` | dining table style: medieval, victorian, or tavern |
 | `-width width` |  | tabletop width in meters (0 uses style default) |
 
+## kiln meshwarhorn
+
+Generate procedural Norse curved ox-horn, gilded royal signal horn, and monumental Dwarven runic warhorn GLBs.
+
+```sh
+kiln meshwarhorn [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall horn and cradle depth in meters (0 = style default) |
+| `-height height` |  | overall assembly height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for surface variation, rivets, and drapery |
+| `-stand` | `true` | include carved timber, mahogany, or runic stone display cradle stand |
+| `-style style` | `norse` | warhorn style: norse, royal, or dwarven |
+| `-width width` |  | overall horn span width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
