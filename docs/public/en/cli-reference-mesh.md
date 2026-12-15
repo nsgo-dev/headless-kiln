@@ -15894,6 +15894,27 @@ kiln meshhotairballoon [flags]
 | `-style style` | `classic` | balloon style: classic, montgolfier, or steampunk |
 | `-width width` | `10` | overall envelope width along X in meters (> 0) |
 
+## kiln meshclockworkorrery
+
+Generate procedural Renaissance and steampunk brass mechanical planetary orrery GLBs (grand, armillary, arcane).
+
+```sh
+kiln meshclockworkorrery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.2` | overall orrery depth in meters (> 0) |
+| `-height height` | `1.45` | overall orrery height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate the central solar sphere and arcane accents |
+| `-o file` |  | output GLB file (required) |
+| `-phase angle` |  | orbital phase angle in degrees |
+| `-planets bodies` | `6` | number of orbiting planetary bodies (3..8) |
+| `-seed seed` | `1` | deterministic PRNG seed for orbital spacing and gear orientation |
+| `-style style` | `grand` | orrery style: grand, armillary, or arcane |
+| `-width width` | `1.2` | overall orrery width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
