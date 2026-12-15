@@ -25380,6 +25380,27 @@ kiln meshspikewall [flags]
 | `-style style` | `floor` | spike trap or barrier style: floor, crusher, or barricade |
 | `-width width` |  | overall width along X in meters (0 uses style default) |
 
+## kiln meshbeerbarrel
+
+Generate procedural tavern ale keg, stacked wine cask cellar rack, and pirate rum barrel cluster GLBs (keg, rack, cluster).
+
+```sh
+kiln meshbeerbarrel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall depth along Z in meters (0 = style default; 0.3..6.0) |
+| `-height height` |  | overall height along Y in meters (0 = style default; 0.3..6.0) |
+| `-hoops hoops` | `4` | forged iron hoops per barrel (2..8) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include tavern and dockside accent props (bucket, mug, chocks, rope, crate, bottle, lantern) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop placement variation |
+| `-segments segments` | `24` | radial segments for barrel staves and hoops (12..48) |
+| `-style style` | `keg` | barrel composition style: keg, rack, or cluster |
+| `-width width` |  | overall width along X in meters (0 = style default; 0.3..6.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
