@@ -19615,6 +19615,26 @@ kiln meshsilobunker [flags]
 | `-style style` | `icbm` | silo bunker style: icbm, pillbox, or orbital |
 | `-width width` |  | overall apron width in meters (0 uses style default; 6.0..60.0) |
 
+## kiln meshfueltanker
+
+Generate procedural highway fuel tanker semi-trailer, military airfield aviation-fuel bowser, and sci-fi cryo-propellant sphere hauler GLBs.
+
+```sh
+kiln meshfueltanker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall tanker height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall tanker length in meters (0 uses style default) |
+| `-lit` |  | enable emissive marker, clearance, tail, and hazard warning lights |
+| `-material preset` | `auto` | tank shell material preset: auto, stainless, painted, olive, cryo, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for valve, gauge, and hardware variation |
+| `-style style` | `highway` | fuel tanker style: highway, airfield, or cryo |
+| `-width width` |  | overall tanker width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
