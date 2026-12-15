@@ -5284,6 +5284,25 @@ kiln texsanddune [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint blended over the style palette |
 | `-wear intensity` | `0.35` | surface erosion, trough debris, or water-film intensity (0..1; uses style default when omitted) |
 
+## kiln texglacier
+
+Synthesize seamless procedural glacial blue ice, crevasse, and frozen lake PBR textures.
+
+```sh
+kiln texglacier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | structural fracture and ridge repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for fracture and frost variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `blueice` | glacial ice style (blueice, crevasse, frozenlake) |
+| `-tint tint` | `glacial` | ice color tint (glacial, arctic, cobalt, turquoise, midnight, or #RRGGBB) |
+| `-wear wear` | `0.35` | frost dust, snowpack drift, and scuff wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
