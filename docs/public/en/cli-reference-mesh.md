@@ -17933,6 +17933,26 @@ kiln meshcoffin [flags]
 | `-style style` | `vampire` | coffin style: vampire, pine, or cursed |
 | `-width metres` |  | overall target width in metres (0 uses style default) |
 
+## kiln meshtreasurechest
+
+Generate procedural RPG pirate, royal, and boss treasure chest GLBs with overflowing gold, chalices, and gems.
+
+```sh
+kiln meshtreasurechest [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | chest body depth in meters (0 uses style default; range 0.3..10.0) |
+| `-height height` |  | closed chest height in meters (0 uses style default; range 0.3..10.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on arcane gemstones and boss runes |
+| `-o file` |  | output GLB file (required) |
+| `-open ratio` | `0.7` | hinged lid opening ratio (0.0 closed .. 1.0 wide open at 95 deg) |
+| `-seed seed` | `1` | deterministic PRNG seed for coin stacks, chalices, and gems |
+| `-style style` | `pirate` | treasure chest style: pirate, royal, or boss |
+| `-width width` |  | chest body width in meters (0 uses style default; range 0.3..10.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
