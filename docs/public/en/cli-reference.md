@@ -24451,6 +24451,26 @@ kiln meshcommtower [flags]
 | `-style style` | `relay` | comm tower style: relay, tactical, or subspace |
 | `-width width` |  | base footprint width in meters (0 uses style default) |
 
+## kiln meshreactorroom
+
+Generate procedural sci-fi reactor room GLBs (fusion, tokamak, fission).
+
+```sh
+kiln meshreactorroom [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-catwalks` | `true` | include elevated grated catwalks, guardrails, and monitoring console |
+| `-depth depth` | `12` | chamber interior depth in meters (6.0..40.0) |
+| `-height height` | `8` | chamber interior height in meters (4.0..24.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rings count` | `6` | containment rings, toroidal coils, or fuel-rod rows count (3..16) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and console variation |
+| `-style style` | `fusion` | reactor room style: fusion, tokamak, or fission |
+| `-width width` | `12` | chamber interior width in meters (6.0..40.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
