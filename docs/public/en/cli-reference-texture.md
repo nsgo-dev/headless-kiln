@@ -6671,6 +6671,25 @@ kiln texgoldleaf [flags]
 | `-tint #RRGGBB` |  | optional hex #RRGGBB \`color\` tint override for the gold foil |
 | `-wear intensity` | `0.3` | rubbing, tarnish, and bole exposure intensity (0..1) |
 
+## kiln texconcreteform
+
+Synthesize seamless procedural architectural formwork concrete PBR texture sets (board, brutalist, ribbed).
+
+```sh
+kiln texconcreteform [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `3` | formwork pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for concrete grain and weathering |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `board` | formwork concrete style (board, brutalist, ribbed) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for concrete tint |
+| `-wear intensity` | `0.3` | weathering, chipping, and streaking intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
