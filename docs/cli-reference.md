@@ -19229,6 +19229,33 @@ kiln texlace [flags]
 | `-wear wear` | `0.15` | fraying, aging, and patina wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texfelt
+
+Synthesize seamless procedural billiard baize, architectural acoustic wool, nomadic yurt wool, craft needle-felt, and vintage fur-felt PBR textures.
+
+```sh
+kiln texfelt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fiber-density density` | `0.65` | entangled wool fiber density (0..1) |
+| `-fuzz fuzz` | `0.55` | surface micro-nap and velvety fuzz (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output felt PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale height/displacement PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-pilling pilling` | `0.25` | raised wool nub and fiber clump pilling (0..1) |
+| `-preset preset` | `baize` | felt material preset (baize, acoustic, yurt, craft, hat) |
+| `-scale scale` | `1` | fiber and mottling tiling scale (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for fiber layout and wear variation |
+| `-wear wear` | `0.3` | chalk, ball-track, brushed sheen, or mottling wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
