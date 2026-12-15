@@ -22816,6 +22816,25 @@ kiln meshoperatingtable [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for instrument and wear variation |
 | `-tray` | `true` | include wheeled stainless-steel Mayo surgical instrument stand |
 
+## kiln meshdistillery
+
+Generate procedural multi-material distillery, moonshine still, brewery vat, and alchemist alembic GLBs (copper, moonshine, brewery, alchemist, column, cellar).
+
+```sh
+kiln meshdistillery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-barrels barrels` | `1` | number of oak aging or condenser barrels (0..4) |
+| `-finish finish` |  | metal and patina finish: copper, aged, steel, brass, or alchemy (empty uses preset default) |
+| `-glow` | `true` | include glowing firebox embers or glowing alchemy distillate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `copper` | distillery preset: copper, moonshine, brewery, alchemist, column, or cellar |
+| `-scale float` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and stone variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
