@@ -20831,6 +20831,26 @@ kiln meshflail [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for forged detail variation |
 | `-spikes spikes` | `14` | forged spikes per head (6..24; defaults per preset when unset) |
 
+## kiln meshdagger
+
+Generate procedural RPG/stealth dagger, stiletto, kris, kukri, kunai, and ritual athame GLBs.
+
+```sh
+kiln meshdagger [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count int` | `1` | number of daggers in a fanned set (1..3, suited for kunai) |
+| `-finish finish` | `steel` | material finish: steel, obsidian, silver, gilded, or arcane |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `rondel` | dagger preset: rondel, stiletto, kris, kukri, kunai, or ritual |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle silhouette and rune variation |
+| `-sheath` |  | include a fitted leather and metal scabbard beside the blade |
+| `-stand` |  | include a tabletop dagger display stand |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
