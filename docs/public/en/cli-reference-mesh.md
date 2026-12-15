@@ -14364,6 +14364,26 @@ kiln meshcheesepress [flags]
 | `-style style` | `screw` | cheese press style: screw, lever, or rack |
 | `-width width` |  | overall width in meters (0.25..4.0; 0 uses style default) |
 
+## kiln meshwinepress
+
+Generate procedural medieval vineyard wine press, lever-beam press, and Roman olive-oil press GLBs (basket, beam, olive).
+
+```sh
+kiln meshwinepress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth along Z in meters (0 = style default; 0.4..8.0) |
+| `-height height` |  | target overall height along Y in meters (0 = style default; 0.4..8.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-press ratio` | `0.45` | screw/beam compression ratio (0.0 = raised, 1.0 = fully pressed) |
+| `-props` | `true` | include catch bucket, wicker grape basket, or terracotta amphora props |
+| `-seed seed` | `1` | deterministic PRNG seed for grape, stave, and prop placement variation |
+| `-style style` | `basket` | press style: basket (vineyard stave basket), beam (monastery lever-beam), or olive (Roman stone basin) |
+| `-width width` |  | target overall width along X in meters (0 = style default; 0.4..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
