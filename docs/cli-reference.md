@@ -19498,6 +19498,33 @@ kiln meshguitar [flags]
 | `-string-color #RRGGBB` |  | optional #RRGGBB hex override for strings and A-frame stand tubing |
 | `-strings strings` |  | number of strings (0 uses preset default, 4..12) |
 
+## kiln meshgramophone
+
+Generate procedural antique gramophone and phonograph GLBs (victorian, cylinder, victrola, portable, steampunk).
+
+```sh
+kiln meshgramophone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-height height` | `0.18` | plinth or cabinet height in meters (> 0) |
+| `-base-width width` | `0.36` | plinth or cabinet width in meters (> 0) |
+| `-brass-color color` | `#d4a63a` | horn, tonearm, crank, and hardware color in #RRGGBB hex |
+| `-crank-angle angle` | `35` | side wind-up crank angle in degrees |
+| `-felt-color color` | `#1d5e3a` | turntable felt mat and acoustic cloth color in #RRGGBB hex |
+| `-horn-flutes flutes` | `8` | number of morning-glory horn flutes (0..24) |
+| `-horn-length length` | `0.48` | acoustic horn length in meters (> 0) |
+| `-horn-radius radius` | `0.22` | acoustic horn bell mouth radius in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-label-color color` | `#b82028` | record center paper label and emblem color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `victorian` | gramophone preset: victorian, cylinder, victrola, portable, or steampunk |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-segments segments` | `24` | radial lathe and cylinder segments (8..64) |
+| `-vinyl-color color` | `#141418` | 78-RPM shellac record or wax cylinder color in #RRGGBB hex |
+| `-wood-color color` | `#5c2e16` | plinth wood or suitcase leatherette color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
