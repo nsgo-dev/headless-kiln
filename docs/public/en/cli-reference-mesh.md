@@ -20707,6 +20707,27 @@ kiln meshhospitalcart [flags]
 | `-style style` | `crash` | hospital cart style: crash, surgical, or scifi |
 | `-width width` | `0.78` | overall cart width in meters (> 0) |
 
+## kiln meshrobotarm
+
+Generate procedural 6-axis industrial robot arms (welding, cleanroom, cargo) with articulated joints, dress pack, and end-effectors.
+
+```sh
+kiln meshrobotarm [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | target overall height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable emissive status beacon LEDs and end-effector indicator lights |
+| `-material material` | `auto` | arm housing material: auto, orange, white, gunmetal, yellow, or titanium |
+| `-out file` |  | output GLB file (required) |
+| `-pose pose` | `0.5` | shoulder/elbow articulation pose from 0 (retracted) to 1 (extended) |
+| `-reach reach` |  | target nominal arm reach in meters (0 = style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for dress-pack and detail variation |
+| `-style style` | `welding` | robot arm style: welding, cleanroom, or cargo |
+| `-yaw yaw` |  | base turret yaw angle in degrees |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
