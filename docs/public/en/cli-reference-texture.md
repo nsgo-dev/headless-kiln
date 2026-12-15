@@ -6424,6 +6424,25 @@ kiln texbasaltcolumn [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex base basalt \`color\` override |
 | `-wear intensity` | `0.35` | weathering, edge chipping, and surface wear intensity (0..1) |
 
+## kiln texcarpetpersian
+
+Synthesize seamless procedural Persian medallion carpet, tribal kilim rug, and royal hall runner PBR textures.
+
+```sh
+kiln texcarpetpersian [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo, normal, roughness, ao, and height PNG maps (required) |
+| `-repeat repeat` | `2` | pattern repeat count per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for dye abrash, knot, and wear variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `medallion` | carpet weave and motif style (medallion, kilim, runner) |
+| `-tint color` |  | optional hex color override for primary carpet field (e.g. #8B1E24) |
+| `-wear wear` | `0.18` | foot-traffic fading and pile wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
