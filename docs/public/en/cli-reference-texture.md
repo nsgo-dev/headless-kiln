@@ -6595,6 +6595,25 @@ kiln textweedwool [flags]
 | `-tint override` |  | optional hex color override (e.g. #4a6b52 or #7a3b2e) |
 | `-wear intensity` | `0.15` | fabric nap wear, pilling, and fading intensity (0..1) |
 
+## kiln texlinenweave
+
+Synthesize seamless procedural unbleached flax, fine ivory table linen, and coarse medieval homespun linen PBR textures.
+
+```sh
+kiln texlinenweave [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeat` | `4` | macro weave repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `flax` | linen fabric style (flax, ivory, homespun) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the fabric base tone |
+| `-wear wear` | `0.2` | pilling, crease fray, and fading wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
