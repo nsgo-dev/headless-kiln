@@ -17809,6 +17809,33 @@ kiln meshprison [flags]
 | `-width width` | `18` | overall compound or building width along Z in meters (> 0) |
 | `-wire-color color` | `#8c949c` | razor-wire, trim, and hardware color in #RRGGBB hex |
 
+## kiln meshsmith
+
+Generate procedural blacksmith smithy workshop GLBs (medieval, dwarven, japanese, frontier, arcane).
+
+```sh
+kiln meshsmith [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chimney-height height` | `5.4` | forge chimney height in meters (> 0) |
+| `-glow-color color` |  | emissive coals, magma, or arcane rune color in #RRGGBB hex (preset default if empty) |
+| `-height height` | `3` | wall eave height in meters (> 0) |
+| `-iron-color color` |  | forged iron or bronze hardware color in #RRGGBB hex (preset default if empty) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `6.4` | workshop length along X in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-porch` | `true` | include front forging porch, veranda, or hitching yard |
+| `-preset preset` | `medieval` | smithy preset: medieval, dwarven, japanese, frontier, or arcane |
+| `-roof-color color` |  | slate, shingle, or tile roof color in #RRGGBB hex (preset default if empty) |
+| `-roof-pitch angle` | `32` | roof slope angle in degrees (5..65) |
+| `-seed seed` | `1` | deterministic PRNG seed for coals, crystals, and prop placement |
+| `-segments segments` | `16` | radial segments for barrels, wheels, stumps, and rings (8..64) |
+| `-stone-color color` |  | stone, basalt, brick, or clay hearth color in #RRGGBB hex (preset default if empty) |
+| `-width width` | `4.6` | workshop width along Z in meters (> 0) |
+| `-wood-color color` |  | timber framing, planks, and stump color in #RRGGBB hex (preset default if empty) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
