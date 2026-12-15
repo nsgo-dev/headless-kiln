@@ -17594,6 +17594,32 @@ kiln meshtavern [flags]
 | `-wall-color color` |  | wall material color in #RRGGBB hex (empty = preset default) |
 | `-width width` |  | building width along Z in meters (0 = preset default; 3.5..24) |
 
+## kiln meshferriswheel
+
+Generate procedural carnival, observation, vintage Victorian, abandoned Pripyat, and cyberpunk neon Ferris wheel GLBs.
+
+```sh
+kiln meshferriswheel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-deck-color color` |  | boarding deck, stairs, and foundation color in #RRGGBB hex (empty uses preset default) |
+| `-frame-color color` |  | support A-frame or pylon color in #RRGGBB hex (empty uses preset default) |
+| `-gondola-color color` |  | primary gondola or capsule color in #RRGGBB hex (empty uses preset default) |
+| `-gondolas gondolas` |  | number of passenger gondolas or capsules (0 uses preset default; otherwise 4..48) |
+| `-hub-height height` |  | wheel hub axle height above ground in meters (0 uses preset default; otherwise >= radius+1.5 and \<= 100.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` |  | marquee bulb, starburst, or neon LED color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `carnival` | Ferris wheel preset: carnival, observation, vintage, abandoned, or cyberpunk |
+| `-radius radius` |  | outer wheel radius in meters (0 uses preset default; otherwise 3.0..80.0) |
+| `-rim-color color` |  | wheel rim and spoke color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and variation |
+| `-segments segments` | `14` | tubular and curved radial segments (8..32) |
+| `-spokes spokes` |  | number of radial spokes per wheel face (0 uses preset default; otherwise 4..48) |
+| `-wheel-angle angle` |  | initial wheel rotation angle in degrees (gondolas stay gravity-aligned) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
