@@ -25519,6 +25519,27 @@ kiln meshtrapdoor [flags]
 | `-style style` | `cellar` | trapdoor style: cellar, pit, or bunker |
 | `-width width` | `1.2` | outer frame width in meters (> 0) |
 
+## kiln meshironmaiden
+
+Generate procedural gothic iron maiden, spiked reliquary coffin, and crypt standing sarcophagus GLBs.
+
+```sh
+kiln meshironmaiden [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chains` | `true` | include padlock hasp, draped iron chains, or candle sconces |
+| `-depth depth` | `0.78` | overall front-to-back depth in meters (0.35..2.5) |
+| `-height height` | `2.25` | overall upright height in meters (1.0..5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open open` | `0.35` | twin door open fraction (0.0 closed .. 1.0 wide open) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, spike, chain, and candle variation |
+| `-spikes` | `true` | include internal forged spikes lining door interiors and chamber |
+| `-style style` | `gothic` | sarcophagus style: gothic, reliquary, or crypt |
+| `-width width` | `0.95` | overall shoulder width in meters (0.4..3.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
