@@ -22204,6 +22204,26 @@ kiln meshwindturbine [flags]
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
 
+## kiln meshguillotine
+
+Generate procedural historical town-square guillotine and gothic dungeon drop-blade trap GLBs (classic, scaffold, dungeon, compact, halifax, weathered).
+
+```sh
+kiln meshguillotine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-basket` | `true` | include woven wicker catch basket (default follows preset when unset) |
+| `-blade-pos position` | `0.85` | blade drop position along guide rails (0.0=rested at lunette, 1.0=raised to crossbeam) |
+| `-finish finish` |  | material finish: oak, darkwood, iron, or weathered (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `classic` | guillotine preset: classic, scaffold, dungeon, compact, halifax, or weathered |
+| `-scaffold` | `true` | include raised wooden platform and stairs (default follows preset when unset) |
+| `-scale scale` | `1` | uniform prop scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank jitter and weathering variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
