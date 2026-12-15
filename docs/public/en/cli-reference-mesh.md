@@ -14306,6 +14306,25 @@ kiln meshphonograph [flags]
 | `-style style` | `gramophone` | phonograph style: gramophone, cylinder, or victrola |
 | `-width width` |  | overall prop width in meters (> 0; 0 uses style default) |
 
+## kiln meshgrainmill
+
+Generate procedural medieval millstone, rotary quern, and cast-iron roller grain mill GLBs.
+
+```sh
+kiln meshgrainmill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall footprint depth in meters (0 uses style default; range 0.4..6.0) |
+| `-height height` |  | overall height in meters (0 uses style default; range 0.4..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include canvas flour sacks, wooden scoop, grain bowl, and spilled flour dust |
+| `-seed seed` | `1` | deterministic PRNG seed for flour sack posture and prop placement variation |
+| `-style style` | `millstone` | grain mill style: millstone, quern, or roller |
+| `-width width` |  | overall footprint width in meters (0 uses style default; range 0.4..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
