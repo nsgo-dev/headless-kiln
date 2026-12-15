@@ -24036,6 +24036,26 @@ kiln meshrover [flags]
 | `-style style` | `science` | rover style: science, buggy, or mining |
 | `-width width` | `2.2` | overall rover track width in meters (> 0) |
 
+## kiln meshwarpcore
+
+Generate procedural starship warp-core column, singularity, tokamak, quantum, industrial, and critical reactor GLBs.
+
+```sh
+kiln meshwarpcore [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | plasma glow color: cyan, blue, amber, crimson, violet, or emerald (empty uses preset default) |
+| `-finish finish` |  | armor hull finish: titanium, dark, white, copper, or industrial (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable bright emissive plasma column, reaction chamber, and console screens |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `column` | warp core preset: column, singularity, tokamak, quantum, industrial, or critical |
+| `-rings rings` | `6` | number of magnetic constrictor coil rings (4..10) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and conduit variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
