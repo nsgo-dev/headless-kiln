@@ -17352,6 +17352,34 @@ kiln meshmausoleum [flags]
 | `-stone-color color` |  | primary masonry color in #RRGGBB hex (preset default when empty) |
 | `-width width` | `5.6` | overall footprint width in meters (> 0) |
 
+## kiln meshsewer
+
+Generate procedural modular sewer tunnel and chamber GLBs (victorian, culvert, junction, industrial, catacomb).
+
+```sh
+kiln meshsewer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channel-width width` | `1.8` | central drainage channel width in meters (>= 0, \< 0.85\*width) |
+| `-grates` | `true` | include barred iron grates, portcullis, and floor drainage grates |
+| `-height height` | `3.8` | interior crown height along Y in meters (>= 1.8) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamps` | `true` | include emissive cage lamps, fluorescent fixtures, or wall torches |
+| `-length length` | `8` | tunnel or chamber length along Z in meters (>= 1.5) |
+| `-light-color color` |  | emissive lamp or torch color in #RRGGBB hex (empty uses preset default) |
+| `-metal-color color` |  | rusted iron pipe, ladder, and grate color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `victorian` | sewer preset: victorian, culvert, junction, industrial, or catacomb |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry and prop variation |
+| `-segments segments` | `20` | arch and pipe curve tessellation segments (8..64) |
+| `-walkway-color color` |  | damp stone or grated walkway color in #RRGGBB hex (empty uses preset default) |
+| `-wall-color color` |  | brick, concrete, or stone vault color in #RRGGBB hex (empty uses preset default) |
+| `-water-color color` |  | murky sewer water color in #RRGGBB hex (empty uses preset default) |
+| `-water-level ratio` | `0.55` | effluent water fill ratio in \[0, 1\] (0 omits water) |
+| `-width width` | `4.8` | interior width along X in meters (>= 1.8) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
