@@ -7184,6 +7184,25 @@ kiln texacousticfoam [flags]
 | `-tint tint` | `charcoal` | polyurethane foam color tint (charcoal, slate, cobalt, crimson, ochre) |
 | `-wear wear` | `0.2` | foam oxidation, valley dust, and ridge scuffing wear (0..1) |
 
+## kiln texchainlinkfence
+
+Synthesize seamless procedural galvanized diamond chain-link fence, rust-weathered perimeter mesh, and vinyl-coated security fence PBR textures.
+
+```sh
+kiln texchainlinkfence [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | diamond mesh tile repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `galvanized` | chain-link wire mesh style (galvanized, rusted, vinyl) |
+| `-tint tint` | `zinc` | wire coating or metal finish tint (zinc, steel, green, black, rust) |
+| `-wear wear` | `0.3` | oxidation, rust, and vinyl chipping wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
