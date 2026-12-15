@@ -25759,6 +25759,27 @@ kiln meshdice [flags]
 | `-tray` | `true` | include tray, shaker cup, chips, or tavern cup and coins |
 | `-width width` |  | target overall width in meters (0 = style default) |
 
+## kiln meshnoticeboard
+
+Generate procedural public noticeboard and shrine ema-rack GLBs (village, trailhead, shrine).
+
+```sh
+kiln meshnoticeboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall roof/shelter depth in meters (0 uses style default; 0.35..2.5) |
+| `-glass` | `true` | include translucent glass front pane on village and trailhead cases |
+| `-height height` |  | overall structure height in meters (0 uses style default; 1.4..4.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate overhead reading lamp or shrine eaves lantern |
+| `-notices notices` |  | number of pinned notices or hanging ema plaques (0 uses style default; 0..60) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for flyer/plaque placement and shake variation |
+| `-style style` | `village` | noticeboard style: village, trailhead, or shrine |
+| `-width width` |  | overall board width in meters (0 uses style default; 0.8..5.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
