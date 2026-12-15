@@ -23190,6 +23190,26 @@ kiln meshhenhouse [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0 and \<= 20) |
 | `-seed seed` | `1` | deterministic PRNG seed for straw, egg, and plank variation |
 
+## kiln meshhaybale
+
+Generate procedural hay bale, barn stack, haystack, silage, and harvest cluster GLBs (round, rectangular, stack, haystack, silage, wagon).
+
+```sh
+kiln meshhaybale [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count count` | `1` | number of bales in stack/cluster count (1..9; defaults per preset when omitted) |
+| `-finish finish` |  | straw/wrap finish: golden, dry, weathered, silage, or autumn (empty uses preset default) |
+| `-fork` |  | include leaning wooden pitchfork with forged iron tines (default true for stack) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `round` | hay bale preset: round, rectangular, stack, haystack, silage, or wagon |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic straw, lump, and placement variation |
+| `-twine` | `true` | include sisal baling twine wraps or wrap bands |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
