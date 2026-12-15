@@ -21044,6 +21044,27 @@ kiln meshwarehousebay [flags]
 | `-style style` | `pallet` | warehouse bay style: pallet, cantilever, or mezzanine |
 | `-width width` |  | overall bay width in meters (0 uses style default; range 1.2..16.0) |
 
+## kiln meshoilpumpjack
+
+Generate procedural oilfield nodding-donkey pumpjack and wellhead rig GLBs (classic, wasteland, modern).
+
+```sh
+kiln meshoilpumpjack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall rig height in meters (0 uses style default; 2.2..16.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall unit length in meters (0 uses style default; 3.0..24.0) |
+| `-lit` | `true` | enable emissive warning beacon and control panel status LEDs |
+| `-material preset` |  | material preset: painted, rusted, industrial, desert, or offshore (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-phase phase` | `0.15` | walking-beam cycle phase in \[0.0, 1.0\] articulating horsehead, pitman arms, and counterweight cranks |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, scrap, and hardware variation |
+| `-style style` | `classic` | pumpjack style: classic, wasteland, or modern |
+| `-width width` |  | overall skid width in meters (0 uses style default; 1.4..10.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
