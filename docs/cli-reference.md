@@ -17890,6 +17890,34 @@ kiln meshmuseum [flags]
 | `-stone-color color` | `#ded6c6` | stone, marble, concrete, or terracotta wall color in #RRGGBB hex |
 | `-width width` | `28` | overall footprint width along Z in meters (> 0) |
 
+## kiln meshbakery
+
+Generate procedural bakery shopfront building GLBs (parisian, medieval, victorian, pizzeria, modern).
+
+```sh
+kiln meshbakery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-awning-a-color color` |  | primary awning stripe color in #RRGGBB hex (empty uses preset default) |
+| `-awning-b-color color` |  | secondary awning stripe color in #RRGGBB hex (empty uses preset default) |
+| `-awning-depth depth` | `1.15` | shopfront awning or canopy projection depth in meters (>= 0) |
+| `-chimney` | `true` | include bakehouse chimney or oven exhaust flue |
+| `-depth depth` | `4.8` | building footprint depth in meters (> 0) |
+| `-glass-color color` |  | display window glass tint color in #RRGGBB hex (empty uses preset default) |
+| `-glow-color color` |  | warm interior display and pendant light emissive color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `4.2` | main wall/eave height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `parisian` | bakery preset: parisian, medieval, victorian, pizzeria, or modern |
+| `-roof-color color` |  | roof slate/shingle/tile color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for pastry, firewood, and table variation |
+| `-segments segments` | `16` | radial and curve tessellation segments (6..48) |
+| `-tables tables` | `2` | number of outdoor sidewalk bistro tables (0..6) |
+| `-wall-color color` |  | masonry/stucco wall color in #RRGGBB hex (empty uses preset default) |
+| `-width width` | `6.4` | building frontage width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
