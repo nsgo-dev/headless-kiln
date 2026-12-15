@@ -15492,6 +15492,26 @@ kiln meshdisplayrack [flags]
 | `-tiers tiers` | `4` | number of shelf or pocket tiers (2..8) |
 | `-width width` |  | rack width in meters (0 uses style default; otherwise 0.25..5.0) |
 
+## kiln meshbeekeeping
+
+Generate procedural beekeeping apiary, Langstroth hive, straw skep, and harvest table GLBs.
+
+```sh
+kiln meshbeekeeping [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.9` | assembly depth in meters (> 0) |
+| `-height height` | `1.25` | reference assembly height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | prop hive lid open to reveal golden honeycomb frames |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and color variation |
+| `-style style` | `apiary` | beekeeping style: apiary, skep, or harvest |
+| `-supers boxes` | `2` | number of stacked hive super boxes (1..5) |
+| `-width width` | `1.6` | assembly width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
