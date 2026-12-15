@@ -21225,6 +21225,25 @@ kiln meshgasmask [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
 | `-tint tint` | `smoke` | eye lens tint: clear, amber, smoke, green, or cyber |
 
+## kiln meshjetpack
+
+Generate procedural jetpack, rocket-belt, flight-pack, and hangar rack GLBs (scifi, retro, bounty, winged, steampunk, rack).
+
+```sh
+kiln meshjetpack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: chrome, tactical, bounty, brass, or arctic (empty uses preset default) |
+| `-glow` | `true` | include emissive thruster core and status strips |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `scifi` | jetpack preset: scifi, retro, bounty, winged, steampunk, or rack |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for surface detail variation |
+| `-wings` |  | include deployable stabilizer wings |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
