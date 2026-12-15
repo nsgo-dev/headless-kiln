@@ -22756,6 +22756,26 @@ kiln meshwheelchair [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-spokes spokes` | `12` | number of radial wheel spokes (8..20) |
 
+## kiln meshmri
+
+Generate procedural hospital MRI, CT scanner, open-bore scanner, surgical C-arm, and sci-fi med-scanner GLBs.
+
+```sh
+kiln meshmri [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-console` |  | include adjacent technician diagnostic monitor cart |
+| `-finish finish` |  | surface finish: clinical, blue, gray, weathered, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive bore LED ring and console screens |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `mri` | scanner preset: mri, ct, open, carm, scifi, or abandoned |
+| `-scale scale` | `1` | uniform model scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
+| `-table-pos float` | `0.35` | patient table slide extension into bore (0.0..1.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
