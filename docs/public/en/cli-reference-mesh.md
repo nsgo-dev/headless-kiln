@@ -20624,6 +20624,27 @@ kiln meshbaggagebelt [flags]
 | `-style style` | `carousel` | conveyor style: carousel, factory, or scifi |
 | `-width width` | `3.2` | overall belt or carousel width along Z in meters (> 0) |
 
+## kiln meshfirealarm
+
+Generate procedural wall-mounted fire alarm pull-station, gong bell, and dual-action strobe assembly GLBs (pullstation, bell, modern).
+
+```sh
+kiln meshfirealarm [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.12` | overall assembly depth (wall projection) in meters (> 0) |
+| `-height height` | `0.42` | overall assembly height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing xenon fire-strobe beacon and alarm indicator LED |
+| `-material material` | `red` | surface material preset: red, weathered, brass, or industrial |
+| `-out file` |  | output GLB file (required) |
+| `-pulled state` |  | pulled handle, activated striker, or lifted protective cover state (0..1) |
+| `-seed seed` | `1` | deterministic PRNG seed for fastener orientation and detail variation |
+| `-style style` | `pullstation` | fire alarm style: pullstation, bell, or modern |
+| `-width width` | `0.18` | overall assembly width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
