@@ -25081,6 +25081,27 @@ kiln meshsiegetower [flags]
 | `-wheels side` | `2` | wheels per side: 2 or 3 (4 or 6 wheels total) |
 | `-width width` | `4.8` | base chassis width in meters \[2.4, 14.0\] |
 
+## kiln meshskullthrone
+
+Generate procedural dark-fantasy skull and boss-room throne GLBs (bone, warlord, lich).
+
+```sh
+kiln meshskullthrone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-braziers` | `true` | include flanking soul-fire braziers or frost-flame sconces |
+| `-dais` | `true` | include stepped stone/obsidian dais base underneath the throne |
+| `-depth metres` | `2.4` | overall throne depth in metres (0.8..12.0) |
+| `-glow` | `true` | enable emissive glow on flames, runes and skull eyes |
+| `-height metres` | `3.4` | overall throne height in metres (1.2..14.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for skull, blade and crystal variation |
+| `-style style` | `bone` | throne style: bone, warlord, or lich |
+| `-width metres` | `2.6` | overall throne width in metres (0.8..12.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
