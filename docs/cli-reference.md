@@ -17945,6 +17945,34 @@ kiln meshcourthouse [flags]
 | `-trim-color color` |  | quoins, columns, cornice, or wood trim color in #RRGGBB hex (empty uses preset default) |
 | `-width width` | `16` | footprint width along Z in meters (> 0) |
 
+## kiln meshpostoffice
+
+Generate procedural post office civic building GLBs (classical, village, frontier, british, modern).
+
+```sh
+kiln meshpostoffice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | mailbox, fascia, and signage accent color in #RRGGBB hex (default depends on preset) |
+| `-columns columns` | `4` | number of portico/porch columns or facade piers (2..8) |
+| `-depth depth` |  | building footprint depth in meters (0 uses preset default) |
+| `-flagpole` | `true` | include rooftop/plaza flagpole or telegraph insulator mast |
+| `-glass-color color` |  | lit window and glazing color in #RRGGBB hex (default depends on preset) |
+| `-height height` |  | building total height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mailboxes mailboxes` | `2` | number of curbside/sidewalk mailboxes or pillar boxes (0..4) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `classical` | post office preset: classical, village, frontier, british, or modern |
+| `-roof-color color` |  | roof slate/metal/shingle color in #RRGGBB hex (default depends on preset) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-segments segments` | `16` | radial segments for columns, domes, and pillar boxes (8..48) |
+| `-steps steps` | `4` | number of front entrance steps (1..8) |
+| `-trim-color color` |  | cornice, column, and trim color in #RRGGBB hex (default depends on preset) |
+| `-wall-color color` |  | wall masonry/timber color in #RRGGBB hex (default depends on preset) |
+| `-width width` |  | building footprint width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
