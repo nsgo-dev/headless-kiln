@@ -18700,6 +18700,26 @@ kiln meshkitchenisland [flags]
 | `-style style` | `modern` | kitchen island style: modern, farmhouse, or chef |
 | `-width width` | `2.2` | island width in meters (1.2..4.5) |
 
+## kiln meshvanity
+
+Generate procedural Victorian boudoir, Hollywood backstage, and Art-Deco dressing vanity table GLBs.
+
+```sh
+kiln meshvanity [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | vanity desk depth in meters (0 uses style default) |
+| `-height height` |  | total vanity height including mirror in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing perimeter makeup bulbs or table lamps |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for tabletop prop placement variation |
+| `-stool` | `true` | include matching cushioned vanity stool tucked in front |
+| `-style style` | `victorian` | vanity style: victorian, backstage, or artdeco |
+| `-width width` |  | vanity desk width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
