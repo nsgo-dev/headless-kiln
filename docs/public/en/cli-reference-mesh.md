@@ -19821,6 +19821,26 @@ kiln meshreactorcore [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, valve, and hardware variation |
 | `-style style` | `warp` | reactor core style: warp, tokamak, or fission |
 
+## kiln meshgantrybridge
+
+Generate procedural industrial overhead catwalk, highway truss sign gantry, and sci-fi hangar boarding gantry bridge GLBs (catwalk, highway, hangar).
+
+```sh
+kiln meshgantrybridge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | clearance height to deck underside in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable overhead floodlight pods, sign illuminators, and warning beacons |
+| `-material preset` | `galvanized` | steel surface preset: galvanized, weathered, painted, or titanium |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for sign layouts, conduit runs, and fixture details |
+| `-span span` |  | bridge clear span along X in meters (0 uses style default) |
+| `-style style` | `catwalk` | gantry bridge style: catwalk, highway, or hangar |
+| `-width width` |  | bridge deck width along Z in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
