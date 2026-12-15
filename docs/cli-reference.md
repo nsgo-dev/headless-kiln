@@ -20971,6 +20971,26 @@ kiln meshrifle [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for variation |
 | `-suppressor` |  | attach cylindrical muzzle suppressor (default true for sniper, false otherwise) |
 
+## kiln meshgrenade
+
+Generate procedural hand grenade, frag, smoke, flashbang, stick, and sci-fi EMP grenade prop GLBs (pineapple, frag, smoke, flashbang, stick, scifi).
+
+```sh
+kiln meshgrenade [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count int` | `1` | number of grenades arranged in a cluster or tray (1..6) |
+| `-crate` |  | include an open wooden/metal ordnance box holding the grenades |
+| `-finish finish` |  | surface finish: olive, tan, black, smoke, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pin` | `true` | include safety pull ring and cotter pin assembly |
+| `-preset preset` | `pineapple` | grenade preset: pineapple, frag, smoke, flashbang, stick, or scifi |
+| `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cluster yaw and placement variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
