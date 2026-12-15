@@ -19091,6 +19091,36 @@ kiln texcoral [flags]
 | `-wetness wetness` | `0.45` | marine moisture sheen wetness lowering roughness (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshcarriage
+
+Generate procedural historical and fantasy carriage GLBs (landau, hansom, fairytale, imperial, noble).
+
+```sh
+kiln meshcarriage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | lacquered/painted coach body color in #RRGGBB hex (empty uses preset default) |
+| `-front-wheel-radius radius` |  | front spoked wheel radius in meters (0 uses preset default, otherwise 0.20..1.40) |
+| `-height height` |  | overall carriage height in meters (0 uses preset default, otherwise 1.0..6.0) |
+| `-hood-open open` | `0.35` | folding hood, apron door, or blind open amount (0..1) |
+| `-iron-color color` |  | forged iron wheel rim, axle, and spring color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns` | `true` | include brass carriage lanterns with emissive glow |
+| `-length length` |  | overall carriage length in meters (0 uses preset default, otherwise 1.2..10.0) |
+| `-light-color color` |  | emissive lantern and crystal window color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `landau` | carriage preset: landau, hansom, fairytale, imperial, or noble |
+| `-rear-wheel-radius radius` |  | rear spoked wheel radius in meters (0 uses preset default, otherwise 0.25..1.60) |
+| `-seat-color color` |  | tufted velvet upholstery and leather hood color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and hardware variation |
+| `-segments segments` | `16` | radial curve segments (8..48) |
+| `-spokes count` | `12` | spokes per wheel count (6..24) |
+| `-trim-color color` |  | gilded brass trim and finial color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall track width in meters (0 uses preset default, otherwise 0.8..5.0) |
+| `-wood-color color` |  | wooden wheel spoke, shaft, and roof color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
