@@ -18623,6 +18623,26 @@ kiln meshskirack [flags]
 | `-style style` | `lodge` | ski rack style: lodge, resort, or vintage |
 | `-width width` |  | overall rack width in meters (0 uses style default) |
 
+## kiln meshbunkbed
+
+Generate procedural barracks, cabin, and sci-fi crew bunk bed prop GLBs (barracks, cabin, scifi).
+
+```sh
+kiln meshbunkbed [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bedding` | `true` | include mattresses, folded blankets, and pillows on both tiers |
+| `-depth meters` | `1.05` | overall bunk bed depth along Z in meters (0.75..1.8) |
+| `-height meters` | `1.9` | overall bunk bed height along Y in meters (1.4..3.2) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing reading sconces or sci-fi cabin LED strips |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle bedding and prop variation |
+| `-style style` | `barracks` | bunk bed style: barracks, cabin, or scifi |
+| `-width meters` | `2.05` | overall bunk bed length along X in meters (1.4..3.2) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
