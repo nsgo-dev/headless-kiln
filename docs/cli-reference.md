@@ -22165,6 +22165,25 @@ kiln meshcatacombs [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry, bone, and rubble variation |
 
+## kiln meshpillory
+
+Generate procedural medieval pillory, ankle stocks, double pillory, dais platform, dungeon manacle post, and weathered pillory GLBs.
+
+```sh
+kiln meshpillory [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: oak, darkwood, weathered, or iron (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` |  | raise hinged top yoke open (defaults to true for weathered preset) |
+| `-out file` |  | output GLB file (required) |
+| `-padlock` | `true` | include forged iron padlock and chain |
+| `-preset preset` | `standing` | pillory preset: standing, stocks, double, platform, dungeon, or weathered |
+| `-scale factor` | `1` | uniform scale factor (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for timber, hardware, and weathering variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
