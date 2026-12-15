@@ -20218,6 +20218,29 @@ kiln meshlaserturret [flags]
 | `-width width` |  | overall footprint width in meters (0.30..25; 0 uses style default) |
 | `-yaw degrees` |  | turret azimuth degrees (-180..180) |
 
+## kiln meshmedbaybed
+
+Generate procedural sci-fi diagnostic biobed, modern ICU hospital bed, and military field-hospital stretcher cot GLBs.
+
+```sh
+kiln meshmedbaybed [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `0.78` | bed deck height in meters (0.35..1.4) |
+| `-incline angle` | `18` | backrest incline angle in degrees (0..60) |
+| `-iv` | `true` | include IV drip pole and bedside vitals monitor stand |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.15` | bed overall length in meters (1.5..3.2) |
+| `-lit` | `true` | enable glowing vitals monitor display, diagnostic scanner emitters, and status LEDs |
+| `-material material` |  | frame material preset: clinical, titanium, olive, or chrome (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-rails` | `true` | include articulated side safety rails or overhead diagnostic scanner arch |
+| `-seed seed` | `1` | deterministic PRNG seed for bedding creases and detail variation |
+| `-style style` | `biobed` | medbay bed style: biobed, icu, or field |
+| `-width width` | `0.95` | bed overall width in meters (0.55..1.8) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
