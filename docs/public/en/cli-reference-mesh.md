@@ -13783,6 +13783,25 @@ kiln meshstonehenge [flags]
 | `-style style` | `classic` | stone circle style: classic, highland, or arcane |
 | `-width metres` | `24` | overall henge diameter along X in metres (> 0) |
 
+## kiln mesharchbridge
+
+Generate procedural pedestrian arch bridge GLBs (medieval stone humpback, japanese taiko-bashi, venetian marble canal footbridge).
+
+```sh
+kiln mesharchbridge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` | `3.2` | bridge walkway breadth along Z in meters (1.2..10) |
+| `-height meters` | `3.2` | arch crown height in meters (1.2..10) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamps` | `true` | include bridgehead lanterns or canal lamp posts with emissive glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `medieval` | arch bridge style: medieval, japanese, or venetian |
+| `-width meters` | `10` | bridge span length along X in meters (4..30) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
