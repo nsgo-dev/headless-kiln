@@ -15854,6 +15854,26 @@ kiln meshslideset [flags]
 | `-waves waves` | `2` | chute wave undulations or spiral coil waves (1..8) |
 | `-width width` | `1.6` | overall slide footprint width in meters (> 0) |
 
+## kiln meshswingframe
+
+Generate procedural playground steel A-frame swing set, garden timber porch swing arbor, and rustic tire-swing stand GLBs (park, porch, tire).
+
+```sh
+kiln meshswingframe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2` | overall A-frame base depth in meters (> 0) |
+| `-height height` | `2.5` | overall frame height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seats seats` | `2` | number of swing seats for park style (1..4) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-style style` | `park` | swing frame style: park, porch, or tire |
+| `-swing angle` |  | swing deflection angle in degrees (-30..30) |
+| `-width width` | `3.2` | overall frame span width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
