@@ -23920,6 +23920,26 @@ kiln meshtapereel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for reel angles, tape balance, and meter needles |
 | `-stand` | `true` | include rolling studio trolley, cabinet pedestal, or field cradle |
 
+## kiln meshspotlight
+
+Generate procedural cinema spotlight, DMX moving-head, searchlight, worklight, follow-spot, and PAR-can rig GLBs.
+
+```sh
+kiln meshspotlight [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-barndoors` | `true` | include 4 hinged barn-door light flaps |
+| `-color color` |  | housing finish color: black, silver, yellow, olive, or chrome (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include bright emissive lens and subtle volumetric light cone stub |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `studio` | spotlight preset: studio, movinghead, searchlight, worklight, followspot, or parcan |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cable, shutter, and accent variation |
+| `-tilt angle` | `15` | lamp pitch angle in degrees (-45..75) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
