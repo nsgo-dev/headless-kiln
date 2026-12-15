@@ -23387,6 +23387,26 @@ kiln meshguardbooth [flags]
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
 
+## kiln meshmetaldetector
+
+Generate procedural security metal detector arch, body scanner, handheld wand, mine-sweeper, and sci-fi checkpoint GLBs.
+
+```sh
+kiln meshmetaldetector [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alarm` |  | show red alert LEDs instead of green clear status |
+| `-finish finish` |  | housing finish palette: gray, black, white, olive, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive status bars, scan curtains, and LCD screen |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `arch` | detector preset: arch, bodyscanner, handheld, minesweeper, checkpoint, or scifi |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement and sensor angle variation |
+| `-tray` | `true` | include adjacent security bin tray table or field gear tray |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
