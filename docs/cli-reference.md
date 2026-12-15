@@ -18876,6 +18876,33 @@ kiln meshzeppelin [flags]
 | `-segments segments` | `24` | radial hull segments (8..64) |
 | `-stripe-color #RRGGBB` |  | optional stripe or camouflage #RRGGBB hex color override |
 
+## kiln meshskateboard
+
+Generate procedural skateboard, longboard, retro cruiser, electric mountainboard, and hoverboard GLBs.
+
+```sh
+kiln meshskateboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | bushing, stripe, motor, or neon trim color in #RRGGBB hex (empty uses preset default) |
+| `-deck-color color` |  | deck underside/body color in #RRGGBB hex (empty uses preset default) |
+| `-grip-color color` |  | griptape or footpad color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kick-angle angle` |  | kicktail angle in degrees (0..45; 0 uses preset default) |
+| `-length length` |  | deck length in meters (0.30..2.50; 0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `street` | board preset: street, longboard, retro, electric, or hoverboard |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
+| `-segments segments` | `20` | radial and curve tessellation segments (8..64) |
+| `-thickness thickness` |  | deck thickness in meters (0.005..0.08; 0 uses preset default) |
+| `-truck-color color` |  | truck, hardware, or thruster housing color in #RRGGBB hex (empty uses preset default) |
+| `-truck-height height` |  | truck or thruster height in meters (0.02..0.20; 0 uses preset default) |
+| `-wheel-color color` |  | wheel urethane, tire, or repulsor glow color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` |  | wheel radius in meters (0.012..0.15; 0 uses preset default) |
+| `-width width` |  | deck width in meters (0.10..0.60; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
