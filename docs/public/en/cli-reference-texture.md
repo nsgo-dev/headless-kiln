@@ -7580,6 +7580,25 @@ kiln texbrassplate [flags]
 | `-tint tint` | `antique` | brass finish tint (antique, polished, naval, bronze, verdigris) |
 | `-wear wear` | `0.35` | tarnish, verdigris patina, and surface scratch wear intensity (0..1) |
 
+## kiln texstainedwood
+
+Synthesize seamless procedural stained wood PBR textures (varnished walnut planks, charred Shou-Sugi-Ban cedar siding, and weathered barnwood boards).
+
+```sh
+kiln texstainedwood [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output directory or file prefix for 5-map PBR PNGs (required) |
+| `-repeat repeats` | `4` | periodic plank courses or siding boards repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for grain, knots, char scales, and board variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `walnut` | stained wood style (walnut, charred, barnwood) |
+| `-tint tint` | `espresso` | wood stain and patina tint (espresso, amber, ash, mahogany) |
+| `-wear wear` | `0.35` | varnish scuff, char flaking, and weathering wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
