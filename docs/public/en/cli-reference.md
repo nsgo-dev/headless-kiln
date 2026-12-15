@@ -24225,6 +24225,26 @@ kiln meshcommandchair [flags]
 | `-swivel angle` |  | upper seat yaw angle in degrees (-180..180) |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.5..4.0) |
 
+## kiln meshmedpod
+
+Generate procedural sci-fi medical healing pod, nano-surgery bay, and field trauma med-bed GLBs.
+
+```sh
+kiln meshmedpod [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy-open factor` | `0.25` | canopy dome or scanner arch opening factor in \[0, 1\] |
+| `-depth depth` | `2.35` | overall pod depth / bed length in meters (1.2..5.0) |
+| `-height height` | `1.85` | overall pod height in meters (0.9..4.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for robotic arm, hose, and monitor variation |
+| `-segments segments` | `20` | radial subdivision segments (8..64) |
+| `-style style` | `autopod` | medical pod style: autopod, surgery, or field |
+| `-width width` | `1.35` | overall pod width in meters (0.6..4.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
