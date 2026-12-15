@@ -15675,6 +15675,27 @@ kiln meshbookbindery [flags]
 | `-style style` | `press` | bookbindery style: press, sewing, or workshop |
 | `-width width` | `1.25` | workbench width in meters (0.45..4.0) |
 
+## kiln meshboxingring
+
+Generate procedural boxing ring GLBs with corner posts, turnbuckles, tension ropes, canvas mat, steps, stools, and bell (championship, gym, vintage).
+
+```sh
+kiln meshboxingring [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | outer platform depth in meters (0 uses style default; 3.0..12.0) |
+| `-height height` |  | canvas platform height in meters (0 uses style default; 0.25..2.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-ropes strands` | `4` | number of tension rope strands per side (2..5) |
+| `-seed seed` | `1` | deterministic PRNG seed for canvas ripple, skirt pleats, and prop placement |
+| `-steps` | `true` | include corner entry stairs |
+| `-stools` | `true` | include corner fighter stools, bucket, and brass ringside bell |
+| `-style style` | `championship` | boxing ring style: championship, gym, or vintage |
+| `-width width` |  | outer platform width in meters (0 uses style default; 3.0..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
