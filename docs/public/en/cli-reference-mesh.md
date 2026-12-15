@@ -19218,6 +19218,27 @@ kiln meshmissilepod [flags]
 | `-style style` | `sam` | launcher style: sam, rocket, or vls |
 | `-width width` | `2.2` | overall launcher footprint width in meters (> 0) |
 
+## kiln meshflakcannon
+
+Generate procedural anti-aircraft flak cannon and point-defense turret GLBs (wwii, naval, scifi).
+
+```sh
+kiln meshflakcannon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 uses style default) |
+| `-elev angle` | `35` | barrel elevation angle in degrees (-10..85) |
+| `-height height` |  | target overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material material` | `auto` | surface material preset: auto, feldgrau, olive, navalgray, desert, arctic, stealth, or orbital |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bolt, conduit, and ammo-detail variation |
+| `-style style` | `wwii` | flak cannon style: wwii, naval, or scifi |
+| `-width width` |  | target overall width in meters (0 uses style default) |
+| `-yaw yaw` |  | turret traverse yaw in degrees (-360..360) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
