@@ -18479,6 +18479,26 @@ kiln meshgoalpost [flags]
 | `-style style` | `soccer` | goalpost style: soccer, football, or hockey |
 | `-width width` |  | goal mouth or upright width in meters (0 uses style default; 1.0..12.0) |
 
+## kiln meshhoopball
+
+Generate procedural pro arena hydraulic glass-backboard, urban street-park gooseneck, and classic school-yard fan-backboard basketball hoop GLBs.
+
+```sh
+kiln meshhoopball [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ball` | `true` | include a pebbled orange basketball resting beside the base |
+| `-depth depth` |  | stanchion reach depth in meters (0 uses style default) |
+| `-height height` |  | overall hoop height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate red LED shot-clock digits and backboard perimeter buzzer strip on arena |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for net drape and basketball placement |
+| `-style style` | `arena` | basketball hoop style: arena, street, or yard |
+| `-width width` |  | backboard width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
