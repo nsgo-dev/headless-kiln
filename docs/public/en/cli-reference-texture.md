@@ -7618,6 +7618,25 @@ kiln texdenimfabric [flags]
 | `-tint tint` | `natural` | fabric dye tint (natural, warm, cool, aged) |
 | `-wear wear` | `0.22` | fading, whiskering, abrasion, and lint wear intensity (0..1; uses style default when omitted) |
 
+## kiln texagedconcrete
+
+Synthesize seamless procedural brutalist formwork, spalled bunker, and oil-stained warehouse concrete PBR textures.
+
+```sh
+kiln texagedconcrete [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `4` | periodic concrete panel or slab repeat count per tile (1..8) |
+| `-seed seed` | `42` | deterministic integer seed for concrete features and variation |
+| `-size size` | `512` | square texture size in pixels (32..2048) |
+| `-style style` | `formwork` | aged concrete style (formwork, bunker, warehouse) |
+| `-tint tint` | `natural` | concrete color tint (natural, warm, cool, aged) |
+| `-wear wear` | `0.45` | spalling, cracking, and staining wear intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
