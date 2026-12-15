@@ -20534,6 +20534,28 @@ kiln meshhandtruck [flags]
 | `-tilt degrees` | `12` | backward rolling tilt angle in degrees in \[0, 45\] |
 | `-width meters` | `0.52` | overall truck width along X in meters in \[0.35, 0.90\] |
 
+## kiln meshcabletray
+
+Generate procedural industrial ladder-rung cable tray, data-center wire-mesh basket tray, and sci-fi armored corridor conduit spine GLBs (ladder, basket, scifi).
+
+```sh
+kiln meshcabletray [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cables cables` | `5` | number of cables or fiber bundles in the tray (2..8) |
+| `-height height` | `0.85` | overall assembly height to ceiling anchor along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `3` | overall cable tray run length along Z in meters (> 0) |
+| `-lit` | `true` | enable glowing fiber-optic conduit strips and splice status LEDs |
+| `-material preset` |  | tray finish preset: galvanized, painted, titanium, or weathered (empty uses style default) |
+| `-mount mode` | `both` | mounting hardware mode: both, trapeze, or cantilever |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cable sag, routing, and fastener variation |
+| `-style style` | `ladder` | cable tray style: ladder, basket, or scifi |
+| `-width width` | `0.6` | overall cable tray width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
