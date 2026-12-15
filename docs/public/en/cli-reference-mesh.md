@@ -16697,6 +16697,26 @@ kiln meshchairlift [flags]
 | `-style style` | `quad` | chairlift style: quad, bubble, or vintage |
 | `-width width` | `2.4` | overall seat bench width in meters (> 0, \<= 100) |
 
+## kiln meshgondolalift
+
+Generate procedural aerial gondola lift cabin GLBs (alpine, egg, urban).
+
+```sh
+kiln meshgondolalift [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2` | overall cabin depth along Z in meters (0.8..8.0) |
+| `-height height` | `4.4` | overall cabin and hanger height along Y in meters (1.5..10.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate interior dome light and exterior marker LEDs |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | slide bi-parting cabin doors open |
+| `-seed seed` | `1` | deterministic PRNG seed for interior strap and detail variation |
+| `-style style` | `alpine` | gondola cabin style: alpine, egg, or urban |
+| `-width width` | `2.2` | overall cabin width along X in meters (0.8..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
