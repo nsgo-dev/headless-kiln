@@ -18799,6 +18799,25 @@ kiln meshshowerstall [flags]
 | `-style style` | `modern` | shower stall style: modern, locker, or vintage |
 | `-width width` |  | overall stall width in meters (0 uses style default) |
 
+## kiln meshdiningchair
+
+Generate procedural dining chair GLBs (carved medieval oak banquet chair, steam-bent Parisian bistro chair, and Scandinavian walnut wishbone chair).
+
+```sh
+kiln meshdiningchair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cushion` | `true` | include tied or upholstered seat pad cushion |
+| `-depth depth` | `0.52` | chair seat reference depth in meters (> 0) |
+| `-height height` | `0.94` | overall chair height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle organic variation |
+| `-style style` | `medieval` | chair style: medieval, bistro, or modern |
+| `-width width` | `0.5` | chair seat reference width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
