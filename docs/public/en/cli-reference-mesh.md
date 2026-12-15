@@ -20196,6 +20196,28 @@ kiln meshsecuritycam [flags]
 | `-width width` | `0.24` | camera assembly width in meters (0.05..5) |
 | `-yaw yaw` |  | camera head pan yaw angle in degrees (-180..180) |
 
+## kiln meshlaserturret
+
+Generate procedural sci-fi automated defense laser turret GLBs (sentry, ceiling, orbital).
+
+```sh
+kiln meshlaserturret [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall footprint depth in meters (0.30..25; 0 uses style default) |
+| `-elev degrees` | `8` | barrel elevation degrees (-45..75) |
+| `-height height` |  | overall turret height in meters (0.30..25; 0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing energy capacitor cells, focusing crystal aperture, and targeting optic |
+| `-material preset` | `military` | armor material preset: military, stealth, ceramic, industrial, or orbital |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel greebles, bolts, and conduit variation |
+| `-style style` | `sentry` | laser turret style: sentry, ceiling, or orbital |
+| `-width width` |  | overall footprint width in meters (0.30..25; 0 uses style default) |
+| `-yaw degrees` |  | turret azimuth degrees (-180..180) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
