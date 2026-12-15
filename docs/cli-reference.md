@@ -23210,6 +23210,26 @@ kiln meshhaybale [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic straw, lump, and placement variation |
 | `-twine` | `true` | include sisal baling twine wraps or wrap bands |
 
+## kiln meshpagodalantern
+
+Generate procedural Japanese stone and bronze garden lantern (Toro) GLBs (kasuga, yukimi, oribe, bronze, pagoda, mossy).
+
+```sh
+kiln meshpagodalantern [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: granite, mossy, sandstone, bronze, or basalt (default: preset finish) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include warm glowing fire-chamber lantern core |
+| `-moss` |  | include weathered moss caps on eaves and plinth |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `kasuga` | lantern preset: kasuga, yukimi, oribe, bronze, pagoda, or mossy |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `42` | deterministic PRNG seed for weathering and moss placement |
+| `-tiers tiers` | `3` | number of roof tiers for pagoda preset (1..3) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
