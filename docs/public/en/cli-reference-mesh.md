@@ -15593,6 +15593,27 @@ kiln meshprintingpress [flags]
 | `-style style` | `gutenberg` | printing press style: gutenberg, albion, or rotary |
 | `-width width` | `1.4` | overall press width along X in meters (> 0) |
 
+## kiln meshharpsichord
+
+Generate procedural Baroque wing-shaped harpsichord GLBs (french, flemish, spinet) with propped lid, manuals, strings, and bench.
+
+```sh
+kiln meshharpsichord [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include matching upholstered player's bench |
+| `-depth depth` |  | overall case depth from keyboard to tail in meters (0 uses style default) |
+| `-height height` |  | closed case rim height above floor in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-manuals manuals` | `2` | number of keyboard manuals (1 or 2) |
+| `-o file` |  | output GLB file (required) |
+| `-open open` | `0.72` | hinged lid prop open fraction in \[0.0, 1.0\] |
+| `-seed seed` | `1` | deterministic PRNG seed for ornamental and finish variation |
+| `-style style` | `french` | harpsichord style: french, flemish, or spinet |
+| `-width width` |  | keyboard-end case width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
