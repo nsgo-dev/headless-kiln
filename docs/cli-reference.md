@@ -17674,6 +17674,33 @@ kiln meshcircus [flags]
 | `-stripes stripes` | `16` | alternating fabric stripes around perimeter (4..64) |
 | `-wall-height height` | `3.2` | side wall eave height in meters (> 0) |
 
+## kiln meshlibrary
+
+Generate procedural Beaux-Arts, Gothic, arcane, modern, and Victorian reading-room library GLBs.
+
+```sh
+kiln meshlibrary [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | lamp/rune/banker-shade emissive accent color in #RRGGBB hex (empty uses preset default) |
+| `-columns columns` | `6` | portico/colonnade/buttress/gallery columns count (2..16) |
+| `-glass-color color` |  | window/curtain-glass/skylight color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `10.5` | overall main wall height in meters (> 0; defaults to preset size when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `24` | overall X-axis length in meters (> 0; defaults to preset size when unset) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `classical` | library preset: classical, gothic, arcane, modern, or readingroom |
+| `-roof-color color` |  | copper/slate roof and dome base color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for architectural and book-row variation |
+| `-segments segments` | `20` | radial segments for domes, columns, arches, and lamps (8..64) |
+| `-shelves shelves` | `5` | bookshelf tiers or timber louver density shelves (2..12) |
+| `-steps steps` | `6` | entry staircase or terrace steps count (1..20) |
+| `-stone-color color` |  | limestone/concrete/masonry base color in #RRGGBB hex (empty uses preset default) |
+| `-width width` | `16` | overall Z-axis width in meters (> 0; defaults to preset size when unset) |
+| `-wood-color color` |  | oak/mahogany/timber base color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
