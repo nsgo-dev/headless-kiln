@@ -22935,6 +22935,26 @@ kiln meshincubator [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubbles, egg tilt, and shard variation |
 
+## kiln meshfume
+
+Generate procedural laboratory fume hood, cleanroom glovebox, biosafety cabinet, and industrial exhaust hood GLBs.
+
+```sh
+kiln meshfume [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: clinical, gray, steel, weathered, or scifi (empty uses preset default) |
+| `-glassware` | `true` | populate interior workdeck with flasks, beakers, and reagent bottles |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include lit interior fluorescent, UV, or containment task light |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `hood` | containment preset: hood, glovebox, biosafety, industrial, scifi, or abandoned |
+| `-sash height` | `0.35` | vertical glass sash open height in 0.0..1.0 |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for glassware placement and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
