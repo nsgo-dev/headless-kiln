@@ -19132,6 +19132,28 @@ kiln meshprinteroffice [flags]
 | `-style style` | `copier` | printer style: copier, plotter, or dotmatrix |
 | `-width width` |  | overall printer width in meters (0 uses style default) |
 
+## kiln meshserverblade
+
+Generate procedural data center blade server rack, liquid-cooled AI GPU supercomputer, and retro mainframe tape-drive cabinet GLBs.
+
+```sh
+kiln meshserverblade [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blades slots` | `12` | number of horizontal blade/node slots (4..24) |
+| `-depth depth` | `1.1` | overall cabinet depth along Z in meters (> 0) |
+| `-height height` | `2.1` | overall cabinet height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive status and activity LED arrays |
+| `-material material` | `obsidian` | surface material preset: obsidian, titanium, cleanroom, or retro |
+| `-open` |  | swing the front perforated mesh/glass door open to expose interior bays |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for LED activity patterns, cable routing, and tape reel angles |
+| `-style style` | `enterprise` | cabinet style: enterprise, liquid, or mainframe |
+| `-width width` | `0.8` | overall cabinet width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
