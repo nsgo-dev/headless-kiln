@@ -20284,6 +20284,28 @@ kiln meshlabcentrifuge [flags]
 | `-tubes tubes` | `8` | number of seated sample test tubes in the rotor (4..12) |
 | `-width width` |  | chassis width in meters (0 uses style default) |
 
+## kiln meshradiodish
+
+Generate procedural deep-space observatory, tactical military satellite uplink, and rooftop telecom parabolic radio dish GLBs (observatory, tactical, rooftop).
+
+```sh
+kiln meshradiodish [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-diameter diameter` |  | parabolic reflector diameter in meters (> 0; 0 uses style default) |
+| `-elev pitch` | `35` | dish elevation pitch in degrees (0=horizon .. 90=zenith) |
+| `-height height` |  | pedestal elevation-pivot height in meters (> 0; 0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing aviation warning strobe and transceiver status LEDs |
+| `-material preset` |  | material preset: white, olive, arctic, weathered, or industrial (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-ribs ribs` | `12` | number of rear radial truss ribs (6..24) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
+| `-style style` | `observatory` | radio dish style: observatory, tactical, or rooftop |
+| `-yaw yaw` |  | azimuth yaw rotation in degrees around +Y |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
