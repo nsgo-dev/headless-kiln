@@ -16899,6 +16899,26 @@ kiln meshartillery [flags]
 | `-style style` | `howitzer` | artillery style: howitzer, naval, or mortar |
 | `-width metres` | `2.4` | overall carriage width in metres (> 0) |
 
+## kiln meshhalftrack
+
+Generate procedural WWII armored half-track vehicle GLBs (transport, recon, antiair).
+
+```sh
+kiln meshhalftrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | vehicle depth in meters (0 uses style default) |
+| `-height height` |  | vehicle height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate shielded blackout headlights and rear convoy taillights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for stowage and detail variation |
+| `-style style` | `transport` | half-track style: transport, recon, or antiair |
+| `-turret angle` |  | pintle or AA turret yaw angle in degrees (-180..180) |
+| `-width width` |  | vehicle width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
