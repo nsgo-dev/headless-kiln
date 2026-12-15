@@ -5037,6 +5037,25 @@ kiln texcorrugated [flags]
 | `-wear intensity` | `0.35` | rust, paint chipping, dents, and grime intensity (0..1) |
 | `-width width` |  | optional output texture width in pixels (16..4096; 0 uses -size) |
 
+## kiln texrattan
+
+Synthesize seamless procedural woven rattan, wicker, and Viennese cane PBR textures (albedo, normal, roughness, AO, height).
+
+```sh
+kiln texrattan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `6` | weave pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for strand and fiber variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `cane` | woven rattan style (cane, wicker, herringbone) |
+| `-tint tint` | `natural` | rattan finish tint (natural, honey, walnut, bleached, ebony) |
+| `-wear wear` | `0.15` | surface wear, fiber fray, and patina aging factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
