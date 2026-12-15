@@ -6025,6 +6025,25 @@ kiln texmudcrack [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override |
 | `-wear wear` | `0.35` | desiccation, dust, erosion, and sub-crack wear intensity (0..1) |
 
+## kiln texsanddunes
+
+Synthesize seamless procedural wind-rippled desert sand dunes, damp shoreline sand, and Martian regolith PBR textures.
+
+```sh
+kiln texsanddunes [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `4` | primary wind or wave ripple repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for ripples, grains, and weathering |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `sahara` | sand dune style (sahara, shore, mars) |
+| `-tint #RRGGBB` |  | optional base sand #RRGGBB hex \`color\` override |
+| `-wear intensity` | `0.35` | wind scour, trough sediment, shell, or gravel intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
