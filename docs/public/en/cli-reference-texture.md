@@ -5265,6 +5265,25 @@ kiln texazulejo [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex glaze tint for primary pigment |
 | `-wear amount` | `0.18` | glaze craquelure, chipping, and grout aging amount (0..1) |
 
+## kiln texsanddune
+
+Synthesize seamless procedural wind-rippled desert sand dunes, wet beach tide ripples, and Martian red dune PBR textures.
+
+```sh
+kiln texsanddune [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `6` | primary ripple wave repeats per tile (2..32) |
+| `-seed seed` | `42` | deterministic integer seed for dune ripples and grain variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `sahara` | sand terrain style (sahara, beach, mars) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint blended over the style palette |
+| `-wear intensity` | `0.35` | surface erosion, trough debris, or water-film intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
