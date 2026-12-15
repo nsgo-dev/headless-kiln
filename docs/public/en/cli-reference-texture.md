@@ -6519,6 +6519,25 @@ kiln texceramicmosaic [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override for mosaic glaze or stone |
 | `-wear wear` | `0.25` | aging, crazing, chipping, and grime wear (0..1) |
 
+## kiln texplastercrack
+
+Synthesize seamless procedural spider-cracked aged lime plaster, exposed wooden lath-and-plaster ruin wall, and damp mold-stained cellar plaster PBR maps.
+
+```sh
+kiln texplastercrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `3` | base seamless tile pattern repeat frequency (1..16) |
+| `-seed seed` | `1` | deterministic integer seed for cracks, spalling, wood grain, and stains |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `aged` | plaster degradation style (aged, lath, damp) |
+| `-tint #RRGGBB` |  | optional base plaster #RRGGBB hex \`color\` override |
+| `-wear intensity` | `0.45` | cracking, spalling, lath exposure, and mold/damp intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
