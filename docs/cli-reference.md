@@ -21773,6 +21773,25 @@ kiln meshhopper [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for ore chunks, fill mound, and surface variation |
 
+## kiln texdiamond
+
+Synthesize seamless procedural industrial diamond-plate steel tread, checker-plate flooring, rusted deck, painted safety tread, and rubber mat PBR textures.
+
+```sh
+kiln texdiamond [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cells count` | `8` | periodic tread cell repeat count per tile (1..64) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory, file prefix, or albedo PNG path for synthesized PBR maps (required) |
+| `-preset preset` | `aluminum` | diamond-plate material preset (aluminum, steel, rusted, painted, rubber, fivebar) |
+| `-relief relief` | `1` | normal map bump depth and height relief (0..2) |
+| `-seed seed` | `42` | deterministic integer seed for scratches, grain, and weathering |
+| `-size pixels` | `512` | square texture resolution pixels (16..4096) |
+| `-wear contrast` | `0.35` | crest polish, paint-chip, grime, and rust contrast (0..1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
