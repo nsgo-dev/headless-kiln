@@ -20055,6 +20055,33 @@ kiln meshchessboard [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle piece placement variation |
 | `-segments segments` | `16` | radial lathe segments (8..64) |
 
+## kiln meshbowling
+
+Generate procedural bowling alley lane, pinset, ball rack, and skittles GLBs (lane, cosmic, pinset, ballrack, skittles).
+
+```sh
+kiln meshbowling [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ball-color color` | `#1b4fd8` | primary bowling ball color in #RRGGBB hex |
+| `-balls balls` | `4` | number of bowling balls (0..12) |
+| `-gutter-color color` | `#1e2026` | gutter, pinsetter hood, and hardware color in #RRGGBB hex |
+| `-gutters` | `true` | include recessed side gutters and outer capping rails |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `14` | lane or prop length in meters (> 0) |
+| `-neon-color color` | `#00e5ff` | emissive scoreboard and cosmic neon color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-pin-color color` | `#f2efe8` | bowling pin body color in #RRGGBB hex |
+| `-pins pins` | `10` | number of bowling pins in the rack (0..10) |
+| `-preset preset` | `lane` | bowling preset: lane, cosmic, pinset, ballrack, or skittles |
+| `-seed seed` | `1` | deterministic PRNG seed for pin, ball, and palette variation |
+| `-segments segments` | `16` | radial lathe and sphere segments (8..64) |
+| `-stripe-color color` | `#cc2229` | pin neck stripe, arrow inlay, and vinyl trim color in #RRGGBB hex |
+| `-width width` | `1.6` | lane or prop width in meters (> 0) |
+| `-wood-color color` | `#d8a45c` | maple or oak wood deck color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
