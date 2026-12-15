@@ -25240,6 +25240,28 @@ kiln meshwizarddesk [flags]
 | `-style style` | `archmage` | desk style: archmage, astrologer, or enchanter |
 | `-width width` |  | overall desk width in meters (0 = style default) |
 
+## kiln meshtavernbar
+
+Generate procedural RPG tavern bar counter GLBs (medieval innkeeper counter, Western saloon bar, and pirate dockside rum bar).
+
+```sh
+kiln meshtavernbar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-backbar` | `true` | include back bottle shelf, mirrored cabinet, or canopy rack |
+| `-depth depth` | `0.75` | counter depth along Z in meters (0.45..1.5) |
+| `-height height` | `1.08` | counter height along Y in meters (0.8..1.4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-l-shape` |  | add an L-shaped side return wing to the bar counter |
+| `-lanterns` | `true` | include hanging or mounted lanterns with warm emissive glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bottle, tankard, and prop placement |
+| `-stools int` | `3` | number of front barstools (0..8) |
+| `-style style` | `medieval` | tavern bar style: medieval, saloon, or pirate |
+| `-width width` | `3.2` | counter width along X in meters (1.6..8.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
