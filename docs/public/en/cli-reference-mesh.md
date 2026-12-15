@@ -19861,6 +19861,27 @@ kiln meshpatrolboat [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for deck hardware, antennas, and equipment variation |
 | `-style style` | `gunboat` | patrol boat style: gunboat, coastguard, or stealth |
 
+## kiln meshsubmarinehull
+
+Generate procedural naval and research submarine exterior hull GLBs (nuclear, wwii, research).
+
+```sh
+kiln meshsubmarinehull [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beam beam` |  | overall X-axis hull beam in meters (0 uses style default) |
+| `-cradle` | `true` | include drydock timber-and-steel keel cradle blocks supporting the hull |
+| `-height height` |  | overall Y-axis height in meters including sail and cradle (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall Z-axis hull length in meters (0 uses style default) |
+| `-lit` | `true` | enable emissive port/starboard navigation lights, masthead beacon, and floodlights |
+| `-material preset` |  | material preset: stealth, kriegsmarine, yellow, weathered, or arctic (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for mast, hatch, and vent layout variation |
+| `-style style` | `nuclear` | submarine style: nuclear, wwii, or research |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
