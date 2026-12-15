@@ -20730,6 +20730,27 @@ kiln meshski [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 | `-theme theme` | `alpine` | color theme: racing, alpine, vintage, or neon |
 
+## kiln meshkatana
+
+Generate procedural Japanese katana, daisho stand, nodachi, tanto, cyberpunk thermal blade, and naginata GLBs.
+
+```sh
+kiln meshkatana [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-curve factor` | `1` | blade sori curvature factor (0..2) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `katana` | weapon preset: katana, daisho, nodachi, tanto, cyber, or naginata |
+| `-saya` | `true` | include lacquered saya scabbard or blade sheath |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for blade and cord details |
+| `-stand` |  | include horizontal katanakake display stand (default true for daisho) |
+| `-tsuba shape` | `round` | tsuba handguard shape: round, square, floral, or tactical |
+| `-wrap wrap` | `black` | tsuka silk ito wrap: black, crimson, indigo, white, or cyber |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
