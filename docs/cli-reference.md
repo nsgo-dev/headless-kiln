@@ -22697,6 +22697,26 @@ kiln meshgunpowder [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 
+## kiln meshcannonball
+
+Generate procedural cannonball stacks, shot-garland racks, chain-shot, siege mortar bombs, and heated hot-shot cradles.
+
+```sh
+kiln meshcannonball [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `iron` | ordnance surface finish: iron, rusted, bronze, or hotshot |
+| `-frame` | `true` | include oak shot-garland retaining frame, chocks, or hearth pad |
+| `-glow` |  | enable glowing red-hot heated shot emissive finish |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layers layers` | `3` | number of stack layers or ordnance count (2..4) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `pyramid` | ordnance preset: pyramid, triangular, chainshot, rack, mortar, or hotshot |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cast-iron pitting and placement jitter |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
