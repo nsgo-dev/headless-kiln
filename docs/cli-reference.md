@@ -23562,6 +23562,26 @@ kiln meshclawmachine [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prize layout and claw position |
 
+## kiln meshfoodtruck
+
+Generate procedural urban street-food truck GLBs (taco, coffee, ramen, icecream, burger, cyber).
+
+```sh
+kiln meshfoodtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | optional body paint color: yellow, red, mint, pink, white, or cyber |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include warm lit serving window, headlights, lanterns, and menu sign |
+| `-open` | `true` | open side serving hatch and fold-down counter |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `taco` | food truck preset: taco, coffee, ramen, icecream, burger, or cyber |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and signage variation |
+| `-sign` | `true` | include sidewalk A-frame chalkboard menu and roof marquee |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
