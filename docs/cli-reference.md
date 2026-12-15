@@ -18769,6 +18769,33 @@ kiln meshgondola [flags]
 | `-trim-color color` |  | optional trim, upholstery, or beltline color in #RRGGBB hex |
 | `-width width` |  | optional hull or cabin width in meters (0 uses preset default) |
 
+## kiln meshkayak
+
+Generate procedural kayak and double-bladed paddle GLBs (touring, whitewater, tandem, inuit, fishing).
+
+```sh
+kiln meshkayak [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cockpits cockpits` |  | number of cockpits in \[1, 2\] (0 uses preset default) |
+| `-deck-color color` |  | upper deck color in #RRGGBB hex (empty uses preset default) |
+| `-depth depth` |  | hull depth in meters in \[0.18, 0.70\] (0 uses preset default) |
+| `-hull-color color` |  | lower hull color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall hull length in meters in \[1.5, 8.0\] (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paddle` | `true` | include resting double-bladed paddle on deck |
+| `-paddle-color color` |  | double-bladed paddle color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `touring` | kayak preset: touring, whitewater, tandem, inuit, or fishing |
+| `-rocker rocker` | `-1` | bow and stern rocker upturn factor in \[0.0, 0.50\] (\< 0 uses preset default) |
+| `-seat-color color` |  | seat pan and backrest color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle rigging and paddle variation |
+| `-segments segments` | `24` | hull cross-section segments (8..64) |
+| `-trim-color color` |  | coaming, hatches, rigging, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | hull beam width in meters in \[0.40, 1.50\] (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
