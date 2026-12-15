@@ -16014,6 +16014,26 @@ kiln meshseesaw [flags]
 | `-tilt angle` | `10` | beam tilt angle in degrees (-20..20) |
 | `-width width` |  | target overall width along beam axis in meters (0 uses style default; 1.0..8.0) |
 
+## kiln meshcatamaran
+
+Generate procedural sailing catamaran GLBs (beach, cruiser, polynesian).
+
+```sh
+kiln meshcatamaran [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hull length depth in meters (0 uses style default; or 2.0..60.0) |
+| `-height height` |  | overall mast height in meters (0 uses style default; or 1.5..45.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rudders angle` |  | twin rudder steering angle in degrees (-30..30) |
+| `-sails` | `true` | hoist full mainsail and jib (false for bare mast and spars) |
+| `-seed seed` | `1` | deterministic PRNG seed for sail stripes, rigging, and deck details |
+| `-style style` | `beach` | catamaran style: beach, cruiser, or polynesian |
+| `-width width` |  | overall beam width in meters (0 uses style default; or 1.0..40.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
