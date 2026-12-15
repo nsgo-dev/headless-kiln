@@ -23842,6 +23842,26 @@ kiln meshtypewriter [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 
+## kiln meshmixingboard
+
+Generate procedural studio, live FOH, broadcast, compact, DMX lighting, and vintage mixing console GLBs.
+
+```sh
+kiln meshmixingboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels strips` |  | number of channel strips (0 uses preset default, else 8..24) |
+| `-finish finish` |  | surface finish: studio, black, vintage, broadcast, or cyber (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include backlit VU meter bridge, glowing LED level ladders, and touchscreens |
+| `-out .glb` |  | output .glb file path (required) |
+| `-preset preset` | `studio` | console preset: studio, live, broadcast, compact, lighting, or vintage |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for fader, knob, and LED meter variation |
+| `-stand` | `true` | include floor console pedestal legs or flight-case stand |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
