@@ -15755,6 +15755,26 @@ kiln meshsurfboardrack [flags]
 | `-style style` | `shack` | rack style: shack, bamboo, or horizontal |
 | `-width width` | `1.85` | overall rack width in meters (0.6..6.0) |
 
+## kiln meshweightbench
+
+Generate procedural gym weight bench, incline FID bench, and power cage GLBs with barbells and weight plates.
+
+```sh
+kiln meshweightbench [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall bench or cage depth in meters (0 uses style default) |
+| `-height height` |  | overall upright or frame height in meters (0 uses style default) |
+| `-incline incline` |  | backrest incline angle in degrees (0..75; defaults to 35 for incline style) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-plates plates` | `3` | weight plates per side of the barbell (0..5) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop orientation variation |
+| `-style style` | `olympic` | bench style: olympic, incline, or cage |
+| `-width width` |  | overall frame width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
