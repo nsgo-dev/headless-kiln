@@ -63,7 +63,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help <command>` or see the [Command reference](docs/cli-reference.md) for all flags.
+Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help <command>` or see the [Command reference](docs/public/en/cli-reference.md) for all flags.
 
 | Command | Purpose |
 | --- | --- |
@@ -129,10 +129,12 @@ img, stats, err := sess.Render(cam)
 
 ## Documentation
 
-- [Authoring scenes for kiln](docs/authoring.md): conventions, sculpt and reference formats, animation, determinism and diagnostic codes.
-- [Command reference](docs/cli-reference.md): generated reference of every command and flag.
-- [Free 3D assets](docs/assets.md): search, download and use library assets, their licences and API keys.
-- [Generated assets](docs/generate.md): concept images, turnarounds and 3D models from generative providers, their cost, cache and provenance.
+Read the docs at [nsgo.dev/kiln/docs](https://nsgo.dev/kiln/docs/); their source is [docs/public](docs/public/en/index.md).
+
+- [Authoring scenes](docs/public/en/authoring.md): conventions, sculpt and reference formats, animation, determinism and diagnostic codes.
+- [Command reference](docs/public/en/cli-reference.md): generated reference of every command and flag.
+- [Free 3D assets](docs/public/en/assets.md): search, download and use library assets, their licences and API keys.
+- [Generated assets](docs/public/en/generate.md): concept images, turnarounds and 3D models from generative providers, their cost, cache and provenance.
 - [The pelican example](apps/kiln/examples/pelican/README.md): walkthrough of the demo scene.
 - [The hop example](apps/kiln/examples/hop/README.md): a small 2D scene with a sprite atlas and a timeline cutscene.
 - [Architecture](ARCHITECTURE.md): package map, boundaries, core flows and design subjects.
@@ -148,7 +150,7 @@ go vet ./...
 go test ./...
 ```
 
-After changing a command or flag, regenerate [docs/cli-reference.md](docs/cli-reference.md) with `go test ./internal/cli -run TestReference -update`. See [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) before making changes.
+After changing a command or flag, regenerate [docs/public/en/cli-reference.md](docs/public/en/cli-reference.md) with `go test ./internal/cli -run TestReference -update`. See [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) before making changes.
 
 ## License
 

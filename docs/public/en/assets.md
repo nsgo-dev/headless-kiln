@@ -1,4 +1,9 @@
-# Free 3D assets
+---
+title: Free 3D assets
+description: Search open model, material and HDRI libraries, download assets with their licence and credit, and use them in scenes.
+group: Guides
+order: 30
+---
 
 `kiln assets` searches open model, material and HDRI libraries and downloads an asset into a directory of its own, with its licence, credit and the SHA-256 of every file, in the forms kiln's other commands read: models as `.glb`, materials as `*.material.yaml` and HDRIs ready for an `hdr` sky.
 

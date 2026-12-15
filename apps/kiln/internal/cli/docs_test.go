@@ -21,9 +21,10 @@ import (
 var (
 	repoRoot     = filepath.Join("..", "..", "..", "..")
 	moduleRoot   = filepath.Join("..", "..")
-	authoringDoc = filepath.Join(repoRoot, "docs", "authoring.md")
-	assetsDoc    = filepath.Join(repoRoot, "docs", "assets.md")
-	generateDoc  = filepath.Join(repoRoot, "docs", "generate.md")
+	authoringDoc = filepath.Join(repoRoot, "docs", "public", "en", "authoring.md")
+	assetsDoc    = filepath.Join(repoRoot, "docs", "public", "en", "assets.md")
+	generateDoc  = filepath.Join(repoRoot, "docs", "public", "en", "generate.md")
+	publicDocs   = filepath.Join(repoRoot, "docs", "public")
 	readmeEN     = filepath.Join(repoRoot, "README.md")
 	readmeZH     = filepath.Join(repoRoot, "README.zh-CN.md")
 	pelicanDoc   = filepath.Join(moduleRoot, "examples", "pelican", "README.md")
@@ -336,6 +337,9 @@ func TestDocCommands(t *testing.T) {
 		{authoringDoc, ""},
 		{assetsDoc, ""},
 		{generateDoc, ""},
+		{filepath.Join(publicDocs, "en", "index.md"), ""},
+		{filepath.Join(publicDocs, "en", "getting-started.md"), moduleRoot},
+		{filepath.Join(publicDocs, "zh", "getting-started.md"), moduleRoot},
 	}
 	total := 0
 	for _, d := range docs {
@@ -507,5 +511,72 @@ func TestParseBlocks(t *testing.T) {
 	s := parseMarker(t, got[0])
 	if s.file != "a.scene.yaml" || !slices.Equal(s.expect, []string{"x", "y"}) || s.scene != "" {
 		t.Errorf("parseMarker = %+v", s)
+	}
+}
+
+// fenceRE and codeSpanRE match fenced code blocks and code spans, whose text is not Markdown.
+var (
+	fenceRE    = regexp.MustCompile("(?ms)^```.*?^```$")
+	codeSpanRE = regexp.MustCompile("`[^`\\n]*`")
+)
+
+// TestPublicDocs checks the reader docs nsgo.dev renders from docs/public/<lang>/: every page opens with the front matter the site reads, a translation is of an English page and keeps its code blocks, and every relative link leads to a page, which the site may show in English, or to a file of the repository.
+func TestPublicDocs(t *testing.T) {
+	langs, err := os.ReadDir(publicDocs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frontMatter := regexp.MustCompile(`\A---\ntitle: .+\ndescription: .+\ngroup: .+\norder: \d+\n---\n`)
+	pages := 0
+	for _, lang := range langs {
+		dir := filepath.Join(publicDocs, lang.Name())
+		files, err := filepath.Glob(filepath.Join(dir, "*.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range files {
+			pages++
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc := string(data)
+			if !frontMatter.MatchString(doc) {
+				t.Errorf("%s does not open with title, description, group and order", path)
+			}
+			en := filepath.Join(publicDocs, "en", filepath.Base(path))
+			if lang.Name() != "en" {
+				if _, err := os.Stat(en); err != nil {
+					t.Errorf("%s translates no English page: %v", path, err)
+				} else {
+					a, b := parseBlocks(t, en), parseBlocks(t, path)
+					if len(a) != len(b) {
+						t.Errorf("%s has %d code blocks, %s %d", path, len(b), en, len(a))
+					} else {
+						for i := range a {
+							if a[i].lang != b[i].lang || a[i].body != b[i].body {
+								t.Errorf("%s:%d: code block differs from %s:%d", path, b[i].line, en, a[i].line)
+							}
+						}
+					}
+				}
+			}
+			for _, m := range mdLink.FindAllStringSubmatch(codeSpanRE.ReplaceAllString(fenceRE.ReplaceAllString(doc, ""), ""), -1) {
+				target, _, _ := strings.Cut(m[1], "#")
+				if target == "" || strings.Contains(target, "://") {
+					continue
+				}
+				_, errHere := os.Stat(filepath.Join(dir, filepath.FromSlash(target)))
+				if errHere != nil && strings.HasSuffix(target, ".md") && !strings.Contains(target, "/") {
+					_, errHere = os.Stat(filepath.Join(publicDocs, "en", target))
+				}
+				if errHere != nil {
+					t.Errorf("%s links to %s: %v", path, m[1], errHere)
+				}
+			}
+		}
+	}
+	if pages < 6 {
+		t.Errorf("found only %d pages under %s", pages, publicDocs)
 	}
 }

@@ -7,21 +7,21 @@ import (
 	"testing"
 )
 
-// docsSculptBlock returns the YAML block under the <!-- kiln: <file> --> marker in docs/authoring.md.
+// docsSculptBlock returns the YAML block under the <!-- kiln: <file> --> marker in docs/public/en/authoring.md.
 func docsSculptBlock(t *testing.T, file string) string {
 	t.Helper()
-	data, err := os.ReadFile("../../../../docs/authoring.md")
+	data, err := os.ReadFile("../../../../docs/public/en/authoring.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	marker := "<!-- kiln: " + file + " -->\n```yaml\n"
 	_, rest, ok := strings.Cut(string(data), marker)
 	if !ok {
-		t.Fatalf("docs/authoring.md has no %s block", file)
+		t.Fatalf("docs/public/en/authoring.md has no %s block", file)
 	}
 	body, _, ok := strings.Cut(rest, "\n```\n")
 	if !ok {
-		t.Fatalf("docs/authoring.md: the %s block is not closed", file)
+		t.Fatalf("docs/public/en/authoring.md: the %s block is not closed", file)
 	}
 	return body + "\n"
 }

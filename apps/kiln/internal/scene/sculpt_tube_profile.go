@@ -88,7 +88,7 @@ func keyed(keys ...[2]float64) SculptCurve { return SculptCurve{Keys: keys, Set:
 
 func edgeOf(v float64) *float64 { return &v }
 
-// sculptBuiltinProfiles are the profiles every sculpt has unless it declares one of the same name; docs/authoring.md lists them as the profiles entries they are.
+// sculptBuiltinProfiles are the profiles every sculpt has unless it declares one of the same name; docs/public/en/authoring.md lists them as the profiles entries they are.
 var sculptBuiltinProfiles = []SculptTubeProfile{
 	{Name: "leaf", Section: "lens", Edge: edgeOf(0.15),
 		Radius: keyed([2]float64{0, 0.008}, [2]float64{0.35, 0.02}, [2]float64{1, 0.002}),

@@ -63,7 +63,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-除 `mcp`、`schema` 和 `spec` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help <命令>` 或查看[命令参考](docs/cli-reference.md)获取完整参数。
+除 `mcp`、`schema` 和 `spec` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help <命令>` 或查看[命令参考](docs/public/en/cli-reference.md)获取完整参数。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -129,10 +129,12 @@ img, stats, err := sess.Render(cam)
 
 ## 文档
 
-- [为 kiln 编写场景](docs/authoring.md)：场景规范、雕刻与参考图格式、动画、确定性与全部诊断代码。
-- [命令参考](docs/cli-reference.md)：自动生成的全部命令与参数说明。
-- [免费 3D 素材](docs/assets.md)：搜索、下载和使用素材库中的素材，以及它们的许可证与 API 密钥。
-- [生成式资产](docs/generate.md)：由生成式服务产出的概念图、多视图与 3D 模型，以及它们的费用、缓存与来源记录。
+文档发布在 [nsgo.dev/kiln/docs](https://nsgo.dev/kiln/docs/)，源文件位于 [docs/public](docs/public/en/index.md)。
+
+- [编写场景](docs/public/en/authoring.md)：场景规范、雕刻与参考图格式、动画、确定性与全部诊断代码。
+- [命令参考](docs/public/en/cli-reference.md)：自动生成的全部命令与参数说明。
+- [免费 3D 素材](docs/public/en/assets.md)：搜索、下载和使用素材库中的素材，以及它们的许可证与 API 密钥。
+- [生成式资产](docs/public/en/generate.md)：由生成式服务产出的概念图、多视图与 3D 模型，以及它们的费用、缓存与来源记录。
 - [鹈鹕示例](apps/kiln/examples/pelican/README.md)：演示场景搭建说明。
 - [Hop 示例](apps/kiln/examples/hop/README.md)：带精灵图集与时间线过场动画的小型 2D 场景。
 - [架构](ARCHITECTURE.md)：代码地图、边界、核心流程与设计主题。
@@ -148,7 +150,7 @@ go vet ./...
 go test ./...
 ```
 
-修改命令或参数后，用 `go test ./internal/cli -run TestReference -update` 重新生成[命令参考](docs/cli-reference.md)。改动代码前请先阅读 [ARCHITECTURE.md](ARCHITECTURE.md) 与 [AGENTS.md](AGENTS.md)。
+修改命令或参数后，用 `go test ./internal/cli -run TestReference -update` 重新生成[命令参考](docs/public/en/cli-reference.md)。改动代码前请先阅读 [ARCHITECTURE.md](ARCHITECTURE.md) 与 [AGENTS.md](AGENTS.md)。
 
 ## 许可证
 
