@@ -15834,6 +15834,26 @@ kiln meshclimbingframe [flags]
 | `-style style` | `dome` | climbing frame style: dome, monkeybars, or tower |
 | `-width width` | `3.2` | overall footprint width in meters (> 0) |
 
+## kiln meshslideset
+
+Generate procedural playground and poolside slide GLBs (classic, spiral, water).
+
+```sh
+kiln meshslideset [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.8` | overall slide footprint depth in meters (> 0) |
+| `-height height` | `2.6` | overall slide height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for color and structural variation |
+| `-steps steps` | `7` | number of ladder or stair steps (3..20) |
+| `-style style` | `classic` | slide style: classic, spiral, or water |
+| `-waves waves` | `2` | chute wave undulations or spiral coil waves (1..8) |
+| `-width width` | `1.6` | overall slide footprint width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
