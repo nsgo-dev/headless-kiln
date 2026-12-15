@@ -25058,6 +25058,29 @@ kiln meshalchemystand [flags]
 | `-style style` | `workbench` | alchemy stand style: workbench, distiller, or apothecary |
 | `-width width` | `1.6` | stand width in meters (0.6..4.0) |
 
+## kiln meshsiegetower
+
+Generate procedural medieval siege tower GLBs (belfry, ironclad, helepolis).
+
+```sh
+kiln meshsiegetower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-banners` | `true` | include flanking war banners on the parapet |
+| `-depth depth` | `5.4` | base chassis depth in meters \[2.8, 16.0\] |
+| `-drawbridge degrees` | `32` | front drawbridge drop degrees \[0, 95\] (0=raised, 90=horizontal) |
+| `-floors floors` | `3` | number of interior assault floors \[2, 6\] |
+| `-height height` | `11.5` | overall tower height in meters \[5.0, 28.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rawhide` | `true` | include wet rawhide fire-shield or defensive side plating |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, rivet, and banner variation |
+| `-style style` | `belfry` | siege tower style: belfry, ironclad, or helepolis |
+| `-wheels side` | `2` | wheels per side: 2 or 3 (4 or 6 wheels total) |
+| `-width width` | `4.8` | base chassis width in meters \[2.4, 14.0\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
