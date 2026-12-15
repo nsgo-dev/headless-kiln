@@ -17273,6 +17273,31 @@ kiln meshgraveyard [flags]
 | `-stone-color color` |  | headstone and monument stone color in #RRGGBB hex (default per preset) |
 | `-width width` | `12` | plot width along X in meters (4..60) |
 
+## kiln meshspaceport
+
+Generate procedural sci-fi spaceport landmark GLBs (terminal, frontier, military, orbital, lunar).
+
+```sh
+kiln meshspaceport [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacons` | `true` | include emissive approach chevrons, floodlights, holo guide rings, and warning beacons |
+| `-blast-shields` | `true` | include blast deflectors, pit baffles, trenches, bumper shields, or regolith berms |
+| `-concrete-color color` |  | landing pad concrete/regolith color in #RRGGBB hex (empty uses preset default) |
+| `-glow-color color` |  | emissive beacon and approach light color in #RRGGBB hex (empty uses preset default) |
+| `-hull-color color` |  | terminal/hull plating color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pad-height height` | `1.2` | landing pad elevation height in meters (> 0) |
+| `-preset preset` | `terminal` | spaceport preset: terminal, frontier, military, orbital, or lunar |
+| `-radius radius` | `12` | landing pad or docking bay radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and hardware variation |
+| `-segments segments` | `24` | radial segments for cylindrical and dome geometry (8..64) |
+| `-tower-height height` | `14` | control spire, gantry, or comms tower height in meters (> 0) |
+| `-trim-color color` |  | blast deflector and steel truss color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
