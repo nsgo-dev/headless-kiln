@@ -19657,6 +19657,27 @@ kiln meshcranetower [flags]
 | `-width width` |  | mast section or gantry rail span width in meters (0 uses style default; 1.2..48) |
 | `-yaw angle` |  | jib slew rotation angle in degrees (-180..180) |
 
+## kiln meshhelipadprop
+
+Generate procedural helipad and VTOL landing deck platform GLBs (rooftop, military, scifi).
+
+```sh
+kiln meshhelipadprop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-diameter diameter` | `16` | landing deck outer diameter in meters (8.0..36.0) |
+| `-height height` | `2.4` | elevated deck height above ground in meters (0.25..10.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing perimeter touchdown beacons and mast obstruction lights |
+| `-material preset` | `auto` | deck material preset: auto, concrete, steel, marston, or composite |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for equipment layout and windsock heading |
+| `-shape shape` | `octagon` | landing deck planform shape: octagon or circle |
+| `-style style` | `rooftop` | helipad style: rooftop, military, or scifi |
+| `-width width` |  | optional lateral deck width override in meters (0 = match diameter; 8.0..36.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
