@@ -17836,6 +17836,33 @@ kiln meshsmith [flags]
 | `-width width` | `4.6` | workshop width along Z in meters (> 0) |
 | `-wood-color color` |  | timber framing, planks, and stump color in #RRGGBB hex (preset default if empty) |
 
+## kiln meshhospital
+
+Generate procedural hospital and medical facility civic building GLBs (modern, historic, field, asylum, scifi).
+
+```sh
+kiln meshhospital [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` | `true` | include ER ambulance canopy, entrance portico, or triage awning |
+| `-cross-color color` |  | medical cross emblem color in #RRGGBB hex (empty uses preset default) |
+| `-depth depth` | `18` | building depth in meters (> 0) |
+| `-glass-color color` |  | window and atrium glass color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `16` | main building height in meters (> 0) |
+| `-helipad` | `true` | include rooftop helipad or med-drone landing pad |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color color` |  | emissive canopy light and beacon color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `modern` | hospital preset: modern, historic, field, asylum, or scifi |
+| `-roof-color color` |  | roof, trim, and HVAC steel color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for roof and facade variation |
+| `-segments segments` | `16` | radial and curve segments (8..48) |
+| `-stories stories` | `4` | number of building stories (1..12) |
+| `-wall-color color` |  | wall facade color in #RRGGBB hex (empty uses preset default) |
+| `-width width` | `24` | building width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
