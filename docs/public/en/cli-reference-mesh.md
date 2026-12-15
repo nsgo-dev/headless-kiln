@@ -15975,6 +15975,26 @@ kiln meshmerrygoround [flags]
 | `-spin angle` |  | spinning deck rotation angle in degrees (-360..360) |
 | `-style style` | `classic` | merry-go-round style: classic, seated, or fairground |
 
+## kiln meshfishingboat
+
+Generate procedural commercial fishing trawler, lobster boat, and wooden rowing dory GLBs.
+
+```sh
+kiln meshfishingboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hull length depth in meters (0 uses style default; 1.5..40.0) |
+| `-gear` | `true` | include deck fishing gear (crates, net reel/traps, buoys, and ropes) |
+| `-height height` |  | overall mast/cabin height in meters (0 uses style default; 0.5..24.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing wheelhouse windows, deck lamps, and navigation mast lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for deck gear layout and minor variations |
+| `-style style` | `trawler` | fishing boat style: trawler, lobster, or dory |
+| `-width width` |  | overall beam width in meters (0 uses style default; 1.0..20.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
