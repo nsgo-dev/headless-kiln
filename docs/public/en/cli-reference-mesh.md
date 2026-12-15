@@ -15227,6 +15227,27 @@ kiln meshballooncart [flags]
 | `-style style` | `carnival` | cart style: carnival, park, or festival |
 | `-width width` | `1.4` | cart width in meters (0.5 to 4.0) |
 
+## kiln meshboommic
+
+Generate procedural film-set studio boom microphone stand, field recordist rig, and sound mixer cart GLBs.
+
+```sh
+kiln meshboommic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` | `18` | boom pole elevation angle in degrees \[-35, 70\] |
+| `-depth depth` |  | base or cart depth in meters (0 uses style default) |
+| `-height height` |  | stand column or cart height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive backlit VU meters, LCD display, and tally LEDs |
+| `-o file` |  | output GLB file (required) |
+| `-reach reach` |  | telescoping boom extension reach in meters (0 uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for windscreen fuzz, cable coil, and fader positions |
+| `-style style` | `studio` | boom mic rig style: studio, field, or soundcart |
+| `-width width` |  | base or cart width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
