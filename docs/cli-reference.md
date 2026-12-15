@@ -22064,6 +22064,27 @@ kiln meshparkingmeter [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and finish variation |
 | `-solar` |  | include top angled solar cell panel |
 
+## kiln meshbollard
+
+Generate procedural urban, chained, harbor mooring, architectural light, hydraulic anti-ram, and Victorian cast-iron bollard GLBs.
+
+```sh
+kiln meshbollard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chain` |  | connect adjacent bollards with sagging catenary iron chain (default true for chain preset) |
+| `-color color` |  | post finish color: yellow, black, steel, rusted, or bronze (empty uses preset default) |
+| `-count int` | `1` | number of bollards in a row (1..5; chain preset defaults to 3) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | include emissive LED collar or diffuser head (default true for light and hydraulic presets) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `urban` | bollard preset: urban, chain, harbor, light, hydraulic, or victorian |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and rope variation |
+| `-spacing spacing` | `1.6` | center-to-center spacing in meters between bollards (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
