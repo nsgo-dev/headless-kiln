@@ -23822,6 +23822,26 @@ kiln meshdjbooth [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for meter bars, sleeves, and detail variation |
 
+## kiln meshtypewriter
+
+Generate procedural vintage mechanical and electric typewriter prop GLBs (classic, portable, noir, electric, brass, weathered).
+
+```sh
+kiln meshtypewriter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-carriage offset` |  | horizontal carriage slide offset (-1.0..1.0) |
+| `-color color` |  | body finish color: black, mint, red, cream, brass, or weathered (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-paper` | `true` | include fed paper sheet curling out of the platen roller |
+| `-preset preset` | `classic` | typewriter preset: classic, portable, noir, electric, brass, or weathered |
+| `-ribbon` |  | include adjacent spare ink-ribbon tin |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
