@@ -17813,6 +17813,26 @@ kiln meshpotionrack [flags]
 | `-style style` | `apothecary` | rack style: apothecary, arcane, or witch |
 | `-width width` |  | overall rack width in meters (0 = style default) |
 
+## kiln meshanvilforge
+
+Generate procedural blacksmith anvil crafting station GLBs (London-pattern oak-stump anvil, Dwarven runic stone-plinth anvil, and camp field anvil).
+
+```sh
+kiln meshanvilforge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall Z depth in metres (0 uses style default; else in \[0.2, 20\]) |
+| `-height height` |  | overall Y height in metres (0 uses style default; else in \[0.2, 20\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing red-hot forged steel billet and forge ember accents |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bark, coal, and surface variation |
+| `-style style` | `blacksmith` | anvil forge station style: blacksmith, dwarven, camp |
+| `-tools` | `true` | include blacksmith cross-peen hammer, iron tongs, and forged steel billet on the anvil face |
+| `-width width` |  | overall X width in metres (0 uses style default; else in \[0.2, 20\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
