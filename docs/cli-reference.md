@@ -16078,6 +16078,33 @@ kiln meshkiosk [flags]
 | `-style style` | `yatai` | kiosk style: yatai, newsstand, ticket, foodcart, or cyberpunk |
 | `-width width` |  | kiosk width in metres (0 uses style default) |
 
+## kiln texmetalgrid
+
+Synthesize seamless procedural chain-link fence, perforated steel, expanded diamond mesh, industrial bar grating, and hex grille PBR maps.
+
+```sh
+kiln texmetalgrid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color #RRGGBB` | `#B4BCC4` | base steel #RRGGBB hex color |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-o file` |  | output primary metal grid PNG file (required) |
+| `-out-height file` |  | optional extra grayscale heightmap PNG file |
+| `-out-mask file` |  | optional extra grayscale cutout opacity mask PNG file |
+| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-rust amount` | `0.1` | rust weathering amount on steel strands (0..1) |
+| `-rust-color #RRGGBB` | `#8C4420` | rust weathering #RRGGBB hex color |
+| `-scale frequency` | `10` | periodic cell repeat frequency (1..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `chainlink` | metal grid style (chainlink, perforated, expanded, grating, hexgrille) |
+| `-thickness ratio` | `0.22` | wire or bar thickness ratio (0.08..0.45) |
+| `-transparent` | `true` | emit transparent alpha (A=0) in open holes for alpha-cutout fences and catwalks |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
