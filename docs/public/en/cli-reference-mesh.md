@@ -19508,6 +19508,27 @@ kiln meshanalysis [flags] <input.glb>
 | `-thickness-min metres` |  | flag walls at least this thick, in metres |
 | `-thickness-samples N` | `1` | thickness rays cast per face, N in \[1, 64\]; the thinnest wins |
 
+## kiln meshmechlegs
+
+Generate procedural bipedal and quadruped mech lower-chassis walker legs GLBs (reverse, biped, quad).
+
+```sh
+kiln meshmechlegs [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall stance depth in meters (0 uses style default; otherwise 0.5..40.0) |
+| `-height height` |  | overall mech legs height to turret ring in meters (0 uses style default; otherwise 0.5..40.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing servo status rings and chassis warning indicators |
+| `-material preset` |  | armor material preset: military, industrial, desert, arctic, stealth, or crimson (default depends on style) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for armor panel and conduit variation |
+| `-stride stride` |  | walking stride pose offset in \[0.0, 1.0\] (0 = neutral stance, 1 = full stride) |
+| `-style style` | `reverse` | mech legs style: reverse, biped, or quad |
+| `-width width` |  | overall stance width in meters (0 uses style default; otherwise 0.5..40.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
