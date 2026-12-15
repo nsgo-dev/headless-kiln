@@ -20320,6 +20320,27 @@ kiln meshgolf [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for contour, ball, and prop variation |
 
+## kiln meshwrestling
+
+Generate procedural pro-wrestling ring, steel cage, lucha hex ring, entrance ramp, and Olympic mat GLBs.
+
+```sh
+kiln meshwrestling [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chairs chairs` |  | number of ringside folding chairs (0..16; indie defaults to 6 if unset) |
+| `-deck-height height` | `1` | elevated ring deck height above Y=0 in meters (0.2..3.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `pro` | wrestling arena preset: pro, cage, hex, indie, ramp, or mat |
+| `-ropes tiers` | `3` | number of tensioned rope tiers (3 or 4) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
+| `-size float` | `6` | ring width or mat diameter in meters (2.0..20.0) |
+| `-steps` | `true` | include diamond-plate steel corner steps |
+| `-table` |  | include ringside announcer table with monitors |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
