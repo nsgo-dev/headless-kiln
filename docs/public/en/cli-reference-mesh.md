@@ -14444,6 +14444,25 @@ kiln meshciderpress [flags]
 | `-style style` | `twintub` | cider press style: twintub, rack, or tabletop |
 | `-width metres` |  | overall width in metres (0 uses style default) |
 
+## kiln meshdovecote
+
+Generate procedural medieval stone manor dovecote tower, English timber post pigeon house, and fantasy messenger-raven rookery turret GLBs.
+
+```sh
+kiln meshdovecote [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-birds` | `true` | include perched dove or raven silhouettes on ledges and roost bars |
+| `-depth depth` |  | overall Z depth in meters (0 uses style default; else 0.3..30.0) |
+| `-height height` |  | overall Y height in meters (0 uses style default; else 0.5..40.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and perch placement |
+| `-style style` | `stone` | dovecote style: stone, post, or rookery |
+| `-width width` |  | overall X width in meters (0 uses style default; else 0.3..30.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
