@@ -18931,6 +18931,33 @@ kiln meshcanoe [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic variation |
 | `-segments segments` | `24` | longitudinal hull segments (8..64) |
 
+## kiln meshraft
+
+Generate procedural survival, river, tactical, emergency, and bamboo raft GLBs (castaway, whitewater, zodiac, liferaft, bamboo).
+
+```sh
+kiln meshraft [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | optional crate/oar/motor accent sRGB #RRGGBB color override |
+| `-cargo` | `true` | include cargo props, paddles, steering oars, or outboard motor |
+| `-hull-color #RRGGBB` |  | optional hull log/tube sRGB #RRGGBB color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `3.6` | overall raft length in meters (> 0) |
+| `-light-color #RRGGBB` |  | optional emissive rescue strobe/lantern sRGB #RRGGBB color override |
+| `-log-count count` | `7` | number of hull logs, bamboo culms, or deck slats count (3..16) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `castaway` | raft preset: castaway, whitewater, zodiac, liferaft, or bamboo |
+| `-rope-color #RRGGBB` |  | optional rope lashing/grab-line sRGB #RRGGBB color override |
+| `-sail` | `true` | include mast/sail, weather canopy, bow dodger, or deck shelter |
+| `-sail-color #RRGGBB` |  | optional sailcloth/canopy/deck sRGB #RRGGBB color override |
+| `-seed seed` | `1` | deterministic PRNG seed for organic variation |
+| `-segments segments` | `16` | radial and curve tessellation segments (8..64) |
+| `-tube-radius radius` | `0.22` | log or inflatable pontoon tube radius in meters (> 0) |
+| `-width width` | `2.2` | overall raft beam width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
