@@ -23034,6 +23034,25 @@ kiln meshgong [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for hammered surface and cord variation |
 | `-tassels` | `true` | include hanging crimson silk frame tassels |
 
+## kiln meshtaiko
+
+Generate procedural Japanese Taiko drum GLBs (odaiko, nagado, shime, war, ensemble, festival).
+
+```sh
+kiln meshtaiko [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `keyaki` | barrel wood finish: keyaki, crimson, black, aged, or festival |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `odaiko` | taiko drum preset: odaiko, nagado, shime, war, ensemble, or festival |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-sticks` | `true` | include paired wooden bachi drumsticks |
+| `-studs studs` | `24` | brass rim studs count per row (16..40) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
