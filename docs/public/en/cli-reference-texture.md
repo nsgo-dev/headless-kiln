@@ -6234,6 +6234,25 @@ kiln texleatherquilt [flags]
 | `-tint tint` |  | optional hex color tint override for base leather (e.g. #8B2635) |
 | `-wear wear` | `0.25` | surface wear, rub marks, and creasing intensity (0..1) |
 
+## kiln texscalesarmor
+
+Synthesize seamless procedural medieval steel scale mail, gilded dragon-scale cuirass, and oxidized bronze lamellar armor PBR maps.
+
+```sh
+kiln texscalesarmor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `4` | seamless scale grid repeat factor (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for forging, scratches, and patina |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `steel` | scale armor style (steel, dragon, bronze) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex base metal or lacquer \`tint\` override |
+| `-wear intensity` | `0.35` | surface wear, scratches, polish, and patina intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
