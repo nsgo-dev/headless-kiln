@@ -13881,6 +13881,25 @@ kiln meshmenhir [flags]
 | `-style style` | `celtic` | menhir style: celtic, runic, or forest |
 | `-width width` | `1.2` | main menhir base width in meters (> 0) |
 
+## kiln meshraisedbed
+
+Generate procedural raised garden planter bed GLBs (cedar vegetable bed, corrugated-steel herb bed, cold-frame planter).
+
+```sh
+kiln meshraisedbed [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.1` | bed depth along Z in meters (0.5..3.0) |
+| `-height height` | `0.55` | planter wall height in meters (0.25..1.4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-plants` | `true` | include crops, herbs, seedlings, plant-marker stakes, and garden props |
+| `-seed seed` | `1` | deterministic PRNG seed for soil, foliage, and prop variation |
+| `-style style` | `cedar` | planter bed style: cedar, corrugated, or coldframe |
+| `-width width` | `2` | bed width along X in meters (0.6..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
