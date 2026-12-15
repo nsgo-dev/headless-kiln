@@ -18716,6 +18716,32 @@ kiln meshsnowmobile [flags]
 | `-tunnel-color color` |  | aluminum tunnel, suspension strut, and hardware color in #RRGGBB hex (default from preset) |
 | `-width width` | `1.18` | overall ski-stance width in meters (> 0) |
 
+## kiln meshjetski
+
+Generate procedural racing, standup, rescue, touring, and hydrofoil personal watercraft GLBs.
+
+```sh
+kiln meshjetski [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | racing stripe and sponson accent color in #RRGGBB hex (empty uses preset default) |
+| `-deck-color color` |  | upper deck and cowl color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall craft height in meters (0 uses preset default) |
+| `-hull-color color` |  | lower hull fiberglass/carbon color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall hull length in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `racing` | watercraft preset: racing, standup, rescue, touring, or hydrofoil |
+| `-seat-color color` |  | matte saddle seat and rubber footwell color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hull variation |
+| `-segments segments` | `20` | longitudinal hull and tube tessellation segments (8..64) |
+| `-sponsons` | `true` | add contoured side hull stabilizer sponsons |
+| `-steer-angle angle` |  | handlebar and jet-nozzle steering angle in degrees (-40..40) |
+| `-trim-color color` |  | metallic jet-nozzle, handlebar, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | maximum beam width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
