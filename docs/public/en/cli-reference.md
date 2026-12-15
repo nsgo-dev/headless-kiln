@@ -23802,6 +23802,26 @@ kiln meshspeakerstack [flags]
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing and subtle prop variation |
 
+## kiln meshdjbooth
+
+Generate procedural nightclub, vinyl, festival, lounge, portable, and cyberpunk DJ booth GLBs.
+
+```sh
+kiln meshdjbooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `neon` | lighting and finish color theme: neon, cyan, magenta, amber, or wood |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-laptop` | `true` | include angled DJ laptop stand and headphones |
+| `-lit` | `true` | include emissive LED facade, jog rings, and mixer meters |
+| `-monitors` | `true` | include flanking booth monitor speakers |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `club` | DJ booth preset: club, vinyl, festival, lounge, portable, or cyber |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for meter bars, sleeves, and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
