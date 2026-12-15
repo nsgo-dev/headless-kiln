@@ -22104,6 +22104,26 @@ kiln meshweathervane [flags]
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic variation seed |
 
+## kiln meshmonolith
+
+Generate procedural alien monolith, precursor pylon, Stonehenge ring, brutalist spire, eldritch shrine, and portal landmark GLBs.
+
+```sh
+kiln meshmonolith [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | primary material color: obsidian, granite, sandstone, basalt, or titanium (default: preset) |
+| `-floating` |  | levitate upper segments and orbiting rock shards |
+| `-glow` | `true` | include glowing alien or arcane energy fissures and conduits |
+| `-height height` | `6` | monolith height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `alien` | monolith preset: alien, precursor, stonehenge, brutalist, eldritch, or portal |
+| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for crater, shard, and fracture variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
