@@ -23697,6 +23697,26 @@ kiln meshhotdogcart [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
 | `-umbrella` | `true` | include tall striped octagonal vendor umbrella or canopy |
 
+## kiln meshcopier
+
+Generate procedural office photocopier, retro Xerox, blueprint plotter, desktop printer, shredder, and jammed copier GLBs.
+
+```sh
+kiln meshcopier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | body housing color: white, beige, gray, or black (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include lit touchscreen, scanner lamp, and status LEDs |
+| `-open` |  | raise top scanner/feeder lid exposing glass platen and scan bar |
+| `-out file` |  | output GLB file (required) |
+| `-paper` | `true` | include stacked output pages, blueprint rolls, and paper reams |
+| `-preset preset` | `office` | copier preset: office, retro, plotter, desktop, shredder, or jammed |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for paper scatter and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
