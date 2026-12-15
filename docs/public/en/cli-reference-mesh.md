@@ -16517,6 +16517,26 @@ kiln meshfireengine [flags]
 | `-style style` | `ladder` | fire engine style: ladder, pumper, or crash |
 | `-width width` | `2.6` | overall vehicle width in meters (> 0; auto-adjusted per style when unset) |
 
+## kiln meshboxtruck
+
+Generate procedural commercial moving box truck, refrigerated reefer truck, and armored cash-transport truck GLBs.
+
+```sh
+kiln meshboxtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth length` | `8.2` | overall truck length along Z in meters (4.8..12.0) |
+| `-height height` | `3.45` | overall truck height in meters (2.4..4.6) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable emissive headlights, taillights, and roof clearance markers |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | open rear cargo doors, deploy hydraulic liftgate/ramp, and populate interior cargo |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo arrangement and detail variation |
+| `-style style` | `moving` | box truck style: moving, reefer, or armored |
+| `-width width` | `2.5` | overall truck body width in meters (1.8..3.6) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
