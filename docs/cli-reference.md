@@ -16321,6 +16321,33 @@ kiln meshsatellite [flags]
 | `-solar-color color` | `#182d5a` | photovoltaic solar panel color in #RRGGBB hex |
 | `-wing-span span` | `6.4` | overall solar wing or radiator span in meters (> 0) |
 
+## kiln meshvolcano
+
+Generate procedural volcano terrain GLBs (stratovolcano, active, shield, island, obsidian).
+
+```sh
+kiln meshvolcano [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ash-color color` | `#4a4648` | volcanic ash and scree color in #RRGGBB hex |
+| `-base-radius radius` | `20` | outer base radius in meters (> 0) |
+| `-crater-depth depth` | `2.8` | summit crater depth in meters (>= 0 and \< height) |
+| `-crater-radius radius` | `3.6` | summit crater radius in meters (> 0 and \< base-radius) |
+| `-height height` | `12` | summit peak height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lava-color color` | `#ff4d12` | emissive molten lava color in #RRGGBB hex |
+| `-lava-flows flows` | `4` | number of radial lava flows or fissures (0..16) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `stratovolcano` | volcano preset: stratovolcano, active, shield, island, or obsidian |
+| `-rings rings` | `28` | radial terrain rings (6..128) |
+| `-rock-color color` | `#2b292c` | dark basalt rock color in #RRGGBB hex |
+| `-roughness-amp amplitude` | `0.65` | procedural terrain roughness amplitude in meters (>= 0) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `48` | angular segments around the cone (12..128) |
+| `-water-color color` | `#144a66` | ocean water ring color in #RRGGBB hex (island preset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
