@@ -20603,6 +20603,27 @@ kiln meshexitsign [flags]
 | `-style style` | `american` | exit sign style: american, runningman, or scifi |
 | `-width width` | `0.36` | overall sign width in meters (> 0) |
 
+## kiln meshbaggagebelt
+
+Generate procedural airport baggage claim carousel, factory powered roller conveyor, and sci-fi cargo bay magnetic transfer belt GLBs.
+
+```sh
+kiln meshbaggagebelt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `2.5` | overall assembly height including overhead gantry in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `7.2` | overall belt or carousel length along X in meters (> 0) |
+| `-lit` | `true` | enable overhead glowing carousel/status display and warning beacon |
+| `-luggage int` | `3` | number of suitcases or cargo crates resting on the belt (0..6) |
+| `-material preset` |  | material preset: stainless, industrial, painted, or titanium (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for curtain strip and luggage variation |
+| `-style style` | `carousel` | conveyor style: carousel, factory, or scifi |
+| `-width width` | `3.2` | overall belt or carousel width along Z in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
