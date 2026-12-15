@@ -25200,6 +25200,26 @@ kiln meshmanaforge [flags]
 | `-style style` | `arcane` | forge style: arcane, dwarven, or crystal |
 | `-width width` | `2.6` | overall forge width along X in meters (0.8..12.0) |
 
+## kiln meshspellcircle
+
+Generate procedural fantasy arcane ritual summoning circle, celestial runic floor seal, and candle sigil GLBs (arcane, summoning, celestial).
+
+```sh
+kiln meshspellcircle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `3` | overall circle depth in metres (> 0) |
+| `-glow` | `true` | enable emissive glow on runes, crystals, flames, and core sigils |
+| `-height metres` | `0.85` | overall height of raised ritual props in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-props` | `true` | include perimeter ritual props (crystal pedestals, candle clusters, or obelisk markers) |
+| `-seed seed` | `1` | deterministic PRNG seed for stone, crystal, and candle variation |
+| `-style style` | `arcane` | spell circle style: arcane, summoning, or celestial |
+| `-width metres` | `3` | overall circle width in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
