@@ -17863,6 +17863,33 @@ kiln meshhospital [flags]
 | `-wall-color color` |  | wall facade color in #RRGGBB hex (empty uses preset default) |
 | `-width width` | `24` | building width in meters (> 0) |
 
+## kiln meshmuseum
+
+Generate procedural museum building and gallery interior GLBs (pyramid, classical, spiral, victorian, gallery).
+
+```sh
+kiln meshmuseum [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#d9b24c` | gilded ornament, artifact, and gallery spotlight color in #RRGGBB hex |
+| `-banner-color color` | `#9e2a2b` | exhibition banner, velvet rope, and canvas color in #RRGGBB hex |
+| `-banners count` | `4` | hanging exhibition banner or wall-art count (0..16) |
+| `-columns count` | `8` | portico column or structural bay count (2..24) |
+| `-glass-color color` | `#8eb8cc` | glazed pyramid, skylight, pool, and vitrine glass color in #RRGGBB hex |
+| `-height height` | `16` | overall height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `36` | overall footprint length along X in meters (> 0) |
+| `-metal-color color` | `#5b6268` | structural steel, bronze mullion, dome, and frame color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-pedestals count` | `6` | artifact display or courtyard sculpture pedestal count (0..16) |
+| `-preset preset` | `pyramid` | museum preset: pyramid, classical, spiral, victorian, or gallery |
+| `-seed seed` | `1` | deterministic PRNG seed for artifact and ornament variation |
+| `-segments segments` | `24` | radial curve segments for domes, spirals, and columns (8..64) |
+| `-stone-color color` | `#ded6c6` | stone, marble, concrete, or terracotta wall color in #RRGGBB hex |
+| `-width width` | `28` | overall footprint width along Z in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
