@@ -14184,6 +14184,27 @@ kiln meshlighthousebeacon [flags]
 | `-style style` | `fresnel` | coastal beacon style: fresnel, breakwater, firebeacon |
 | `-width width` |  | overall X width in metres (0 uses style default; else in \[0.5, 50\]) |
 
+## kiln meshnetshed
+
+Generate procedural coastal fisherman's net shed, wharf gear shack, and stilt drying hut GLBs (english, shack, stilt).
+
+```sh
+kiln meshnetshed [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | footprint depth in meters (0 uses style default; 1.5..16) |
+| `-height height` |  | overall building height in meters (0 uses style default; 2.0..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamp` | `true` | include warm emissive harbor lantern or porch bulb |
+| `-nets` | `true` | include draped or hanging fishing nets with floats |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include coastal gear props (fish boxes, oars, coiled rope, buoys, workbench, ladder) |
+| `-seed seed` | `1` | deterministic PRNG seed for siding, net, and prop variation |
+| `-style style` | `english` | net shed style: english, shack, or stilt |
+| `-width width` |  | footprint width in meters (0 uses style default; 1.5..12) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
