@@ -6462,6 +6462,25 @@ kiln texcrystalvein [flags]
 | `-tint #RRGGBB` |  | optional crystal #RRGGBB hex \`color\` override |
 | `-wear wear` | `0.35` | cavern dust, crystal chipping, and rock erosion wear (0..1) |
 
+## kiln texfabricvelvet
+
+Synthesize seamless procedural royal crimson velvet, gold-on-burgundy Baroque damask brocade, and gothic crushed indigo velvet PBR textures.
+
+```sh
+kiln texfabricvelvet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeat` | `3` | pattern tiling repeat count per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for pile, mottling, and crease variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `royal` | velvet fabric style (royal, damask, crushed) |
+| `-tint override` |  | optional hex color override (e.g. #8B1A2B or 1A6B3C) |
+| `-wear wear` | `0.15` | fabric rubbing, fray, and aging wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
