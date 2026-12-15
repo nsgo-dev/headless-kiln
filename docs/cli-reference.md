@@ -22737,6 +22737,25 @@ kiln meshbathyscaphe [flags]
 | `-seed seed` | `42` | deterministic PRNG seed |
 | `-skids` | `true` | include protective bottom landing skids |
 
+## kiln meshwheelchair
+
+Generate procedural hospital, vintage, electric, sports, abandoned, and sci-fi wheelchair GLBs.
+
+```sh
+kiln meshwheelchair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | frame material finish: chrome, black, wood, rusted, or scifi (empty uses preset default) |
+| `-footrests` | `true` | include hinged front footrest plates |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `hospital` | wheelchair preset: hospital, vintage, electric, sports, abandoned, or scifi |
+| `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-spokes spokes` | `12` | number of radial wheel spokes (8..20) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
