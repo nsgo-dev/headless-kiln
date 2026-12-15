@@ -21089,6 +21089,25 @@ kiln meshlootbox [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
 
+## kiln meshammobox
+
+Generate procedural military ammo can, artillery crate, belted LMG box, open resupply box, sci-fi energy pack, and stacked pallet GLBs.
+
+```sh
+kiln meshammobox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: olive, tan, wood, black, or scifi (default: preset finish) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open` |  | open lid or hatch to reveal internal ammo |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `can` | ammo box preset: can, crate, open, belted, scifi, or stack |
+| `-rounds int` | `12` | number of visible brass cartridges or energy cells (0..24) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
