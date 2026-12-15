@@ -25401,6 +25401,25 @@ kiln meshbeerbarrel [flags]
 | `-style style` | `keg` | barrel composition style: keg, rack, or cluster |
 | `-width width` |  | overall width along X in meters (0 = style default; 0.3..6.0) |
 
+## kiln meshdungeoncell
+
+Generate procedural medieval stone dungeon cell, hanging iron gibbet cage, and sci-fi detention cell GLBs.
+
+```sh
+kiln meshdungeoncell [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3` | cell depth in meters (> 0) |
+| `-height height` | `3` | cell height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open open` |  | door open fraction in \[0, 1\] |
+| `-seed seed` | `1` | deterministic PRNG seed for stone and prop variation |
+| `-style style` | `medieval` | cell style: medieval, cage, or scifi |
+| `-width width` | `3.2` | cell width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
