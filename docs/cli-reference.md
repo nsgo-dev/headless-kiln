@@ -22461,6 +22461,26 @@ kiln meshbuoy [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and hardware variation |
 
+## kiln meshfountainplaza
+
+Generate procedural civic town-square fountain plaza GLBs with tiered fountains, radial paving, curved benches, lamps, and planters.
+
+```sh
+kiln meshfountainplaza [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-benches benches` | `4` | number of curved perimeter benches (0..6) |
+| `-finish finish` |  | stone finish override: limestone, marble, terracotta, granite, or mossy (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamps lamps` | `4` | number of perimeter lamps (0..6) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `european` | plaza preset: european, courtyard, modern, fantasy, garden, or ruined |
+| `-scale scale` | `1` | uniform plaza scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for paving, foliage, and weathering variation |
+| `-water` | `true` | include reflective water pool and arcing splash jets |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
