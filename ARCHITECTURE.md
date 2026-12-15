@@ -35,7 +35,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/examples` | Reference scenes and sculpts (`pelican`, `sculpt`) and the 2D scene `hop`, exercised by CLI tests. |
 | `apps/preview` | Independent NSGo desktop viewer (`kiln-preview`) embedding `apps/kiln/pkg/modelview` with inspection controls, file watching and the preview endpoint so `kiln preview` reuses its window. |
 | `docs` | User authoring guide ([authoring.md](docs/authoring.md)), generated [cli-reference.md](docs/cli-reference.md) and architecture subjects. |
-| `.github/workflows/ci.yml` | Runs `go vet` and `go test` in `apps/kiln` on macOS, Windows and Linux. |
+| `.github/workflows/ci.yml` | Runs `go vet` and `go test` in `apps/kiln` on macOS, Windows and Linux; a pull request skips macOS and Windows unless `.github/scripts/desktop-scope.sh` finds a change that can behave differently there. |
 
 ## Boundaries
 
@@ -73,7 +73,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 - `kiln assets` tests replay recorded library responses from an `httptest` server (`internal/assets/assetstest`) and use go-keyring's mock keychain; `KILN_LIVE_ASSETS=1` adds a smoke test against the real libraries.
 - `kiln gen` and `kiln character` tests script both providers with `httptest` fakes, job polling, multipart edits and uploads included, so no test reaches a billed endpoint.
-- `go vet ./...` and `go test ./...` from `apps/kiln` verify builds and tests across macOS, Windows and Linux in CI.
+- `go vet ./...` and `go test ./...` from `apps/kiln` verify builds and tests across macOS, Windows and Linux in CI on every push to main, and on pull requests that touch per-system code, the module graph or goldens.
 - Tests enforce format descriptions that match their parsers' switches and accept every format file in the repository, same-run pixel determinism, cross-architecture pose goldens (`1e-4`), tolerant pixel goldens (`<= 64x36`), diagnostic code table coverage, generated [docs/cli-reference.md](docs/cli-reference.md) parity and every runnable snippet in [docs/authoring.md](docs/authoring.md) and the READMEs.
 
 ## Subjects

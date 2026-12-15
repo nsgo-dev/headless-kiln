@@ -1,6 +1,6 @@
 name: CI
 
-# Vets apps/kiln and runs its tests on macOS, Windows and Linux for every push to main and every pull request; the renders are pure Go on the CPU, so they need no GPU on the runners.
+# Vets apps/kiln and runs its tests on macOS, Windows and Linux for every push to main, and on Linux for every pull request; the renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds the macOS and Windows legs only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, because those legs take the organization's shared hosted runners (about 20, 5 of them macOS) from every other repository.
 
 on:
   push:
@@ -16,15 +16,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    # The Linux leg's Cirun VM rather than a hosted runner, so deciding costs no shared slot; fork pull requests get no repository variables and fall back to ubuntu-latest.
+    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    outputs:
+      os: ${{ steps.scope.outputs.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and its first parent, the base branch it merges into.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Scope
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          desktop=true
+          if [ "$EVENT" = pull_request ]; then
+            # A failure, such as a merge commit without its parent, keeps every leg.
+            if out=$(.github/scripts/desktop-scope.sh HEAD^1 HEAD); then
+              desktop=${out##*=}
+            else
+              echo "::warning::desktop-scope.sh failed; running every leg"
+            fi
+          fi
+          if [ "$desktop" = true ]; then
+            echo 'os=["macos-latest","windows-latest","ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "No change reaches code that differs on macOS or Windows; testing on Linux only." >> "$GITHUB_STEP_SUMMARY"
+            echo 'os=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: test (${{ matrix.os }})
+    needs: scope
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - macos-latest
-          - windows-latest
-          - ubuntu-latest
+        os: ${{ fromJSON(needs.scope.outputs.os) }}
     # NSGO_TEST_RUNNER=cirun-linux and NSGO_WINDOWS_RUNNER=cirun-windows move the Linux and Windows legs to GCP Spot VMs defined in nsgo-dev/.cirun, outside the organization's 20 shared runners; the run ID suffix ties each VM to its job, and fork pull requests get no repository variables and keep the hosted runners.
     runs-on: ${{ matrix.os == 'ubuntu-latest' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
     defaults:
