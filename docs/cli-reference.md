@@ -17166,6 +17166,33 @@ kiln meshhelipad [flags]
 | `-steel-color color` | `#606a73` | structural steel truss and frame color in #RRGGBB hex |
 | `-windsock` | `true` | add windsock pole or atmospheric sensor mast |
 
+## kiln meshwarehouse
+
+Generate procedural industrial logistics, brick harbor, Quonset, sawtooth, and sci-fi cargo warehouse GLBs.
+
+```sh
+kiln meshwarehouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | bollard, skylight, and status light color in #RRGGBB hex (defaults to preset palette) |
+| `-dock-bays bays` | `3` | number of loading or freight bays (1..12) |
+| `-door-color color` |  | bay door and shutter color in #RRGGBB hex (defaults to preset palette) |
+| `-door-open fraction` |  | bay door open fraction (0..1) |
+| `-height height` | `7` | main wall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `24` | building length along X in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `logistics` | warehouse preset: logistics, brick, quonset, sawtooth, or scifi |
+| `-roof-color color` |  | roof and rooftop unit color in #RRGGBB hex (defaults to preset palette) |
+| `-roof-pitch angle` | `22` | roof pitch angle in degrees (5..60) |
+| `-seed seed` | `1` | deterministic PRNG seed for rooftop and hardware layout variation |
+| `-segments segments` | `24` | curved and cylindrical segments (8..64) |
+| `-trim-color color` |  | dock, structural steel, and trim color in #RRGGBB hex (defaults to preset palette) |
+| `-wall-color color` |  | exterior wall color in #RRGGBB hex (defaults to preset palette) |
+| `-width width` | `14` | building width along Z in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
