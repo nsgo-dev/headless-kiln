@@ -16818,6 +16818,26 @@ kiln meshferryboat [flags]
 | `-style style` | `carferry` | ferry style: carferry, commuter, or heritage |
 | `-width width` | `9.6` | hull beam width in meters (3.5..36) |
 
+## kiln meshcontainership
+
+Generate procedural container freighter, coastal feeder, and bulk carrier ship GLBs (panamax, feeder, bulk).
+
+```sh
+kiln meshcontainership [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `180` | overall ship length depth in meters (> 0) |
+| `-height height` | `42` | overall vessel height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing bridge windows, deck floodlights, and navigation lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for container color and stack variation |
+| `-stacks tiers` | `3` | ISO container stack height tiers (0..5) |
+| `-style style` | `panamax` | freighter style: panamax, feeder, or bulk |
+| `-width width` | `32` | hull beam width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
