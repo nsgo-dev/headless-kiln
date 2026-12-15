@@ -14205,6 +14205,26 @@ kiln meshnetshed [flags]
 | `-style style` | `english` | net shed style: english, shack, or stilt |
 | `-width width` |  | footprint width in meters (0 uses style default; 1.5..12) |
 
+## kiln meshairshipdock
+
+Generate procedural airship mooring dock and sky-port tower GLBs (steampunk, fantasy, dieselpunk).
+
+```sh
+kiln meshairshipdock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacons` | `true` | include glowing approach beacons or hanging sky-lanterns |
+| `-depth depth` |  | overall gangway or pier depth in meters (0 uses style default) |
+| `-gangway` | `true` | include extendable boarding gangway bridge or ramp |
+| `-height height` |  | mooring mast or tower height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and wind variation |
+| `-style style` | `steampunk` | airship dock style: steampunk, fantasy, or dieselpunk |
+| `-width width` |  | overall dock base or pier width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
