@@ -18916,6 +18916,26 @@ kiln meshcryochamber [flags]
 | `-style style` | `vertical` | cryo chamber style: vertical, horizontal, or industrial |
 | `-width width` |  | chamber width in meters (0 uses style default; 0.50..4.50) |
 
+## kiln meshmedcabinet
+
+Generate procedural first-aid, sci-fi bio-gel, and vintage hospital medical cabinet GLBs.
+
+```sh
+kiln meshmedcabinet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | cabinet depth in meters (0 uses style default) |
+| `-height height` |  | cabinet height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing status cross, bio-gel light, or diagnostic screen |
+| `-o file` |  | output GLB file (required) |
+| `-open opening` | `0.45` | hinged door opening fraction in \[0.0, 1.0\] |
+| `-seed seed` | `1` | deterministic PRNG seed for interior supply placement |
+| `-style style` | `firstaid` | cabinet style: firstaid, scifi, or vintage |
+| `-width width` |  | cabinet width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
