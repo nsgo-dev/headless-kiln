@@ -6785,6 +6785,25 @@ kiln texcourtmaple [flags]
 | `-tint #RRGGBB` |  | optional wood base #RRGGBB hex \`color\` override |
 | `-wear wear` | `0.25` | scuffing, varnish dulling, and traffic wear (0..1) |
 
+## kiln texclaycourt
+
+Synthesize seamless procedural tennis clay court (red Roland-Garros, green Har-Tru) and groomed baseball infield dirt PBR maps.
+
+```sh
+kiln texclaycourt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `3` | pattern sweep or rake repeat count per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for grit, mottling, and scuff patterns |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `redclay` | surface style (redclay, greenclay, infield) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex base color override |
+| `-wear wear` | `0.35` | surface wear, scuff, and loose-dust intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
