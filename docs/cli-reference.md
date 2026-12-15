@@ -22717,6 +22717,26 @@ kiln meshcannonball [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cast-iron pitting and placement jitter |
 
+## kiln meshbathyscaphe
+
+Generate procedural deep-ocean research submersible, bathyscaphe, ROV, solo explorer, steampunk, and sci-fi mini-sub GLBs.
+
+```sh
+kiln meshbathyscaphe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arms` | `true` | include articulated robotic manipulator claws |
+| `-color palette` |  | hull color palette: yellow, orange, white, navy, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lights` | `true` | include emissive front LED/halogen floodlight array |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `research` | submersible preset: research, trieste, rov, solo, steampunk, or scifi |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `42` | deterministic PRNG seed |
+| `-skids` | `true` | include protective bottom landing skids |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
