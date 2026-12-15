@@ -23407,6 +23407,25 @@ kiln meshmetaldetector [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement and sensor angle variation |
 | `-tray` | `true` | include adjacent security bin tray table or field gear tray |
 
+## kiln meshpitstop
+
+Generate procedural motorsport pit-stop gantry, pit-wall stand, paddock garage, fuel rig, start/finish arch, and tire barrier GLBs.
+
+```sh
+kiln meshpitstop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive pit-release LED lights and telemetry screens |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `gantry` | pit-stop preset: gantry, pitwall, garage, fuelrig, startarch, or tires |
+| `-scale scale` | `1` | uniform world scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
+| `-team color` | `red` | team livery color: red, blue, silver, yellow, or green |
+| `-tires tires` | `4` | number of stacked slick racing tires (2..8) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
