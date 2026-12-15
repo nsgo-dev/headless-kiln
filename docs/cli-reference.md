@@ -21401,6 +21401,26 @@ kiln meshabacus [flags]
 | `-stand` |  | mount the abacus on an angled desk display easel or plinth |
 | `-value number` | `12345` | deterministic non-negative number displayed by bead positions |
 
+## kiln meshworkbench
+
+Generate procedural crafting workbench prop GLBs (garage, carpenter, weapon, electronics, alchemist, scifi).
+
+```sh
+kiln meshworkbench [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: garage, oak, industrial, weathered, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pegboard` | `true` | include vertical tool pegboard, hutch, or gantry with overhead light |
+| `-preset preset` | `garage` | workbench preset: garage, carpenter, weapon, electronics, alchemist, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop placement variation |
+| `-tools` | `true` | populate desktop and backpanel with hand tools and station props |
+| `-vise` | `true` | include cast-iron, wooden, or pneumatic bench vise |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
