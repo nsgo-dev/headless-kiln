@@ -13960,6 +13960,27 @@ kiln meshfishrack [flags]
 | `-style style` | `drying` | fish rack style: drying (Nordic stockfish A-frame), market (harbor ice stall), or rods (pier rod stand) |
 | `-width width` |  | overall rack or stall width in meters (0 uses style default) |
 
+## kiln meshfloatingdock
+
+Generate procedural floating dock, barrel raft pontoon, and lakeside swim platform GLBs (marina, barrel, swim).
+
+```sh
+kiln meshfloatingdock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cleats cleats` | `-1` | number of mooring cleats or corner rope posts (-1 uses style default; 0..12) |
+| `-depth depth` |  | dock depth along Z in meters (0 uses style default; 1.5..24.0) |
+| `-height height` |  | dock deck height above float base in meters (0 uses style default; 0.25..1.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on shore-power beacon, oil lantern, or solar corner light |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include style-specific deck props (pedestal, crate/lantern, swim ladder & diving board) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, drum, and prop variation |
+| `-style style` | `marina` | floating dock style: marina, barrel, or swim |
+| `-width width` |  | dock width along X in meters (0 uses style default; 1.5..16.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
