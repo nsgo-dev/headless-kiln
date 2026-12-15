@@ -7485,6 +7485,25 @@ kiln texdamagedplaster [flags]
 | `-tint tint` | `natural` | plaster color tint (natural, ochre, terracotta, chalk, sage, slate, or #RRGGBB) |
 | `-wear wear` | `0.38` | plaster spalling and peeling wear factor (0..1) |
 
+## kiln texmarbleslab
+
+Synthesize seamless procedural veined architectural marble slab PBR textures across Carrara, Nero Marquina, and Verde Alpi styles.
+
+```sh
+kiln texmarbleslab [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | slab tile repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for vein and slab variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `carrara` | marble slab style (carrara, nero, verde) |
+| `-tint tint` | `natural` | mineral color tint (natural, ivory, champagne, slate, emerald, obsidian, or #RRGGBB) |
+| `-wear wear` | `0.25` | surface acid-etching and scuff wear roughness intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
