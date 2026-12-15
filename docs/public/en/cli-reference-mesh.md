@@ -20493,6 +20493,26 @@ kiln meshpalletjack [flags]
 | `-style style` | `manual` | pallet jack style: manual, electric, or scissor |
 | `-width metres` |  | overall width in metres (0 uses style default) |
 
+## kiln meshshopcart
+
+Generate procedural supermarket shopping cart, warehouse flatbed platform push cart, and compact double-basket rolling trolley GLBs (grocery, flatbed, double).
+
+```sh
+kiln meshshopcart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height metres` | `1.02` | overall cart height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `1.05` | overall cart length in metres (> 0) |
+| `-material preset` | `chrome` | material preset: chrome, galvanized, painted, or weathered |
+| `-out .glb` |  | output .glb file (required) |
+| `-seat` | `true` | include fold-down child seat flap (grocery) or rear utility/purse tray (flatbed, double) |
+| `-seed seed` | `1` | deterministic PRNG seed for caster swivel angles and subtle prop variation |
+| `-style style` | `grocery` | cart style: grocery, flatbed, or double |
+| `-width metres` | `0.6` | overall cart width in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
