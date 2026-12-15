@@ -18384,6 +18384,33 @@ kiln meshtaxi [flags]
 | `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses preset default) |
 | `-width width` |  | overall vehicle width in meters (0 uses preset default) |
 
+## kiln meshfiretruck
+
+Generate procedural aerial-ladder, pumper, airport ARFF, wildland brush, and vintage fire truck GLBs.
+
+```sh
+kiln meshfiretruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chrome-color color` |  | chrome grille, bumper, and ladder color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall cab/body height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder-angle degrees` | `22` | aerial ladder or turret elevation degrees (0..80) |
+| `-ladder-extend extension` | `0.35` | aerial ladder or turret boom extension factor (0..1) |
+| `-ladder-yaw degrees` |  | turntable or turret yaw degrees (-180..180) |
+| `-length length` |  | overall vehicle length in meters (0 uses preset default) |
+| `-light-color color` |  | emissive emergency lightbar color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | cab and body paint color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `ladder` | fire truck preset: ladder, pumper, airport, brush, or vintage |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and hardware variation |
+| `-segments segments` | `20` | radial segments for wheels, cylinders, and bells (8..48) |
+| `-stripe-color color` |  | reflective stripe or brass accent color in #RRGGBB hex (empty uses preset default) |
+| `-tire-color color` |  | matte rubber tire color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
