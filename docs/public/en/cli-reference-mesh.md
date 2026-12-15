@@ -15552,6 +15552,27 @@ kiln meshforgehearth [flags]
 | `-style style` | `medieval` | forge hearth style: medieval, dwarven, or portable |
 | `-width width` | `1.8` | hearth body width in meters (0.6..6.0) |
 
+## kiln meshpipeorgan
+
+Generate procedural cathedral, baroque, and haunted-manor pipe organ GLBs with multi-tier flue pipes, console manuals, drawstops, and pedalboard.
+
+```sh
+kiln meshpipeorgan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.2` | overall organ case depth in meters (0.5..30) |
+| `-height height` | `6.4` | overall organ case height in meters (0.5..30) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable warm glowing music-desk lamps and candelabra sconces |
+| `-manuals manuals` | `3` | number of stacked keyboard manuals (1..4) |
+| `-o file` |  | output GLB file (required) |
+| `-pipes pipes` | `35` | number of facade flue pipes (9..81) |
+| `-seed seed` | `1` | deterministic PRNG seed for drawstop registration and pipe variation |
+| `-style style` | `cathedral` | organ style: cathedral, baroque, or manor |
+| `-width width` | `4.8` | overall organ case width in meters (0.5..30) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
