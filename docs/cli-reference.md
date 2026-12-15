@@ -21342,6 +21342,26 @@ kiln meshastrolabe [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `42` | deterministic PRNG seed for star pointers and ring orientations |
 
+## kiln meshsundial
+
+Generate procedural sundial prop GLBs (garden, armillary, roman, ancient, plaza, puzzle).
+
+```sh
+kiln meshsundial [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `stone` | material finish: stone, marble, verdigris, bronze, or sandstone |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-latitude angle` | `45` | gnomon inclination angle in degrees (15..65) |
+| `-moss` |  | include weathered moss trim on plinth and pedestal |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `garden` | sundial preset: garden, armillary, roman, ancient, plaza, or puzzle |
+| `-scale scale` | `1` | overall uniform scale multiplier (0.1..20) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and puzzle ring variation |
+| `-steps steps` | `2` | number of plinth steps (1..3) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
