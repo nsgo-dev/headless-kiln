@@ -17540,6 +17540,32 @@ kiln meshjetty [flags]
 | `-width width` | `3.6` | walkway deck width in meters (1..24) |
 | `-wood-color color` | `#8b623f` | weathered timber, teak, and thatch color in #RRGGBB hex |
 
+## kiln meshlaunchsite
+
+Generate procedural rocket launchsite megastructure GLBs (orbital, silo, seaplatform, massdriver, retro).
+
+```sh
+kiln meshlaunchsite [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-concrete-color color` | `#8a8d91` | reinforced concrete pad and bunker color in #RRGGBB hex |
+| `-door-open fraction` | `0.45` | blast door slide, swing-arm retraction, or sled fraction (0..1) |
+| `-glow-color color` | `#38d8ff` | emissive beacon, floodlight, and accelerator coil color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-masts masts` | `4` | number of perimeter lightning or floodlight masts (0..12) |
+| `-o file` |  | output GLB file (required) |
+| `-pad-radius radius` | `18` | overall launchpad base radius in meters (> 0) |
+| `-preset preset` | `orbital` | launchsite preset: orbital, silo, seaplatform, massdriver, or retro |
+| `-seed seed` | `1` | deterministic PRNG seed for layout variation |
+| `-segments segments` | `20` | radial cylinder and sphere segments (8..64) |
+| `-steel-color color` | `#b83a2b` | painted steel tower, truss, and blast-door color in #RRGGBB hex |
+| `-swing-arms coils` | `4` | number of umbilical swing arms, service platforms, or accelerator coils (0..12) |
+| `-tank-color color` | `#e6e9ec` | cryogenic tank, dome, and crew walkway color in #RRGGBB hex |
+| `-tower-height height` | `32` | umbilical tower, crane, or railgun ramp height in meters (> 0) |
+| `-warning-color color` | `#e8a820` | hazard bollard, stripe, and clamp color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
