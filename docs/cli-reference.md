@@ -23053,6 +23053,26 @@ kiln meshtaiko [flags]
 | `-sticks` | `true` | include paired wooden bachi drumsticks |
 | `-studs studs` | `24` | brass rim studs count per row (16..40) |
 
+## kiln meshkotatsu
+
+Generate procedural Japanese kotatsu heated table setpieces (classic, ryokan, modern, round, summer, hearth).
+
+```sh
+kiln meshkotatsu [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | fabric color theme: indigo, crimson, plaid, cream, or matcha (empty uses preset default) |
+| `-cushions cushions` | `4` | number of zabuton floor cushions or zaisu chairs (0..4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `classic` | kotatsu preset: classic, ryokan, modern, round, summer, or hearth |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and fabric variation |
+| `-tatami` | `true` | include woven tatami floor mat base with brocade border |
+| `-tea` | `true` | include teapot, teacups, and mikan tangerine bowl (or preset tabletop props) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
