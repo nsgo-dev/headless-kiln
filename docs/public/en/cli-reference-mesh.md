@@ -15512,6 +15512,26 @@ kiln meshbeekeeping [flags]
 | `-supers boxes` | `2` | number of stacked hive super boxes (1..5) |
 | `-width width` | `1.6` | assembly width in meters (> 0) |
 
+## kiln meshboilermachine
+
+Generate procedural industrial and steampunk riveted iron steam boiler GLBs with pressure gauges, valves, and furnace piping (horizontal, vertical, steampunk).
+
+```sh
+kiln meshboilermachine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target overall depth in meters (0 = style default) |
+| `-height meters` |  | target overall height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing firebox coal grate and backlit pressure gauges |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for coal bed, gauge needles, and valve angles |
+| `-style style` | `horizontal` | boiler style: horizontal, vertical, or steampunk |
+| `-valves int` | `3` | number of handwheel valve assemblies (0..8) |
+| `-width meters` |  | target overall width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
