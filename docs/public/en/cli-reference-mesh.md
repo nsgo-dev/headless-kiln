@@ -17714,6 +17714,26 @@ kiln meshyachtboat [flags]
 | `-style style` | `superyacht` | motor yacht style: superyacht, express, explorer |
 | `-width meters` | `7.6` | hull beam width along X in meters (3.0..24.0) |
 
+## kiln meshcannonfield
+
+Generate procedural Napoleonic field cannon, naval broadside carronade, and fortress siege gun GLBs.
+
+```sh
+kiln meshcannonfield [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ammo` | `true` | include stacked pyramid of cast-iron cannonballs and sponge-rammer rod beside carriage |
+| `-depth depth` |  | overall depth in meters (0 uses natural style depth) |
+| `-elev degrees` | `5` | barrel elevation degrees in \[-5, 25\] |
+| `-height height` |  | overall height in meters (0 uses natural style height) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wood and shot variation |
+| `-style style` | `field` | artillery style: field, naval, or fortress |
+| `-width width` |  | overall width in meters (0 uses natural style width) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
