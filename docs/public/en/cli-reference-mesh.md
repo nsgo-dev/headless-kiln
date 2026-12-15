@@ -19552,6 +19552,27 @@ kiln meshcargotruck [flags]
 | `-style style` | `military` | truck style: military, boxvan, or scifi |
 | `-width width` |  | overall truck width along X in meters (0 uses style default) |
 
+## kiln meshbridgearch
+
+Generate procedural modular stone viaduct, riveted steel truss, and Japanese timber taiko-bashi arch bridge GLBs.
+
+```sh
+kiln meshbridgearch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arches count` |  | arch span count (1..6; 0 uses style default) |
+| `-height height` |  | bridge height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall bridge length along X in meters (0 uses style default) |
+| `-lit` |  | add bridge lanterns with warm emissive glow |
+| `-material preset` |  | material preset: granite, sandstone, weathered, riveted, rusted, vermilion, or cedar (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry, plank, and weathering variation |
+| `-style style` | `stone` | bridge style: stone, steel, or timber |
+| `-width width` |  | roadway width along Z in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
