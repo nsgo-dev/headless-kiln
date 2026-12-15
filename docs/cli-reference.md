@@ -19552,6 +19552,32 @@ kiln meshserverrack [flags]
 | `-units count` |  | rack unit count U in \[4, 48\] (0 uses preset default) |
 | `-width width` |  | cabinet width in meters (0 uses preset default) |
 
+## kiln meshjukebox
+
+Generate procedural jukebox hero prop GLBs (wurlitzer, chrome, wallbox, cyberpunk, steampunk).
+
+```sh
+kiln meshjukebox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-buttons buttons` |  | selection bank push-buttons (4..40, 0 = preset default) |
+| `-chrome-color color` |  | mirror chrome or brass trim color in #RRGGBB hex (empty = preset default) |
+| `-depth depth` |  | cabinet depth in meters (0 = preset default) |
+| `-grille-color color` |  | speaker grille cloth or baffle color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall prop height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-neon-a-color color` |  | primary emissive neon color in #RRGGBB hex (empty = preset default) |
+| `-neon-b-color color` |  | secondary emissive neon or title backlight color in #RRGGBB hex (empty = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `wurlitzer` | jukebox preset: wurlitzer, chrome, wallbox, cyberpunk, or steampunk |
+| `-records records` |  | visible vinyl records, pages, bars, or gears (1..24, 0 = preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical and light variation |
+| `-segments segments` | `20` | radial arch and dome segments (8..64) |
+| `-width width` |  | cabinet width in meters (0 = preset default) |
+| `-wood-color color` |  | cabinet wood, paint, or chassis color in #RRGGBB hex (empty = preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
