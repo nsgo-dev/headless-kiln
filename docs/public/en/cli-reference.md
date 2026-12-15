@@ -25420,6 +25420,27 @@ kiln meshdungeoncell [flags]
 | `-style style` | `medieval` | cell style: medieval, cage, or scifi |
 | `-width width` | `3.2` | cell width in meters (> 0) |
 
+## kiln meshdarttrap
+
+Generate procedural dungeon wall dart, arrow-slit volley, and mechanical sawblade trap GLBs (temple, arrow, saw).
+
+```sh
+kiln meshdarttrap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armed` | `true` | include protruding poison darts, loaded steel bolts, or extended spinning sawblade |
+| `-depth depth` | `1.2` | overall trap depth including floor trigger or blade track in meters (0.4..5.0) |
+| `-glow` | `true` | illuminate glowing poison tips and warning/runic indicator accents |
+| `-height height` | `2` | wall block height in meters (0.8..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry relief and dart stagger variation |
+| `-style style` | `temple` | trap style: temple, arrow, or saw |
+| `-trigger` | `true` | include floor pressure plate, tripwire assembly, or extended blade floor track |
+| `-width width` | `1.6` | wall trap width in meters (0.6..6.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
