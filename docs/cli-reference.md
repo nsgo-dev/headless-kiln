@@ -21244,6 +21244,26 @@ kiln meshjetpack [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for surface detail variation |
 | `-wings` |  | include deployable stabilizer wings |
 
+## kiln meshorrery
+
+Generate procedural clockwork brass orrery, armillary sphere, holographic star-map, and arcane celestial prop GLBs.
+
+```sh
+kiln meshorrery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface material finish: brass, bronze, gold, holo, or arcane (default: preset-matched) |
+| `-glow` | `true` | enable emissive sun, astral crystal, or hologram core glow |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-planets planets` | `6` | number of orbiting planets (3..8) |
+| `-preset preset` | `clockwork` | orrery preset: clockwork, armillary, holo, arcane, desk, or grand |
+| `-rings rings` | `3` | number of concentric celestial rings (2..5) |
+| `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for orbital phases and inclinations |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
