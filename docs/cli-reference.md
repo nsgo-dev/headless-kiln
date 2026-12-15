@@ -20690,6 +20690,26 @@ kiln meshsurfboard [flags]
 | `-stand` |  | include an upright wooden display stand |
 | `-stripe stripe` | `classic` | board color and stripe theme: classic, tropical, wood, neon, or vintage |
 
+## kiln mesharchery
+
+Generate procedural archery target, tripod easel, bow rack, quiver, kyudo mato, and training range GLBs (medieval, olympic, range, kyudo, quiver, strawbale).
+
+```sh
+kiln mesharchery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arrows arrows` | `5` | number of embedded arrows in target (0..12) |
+| `-bows bows` | `2` | number of bows on rack or stand (0..4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | archery preset: medieval, olympic, range, kyudo, quiver, or strawbale |
+| `-quiver` | `true` | include standing leather quiver filled with arrows |
+| `-scale scale` | `1` | uniform world scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for arrow dispersion and wood variation |
+| `-theme theme` |  | material theme: medieval, olympic, woodland, or kyudo (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
