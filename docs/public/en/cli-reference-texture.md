@@ -7789,6 +7789,25 @@ kiln texmossybark [flags]
 | `-tint tint` | `forest` | woodland bark and moss tint (forest, emerald, autumn, lichen, charred) |
 | `-wear wear` | `0.4` | moss and lichen growth coverage wear intensity (0..1) |
 
+## kiln texsandstonewall
+
+Synthesize seamless procedural Sahara ashlar sandstone, Petra rose-red stratified temple masonry, and sun-baked adobe mudbrick plaster PBR maps.
+
+```sh
+kiln texsandstonewall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `4` | masonry course repeat factor per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for block layout, strata, and erosion |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `ashlar` | sandstone masonry style (ashlar, petra, adobe) |
+| `-tint #RRGGBB` |  | optional base sandstone #RRGGBB hex color \`override\` |
+| `-wear factor` | `0.35` | wind erosion, plaster spalling, and mortar recession factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
