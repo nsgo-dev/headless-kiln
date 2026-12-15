@@ -24389,6 +24389,27 @@ kiln meshdropcrate [flags]
 | `-style style` | `orbital` | drop crate style: orbital, airdrop, or medical |
 | `-width width` | `1.2` | crate body width along X in meters (> 0) |
 
+## kiln meshbiolab
+
+Generate procedural sci-fi xenobiology lab workstation, specimen containment chamber, and DNA sequencer GLBs (bench, chamber, sequencer).
+
+```sh
+kiln meshbiolab [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall station depth in meters (0 uses style default) |
+| `-glass` | `true` | include transparent containment glass or glovebox hood |
+| `-height height` |  | overall station height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-monitors` | `true` | include angled analysis monitors or telemetry screen |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for specimen and detail variation |
+| `-style style` | `bench` | biolab station style: bench, chamber, or sequencer |
+| `-vials vials` | `6` | number of specimen vials or reagent canisters (0..12) |
+| `-width width` |  | overall station width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
