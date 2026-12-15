@@ -17407,6 +17407,33 @@ kiln meshcatwalk [flags]
 | `-steel-color color` | `#4c5560` | structural steel I-beam and column color in #RRGGBB hex |
 | `-width width` | `1.4` | walkway deck width in meters (> 0) |
 
+## kiln meshmonastery
+
+Generate procedural monastery landmark GLBs (abbey, tibetan, zen, meteora, ruined).
+
+```sh
+kiln meshmonastery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | courtyard, moss, bell, and finial accent color in #RRGGBB hex (default: preset palette) |
+| `-bays bays` | `5` | architectural bays or arches per facade (2..10) |
+| `-depth depth` | `18` | compound footprint depth in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `abbey` | monastery preset: abbey, tibetan, zen, meteora, or ruined |
+| `-roof-color color` |  | roof tile, slate, or gold color in #RRGGBB hex (default: preset palette) |
+| `-roof-pitch degrees` | `32` | roof pitch degrees (10..60) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and silhouette variation |
+| `-segments segments` | `16` | radial segments for columns, domes, lanterns, and crags (8..48) |
+| `-tower-height height` | `14.5` | bell tower, sanctuary, or dome height in meters (> 0) |
+| `-trim-color color` |  | stone trim, cornice, or crag color in #RRGGBB hex (default: preset palette) |
+| `-wall-color color` |  | primary masonry or whitewash wall color in #RRGGBB hex (default: preset palette) |
+| `-wall-height height` | `4.6` | main cloister or hall height in meters (> 0) |
+| `-width width` | `18` | compound footprint width in meters (> 0) |
+| `-wood-color color` |  | carved timber balcony, door, and column color in #RRGGBB hex (default: preset palette) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
