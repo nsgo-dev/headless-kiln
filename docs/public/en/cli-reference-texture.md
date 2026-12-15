@@ -7203,6 +7203,25 @@ kiln texchainlinkfence [flags]
 | `-tint tint` | `zinc` | wire coating or metal finish tint (zinc, steel, green, black, rust) |
 | `-wear wear` | `0.3` | oxidation, rust, and vinyl chipping wear intensity (0..1) |
 
+## kiln texcarbonhoneycomb
+
+Synthesize seamless procedural aerospace carbon-fiber honeycomb panel, anodized aluminum honeycomb mesh, and sci-fi metallic hex armor plating PBR textures.
+
+```sh
+kiln texcarbonhoneycomb [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | hexagonal lattice repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `carbon` | honeycomb surface style (carbon, aluminum, armor) |
+| `-tint tint` | `graphite` | aerospace finish tint (graphite, titanium, gold, cobalt, crimson, emerald) |
+| `-wear wear` | `0.25` | edge chipping, scuffing, clearcoat abrasion, and grime wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
