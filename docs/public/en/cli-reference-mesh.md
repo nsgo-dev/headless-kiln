@@ -20513,6 +20513,27 @@ kiln meshshopcart [flags]
 | `-style style` | `grocery` | cart style: grocery, flatbed, or double |
 | `-width metres` | `0.6` | overall cart width in metres (> 0) |
 
+## kiln meshhandtruck
+
+Generate procedural warehouse hand truck and sack dolly GLBs (classic, appliance, convertible).
+
+```sh
+kiln meshhandtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cargo boxes` |  | number of stacked cardboard cargo boxes (0..4) |
+| `-depth meters` | `0.48` | overall truck depth along Z in meters in \[0.30, 0.95\] |
+| `-height meters` | `1.28` | overall frame height along Y in meters in \[0.85, 2.00\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material material` |  | frame material preset: steel-red, industrial-blue, safety-yellow, brushed-aluminum, or galvanized (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo box sizing and placement variation |
+| `-style style` | `classic` | hand truck style: classic, appliance, or convertible |
+| `-tilt degrees` | `12` | backward rolling tilt angle in degrees in \[0, 45\] |
+| `-width meters` | `0.52` | overall truck width along X in meters in \[0.35, 0.90\] |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
