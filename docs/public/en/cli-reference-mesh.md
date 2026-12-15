@@ -15207,6 +15207,26 @@ kiln meshstagecurtain [flags]
 | `-style style` | `opera` | proscenium style: opera, cinema, or vaudeville |
 | `-width width` | `8` | overall proscenium width in meters (2..40) |
 
+## kiln meshballooncart
+
+Generate procedural carnival, park, and festival helium balloon vendor cart GLBs.
+
+```sh
+kiln meshballooncart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balloons count` | `18` | floating balloon count (1 to 64) |
+| `-depth depth` | `0.85` | cart depth in meters (0.4 to 3.0) |
+| `-height height` | `2.2` | canopy height in meters (1.2 to 5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing marquee sign lights and illuminated LED balloons |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for balloon placement and tilt |
+| `-style style` | `carnival` | cart style: carnival, park, or festival |
+| `-width width` | `1.4` | cart width in meters (0.5 to 4.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
