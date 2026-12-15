@@ -18,7 +18,7 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 
 ## Verification
 
-- Run the vet and test commands in [README.md](README.md#development) from `apps/kiln`. CI runs them on macOS, Windows and Linux, so render tests must hold on all three.
+- Run the vet and test commands in [README.md](README.md#development) from `apps/kiln`. CI runs them on macOS, Windows and Linux (on pull requests, macOS and Windows only when `.github/scripts/desktop-scope.sh` says so), so render tests must hold on all three.
 - After changing a CLI command or flag, regenerate [docs/cli-reference.md](docs/cli-reference.md) with `go test ./internal/cli -run TestReference -update`.
 
 ## Documentation
