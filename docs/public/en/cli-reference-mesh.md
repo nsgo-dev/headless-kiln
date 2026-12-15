@@ -14642,6 +14642,26 @@ kiln meshraingauge [flags]
 | `-water-level fraction` | `0.42` | rainfall fill fraction inside the measuring cylinder (0..1) |
 | `-width width` | `0.36` | overall footprint width in meters (0.1..5.0) |
 
+## kiln meshlevelcrossing
+
+Generate procedural railway level-crossing gate and crossbuck flasher GLBs (american, japanese, rural).
+
+```sh
+kiln meshlevelcrossing [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.2` | foundation or sleeper apron depth in meters (0.4..4.0) |
+| `-height height` | `4` | signal mast height in meters (2.0..7.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate emissive red signal lamps and amber indicator lights |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` |  | barrier arm lift factor in \[0, 1\] (0=lowered, 1=raised) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and surface variation |
+| `-style style` | `american` | level crossing style: american, japanese, or rural |
+| `-width width` | `4.5` | barrier arm span width in meters (1.8..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
