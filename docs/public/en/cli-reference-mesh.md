@@ -20472,6 +20472,27 @@ kiln meshxrayscanner [flags]
 | `-trays trays` | `3` | number of plastic security trays or cargo pallets (0..6) |
 | `-width width` |  | overall scanner width in meters along Z (0 uses style default) |
 
+## kiln meshpalletjack
+
+Generate procedural warehouse hydraulic pallet jack, electric ride-on walkie pallet truck, and high-lift scissor pallet truck GLBs (manual, electric, scissor).
+
+```sh
+kiln meshpalletjack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height metres` |  | overall height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | overall length in metres (0 uses style default) |
+| `-lift factor` | `0.15` | fork lift height factor in \[0, 1\] |
+| `-lit` | `true` | enable emissive glow on battery charge gauge and status LED for electric style |
+| `-material preset` | `default` | paint material preset: default, yellow, orange, blue, red, or galvanized |
+| `-out .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for tiller tilt, steering angle, and hardware variation |
+| `-style style` | `manual` | pallet jack style: manual, electric, or scissor |
+| `-width metres` |  | overall width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
