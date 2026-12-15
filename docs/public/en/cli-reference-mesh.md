@@ -16337,6 +16337,26 @@ kiln meshcombine [flags]
 | `-style style` | `grain` | combine harvester style: grain, corn, or tracked |
 | `-width width` |  | overall width along X in meters (0 uses style default) |
 
+## kiln meshplow
+
+Generate procedural moldboard walking plow, tractor furrow plow, and hydraulic V-blade snowplow GLBs.
+
+```sh
+kiln meshplow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` |  | blade or vee sweep angle in degrees in \[-30, 30\] |
+| `-blades count` | `3` | furrow bottom count for tractor style in \[2, 5\] |
+| `-depth depth` |  | overall depth in meters (0 = style default; otherwise in \[0.6, 12.0\]) |
+| `-height height` |  | overall height in meters (0 = style default; otherwise in \[0.4, 4.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and detail variation |
+| `-style style` | `moldboard` | plow style: moldboard, tractor, or snowplow |
+| `-width width` |  | overall width in meters (0 = style default; otherwise in \[0.4, 8.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
