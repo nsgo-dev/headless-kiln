@@ -5702,6 +5702,25 @@ kiln texrustplate [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for base steel or paint |
 | `-wear intensity` | `0.55` | corrosion, rust-bleed, paint peeling, and pitting intensity (0..1; uses style default when omitted) |
 
+## kiln texwetcobble
+
+Synthesize seamless procedural rain-soaked European fan-pattern, granite setts, and medieval puddled cobblestone PBR textures.
+
+```sh
+kiln texwetcobble [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeat` | `4` | periodic pattern repeat count per tile (2..16) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `setts` | wet cobblestone pattern style (setts, fan, medieval) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex stone albedo tint |
+| `-wear wear` | `0.35` | surface wear, edge rounding, and rainwater pooling wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
