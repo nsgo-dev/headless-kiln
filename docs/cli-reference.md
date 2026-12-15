@@ -19657,6 +19657,33 @@ kiln meshcamera [flags]
 | `-tilt angle` |  | camera head pitch angle in degrees (-60..60) |
 | `-tripod` |  | mount camera on a 3-leg tripod stand (defaults true for cinema and bellows) |
 
+## kiln meshconsole
+
+Generate procedural control console GLBs (bridge, nuclear, studio, radar, retro).
+
+```sh
+kiln meshconsole [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-buttons buttons` | `24` | number of backlit buttons, keys, or EQ buttons (0..96) |
+| `-chassis-color color` |  | console chassis/desk color in #RRGGBB hex (defaults to preset palette) |
+| `-depth depth` | `0.9` | overall console depth in meters (> 0) |
+| `-faders faders` | `8` | number of faders, throttle levers, switches, or faders (0..32) |
+| `-height height` | `1.15` | overall console height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-led-a-color color` |  | primary emissive indicator/SCRAM color in #RRGGBB hex |
+| `-led-b-color color` |  | secondary emissive indicator/status color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `bridge` | console preset: bridge, nuclear, studio, radar, or retro |
+| `-screen-color color` |  | emissive display, CRT, or gauge backlight color in #RRGGBB hex |
+| `-screens screens` | `2` | number of monitors, radar scopes, or dial/VU screens (0..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for control and indicator variation |
+| `-segments segments` | `16` | radial curvature segments (8..64) |
+| `-trim-color color` |  | brushed metal trim, bezel, and hardware color in #RRGGBB hex |
+| `-width width` | `1.8` | overall console width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
