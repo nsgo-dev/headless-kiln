@@ -19529,6 +19529,29 @@ kiln meshmechlegs [flags]
 | `-style style` | `reverse` | mech legs style: reverse, biped, or quad |
 | `-width width` |  | overall stance width in meters (0 uses style default; otherwise 0.5..40.0) |
 
+## kiln meshcargotruck
+
+Generate procedural military 6x6 canvas-canopy trucks, commercial box-van delivery trucks, and sci-fi armored logistics haulers as GLBs (military, boxvan, scifi).
+
+```sh
+kiln meshcargotruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axles axles` |  | number of axles: 2 (4-wheel) or 3 (6-wheel); 0 uses style default |
+| `-height height` |  | overall truck height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall truck length along Z in meters (0 uses style default) |
+| `-lit` | `true` | enable emissive headlights, clearance markers, and taillights |
+| `-material preset` |  | material preset: olive, desert, arctic, white, express, titanium, or hazard (empty uses style default) |
+| `-o string` |  | alias for -out |
+| `-open` |  | open hinged tailgate, rear cargo doors, or armored loading ramp |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for canopy, tread, and cargo variation |
+| `-style style` | `military` | truck style: military, boxvan, or scifi |
+| `-width width` |  | overall truck width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
