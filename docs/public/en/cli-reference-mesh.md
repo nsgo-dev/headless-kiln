@@ -18051,6 +18051,25 @@ kiln meshcraneboom [flags]
 | `-width metres` |  | overall width in metres along X (0 uses style default) |
 | `-yaw angle` | `20` | boom slewing angle in degrees (-180..180) |
 
+## kiln meshobeliskrune
+
+Generate procedural runic obelisk monolith GLBs (egyptian, arcane, cursed).
+
+```sh
+kiln meshobeliskrune [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall obelisk depth in meters (0 = style default, or 0.8..10.0) |
+| `-height height` |  | overall obelisk height in meters (0 = style default, or 2.0..20.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing carved rune inscriptions, braziers, and levitating energy core |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rune glyphs, fractures, and ornament variation |
+| `-style style` | `egyptian` | obelisk style: egyptian, arcane, or cursed |
+| `-width width` |  | overall obelisk width in meters (0 = style default, or 0.8..10.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
