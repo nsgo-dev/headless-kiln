@@ -17695,6 +17695,25 @@ kiln meshdhowsail [flags]
 | `-style style` | `sambuk` | dhow style: sambuk, jalboot, baghlah |
 | `-width meters` | `4.2` | hull beam width in meters (1.5..14.0) |
 
+## kiln meshyachtboat
+
+Generate procedural luxury superyacht, sleek sport express cruiser, and expedition explorer motor yacht GLBs.
+
+```sh
+kiln meshyachtboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` | `28` | overall yacht length along Z in meters (10.0..110.0) |
+| `-height meters` | `10.5` | overall yacht height from keel to masthead in meters (3.5..32.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable warm interior saloon windows, underwater/deck strip LEDs, and mast navigation lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for deck, lounge, and fitting variation |
+| `-style style` | `superyacht` | motor yacht style: superyacht, express, explorer |
+| `-width meters` | `7.6` | hull beam width along X in meters (3.0..24.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
