@@ -17992,6 +17992,25 @@ kiln meshziggurat [flags]
 | `-tiers tiers` | `4` | number of stepped pyramid tiers (3..7) |
 | `-width width` |  | base footprint width in meters (0 uses style default; 6.0..80.0) |
 
+## kiln meshpylonscifi
+
+Generate procedural sci-fi energy pylon GLBs (alien floating crystal power pylon, industrial shield relay tower, and cyberpunk high-voltage conduit pillar).
+
+```sh
+kiln meshpylonscifi [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall Z depth in meters (0 uses style default; 0.60..8.00) |
+| `-height height` |  | overall Y height in meters (0 uses style default; 1.20..14.00) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | energize glowing energy core crystal, plasma coils, and neon status strips |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and orbital variation |
+| `-style style` | `alien` | pylon style: alien, relay, or cyber |
+| `-width width` |  | overall X width in meters (0 uses style default; 0.60..8.00) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
