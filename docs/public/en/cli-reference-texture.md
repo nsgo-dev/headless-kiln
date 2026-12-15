@@ -7070,6 +7070,25 @@ kiln texsolarcell [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for the photovoltaic wafer palette |
 | `-wear amount` | `0.15` | surface dust, micro-scratches, and glass hazing amount (0..1) |
 
+## kiln texceramicglaze
+
+Synthesize seamless procedural raku, glazed subway tile, and speckled stoneware ceramic PBR textures (albedo, normal, roughness, AO, height).
+
+```sh
+kiln texceramicglaze [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeats` | `3` | pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for glaze flow, crazing, and speckle variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `raku` | ceramic glaze style (raku, subway, stoneware) |
+| `-tint #RRGGBB` |  | optional glaze #RRGGBB hex \`color\` override |
+| `-wear wear` | `0.15` | surface wear, crazing patina, and glaze abrasion factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
