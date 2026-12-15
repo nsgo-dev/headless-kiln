@@ -25738,6 +25738,27 @@ kiln meshkennel [flags]
 | `-style style` | `doghouse` | kennel style: doghouse, medieval, or military |
 | `-width width` |  | kennel width in meters (0 uses style default; otherwise 0.5..8.0) |
 
+## kiln meshdice
+
+Generate procedural tabletop RPG polyhedral dice sets, casino craps dice with shaker cup, and tavern bone dice GLBs.
+
+```sh
+kiln meshdice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 = style default) |
+| `-height height` |  | target overall height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for dice orientation and scatter |
+| `-segments segments` | `24` | radial segments for cups, chips, coins, and pips (8..48) |
+| `-style style` | `rpg` | dice set style: rpg, casino, or tavern |
+| `-tray` | `true` | include tray, shaker cup, chips, or tavern cup and coins |
+| `-width width` |  | target overall width in meters (0 = style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
