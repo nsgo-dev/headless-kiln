@@ -24512,6 +24512,27 @@ kiln meshpowercore [flags]
 | `-style style` | `column` | power core style: column, capacitor, or portable |
 | `-width width` |  | overall unit width in meters (0 uses style default) |
 
+## kiln meshioncannon
+
+Generate procedural planetary defense ion cannon dome, orbital heavy particle battery, and siege plasma cannon GLBs.
+
+```sh
+kiln meshioncannon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-azimuth angle` |  | turret yaw rotation angle in degrees (-360..360) |
+| `-coils coils` | `5` | number of accelerator energy coils along barrel (2..12) |
+| `-depth depth` |  | overall footprint depth in meters (0 uses style default) |
+| `-elevation angle` | `42` | barrel elevation pitch angle in degrees (0..85; defaults to style angle when omitted) |
+| `-height height` |  | overall installation height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural detailing |
+| `-style style` | `planetary` | ion cannon style: planetary, orbital, or siege |
+| `-width width` |  | overall footprint width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
