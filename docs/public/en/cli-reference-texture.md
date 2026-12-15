@@ -7504,6 +7504,25 @@ kiln texmarbleslab [flags]
 | `-tint tint` | `natural` | mineral color tint (natural, ivory, champagne, slate, emerald, obsidian, or #RRGGBB) |
 | `-wear wear` | `0.25` | surface acid-etching and scuff wear roughness intensity (0..1) |
 
+## kiln texleatherstitch
+
+Synthesize seamless procedural stitched leather panel, saddle seam, pebbled contrast-thread jacket, and distressed flight-jacket PBR maps.
+
+```sh
+kiln texleatherstitch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeat` | `4` | leather panel grid tile repeat count across U and V (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for leather grain, creases, and stitch variation |
+| `-size pixels` | `512` | square texture resolution in pixels (32..2048) |
+| `-style style` | `saddle` | stitched leather style (saddle, pebbled, vintage) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for base leather hide |
+| `-wear intensity` | `0.35` | edge scuffing, pull-up patina, and crease wear intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
