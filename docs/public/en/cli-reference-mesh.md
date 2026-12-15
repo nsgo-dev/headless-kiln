@@ -19025,6 +19025,28 @@ kiln meshsonarstation [flags]
 | `-style style` | `submarine` | station style: submarine, bathymetry, or abyssal |
 | `-width width` |  | overall station width in meters (0 uses style default) |
 
+## kiln meshdeskoffice
+
+Generate procedural executive mahogany, modern standing dual-monitor, and retro noir detective office desk GLBs.
+
+```sh
+kiln meshdeskoffice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clutter clutter` | `true` | include desktop clutter props (books, folders, phone, mug, keyboard/mouse) |
+| `-depth depth` |  | desk depth in meters (0 uses style default) |
+| `-drawers drawers` | `3` | pedestal drawers per side for executive/detective (1..4) |
+| `-height height` |  | desk surface height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamp lamp` | `true` | include banker or desk lamp (defaults to false for standing) |
+| `-material preset` |  | material preset: mahogany, walnut, oak, modern-white, or noir-steel (default depends on style) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop placement variation |
+| `-style style` | `executive` | desk style: executive, standing, or detective |
+| `-width width` |  | desk width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
