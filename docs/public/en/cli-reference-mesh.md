@@ -17361,6 +17361,25 @@ kiln meshhovercraftboat [flags]
 | `-style style` | `patrol` | hovercraft style: patrol, military, or ferry |
 | `-width metres` |  | overall beam width along X in metres in \[2.0, 28.0\] (0 uses style default) |
 
+## kiln meshcanoecraft
+
+Generate procedural wilderness canoe watercraft GLBs (birchbark, cedar, aluminum).
+
+```sh
+kiln meshcanoecraft [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `4.8` | canoe hull length (depth) along Z in meters (2.4..8.0) |
+| `-height height` | `0.58` | canoe hull side height in meters (0.30..1.4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-paddles` | `true` | include two carved wooden paddles resting inside the hull |
+| `-seed seed` | `1` | deterministic PRNG seed for paddle placement and seam variation |
+| `-style style` | `birchbark` | canoe style: birchbark, cedar, or aluminum |
+| `-width width` | `0.9` | canoe beam width along X in meters (0.55..1.8) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
