@@ -26012,6 +26012,25 @@ kiln texcorrugated [flags]
 | `-wear intensity` | `0.35` | rust, paint chipping, dents, and grime intensity (0..1) |
 | `-width width` |  | optional output texture width in pixels (16..4096; 0 uses -size) |
 
+## kiln meshhammock
+
+Generate procedural hammock prop GLBs (stand, pirate, camp).
+
+```sh
+kiln meshhammock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `1.25` | overall footprint width along Z in metres (0.6..2.8) |
+| `-height metres` | `1.45` | overall support height along Y in metres (0.8..3.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pillow` | `true` | include bolster pillow (stand), rolled blanket (pirate), or sleeping pad (camp) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle cloth drape and prop variation |
+| `-style style` | `stand` | hammock style: stand, pirate, or camp |
+| `-width metres` | `3.2` | overall span length along X in metres (1.6..6.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
