@@ -24800,6 +24800,26 @@ kiln meshneonpanel [flags]
 | `-style style` | `vertical` | neon panel style: vertical, marquee, or wall |
 | `-width width` |  | panel width in meters (0 uses style default: 0.90 vertical, 3.20 marquee, 4.40 wall) |
 
+## kiln mesharcadecab
+
+Generate procedural arcade cabinet GLBs (upright, candy, racer).
+
+```sh
+kiln mesharcadecab [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | cabinet depth along Z in meters (0 uses style default, else 0.40..2.80) |
+| `-height height` |  | overall cabinet height along Y in meters (0 uses style default, else 0.80..2.60) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-players count` | `2` | player station count (1 or 2; single- or twin-seat for racer) |
+| `-seed seed` | `1` | deterministic PRNG seed for accent hues and screen/button variation |
+| `-stool` | `true` | include matching cushioned arcade stool(s) for candy cabinets |
+| `-style style` | `upright` | arcade cabinet style: upright, candy, or racer |
+| `-width width` |  | cabinet width along X in meters (0 uses style default, else 0.40..2.60) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
