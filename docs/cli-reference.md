@@ -22045,6 +22045,25 @@ kiln meshcrystalball [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for nebula swirls, card scatter, and wax drips |
 
+## kiln meshparkingmeter
+
+Generate procedural sidewalk parking meter, dual-head meter, pay kiosk, EV charger, and barrier gate GLBs (classic, double, kiosk, ev, barrier, retro).
+
+```sh
+kiln meshparkingmeter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `silver` | housing finish color: silver, gray, yellow, blue, or rusted |
+| `-expired` | `true` | show red expired flag/warning instead of green active indicator |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `classic` | parking meter preset: classic, double, kiosk, ev, barrier, or retro |
+| `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and finish variation |
+| `-solar` |  | include top angled solar cell panel |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
