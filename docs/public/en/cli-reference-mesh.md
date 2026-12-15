@@ -19449,6 +19449,28 @@ kiln meshdrillrig [flags]
 | `-style style` | `core` | drill rig style: core, quarry, or asteroid |
 | `-width width` | `3.2` | overall rig footprint width in meters (1.2..16.0) |
 
+## kiln meshtankturret
+
+Generate procedural armored tank turret and heavy gun emplacement GLBs (mbt, wwii, scifi).
+
+```sh
+kiln meshtankturret [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-elev elevation` | `5` | main cannon barrel elevation in degrees (-15..45) |
+| `-height height` |  | turret hull height in meters (0 = style default, or 0.6..4.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | turret hull length in meters (0 = style default, or 2.0..10.0) |
+| `-lit` | `true` | enable glowing targeting laser, optic reticles, and sci-fi gauss coils |
+| `-material preset` | `auto` | armor paint preset: auto, olive, desert, winter, urban, steel, or stealth |
+| `-open fraction` |  | commander cupola hatch opening fraction (0.0..1.0) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for stowage and detail variation |
+| `-style style` | `mbt` | turret style: mbt, wwii, or scifi |
+| `-width width` |  | turret hull width in meters (0 = style default, or 1.5..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
