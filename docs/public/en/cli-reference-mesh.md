@@ -16677,6 +16677,26 @@ kiln meshmonorail [flags]
 | `-track` | `true` | include elevated concrete or steel guideway beam segment and support piers |
 | `-width width` | `3.2` | overall monorail width in meters (> 0) |
 
+## kiln meshchairlift
+
+Generate procedural alpine ski-resort chairlift carrier GLBs (quad, bubble, vintage) with hanger arm, cable grip, restraint bar, and ski footrests.
+
+```sh
+kiln meshchairlift [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bar` | `true` | lower safety restraint bar and ski footrests (false raises bar for boarding) |
+| `-depth depth` | `1.25` | carrier seat and frame depth in meters (> 0, \<= 100) |
+| `-height height` | `3.4` | overall carrier height to cable grip in meters (> 0, \<= 100) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seats seats` | `4` | number of passenger seats (2..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-style style` | `quad` | chairlift style: quad, bubble, or vintage |
+| `-width width` | `2.4` | overall seat bench width in meters (> 0, \<= 100) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
