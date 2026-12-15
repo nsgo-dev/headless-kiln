@@ -14062,6 +14062,27 @@ kiln meshbuoybell [flags]
 | `-style style` | `bell` | buoy style: bell, gong, weather |
 | `-width meters` | `2.6` | hull X footprint in meters (0.8..12.0) |
 
+## kiln meshfishingpier
+
+Generate procedural coastal fishing pier jetty, boardwalk bait-shack pier head, and rustic lake fishing dock GLBs.
+
+```sh
+kiln meshfishingpier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall pier depth along water in meters (0 uses style default) |
+| `-height height` |  | deck elevation height above base Y=0 in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lights` | `true` | include dock lamp post, overhead string lights, or hanging oil lantern |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include fishing props (bait bench, lifebuoy, rope, crates, telescope, or rowboat) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank weathering and prop placement |
+| `-style style` | `coastal` | fishing pier style: coastal, boardwalk, or lake |
+| `-width width` |  | overall pier deck width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
