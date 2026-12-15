@@ -18550,6 +18550,32 @@ kiln meshminingrig [flags]
 | `-wheel-radius radius` |  | bucket wheel, sheave pulley, drill head, plasma collar, or flywheel radius in meters (0 = preset default) |
 | `-width width` |  | overall rig width in meters (0 = preset default) |
 
+## kiln meshdrill
+
+Generate procedural tunnel-boring machine, mole drill tank, pillar drill press, handheld power drill, and steampunk boring auger GLBs (tbm, mole, press, handheld, steampunk).
+
+```sh
+kiln meshdrill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bit-twist turns` | `2.5` | helical twist turns along the drill bit or auger (0.5..8.0) |
+| `-brass-color color` | `#c89238` | brass/copper fittings and gauge color in #RRGGBB hex |
+| `-flutes count` | `4` | helical flute or cutter spoke count (2..12) |
+| `-height height` |  | overall height in meters (0 selects preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall length in meters (0 selects preset default) |
+| `-light-color color` |  | emissive work light or furnace color in #RRGGBB hex (empty selects preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | painted body/housing color in #RRGGBB hex (empty selects preset default) |
+| `-preset preset` | `tbm` | drill preset: tbm, mole, press, handheld, or steampunk |
+| `-radius radius` |  | base radius in meters (0 selects preset default) |
+| `-rubber-color color` | `#1c1e22` | matte rubber grip and track color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware orientation variation |
+| `-segments segments` | `24` | radial mesh segments (8..64) |
+| `-steel-color color` | `#c8d0d8` | hardened-steel drill bit and cutter color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
