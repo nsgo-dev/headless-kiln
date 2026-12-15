@@ -16247,6 +16247,26 @@ kiln meshufo [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-segments segments` | `32` | radial lathe segments (8..64) |
 
+## kiln meshbike
+
+Generate procedural bicycle, sportbike, chopper, scooter, and cyberpunk light-cycle GLBs (bicycle, sport, chopper, scooter, lightcycle).
+
+```sh
+kiln meshbike [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-basket` |  | add front wire basket on bicycle or rear delivery box on scooter |
+| `-frame-color color` | `#c82b24` | painted frame or fairing color in #RRGGBB hex |
+| `-glow-color color` | `#38e8ff` | headlight and neon rim glow color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall vehicle length in meters (0 uses realistic style default, else 0.4..10.0) |
+| `-lit` | `true` | illuminate headlight, taillight, and lightcycle neon wheel rims |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `bicycle` | vehicle style: bicycle, sport, chopper, scooter, or lightcycle |
+| `-trim-color color` | `#cfd5dc` | chrome rim, fork, and exhaust color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
