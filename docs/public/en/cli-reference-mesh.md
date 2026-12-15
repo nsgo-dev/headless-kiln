@@ -21213,6 +21213,26 @@ kiln meshmechbay [flags]
 | `-tiers tiers` | `3` | number of catwalk service tiers (1..5) |
 | `-width width` | `14` | bay width along X in meters (6..40) |
 
+## kiln meshchuckwagon
+
+Generate procedural covered chuck wagon, merchant cart, and caravan wagon GLBs (western, merchant, caravan).
+
+```sh
+kiln meshchuckwagon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.6` | wagon body depth (length) in meters (> 0) |
+| `-height height` | `2.55` | overall wagon height in meters (> 0) |
+| `-hoops hoops` | `5` | number of canopy hoops or roof ribs (3..10) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement and weathering |
+| `-spokes spokes` | `12` | number of radial wheel spokes (6..24) |
+| `-style style` | `western` | wagon style: western, merchant, or caravan |
+| `-width width` | `1.85` | wagon body width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
