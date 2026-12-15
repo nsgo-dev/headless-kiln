@@ -20485,6 +20485,26 @@ kiln meshskee [flags]
 | `-theme theme` |  | material palette theme: boardwalk, neon, vintage, or carnival (empty uses preset default) |
 | `-tickets` | `true` | include front ticket dispenser and coin box |
 
+## kiln meshairhockey
+
+Generate procedural arcade air-hockey table prop GLBs (arcade, neon, home, fourplayer, retro, mini).
+
+```sh
+kiln meshairhockey [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arch` | `true` | include overhead LED scoreboard gantry arch |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `arcade` | table preset: arcade, neon, home, fourplayer, retro, or mini |
+| `-pucks int` | `1` | number of pucks on the rink (1..4) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for striker, puck, and score variation |
+| `-strikers int` | `2` | number of mallets/strikers on the rink (2 or 4) |
+| `-theme theme` |  | material color theme: classic, neon, retro, or ice (default depends on preset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
