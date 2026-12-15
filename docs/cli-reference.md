@@ -17298,6 +17298,33 @@ kiln meshspaceport [flags]
 | `-tower-height height` | `14` | control spire, gantry, or comms tower height in meters (> 0) |
 | `-trim-color color` |  | blast deflector and steel truss color in #RRGGBB hex (empty uses preset default) |
 
+## kiln meshdungeon
+
+Generate procedural modular RPG dungeon room and corridor GLBs (corridor, hall, prison, flooded, obsidian).
+
+```sh
+kiln meshdungeon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bays bays` | `3` | architectural structural bays along length (1..12) |
+| `-floor-color color` | `#434240` | flagstone or basalt floor color in #RRGGBB hex |
+| `-glow-color color` | `#ff7420` | emissive torch flame and lava channel color in #RRGGBB hex |
+| `-height height` | `4` | vaulted ceiling apex height in meters (> 0) |
+| `-iron-color color` | `#2a2d32` | forged iron bars, sconces, and hardware color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `8` | room or corridor length along Z in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-pillars` | `true` | add structural pilasters, stone pillars, or basalt columns |
+| `-preset preset` | `corridor` | dungeon preset: corridor, hall, prison, flooded, or obsidian |
+| `-seed seed` | `1` | deterministic PRNG seed for stone and prop variation |
+| `-segments segments` | `12` | arch and radial curve segments (6..48) |
+| `-stone-color color` | `#5c5a57` | dungeon stone block and arch color in #RRGGBB hex |
+| `-torches` | `true` | add wall-mounted iron torch sconces or hanging braziers |
+| `-water-color color` | `#24423b` | glossy murky water basin color in #RRGGBB hex |
+| `-width width` | `4.4` | room or corridor width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
