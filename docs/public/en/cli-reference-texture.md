@@ -6044,6 +6044,25 @@ kiln texsanddunes [flags]
 | `-tint #RRGGBB` |  | optional base sand #RRGGBB hex \`color\` override |
 | `-wear intensity` | `0.35` | wind scour, trough sediment, shell, or gravel intensity (0..1) |
 
+## kiln texicecrack
+
+Synthesize seamless procedural fractured glacial blue ice, frozen lake pressure cracks, and frosted permafrost PBR texture sets.
+
+```sh
+kiln texicecrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `3` | periodic fracture cell repeat count per tile (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for fracture and crystal variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `glacier` | cracked ice style (glacier, lake, frosted) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex ice tint \`color\` override |
+| `-wear intensity` | `0.35` | fracture weathering, frost, and scratch intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
