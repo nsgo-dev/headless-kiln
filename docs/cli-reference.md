@@ -19202,6 +19202,33 @@ kiln texvelvet [flags]
 | `-tuft-count count` | `4` | diamond tuft button grid repeat count (1..16) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texlace
+
+Synthesize seamless procedural Chantilly floral, Gothic spiderweb, crochet doily, gold filigree, and sheer curtain lace PBR textures.
+
+```sh
+kiln texlace [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-motif-density density` | `0.55` | embroidered medallion and scroll density (0..1) |
+| `-net-density density` | `0.55` | backing tulle and lattice net density (0..1) |
+| `-o file` |  | output lace PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `chantilly` | lace fabric preset (chantilly, gothic, crochet, filigree, curtain) |
+| `-scale scale` | `1` | pattern repeat scale (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for thread tension and wear variation |
+| `-thread-thickness thickness` | `0.5` | thread and cordonnet thickness (0.1..1) |
+| `-wear wear` | `0.15` | fraying, aging, and patina wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
