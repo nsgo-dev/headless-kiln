@@ -20362,6 +20362,27 @@ kiln meshtennis [flags]
 | `-umpire` |  | include an elevated umpire chair beside the net |
 | `-width width` | `10.97` | court doubles width in meters (2..30) |
 
+## kiln meshbarbell
+
+Generate procedural Olympic barbell, lifting platform, dumbbell rack, kettlebell rack, plate tree, and EZ-curl stand GLBs.
+
+```sh
+kiln meshbarbell [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bumper style` | `competition` | plate style: competition, black, iron, or chrome |
+| `-chalk` |  | include a freestanding chalk bowl stand |
+| `-dumbbells pairs` | `5` | number of graduated hex dumbbell pairs for dumbbellrack (1..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kettlebells kettlebells` | `6` | number of graduated cast-iron kettlebells for kettlebell preset (1..16) |
+| `-out file` |  | output GLB file (required) |
+| `-plates plates` | `3` | number of bumper/iron plates per side (1..6) |
+| `-preset preset` | `olympic` | gym prop preset: olympic, platform, dumbbellrack, kettlebell, platetree, or curlbar |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle placement variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
