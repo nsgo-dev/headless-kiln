@@ -16054,6 +16054,26 @@ kiln meshcampchair [flags]
 | `-style style` | `folding` | camp chair style: folding, director, or adirondack |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.15..3.0) |
 
+## kiln meshplanetarium
+
+Generate procedural Zeiss twin-sphere planetarium projector, single-ball optical starball, and sci-fi holodome star-projector GLBs.
+
+```sh
+kiln meshplanetarium [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.4` | overall footprint depth in meters (0.40..20) |
+| `-height height` | `3.2` | overall projector height in meters (0.40..20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing optical star-projector apertures and console displays |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical variation |
+| `-style style` | `zeiss` | planetarium projector style: zeiss, compact, or scifi |
+| `-tilt tilt` | `35` | latitude gimbal tilt angle in degrees (0..90) |
+| `-width width` | `2.4` | overall footprint width in meters (0.40..20) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
