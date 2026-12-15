@@ -21792,6 +21792,25 @@ kiln texdiamond [flags]
 | `-size pixels` | `512` | square texture resolution pixels (16..4096) |
 | `-wear contrast` | `0.35` | crest polish, paint-chip, grime, and rust contrast (0..1) |
 
+## kiln texhoneycomb
+
+Synthesize seamless procedural hexagonal honeycomb PBR textures (sci-fi armor, beeswax, vent grille, cyber conduits, aerospace foil, and ceramic hex tile).
+
+```sh
+kiln texhoneycomb [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel bevel` | `0.14` | cell wall bevel thickness (0.01..0.45) |
+| `-cells columns` | `8` | hexagonal cell columns per tile (2..64) |
+| `-depth depth` | `0.75` | cell cavity relief depth (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output albedo PNG file or base path prefix; writes albedo, normal, roughness, metallic, height, and ao PNGs (required) |
+| `-preset preset` | `armor` | honeycomb material preset (armor, beeswax, vent, cyber, aerospace, tile) |
+| `-seed seed` | `42` | deterministic integer seed for cell and micro-surface variation |
+| `-size pixels` | `512` | output texture resolution in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
