@@ -15635,6 +15635,26 @@ kiln meshbowlinglane [flags]
 | `-style style` | `retro` | bowling alley style: retro, cosmic, or vintage |
 | `-width width` | `2` | total lane bay width including gutters and ball return in meters (> 0) |
 
+## kiln meshbasketballhoop
+
+Generate procedural basketball hoop GLBs (street gooseneck park goal, pro acrylic arena stanchion, and portable driveway hoop).
+
+```sh
+kiln meshbasketballhoop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.8` | stanchion and overhang depth in meters (> 0) |
+| `-height height` | `3.05` | rim height above ground in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing red LED shot-clock and backboard buzzer border |
+| `-net` | `true` | include hanging woven nylon or metallic chain-link net |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for net sway and detail variation |
+| `-style style` | `street` | hoop style: street, arena, or driveway |
+| `-width width` | `1.83` | backboard reference width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
