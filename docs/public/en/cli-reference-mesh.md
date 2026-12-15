@@ -17753,6 +17753,26 @@ kiln meshtorchwall [flags]
 | `-style style` | `dungeon` | wall torch sconce style: dungeon, gothic, dwarven |
 | `-width width` |  | target sconce width in meters along X (0 uses style default) |
 
+## kiln meshchandeliers
+
+Generate procedural hanging ceiling chandeliers (medieval wrought-iron wheel, Baroque crystal palace, and rustic antler lodge).
+
+```sh
+kiln meshchandeliers [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-candles int` | `8` | number of candle holders around the main tier (4..16) |
+| `-depth depth` |  | overall chandelier depth along Z in meters (0 = style default) |
+| `-height height` |  | overall chandelier height along +Y in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | add glowing teardrop flames above candle wicks |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for candle heights, wax drips, and organic variation |
+| `-style style` | `iron` | chandelier style: iron, crystal, or antler |
+| `-width width` |  | overall chandelier width along X in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
