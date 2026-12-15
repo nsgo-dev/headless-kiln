@@ -23542,6 +23542,26 @@ kiln meshcheckout [flags]
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for grocery item layout and variation |
 
+## kiln meshclawmachine
+
+Generate procedural arcade claw crane and UFO catcher cabinet GLBs (arcade, ufo, pastel, retro, mini, cyber).
+
+```sh
+kiln meshclawmachine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-claw-drop extension` | `0.35` | claw cable drop extension (0.0..1.0) |
+| `-color theme` |  | cabinet color theme: red, pink, blue, yellow, or cyber (empty = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include backlit marquee and interior LED corner strips |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `arcade` | claw machine preset: arcade, ufo, pastel, retro, mini, or cyber |
+| `-prizes int` | `10` | number of plush toys and prize capsules piled inside (4..18) |
+| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for prize layout and claw position |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
