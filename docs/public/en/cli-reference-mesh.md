@@ -14924,6 +14924,26 @@ kiln meshicecreamcart [flags]
 | `-umbrella` | `true` | include striped sun umbrella or scalloped canopy |
 | `-width width` |  | cart body width in meters (0 uses style default, otherwise 0.5..2.5) |
 
+## kiln meshstreetvendor
+
+Generate procedural 3D street-food vendor cart GLB assets (yatai ramen cart, cyberpunk neon noodle kiosk, Parisian crepe/coffee cart).
+
+```sh
+kiln meshstreetvendor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | cart depth in metres (0 uses style default) |
+| `-height height` |  | cart height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate chochin paper lanterns, cyberpunk neon sign bars, or cafe string bulbs |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement and detail variation |
+| `-stools` | `true` | include front customer barstools (defaults true for yatai and cyberpunk, false for crepe unless explicitly set) |
+| `-style style` | `yatai` | street vendor cart style: yatai, cyberpunk, or crepe |
+| `-width width` |  | cart width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
