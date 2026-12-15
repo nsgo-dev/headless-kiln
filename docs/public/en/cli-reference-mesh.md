@@ -16919,6 +16919,26 @@ kiln meshhalftrack [flags]
 | `-turret angle` |  | pintle or AA turret yaw angle in degrees (-180..180) |
 | `-width width` |  | vehicle width in meters (0 uses style default) |
 
+## kiln meshbackhoe
+
+Generate procedural construction backhoe loader, compact mini trencher tractor, and heavy quarry wheel-loader backhoe GLBs (standard, compact, heavy).
+
+```sh
+kiln meshbackhoe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `6.2` | overall machine length in metres (> 0) |
+| `-dig factor` | `0.35` | rear backhoe arm extension and front loader bucket lift factor in \[0, 1\] |
+| `-height metres` | `3.2` | overall machine height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glow on cab roof work floodlights, headlights, and amber warning beacon |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for backhoe swing, hydraulic hose, and wheel hub variation |
+| `-style style` | `standard` | backhoe style: standard, compact, or heavy |
+| `-width metres` | `2.4` | overall machine width in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
