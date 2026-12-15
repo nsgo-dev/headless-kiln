@@ -6614,6 +6614,25 @@ kiln texlinenweave [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the fabric base tone |
 | `-wear wear` | `0.2` | pilling, crease fray, and fading wear intensity (0..1) |
 
+## kiln texpaperwall
+
+Synthesize seamless procedural vintage Victorian wallpaper, peeling manor wallpaper, and Japanese shoji washi paper PBR maps.
+
+```sh
+kiln texpaperwall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `3` | pattern repeat count across tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for grain, stains, tears, and fibers |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `victorian` | wallpaper or paper style (victorian, peeling, washi) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex base color override |
+| `-wear intensity` | `0.35` | aging, damp staining, peeling, or fiber-wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
