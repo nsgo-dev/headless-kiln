@@ -21461,6 +21461,25 @@ kiln meshnvg [flags]
 | `-scale scale` | `1` | uniform scale multiplier in \[0.1, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for cable, fastener, and detail variation |
 
+## kiln meshdrillpress
+
+Generate procedural drill press and milling machine GLB props (floor, bench, radial, mill, vintage, scifi).
+
+```sh
+kiln meshdrillpress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | body paint color: gray, green, blue, red, rusted, or scifi (empty uses preset default) |
+| `-guard` | `true` | include flip-down transparent acrylic chuck safety shield |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `floor` | drill press preset: floor, bench, radial, mill, vintage, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for handle angle and workshop detail variation |
+| `-vise` | `true` | include drill press vise and metal workpiece block on the worktable |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
