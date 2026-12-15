@@ -17734,6 +17734,25 @@ kiln meshcannonfield [flags]
 | `-style style` | `field` | artillery style: field, naval, or fortress |
 | `-width width` |  | overall width in meters (0 uses natural style width) |
 
+## kiln meshtorchwall
+
+Generate procedural RPG dungeon wall torch sconce GLBs (dungeon, gothic, dwarven).
+
+```sh
+kiln meshtorchwall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target sconce depth in meters along Z (0 uses style default) |
+| `-height height` |  | target sconce height in meters along Y (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing multi-layer sculpted flame and hot ember core |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for flame, ember, and forging variation |
+| `-style style` | `dungeon` | wall torch sconce style: dungeon, gothic, dwarven |
+| `-width width` |  | target sconce width in meters along X (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
