@@ -21559,6 +21559,26 @@ kiln meshwelder [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pose and cable variation |
 
+## kiln meshsilo
+
+Generate procedural farm grain silo, concrete elevator, hopper bin, chemical tank, and missile silo GLBs (grain, concrete, hopper, chemical, missile, weathered).
+
+```sh
+kiln meshsilo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auger` | `true` | include external grain auger, discharge chute, or pipe manifold |
+| `-finish finish` |  | wall surface finish: galvanized, concrete, rusted, white, or industrial (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder` | `true` | include caged side access ladder, stairs, and roof rails |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `grain` | silo preset: grain, concrete, hopper, chemical, missile, or weathered |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and structural detail variation |
+| `-towers towers` | `1` | number of linked silo towers (1..3; concrete defaults to 2 unless set) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
