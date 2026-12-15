@@ -18248,6 +18248,33 @@ kiln meshbulldozer [flags]
 | `-track-color #RRGGBB` |  | tracks/tires #RRGGBB color (empty uses preset default) |
 | `-width width` |  | chassis width in meters (0 uses preset default) |
 
+## kiln meshrollercoaster
+
+Generate procedural roller-coaster track, trestle, and train landmark GLBs (loop, wooden, corkscrew, minetrain, cyberpunk).
+
+```sh
+kiln meshrollercoaster [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-car-color #RRGGBB` |  | coaster train car #RRGGBB color (empty uses preset default) |
+| `-cars cars` | `4` | number of coaster train cars (0..12) |
+| `-footer-color #RRGGBB` |  | concrete footer or rock pier #RRGGBB color (empty uses preset default) |
+| `-height height` | `14` | track crest or loop elevation height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `36` | overall track span length in meters (> 0) |
+| `-light-color #RRGGBB` |  | emissive headlight or neon LED #RRGGBB color (empty uses preset default) |
+| `-loop-radius radius` | `6.5` | vertical loop or corkscrew helix radius in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `loop` | coaster preset: loop, wooden, corkscrew, minetrain, or cyberpunk |
+| `-rail-color #RRGGBB` |  | running rails and spine #RRGGBB color (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-segments segments` | `96` | track spline subdivision segments (24..256) |
+| `-support-color #RRGGBB` |  | support columns or wooden trestle #RRGGBB color (empty uses preset default) |
+| `-supports count` | `8` | number of support bents or columns count (2..32) |
+| `-track-width width` | `1.25` | running rail gauge width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
