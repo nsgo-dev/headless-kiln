@@ -15696,6 +15696,26 @@ kiln meshboxingring [flags]
 | `-style style` | `championship` | boxing ring style: championship, gym, or vintage |
 | `-width width` |  | outer platform width in meters (0 uses style default; 3.0..12.0) |
 
+## kiln meshskatepark
+
+Generate procedural modular skatepark obstacle GLBs (quarterpipe, funbox, plaza).
+
+```sh
+kiln meshskatepark [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.2` | overall obstacle depth along Z in meters (> 0) |
+| `-height height` | `1.2` | overall obstacle height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rails` | `true` | include galvanized steel grind rails and safety guardrails |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-segments segments` | `16` | curve smoothness segments for transitions and round steel pipes (6..48) |
+| `-style style` | `quarterpipe` | skatepark obstacle style: quarterpipe, funbox, or plaza |
+| `-width width` | `3.6` | overall obstacle width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
