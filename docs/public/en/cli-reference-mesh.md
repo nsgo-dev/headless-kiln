@@ -14740,6 +14740,26 @@ kiln meshtrainbuffer [flags]
 | `-style style` | `steel` | buffer stop style: steel, hydraulic, or timber |
 | `-width width` | `2.6` | track bed and sleeper width in meters (1.4..5.0) |
 
+## kiln meshwatercrane
+
+Generate procedural steam-railway trackside water column crane and booster tank GLBs (column, american, depot).
+
+```sh
+kiln meshwatercrane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2.6` | spout reach and footprint depth in meters (> 0) |
+| `-height height` | `4.8` | overall crane or tank height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive coal brazier embers or top signal lantern |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hose sway and detail variation |
+| `-style style` | `column` | water crane style: column, american, or depot |
+| `-swing angle` |  | spout arm swivel angle in degrees around vertical axis |
+| `-width width` | `2.2` | base footprint width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
