@@ -16348,6 +16348,32 @@ kiln meshvolcano [flags]
 | `-segments segments` | `48` | angular segments around the cone (12..128) |
 | `-water-color color` | `#144a66` | ocean water ring color in #RRGGBB hex (island preset) |
 
+## kiln meshwaterfall
+
+Generate procedural cliff, tiered, cave, frozen, and arcane waterfall environment GLBs.
+
+```sh
+kiln meshwaterfall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `4.5` | overall front-to-back depth in meters (> 0) |
+| `-foam-amount amount` | `0.7` | splash mist and foam amount (0..1) |
+| `-foam-color color` | `#e6f2f8` | aerated splash foam and mist color in #RRGGBB hex |
+| `-height height` | `6` | overall waterfall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss-color color` | `#3f6b3a` | moss, snow, or arcane rune trim color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-pool-radius radius` | `2` | lower plunge pool radius in meters (> 0) |
+| `-preset preset` | `cliff` | waterfall preset: cliff, tiered, cave, frozen, or arcane |
+| `-rock-color color` | `#464b50` | wet cliff and boulder rock color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for rock and water variation |
+| `-segments segments` | `20` | subdivision and radial segments (8..64) |
+| `-tiers count` | `3` | cascade step count for tiered waterfalls (1..8) |
+| `-water-color color` | `#2c7da0` | flowing water, ice, or mana color in #RRGGBB hex |
+| `-width width` | `4.5` | overall cliff and cascade width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
