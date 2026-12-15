@@ -19154,6 +19154,27 @@ kiln meshserverblade [flags]
 | `-style style` | `enterprise` | cabinet style: enterprise, liquid, or mainframe |
 | `-width width` | `0.8` | overall cabinet width along X in meters (> 0) |
 
+## kiln meshairlockdoor
+
+Generate procedural pressurized starship airlock, submarine wheel-dogged bulkhead, and bunker blast vault door GLBs.
+
+```sh
+kiln meshairlockdoor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.7` | overall bulkhead frame depth along Z in meters (> 0) |
+| `-height height` | `2.8` | overall assembly height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing status indicator, keypad display, and hazard beacon |
+| `-material material` | `steel` | surface material preset: steel, titanium, naval, weathered, or ceramic |
+| `-open fraction` |  | door leaf opening fraction (0.0..1.0) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bolt, conduit, and detail variation |
+| `-style style` | `starship` | airlock door style: starship, submarine, or bunker |
+| `-width width` | `2.6` | overall assembly width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
