@@ -429,8 +429,8 @@ type mfrtVec3 struct {
 	x, y, z float64
 }
 
-func mfrtAdd3(a, b mfrtVec3) mfrtVec3       { return mfrtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mfrtSub3(a, b mfrtVec3) mfrtVec3       { return mfrtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mfrtAdd3(a, b mfrtVec3) mfrtVec3           { return mfrtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mfrtSub3(a, b mfrtVec3) mfrtVec3           { return mfrtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mfrtScale3(a mfrtVec3, s float64) mfrtVec3 { return mfrtVec3{a.x * s, a.y * s, a.z * s} }
 
 func mfrtCross3(a, b mfrtVec3) mfrtVec3 {

@@ -178,7 +178,7 @@ func TestTexRotateFiltersAndBorders(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 16, 16))
 	for y := range 16 {
 		for x := range 16 {
-			if ((x / 4) + (y / 4))%2 == 0 {
+			if ((x/4)+(y/4))%2 == 0 {
 				src.SetNRGBA(x, y, color.NRGBA{R: 220, G: 40, B: 40, A: 255})
 			} else {
 				src.SetNRGBA(x, y, color.NRGBA{R: 40, G: 40, B: 220, A: 255})

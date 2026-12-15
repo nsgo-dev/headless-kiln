@@ -298,8 +298,12 @@ type mtrnTrainVec3 struct {
 
 func mtrnTrainV3(x, y, z float64) mtrnTrainVec3 { return mtrnTrainVec3{x: x, y: y, z: z} }
 
-func (a mtrnTrainVec3) add(b mtrnTrainVec3) mtrnTrainVec3 { return mtrnTrainVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func (a mtrnTrainVec3) sub(b mtrnTrainVec3) mtrnTrainVec3 { return mtrnTrainVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func (a mtrnTrainVec3) add(b mtrnTrainVec3) mtrnTrainVec3 {
+	return mtrnTrainVec3{a.x + b.x, a.y + b.y, a.z + b.z}
+}
+func (a mtrnTrainVec3) sub(b mtrnTrainVec3) mtrnTrainVec3 {
+	return mtrnTrainVec3{a.x - b.x, a.y - b.y, a.z - b.z}
+}
 func (a mtrnTrainVec3) scale(s float64) mtrnTrainVec3 {
 	return mtrnTrainVec3{a.x * s, a.y * s, a.z * s}
 }

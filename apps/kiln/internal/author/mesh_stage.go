@@ -979,7 +979,7 @@ func mstgBuildDJ(deck, truss, glow *mstgMeshBuilder, cfg mstgNormalizedOpts) {
 	spkD := mstgClamp(d*0.18, 0.55, 0.95)
 	spkH := mstgClamp((h-deckY)*0.22, 0.55, 0.92)
 	for _, side := range []float64{-1, 1} {
-		sx := side * (hw*0.68)
+		sx := side * (hw * 0.68)
 		sz := deskZ - 0.10
 		for tier := 0; tier < 2; tier++ {
 			cy := deckY + spkH*0.5 + float64(tier)*(spkH+0.05)

@@ -563,8 +563,8 @@ type mcstVec3 struct {
 	x, y, z float64
 }
 
-func mcstAdd(a, b mcstVec3) mcstVec3          { return mcstVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcstSub(a, b mcstVec3) mcstVec3          { return mcstVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcstAdd(a, b mcstVec3) mcstVec3           { return mcstVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcstSub(a, b mcstVec3) mcstVec3           { return mcstVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcstScale(a mcstVec3, s float64) mcstVec3 { return mcstVec3{a.x * s, a.y * s, a.z * s} }
 
 func mcstCross(a, b mcstVec3) mcstVec3 {
@@ -1086,7 +1086,7 @@ func mcstAddWallPerimeter(stone, trim *mcstSubmesh, w, d, y0, wallH, wallT, gate
 	mcstAddBox(stone, hw, y0, 0, wallT, wallH, d, 0)
 
 	// Front wall (+Z) split left and right of gatehouse.
-	sideSpan := 0.5*(w-gateW)
+	sideSpan := 0.5 * (w - gateW)
 	if sideSpan > 0.2 {
 		mcstAddBox(stone, -0.5*gateW-0.5*sideSpan, y0, hd, sideSpan, wallH, wallT, 0)
 		mcstAddBox(stone, 0.5*gateW+0.5*sideSpan, y0, hd, sideSpan, wallH, wallT, 0)

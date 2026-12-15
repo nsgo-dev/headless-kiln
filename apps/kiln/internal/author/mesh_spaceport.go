@@ -564,8 +564,8 @@ func msptBuildTerminal(cfg msptNormalizedOpts, rng *msptRNG, b *msptBuckets) {
 	}
 
 	// 2. Curved white-and-titanium concourse terminal wrapping the -Z side of the pad.
-	arcStart := -math.Pi*0.82
-	arcEnd := -math.Pi*0.18
+	arcStart := -math.Pi * 0.82
+	arcEnd := -math.Pi * 0.18
 	arcSegs := msptMaxInt(8, segs/2)
 	concH := math.Max(ph*3.4, th*0.36)
 	rIn := r * 1.12

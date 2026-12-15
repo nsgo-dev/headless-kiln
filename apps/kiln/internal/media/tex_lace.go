@@ -927,7 +927,7 @@ func tlceEvalFiligree(p tlceParams, u, v float64) tlceSample {
 	bullionW := 0.019 + 0.026*p.threadThickness
 
 	// Diamond cartouche outer frame with baroque ogee pinch.
-	cartoucheD := math.Abs((ax+ay) - motifScale*1.28 + 0.04*math.Cos(ang*4.0))
+	cartoucheD := math.Abs((ax + ay) - motifScale*1.28 + 0.04*math.Cos(ang*4.0))
 	cartouche := tlceThreadProfile(cartoucheD, bullionW*1.1)
 
 	// 4-fold baroque volute / S-scrolls inside each quadrant.

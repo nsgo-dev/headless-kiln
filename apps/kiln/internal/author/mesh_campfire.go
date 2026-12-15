@@ -44,17 +44,17 @@ const (
 	DefaultMeshCampfireEmberColor = "#ff5511"
 	DefaultMeshCampfireSeed       = int64(1)
 
-	mcmpAshColor        = "#242220"
-	mcmpIronColor       = "#2f3238"
-	mcmpCharcoalColor   = "#1e1d1c"
-	mcmpEmissiveScale   = float32(2.6)
-	mcmpStoneRoughness  = float32(0.88)
-	mcmpWoodRoughness   = float32(0.82)
-	mcmpAshRoughness    = float32(0.96)
-	mcmpIronMetallic    = float32(0.85)
-	mcmpIronRoughness   = float32(0.42)
-	mcmpEmberRoughness  = float32(0.35)
-	mcmpUnlitRoughness  = float32(0.95)
+	mcmpAshColor       = "#242220"
+	mcmpIronColor      = "#2f3238"
+	mcmpCharcoalColor  = "#1e1d1c"
+	mcmpEmissiveScale  = float32(2.6)
+	mcmpStoneRoughness = float32(0.88)
+	mcmpWoodRoughness  = float32(0.82)
+	mcmpAshRoughness   = float32(0.96)
+	mcmpIronMetallic   = float32(0.85)
+	mcmpIronRoughness  = float32(0.42)
+	mcmpEmberRoughness = float32(0.35)
+	mcmpUnlitRoughness = float32(0.95)
 )
 
 // MeshCampfireStyles returns the supported procedural campfire styles in canonical order.
@@ -642,7 +642,7 @@ func (m *mcmpMesh) addCoalChunk(center mcmpVec, rad float64, rng *mcmpRNG) {
 // addSplitLog emits a slightly tapered, organically rippled firewood log between p0 and p1.
 func (m *mcmpMesh) addSplitLog(p0, p1 mcmpVec, r0, r1 float64, rng *mcmpRNG) {
 	mid := mcmpScale(mcmpAdd(p0, p1), 0.5)
-	rMid := 0.5*(r0+r1)*rng.rangeF(0.92, 1.08)
+	rMid := 0.5 * (r0 + r1) * rng.rangeF(0.92, 1.08)
 	m.addCylinder(p0, mid, r0, rMid, 7, true, false)
 	m.addCylinder(mid, p1, rMid, r1, 7, false, true)
 }

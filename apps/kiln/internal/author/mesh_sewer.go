@@ -705,7 +705,7 @@ func mswrBuildCulvert(cfg mswrNormalizedOpts, rng *mswrRNG, ms *mswrMeshSet) {
 		for _, frac := range []float64{-0.35, 0.0, 0.35} {
 			yBar := centerY + frac*ry
 			dy := (yBar - centerY) / ry
-			xSpan := rx * math.Sqrt(math.Max(0.05, 1-dy*dy)) - 0.04
+			xSpan := rx*math.Sqrt(math.Max(0.05, 1-dy*dy)) - 0.04
 			xStart := -xSpan
 			if ledgeW > 0.2 && yBar > ledgeY {
 				xStart = math.Max(xStart, -xAtLedge+ledgeW)

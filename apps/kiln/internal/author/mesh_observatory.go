@@ -571,8 +571,8 @@ type mobsVec3 struct {
 	x, y, z float64
 }
 
-func mobsAdd(a, b mobsVec3) mobsVec3         { return mobsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mobsSub(a, b mobsVec3) mobsVec3         { return mobsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mobsAdd(a, b mobsVec3) mobsVec3           { return mobsVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mobsSub(a, b mobsVec3) mobsVec3           { return mobsVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mobsScale(a mobsVec3, s float64) mobsVec3 { return mobsVec3{a.x * s, a.y * s, a.z * s} }
 
 func mobsCross(a, b mobsVec3) mobsVec3 {

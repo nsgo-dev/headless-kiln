@@ -624,8 +624,8 @@ type mpnbVec3 struct {
 	x, y, z float64
 }
 
-func mpnbAdd(a, b mpnbVec3) mpnbVec3         { return mpnbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mpnbSub(a, b mpnbVec3) mpnbVec3         { return mpnbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mpnbAdd(a, b mpnbVec3) mpnbVec3           { return mpnbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mpnbSub(a, b mpnbVec3) mpnbVec3           { return mpnbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mpnbScale(a mpnbVec3, s float64) mpnbVec3 { return mpnbVec3{a.x * s, a.y * s, a.z * s} }
 
 func mpnbCross(a, b mpnbVec3) mpnbVec3 {
@@ -911,13 +911,13 @@ func (m *mpnbSubmesh) addTubePath(pts []mpnbVec3, radius float64, sides int) {
 // mpnbPlayfieldFrame maps playfield-local coordinates to world space.
 // x is in [-innerHalfW, +innerHalfW], z is in [zBack, zFront], lift is perpendicular/vertical above deck.
 type mpnbPlayfieldFrame struct {
-	zBack     float64
-	zFront    float64
-	yFront    float64
-	slopeRad  float64
-	tanSlope  float64
-	sinSlope  float64
-	cosSlope  float64
+	zBack      float64
+	zFront     float64
+	yFront     float64
+	slopeRad   float64
+	tanSlope   float64
+	sinSlope   float64
+	cosSlope   float64
 	innerHalfW float64
 }
 

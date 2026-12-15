@@ -26,10 +26,10 @@ const (
 
 // Supported coastal regional and atmospheric material styles for BuildMarina.
 const (
-	MarinaStyleNewEnglandCedar   = "new-england-cedar"
+	MarinaStyleNewEnglandCedar    = "new-england-cedar"
 	MarinaStyleMediterraneanWhite = "mediterranean-white"
-	MarinaStyleNordicRed         = "nordic-red"
-	MarinaStyleFoggyHarbor       = "foggy-harbor"
+	MarinaStyleNordicRed          = "nordic-red"
+	MarinaStyleFoggyHarbor        = "foggy-harbor"
 )
 
 // Default parameters for procedural coastal marina and fishing village prop generation.

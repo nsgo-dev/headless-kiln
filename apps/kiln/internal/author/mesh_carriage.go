@@ -690,10 +690,10 @@ type mcrgVec3 struct {
 	x, y, z float64
 }
 
-func mcrgAdd(a, b mcrgVec3) mcrgVec3      { return mcrgVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcrgSub(a, b mcrgVec3) mcrgVec3      { return mcrgVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcrgAdd(a, b mcrgVec3) mcrgVec3           { return mcrgVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcrgSub(a, b mcrgVec3) mcrgVec3           { return mcrgVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcrgScale(a mcrgVec3, s float64) mcrgVec3 { return mcrgVec3{a.x * s, a.y * s, a.z * s} }
-func mcrgDot(a, b mcrgVec3) float64       { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mcrgDot(a, b mcrgVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mcrgCross(a, b mcrgVec3) mcrgVec3 {
 	return mcrgVec3{

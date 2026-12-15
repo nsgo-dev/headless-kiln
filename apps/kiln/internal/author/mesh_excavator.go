@@ -974,7 +974,7 @@ func mexcBuildWheeledUndercarriage(b *mexcBuffers, cfg mexcConfig, rng *mexcRNG)
 	padW := W * 0.18
 	padL := L * 0.11
 	for _, zSign := range []float64{-1, 1} {
-		outZ := zSign * (L*0.43)
+		outZ := zSign * (L * 0.43)
 		// Transverse outrigger crossbeam.
 		b.paint.addBox(mexcV(0, chassisY-chassisH*0.1, outZ), mexcV(W*0.86, chassisH*0.55, L*0.09), id)
 
@@ -1449,8 +1449,8 @@ func mexcBuildArmAndAttachment(b *mexcBuffers, cfg mexcConfig, rng *mexcRNG, dec
 		doglegDrop = 16.0 * math.Pi / 180.0
 	}
 	upperBoomRad := boomRad - doglegDrop
-	stickWorldRad := upperBoomRad + cfg.stickAngle*math.Pi / 180.0
-	bucketWorldRad := stickWorldRad + cfg.bucketAngle*math.Pi / 180.0
+	stickWorldRad := upperBoomRad + cfg.stickAngle*math.Pi/180.0
+	bucketWorldRad := stickWorldRad + cfg.bucketAngle*math.Pi/180.0
 
 	// Key kinematic joint positions in upper-house local space.
 	boomDir1 := mexcV(0, math.Sin(boomRad), math.Cos(boomRad))
@@ -1738,10 +1738,10 @@ type mexcVec3 struct {
 
 func mexcV(x, y, z float64) mexcVec3 { return mexcVec3{x: x, y: y, z: z} }
 
-func mexcAdd(a, b mexcVec3) mexcVec3    { return mexcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mexcSub(a, b mexcVec3) mexcVec3    { return mexcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mexcAdd(a, b mexcVec3) mexcVec3           { return mexcVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mexcSub(a, b mexcVec3) mexcVec3           { return mexcVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mexcScale(a mexcVec3, s float64) mexcVec3 { return mexcVec3{a.x * s, a.y * s, a.z * s} }
-func mexcDot(a, b mexcVec3) float64     { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mexcDot(a, b mexcVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mexcCross(a, b mexcVec3) mexcVec3 {
 	return mexcVec3{

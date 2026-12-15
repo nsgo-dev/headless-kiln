@@ -727,7 +727,7 @@ func mcrsCarBuildPlayground(cfg mcrsCarNormalizedOpts, rng *mcrsCarRNG, b *mcrsC
 	deckTop := pivotH + deckThick
 	railTop := H * 0.92
 	if railTop < deckTop+0.25*H {
-		railTop = deckTop + 0.25 * H
+		railTop = deckTop + 0.25*H
 	}
 	pipeR := mcrsCarClamp(R*0.024, 0.018, 0.055)
 
@@ -1408,9 +1408,11 @@ type mcrsCarVec3 struct {
 	x, y, z float64
 }
 
-func mcrsCarAdd(a, b mcrsCarVec3) mcrsCarVec3    { return mcrsCarVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcrsCarSub(a, b mcrsCarVec3) mcrsCarVec3    { return mcrsCarVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
-func mcrsCarScale(a mcrsCarVec3, s float64) mcrsCarVec3 { return mcrsCarVec3{a.x * s, a.y * s, a.z * s} }
+func mcrsCarAdd(a, b mcrsCarVec3) mcrsCarVec3 { return mcrsCarVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcrsCarSub(a, b mcrsCarVec3) mcrsCarVec3 { return mcrsCarVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcrsCarScale(a mcrsCarVec3, s float64) mcrsCarVec3 {
+	return mcrsCarVec3{a.x * s, a.y * s, a.z * s}
+}
 
 func mcrsCarCross(a, b mcrsCarVec3) mcrsCarVec3 {
 	return mcrsCarVec3{

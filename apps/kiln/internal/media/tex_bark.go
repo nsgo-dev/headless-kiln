@@ -373,7 +373,7 @@ func tbarkEvalBirch(p tbarkParams, u, v float64) ([3]float64, float64, float64) 
 	// Height: smooth papery surface with recessed lenticels and deeply cracked dark knots.
 	rawHeight := 0.84 + 0.05*bandNoise + 0.03*paperGrain - 0.06*peelMask
 	rawHeight -= lentMask * (0.28 * (0.4 + 0.6*p.depth))
-	rawHeight -= knotMask * (0.64 * (0.35 + 0.65*p.depth) - 0.08*knotRough)
+	rawHeight -= knotMask * (0.64*(0.35+0.65*p.depth) - 0.08*knotRough)
 	height := tbarkClamp01(rawHeight)
 
 	crevice := tbarkClamp01(0.75*knotMask + 0.35*lentMask + 0.15*peelMask)

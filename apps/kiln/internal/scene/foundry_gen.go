@@ -14,14 +14,14 @@ import (
 
 // Supported procedural industrial iron foundry and smelting works prop presets for BuildFoundry.
 const (
-	FoundryTypeBlastFurnace    = "blast-furnace"
-	FoundryTypeMoltenCrucible  = "molten-crucible"
-	FoundryTypeDropHammer      = "drop-hammer"
-	FoundryTypeIngotMoldTable  = "ingot-mold-table"
-	FoundryTypeSlagCart        = "slag-cart"
-	FoundryTypeQuenchTank      = "quench-tank"
-	FoundryTypeOverheadLadle   = "overhead-ladle"
-	FoundryTypeIronFoundry     = "iron-foundry"
+	FoundryTypeBlastFurnace   = "blast-furnace"
+	FoundryTypeMoltenCrucible = "molten-crucible"
+	FoundryTypeDropHammer     = "drop-hammer"
+	FoundryTypeIngotMoldTable = "ingot-mold-table"
+	FoundryTypeSlagCart       = "slag-cart"
+	FoundryTypeQuenchTank     = "quench-tank"
+	FoundryTypeOverheadLadle  = "overhead-ladle"
+	FoundryTypeIronFoundry    = "iron-foundry"
 )
 
 // Supported material and lighting styles for BuildFoundry.
@@ -1751,11 +1751,11 @@ func fndrBuildQuenchTank(bs *fndrBuilderSet, _, _, _ float64, rng *fndrRNG) {
 	wIn, dIn := 1.04, 0.62
 	wall := 0.10
 	tankH := 1.12
-	bs.boilerSteel.addBox(-wIn-wall, 0.14, -dIn-wall, wIn+wall, 0.24, dIn+wall)              // Floor.
-	bs.boilerSteel.addBox(-wIn-wall, 0.24, -dIn-wall, wIn+wall, 0.14+tankH, -dIn)            // Back wall.
-	bs.boilerSteel.addBox(-wIn-wall, 0.24, dIn, wIn+wall, 0.14+tankH, dIn+wall)              // Front wall.
-	bs.boilerSteel.addBox(-wIn-wall, 0.24, -dIn, -wIn, 0.14+tankH, dIn)                      // Left wall.
-	bs.boilerSteel.addBox(wIn, 0.24, -dIn, wIn+wall, 0.14+tankH, dIn)                        // Right wall.
+	bs.boilerSteel.addBox(-wIn-wall, 0.14, -dIn-wall, wIn+wall, 0.24, dIn+wall)   // Floor.
+	bs.boilerSteel.addBox(-wIn-wall, 0.24, -dIn-wall, wIn+wall, 0.14+tankH, -dIn) // Back wall.
+	bs.boilerSteel.addBox(-wIn-wall, 0.24, dIn, wIn+wall, 0.14+tankH, dIn+wall)   // Front wall.
+	bs.boilerSteel.addBox(-wIn-wall, 0.24, -dIn, -wIn, 0.14+tankH, dIn)           // Left wall.
+	bs.boilerSteel.addBox(wIn, 0.24, -dIn, wIn+wall, 0.14+tankH, dIn)             // Right wall.
 	// Top lip flange.
 	bs.castIron.addBox(-wIn-wall-0.05, 0.14+tankH-0.05, -dIn-wall-0.05, wIn+wall+0.05, 0.14+tankH+0.03, -dIn+0.02)
 	bs.castIron.addBox(-wIn-wall-0.05, 0.14+tankH-0.05, dIn-0.02, wIn+wall+0.05, 0.14+tankH+0.03, dIn+wall+0.05)

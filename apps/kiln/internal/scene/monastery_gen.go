@@ -408,18 +408,18 @@ type mnstMeshBuilder struct {
 }
 
 type mnstBuilderSet struct {
-	dressedStone   mnstMeshBuilder
-	carvedTrim     mnstMeshBuilder
-	mossAccent     mnstMeshBuilder
-	darkOak        mnstMeshBuilder
-	slateRoof      mnstMeshBuilder
-	castBronze     mnstMeshBuilder
-	gildedGold     mnstMeshBuilder
-	organTin       mnstMeshBuilder
-	altarCloth     mnstMeshBuilder
-	stainedRuby    mnstMeshBuilder
-	stainedSapph   mnstMeshBuilder
-	candleFlame    mnstMeshBuilder
+	dressedStone mnstMeshBuilder
+	carvedTrim   mnstMeshBuilder
+	mossAccent   mnstMeshBuilder
+	darkOak      mnstMeshBuilder
+	slateRoof    mnstMeshBuilder
+	castBronze   mnstMeshBuilder
+	gildedGold   mnstMeshBuilder
+	organTin     mnstMeshBuilder
+	altarCloth   mnstMeshBuilder
+	stainedRuby  mnstMeshBuilder
+	stainedSapph mnstMeshBuilder
+	candleFlame  mnstMeshBuilder
 }
 
 func mnstAllBuilders(bs *mnstBuilderSet) []*mnstMeshBuilder {
@@ -1061,7 +1061,7 @@ func mnstBuildPewRow(bs *mnstBuilderSet, ox, oy, oz, yaw, w, d, h float64, rng *
 		// Rear hymnal book ledge + scattered parchment hymnals.
 		mnstAddLocalBox(&bs.darkOak, ox, oy, oz, yaw, 0, seatH+0.16, pz-pewDepth*0.32, w*0.86, 0.032, 0.11, 0, 0, 0)
 		for b := 0; b < 3; b++ {
-			bx := (float64(b) - 1.0) * w * 0.28 + rng.rangeF(-0.08, 0.08)
+			bx := (float64(b)-1.0)*w*0.28 + rng.rangeF(-0.08, 0.08)
 			mnstAddLocalBox(&bs.altarCloth, ox, oy, oz, yaw, bx, seatH+0.195, pz-pewDepth*0.32, 0.15, 0.036, 0.09, 0, rng.rangeF(-0.15, 0.15), 0)
 		}
 
@@ -1199,7 +1199,7 @@ func mnstBuildAltarShrine(bs *mnstBuilderSet, ox, oy, oz, yaw, w, d, h float64, 
 	stepH := h * 0.065
 	for i := 0; i < 3; i++ {
 		scale := 1.0 - float64(i)*0.11
-		cy := stepH*(float64(i)+0.5)
+		cy := stepH * (float64(i) + 0.5)
 		target := &bs.dressedStone
 		if i == 2 {
 			target = &bs.carvedTrim

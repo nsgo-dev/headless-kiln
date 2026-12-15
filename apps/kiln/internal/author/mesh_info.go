@@ -371,9 +371,9 @@ type minfoGLTFMaterial struct {
 
 type minfoGLTFDoc struct {
 	Materials  []minfoGLTFMaterial `json:"materials"`
-	Textures   []json.RawMessage  `json:"textures"`
-	Skins      []json.RawMessage  `json:"skins"`
-	Animations []json.RawMessage  `json:"animations"`
+	Textures   []json.RawMessage   `json:"textures"`
+	Skins      []json.RawMessage   `json:"skins"`
+	Animations []json.RawMessage   `json:"animations"`
 }
 
 func minfoParseGLBSummary(glb []byte) (minfoGLTFDoc, bool) {

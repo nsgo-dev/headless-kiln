@@ -174,31 +174,31 @@ func mcldSRGBToLinear(c float64) float64 {
 }
 
 type mcldNormOpts struct {
-	style      CauldronStyle
-	radius     float64
-	height     float64
-	segments   int
-	liquid     bool
-	glow       bool
-	bodyLin    [3]float32
-	liquidLin  [3]float32
-	trimLin    [3]float32
-	seed       int64
+	style     CauldronStyle
+	radius    float64
+	height    float64
+	segments  int
+	liquid    bool
+	glow      bool
+	bodyLin   [3]float32
+	liquidLin [3]float32
+	trimLin   [3]float32
+	seed      int64
 }
 
 type mcldPalette struct {
-	bodyHex       string
-	bodyRough     float32
-	bodyMetal     float32
-	trimHex       string
-	trimRough     float32
-	trimMetal     float32
-	liquidHex     string
-	liquidRough   float32
-	emissiveGain  float32
-	woodHex       string
-	woodRough     float32
-	woodMetal     float32
+	bodyHex      string
+	bodyRough    float32
+	bodyMetal    float32
+	trimHex      string
+	trimRough    float32
+	trimMetal    float32
+	liquidHex    string
+	liquidRough  float32
+	emissiveGain float32
+	woodHex      string
+	woodRough    float32
+	woodMetal    float32
 }
 
 func mcldStylePalette(style CauldronStyle) mcldPalette {

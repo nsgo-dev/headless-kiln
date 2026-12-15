@@ -436,7 +436,7 @@ func tsknEvalPores(p tsknParams, u, v float64) tsknSample {
 		cluster := tsknSmoothstep(0.38, 0.74, tsknPeriodicFBM(u, v, macroFreq, macroFreq, 3, p.seed+1061))
 		dotR := 0.14 + 0.16*freckleVor.cellID
 		freckleDot := (1.0 - tsknSmoothstep(0.05, dotR, freckleVor.f1)) * tsknSmoothstep(0.50, 0.92, freckleVor.cellID)
-		freckleMask := tsknClamp01(freckleDot*(0.45+0.55*cluster) + cluster*0.24) * p.blemishes
+		freckleMask := tsknClamp01(freckleDot*(0.45+0.55*cluster)+cluster*0.24) * p.blemishes
 		col = tsknLerpRGB(col, p.palette.blemish, freckleMask*0.72)
 	}
 

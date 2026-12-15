@@ -779,7 +779,7 @@ func mdskBuildSchool(body, trim, accent, extraScreen *mdskBuilder, cfg mdskNorma
 	trim.addCylinder(mdskVec3{-lx, topBot - legR, -lz}, mdskVec3{lx, topBot - legR, -lz}, legR*0.85, legR*0.85, 10)
 
 	// Classic side bag hook mounted on the right leg (+X).
-	hookY := H * 0.68 + rng.jitter(0.01)
+	hookY := H*0.68 + rng.jitter(0.01)
 	trim.addCylinder(mdskVec3{lx + legR*0.5, hookY, 0.02}, mdskVec3{lx + 0.048, hookY - 0.012, 0.02}, 0.005, 0.005, 8)
 	trim.addCylinder(mdskVec3{lx + 0.048, hookY - 0.012, 0.02}, mdskVec3{lx + 0.052, hookY + 0.018, 0.02}, 0.005, 0.004, 8)
 
@@ -865,8 +865,8 @@ func mdskBuildComputer(body, trim, accent *mdskBuilder, cfg mdskNormalizedOpts, 
 	pcShelfX := lx - tube*0.5 - pcShelfW*0.5 - 0.012
 	pcShelfY := footH + tube + 0.08
 	body.addBox(mdskVec3{pcShelfX, pcShelfY, 0}, pcShelfW, 0.022, pcShelfD)
-	trim.addBox(mdskVec3{pcShelfX, pcShelfY - 0.016, -pcShelfD*0.35}, pcShelfW+0.02, 0.016, 0.024)
-	trim.addBox(mdskVec3{pcShelfX, pcShelfY - 0.016, pcShelfD*0.35}, pcShelfW+0.02, 0.016, 0.024)
+	trim.addBox(mdskVec3{pcShelfX, pcShelfY - 0.016, -pcShelfD * 0.35}, pcShelfW+0.02, 0.016, 0.024)
+	trim.addBox(mdskVec3{pcShelfX, pcShelfY - 0.016, pcShelfD * 0.35}, pcShelfW+0.02, 0.016, 0.024)
 	// Compact PC tower resting on the shelf.
 	towerW := pcShelfW * 0.78
 	towerH := math.Min(0.44, topBot-pcShelfY-0.06)
@@ -986,7 +986,7 @@ func mdskBuildConsole(body, trim, accent *mdskBuilder, cfg mdskNormalizedOpts, r
 
 	// Recessed rear knee-well bulkhead with cooling louvers.
 	kneeW := math.Max(0.20, (rightX-pedW*0.45)-(leftX+pedW*0.45))
-	bulkZ := -pedD*0.42
+	bulkZ := -pedD * 0.42
 	body.addBox(mdskVec3{0, pedH * 0.55, bulkZ}, kneeW+0.04, pedH*0.84, 0.045)
 	for i := 0; i < 4; i++ {
 		ly := pedH*0.28 + float64(i)*0.07
@@ -1185,11 +1185,11 @@ type mdskVec3 struct {
 	x, y, z float64
 }
 
-func (v mdskVec3) add(o mdskVec3) mdskVec3   { return mdskVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mdskVec3) sub(o mdskVec3) mdskVec3   { return mdskVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
-func (v mdskVec3) scale(s float64) mdskVec3  { return mdskVec3{v.x * s, v.y * s, v.z * s} }
-func (v mdskVec3) dot(o mdskVec3) float64    { return v.x*o.x + v.y*o.y + v.z*o.z }
-func (v mdskVec3) len() float64              { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
+func (v mdskVec3) add(o mdskVec3) mdskVec3  { return mdskVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mdskVec3) sub(o mdskVec3) mdskVec3  { return mdskVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mdskVec3) scale(s float64) mdskVec3 { return mdskVec3{v.x * s, v.y * s, v.z * s} }
+func (v mdskVec3) dot(o mdskVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
+func (v mdskVec3) len() float64             { return math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z) }
 func (v mdskVec3) cross(o mdskVec3) mdskVec3 {
 	return mdskVec3{
 		v.y*o.z - v.z*o.y,

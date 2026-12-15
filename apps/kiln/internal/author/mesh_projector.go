@@ -575,8 +575,8 @@ type mprjVec3 struct {
 	x, y, z float64
 }
 
-func mprjAdd(a, b mprjVec3) mprjVec3     { return mprjVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mprjSub(a, b mprjVec3) mprjVec3     { return mprjVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mprjAdd(a, b mprjVec3) mprjVec3           { return mprjVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mprjSub(a, b mprjVec3) mprjVec3           { return mprjVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mprjScale(a mprjVec3, s float64) mprjVec3 { return mprjVec3{a.x * s, a.y * s, a.z * s} }
 
 func mprjCross(a, b mprjVec3) mprjVec3 {

@@ -121,35 +121,35 @@ func obsvDefaultDims(preset string) (obsvDefaults, bool) {
 }
 
 type obsvStyleSpec struct {
-	brassRGB       [3]float32
-	brassRough     float32
-	brassMetal     float32
-	steelRGB       [3]float32
-	steelRough     float32
-	steelMetal     float32
-	walnutRGB      [3]float32
-	travertineRGB  [3]float32
-	glassRGB       [3]float32
-	parchmentRGB   [3]float32
-	enamelRGB      [3]float32
-	velvetRGB      [3]float32
-	copperRGB      [3]float32
-	lampRGB        [3]float32
-	lampGain       float32
-	starRGB        [3]float32
-	starGain       float32
-	skyZenith      string
-	skyHorizon     string
-	skyGround      string
-	fogColor       string
-	keyHex         string
-	fillHex        string
-	ambientHex     string
-	keyIntensity   float32
-	fillIntensity  float32
-	ambientInt     float32
-	iblInt         float32
-	fogDensity     float32
+	brassRGB      [3]float32
+	brassRough    float32
+	brassMetal    float32
+	steelRGB      [3]float32
+	steelRough    float32
+	steelMetal    float32
+	walnutRGB     [3]float32
+	travertineRGB [3]float32
+	glassRGB      [3]float32
+	parchmentRGB  [3]float32
+	enamelRGB     [3]float32
+	velvetRGB     [3]float32
+	copperRGB     [3]float32
+	lampRGB       [3]float32
+	lampGain      float32
+	starRGB       [3]float32
+	starGain      float32
+	skyZenith     string
+	skyHorizon    string
+	skyGround     string
+	fogColor      string
+	keyHex        string
+	fillHex       string
+	ambientHex    string
+	keyIntensity  float32
+	fillIntensity float32
+	ambientInt    float32
+	iblInt        float32
+	fogDensity    float32
 }
 
 func obsvResolveStyle(name string) (string, obsvStyleSpec, error) {
@@ -1721,8 +1721,8 @@ func obsvBuildLensCabinet(bs *obsvBuilderSet, w, d, h float64, rng *obsvRNG) {
 	bs.walnut.addBox(-hw, plinthH, -hd, hw, lowerH, hd)
 	bs.walnut.addBox(-hw+0.06, plinthH+0.05, hd, -0.02, lowerH-0.05, hd+0.028)
 	bs.walnut.addBox(0.02, plinthH+0.05, hd, hw-0.06, lowerH-0.05, hd+0.028)
-	bs.brass.addTorus([3]float64{-0.09, 0.5*(plinthH+lowerH), hd + 0.04}, 0.028, 0.007, 14, 6, math.Pi*0.5, 0, 0)
-	bs.brass.addTorus([3]float64{0.09, 0.5*(plinthH+lowerH), hd + 0.04}, 0.028, 0.007, 14, 6, math.Pi*0.5, 0, 0)
+	bs.brass.addTorus([3]float64{-0.09, 0.5 * (plinthH + lowerH), hd + 0.04}, 0.028, 0.007, 14, 6, math.Pi*0.5, 0, 0)
+	bs.brass.addTorus([3]float64{0.09, 0.5 * (plinthH + lowerH), hd + 0.04}, 0.028, 0.007, 14, 6, math.Pi*0.5, 0, 0)
 	// Counter ledge between lower cupboard and upper vitrine.
 	bs.walnut.addBox(-hw-0.03, lowerH, -hd-0.02, hw+0.03, lowerH+0.05, hd+0.04)
 

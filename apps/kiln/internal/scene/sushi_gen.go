@@ -1925,8 +1925,8 @@ func sushBuildTatamiBooth(bs *sushBuilderSet, w, d, h float64, rng *sushRNG) {
 
 	// Central low glossy black lacquer chabudai dining table with vermilion trim.
 	tabW, tabD, tabH := 1.18, 0.78, 0.36
-	for _, sx := range []float64{-tabW*0.42, tabW*0.42} {
-		for _, sz := range []float64{-tabD*0.38, tabD*0.38} {
+	for _, sx := range []float64{-tabW * 0.42, tabW * 0.42} {
+		for _, sz := range []float64{-tabD * 0.38, tabD * 0.38} {
 			bs.urushiBlk.addBox(sx-0.032, floorY, sz-0.032, sx+0.032, floorY+tabH-0.04, sz+0.032)
 		}
 	}

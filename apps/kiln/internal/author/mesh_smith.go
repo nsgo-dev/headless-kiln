@@ -557,7 +557,7 @@ func msmtBuildMedieval(cfg msmtNormalizedOpts, rng *msmtRNG, mats msmtMaterials)
 		// Porch timber posts and eave beam.
 		postH := H * 0.78
 		postY := plinthH*0.84 + postH*0.5
-		postXs := []float64{-halfL + 0.22, -halfL*0.32, halfL*0.32, halfL - 0.22}
+		postXs := []float64{-halfL + 0.22, -halfL * 0.32, halfL * 0.32, halfL - 0.22}
 		for _, px := range postXs {
 			mats.wood.addBox(px, postY, porchZ1-0.18, 0.16, postH, 0.16)
 			// Stone post plinths.
@@ -1639,10 +1639,10 @@ type msmtVec3 struct {
 	x, y, z float64
 }
 
-func msmtAdd(a, b msmtVec3) msmtVec3       { return msmtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func msmtSub(a, b msmtVec3) msmtVec3       { return msmtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func msmtAdd(a, b msmtVec3) msmtVec3           { return msmtVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func msmtSub(a, b msmtVec3) msmtVec3           { return msmtVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func msmtScale(a msmtVec3, s float64) msmtVec3 { return msmtVec3{a.x * s, a.y * s, a.z * s} }
-func msmtLen(a msmtVec3) float64           { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func msmtLen(a msmtVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func msmtCross(a, b msmtVec3) msmtVec3 {
 	return msmtVec3{

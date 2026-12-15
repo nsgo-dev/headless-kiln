@@ -936,7 +936,7 @@ func mpltAddCaromLeg(frame, metal *mpltSubmesh, cx, cz, topY, maxR float64, segs
 		maxR*0.46, maxR*0.54, segs, true, true)
 	mpltAddCylinderOriented(frame,
 		mpltVec3{cx, footH, cz},
-		mpltVec3{cx, topY*0.82, cz},
+		mpltVec3{cx, topY * 0.82, cz},
 		maxR*0.54, maxR*0.92, segs, true, true)
 	// Decorative collar ring + upper capital block.
 	mpltAddCylinderOriented(metal,
@@ -1319,8 +1319,8 @@ type mpltVec3 struct {
 	x, y, z float64
 }
 
-func mpltAdd(a, b mpltVec3) mpltVec3          { return mpltVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mpltSub(a, b mpltVec3) mpltVec3          { return mpltVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mpltAdd(a, b mpltVec3) mpltVec3           { return mpltVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mpltSub(a, b mpltVec3) mpltVec3           { return mpltVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mpltScale(a mpltVec3, s float64) mpltVec3 { return mpltVec3{a.x * s, a.y * s, a.z * s} }
 
 func mpltCross(a, b mpltVec3) mpltVec3 {

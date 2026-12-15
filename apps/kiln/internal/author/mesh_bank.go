@@ -1278,10 +1278,10 @@ type mbankVec3 struct {
 	x, y, z float64
 }
 
-func mbankAdd(a, b mbankVec3) mbankVec3      { return mbankVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbankSub(a, b mbankVec3) mbankVec3      { return mbankVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbankAdd(a, b mbankVec3) mbankVec3           { return mbankVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbankSub(a, b mbankVec3) mbankVec3           { return mbankVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbankScale(a mbankVec3, s float64) mbankVec3 { return mbankVec3{a.x * s, a.y * s, a.z * s} }
-func mbankLen(a mbankVec3) float64          { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mbankLen(a mbankVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mbankCross(a, b mbankVec3) mbankVec3 {
 	return mbankVec3{

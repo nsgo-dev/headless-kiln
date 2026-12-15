@@ -551,10 +551,10 @@ type mchmVec3 struct {
 	x, y, z float64
 }
 
-func mchmAdd(a, b mchmVec3) mchmVec3       { return mchmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mchmSub(a, b mchmVec3) mchmVec3       { return mchmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mchmAdd(a, b mchmVec3) mchmVec3           { return mchmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mchmSub(a, b mchmVec3) mchmVec3           { return mchmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mchmScale(a mchmVec3, s float64) mchmVec3 { return mchmVec3{a.x * s, a.y * s, a.z * s} }
-func mchmDot(a, b mchmVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mchmDot(a, b mchmVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mchmCross(a, b mchmVec3) mchmVec3 {
 	return mchmVec3{
@@ -590,8 +590,8 @@ func mchmAddBox(m *mchmSubmesh, minX, minY, minZ, maxX, maxY, maxZ float64) {
 		return
 	}
 	type face struct {
-		n    mchmVec3
-		pts  [4]mchmVec3
+		n   mchmVec3
+		pts [4]mchmVec3
 	}
 	faces := []face{
 		// +Y top
@@ -1758,7 +1758,7 @@ func mchmBuildBioreactor(cfg mchmNormalizedOpts, rng *mchmRNG, ms *mchmMeshSet) 
 	mchmAddBox(ms.flame, -scrW*0.48, baseH*0.28, D*0.495, scrW*0.48, baseH*0.78, D*0.512)
 	// Rotary stainless control knobs flanking the screen.
 	for _, sx := range []float64{-1, 1} {
-		kx := sx * (scrW*0.76)
+		kx := sx * (scrW * 0.76)
 		mchmAddCylinderOriented(ms.metal,
 			mchmVec3{kx, baseH * 0.52, D * 0.46},
 			mchmVec3{kx, baseH * 0.52, D * 0.515},

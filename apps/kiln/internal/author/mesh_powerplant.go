@@ -552,8 +552,8 @@ type mpwpVec3 struct {
 	x, y, z float64
 }
 
-func mpwpAdd(a, b mpwpVec3) mpwpVec3       { return mpwpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mpwpSub(a, b mpwpVec3) mpwpVec3       { return mpwpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mpwpAdd(a, b mpwpVec3) mpwpVec3           { return mpwpVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mpwpSub(a, b mpwpVec3) mpwpVec3           { return mpwpVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mpwpScale(a mpwpVec3, s float64) mpwpVec3 { return mpwpVec3{a.x * s, a.y * s, a.z * s} }
 
 func mpwpCross(a, b mpwpVec3) mpwpVec3 {

@@ -19,14 +19,14 @@ func atrmRotY(deg float64) [4]float32 {
 
 // atrmMakeDeadAirGLB builds a valid GLB with 2 nodes ("Root" with mesh, "Weapon") and 3 clips:
 //   - "attack" (2.0s):
-//       Root translation (LINEAR): static (0,0,0) at t=0.0, 0.25, 0.5; moves to (1,0,0) at 1.0, (2,0,0) at 1.5; static (2,0,0) at 1.75, 2.0
-//       Root rotation (LINEAR):    static rotY(0) at t=0.0, -rotY(0) (double-cover) at 0.25, rotY(0) at 0.5; rotY(90) at 1.0; rotY(180) at 1.5; static rotY(180) at 1.75, 2.0
-//       Weapon scale (STEP):       static (1,1,1) at t=0.0, 0.5; (2,2,2) at 1.0, 1.5, 2.0
+//     Root translation (LINEAR): static (0,0,0) at t=0.0, 0.25, 0.5; moves to (1,0,0) at 1.0, (2,0,0) at 1.5; static (2,0,0) at 1.75, 2.0
+//     Root rotation (LINEAR):    static rotY(0) at t=0.0, -rotY(0) (double-cover) at 0.25, rotY(0) at 0.5; rotY(90) at 1.0; rotY(180) at 1.5; static rotY(180) at 1.75, 2.0
+//     Weapon scale (STEP):       static (1,1,1) at t=0.0, 0.5; (2,2,2) at 1.0, 1.5, 2.0
 //   - "idle" (1.0s):
-//       Root translation (LINEAR): completely static (0,0,0) at t=0.0, 0.5, 1.0
+//     Root translation (LINEAR): completely static (0,0,0) at t=0.0, 0.5, 1.0
 //   - "walk" (1.0s):
-//       Root translation (LINEAR): (0,0,0) at t=0.0 -> (10,0,0) at t=1.0 (no dead air)
-//       Root rotation (LINEAR):    rotY(0) at t=0.0 -> rotY(90) at t=1.0
+//     Root translation (LINEAR): (0,0,0) at t=0.0 -> (10,0,0) at t=1.0 (no dead air)
+//     Root rotation (LINEAR):    rotY(0) at t=0.0 -> rotY(90) at t=1.0
 func atrmMakeDeadAirGLB(t *testing.T) []byte {
 	t.Helper()
 	var bin []byte

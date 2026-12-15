@@ -122,41 +122,41 @@ func dinrDefaultDims(preset string) (dinrDefaults, bool) {
 }
 
 type dinrStylePalette struct {
-	chrome           math3d.Vec4
-	chromeRoughness  float32
-	chromeMetallic   float32
-	vinyl            math3d.Vec4
-	vinylRoughness   float32
-	vinylPiping      math3d.Vec4
-	formica          math3d.Vec4
-	tileDark         math3d.Vec4
-	tileLight        math3d.Vec4
-	paintedSteel     math3d.Vec4
-	condimentRed     math3d.Vec4
-	condimentYellow  math3d.Vec4
-	coffeeDark       math3d.Vec4
-	clearGlass       math3d.Vec4
-	neonPrimaryBase  math3d.Vec4
-	neonPrimaryEmit  math3d.Vec3
-	neonSecondBase   math3d.Vec4
-	neonSecondEmit   math3d.Vec3
-	warmGlowBase     math3d.Vec4
-	warmGlowEmit     math3d.Vec3
-	skyZenith        string
-	skyHorizon       string
-	skyGround        string
-	ambientHex       string
-	fogHex           string
-	keyHex           string
-	rimHex           string
-	pointHex         string
-	ambInt           float32
-	iblInt           float32
-	keyInt           float32
-	rimInt           float32
-	pointInt         float32
-	fogDensity       float32
-	exposure         float32
+	chrome          math3d.Vec4
+	chromeRoughness float32
+	chromeMetallic  float32
+	vinyl           math3d.Vec4
+	vinylRoughness  float32
+	vinylPiping     math3d.Vec4
+	formica         math3d.Vec4
+	tileDark        math3d.Vec4
+	tileLight       math3d.Vec4
+	paintedSteel    math3d.Vec4
+	condimentRed    math3d.Vec4
+	condimentYellow math3d.Vec4
+	coffeeDark      math3d.Vec4
+	clearGlass      math3d.Vec4
+	neonPrimaryBase math3d.Vec4
+	neonPrimaryEmit math3d.Vec3
+	neonSecondBase  math3d.Vec4
+	neonSecondEmit  math3d.Vec3
+	warmGlowBase    math3d.Vec4
+	warmGlowEmit    math3d.Vec3
+	skyZenith       string
+	skyHorizon      string
+	skyGround       string
+	ambientHex      string
+	fogHex          string
+	keyHex          string
+	rimHex          string
+	pointHex        string
+	ambInt          float32
+	iblInt          float32
+	keyInt          float32
+	rimInt          float32
+	pointInt        float32
+	fogDensity      float32
+	exposure        float32
 }
 
 func dinrResolveStyle(style string) (string, dinrStylePalette, error) {
@@ -1815,36 +1815,36 @@ func dinrBuildRetroDiner(bs *dinrBuilderSet, w, d, h float64, rng *dinrRNG) {
 	// 3. Chrome lunch counter + 4 barstools in the left-front zone
 	var counterSet dinrBuilderSet
 	dinrBuildChromeCounter(&counterSet, 3.10, 1.50, 1.15, dinrNewRNG(int64(rng.state^101)))
-	dinrAppendSet(bs, &counterSet, [3]float64{-w*0.18, floorH, -d*0.04}, 0, 0, 0, 0.96)
+	dinrAppendSet(bs, &counterSet, [3]float64{-w * 0.18, floorH, -d * 0.04}, 0, 0, 0, 0.96)
 
 	// 4. Milkshake prep station behind the counter against the back wall
 	var shakeSet dinrBuilderSet
 	dinrBuildMilkshakeBar(&shakeSet, 1.40, 0.72, 1.18, dinrNewRNG(int64(rng.state^202)))
-	dinrAppendSet(bs, &shakeSet, [3]float64{-w*0.20, floorH, -d*0.36}, 0, 0, 0, 0.96)
+	dinrAppendSet(bs, &shakeSet, [3]float64{-w * 0.20, floorH, -d * 0.36}, 0, 0, 0, 0.96)
 
 	// 5. Wall-mounted backlit menu board above the milkshake prep station
 	var menuSet dinrBuilderSet
 	dinrBuildMenuBoard(&menuSet, 2.20, 0.45, 2.00, dinrNewRNG(int64(rng.state^303)))
-	dinrAppendSet(bs, &menuSet, [3]float64{-w*0.16, floorH + 0.20, -d*0.44}, 0, 0, 0, 0.94)
+	dinrAppendSet(bs, &menuSet, [3]float64{-w * 0.16, floorH + 0.20, -d * 0.44}, 0, 0, 0, 0.94)
 
 	// 6. Two diner booths along the right side of the diner
 	var boothSet1 dinrBuilderSet
 	dinrBuildDinerBooth(&boothSet1, 1.75, 1.65, 1.22, dinrNewRNG(int64(rng.state^404)))
-	dinrAppendSet(bs, &boothSet1, [3]float64{w*0.30, floorH, d*0.24}, 0, 0, 0, 0.94)
+	dinrAppendSet(bs, &boothSet1, [3]float64{w * 0.30, floorH, d * 0.24}, 0, 0, 0, 0.94)
 
 	var boothSet2 dinrBuilderSet
 	dinrBuildDinerBooth(&boothSet2, 1.75, 1.65, 1.22, dinrNewRNG(int64(rng.state^505)))
-	dinrAppendSet(bs, &boothSet2, [3]float64{w*0.30, floorH, -d*0.14}, 0, 0, 0, 0.94)
+	dinrAppendSet(bs, &boothSet2, [3]float64{w * 0.30, floorH, -d * 0.14}, 0, 0, 0, 0.94)
 
 	// 7. Classic arched Wurlitzer-style jukebox in the rear-right corner
 	var jukeSet dinrBuilderSet
 	dinrBuildJukebox(&jukeSet, 0.94, 0.70, 1.62, dinrNewRNG(int64(rng.state^606)))
-	dinrAppendSet(bs, &jukeSet, [3]float64{w*0.36, floorH, -d*0.38}, 0, -0.35, 0, 0.98)
+	dinrAppendSet(bs, &jukeSet, [3]float64{w * 0.36, floorH, -d * 0.38}, 0, -0.35, 0, 0.98)
 
 	// 8. Roadside glowing neon marquee sign crowning the rear-right roof corner
 	var signSet dinrBuilderSet
 	dinrBuildNeonSign(&signSet, 2.30, 0.58, 2.85, dinrNewRNG(int64(rng.state^707)))
-	dinrAppendSet(bs, &signSet, [3]float64{w*0.22, floorH + 0.35, -d*0.42}, 0, 0, 0, 0.82)
+	dinrAppendSet(bs, &signSet, [3]float64{w * 0.22, floorH + 0.35, -d * 0.42}, 0, 0, 0, 0.82)
 }
 
 // BuildDiner generates a deterministic procedural Retro 1950s Diner, Cafe, or Roadside Eatery prop

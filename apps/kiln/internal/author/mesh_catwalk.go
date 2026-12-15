@@ -468,8 +468,8 @@ type mctwVec3 struct {
 	x, y, z float64
 }
 
-func mctwAdd(a, b mctwVec3) mctwVec3       { return mctwVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mctwSub(a, b mctwVec3) mctwVec3       { return mctwVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mctwAdd(a, b mctwVec3) mctwVec3           { return mctwVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mctwSub(a, b mctwVec3) mctwVec3           { return mctwVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mctwScale(a mctwVec3, s float64) mctwVec3 { return mctwVec3{a.x * s, a.y * s, a.z * s} }
 
 func mctwCross(a, b mctwVec3) mctwVec3 {

@@ -186,13 +186,15 @@ type mctpVec struct {
 	x, y, z float64
 }
 
-func mctpV(x, y, z float64) mctpVec          { return mctpVec{x, y, z} }
-func (a mctpVec) add(b mctpVec) mctpVec      { return mctpVec{a.x + b.x, a.y + b.y, a.z + b.z} }
-func (a mctpVec) sub(b mctpVec) mctpVec      { return mctpVec{a.x - b.x, a.y - b.y, a.z - b.z} }
-func (a mctpVec) scale(s float64) mctpVec    { return mctpVec{a.x * s, a.y * s, a.z * s} }
-func (a mctpVec) dot(b mctpVec) float64      { return a.x*b.x + a.y*b.y + a.z*b.z }
-func (a mctpVec) len() float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
-func (a mctpVec) toVec3() math3d.Vec3        { return math3d.Vec3{X: float32(a.x), Y: float32(a.y), Z: float32(a.z)} }
+func mctpV(x, y, z float64) mctpVec       { return mctpVec{x, y, z} }
+func (a mctpVec) add(b mctpVec) mctpVec   { return mctpVec{a.x + b.x, a.y + b.y, a.z + b.z} }
+func (a mctpVec) sub(b mctpVec) mctpVec   { return mctpVec{a.x - b.x, a.y - b.y, a.z - b.z} }
+func (a mctpVec) scale(s float64) mctpVec { return mctpVec{a.x * s, a.y * s, a.z * s} }
+func (a mctpVec) dot(b mctpVec) float64   { return a.x*b.x + a.y*b.y + a.z*b.z }
+func (a mctpVec) len() float64            { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func (a mctpVec) toVec3() math3d.Vec3 {
+	return math3d.Vec3{X: float32(a.x), Y: float32(a.y), Z: float32(a.z)}
+}
 func (a mctpVec) cross(b mctpVec) mctpVec {
 	return mctpVec{
 		a.y*b.z - a.z*b.y,

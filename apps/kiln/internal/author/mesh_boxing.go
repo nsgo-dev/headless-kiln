@@ -930,8 +930,8 @@ func mbxgBuildGymBag(cfg mbxgNormalizedOpts, rng *mbxgRNG, b *mbxgBuckets) {
 	}
 	if cfg.stairs {
 		// Plyometric conditioning step-up box on left side.
-		boxX := -matW*0.36
-		boxZ := -matD*0.24
+		boxX := -matW * 0.36
+		boxZ := -matD * 0.24
 		mbxgAddBox(b.accent, boxX, matT+0.20, boxZ, 0.56, 0.40, 0.46)
 		mbxgAddBox(b.metal, boxX, matT+0.02, boxZ, 0.60, 0.04, 0.50)
 	}
@@ -1409,11 +1409,11 @@ type mbxgVec3 struct {
 	x, y, z float64
 }
 
-func mbxgAdd(a, b mbxgVec3) mbxgVec3       { return mbxgVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbxgSub(a, b mbxgVec3) mbxgVec3       { return mbxgVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbxgAdd(a, b mbxgVec3) mbxgVec3           { return mbxgVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbxgSub(a, b mbxgVec3) mbxgVec3           { return mbxgVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbxgScale(a mbxgVec3, s float64) mbxgVec3 { return mbxgVec3{a.x * s, a.y * s, a.z * s} }
-func mbxgDot(a, b mbxgVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mbxgLen(a mbxgVec3) float64           { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mbxgDot(a, b mbxgVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mbxgLen(a mbxgVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mbxgLerp(a, b mbxgVec3, t float64) mbxgVec3 {
 	return mbxgVec3{

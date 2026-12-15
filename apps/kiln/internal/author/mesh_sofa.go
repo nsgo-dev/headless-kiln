@@ -575,7 +575,7 @@ func msfaBuildChesterfield(fabric, pillow, legs *msfaBuilder, cfg msfaNormalized
 	crestCenterY := H - rollR
 
 	// Turned wooden bun feet.
-	footInsetX := armBaseW*0.55
+	footInsetX := armBaseW * 0.55
 	footInsetZ := 0.11
 	xPositions := []float64{-L*0.5 + footInsetX, L*0.5 - footInsetX}
 	if L >= 2.6 {
@@ -651,7 +651,7 @@ func msfaBuildChesterfield(fabric, pillow, legs *msfaBuilder, cfg msfaNormalized
 	gap := 0.010
 	seatW := (innerW - gap*float64(cfg.seats-1)) / float64(cfg.seats)
 	seatDepth := D - backThick + 0.01
-	seatCenterZ := backThick*0.5
+	seatCenterZ := backThick * 0.5
 	for i := 0; i < cfg.seats; i++ {
 		cx := -innerW*0.5 + seatW*0.5 + float64(i)*(seatW+gap)
 		fabric.addSuperEllipsoid(
@@ -894,7 +894,7 @@ func msfaBuildDaybed(fabric, pillow, legs *msfaBuilder, cfg msfaNormalizedOpts, 
 		arch := 0.022 * math.Abs(math.Sin(t*math.Pi*3.0))
 		for _, sz := range []float64{-1, 1} {
 			legs.addBeveledBox(
-				msfaVec3{cx, legH + trimH*0.35 - arch*0.5, sz * (D*0.465)},
+				msfaVec3{cx, legH + trimH*0.35 - arch*0.5, sz * (D * 0.465)},
 				segW*1.04, trimH*0.65+arch, 0.026, 0.006,
 			)
 		}

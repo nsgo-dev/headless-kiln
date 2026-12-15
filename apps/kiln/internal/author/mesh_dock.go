@@ -105,16 +105,16 @@ type MeshDockReport struct {
 }
 
 type mdckNormalizedOpts struct {
-	style       MeshDockStyle
-	length      float64
-	width       float64
-	deckHeight  float64
-	bollards    bool
-	ropes       bool
-	woodLin     [3]float32
-	pilingLin   [3]float32
-	accentLin   [3]float32
-	seed        int64
+	style      MeshDockStyle
+	length     float64
+	width      float64
+	deckHeight float64
+	bollards   bool
+	ropes      bool
+	woodLin    [3]float32
+	pilingLin  [3]float32
+	accentLin  [3]float32
+	seed       int64
 }
 
 func mdckIsFinite(v float64) bool {
@@ -232,10 +232,10 @@ type mdckVec3 struct {
 
 func mdckV(x, y, z float64) mdckVec3 { return mdckVec3{x: x, y: y, z: z} }
 
-func (a mdckVec3) add(b mdckVec3) mdckVec3 { return mdckVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func (a mdckVec3) sub(b mdckVec3) mdckVec3 { return mdckVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func (a mdckVec3) add(b mdckVec3) mdckVec3  { return mdckVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func (a mdckVec3) sub(b mdckVec3) mdckVec3  { return mdckVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func (a mdckVec3) scale(s float64) mdckVec3 { return mdckVec3{a.x * s, a.y * s, a.z * s} }
-func (a mdckVec3) dot(b mdckVec3) float64  { return a.x*b.x + a.y*b.y + a.z*b.z }
+func (a mdckVec3) dot(b mdckVec3) float64   { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func (a mdckVec3) cross(b mdckVec3) mdckVec3 {
 	return mdckVec3{
@@ -1366,8 +1366,8 @@ func BuildMeshDock(opts MeshDockOptions) (*scenemodel.Built, MeshDockReport, err
 		matNames   = map[uint32]string{}
 		totalVerts int
 		totalTris  int
-		minY       = math.Inf(1)
-		maxY       = math.Inf(-1)
+		minY              = math.Inf(1)
+		maxY              = math.Inf(-1)
 		nextID     uint32 = 1
 	)
 

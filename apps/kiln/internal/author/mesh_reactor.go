@@ -494,10 +494,10 @@ type mrctVec3 struct {
 	x, y, z float64
 }
 
-func mrctAdd(a, b mrctVec3) mrctVec3    { return mrctVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mrctSub(a, b mrctVec3) mrctVec3    { return mrctVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mrctAdd(a, b mrctVec3) mrctVec3           { return mrctVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mrctSub(a, b mrctVec3) mrctVec3           { return mrctVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mrctScale(a mrctVec3, s float64) mrctVec3 { return mrctVec3{a.x * s, a.y * s, a.z * s} }
-func mrctDot(a, b mrctVec3) float64     { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mrctDot(a, b mrctVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mrctLen(a mrctVec3) float64 {
 	return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z)

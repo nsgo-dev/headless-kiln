@@ -1655,8 +1655,8 @@ type mqdbVec3 struct {
 	x, y, z float64
 }
 
-func mqdbAdd(a, b mqdbVec3) mqdbVec3      { return mqdbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mqdbSub(a, b mqdbVec3) mqdbVec3      { return mqdbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mqdbAdd(a, b mqdbVec3) mqdbVec3           { return mqdbVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mqdbSub(a, b mqdbVec3) mqdbVec3           { return mqdbVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mqdbScale(a mqdbVec3, s float64) mqdbVec3 { return mqdbVec3{a.x * s, a.y * s, a.z * s} }
 func mqdbLerp3(a, b mqdbVec3, t float64) mqdbVec3 {
 	return mqdbVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

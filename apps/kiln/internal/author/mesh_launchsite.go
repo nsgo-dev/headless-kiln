@@ -1171,10 +1171,10 @@ type mlchVec3 struct {
 	x, y, z float64
 }
 
-func mlchAdd(a, b mlchVec3) mlchVec3          { return mlchVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mlchSub(a, b mlchVec3) mlchVec3          { return mlchVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mlchAdd(a, b mlchVec3) mlchVec3           { return mlchVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mlchSub(a, b mlchVec3) mlchVec3           { return mlchVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mlchScale(a mlchVec3, s float64) mlchVec3 { return mlchVec3{a.x * s, a.y * s, a.z * s} }
-func mlchLen(a mlchVec3) float64              { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mlchLen(a mlchVec3) float64               { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mlchCross(a, b mlchVec3) mlchVec3 {
 	return mlchVec3{

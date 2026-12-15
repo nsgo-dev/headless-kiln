@@ -699,10 +699,10 @@ func mbskBuildHydraulicStanchion(cfg mbskNormalizedOpts, rng *mbskRNG, b *mbskBu
 
 	// 4 caster wheels / stabilizer pads grounded at floorY.
 	wheelOffsets := [][2]float64{
-		{-baseW*0.44, baseFrontZ - 0.22},
-		{baseW*0.44, baseFrontZ - 0.22},
-		{-baseW*0.44, baseRearZ + 0.22},
-		{baseW*0.44, baseRearZ + 0.22},
+		{-baseW * 0.44, baseFrontZ - 0.22},
+		{baseW * 0.44, baseFrontZ - 0.22},
+		{-baseW * 0.44, baseRearZ + 0.22},
+		{baseW * 0.44, baseRearZ + 0.22},
 	}
 	for _, wo := range wheelOffsets {
 		mbskAddCylinder(b.dark,
@@ -1126,7 +1126,7 @@ func mbskBuildArcade(cfg mbskNormalizedOpts, rng *mbskRNG, b *mbskBuckets) {
 		// Sloped upper side guard rails (keeps stray balls inside the game).
 		mbskAddCylinder(b.post, mbskVec3{x, frontH, frontZ}, mbskVec3{x, rearH - 0.24*scale, rearZ}, tubeR*0.9, tubeR*0.9, 12, true, true)
 		// Mid vertical side support strut.
-		mbskAddCylinder(b.post, mbskVec3{x, 0.14 * scale, 0}, mbskVec3{x, 0.5*(frontH+rearH-0.24*scale), 0}, tubeR*0.85, tubeR*0.85, 10, true, true)
+		mbskAddCylinder(b.post, mbskVec3{x, 0.14 * scale, 0}, mbskVec3{x, 0.5 * (frontH + rearH - 0.24*scale), 0}, tubeR*0.85, tubeR*0.85, 10, true, true)
 		// Translucent side mesh panels / netting rods.
 		for k := 1; k <= 3; k++ {
 			t := float64(k) / 4.0
@@ -1596,8 +1596,8 @@ type mbskVec3 struct {
 	x, y, z float64
 }
 
-func mbskAdd(a, b mbskVec3) mbskVec3       { return mbskVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mbskSub(a, b mbskVec3) mbskVec3       { return mbskVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mbskAdd(a, b mbskVec3) mbskVec3           { return mbskVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mbskSub(a, b mbskVec3) mbskVec3           { return mbskVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mbskScale(a mbskVec3, s float64) mbskVec3 { return mbskVec3{a.x * s, a.y * s, a.z * s} }
 func mbskLerp(a, b mbskVec3, t float64) mbskVec3 {
 	return mbskVec3{a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, a.z + (b.z-a.z)*t}

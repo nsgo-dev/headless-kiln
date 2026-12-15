@@ -253,10 +253,10 @@ func mcarNormalizeOptions(opts MeshCarOptions) (mcarNormalizedOpts, error) {
 // mcarVec3 is an internal float64 3D vector for clean deterministic geometry construction.
 type mcarVec3 struct{ x, y, z float64 }
 
-func (a mcarVec3) add(b mcarVec3) mcarVec3 { return mcarVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func (a mcarVec3) sub(b mcarVec3) mcarVec3 { return mcarVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func (a mcarVec3) add(b mcarVec3) mcarVec3  { return mcarVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func (a mcarVec3) sub(b mcarVec3) mcarVec3  { return mcarVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func (a mcarVec3) scale(s float64) mcarVec3 { return mcarVec3{a.x * s, a.y * s, a.z * s} }
-func (a mcarVec3) dot(b mcarVec3) float64  { return a.x*b.x + a.y*b.y + a.z*b.z }
+func (a mcarVec3) dot(b mcarVec3) float64   { return a.x*b.x + a.y*b.y + a.z*b.z }
 func (a mcarVec3) cross(b mcarVec3) mcarVec3 {
 	return mcarVec3{
 		a.y*b.z - a.z*b.y,

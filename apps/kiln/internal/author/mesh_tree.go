@@ -196,8 +196,8 @@ type mtreVec3 struct {
 	x, y, z float64
 }
 
-func (v mtreVec3) add(o mtreVec3) mtreVec3 { return mtreVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
-func (v mtreVec3) sub(o mtreVec3) mtreVec3 { return mtreVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
+func (v mtreVec3) add(o mtreVec3) mtreVec3  { return mtreVec3{v.x + o.x, v.y + o.y, v.z + o.z} }
+func (v mtreVec3) sub(o mtreVec3) mtreVec3  { return mtreVec3{v.x - o.x, v.y - o.y, v.z - o.z} }
 func (v mtreVec3) scale(s float64) mtreVec3 { return mtreVec3{v.x * s, v.y * s, v.z * s} }
 func (v mtreVec3) dot(o mtreVec3) float64   { return v.x*o.x + v.y*o.y + v.z*o.z }
 func (v mtreVec3) cross(o mtreVec3) mtreVec3 {

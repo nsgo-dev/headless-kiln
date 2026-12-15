@@ -968,7 +968,7 @@ func tpnlEvalBulkhead(u, v float64, p tpnlParams, layout tpnlLayout) tpnlSample 
 		localEdge := math.Min(math.Min(bu, 1.0-bu), math.Min(lv-0.38, 0.46-lv))
 		barCol := p.palette.accent
 		if tile.isAccent {
-			stripe := math.Mod((bu*5.0+(lv-0.38)*6.0), 1.0)
+			stripe := math.Mod((bu*5.0 + (lv-0.38)*6.0), 1.0)
 			if stripe < 0.5 {
 				barCol = p.palette.hazardDark
 			}

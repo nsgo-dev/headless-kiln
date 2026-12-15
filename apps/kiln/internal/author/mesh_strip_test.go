@@ -435,10 +435,10 @@ func TestMeshStripSkinsExtrasAndCompact(t *testing.T) {
 
 	// DropSkins + DropExtras + DropUV0 + DropNormals.
 	outAll, repAll, err := StripMeshGLBBytes(inGLB, MeshStripOptions{
-		DropUV0:    true,
+		DropUV0:     true,
 		DropNormals: true,
-		DropSkins:  true,
-		DropExtras: true,
+		DropSkins:   true,
+		DropExtras:  true,
 	})
 	if err != nil {
 		t.Fatalf("StripMeshGLBBytes(Skins+Extras): %v", err)

@@ -191,13 +191,13 @@ type tthcParams struct {
 	seed         int64
 
 	// Integer periods derived from scale/tiers/stalkDensity for strict wrap periodicity.
-	stalkCols    int
-	tierCount    int
-	noiseFreqX   int
-	noiseFreqY   int
-	normalScale  float64
-	effMoss      float64
-	palette      tthcPalette
+	stalkCols   int
+	tierCount   int
+	noiseFreqX  int
+	noiseFreqY  int
+	normalScale float64
+	effMoss     float64
+	palette     tthcPalette
 }
 
 type tthcPalette struct {
@@ -801,7 +801,7 @@ func tthcEvalLayeredReed(p tthcParams, u, v float64) tthcSample {
 			}
 
 			layerWeight := 0.68 + 0.16*float64(layer)
-			stalkH := (cyl*0.48 + 0.52) * rElev * layerWeight * (0.25 + 0.75*lenMask) + nodeBump
+			stalkH := (cyl*0.48+0.52)*rElev*layerWeight*(0.25+0.75*lenMask) + nodeBump
 			if stalkH > bestH {
 				bestH = stalkH
 				bestTone = rTone
@@ -1057,7 +1057,7 @@ func tthcEvalWoven(p tthcParams, u, v float64) tthcSample {
 	}
 
 	// Reed height dips slightly under twine compression, while twine rises cleanly over reeds.
-	reedH := (0.34 + 0.36*reedCyl) * reedElev * (0.72 + 0.28*pinchShadow) + fineFiber*0.03
+	reedH := (0.34+0.36*reedCyl)*reedElev*(0.72+0.28*pinchShadow) + fineFiber*0.03
 	twineH := 0.68 + 0.24*twineCyl + 0.07*twistStrand
 	heightVal := tthcClamp01(tthcLerp(reedH, twineH, twineMask))
 

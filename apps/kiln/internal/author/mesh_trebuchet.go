@@ -1639,11 +1639,11 @@ type mtrebVec3 struct {
 	x, y, z float64
 }
 
-func mtrebAdd(a, b mtrebVec3) mtrebVec3        { return mtrebVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtrebSub(a, b mtrebVec3) mtrebVec3        { return mtrebVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtrebAdd(a, b mtrebVec3) mtrebVec3           { return mtrebVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtrebSub(a, b mtrebVec3) mtrebVec3           { return mtrebVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtrebScale(a mtrebVec3, s float64) mtrebVec3 { return mtrebVec3{a.x * s, a.y * s, a.z * s} }
-func mtrebDot(a, b mtrebVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
-func mtrebLen(a mtrebVec3) float64            { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
+func mtrebDot(a, b mtrebVec3) float64             { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mtrebLen(a mtrebVec3) float64                { return math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z) }
 
 func mtrebLerp(a, b mtrebVec3, t float64) mtrebVec3 {
 	return mtrebVec3{

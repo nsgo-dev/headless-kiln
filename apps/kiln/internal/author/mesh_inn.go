@@ -568,8 +568,8 @@ type minnVec3 struct {
 	x, y, z float64
 }
 
-func minnAdd(a, b minnVec3) minnVec3          { return minnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func minnSub(a, b minnVec3) minnVec3          { return minnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func minnAdd(a, b minnVec3) minnVec3           { return minnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func minnSub(a, b minnVec3) minnVec3           { return minnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func minnScale(a minnVec3, s float64) minnVec3 { return minnVec3{a.x * s, a.y * s, a.z * s} }
 
 func minnCross(a, b minnVec3) minnVec3 {
@@ -1774,8 +1774,8 @@ func minnBuildMotel(cfg minnNormalizedOpts, rng *minnRNG, mats *minnMats) {
 	canopyZ := wingCZ + wingD*0.5 + 1.15
 	minnAddShedRoof(mats.roof, wingCX, storyH*0.92, canopyZ, wingW*0.86, 2.2, 0.36, 0.16, math.Pi)
 	// Angled V-struts supporting the office canopy.
-	minnAddCylinder(mats.wood, minnVec3{wingCX - wingW*0.28, 0.24, canopyZ + 0.7}, minnVec3{wingCX - wingW*0.36, storyH*0.96, canopyZ + 0.85}, 0.07, 0.07, 8, true, true)
-	minnAddCylinder(mats.wood, minnVec3{wingCX + wingW*0.28, 0.24, canopyZ + 0.7}, minnVec3{wingCX + wingW*0.36, storyH*0.96, canopyZ + 0.85}, 0.07, 0.07, 8, true, true)
+	minnAddCylinder(mats.wood, minnVec3{wingCX - wingW*0.28, 0.24, canopyZ + 0.7}, minnVec3{wingCX - wingW*0.36, storyH * 0.96, canopyZ + 0.85}, 0.07, 0.07, 8, true, true)
+	minnAddCylinder(mats.wood, minnVec3{wingCX + wingW*0.28, 0.24, canopyZ + 0.7}, minnVec3{wingCX + wingW*0.36, storyH * 0.96, canopyZ + 0.85}, 0.07, 0.07, 8, true, true)
 	// Check-in office glass storefront.
 	minnAddWindow(mats.wood, mats.glass, mats.glow, wingCX, 0.24+storyH*0.50, wingCZ+wingD*0.5+0.04, wingW*0.66, storyH*0.68, 0, true)
 

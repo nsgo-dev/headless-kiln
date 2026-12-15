@@ -1694,11 +1694,11 @@ func glswBuildAnnealingKiln(bs *glswBuilderSet, w, d, h float64, rng *glswRNG) {
 	bz0, bz1 := -halfD*0.82, halfD*0.78
 
 	// Back, left, right, top & bottom kiln walls forming a deep open front chamber.
-	bs.iron.addBox(bx0, standH, bz0, bx1, bodyTopY, bz0+wallT)                  // back outer shell
-	bs.iron.addBox(bx0, standH, bz0, bx0+wallT, bodyTopY, bz1)                  // left wall
-	bs.iron.addBox(bx1-wallT, standH, bz0, bx1, bodyTopY, bz1)                  // right wall
-	bs.iron.addBox(bx0, bodyTopY-wallT, bz0, bx1, bodyTopY, bz1)                // top roof
-	bs.iron.addBox(bx0, standH, bz0, bx1, standH+wallT, bz1)                    // floor hearth
+	bs.iron.addBox(bx0, standH, bz0, bx1, bodyTopY, bz0+wallT)   // back outer shell
+	bs.iron.addBox(bx0, standH, bz0, bx0+wallT, bodyTopY, bz1)   // left wall
+	bs.iron.addBox(bx1-wallT, standH, bz0, bx1, bodyTopY, bz1)   // right wall
+	bs.iron.addBox(bx0, bodyTopY-wallT, bz0, bx1, bodyTopY, bz1) // top roof
+	bs.iron.addBox(bx0, standH, bz0, bx1, standH+wallT, bz1)     // floor hearth
 	bs.brick.addBox(bx0+wallT, standH+wallT, bz0+wallT, bx1-wallT, bodyTopY-wallT, bz0+wallT+0.04)
 
 	// Inner refractory brick lining & glowing annealing heater coils along the back & sides.

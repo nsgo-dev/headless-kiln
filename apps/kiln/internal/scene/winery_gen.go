@@ -1445,9 +1445,9 @@ func wnryBuildTastingBar(bs *wnryBuilderSet, w, d, h float64, rng *wnryRNG) {
 
 	// Under-counter connecting shelf & front footrail
 	bs.darkTimber.addBox(0, 0.36, 0, barrelX*1.75, 0.06, d*0.54)
-	bs.wroughtIron.addCylinder([3]float64{-barrelX - 0.10, 0.18, d*0.36}, [3]float64{barrelX + 0.10, 0.18, d*0.36}, 0.022, 0.022, 10, true, true)
+	bs.wroughtIron.addCylinder([3]float64{-barrelX - 0.10, 0.18, d * 0.36}, [3]float64{barrelX + 0.10, 0.18, d * 0.36}, 0.022, 0.022, 10, true, true)
 	for _, bx := range []float64{-barrelX * 0.6, barrelX * 0.6} {
-		bs.wroughtIron.addCylinder([3]float64{bx, 0.18, d*0.36}, [3]float64{bx, 0.18, d*0.18}, 0.016, 0.016, 8, true, true)
+		bs.wroughtIron.addCylinder([3]float64{bx, 0.18, d * 0.36}, [3]float64{bx, 0.18, d * 0.18}, 0.016, 0.016, 8, true, true)
 	}
 
 	// Thick beveled oak tasting countertop
@@ -1757,17 +1757,17 @@ func wnryBuildWineryCellar(bs *wnryBuilderSet, w, d, h float64, rng *wnryRNG) {
 	// 3. Multi-tier oak cask rack angled along the left cellar wall
 	var caskSet wnryBuilderSet
 	wnryBuildCaskRack(&caskSet, 2.50, 1.10, 2.05, wnryNewRNG(int64(rng.state^303)))
-	wnryAppendSet(bs, &caskSet, [3]float64{-w*0.32, floorH, 0.55}, 0, math.Pi*0.42, 0, 0.96)
+	wnryAppendSet(bs, &caskSet, [3]float64{-w * 0.32, floorH, 0.55}, 0, math.Pi*0.42, 0, 0.96)
 
 	// 4. Traditional oak-slat grape press in the right-rear work bay
 	var pressSet wnryBuilderSet
 	wnryBuildGrapePress(&pressSet, 1.55, 1.55, 2.20, wnryNewRNG(int64(rng.state^404)))
-	wnryAppendSet(bs, &pressSet, [3]float64{w*0.28, floorH, -0.35}, 0, -0.35, 0, 0.94)
+	wnryAppendSet(bs, &pressSet, [3]float64{w * 0.28, floorH, -0.35}, 0, -0.35, 0, 0.94)
 
 	// 5. Barrel-base oak tasting bar in the right-front foreground
 	var barSet wnryBuilderSet
 	wnryBuildTastingBar(&barSet, 2.35, 1.00, 1.88, wnryNewRNG(int64(rng.state^505)))
-	wnryAppendSet(bs, &barSet, [3]float64{w*0.14, floorH, d*0.28}, 0, -0.22, 0, 0.96)
+	wnryAppendSet(bs, &barSet, [3]float64{w * 0.14, floorH, d * 0.28}, 0, -0.22, 0, 0.96)
 
 	// 6. Spare upright oak barrel + copper funnel & grape clusters near the left foreground
 	wnryAddBarrelUpright(bs, -w*0.34, floorH, d*0.34, 0.92, 0.28, 0.35)

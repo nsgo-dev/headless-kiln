@@ -91,20 +91,20 @@ type MeshAqueductReport struct {
 }
 
 type maqdPalette struct {
-	stoneHex    string
-	trimHex     string
-	waterHex    string
-	mossHex     string
-	stoneRough  float32
-	stoneMetal  float32
-	trimRough   float32
-	trimMetal   float32
-	waterRough  float32
-	waterMetal  float32
-	waterEmiss  float32
-	mossRough   float32
-	mossMetal   float32
-	mossEmiss   float32
+	stoneHex   string
+	trimHex    string
+	waterHex   string
+	mossHex    string
+	stoneRough float32
+	stoneMetal float32
+	trimRough  float32
+	trimMetal  float32
+	waterRough float32
+	waterMetal float32
+	waterEmiss float32
+	mossRough  float32
+	mossMetal  float32
+	mossEmiss  float32
 }
 
 func maqdPresetPalette(preset string) maqdPalette {
@@ -514,8 +514,8 @@ type maqdVec3 struct {
 	x, y, z float64
 }
 
-func maqdAdd(a, b maqdVec3) maqdVec3       { return maqdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func maqdSub(a, b maqdVec3) maqdVec3       { return maqdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func maqdAdd(a, b maqdVec3) maqdVec3           { return maqdVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func maqdSub(a, b maqdVec3) maqdVec3           { return maqdVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func maqdScale(a maqdVec3, s float64) maqdVec3 { return maqdVec3{a.x * s, a.y * s, a.z * s} }
 
 func maqdCross(a, b maqdVec3) maqdVec3 {

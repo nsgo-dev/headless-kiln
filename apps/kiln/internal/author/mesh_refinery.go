@@ -1200,8 +1200,8 @@ type mrfnVec3 struct {
 	x, y, z float64
 }
 
-func mrfnAdd(a, b mrfnVec3) mrfnVec3         { return mrfnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mrfnSub(a, b mrfnVec3) mrfnVec3         { return mrfnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mrfnAdd(a, b mrfnVec3) mrfnVec3           { return mrfnVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mrfnSub(a, b mrfnVec3) mrfnVec3           { return mrfnVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mrfnScale(a mrfnVec3, s float64) mrfnVec3 { return mrfnVec3{a.x * s, a.y * s, a.z * s} }
 
 func mrfnCross(a, b mrfnVec3) mrfnVec3 {

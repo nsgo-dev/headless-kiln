@@ -1482,7 +1482,7 @@ func airpBuildCheckInDesk(bs *airpBuilderSet, w, d, h float64, rng *airpRNG) {
 	}
 
 	// Rear architectural backwall & brushed aluminum pylon columns supporting the overhead departure board.
-	backZ := -d*0.42
+	backZ := -d * 0.42
 	bs.concrete.addBox(-hw*0.92, 0.06, backZ-0.14, hw*0.92, h*0.84, backZ)
 	for _, px := range []float64{-hw * 0.72, hw * 0.72} {
 		bs.aluminum.addCylinder(px, 0.06, backZ+0.10, 0.085, 0.085, h-0.06, 10, true, true)

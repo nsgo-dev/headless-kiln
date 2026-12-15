@@ -1611,7 +1611,7 @@ func qrryBuildRockCrusher(bs *qrryBuilderSet, w, d, h float64, rng *qrryRNG) {
 			ang := float64(i)*math.Pi/3.0 + rng.rangeF(-0.08, 0.08)
 			bs.iron.addCylinderBetween(
 				[3]float64{fx, flyY, 0},
-				[3]float64{fx, flyY + math.Sin(ang)*flyR, math.Cos(ang)*flyR},
+				[3]float64{fx, flyY + math.Sin(ang)*flyR, math.Cos(ang) * flyR},
 				0.028, 0.028, 8, true, true,
 			)
 		}

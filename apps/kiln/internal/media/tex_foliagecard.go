@@ -559,12 +559,12 @@ func tfgcValueNoise(x, y float64, seed uint64) float64 {
 
 // tfgcBuffer accumulates multi-channel foliage card layers in painter's order.
 type tfgcBuffer struct {
-	w, h  int
-	r, g, b []float64 // straight RGB
-	a       []float64 // coverage alpha [0,1]
+	w, h       int
+	r, g, b    []float64 // straight RGB
+	a          []float64 // coverage alpha [0,1]
 	nx, ny, nz []float64 // tangent-space normal
-	trans   []float64 // translucency [0,1]
-	depth   []float64 // height/depth for subtle overlap shading and Sobel detail
+	trans      []float64 // translucency [0,1]
+	depth      []float64 // height/depth for subtle overlap shading and Sobel detail
 }
 
 func tfgcNewBuffer(w, h int) *tfgcBuffer {
@@ -925,7 +925,7 @@ type tfgcLeafSpec struct {
 	curve       float64 // lateral arch of midrib
 	serrateFreq float64 // serration teeth along margin (0 = smooth)
 	serrateAmp  float64
-	lobed       bool    // heart/ivy lobed silhouette
+	lobed       bool // heart/ivy lobed silhouette
 	baseCol     tfgcRGB
 	tipCol      tfgcRGB
 	veinCol     tfgcRGB
@@ -1296,8 +1296,8 @@ func tfgcRenderGrass(buf *tfgcBuffer, pal tfgcPalette, density float64, rng *tfg
 		p2 := tfgcVec2{tfgcClamp01(uRoot + lean), math.Max(0.04, 1.0-height)}
 
 		baseHalfW := rng.rangef(0.011, 0.022) * (1.0 - 0.18*layer)
-		rootCol := tfgcLerpRGB(pal.stem, pal.base, 0.55).scale(0.75 + 0.30*layer).jitter(rng, 0.03)
-		tipCol := pal.tip.scale(0.84 + 0.22*layer).jitter(rng, 0.05)
+		rootCol := tfgcLerpRGB(pal.stem, pal.base, 0.55).scale(0.75+0.30*layer).jitter(rng, 0.03)
+		tipCol := pal.tip.scale(0.84+0.22*layer).jitter(rng, 0.05)
 
 		tfgcDrawGrassBlade(buf, root, p1, p2, baseHalfW, aa, rootCol, tipCol, 0.25+0.65*layer)
 	}
@@ -1476,8 +1476,8 @@ func tfgcRenderPine(buf *tfgcBuffer, pal tfgcPalette, density float64, rng *tfgc
 						end := orig.add(dir.mul(nLen))
 						mid := orig.add(dir.mul(nLen * 0.5)).add(perp.mul(side * rng.rangef(-0.012, 0.012)))
 
-						baseCol := pal.base.scale(0.82 + 0.22*float64(pass)).jitter(rng, 0.04)
-						tipCol := pal.tip.scale(0.86 + 0.18*float64(pass)).jitter(rng, 0.05)
+						baseCol := pal.base.scale(0.82+0.22*float64(pass)).jitter(rng, 0.04)
+						tipCol := pal.tip.scale(0.86+0.18*float64(pass)).jitter(rng, 0.05)
 						tfgcDrawPineNeedle(buf, orig, mid, end, needleHalfW, aa, baseCol, tipCol, sh.depth+0.10*float64(pass)+0.05*t)
 						elements++
 					}

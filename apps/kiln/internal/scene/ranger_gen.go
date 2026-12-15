@@ -121,35 +121,35 @@ func rngrDefaultDims(preset string) (rngrDefaults, bool) {
 }
 
 type rngrStyleSpec struct {
-	cedarLogRGB     [3]float32
-	cedarLogRough   float32
-	plankWoodRGB    [3]float32
-	forestMetalRGB  [3]float32
-	galvRoofRGB     [3]float32
-	galvRoofRough   float32
-	galvRoofMetal   float32
-	riverStoneRGB   [3]float32
-	darkIronRGB     [3]float32
-	trailMapRGB     [3]float32
-	birchHullRGB    [3]float32
-	earthPadRGB     [3]float32
-	glassRGB        [3]float32
-	emberRGB        [3]float32
-	emberGain       float32
-	lanternRGB      [3]float32
-	lanternGain     float32
-	skyZenith       string
-	skyHorizon      string
-	skyGround       string
-	fogColor        string
-	keyHex          string
-	fillHex         string
-	ambientHex      string
-	keyIntensity    float32
-	fillInt         float32
-	ambientInt      float32
-	iblInt          float32
-	fogDensity      float32
+	cedarLogRGB    [3]float32
+	cedarLogRough  float32
+	plankWoodRGB   [3]float32
+	forestMetalRGB [3]float32
+	galvRoofRGB    [3]float32
+	galvRoofRough  float32
+	galvRoofMetal  float32
+	riverStoneRGB  [3]float32
+	darkIronRGB    [3]float32
+	trailMapRGB    [3]float32
+	birchHullRGB   [3]float32
+	earthPadRGB    [3]float32
+	glassRGB       [3]float32
+	emberRGB       [3]float32
+	emberGain      float32
+	lanternRGB     [3]float32
+	lanternGain    float32
+	skyZenith      string
+	skyHorizon     string
+	skyGround      string
+	fogColor       string
+	keyHex         string
+	fillHex        string
+	ambientHex     string
+	keyIntensity   float32
+	fillInt        float32
+	ambientInt     float32
+	iblInt         float32
+	fogDensity     float32
 }
 
 func rngrResolveStyle(name string) (string, rngrStyleSpec, error) {

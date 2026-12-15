@@ -837,7 +837,7 @@ func mambBuildVan(cfg mambNormalizedOpts, rng *mambRNG, r *mambRig) {
 	bStep := (bZEnd - bZStart) / float64(blockCount)
 	bH := (beltY - floorY) * 0.22
 	for _, sign := range []float64{-1, 1} {
-		bx := sign * (W*0.502)
+		bx := sign * (W * 0.502)
 		for i := 0; i < blockCount; i++ {
 			cz := bZStart + (float64(i)+0.5)*bStep
 			// Two staggered rows (classic Battenburg checkerboard).
@@ -1044,7 +1044,7 @@ func mambBuildVintage(cfg mambNormalizedOpts, rng *mambRNG, r *mambRig) {
 		mambAddBox(r.stripe, sign*(W*0.494), beltY-0.16, 0.0, 0.016, 0.12, L*0.88)
 		// Raised medical cross on rear side panel.
 		mambAddMedicalCross(r.cross,
-			mambVec3{sign * (W*0.465), beltY + (roofY-beltY)*0.48, -L * 0.14},
+			mambVec3{sign * (W * 0.465), beltY + (roofY-beltY)*0.48, -L * 0.14},
 			mambVec3{sign, 0, 0}, mambVec3{0, 1, 0},
 			math.Min((roofY-beltY)*0.62, L*0.10), math.Min((roofY-beltY)*0.62, L*0.10)*0.28, 0.025)
 	}
@@ -1178,7 +1178,7 @@ func mambBuildCyberpunk(cfg mambNormalizedOpts, rng *mambRNG, r *mambRig) {
 		// White illuminated backing frame + glowing red holo-cross floating slightly proud.
 		mambAddBox(r.lightWhite, sign*(W*0.405), midY+0.12, -L*0.02, 0.018, holoSize*1.12, holoSize*1.12)
 		mambAddMedicalCross(r.cross,
-			mambVec3{sign * (W*0.422), midY + 0.12, -L * 0.02},
+			mambVec3{sign * (W * 0.422), midY + 0.12, -L * 0.02},
 			mambVec3{sign, 0, 0}, mambVec3{0, 1, 0},
 			holoSize*0.86, holoSize*0.28, 0.024)
 		// Side neon perimeter trim strip.
@@ -1360,10 +1360,10 @@ type mambVec3 struct {
 	x, y, z float64
 }
 
-func mambAdd(a, b mambVec3) mambVec3        { return mambVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mambSub(a, b mambVec3) mambVec3        { return mambVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mambAdd(a, b mambVec3) mambVec3           { return mambVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mambSub(a, b mambVec3) mambVec3           { return mambVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mambScale(a mambVec3, s float64) mambVec3 { return mambVec3{a.x * s, a.y * s, a.z * s} }
-func mambDot(a, b mambVec3) float64         { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mambDot(a, b mambVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mambCross(a, b mambVec3) mambVec3 {
 	return mambVec3{

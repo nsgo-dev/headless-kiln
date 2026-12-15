@@ -629,10 +629,10 @@ type mmcrVec3 struct {
 	x, y, z float64
 }
 
-func mmcrAdd(a, b mmcrVec3) mmcrVec3          { return mmcrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mmcrSub(a, b mmcrVec3) mmcrVec3          { return mmcrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mmcrAdd(a, b mmcrVec3) mmcrVec3           { return mmcrVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mmcrSub(a, b mmcrVec3) mmcrVec3           { return mmcrVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mmcrScale(a mmcrVec3, s float64) mmcrVec3 { return mmcrVec3{a.x * s, a.y * s, a.z * s} }
-func mmcrDot(a, b mmcrVec3) float64           { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mmcrDot(a, b mmcrVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mmcrCross(a, b mmcrVec3) mmcrVec3 {
 	return mmcrVec3{

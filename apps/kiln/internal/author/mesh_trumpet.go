@@ -1188,7 +1188,7 @@ func mtrmAddBraidedBugleCord(cordSub, brassSub *mtrmSubmesh, x0, x1, lowY, highY
 			ang := t*turns*2*math.Pi + strandPhase
 			x := x0 + t*(x1-x0)
 			y := centerY + math.Sin(ang)*radY
-			z := math.Cos(ang)*radZ
+			z := math.Cos(ang) * radZ
 			pts[i] = mtrmVec3{x, y, z}
 			rads[i] = cordR
 		}
@@ -1450,10 +1450,10 @@ type mtrmVec3 struct {
 	x, y, z float64
 }
 
-func mtrmAdd(a, b mtrmVec3) mtrmVec3       { return mtrmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mtrmSub(a, b mtrmVec3) mtrmVec3       { return mtrmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mtrmAdd(a, b mtrmVec3) mtrmVec3           { return mtrmVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mtrmSub(a, b mtrmVec3) mtrmVec3           { return mtrmVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mtrmScale(a mtrmVec3, s float64) mtrmVec3 { return mtrmVec3{a.x * s, a.y * s, a.z * s} }
-func mtrmDot(a, b mtrmVec3) float64        { return a.x*b.x + a.y*b.y + a.z*b.z }
+func mtrmDot(a, b mtrmVec3) float64            { return a.x*b.x + a.y*b.y + a.z*b.z }
 
 func mtrmCross(a, b mtrmVec3) mtrmVec3 {
 	return mtrmVec3{

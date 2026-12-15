@@ -496,8 +496,8 @@ type mcrvVec3 struct {
 	x, y, z float64
 }
 
-func mcrvAdd(a, b mcrvVec3) mcrvVec3      { return mcrvVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mcrvSub(a, b mcrvVec3) mcrvVec3      { return mcrvVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mcrvAdd(a, b mcrvVec3) mcrvVec3           { return mcrvVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mcrvSub(a, b mcrvVec3) mcrvVec3           { return mcrvVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mcrvScale(a mcrvVec3, s float64) mcrvVec3 { return mcrvVec3{a.x * s, a.y * s, a.z * s} }
 
 func mcrvCross(a, b mcrvVec3) mcrvVec3 {

@@ -466,8 +466,8 @@ type mufoVec3 struct {
 	x, y, z float64
 }
 
-func mufoAdd(a, b mufoVec3) mufoVec3      { return mufoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
-func mufoSub(a, b mufoVec3) mufoVec3      { return mufoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
+func mufoAdd(a, b mufoVec3) mufoVec3           { return mufoVec3{a.x + b.x, a.y + b.y, a.z + b.z} }
+func mufoSub(a, b mufoVec3) mufoVec3           { return mufoVec3{a.x - b.x, a.y - b.y, a.z - b.z} }
 func mufoScale(a mufoVec3, s float64) mufoVec3 { return mufoVec3{a.x * s, a.y * s, a.z * s} }
 
 func mufoCross(a, b mufoVec3) mufoVec3 {
