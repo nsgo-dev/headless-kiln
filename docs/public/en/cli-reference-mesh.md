@@ -16173,6 +16173,26 @@ kiln meshairboat [flags]
 | `-style style` | `swamp` | airboat style: swamp, rescue, or tour |
 | `-width width` | `2.5` | hull beam width in meters (1.4..6.0) |
 
+## kiln meshspeedboat
+
+Generate procedural speedboat GLBs (runabout, racer, patrol).
+
+```sh
+kiln meshspeedboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hull depth length in meters (0 = style default, or 3.0..16.0) |
+| `-engines count` |  | transom outboard/stern drive count (0 = style default, or 1..3) |
+| `-height height` |  | overall speedboat height in meters (0 = style default, or 0.9..4.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing bow navigation lights, helm gauges, and patrol strobe |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware and instrument variation |
+| `-style style` | `runabout` | speedboat style: runabout, racer, or patrol |
+| `-width width` |  | hull beam width in meters (0 = style default, or 1.2..5.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
