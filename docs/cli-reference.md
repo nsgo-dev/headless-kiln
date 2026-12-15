@@ -20444,6 +20444,26 @@ kiln meshfoosball [flags]
 | `-score-b score` |  | Team B abacus score beads on scored side (0..10) |
 | `-seed seed` | `1` | deterministic PRNG seed for rod poses and ball placement |
 
+## kiln meshpingpong
+
+Generate procedural table-tennis (ping-pong) table, net, paddles, balls, and scoreboard GLBs (tournament, recroom, outdoor, folded, arena, mini).
+
+```sh
+kiln meshpingpong [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls int` | `3` | number of ping-pong balls placed on the table (0..12) |
+| `-color color` |  | tabletop surface color: blue, green, charcoal, or concrete (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-paddles int` | `2` | number of paddles placed on the table (0..4) |
+| `-preset preset` | `tournament` | table preset: tournament, recroom, outdoor, folded, arena, or mini |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-scoreboard` |  | include a flip scoreboard prop beside the table |
+| `-seed seed` | `1` | deterministic PRNG seed for paddle and ball placement |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
