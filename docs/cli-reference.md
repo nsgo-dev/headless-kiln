@@ -18303,6 +18303,34 @@ kiln meshoilrig [flags]
 | `-warning-color color` |  | safety-yellow cranes, railings, and markings color in #RRGGBB hex (empty uses preset default) |
 | `-width meters` |  | platform width along Z in meters (0 uses preset default) |
 
+## kiln meshpolicecar
+
+Generate procedural police vehicle GLBs (cruiser, suv, swat, pursuit, spinner).
+
+```sh
+kiln meshpolicecar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-antennas antennas` | `2` | number of trunk/roof whip antennas (0..6) |
+| `-blue-light-color color` |  | emissive blue emergency light color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall vehicle height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall vehicle length in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `cruiser` | vehicle preset: cruiser, suv, swat, pursuit, or spinner |
+| `-primary-color color` |  | primary body paint color in #RRGGBB hex (empty uses preset default) |
+| `-push-bar` | `true` | add front steel push-bumper ram bar |
+| `-red-light-color color` |  | emissive red emergency light color in #RRGGBB hex (empty uses preset default) |
+| `-secondary-color color` |  | contrasting door/roof panel color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial segments for wheels, pods, and lights (8..64) |
+| `-tire-color color` |  | rubber tire and pad color in #RRGGBB hex (empty uses preset default) |
+| `-trim-color color` |  | steel push-bar, rim, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses preset default) |
+| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
