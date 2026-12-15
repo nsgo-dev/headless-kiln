@@ -20931,6 +20931,26 @@ kiln meshflintlock [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle wood, flint, and wear variation |
 | `-stand` |  | include tabletop display stand |
 
+## kiln meshrevolver
+
+Generate procedural revolver prop GLBs (western, snubnose, magnum, topbreak, tactical, holster).
+
+```sh
+kiln meshrevolver [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-barrel-len multiplier` | `1` | barrel length multiplier (0.5..2.0) |
+| `-cartridges cartridges` |  | loose brass cartridges placed beside revolver (0..12) |
+| `-chambers chambers` | `6` | cylinder chambers count: 5, 6, or 8 |
+| `-finish finish` | `blued` | metal finish: blued, chrome, brass, tactical, or weathered |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `western` | revolver preset: western, snubnose, magnum, topbreak, tactical, or holster |
+| `-scale scale` | `1` | uniform mesh scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cartridge layout and variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
