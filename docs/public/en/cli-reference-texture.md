@@ -7279,6 +7279,25 @@ kiln texquiltedleather [flags]
 | `-tint tint` | `oxblood` | leather dye tint (oxblood, cognac, espresso, obsidian, olive) |
 | `-wear wear` | `0.3` | patina, scuffing, and crease wear intensity (0..1) |
 
+## kiln texbamboofloor
+
+Synthesize seamless procedural bamboo strip plank flooring, carbonized parquet bamboo tiles, and woven split-bamboo matting PBR textures.
+
+```sh
+kiln texbamboofloor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix, PNG path, or directory for PBR maps (required) |
+| `-repeat repeats` | `4` | bamboo plank, parquet block, or weave repeats per tile (2..32) |
+| `-seed seed` | `42` | deterministic integer seed for culm fiber, node placement, and weathering variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `plank` | bamboo flooring style (plank, parquet, woven) |
+| `-tint tint` |  | optional base color tint (#RRGGBB or named: natural, honey, carbonized, espresso, blonde, sage, amber, walnut) |
+| `-wear intensity` | `0.25` | surface scuffing, varnish dulling, and seam grime intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
