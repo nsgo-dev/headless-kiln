@@ -21022,6 +21022,28 @@ kiln meshcheckpoint [flags]
 | `-style style` | `military` | checkpoint style: military, quarantine, or scifi |
 | `-width width` | `9` | checkpoint overall width in meters (> 0) |
 
+## kiln meshwarehousebay
+
+Generate modular industrial warehouse pallet-racking, cantilever rack, and steel mezzanine bay GLBs (pallet, cantilever, mezzanine).
+
+```sh
+kiln meshwarehousebay [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall bay depth in meters (0 uses style default; range 0.6..12.0) |
+| `-fill fill` | `0.75` | cargo fill fraction in \[0.0, 1.0\] (0 = empty rack, 1 = fully loaded) |
+| `-height height` |  | overall bay height in meters (0 uses style default; range 2.0..14.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels levels` | `3` | number of shelf or arm levels (2..5) |
+| `-lit` | `true` | enable overhead LED high-bay strip lighting and illuminated aisle signage |
+| `-material preset` | `industrial` | material preset: industrial, galvanized, weathered, or logistics |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for pallet, carton, and pipe bundle variation |
+| `-style style` | `pallet` | warehouse bay style: pallet, cantilever, or mezzanine |
+| `-width width` |  | overall bay width in meters (0 uses style default; range 1.2..16.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
