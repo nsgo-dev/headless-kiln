@@ -17497,6 +17497,26 @@ kiln meshcargoship [flags]
 | `-style style` | `container` | cargo freighter style: container, bulk, or tanker |
 | `-width metres` | `22` | hull beam width along X in metres (> 0) |
 
+## kiln meshlongship
+
+Generate procedural Norse Viking longship GLBs: dragon-prow drakkar war ship, wide trading knarr, and sleek raiding snekkja.
+
+```sh
+kiln meshlongship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `18` | hull overall length along Z in metres (> 0) |
+| `-height metres` | `11.5` | overall mast height along Y in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-sail factor` | `0.8` | square wool sail deploy and billow factor in \[0, 1\] |
+| `-seed seed` | `1` | deterministic PRNG seed for plank, shield, cargo, and sail variation |
+| `-shields` | `true` | mount painted round bossed shields along port and starboard gunwale rails |
+| `-style style` | `drakkar` | Viking ship style: drakkar, knarr, or snekkja |
+| `-width metres` | `4.2` | hull beam width along X in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
