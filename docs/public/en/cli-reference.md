@@ -23998,6 +23998,25 @@ kiln meshloom [flags]
 | `-scale scale` | `1` | uniform output scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handcrafted variation |
 
+## kiln meshmicstand
+
+Generate procedural stage, studio, broadcast, overhead, and boxing microphone stand GLBs.
+
+```sh
+kiln meshmicstand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cable` | `true` | include coiled XLR microphone cable at base |
+| `-finish finish` | `chrome` | hardware finish: chrome, black, gold, brass, or retro |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-popfilter` |  | include gooseneck circular mesh pop filter |
+| `-preset preset` | `vintage` | microphone stand preset: vintage, boom, studio, broadcast, overhead, or boxing |
+| `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle cable and angle variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
