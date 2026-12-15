@@ -6367,6 +6367,25 @@ kiln texstuccowall [flags]
 | `-tint #RRGGBB` |  | optional base plaster tint #RRGGBB hex color override |
 | `-wear intensity` | `0.35` | weathering, flaking, cracking, and pitting intensity (0..1) |
 
+## kiln texgranitepolish
+
+Synthesize seamless procedural polished grey granite, rose-pink Balmoral granite, and iridescent blue-flash labradorite PBR texture sets.
+
+```sh
+kiln texgranitepolish [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for polished granite PBR PNG maps (required) |
+| `-repeat repeat` | `3` | crystal pattern tile repeat frequency (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for crystal grain and mineralization |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `grey` | polished granite style (grey, rose, labradorite) |
+| `-tint #RRGGBB` |  | optional base stone #RRGGBB hex \`color\` override |
+| `-wear intensity` | `0.15` | surface polish wear, micro-scratches, and pitting intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
