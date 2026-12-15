@@ -19987,6 +19987,27 @@ kiln meshroadbarrier [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for cap orientation, beacon phase, and hardware variation |
 | `-style style` | `plastic` | barrier style: plastic, sawhorse, or boomgate |
 
+## kiln meshtrafficcone
+
+Generate procedural highway traffic cone, roadwork bollard drum, and airport runway safety cone GLBs.
+
+```sh
+kiln meshtrafficcone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base shape` |  | weighted base shape: square or octagonal (default: style default) |
+| `-base-width width` | `0.38` | weighted base footprint width in meters (0.24..0.85) |
+| `-height height` | `0.75` | overall cone or drum height in meters (0.35..1.50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable emissive flashing amber LED topper or runway strobe beacon |
+| `-material preset` |  | material preset: orange, lime, blue, weathered, or aviation (default: style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for micro-alignment variation |
+| `-stack int` | `1` | number of nested cones for cone style (1..5) |
+| `-style style` | `cone` | traffic cone style: cone, drum, or runway |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
