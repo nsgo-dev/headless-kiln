@@ -21579,6 +21579,26 @@ kiln meshsilo [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and structural detail variation |
 | `-towers towers` | `1` | number of linked silo towers (1..3; concrete defaults to 2 unless set) |
 
+## kiln meshboiler
+
+Generate procedural industrial steam boiler, basement horror furnace, steampunk pressure tank, marine boiler, and hot-water tank GLBs.
+
+```sh
+kiln meshboiler [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: iron, rusted, copper, industrial, or green (empty uses preset default) |
+| `-gauges` | `true` | include brass pressure dial gauges |
+| `-glow` | `true` | include glowing firebox embers behind grate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pipes` | `true` | include outlet steam pipe manifold and red handwheel valves |
+| `-preset preset` | `industrial` | boiler preset: industrial, basement, steampunk, marine, tank, or dual |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `42` | deterministic PRNG seed for rivet, pipe, and wear variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
