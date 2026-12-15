@@ -23959,6 +23959,26 @@ kiln meshpotterywheel [flags]
 | `-stool` | `true` | include potter's stool and water bucket accessories |
 | `-vessel vessel` | `vase` | wet clay vessel on the wheelhead: vase, bowl, amphora, teapot, or none |
 
+## kiln meshgrindstone
+
+Generate procedural blacksmith grindstone and sharpening wheel GLBs (medieval, handcrank, seated, electric, dwarven, millstone).
+
+```sh
+kiln meshgrindstone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | material finish: oak, weathered, iron, dwarven, or industrial (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | grindstone preset: medieval, handcrank, seated, electric, dwarven, or millstone |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for surface wear and prop variation |
+| `-treadle` | `true` | include foot-treadle pedal and crank linkage |
+| `-trough` | `true` | include water-cooling wooden/iron trough or quenching basin |
+| `-weapon` | `true` | include leaning sword, axe, or dagger awaiting sharpening |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
