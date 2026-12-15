@@ -22640,6 +22640,25 @@ kiln meshharborcrane [flags]
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and detail variation |
 
+## kiln meshspyglass
+
+Generate procedural nautical spyglass, field binoculars, lookout pedestal, and steampunk scope GLBs (pirate, stand, binoculars, lookout, steampunk, cased).
+
+```sh
+kiln meshspyglass [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-draws tubes` | `4` | number of telescoping brass draw tubes (2..4) |
+| `-extend factor` | `0.75` | telescoping draw extension factor (0..1) |
+| `-finish finish` | `brass` | metal finish: brass, aged, chrome, black, or steampunk |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `pirate` | spyglass preset: pirate, stand, binoculars, lookout, steampunk, or cased |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle ornament variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
