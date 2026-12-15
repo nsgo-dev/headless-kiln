@@ -19721,6 +19721,25 @@ kiln meshshipanchor [flags]
 | `-wear wear` | `0.25` | corroded barnacle and patina wear intensity in \[0.0, 1.0\] |
 | `-width meters` |  | target width in meters (0 uses style default) |
 
+## kiln meshbuoymarker
+
+Generate procedural maritime navigation, offshore weather sensor, and naval mooring buoy GLBs (channel, weather, mooring).
+
+```sh
+kiln meshbuoymarker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-diameter diameter` |  | float hull diameter in meters (0 uses style default; 0.8..8.0) |
+| `-height height` |  | overall buoy height in meters (0 uses style default; 1.5..14.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing top Fresnel navigation beacon lantern |
+| `-material preset` |  | material preset: port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rivet, weathering, and sensor orientation variation |
+| `-style style` | `channel` | buoy style: channel, weather, or mooring |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
