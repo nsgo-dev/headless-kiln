@@ -15289,6 +15289,26 @@ kiln meshplatformbench [flags]
 | `-style style` | `victorian` | platform bench style: victorian, canopy, or modern |
 | `-width meters` | `2.4` | bench length along X in meters (1.2..6.0) |
 
+## kiln mesholivepress
+
+Generate procedural ancient Mediterranean stone mill and screw olive-oil press GLBs (roman, millstone, courtyard).
+
+```sh
+kiln mesholivepress [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.6` | overall footprint depth in meters (0.5..20.0) |
+| `-height height` | `2.2` | overall structure height in meters (0.5..20.0) |
+| `-jars jars` | `2` | number of terracotta amphorae or oil collection jars (0..8) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-press progress` | `0.5` | screw compression, lever angle, or millstone sweep progress (0.0..1.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic placement and detail variation |
+| `-style style` | `roman` | olive press style: roman, millstone, or courtyard |
+| `-width width` | `2.6` | overall footprint width in meters (0.5..20.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
