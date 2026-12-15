@@ -18837,6 +18837,25 @@ kiln meshchaiselounge [flags]
 | `-style style` | `victorian` | chaise lounge style: victorian, modern, or resort |
 | `-width width` |  | overall seat width in meters (0 uses style default) |
 
+## kiln mesharmchair
+
+Generate procedural wingback club, mid-century molded-plywood lounge, and medieval castle velvet armchair GLBs with optional matching ottoman.
+
+```sh
+kiln mesharmchair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.92` | armchair seat-to-back depth in meters (> 0) |
+| `-height height` | `1.06` | armchair backrest height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-ottoman` | `true` | include matching footstool ottoman positioned in front of the armchair |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle cushion loft and tuft variation |
+| `-style style` | `wingback` | armchair style: wingback, lounge, or castle |
+| `-width width` | `0.9` | armchair overall width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
