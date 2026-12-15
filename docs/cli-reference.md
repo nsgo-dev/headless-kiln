@@ -20751,6 +20751,26 @@ kiln meshkatana [flags]
 | `-tsuba shape` | `round` | tsuba handguard shape: round, square, floral, or tactical |
 | `-wrap wrap` | `black` | tsuka silk ito wrap: black, crimson, indigo, white, or cyber |
 
+## kiln meshhalberd
+
+Generate procedural medieval halberd, poleaxe, bardiche, glaive, guandao, and ceremonial guard polearm GLBs.
+
+```sh
+kiln meshhalberd [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `steel` | metal finish: steel, darkiron, gilded, or weathered |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.2` | total polearm length in meters (> 0) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `swiss` | polearm preset: swiss, poleaxe, bardiche, glaive, guandao, or ceremonial |
+| `-rack` |  | include vertical armory display stand |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle forging and drape variation |
+| `-tassel` | `true` | include cloth tassel/pennant below the head |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
