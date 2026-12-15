@@ -15125,6 +15125,27 @@ kiln meshcottoncandy [flags]
 | `-style style` | `cart` | cotton-candy style: cart, stall, or tabletop |
 | `-width width` |  | target overall width in meters (0 uses style default) |
 
+## kiln meshpuppetstage
+
+Generate procedural street puppet theater booth, marionette proscenium stage, and kamishibai story theater GLBs.
+
+```sh
+kiln meshpuppetstage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-curtain fraction` | `0.65` | curtain draw or folding door opening fraction in \[0, 1\] |
+| `-depth depth` |  | theater footprint depth in meters (0 uses style default) |
+| `-height height` |  | overall theater height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate stage footlight bulbs or storyteller lantern |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include puppet clapping sticks, marionette cross-bars, or hyoshigi clappers |
+| `-seed seed` | `1` | deterministic PRNG seed for drapery and prop variation |
+| `-style style` | `punch` | puppet theater style: punch, marionette, or kamishibai |
+| `-width width` |  | theater footprint width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
