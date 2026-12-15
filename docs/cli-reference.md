@@ -20029,6 +20029,32 @@ kiln meshslotmachine [flags]
 | `-stool` |  | include a padded swivel casino stool in front of the cabinet |
 | `-width width` | `0.62` | cabinet width in meters (> 0) |
 
+## kiln meshchessboard
+
+Generate procedural Staunton, parlor table, marble, holo, and medieval chessboard and chess set GLBs.
+
+```sh
+kiln meshchessboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-board-size float` | `0.48` | playing grid width or circular diameter in meters (> 0) |
+| `-clock` | `true` | add an analog dual-dial chess clock or holo turn timer |
+| `-dark-piece-color color` |  | dark chess pieces color in #RRGGBB hex (empty = preset default) |
+| `-dark-square-color color` |  | dark square color in #RRGGBB hex (empty = preset default) |
+| `-frame-color color` |  | board frame or pedestal color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | board or table surface height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-piece-color color` |  | light chess pieces color in #RRGGBB hex (empty = preset default) |
+| `-light-square-color color` |  | light square color in #RRGGBB hex (empty = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-piece-scale scale` | `1` | chess piece size scale multiplier (> 0) |
+| `-pieces` | `true` | populate the board with all 32 sculpted chess pieces |
+| `-preset preset` | `staunton` | chessboard preset: staunton, table, marble, holo, or medieval |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle piece placement variation |
+| `-segments segments` | `16` | radial lathe segments (8..64) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
