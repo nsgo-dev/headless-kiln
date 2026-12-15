@@ -14463,6 +14463,27 @@ kiln meshdovecote [flags]
 | `-style style` | `stone` | dovecote style: stone, post, or rookery |
 | `-width width` |  | overall X width in meters (0 uses style default; else 0.3..30.0) |
 
+## kiln meshrootcellar
+
+Generate procedural root cellar and subterranean vault entrance GLBs (mound, storm, vault) with articulated doors.
+
+```sh
+kiln meshrootcellar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall cellar entrance depth in meters (0 uses style default; range 0.5..24.0) |
+| `-height height` |  | overall cellar entrance height in meters (0 uses style default; range 0.5..24.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lantern` | `true` | include hanging or wall-mounted emissive lantern |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | door opening fraction in \[0, 1\] (0 closed, 1 fully open) |
+| `-props` | `true` | include exterior dressing props (harvest crate, padlock hasp, wine cask, or moss) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry, earth mound, and prop variation |
+| `-style style` | `mound` | root cellar style: mound, storm, or vault |
+| `-width width` |  | overall cellar entrance width in meters (0 uses style default; range 0.5..24.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
