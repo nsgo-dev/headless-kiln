@@ -15880,6 +15880,26 @@ kiln meshvent [flags]
 | `-trim-color color` | `#383e45` | trim and impeller material color in #RRGGBB hex |
 | `-width width` |  | unit width in meters (0 uses style default) |
 
+## kiln meshbalcony
+
+Generate modular iron, stone, modern, fireescape, and medieval balcony GLBs.
+
+```sh
+kiln meshbalcony [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-corbels` | `true` | include underside wall-support corbels, struts, or knee-braces |
+| `-deck-color color` | `#b8b0a2` | deck slab material color in #RRGGBB hex |
+| `-depth depth` | `1.1` | balcony depth projection from wall in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rail-color color` | `#26282b` | railing material color in #RRGGBB hex |
+| `-rail-height height` | `1.05` | railing height above deck floor in meters (> 0) |
+| `-style style` | `iron` | balcony style: iron, stone, modern, fireescape, or medieval |
+| `-width width` | `2.6` | balcony width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
