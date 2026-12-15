@@ -26050,6 +26050,24 @@ kiln meshmaildrop [flags]
 | `-style style` | `pillar` | postbox style: pillar, street, or japanese |
 | `-width width` |  | overall prop width in meters (0 uses style default; 0.15..6.0) |
 
+## kiln meshoutpost
+
+Generate procedural sci-fi habitat, military checkpoint bunker, and arctic research outpost GLBs.
+
+```sh
+kiln meshoutpost [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `4.5` | outpost footprint depth in meters (> 0) |
+| `-height height` | `3.2` | outpost hull height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `scifi` | outpost style: scifi, military, or arctic |
+| `-width width` | `6` | outpost footprint width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
