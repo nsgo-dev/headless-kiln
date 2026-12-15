@@ -17655,6 +17655,26 @@ kiln meshhouseboat [flags]
 | `-style style` | `canal` | houseboat style: canal, bayou, or modern |
 | `-width width` | `4.6` | overall hull beam width in meters (2.4..14) |
 
+## kiln meshcatapultsiege
+
+Generate procedural medieval siege catapult GLBs (Roman torsion onager, iron-banded mangonel, and fire-pot incendiary launcher).
+
+```sh
+kiln meshcatapultsiege [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm factor` | `0.35` | throwing arm cocked-to-fired elevation factor (0.0..1.0) |
+| `-depth depth` |  | overall chassis depth in meters (0 uses style default) |
+| `-height height` |  | upright A-frame height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing incendiary fire-pot and brazier embers |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for timber, boulder, and detail variation |
+| `-style style` | `onager` | siege catapult style: onager, mangonel, or firepot |
+| `-width width` |  | overall chassis width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
