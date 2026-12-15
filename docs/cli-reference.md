@@ -18165,6 +18165,33 @@ kiln meshforklift [flags]
 | `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | overall vehicle width in meters (0 uses preset default) |
 
+## kiln meshwatertower
+
+Generate procedural rooftop, municipal, brick, railway, and spheroid water tower GLBs.
+
+```sh
+kiln meshwatertower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bands bands` |  | tension hoop, seam ring, or stringcourse bands (0 uses preset default, 0..24) |
+| `-beacon-color color` |  | emissive aviation warning beacon or lantern color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder` | `true` | include access ladder and safety cage/brackets |
+| `-legs legs` |  | support legs, buttresses, or pedestal flutes (0 uses preset default, 3..16) |
+| `-o file` |  | output GLB file (required) |
+| `-pipe-color color` |  | riser pipe, hoops, catwalk, ladder, and spout color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `rooftop` | water tower preset: rooftop, municipal, brick, railway, spheroid |
+| `-roof-color color` |  | conical roof, copper spire, or accent color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-segments segments` | `24` | radial lathe segments (8..64) |
+| `-steel-color color` |  | support structure, trestle, shaft, or pedestal color in #RRGGBB hex (empty uses preset default) |
+| `-tank-color color` |  | tank stave/steel/brick color in #RRGGBB hex (empty uses preset default) |
+| `-tank-height height` |  | tank body height in meters (0 uses preset default) |
+| `-tank-radius radius` |  | tank radius in meters (0 uses preset default) |
+| `-tower-height height` |  | support structure height under the tank in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
