@@ -22384,6 +22384,25 @@ kiln meshstreetcar [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-tracks` |  | include cobblestone/asphalt embedded steel tram rails beneath |
 
+## kiln meshsolartower
+
+Generate procedural concentrated solar power tower, heliostat field, colony solar mast, parabolic trough, sun-beacon, and ruined solar spire GLBs.
+
+```sh
+kiln meshsolartower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `concrete` | architectural surface finish: concrete, steel, mars, rusted, or scifi |
+| `-glow` | `true` | include emissive superheated thermal receiver crown |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mirrors panels` | `12` | number of heliostat mirror panels (4..16) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `csp` | solar tower preset: csp, heliostat, colony, parabolic, beacon, or ruined |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel and damage variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
