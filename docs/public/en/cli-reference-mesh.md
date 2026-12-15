@@ -19195,6 +19195,29 @@ kiln meshgeneratorpod [flags]
 | `-style style` | `diesel` | generator pod style: diesel, fusion, or portable |
 | `-width width` | `1.6` | overall generator pod width in meters (> 0) |
 
+## kiln meshmissilepod
+
+Generate procedural tactical missile launcher pod GLBs (sam, rocket, vls).
+
+```sh
+kiln meshmissilepod [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` | `4` | missile tube grid columns (1..6) |
+| `-depth depth` | `2.6` | overall launcher footprint depth in meters (> 0) |
+| `-elev angle` | `32` | launcher elevation angle in degrees (0..85) |
+| `-height height` | `2.4` | overall launcher height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing targeting optic and launch-ready status LEDs |
+| `-material preset` | `olive` | armor finish preset: olive, desert, gunmetal, arctic, or scifi |
+| `-out file` |  | output GLB file (required) |
+| `-rows rows` | `2` | missile tube grid rows (1..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for warhead stagger and rivet detail |
+| `-style style` | `sam` | launcher style: sam, rocket, or vls |
+| `-width width` | `2.2` | overall launcher footprint width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
