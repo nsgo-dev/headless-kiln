@@ -22364,6 +22364,26 @@ kiln meshpowerline [flags]
 | `-transformer` | `true` | include pole-mounted transformer drum or control box |
 | `-wires` | `true` | include sagging catenary conductor cables |
 
+## kiln meshstreetcar
+
+Generate procedural streetcar and urban tram GLBs (vintage, euro, modern, doubledecker, cyber, wrecked).
+
+```sh
+kiln meshstreetcar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | body color scheme override: crimson, yellow, blue, green, or cyber (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | include glowing headlights and warm interior window glow |
+| `-out file` |  | output GLB file (required) |
+| `-pantograph` | `true` | include roof overhead pantograph or trolley pole |
+| `-preset preset` | `vintage` | streetcar preset: vintage, euro, modern, doubledecker, cyber, or wrecked |
+| `-scale scale` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-tracks` |  | include cobblestone/asphalt embedded steel tram rails beneath |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
