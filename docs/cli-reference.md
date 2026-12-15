@@ -18357,6 +18357,33 @@ kiln meshambulance [flags]
 | `-wheel-radius radius` | `0.44` | wheel or thruster radius in meters (> 0) |
 | `-width width` | `2.4` | overall vehicle width in meters (> 0) |
 
+## kiln meshtaxi
+
+Generate procedural urban taxi GLBs (nyc, london, tokyo, tuktuk, hovercab).
+
+```sh
+kiln meshtaxi [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-checkered` | `true` | include side checkered beltline or roofline accent trim |
+| `-chrome-color color` |  | chrome bumper, grille, and rim color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall vehicle height in meters (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall vehicle length in meters (0 uses preset default) |
+| `-light-color color` |  | emissive roof sign and accent light color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses preset default) |
+| `-preset preset` | `nyc` | taxi preset: nyc, london, tokyo, tuktuk, or hovercab |
+| `-roof-sign` | `true` | include illuminated rooftop TAXI / FOR HIRE / lantern / holo-beacon sign |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle vehicle detail variation |
+| `-segments segments` | `18` | radial segments for wheels, lamps, and pods (8..48) |
+| `-tire-color color` |  | tire rubber color in #RRGGBB hex (empty uses preset default) |
+| `-trim-color color` |  | trim and checkered dark color in #RRGGBB hex (empty uses preset default) |
+| `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses preset default) |
+| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
