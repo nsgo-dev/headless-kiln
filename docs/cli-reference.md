@@ -18411,6 +18411,34 @@ kiln meshfiretruck [flags]
 | `-tire-color color` |  | matte rubber tire color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | overall vehicle width in meters (0 uses preset default) |
 
+## kiln meshharvester
+
+Generate procedural grain combine, corn-head, forestry, desert spice crawler, and sci-fi planetary harvester GLBs.
+
+```sh
+kiln meshharvester [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auger-angle angle` | `25` | unloading auger or crane boom swing angle in degrees |
+| `-glass-color color` |  | tinted operator cab glass color in #RRGGBB hex |
+| `-header-color color` |  | header, reel, and accent trim color in #RRGGBB hex |
+| `-header-width width` | `7.2` | front header, intake scoop, or boom span width in meters (> 0) |
+| `-height height` | `3.9` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `8.8` | overall vehicle body length in meters (> 0) |
+| `-light-color color` |  | emissive work floodlight and amber beacon color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | primary painted body and hopper color in #RRGGBB hex |
+| `-preset preset` | `combine` | harvester preset: combine, corn, forestry, spice, or scifi |
+| `-reel-angle angle` |  | pickup reel or intake drum rotation angle in degrees |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical detail variation |
+| `-segments segments` | `18` | radial mesh segments for wheels, drums, and pipes (8..64) |
+| `-steel-color color` |  | cutter bar, auger chute, and hydraulic steel color in #RRGGBB hex |
+| `-tire-color color` |  | lugged rubber tire and crawler track color in #RRGGBB hex |
+| `-width width` | `3.4` | chassis body width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
