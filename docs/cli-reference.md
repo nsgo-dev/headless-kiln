@@ -22994,6 +22994,26 @@ kiln meshtorii [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
 
+## kiln meshivstand
+
+Generate procedural hospital IV drip stand, ICU infusion tower, blood-transfusion pole, field tripod, vintage, and sci-fi bio-infusion GLBs.
+
+```sh
+kiln meshivstand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bags count` | `2` | hanging IV drip bags or bottles count (1..4; defaults to preset count if omitted) |
+| `-finish finish` |  | surface finish: chrome, clinical, olive, rusted, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive pump LCD screens and glowing scifi vials |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `hospital` | IV stand preset: hospital, icu, blood, field, vintage, or scifi |
+| `-pumps count` | `1` | pole-mounted digital infusion pumps count (0..3; defaults to preset count if omitted) |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle bag and tubing variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
