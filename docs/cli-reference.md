@@ -19011,6 +19011,33 @@ kiln meshblimp [flags]
 | `-segments segments` | `24` | radial envelope segments (8..64) |
 | `-stripe-color color` |  | livery stripe and tail fin color in #RRGGBB hex (default per preset) |
 
+## kiln meshscooter
+
+Generate procedural urban scooter GLBs (vespa, electric, delivery, trike, cyberpunk).
+
+```sh
+kiln meshscooter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cargo-box` |  | mount a painted rear insulated cargo box (always included on delivery preset) |
+| `-chrome-color color` |  | chrome bezel, mirror, rack, and fork color in #RRGGBB hex (default: preset palette) |
+| `-height height` | `1.12` | overall scooter height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.78` | overall scooter length in meters (> 0) |
+| `-light-color color` |  | emissive headlamp, LED dash, and rim glow color in #RRGGBB hex (default: preset palette) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | body fairing/stem color in #RRGGBB hex (default: preset palette) |
+| `-preset preset` | `vespa` | scooter preset: vespa, electric, delivery, trike, or cyberpunk |
+| `-seat-color color` |  | leather saddle seat and trim color in #RRGGBB hex (default: preset palette) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial mesh segments (8..64) |
+| `-steer-angle degrees` |  | front steering turn degrees (-45..45) |
+| `-tire-color color` |  | matte rubber tire and grip color in #RRGGBB hex (default: preset palette) |
+| `-wheel-radius radius` | `0.21` | wheel outer radius in meters (> 0) |
+| `-width width` | `0.68` | overall handlebar/body width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
