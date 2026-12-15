@@ -21186,6 +21186,26 @@ kiln meshgrapple [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle coil and craft variation |
 
+## kiln meshhoverboard
+
+Generate procedural sci-fi hoverboard and inductive charging dock GLBs (retro, cyber, racer, industrial, minimal, dock).
+
+```sh
+kiln meshhoverboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-dock` |  | include inductive charging pad base |
+| `-fins` |  | include rear aerodynamic stabilizer fins |
+| `-glow` | `true` | include emissive repulsor rings and neon trim |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `cyber` | hoverboard preset: retro, cyber, racer, industrial, minimal, or dock |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for micro-detail placement |
+| `-theme theme` |  | color theme: retro, cyber, racer, stealth, or arctic (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
