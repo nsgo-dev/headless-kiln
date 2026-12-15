@@ -14102,6 +14102,29 @@ kiln meshlightship [flags]
 | `-style style` | `lightship` | vessel style: lightship, tugboat, or research |
 | `-width width` |  | hull beam width in meters (0 uses style default) |
 
+## kiln meshdockcrane
+
+Generate procedural port and harbor dock crane GLBs (gantry, jib, treadwheel).
+
+```sh
+kiln meshdockcrane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacons` | `true` | include emissive aviation beacons and work floodlights |
+| `-boom-angle angle` |  | boom or jib elevation angle in degrees (-10..70, 0 uses style default) |
+| `-cargo` | `true` | include suspended cargo (shipping container, pallet, or barrel) |
+| `-depth depth` |  | target crane depth in meters along Z (0 uses style default) |
+| `-height height` |  | target crane height in meters along Y (0 uses style default) |
+| `-hoist fraction` | `0.45` | cargo hoist drop fraction below boom (0.1..0.9) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and cargo variation |
+| `-style style` | `gantry` | dock crane style: gantry, jib, treadwheel |
+| `-trolley fraction` | `0.62` | trolley position along boom fraction (0.1..0.95) |
+| `-width width` |  | target crane width in meters along X (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
