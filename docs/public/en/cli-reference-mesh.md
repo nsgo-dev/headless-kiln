@@ -18936,6 +18936,25 @@ kiln meshmedcabinet [flags]
 | `-style style` | `firstaid` | cabinet style: firstaid, scifi, or vintage |
 | `-width width` |  | cabinet width in meters (0 uses style default) |
 
+## kiln meshconsoledesk
+
+Generate procedural command-center console desk GLBs (bridge, bunker, security).
+
+```sh
+kiln meshconsoledesk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.05` | overall console desk depth along Z in meters (> 0) |
+| `-height height` | `1.38` | overall console desk height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive glowing telemetry screens, illuminated tactical buttons, and warning lamps |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-style style` | `bridge` | console desk style: bridge, bunker, or security |
+| `-width width` | `2.4` | overall console desk width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
