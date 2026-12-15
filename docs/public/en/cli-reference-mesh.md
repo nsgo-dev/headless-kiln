@@ -19573,6 +19573,27 @@ kiln meshbridgearch [flags]
 | `-style style` | `stone` | bridge style: stone, steel, or timber |
 | `-width width` |  | roadway width along Z in meters (0 uses style default) |
 
+## kiln meshcargoplane
+
+Generate procedural tactical military, bush, and dropship cargo aircraft GLBs (military, bush, dropship).
+
+```sh
+kiln meshcargoplane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall tail-tip height in meters (0 = style default, or 3.5..20.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall fuselage length in meters (0 = style default, or 10.0..60.0) |
+| `-lit` | `true` | enable glowing cockpit avionics, cargo bay lights, and navigation strobes |
+| `-material material` | `auto` | livery material preset: auto, olive, arctic, desert, stealth, or civilian |
+| `-open fraction` | `0.35` | rear loading ramp lowering fraction in \[0.0, 1.0\] (0 = sealed, 1 = lowered) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rotor phase and cargo variation |
+| `-style style` | `military` | cargo aircraft style: military, bush, or dropship |
+| `-wingspan wingspan` |  | overall wingspan in meters (0 = style default, or 12.0..70.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
