@@ -20235,6 +20235,27 @@ kiln meshsoccer [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for ball, cone, and net variation |
 | `-width width` |  | goal mouth width in meters (0 uses preset default) |
 
+## kiln meshbaseball
+
+Generate procedural baseball backstop, dugout, batting cage, mound, bat rack, and stadium backstop GLBs.
+
+```sh
+kiln meshbaseball [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls balls` | `12` | number of stitched leather balls to place (0..64) |
+| `-bats bats` | `6` | number of ash wood bats to place (0..24) |
+| `-bench` | `true` | include a wooden team dugout bench |
+| `-depth depth` | `3.5` | overall prop depth in meters (> 0) |
+| `-fence-height height` | `4` | backstop, cage, dugout, or netting height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `backstop` | baseball prop preset: backstop, dugout, battingcage, mound, batrack, or stadium |
+| `-seed seed` | `1` | deterministic PRNG seed for bat, ball, and prop placement |
+| `-width width` | `6` | overall prop width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
