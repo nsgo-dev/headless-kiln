@@ -16824,6 +16824,33 @@ kiln meshmech [flags]
 | `-visor-color color` |  | cockpit canopy and sensor optic color in #RRGGBB hex (empty uses preset default) |
 | `-weapon-scale factor` | `1` | weapon size scale factor (0.3..2.5) |
 
+## kiln texthatch
+
+Synthesize seamless procedural straw, palm, mossy reed, Japanese kayabuki, and woven grass thatch PBR textures.
+
+```sh
+kiln texthatch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-moss-amount amount` | `0.25` | damp moss growth amount along seams (0..1) |
+| `-o file` |  | output primary thatch texture PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-preset preset` | `straw` | thatch material preset (straw, palm, mossy, kayabuki, woven) |
+| `-scale scale` | `1` | tiling pattern scale multiplier (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for stalk variation and weathering |
+| `-stalk-density density` | `1` | stalk, reed, or leaflet packing density (0.25..4) |
+| `-tiers tiers` | `4` | horizontal bundle courses or twine tiers across Y (1..32) |
+| `-weathering weathering` | `0.35` | sun-bleaching and age weathering factor (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
