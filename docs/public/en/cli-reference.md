@@ -24555,6 +24555,27 @@ kiln meshhologram [flags]
 | `-style style` | `pedestal` | hologram projector style: pedestal, kiosk, or starmap |
 | `-width width` | `1.8` | overall footprint width in meters (> 0) |
 
+## kiln meshforcefield
+
+Generate procedural sci-fi energy barrier gate, tactical deployable cover, and security laser grid doorway GLBs (gate, cover, lasergrid).
+
+```sh
+kiln meshforcefield [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` | `true` | generate glowing energy barrier field or security laser beams |
+| `-depth depth` |  | base or frame depth in meters (0 uses style default) |
+| `-energy-color #RRGGBB` |  | optional energy field or laser #RRGGBB hex color override |
+| `-frame-color #RRGGBB` |  | optional armor frame #RRGGBB hex color override |
+| `-height height` |  | overall barrier height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel and emitter micro-detail |
+| `-style style` | `gate` | forcefield style: gate, cover, or lasergrid |
+| `-width width` |  | overall barrier width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
