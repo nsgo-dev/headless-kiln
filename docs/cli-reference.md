@@ -23659,6 +23659,25 @@ kiln meshgachapon [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (0.05..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for capsule packing and dial variation |
 
+## kiln meshpopcorn
+
+Generate procedural vintage popcorn carts, cinema poppers, cotton-candy carts, and striped popcorn bucket GLBs (cart, cinema, tabletop, cottoncandy, fairground, buckets).
+
+```sh
+kiln meshpopcorn [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-buckets int` | `2` | number of striped popcorn boxes or cones on side tray (0..5) |
+| `-color color` | `red` | enamel paint color theme: red, black, gold, pink, or blue |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include warm interior heating lamp and backlit marquee glow |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `cart` | popcorn prop preset: cart, cinema, tabletop, cottoncandy, fairground, or buckets |
+| `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for popcorn mound and prop variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
