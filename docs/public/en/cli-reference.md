@@ -24782,6 +24782,24 @@ kiln meshcyberdesk [flags]
 | `-style style` | `hacker` | workstation style: hacker, security, or netrunner |
 | `-width width` | `1.8` | overall desk width in meters (1.0..4.0) |
 
+## kiln meshneonpanel
+
+Generate procedural cyberpunk vertical kanji-style neon signboards, rooftop neon arrow marquees, and alleyway tube-neon light wall GLBs.
+
+```sh
+kiln meshneonpanel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | panel housing depth in meters (0 uses style default: 0.34 vertical, 0.42 marquee, 0.48 wall) |
+| `-height height` |  | panel height in meters (0 uses style default: 3.40 vertical, 1.35 marquee, 2.80 wall) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for glyph layout, tube accents, and cabling variation |
+| `-style style` | `vertical` | neon panel style: vertical, marquee, or wall |
+| `-width width` |  | panel width in meters (0 uses style default: 0.90 vertical, 3.20 marquee, 4.40 wall) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
