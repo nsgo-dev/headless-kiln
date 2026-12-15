@@ -5645,6 +5645,25 @@ kiln texmossyrock [flags]
 | `-tint #RGB` |  | optional #RGB or \`#RRGGBB\` hex color tint blended onto albedo |
 | `-wear wear` | `0.35` | weathering, moss spread, and erosion wear factor (0..1; uses style default when omitted) |
 
+## kiln texsnowtrack
+
+Synthesize seamless procedural snow track PBR textures (tire ruts, groomed corduroy, and boot-trampled trail).
+
+```sh
+kiln texsnowtrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output directory or file prefix for 5-map PBR PNGs (required) |
+| `-repeat repeats` | `2` | periodic track or rib repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for drift, tracks, and crystal sparkle |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `tire` | snow track style (tire, corduroy, trail) |
+| `-tint tint` | `fresh` | snow and ice color tint (fresh, alpine, slush, twilight) |
+| `-wear wear` | `0.35` | compaction, slush thaw, and grit wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
