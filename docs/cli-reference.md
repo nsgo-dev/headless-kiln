@@ -22974,6 +22974,26 @@ kiln meshxray [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 
+## kiln meshtorii
+
+Generate procedural Japanese Shinto Torii gate landmark GLBs (myojin, shinmei, ryobu, stone, corridor, ruined).
+
+```sh
+kiln meshtorii [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count gates` | `1` | number of sequential gates (1..6; corridor defaults to 5) |
+| `-finish finish` |  | material finish: vermilion, cedar, stone, mossy, or dark (default: preset finish) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns` |  | include flanking stone toro lanterns (stone defaults to true unless set) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `myojin` | torii preset: myojin, shinmei, ryobu, stone, corridor, or ruined |
+| `-rope` | `true` | include braided shimenawa rope and white paper shide (shinmei defaults to false unless set) |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
