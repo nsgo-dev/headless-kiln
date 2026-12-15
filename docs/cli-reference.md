@@ -15859,6 +15859,27 @@ kiln texsandstone [flags]
 | `-style style` | `canyon` | sandstone geological style (canyon, desert, blocks, badlands, cliff) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshvent
+
+Generate procedural HVAC duct, rooftop exhaust fan, AC unit, wall louver, and turbine air shaft GLBs.
+
+```sh
+kiln meshvent [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` | `#9aa4ad` | casing material color in #RRGGBB hex |
+| `-fan-angle angle` |  | impeller blade rotation angle in degrees |
+| `-grille` | `true` | include front slatted vent grille cover on duct |
+| `-height height` |  | unit height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | unit length in meters (0 uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `duct` | vent style: duct, rooftop, acunit, louver, or turbine |
+| `-trim-color color` | `#383e45` | trim and impeller material color in #RRGGBB hex |
+| `-width width` |  | unit width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
