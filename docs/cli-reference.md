@@ -22560,6 +22560,26 @@ kiln mesharmoryrack [flags]
 | `-shields` | `true` | include shields, helmets, or secondary armor gear on the rack |
 | `-slots slots` | `5` | number of weapon display slots (3..8) |
 
+## kiln meshroyalbed
+
+Generate procedural four-poster royal canopy, Baroque, gothic, Oriental, noble, and dais bed GLBs.
+
+```sh
+kiln meshroyalbed [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | fabric palette color: crimson, royal, emerald, ivory, or gothic (empty uses preset default) |
+| `-curtains` | `true` | include tied-back corner canopy drapes (defaults false for noble unless set) |
+| `-dais` |  | elevate bed on a 2-step carpeted chamber dais (defaults true for preset dais) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pillows pillows` | `4` | number of plump pillows and bolsters (2..6) |
+| `-preset preset` | `fourposter` | royal bed preset: fourposter, baroque, gothic, oriental, noble, or dais |
+| `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic drape and cushion variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
