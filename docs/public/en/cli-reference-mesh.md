@@ -14563,6 +14563,25 @@ kiln meshhearth [flags]
 | `-style style` | `tavern` | hearth style: tavern, bakery, or greathall |
 | `-width width` |  | overall hearth width in meters (0 = style default, or 0.8..8.0) |
 
+## kiln meshicebox
+
+Generate procedural vintage icebox cabinet, general-store dairy cooler, and roadside ice merchandiser GLBs.
+
+```sh
+kiln meshicebox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | cabinet depth in metres (0 uses style default) |
+| `-height metres` |  | cabinet height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | door or lid opening fraction in \[0, 1\] |
+| `-seed seed` | `1` | deterministic PRNG seed for interior and prop variation |
+| `-style style` | `antique` | icebox style: antique, store, or merchandiser |
+| `-width metres` |  | cabinet width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
