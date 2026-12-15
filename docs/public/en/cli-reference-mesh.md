@@ -17060,6 +17060,26 @@ kiln meshgrader [flags]
 | `-style style` | `road` | grader style: road, mining, or snow |
 | `-width width` | `3.6` | overall footprint width in meters (> 0) |
 
+## kiln meshskidsteer
+
+Generate procedural compact jobsite skid-steer bucket loader, tracked pallet-fork loader, and hydraulic breaker skid-steer GLBs.
+
+```sh
+kiln meshskidsteer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.2` | overall nominal depth in meters (> 0) |
+| `-height height` | `2.05` | overall nominal cab height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lift factor` |  | loader arm elevation factor in \[0, 1\] |
+| `-lit` | `true` | illuminate front/rear LED work lamps and amber roof beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for tread, bolt, and detail variation |
+| `-style style` | `bucket` | skid-steer style: bucket, tracked, or breaker |
+| `-width width` | `1.75` | overall nominal width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
