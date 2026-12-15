@@ -18305,6 +18305,26 @@ kiln meshgoatable [flags]
 | `-style style` | `goban` | Go table style: goban, scholar, or tournament |
 | `-width width` | `1.1` | overall footprint width along X in meters (> 0) |
 
+## kiln meshdiningtable
+
+Generate procedural medieval trestle, Victorian mahogany, and rustic tavern dining table GLBs (medieval, victorian, tavern).
+
+```sh
+kiln meshdiningtable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | tabletop depth in meters (0 uses style default) |
+| `-height height` |  | tabletop height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing emissive candle flames on centerpiece candelabra |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle plank and prop variation |
+| `-settings` | `true` | include table place settings, plates, goblets/tankards, platters, and centerpiece candelabra |
+| `-style style` | `medieval` | dining table style: medieval, victorian, or tavern |
+| `-width width` |  | tabletop width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
