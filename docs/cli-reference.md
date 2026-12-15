@@ -20137,6 +20137,34 @@ kiln meshgym [flags]
 | `-segments segments` | `20` | radial subdivision segments (8..64) |
 | `-width width` | `1.45` | reference equipment width in meters (> 0) |
 
+## kiln meshboxing
+
+Generate procedural boxing ring, MMA octagon cage, and gym bag GLBs (ring, octagon, gymbag, vintage, cyber).
+
+```sh
+kiln meshboxing [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blue-color color` | `#1f4ea8` | blue corner pad, speed bag, or cyan beam color in #RRGGBB hex |
+| `-canvas-color color` | `#d8d4c8` | taut canvas mat or combat deck color in #RRGGBB hex |
+| `-deck-height elevation` | `1` | platform deck elevation in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` | `#8c96a2` | brushed steel posts, turnbuckles, cage, and chains color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-post-height height` | `1.45` | corner post or cage height above deck in meters (> 0) |
+| `-preset preset` | `ring` | arena preset: ring, octagon, gymbag, vintage, or cyber |
+| `-red-color color` | `#c82428` | red corner pad, leather bag, or magenta beam color in #RRGGBB hex |
+| `-ropes count` | `4` | horizontal perimeter rope count (2..8) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-segments segments` | `16` | radial mesh segments (6..48) |
+| `-size width` | `6.1` | ring or arena width in meters (> 0) |
+| `-skirt-color color` | `#1b2a4a` | platform apron skirt or timber base color in #RRGGBB hex |
+| `-stairs` | `true` | include entry stairs or conditioning step box |
+| `-stools` | `true` | include corner fighter stools and ringside bell |
+| `-white-color color` | `#eceae4` | neutral corner pad, rope, or strap color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
