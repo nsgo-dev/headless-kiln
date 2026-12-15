@@ -15874,6 +15874,26 @@ kiln meshswingframe [flags]
 | `-swing angle` |  | swing deflection angle in degrees (-30..30) |
 | `-width width` | `3.2` | overall frame span width in meters (> 0) |
 
+## kiln meshhotairballoon
+
+Generate procedural vintage striped, Montgolfier ornamental, and steampunk explorer hot-air balloon GLBs.
+
+```sh
+kiln meshhotairballoon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `10` | overall envelope depth along Z in meters (> 0) |
+| `-gores gores` | `16` | vertical envelope gores count (8..24) |
+| `-height height` | `15` | overall balloon height from gondola skids to crown in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing propane burner flame jet and warm throat illumination |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for sandbag sway and trim variation |
+| `-style style` | `classic` | balloon style: classic, montgolfier, or steampunk |
+| `-width width` | `10` | overall envelope width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
