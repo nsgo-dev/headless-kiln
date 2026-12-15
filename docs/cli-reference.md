@@ -17514,6 +17514,32 @@ kiln meshcrypt [flags]
 | `-trim-color color` |  | carved marble, sandstone, and sarcophagus color in #RRGGBB hex (default: preset palette) |
 | `-width width` | `6` | chamber width along X in meters (1.5..40) |
 
+## kiln meshjetty
+
+Generate procedural coastal jetty and breakwater GLBs (breakwater, marsh, tetrapod, tropical, pontoon).
+
+```sh
+kiln meshjetty [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armor-count int` | `24` | number of armor boulders, tetrapods, bents, or flotation drums (0..200) |
+| `-concrete-color color` | `#9e9b93` | concrete mole, promenade, and tetrapod color in #RRGGBB hex |
+| `-height height` | `2.2` | deck height above waterline/seabed in meters (0.5..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns int` | `4` | number of beacon, lantern, or power-pedestal light fixtures (0..40) |
+| `-length length` | `18` | overall jetty length in meters (4..120) |
+| `-light-color color` | `#ffb95a` | emissive beacon and resort lantern color in #RRGGBB hex |
+| `-metal-color color` | `#4b5358` | rusted iron and steel hardware color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `breakwater` | jetty preset: breakwater, marsh, tetrapod, tropical, or pontoon |
+| `-seed seed` | `1` | deterministic PRNG seed for rock, plank, and layout variation |
+| `-segments segments` | `12` | radial segments for pilings, boulders, tetrapods, and drums (6..32) |
+| `-stone-color color` | `#7c7d78` | granite riprap boulder and footing color in #RRGGBB hex |
+| `-width width` | `3.6` | walkway deck width in meters (1..24) |
+| `-wood-color color` | `#8b623f` | weathered timber, teak, and thatch color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

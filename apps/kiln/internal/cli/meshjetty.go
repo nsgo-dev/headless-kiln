@@ -1,0 +1,125 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshjettyCommand = &command{
+	name:    "meshjetty",
+	summary: "Generate procedural coastal jetty and breakwater GLBs (breakwater, marsh, tetrapod, tropical, pontoon)",
+	define:  mjtyDefine,
+}
+
+type mjtyResult struct {
+	result
+	author.MeshJettyReport
+}
+
+func mjtyDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshJettyOptions()
+	var (
+		outPath       string
+		preset        string
+		length        float64
+		width         float64
+		height        float64
+		armorCount    int
+		lanterns      int
+		segments      int
+		seed          int64
+		stoneColor    string
+		woodColor     string
+		concreteColor string
+		metalColor    string
+		lightColor    string
+		asJSON        bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&preset, "preset", defaults.Preset, "jetty `preset`: breakwater, marsh, tetrapod, tropical, or pontoon")
+	fs.Float64Var(&length, "length", defaults.Length, "overall jetty `length` in meters (4..120)")
+	fs.Float64Var(&width, "width", defaults.Width, "walkway deck `width` in meters (1..24)")
+	fs.Float64Var(&height, "height", defaults.Height, "deck `height` above waterline/seabed in meters (0.5..12)")
+	fs.IntVar(&armorCount, "armor-count", defaults.ArmorCount, "number of armor boulders, tetrapods, bents, or flotation drums (0..200)")
+	fs.IntVar(&lanterns, "lanterns", defaults.Lanterns, "number of beacon, lantern, or power-pedestal light fixtures (0..40)")
+	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for pilings, boulders, tetrapods, and drums (6..32)")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for rock, plank, and layout variation")
+	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "granite riprap boulder and footing `color` in #RRGGBB hex")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "weathered timber, teak, and thatch `color` in #RRGGBB hex")
+	fs.StringVar(&concreteColor, "concrete-color", defaults.ConcreteColor, "concrete mole, promenade, and tetrapod `color` in #RRGGBB hex")
+	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "rusted iron and steel hardware `color` in #RRGGBB hex")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive beacon and resort lantern `color` in #RRGGBB hex")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshjetty takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshjetty needs -o <output.glb>")
+		}
+
+		preset = strings.ToLower(strings.TrimSpace(preset))
+		switch preset {
+		case "breakwater", "marsh", "tetrapod", "tropical", "pontoon":
+		default:
+			return usagef("-preset must be breakwater, marsh, tetrapod, tropical, or pontoon, got %q", preset)
+		}
+
+		if math.IsNaN(length) || math.IsInf(length, 0) || length < 4.0 || length > 120.0 {
+			return usagef("-length must be in [4, 120], got %v", length)
+		}
+		if math.IsNaN(width) || math.IsInf(width, 0) || width < 1.0 || width > 24.0 {
+			return usagef("-width must be in [1, 24], got %v", width)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0.5 || height > 12.0 {
+			return usagef("-height must be in [0.5, 12], got %v", height)
+		}
+		if armorCount < 0 || armorCount > 200 {
+			return usagef("-armor-count must be in [0, 200], got %d", armorCount)
+		}
+		if lanterns < 0 || lanterns > 40 {
+			return usagef("-lanterns must be in [0, 40], got %d", lanterns)
+		}
+		if segments < 6 || segments > 32 {
+			return usagef("-segments must be in [6, 32], got %d", segments)
+		}
+
+		opts := author.MeshJettyOptions{
+			Preset:        preset,
+			Length:        length,
+			Width:         width,
+			Height:        height,
+			ArmorCount:    armorCount,
+			Lanterns:      lanterns,
+			Segments:      segments,
+			Seed:          seed,
+			StoneColor:    stoneColor,
+			WoodColor:     woodColor,
+			ConcreteColor: concreteColor,
+			MetalColor:    metalColor,
+			LightColor:    lightColor,
+		}
+
+		rep, err := author.WriteMeshJettyGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mjtyResult{
+			result:          result{Version: jsonVersion, Command: "meshjetty"},
+			MeshJettyReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (preset=%s, length=%.2f, width=%.2f, height=%.2f, armor=%d, lanterns=%d, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Preset, rep.Length, rep.Width, rep.Height, rep.ArmorCount, rep.Lanterns, rep.Vertices, rep.Triangles, rep.Submeshes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
