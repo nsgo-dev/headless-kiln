@@ -7260,6 +7260,25 @@ kiln texperforatedsteel [flags]
 | `-tint tint` | `galvanized` | sheet-metal finish tint (galvanized, gunmetal, stainless, anodized, rust) |
 | `-wear wear` | `0.3` | punch-edge burr burnish, oxidation, rust, and grime wear intensity (0..1) |
 
+## kiln texquiltedleather
+
+Synthesize seamless procedural diamond-tufted Chesterfield, sports-car stitched, and padded gambeson leather PBR textures.
+
+```sh
+kiln texquiltedleather [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | diamond tuft repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for hide grain and variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `chesterfield` | quilted leather style (chesterfield, sportscar, gambeson) |
+| `-tint tint` | `oxblood` | leather dye tint (oxblood, cognac, espresso, obsidian, olive) |
+| `-wear wear` | `0.3` | patina, scuffing, and crease wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
