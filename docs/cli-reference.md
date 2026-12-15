@@ -20464,6 +20464,27 @@ kiln meshpingpong [flags]
 | `-scoreboard` |  | include a flip scoreboard prop beside the table |
 | `-seed seed` | `1` | deterministic PRNG seed for paddle and ball placement |
 
+## kiln meshskee
+
+Generate procedural arcade skee-ball alley cabinet GLBs (classic, neon, vintage, double, compact, carnival).
+
+```sh
+kiln meshskee [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls balls` | `5` | number of skee-balls in return chute and ramp (0..9) |
+| `-cage` | `true` | include protective target wire or acrylic cage |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | lane length in meters (0 uses preset default, or in \[1.5, 6.0\]) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `classic` | skee-ball preset: classic, neon, vintage, double, compact, or carnival |
+| `-scale scale` | `1` | uniform mesh scale factor in \[0.05, 20\] |
+| `-seed seed` | `1` | deterministic PRNG seed for ball placement and score display |
+| `-theme theme` |  | material palette theme: boardwalk, neon, vintage, or carnival (empty uses preset default) |
+| `-tickets` | `true` | include front ticket dispenser and coin box |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
