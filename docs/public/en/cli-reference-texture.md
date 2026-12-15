@@ -5987,6 +5987,25 @@ kiln texslateroof [flags]
 | `-tint #RRGGBB` |  | optional slate base tint #RRGGBB hex \`color\` override |
 | `-wear wear` | `0.35` | weathering, chipping, and moss/lichen wear intensity (0..1) |
 
+## kiln texterrazzotile
+
+Synthesize seamless procedural polished Venetian, modern, and dark basalt-brass terrazzo tile PBR texture maps.
+
+```sh
+kiln texterrazzotile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `2` | tile bay repeat count per axis (1..16) |
+| `-seed seed` | `1` | deterministic integer seed for aggregate chip scatter and noise |
+| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `venetian` | terrazzo material style (venetian, modern, basalt) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for binder tint |
+| `-wear wear` | `0.15` | surface scuffing, micro-pitting, and matte wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
