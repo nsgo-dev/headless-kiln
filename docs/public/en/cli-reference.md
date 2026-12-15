@@ -25828,6 +25828,25 @@ kiln meshsunclock [flags]
 | `-style style` | `celestial` | sun-clock style: celestial, aztec, or equatorial |
 | `-width metres` | `3.2` | overall monument width in metres (> 0) |
 
+## kiln meshfirepit
+
+Generate procedural 3D fire pit and hearth prop GLBs (stone, viking, modern).
+
+```sh
+kiln meshfirepit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall pit depth in meters (0 uses style default) |
+| `-height height` |  | pit rim height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing ember bed and sculpted flames |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for stone, log, rock, and flame variation |
+| `-style style` | `stone` | fire pit style: stone, viking, or modern |
+| `-width width` |  | overall pit width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
