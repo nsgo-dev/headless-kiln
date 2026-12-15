@@ -19121,6 +19121,33 @@ kiln meshcarriage [flags]
 | `-width width` |  | overall track width in meters (0 uses preset default, otherwise 0.8..5.0) |
 | `-wood-color color` |  | wooden wheel spoke, shaft, and roof color in #RRGGBB hex (empty uses preset default) |
 
+## kiln texfeather
+
+Synthesize seamless procedural overlapping hawk, peacock, swan, raven, and parrot plumage PBR textures.
+
+```sh
+kiln texfeather [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-barb-density density` | `0.65` | angled barb striation density (0..1) |
+| `-cols cols` | `4` | overlapping feather cols across the tile (2..32) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-iridescence strength` | `0.5` | structural iridescence and sheen strength (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | primary output feather PNG file (required) |
+| `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-normal file` |  | optional companion seamless tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion seamless grayscale roughness PNG file |
+| `-overlap overlap` | `0.55` | imbricated feather overlap factor (0..1) |
+| `-preset preset` | `hawk` | plumage species preset (hawk, peacock, swan, raven, parrot) |
+| `-rows rows` | `6` | overlapping feather rows across the tile (2..32) |
+| `-seed seed` | `1` | deterministic integer seed for feather jitter, barring, and barb variation |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
