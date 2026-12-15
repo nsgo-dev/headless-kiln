@@ -14503,6 +14503,27 @@ kiln meshroastspit [flags]
 | `-style style` | `tavern` | roasting spit style: tavern, camp, or viking |
 | `-width width` |  | overall spit frame width in meters (0 uses style default, range \[0.6, 6.0\]) |
 
+## kiln meshgranary
+
+Generate procedural agricultural granary storehouse GLBs (staddle, takayuka, corncrib).
+
+```sh
+kiln meshgranary [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional footprint depth in metres (0 uses style default) |
+| `-height metres` |  | optional overall ridge height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include exterior grain sacks, rice bales, or corn crates |
+| `-roof string` |  | optional roof covering override: thatch, tile, or metal (empty uses style default) |
+| `-scale scale` | `1` | uniform output scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and prop variation |
+| `-style style` | `staddle` | granary style: staddle, takayuka, or corncrib |
+| `-width metres` |  | optional footprint width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
