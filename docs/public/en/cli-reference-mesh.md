@@ -17914,6 +17914,25 @@ kiln meshsarcophagus [flags]
 | `-style style` | `egyptian` | sarcophagus style: egyptian, gothic, or nordic |
 | `-width width` |  | overall footprint width in meters (0 uses style default; range 0.4..6.0) |
 
+## kiln meshcoffin
+
+Generate procedural gothic and crypt coffin GLBs (vampire, pine, cursed).
+
+```sh
+kiln meshcoffin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall target depth in metres (0 uses style default) |
+| `-height metres` |  | overall target height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` | `0.3` | lid ajar/open factor in \[0.0, 1.0\] (0 closed, 1 wide open) |
+| `-seed seed` | `1` | deterministic PRNG seed for plank and detail variation |
+| `-style style` | `vampire` | coffin style: vampire, pine, or cursed |
+| `-width metres` |  | overall target width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
