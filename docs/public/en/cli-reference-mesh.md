@@ -14285,6 +14285,27 @@ kiln meshbrasspipe [flags]
 | `-valves` | `true` | include crimson spoked shutoff valve handwheels |
 | `-width width` | `2.4` | overall assembly width in meters (> 0) |
 
+## kiln meshphonograph
+
+Generate procedural antique phonograph GLBs (gramophone, cylinder, victrola).
+
+```sh
+kiln meshphonograph [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall prop depth in meters (> 0; 0 uses style default) |
+| `-height height` |  | overall prop height in meters (> 0; 0 uses style default) |
+| `-horn-angle angle` |  | acoustic horn azimuth angle in degrees |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lid-angle angle` | `65` | cabinet lid opening angle in degrees for victrola (0..105) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fine detail variation |
+| `-segments segments` | `24` | radial curve segments (8..48) |
+| `-style style` | `gramophone` | phonograph style: gramophone, cylinder, or victrola |
+| `-width width` |  | overall prop width in meters (> 0; 0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
