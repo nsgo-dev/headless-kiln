@@ -20341,6 +20341,27 @@ kiln meshwrestling [flags]
 | `-steps` | `true` | include diamond-plate steel corner steps |
 | `-table` |  | include ringside announcer table with monitors |
 
+## kiln meshtennis
+
+Generate procedural tennis court net, umpire chair, ball machine, and racket/ball prop GLBs (court, umpire, ballmachine, racketset, clay, grass).
+
+```sh
+kiln meshtennis [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls balls` | `12` | number of optic-yellow tennis balls to scatter (0..200) |
+| `-benches` |  | include court-side player benches (enabled by default on clay and grass presets) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-net-height height` | `1.07` | net post height in meters (0.4..3.0) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `court` | tennis asset preset: court, umpire, ballmachine, racketset, clay, or grass |
+| `-seed seed` | `1` | deterministic PRNG seed for scattered balls and prop placement |
+| `-surface surface` | `hard` | court surface palette: hard, clay, grass, or indoor |
+| `-umpire` |  | include an elevated umpire chair beside the net |
+| `-width width` | `10.97` | court doubles width in meters (2..30) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
