@@ -18849,6 +18849,33 @@ kiln meshglider [flags]
 | `-winglets` | `true` | add upturned winglets, tip fins, or wingtip flourishes |
 | `-wingspan meters` |  | overall wingspan in meters (0 uses preset default, otherwise 0.5..40.0) |
 
+## kiln meshzeppelin
+
+Generate procedural rigid zeppelin and dirigible airship GLBs (transatlantic, military, steampunk, cyberpunk, dreadnought).
+
+```sh
+kiln meshzeppelin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-engines nacelles` | `4` | number of outboard or underslung engine nacelles (0..8) |
+| `-fin-span fin span` | `6.4` | tail stabilizer fin span in meters (> 0) |
+| `-gondola-color #RRGGBB` |  | optional gondola or superstructure #RRGGBB hex color override |
+| `-hull-color #RRGGBB` |  | optional dirigible envelope #RRGGBB hex color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `48` | overall airship length in meters (> 0) |
+| `-light-color #RRGGBB` |  | optional emissive cabin window, searchlight, or holo #RRGGBB hex color override |
+| `-metal-color #RRGGBB` |  | optional metallic nacelle, propeller, or brass #RRGGBB hex color override |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `transatlantic` | zeppelin preset: transatlantic, military, steampunk, cyberpunk, or dreadnought |
+| `-prop-angle angle` | `22` | propeller blade rotation angle in degrees |
+| `-radius radius` | `6.8` | maximum hull radius in meters (> 0) |
+| `-ribs ribs` | `14` | number of structural hull ribs (4..48) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-segments segments` | `24` | radial hull segments (8..64) |
+| `-stripe-color #RRGGBB` |  | optional stripe or camouflage #RRGGBB hex color override |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
