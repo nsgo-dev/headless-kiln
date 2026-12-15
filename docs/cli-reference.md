@@ -17918,6 +17918,33 @@ kiln meshbakery [flags]
 | `-wall-color color` |  | masonry/stucco wall color in #RRGGBB hex (empty uses preset default) |
 | `-width width` | `6.4` | building frontage width in meters (> 0) |
 
+## kiln meshcourthouse
+
+Generate procedural civic courthouse and courtroom diorama GLBs (classical, colonial, artdeco, victorian, courtroom).
+
+```sh
+kiln meshcourthouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clock-color color` |  | gilded clock face, bronze door, or brass railing color in #RRGGBB hex (empty uses preset default) |
+| `-columns columns` | `6` | portico columns or facade bays count (2..12) |
+| `-glass-color color` |  | tinted arched window or interior lamp color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `10.5` | main building wall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `24` | footprint length along X in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `classical` | courthouse preset: classical, colonial, artdeco, victorian, or courtroom |
+| `-roof-color color` |  | copper dome, slate roof, or floor/ceiling color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for clock hands and detail variation |
+| `-segments segments` | `16` | radial segments for columns, domes, arches, and turrets (8..48) |
+| `-steps steps` | `7` | grand entrance staircase steps (1..16) |
+| `-stone-color color` |  | primary stone, brick, or mahogany color in #RRGGBB hex (empty uses preset default) |
+| `-tower-height height` | `11` | clock tower or belfry height above roof in meters (>= 0) |
+| `-trim-color color` |  | quoins, columns, cornice, or wood trim color in #RRGGBB hex (empty uses preset default) |
+| `-width width` | `16` | footprint width along Z in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
