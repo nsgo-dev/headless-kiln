@@ -18188,6 +18188,26 @@ kiln meshpulpit [flags]
 | `-style style` | `cathedral` | pulpit style: cathedral, gothic, or rostrum |
 | `-width width` |  | overall pulpit width in meters (0 uses style default) |
 
+## kiln meshmahjong
+
+Generate procedural mahjong parlor table GLBs (classic, automatic, teahouse).
+
+```sh
+kiln meshmahjong [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `0.94` | table top depth along Z in metres (> 0) |
+| `-height metres` | `0.76` | table perimeter rail height above Y=0 in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing digital dice console and score displays on automatic style |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for mid-game tile layout, discards, and drawer offsets |
+| `-style style` | `classic` | mahjong table style: classic, automatic, or teahouse |
+| `-tiles` | `true` | include 4 stacked tile walls, player hands, central discards, wind cube, and dice |
+| `-width metres` | `0.94` | table top width along X in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
