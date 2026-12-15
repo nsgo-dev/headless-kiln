@@ -26108,6 +26108,25 @@ kiln meshropebridge [flags]
 | `-style style` | `jungle` | bridge style: jungle, himalayan, or dungeon |
 | `-width width` | `12` | bridge span width along X in meters (2..60) |
 
+## kiln meshwatchpost
+
+Generate procedural open-world watchpost and lookout checkpoint GLBs (lookout, tollgate, scrap).
+
+```sh
+kiln meshwatchpost [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall footprint depth along Z in metres in \[2.0, 24.0\] (0 uses style default) |
+| `-height metres` |  | overall structure height above Y=0 in metres in \[3.0, 28.0\] (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate cab lamp, tollgate lantern, or scrap spotlight glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and prop placement variation |
+| `-style style` | `lookout` | watchpost style: lookout, tollgate, or scrap |
+| `-width metres` |  | overall footprint width along X in metres in \[2.0, 24.0\] (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
