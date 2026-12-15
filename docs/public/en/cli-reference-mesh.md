@@ -14524,6 +14524,26 @@ kiln meshgranary [flags]
 | `-style style` | `staddle` | granary style: staddle, takayuka, or corncrib |
 | `-width metres` |  | optional footprint width in metres (0 uses style default) |
 
+## kiln meshsmokehouse
+
+Generate procedural 3D smokehouse and BBQ barrel smoker GLBs (timber, stone, barrel).
+
+```sh
+kiln meshsmokehouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall footprint depth in meters (0 uses style default) |
+| `-height height` |  | overall structure height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing firebox embers |
+| `-o file` |  | output GLB file (required) |
+| `-open open` | `0.25` | door or lid open fraction (0.0 closed to 1.0 wide open) |
+| `-seed seed` | `1` | deterministic PRNG seed for wood, stone, and meat placement variation |
+| `-style style` | `timber` | smokehouse style: timber, stone, or barrel |
+| `-width width` |  | overall footprint width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
