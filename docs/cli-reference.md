@@ -21869,6 +21869,25 @@ kiln texstonewall [flags]
 | `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
 | `-weathering weathering` | `0.25` | surface chipping and erosion weathering factor (0..1; uses preset default when omitted) |
 
+## kiln texleaf
+
+Synthesize seamless procedural fallen leaves, forest foliage, hedge canopy, tropical leaves, dead litter, and clover bed PBR textures.
+
+```sh
+kiln texleaf [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-density density` | `120` | leaf scatter density per tile (10..1000) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, height, ao) (required) |
+| `-preset preset` | `autumn` | foliage surface preset (autumn, forest, hedge, tropical, dead, clover) |
+| `-seed seed` | `42` | deterministic integer seed for leaf placement and color variation |
+| `-size size` | `512` | square texture size in pixels (32..2048) |
+| `-veins veins` | `0.7` | leaf midrib and lateral veins normal relief strength (0..1) |
+| `-wet wetness` | `0.25` | surface wetness and roughness reduction (0..1; uses preset default when omitted) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
