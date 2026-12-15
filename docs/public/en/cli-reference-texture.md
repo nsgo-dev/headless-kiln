@@ -5797,6 +5797,25 @@ kiln texmuddyground [flags]
 | `-tint tint` |  | optional soil color tint (brown, clay, peat, silt, ochre, or #RRGGBB hex) |
 | `-wear wear` | `0.5` | rain saturation, puddle depth, and churn wear (0..1) |
 
+## kiln texbrushedsteel
+
+Generate seamless procedural anisotropic brushed stainless steel, engine-turned perlage metal, and CNC-milled aluminum PBR textures.
+
+```sh
+kiln texbrushedsteel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeat` | `4` | integer periodic pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for micro-striations, scratches, and smudges |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `linear` | machined metal surface style (linear, perlage, milled) |
+| `-tint tint` | `steel` | metal alloy tint (steel, chrome, titanium, aluminum, bronze, gunmetal or #RRGGBB) |
+| `-wear wear` | `0.3` | smudge, scuff, oxidation, and scratch wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
