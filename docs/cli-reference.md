@@ -19471,6 +19471,33 @@ kiln meshdrumkit [flags]
 | `-throne` | `true` | include cushioned drummer throne or performer stool |
 | `-toms toms` |  | number of toms or secondary drums (0 uses preset default, 1..8) |
 
+## kiln meshguitar
+
+Generate procedural electric, acoustic, flyingv, bass guitar, and medieval lute GLBs.
+
+```sh
+kiln meshguitar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` |  | optional #RRGGBB hex override for the guitar body or soundboard |
+| `-body-depth depth` |  | body depth in meters (0 uses preset default, 0.015..0.50) |
+| `-body-width width` |  | body width in meters (0 uses preset default, 0.12..1.20) |
+| `-chrome-color #RRGGBB` |  | optional #RRGGBB hex override for pickups, bridge, tuners, and frets |
+| `-frets frets` |  | number of frets (0 uses preset default, 8..28) |
+| `-guard-color #RRGGBB` |  | optional #RRGGBB hex override for the pickguard, fretboard, or rosette |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall instrument length in meters (0 uses preset default, 0.35..3.00) |
+| `-neck-color #RRGGBB` |  | optional #RRGGBB hex override for the neck, headstock, or lute bowl |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `electric` | instrument preset: electric, acoustic, flyingv, bass, or lute |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `24` | curve and radial resolution segments (8..64) |
+| `-stand` | `true` | include a grounded display stand (tubular A-frame or wooden lute cradle) |
+| `-string-color #RRGGBB` |  | optional #RRGGBB hex override for strings and A-frame stand tubing |
+| `-strings strings` |  | number of strings (0 uses preset default, 4..12) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
