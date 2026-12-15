@@ -20791,6 +20791,26 @@ kiln meshmace [flags]
 | `-spikes` | `true` | include crown or head thrusting spikes |
 | `-stand` |  | include oak weapon display plinth |
 
+## kiln meshcrossbow
+
+Generate procedural medieval arbalest, repeating chu-ko-nu, tactical compound, pistol, gothic, and mounted crossbow GLBs.
+
+```sh
+kiln meshcrossbow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bolt` | `true` | include a loaded bolt on the flight rail |
+| `-drawn` |  | draw the bowstring back to the latch (false = braced rest pose) |
+| `-finish finish` |  | material finish: medieval, tactical, gothic, or hunter (default: preset-matched) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `arbalest` | crossbow preset: arbalest, repeating, tactical, pistol, gothic, or mounted |
+| `-scale scale` | `1` | uniform world scale multiplier (> 0) |
+| `-scope` |  | mount an optical scope or aperture sight on the upper rail |
+| `-seed seed` | `42` | deterministic PRNG seed for subtle prop variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
