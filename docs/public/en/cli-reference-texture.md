@@ -7355,6 +7355,25 @@ kiln texwovenrattan [flags]
 | `-tint tint` | `natural` | rattan and cane finish tint (natural, honey, bleached, espresso, weathered) |
 | `-wear wear` | `0.25` | fiber fraying, sun-bleach scuffing, and crevice patina wear intensity (0..1) |
 
+## kiln texcopperpatina
+
+Synthesize seamless procedural oxidized verdigris copper, riveted boiler plate, and patinated statue bronze PBR textures (albedo, normal, roughness, ao, height).
+
+```sh
+kiln texcopperpatina [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeats` | `4` | panel, plate, or casting pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for oxidation streaks, hammering, and patina |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `roof` | copper patina surface style (roof, riveted, statue) |
+| `-tint tint` | `verdigris` | metal alloy and patina tint (verdigris, copper, bronze, brass, antique) |
+| `-wear wear` | `0.45` | verdigris oxidation and patina buildup wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
