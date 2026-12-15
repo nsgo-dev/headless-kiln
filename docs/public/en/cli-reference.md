@@ -23901,6 +23901,25 @@ kiln meshsewingmachine [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for cloth drape and prop variation |
 | `-spools spools` | `2` | number of colorful thread spools or cones (1..6) |
 
+## kiln meshtapereel
+
+Generate procedural vintage reel-to-reel tape recorder, mainframe tape drive, wiretap Nagra, and mastering console GLBs.
+
+```sh
+kiln meshtapereel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing amber VU meters and transport status lamps |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `studio` | tape reel preset: studio, computer, wiretap, mastering, desktop, or scifi |
+| `-reels finish` | `silver` | metallic reel finish: silver, gold, black, or red |
+| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for reel angles, tape balance, and meter needles |
+| `-stand` | `true` | include rolling studio trolley, cabinet pedestal, or field cradle |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
