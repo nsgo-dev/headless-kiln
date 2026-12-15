@@ -25640,6 +25640,25 @@ kiln meshguildsign [flags]
 | `-style style` | `tavern` | guild sign style: tavern, smithy, or apothecary |
 | `-width width` |  | signboard width in meters (0 uses style default) |
 
+## kiln meshtiki
+
+Generate procedural tropical island carved tiki idol statue, bamboo tiki torch stand, and beachfront tiki hut bar GLBs.
+
+```sh
+kiln meshtiki [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall target depth in meters (0 uses style default) |
+| `-height height` |  | overall target height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing fire-bowl eyes, torch flame, or cabana string bulbs |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for carving and detail variation |
+| `-style style` | `idol` | tiki prop style: idol, torch, or bar |
+| `-width width` |  | overall target width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
