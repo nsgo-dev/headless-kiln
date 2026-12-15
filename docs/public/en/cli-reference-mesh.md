@@ -16939,6 +16939,26 @@ kiln meshbackhoe [flags]
 | `-style style` | `standard` | backhoe style: standard, compact, or heavy |
 | `-width metres` | `2.4` | overall machine width in metres (> 0) |
 
+## kiln meshloggingtruck
+
+Generate procedural Pacific-Northwest heavy timber semi-truck, grapple loader, and articulated log-forwarder GLBs.
+
+```sh
+kiln meshloggingtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` | `11.5` | overall vehicle length along Z in meters in \[5.0, 22.0\] |
+| `-height meters` | `3.8` | overall crown height above Y=0 in meters in \[2.4, 7.5\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate headlights, taillights, and roof amber clearance beacons |
+| `-logs logs` | `10` | number of stacked timber logs (0..18) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for log taper, bark ridges, and length stagger |
+| `-style style` | `semi` | logging truck style: semi, grapple, or forwarder |
+| `-width meters` | `2.6` | overall truck width along X in meters in \[1.8, 5.0\] |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
