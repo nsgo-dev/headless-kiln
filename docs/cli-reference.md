@@ -20630,6 +20630,26 @@ kiln meshpodium [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for procedural detail variation |
 | `-trophy` | `true` | include championship trophy cup (preset default applies if omitted) |
 
+## kiln meshpunchingbag
+
+Generate procedural boxing heavy bag, speed-bag platform, freestanding dummy, double-end bag, gym rack, and wooden Muk Yan Jong GLBs.
+
+```sh
+kiln meshpunchingbag [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bags int` | `3` | number of hanging heavy bags for rack preset (1..4) |
+| `-chains` | `true` | include steel suspension chains and swivel links |
+| `-color color` | `black` | leather and finish color: black, red, leather, or vintage |
+| `-gloves` | `true` | include a pair of hanging or resting boxing gloves |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `heavy` | training prop preset: heavy, speedbag, freestanding, doubleend, rack, or wooden |
+| `-scale factor` | `1` | uniform scale factor in \[0.05, 20\] |
+| `-seed seed` | `1` | deterministic PRNG seed for creasing, chain twist, and stance variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
