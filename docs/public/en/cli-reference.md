@@ -25698,6 +25698,27 @@ kiln meshwellhead [flags]
 | `-style style` | `oil` | wellhead style: oil, geothermal, or mineshaft |
 | `-width width` | `2.6` | overall footprint width in meters (> 0) |
 
+## kiln meshbilliard
+
+Generate procedural billiard and snooker table prop GLBs (pub, snooker, modern).
+
+```sh
+kiln meshbilliard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-balls` | `true` | include racked billiard or snooker balls and cue ball on the felt |
+| `-cues` | `true` | include resting wooden cue sticks, chalk cube, and snooker rest |
+| `-depth depth` |  | overall table depth along Z in meters (0 = style default) |
+| `-height height` |  | overall table height along Y in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rack` | `true` | include triangle ball rack |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle ball and cue placement variation |
+| `-style style` | `pub` | billiard table style: pub, snooker, or modern |
+| `-width width` |  | overall table width along X in meters (0 = style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
