@@ -15085,6 +15085,25 @@ kiln meshshootinggallery [flags]
 | `-targets targets` | `6` | number of targets per track or rail (2..16) |
 | `-width width` | `3.8` | overall gallery width in meters (1.5..12.0) |
 
+## kiln meshdunktank
+
+Generate procedural fairground dunk-tank booth GLBs (carnival, medieval, boardwalk).
+
+```sh
+kiln meshdunktank [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `2` | overall tank and booth depth in meters (1.0..6.0) |
+| `-dropped` |  | pose the hinged drop-seat bench in its dropped position |
+| `-height height` | `2.8` | overall booth height in meters (1.8..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for water ripples and prop placement |
+| `-style style` | `carnival` | dunk tank style: carnival, medieval, or boardwalk |
+| `-width width` | `3.2` | overall booth width in meters (1.5..8.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
