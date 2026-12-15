@@ -20547,6 +20547,27 @@ kiln meshclimbingwall [flags]
 | `-wall-height height` |  | wall height in meters (0 uses preset default) |
 | `-width width` |  | wall width in meters (0 uses preset default) |
 
+## kiln meshdivingboard
+
+Generate procedural diving board, platform tower, starting block, lifeguard chair, and waterpark jump GLBs (springboard, tower, backyard, startingblock, lifeguard, waterpark).
+
+```sh
+kiln meshdivingboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fulcrum` | `true` | include adjustable fulcrum wheel or track-start wedge adjuster |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material material` |  | primary structural material: concrete, steel, fiberglass, or wood (empty uses preset default) |
+| `-out file` |  | output GLB file (required) |
+| `-platform-height height` |  | platform or board elevation height in meters (0 uses preset default) |
+| `-preset preset` | `springboard` | diving prop preset: springboard, tower, backyard, startingblock, lifeguard, or waterpark |
+| `-rails` | `true` | include safety handrails and guardrails |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
+| `-tiers tiers` | `3` | number of diving platform tiers for tower preset (1..3) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
