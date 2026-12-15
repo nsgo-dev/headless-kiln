@@ -15795,6 +15795,26 @@ kiln meshkayakrack [flags]
 | `-tiers tiers` | `3` | number of vertical storage tiers (1..4) |
 | `-width width` | `2.4` | overall rack width in meters (> 0) |
 
+## kiln meshgolfcart
+
+Generate procedural electric golf cart, utility maintenance buggy, and 4-seater resort shuttle GLBs.
+
+```sh
+kiln meshgolfcart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall cart depth (length) in meters (0 uses style default) |
+| `-height height` |  | overall cart height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive headlights, taillights, and utility roof beacon |
+| `-o file` |  | output GLB file (required) |
+| `-roof` | `true` | include canopy roof, struts, and split windshield |
+| `-seed seed` | `1` | deterministic PRNG seed for club angles and minor wear variation |
+| `-style style` | `course` | golf cart style: course, utility, or shuttle |
+| `-width width` |  | overall cart width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
