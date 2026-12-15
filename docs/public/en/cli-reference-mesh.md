@@ -14882,6 +14882,26 @@ kiln meshfruitstand [flags]
 | `-style style` | `market` | fruit stand style: market, bazaar, or nightmarket |
 | `-width width` |  | overall stall width in meters (0 uses style default) |
 
+## kiln meshflowerstall
+
+Generate procedural street-market florist stall GLBs (cart, stand, booth).
+
+```sh
+kiln meshflowerstall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` | `true` | include overhead striped canvas awning or roof canopy |
+| `-depth depth` |  | overall stall depth in meters (0 uses style default) |
+| `-flowers` | `true` | populate tiers with flower buckets, terracotta pots, and bouquets |
+| `-height height` |  | overall stall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for flower arrangement and bouquet variation |
+| `-style style` | `cart` | florist stall style: cart, stand, or booth |
+| `-width width` |  | overall stall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
