@@ -17036,6 +17036,33 @@ kiln meshcathedral [flags]
 | `-trim-color color` |  | timber door and iron finial color in #RRGGBB hex (empty uses preset palette) |
 | `-width width` | `22` | nave and aisle width in meters (> 0) |
 
+## kiln meshfactory
+
+Generate procedural industrial factory landmark GLBs (brick, foundry, assembly, chemical, steampunk).
+
+```sh
+kiln meshfactory [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | optional emissive furnace glow or beacon color override in #RRGGBB hex |
+| `-bays bays` | `5` | structural facade/roof bays along the length (2..12) |
+| `-glass-color color` |  | optional skylight and window glazing color override in #RRGGBB hex |
+| `-height height` | `9` | main hall wall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `24` | main hall length along X in meters (> 0) |
+| `-metal-color color` |  | optional steel, pipe, trim, or brass color override in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `brick` | factory preset: brick, foundry, assembly, chemical, or steampunk |
+| `-roof-color color` |  | optional roof or dome color override in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-segments segments` | `16` | radial segments for stacks, tanks, pipes, gears, and domes (8..48) |
+| `-stack-height height` | `22` | smokestack or column height in meters (> 0) |
+| `-stacks int` | `2` | number of smokestacks, exhaust towers, or distillation columns (0..8) |
+| `-wall-color color` |  | optional main hall wall color override in #RRGGBB hex |
+| `-width width` | `14` | main hall width along Z in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
