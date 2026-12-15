@@ -24983,6 +24983,25 @@ kiln meshportalgate [flags]
 | `-style style` | `arcane` | portal gate style: arcane, demonic, or waygate |
 | `-width width` | `5.6` | overall gate width in meters (> 0) |
 
+## kiln meshmagicmirror
+
+Generate procedural fantasy magic mirror GLBs (gilded, gothic, tabletop).
+
+```sh
+kiln meshmagicmirror [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.48` | overall mirror depth in meters (> 0; auto-adjusted per style when unset) |
+| `-glow` | `true` | include emissive arcane scrying shimmer, cabochon gems, runes, or candle flames |
+| `-height height` | `2.35` | overall mirror height in meters (> 0; auto-adjusted per style when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for arcane ripple, filigree, and tilt variation |
+| `-style style` | `gilded` | magic mirror style: gilded, gothic, or tabletop |
+| `-width width` | `1.1` | overall mirror width in meters (> 0; auto-adjusted per style when unset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
