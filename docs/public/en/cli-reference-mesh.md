@@ -20030,6 +20030,26 @@ kiln meshcryopodrack [flags]
 | `-style style` | `wallbank` | cryo-rack style: wallbank, carousel, or colony |
 | `-width width` | `3.6` | overall rack width in meters (1.4..12.0) |
 
+## kiln mesharcadebox
+
+Generate procedural retro & Japanese arcade cabinet GLBs (upright, candy, cyber).
+
+```sh
+kiln mesharcadebox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | cabinet depth in meters \[0.50, 1.60\] (0 uses style default) |
+| `-height height` |  | cabinet height in meters \[1.10, 2.60\] (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive CRT screen, backlit marquee, coin reject buttons, and neon accents |
+| `-material preset` |  | material preset: woodgrain, candywhite, obsidian, retrored, or neon (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for control deck and trim detail variation |
+| `-style style` | `upright` | arcade cabinet style: upright, candy, or cyber |
+| `-width width` |  | cabinet width in meters \[0.45, 1.60\] (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
