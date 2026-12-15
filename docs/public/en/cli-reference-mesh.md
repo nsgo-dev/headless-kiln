@@ -14821,6 +14821,25 @@ kiln meshsubwaygate [flags]
 | `-style style` | `metro` | fare gate style: metro, nyc, or cyber |
 | `-width width` |  | overall bank width in meters (0 uses style default for lane count) |
 
+## kiln meshsignalsbox
+
+Generate procedural railway signal box and interlocking tower GLBs (victorian, industrial, alpine).
+
+```sh
+kiln meshsignalsbox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `3.8` | main cabin footprint depth along Z in metres (> 0) |
+| `-height metres` | `6.2` | operating floor eave height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing warm interior cabin windows |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for lever positions and trim variation |
+| `-style style` | `victorian` | signal box style: victorian, industrial, or alpine |
+| `-width metres` | `5.6` | main cabin footprint width along X in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
