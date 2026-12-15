@@ -18090,6 +18090,26 @@ kiln meshorganpipe [flags]
 | `-style style` | `cathedral` | organ style: cathedral, gothic, or calliope |
 | `-width width` |  | overall organ width in meters (0 = style default, or 1.5..12.0) |
 
+## kiln meshgrandpiano
+
+Generate procedural concert, salon baby, and antique Victorian grand piano GLBs with articulated lid and pianist bench.
+
+```sh
+kiln meshgrandpiano [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include tufted pianist bench in front of keyboard |
+| `-depth metres` |  | piano length from keybed to tail in metres (0 uses style default) |
+| `-height metres` |  | closed piano height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lid fraction` | `0.75` | hinged lid prop fraction in \[0, 1\] (0=closed, 1=45 deg full stick) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for sheet music and micro variation |
+| `-style style` | `concert` | grand piano style: concert, salon, or antique |
+| `-width metres` |  | piano body width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
