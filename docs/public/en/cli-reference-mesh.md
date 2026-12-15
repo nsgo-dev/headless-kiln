@@ -21194,6 +21194,25 @@ kiln meshstasis [flags]
 | `-style style` | `upright` | stasis chamber style: upright, horizontal, or containment |
 | `-width width` |  | overall width in meters (0 = style default) |
 
+## kiln meshmechbay
+
+Generate procedural giant mech hangar maintenance gantry bay, orbital drop-dock cradle, and industrial repair bay GLBs.
+
+```sh
+kiln meshmechbay [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `12` | bay depth along Z in meters (6..40) |
+| `-height height` | `16` | bay gantry height along Y in meters (8..40) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for crane, clamp, and arm pose variation |
+| `-style style` | `gantry` | mech bay style: gantry, dropdock, or repair |
+| `-tiers tiers` | `3` | number of catwalk service tiers (1..5) |
+| `-width width` | `14` | bay width along X in meters (6..40) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
