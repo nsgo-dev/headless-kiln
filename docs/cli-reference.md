@@ -18985,6 +18985,32 @@ kiln texbone [flags]
 | `-seed seed` | `1` | deterministic integer seed for bone grain, cracks, and layout |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshblimp
+
+Generate procedural blimp aerial prop GLBs (stadium, patrol, barrage, tour, survey).
+
+```sh
+kiln meshblimp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fin-span span` | `4.6` | tail stabilizer fin span in meters (> 0) |
+| `-gondola-color color` |  | gondola and fairing color in #RRGGBB hex (default per preset) |
+| `-hull-color color` |  | envelope fabric color in #RRGGBB hex (default per preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-led-sign` | `true` | enable glowing side LED banner and navigation/telemetry beacons |
+| `-length length` | `24` | overall envelope length in meters (> 0) |
+| `-light-color color` |  | emissive LED banner and beacon color in #RRGGBB hex (default per preset) |
+| `-metal-color color` |  | propellers, struts, and hardware color in #RRGGBB hex (default per preset) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `stadium` | blimp preset: stadium, patrol, barrage, tour, or survey |
+| `-prop-angle angle` |  | propeller or fan rotation angle in degrees |
+| `-radius radius` | `4.2` | maximum envelope radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle variation |
+| `-segments segments` | `24` | radial envelope segments (8..64) |
+| `-stripe-color color` |  | livery stripe and tail fin color in #RRGGBB hex (default per preset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
