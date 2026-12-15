@@ -15809,6 +15809,31 @@ kiln meshgatehouse [flags]
 | `-wall-color #RRGGBB` |  | optional masonry/log/pylon wall sRGB #RRGGBB colour override |
 | `-width metres` | `10` | overall gatehouse span in metres (> 0) |
 
+## kiln texcarbon
+
+Synthesize seamless procedural 2x2 twill carbon fiber, plain weave, Kevlar aramid, forged marbled carbon, and hex tech-mesh PBR textures.
+
+```sh
+kiln texcarbon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clearcoat level` | `0.8` | glossy resin clearcoat level (0..1) |
+| `-color1 color` |  | optional primary carbon tow hex RGB color override (default #1A1D22) |
+| `-color2 color` |  | optional secondary sheen or Kevlar accent hex RGB color override |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR mode (albedo, height, roughness, anisotropy) |
+| `-o file` |  | primary output carbon texture PNG file (required) |
+| `-out-anisotropy file` |  | optional auxiliary anisotropy direction-angle map PNG file |
+| `-out-height file` |  | optional auxiliary seamless heightmap PNG file |
+| `-out-roughness file` |  | optional auxiliary roughness map PNG file |
+| `-scale scale` | `16` | weave or flake repeat scale (1..128) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `twill` | carbon composite style (twill, plain, kevlar, forged, hexmesh) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
