@@ -14042,6 +14042,26 @@ kiln meshdrydock [flags]
 | `-style style` | `graving` | drydock style: graving, slipway, orbital |
 | `-width width` | `18` | overall drydock width in meters (6..60) |
 
+## kiln meshbuoybell
+
+Generate procedural maritime channel bell buoy, harbor fog-gong buoy, and offshore weather spar buoy GLBs.
+
+```sh
+kiln meshbuoybell [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | hull marine enamel color: red, green, yellow (empty uses style default) |
+| `-depth meters` | `2.6` | hull Z footprint in meters (0.8..12.0) |
+| `-height meters` | `5.2` | overall buoy height in meters (1.5..18.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glowing LED navigation beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle weathering and clapper variation |
+| `-style style` | `bell` | buoy style: bell, gong, weather |
+| `-width meters` | `2.6` | hull X footprint in meters (0.8..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
