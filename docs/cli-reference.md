@@ -18467,6 +18467,34 @@ kiln meshtractor [flags]
 | `-tire-color color` |  | rubber tire and chassis color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | overall tractor width in meters (0 uses preset default) |
 
+## kiln meshsnowplow
+
+Generate procedural winter snowplow and snow-clearing vehicle GLBs (highway, snowcat, blower, pickup, arctic).
+
+```sh
+kiln meshsnowplow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-angle angle` | `15` | blade yaw or chute angle in degrees (-45..45) |
+| `-blade-color color` |  | snowplow blade or auger color in #RRGGBB hex (empty = preset default) |
+| `-blade-lift lift` |  | front blade lift height in meters (0..1.2) |
+| `-blade-width width` |  | front plow blade or auger width in meters (0 = preset default) |
+| `-glass-color color` |  | tinted cab glass color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall vehicle height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall vehicle length in meters (0 = preset default) |
+| `-light-color color` |  | emissive strobe and headlight color in #RRGGBB hex (empty = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | painted cab and hopper color in #RRGGBB hex (empty = preset default) |
+| `-preset preset` | `highway` | vehicle preset: highway, snowcat, blower, pickup, or arctic |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
+| `-segments segments` | `18` | radial segments for wheels, rollers, and beacons (8..48) |
+| `-steel-color color` |  | chassis and hydraulic steel color in #RRGGBB hex (empty = preset default) |
+| `-tire-color color` |  | tires and grouser tracks color in #RRGGBB hex (empty = preset default) |
+| `-width width` |  | overall vehicle width in meters (0 = preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
