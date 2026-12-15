@@ -16034,6 +16034,28 @@ kiln texslate [flags]
 | `-style style` | `cleaved` | dark rock and slate style (cleaved, basalt, shale, obsidian, tiles) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln mesharena
+
+Generate a procedural multi-material combat arena GLB (colosseum, bossring, tournament, pit, scifi).
+
+```sh
+kiln mesharena [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | optional trim/canopy/grate/glow sRGB #RRGGBB colour override |
+| `-floor-color #RRGGBB` |  | optional combat floor sRGB #RRGGBB colour override |
+| `-gates int` | `2` | number of arena entry archways around the perimeter (1..4) |
+| `-glow` |  | enable emissive glow on neon rings and floodlights (defaults to true for scifi) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius metres` | `10` | inner combat floor radius in metres (> 0) |
+| `-seed seed` |  | deterministic RNG seed for bossring pillar breakage |
+| `-style style` | `colosseum` | arena style: colosseum, bossring, tournament, pit, or scifi |
+| `-tiers int` | `5` | number of stepped spectator seating rows (2..10) |
+| `-wall-color #RRGGBB` |  | optional bleachers/wall sRGB #RRGGBB colour override |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
