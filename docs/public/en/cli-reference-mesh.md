@@ -19841,6 +19841,26 @@ kiln meshgantrybridge [flags]
 | `-style style` | `catwalk` | gantry bridge style: catwalk, highway, or hangar |
 | `-width width` |  | bridge deck width along Z in meters (0 uses style default) |
 
+## kiln meshpatrolboat
+
+Generate procedural tactical riverine gunboat, coast guard interceptor RIB, and stealth hydrofoil patrol cutter GLBs (gunboat, coastguard, stealth).
+
+```sh
+kiln meshpatrolboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beam beam` |  | overall hull beam width in meters (0 = style default, or 1.8..8.5) |
+| `-height height` |  | overall vessel height in meters (0 = style default, or 1.8..8.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall hull length in meters (0 = style default, or 5.0..28.0) |
+| `-lit` | `true` | enable glowing searchlight, port/starboard navigation lights, masthead beacon, and console glow |
+| `-material material` |  | hull finish material preset: naval, coastguard, stealth, olive, or arctic (empty = style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for deck hardware, antennas, and equipment variation |
+| `-style style` | `gunboat` | patrol boat style: gunboat, coastguard, or stealth |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
