@@ -20854,6 +20854,27 @@ kiln meshguardshack [flags]
 | `-style style` | `modern` | guard shack style: modern, military, or vintage |
 | `-width width` | `2.4` | booth width along X in meters (1.4..8.0) |
 
+## kiln meshmillmachine
+
+Generate procedural milling machine GLBs (knee, cnc, boring).
+
+```sh
+kiln meshmillmachine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `1.7` | overall machine depth along Z in metres (1.0..5.0) |
+| `-height metres` | `2.2` | overall machine height along Y in metres (1.4..4.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing DRO/CNC readout screen, status beacon, and LED worklamp |
+| `-material material` |  | body paint material preset: enamel, industrial, machinist, weathered, or cleanroom (empty uses style default) |
+| `-open ratio` | `0.35` | sliding enclosure door or safety chip shield opening ratio (0.0..1.0) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for handwheel angles, tool carousel, and shop detail variation |
+| `-style style` | `knee` | milling machine style: knee, cnc, or boring |
+| `-width metres` | `1.5` | overall machine width along X in metres (0.9..4.5) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
