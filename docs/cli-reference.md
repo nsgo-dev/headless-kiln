@@ -21599,6 +21599,25 @@ kiln meshboiler [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `42` | deterministic PRNG seed for rivet, pipe, and wear variation |
 
+## kiln meshcompressor
+
+Generate a procedural garage, vertical, pancake, towable, rotary-screw, or twin-stack air compressor GLB.
+
+```sh
+kiln meshcompressor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | tank/body finish color: red, yellow, blue, industrial, or rusted (empty uses preset default) |
+| `-gauges` | `true` | include twin pressure dial gauges and regulator manifold |
+| `-hose` | `true` | include coiled pneumatic air hose and handheld blowgun |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `garage` | compressor preset: garage, vertical, pancake, towable, screw, or twinstack |
+| `-scale float` | `1` | overall uniform scale multiplier in \[0.25, 4.0\] |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hose and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
