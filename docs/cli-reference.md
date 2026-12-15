@@ -20871,6 +20871,26 @@ kiln meshscythe [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic and cloth variation |
 | `-wraps` | `true` | include cloth or leather shaft wrappings |
 
+## kiln meshwarhammer
+
+Generate procedural medieval, dwarven, Nordic, colossal, paladin, and rack-mounted warhammer GLBs.
+
+```sh
+kiln meshwarhammer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `steel` | metal finish: steel, darkiron, dwarven, gilded, or obsidian |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | haft length in meters (0 = preset default; otherwise in \[0.3, 3.0\]) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | warhammer preset: medieval, dwarven, nordic, colossal, paladin, or stand |
+| `-runes` | `true` | include metallic and emissive rune inlays |
+| `-scale multiplier` | `1` | uniform scale multiplier in \[0.1, 10.0\] |
+| `-seed seed` | `1` | deterministic PRNG seed for forging and rune variation |
+| `-spikes` | `true` | include crown, beak, and striking-face spikes |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
