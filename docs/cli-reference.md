@@ -21322,6 +21322,26 @@ kiln meshsextant [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
 | `-shades` | `true` | include hinged colored sun-filter shades |
 
+## kiln meshastrolabe
+
+Generate procedural medieval brass planispheric, mariner, spherical, arcane, pedestal, and monumental astrolabe GLBs.
+
+```sh
+kiln meshastrolabe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `brass` | metal finish: brass, bronze, gold, silver, or arcane |
+| `-glow` |  | include emissive star and rune crystal accents (defaults true for arcane) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `planispheric` | astrolabe preset: planispheric, mariner, spherical, arcane, pedestal, or monument |
+| `-rings rings` | `3` | concentric gimbal rings for spherical and arcane presets (2..5) |
+| `-rotation angle` | `35` | alidade and rete rotation angle in degrees (0..360) |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `42` | deterministic PRNG seed for star pointers and ring orientations |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
