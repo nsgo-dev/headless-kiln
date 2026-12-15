@@ -19259,6 +19259,30 @@ kiln meshartillerygun [flags]
 | `-style style` | `howitzer` | artillery style: howitzer, wwii, or railgun |
 | `-width width` |  | target overall width in meters (0 uses style default; 1.2..8.0) |
 
+## kiln meshbarricadewall
+
+Generate procedural concrete Jersey/T-wall barrier, stacked sandbag trench barricade, and sci-fi energy/ballistic riot shield wall GLBs.
+
+```sh
+kiln meshbarricadewall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-damage damage` | `0.2` | battle damage and wear level in \[0.0, 1.0\] |
+| `-depth depth` |  | overall wall depth in meters (0 uses style default; 0.3..6.0) |
+| `-height height` |  | overall wall height in meters (0 uses style default; 0.5..5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing energy barrier field, perimeter beacons, or field lights |
+| `-material material` |  | surface material preset: weathered, desert, urban, military, or tactical (default: style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for damage, sandbag stacking, and variations |
+| `-struts` | `true` | include deployable rear stabilizing struts / outriggers |
+| `-style style` | `concrete` | barricade wall style: concrete, sandbag, or scifi |
+| `-toprail string` |  | top rail attachment: wire, chevron, or none (default: style default) |
+| `-viewport` | `true` | include recessed firing slit / viewing viewport embrasure |
+| `-width width` |  | overall wall width in meters (0 uses style default; 0.8..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
