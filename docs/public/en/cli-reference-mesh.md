@@ -14681,6 +14681,26 @@ kiln meshcorral [flags]
 | `-style style` | `western` | corral style: western, rodeo, or medieval |
 | `-width metres` | `8` | enclosure width along X in metres (> 0) |
 
+## kiln meshsewingloom
+
+Generate procedural textile loom and sewing frame GLBs (quilt, silk, tapestry).
+
+```sh
+kiln meshsewingloom [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall frame depth in meters (0 uses style default: 0.82 quilt, 1.45 silk, 0.78 tapestry) |
+| `-height height` |  | overall frame height in meters (0 uses style default: 1.08 quilt, 1.22 silk, 1.95 tapestry) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include craft accessories (spools, pincushion, shears, shuttles, seat cushion, or bobbin rack) |
+| `-seed seed` | `1` | deterministic PRNG seed for textile pattern and prop placement variation |
+| `-style style` | `quilt` | loom or frame style: quilt, silk, or tapestry |
+| `-tilt factor` | `0.35` | frame tilt or warp-angle factor in \[0, 1\] |
+| `-width width` |  | overall frame width in meters (0 uses style default: 1.40 quilt, 1.15 silk, 1.38 tapestry) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
