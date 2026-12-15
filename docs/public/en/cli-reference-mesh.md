@@ -21087,6 +21087,26 @@ kiln meshbridgecrane [flags]
 | `-trolley position` | `0.5` | trolley travel position along bridge span (0.0..1.0) |
 | `-width width` | `4.2` | end-truck carriage width along Z in meters (2.0..12.0) |
 
+## kiln meshpinballprop
+
+Generate procedural arcade pinball machine cabinet GLBs (classic, modern, vintage).
+
+```sh
+kiln meshpinballprop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall backbox height in meters (0 uses style default; custom 1.30..2.60) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | cabinet length in meters (0 uses style default; custom 0.90..2.20) |
+| `-lit` | `true` | illuminate vertical backbox scoreboard, pop-bumper caps, and playfield inserts |
+| `-material material` |  | cabinet material preset: painted, cyber, wood, or chrome (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for playfield fixture and ball variation |
+| `-style style` | `classic` | pinball cabinet style: classic, modern, or vintage |
+| `-width width` |  | cabinet width in meters (0 uses style default; custom 0.42..1.10) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
