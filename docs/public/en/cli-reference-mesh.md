@@ -17100,6 +17100,27 @@ kiln meshcarcarrier [flags]
 | `-style style` | `doubledeck` | carrier style: doubledeck, motorsport, or lowboy |
 | `-width width` |  | target overall width in meters (0 = style default) |
 
+## kiln meshmissiletruck
+
+Generate procedural 8x8 mobile missile launcher truck GLBs (mlrs, sam, scifi).
+
+```sh
+kiln meshmissiletruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `9.6` | nominal chassis length in metres (> 0) |
+| `-elev angle` | `28` | launcher pod elevation angle in degrees (0..75) |
+| `-height metres` | `3.4` | nominal stowed height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing headlights, warning beacons, and targeting LEDs |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `42` | deterministic PRNG seed for stowage and detail variation |
+| `-slew angle` |  | launcher turntable yaw angle in degrees (-90..90) |
+| `-style style` | `mlrs` | missile truck style: mlrs, sam, or scifi |
+| `-width metres` | `3` | nominal chassis width in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
