@@ -19038,6 +19038,32 @@ kiln meshscooter [flags]
 | `-wheel-radius radius` | `0.21` | wheel outer radius in meters (> 0) |
 | `-width width` | `0.68` | overall handlebar/body width in meters (> 0) |
 
+## kiln meshsled
+
+Generate procedural winter snow sled GLBs (flyer, toboggan, skeleton, snowracer, pulk).
+
+```sh
+kiln meshsled [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#b82924` | painted knees, cushion, bumpers, or cargo color in #RRGGBB hex |
+| `-cargo` | `true` | include pull rope, cushion, saddle bumpers, brake, or strapped expedition cargo |
+| `-curl-radius radius` | `0.12` | front runner or nose curl radius in meters (> 0) |
+| `-height height` | `0.24` | overall sled height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.35` | overall sled length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `flyer` | sled preset: flyer, toboggan, skeleton, snowracer, or pulk |
+| `-rope-color color` | `#b89c6f` | hemp pull rope, straps, and grip color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle organic and cargo variation |
+| `-segments segments` | `16` | curve and tube subdivision segments (6..48) |
+| `-slats slats` | `5` | deck or planking slats count (3..12) |
+| `-steel-color color` | `#c8cfd6` | steel runners, frame, and hardware color in #RRGGBB hex |
+| `-width width` | `0.54` | overall sled width in meters (> 0) |
+| `-wood-color color` | `#c68b4a` | varnished wood slats, deck, or hull color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
