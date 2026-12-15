@@ -21811,6 +21811,25 @@ kiln texhoneycomb [flags]
 | `-seed seed` | `42` | deterministic integer seed for cell and micro-surface variation |
 | `-size pixels` | `512` | output texture resolution in pixels (16..4096) |
 
+## kiln texcopper
+
+Synthesize seamless procedural hammered copper, verdigris oxidized roof sheets, riveted bronze plates, and brushed rose-copper PBR maps.
+
+```sh
+kiln texcopper [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output albedo PNG file or base path prefix for PBR maps (required) |
+| `-patina coverage` | `0.55` | verdigris oxidation coverage in \[0..1\] (uses preset default when omitted) |
+| `-preset preset` | `verdigris` | copper material preset (verdigris, hammered, riveted, brushed, tarnished, roof) |
+| `-roughness roughness` | `0.28` | base metal roughness in \[0..1\] (uses preset default when omitted) |
+| `-scale scale` | `1` | pattern tiling scale multiplier (0.25..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size pixels` | `512` | square texture resolution in pixels (16..2048) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
