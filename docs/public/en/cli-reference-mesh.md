@@ -14902,6 +14902,28 @@ kiln meshflowerstall [flags]
 | `-style style` | `cart` | florist stall style: cart, stand, or booth |
 | `-width width` |  | overall stall width in meters (0 uses style default) |
 
+## kiln meshicecreamcart
+
+Generate procedural ice-cream pushcart, Italian gelato cart, and vintage ice-cream tricycle GLBs.
+
+```sh
+kiln meshicecreamcart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | cart body depth in meters (0 uses style default, otherwise 0.4..2.0) |
+| `-flavors tubs` | `4` | number of gelato or ice-cream flavor tubs (3..6) |
+| `-height height` |  | countertop height in meters (0 uses style default, otherwise 0.6..1.6) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | prop freezer lid open to showcase ice-cream tubs |
+| `-palette palette` |  | enamel palette: pastel, mint, vintage, or cream (empty uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for scoop swirl and cone variation |
+| `-style style` | `pushcart` | cart style: pushcart, gelato, or tricycle |
+| `-umbrella` | `true` | include striped sun umbrella or scalloped canopy |
+| `-width width` |  | cart body width in meters (0 uses style default, otherwise 0.5..2.5) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
