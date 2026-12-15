@@ -18780,6 +18780,25 @@ kiln meshrockingchair [flags]
 | `-tilt degrees` |  | rocking pitch angle in degrees (-12 to 12, positive tilts backward) |
 | `-width width` |  | overall rocking chair width in meters (0 uses style default) |
 
+## kiln meshshowerstall
+
+Generate procedural walk-in shower stall GLBs (modern, locker, vintage) with tiled walls, drain pan, plumbing, niche, and glass door or curtain.
+
+```sh
+kiln meshshowerstall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall stall depth in meters (0 uses style default) |
+| `-height height` |  | enclosure wall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open open` | `0.25` | glass door swing or curtain pull-back open factor in \[0.0, 1.0\] |
+| `-seed seed` | `1` | deterministic PRNG seed for tile and finish variation |
+| `-style style` | `modern` | shower stall style: modern, locker, or vintage |
+| `-width width` |  | overall stall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
