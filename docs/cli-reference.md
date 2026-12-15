@@ -19948,6 +19948,33 @@ kiln meshmainframe [flags]
 | `-segments segments` | `20` | radial segments for tape reels, dials, and tubes (8..64) |
 | `-width width` | `2.8` | overall mainframe bank width in meters (> 0) |
 
+## kiln meshpinball
+
+Generate procedural pinball machine and tabletop bagatelle GLBs (arcade, retro, scifi, horror, tabletop).
+
+```sh
+kiln meshpinball [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bumpers bumpers` | `3` | number of playfield pop bumpers or tabletop pockets (1..8) |
+| `-cabinet-color color` |  | cabinet and backbox color in #RRGGBB hex (empty = preset default) |
+| `-chrome-color color` |  | chrome legs, rails, plunger, and pinball color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall machine height in meters (0 uses preset default, else 0.10..3.00) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | cabinet length along Z in meters (0 uses preset default, else 0.30..3.00) |
+| `-neon-a color` |  | primary emissive translight and bumper color in #RRGGBB hex (empty = preset default) |
+| `-neon-b color` |  | secondary emissive score display and accent color in #RRGGBB hex (empty = preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-playfield-color color` |  | playfield deck color in #RRGGBB hex (empty = preset default) |
+| `-playfield-slope degrees` |  | playfield incline degrees (0 uses preset default, else 2.0..20.0) |
+| `-preset preset` | `arcade` | pinball preset: arcade, retro, scifi, horror, or tabletop |
+| `-ramps ramps` | `1` | number of elevated playfield ramps (0..3) |
+| `-seed seed` | `1` | deterministic PRNG seed for playfield layout variation |
+| `-segments segments` | `16` | radial segments for curved parts (8..48) |
+| `-width width` |  | cabinet width along X in meters (0 uses preset default, else 0.20..2.00) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
