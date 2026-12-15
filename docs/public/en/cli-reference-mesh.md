@@ -15532,6 +15532,26 @@ kiln meshboilermachine [flags]
 | `-valves int` | `3` | number of handwheel valve assemblies (0..8) |
 | `-width meters` |  | target overall width in meters (0 = style default) |
 
+## kiln meshforgehearth
+
+Generate procedural blacksmith forge hearth, leather bellows, and quench barrel GLBs (medieval, dwarven, portable).
+
+```sh
+kiln meshforgehearth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bellows` | `true` | include side bellows or centrifugal blower assembly |
+| `-depth depth` | `1.2` | hearth body depth in meters (0.5..4.5) |
+| `-height height` | `2.8` | total chimney height in meters (1.0..8.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing forge coals and red-hot steel blade blank |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry and coal variation |
+| `-style style` | `medieval` | forge hearth style: medieval, dwarven, or portable |
+| `-width width` | `1.8` | hearth body width in meters (0.6..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
