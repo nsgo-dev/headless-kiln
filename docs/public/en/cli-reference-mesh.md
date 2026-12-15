@@ -14944,6 +14944,25 @@ kiln meshstreetvendor [flags]
 | `-style style` | `yatai` | street vendor cart style: yatai, cyberpunk, or crepe |
 | `-width width` |  | cart width in metres (0 uses style default) |
 
+## kiln meshticketbooth
+
+Generate procedural carnival ticket booth, Art-Deco cinema box office, and theme-park admission kiosk GLBs.
+
+```sh
+kiln meshticketbooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.8` | overall booth depth in meters (> 0) |
+| `-height height` | `3.4` | overall booth height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing marquee bulbs, neon accents, and interior lamp |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for interior and prop variation |
+| `-style style` | `carnival` | booth style: carnival, cinema, or park |
+| `-width width` | `1.8` | overall booth width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
