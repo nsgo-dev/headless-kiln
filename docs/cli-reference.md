@@ -17380,6 +17380,33 @@ kiln meshsewer [flags]
 | `-water-level ratio` | `0.55` | effluent water fill ratio in \[0, 1\] (0 omits water) |
 | `-width width` | `4.8` | interior width along X in meters (>= 1.8) |
 
+## kiln meshcatwalk
+
+Generate procedural modular industrial and sci-fi catwalk GLBs (straight, junction, suspended, refinery, scifi).
+
+```sh
+kiln meshcatwalk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#28d8ff` | emissive strip light and warning beacon color in #RRGGBB hex |
+| `-bays bays` | `3` | number of structural span bays (1..16) |
+| `-deck-height elevation` | `3` | walkway deck elevation above ground in meters (> 0) |
+| `-grate-color color` | `#262b31` | anti-slip grating deck color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder` |  | add a caged vertical steel access ladder |
+| `-length length` | `4` | catwalk span length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `straight` | catwalk preset: straight, junction, suspended, refinery, or scifi |
+| `-rail-color color` | `#e2b422` | safety handrail, kickplate, and balustrade color in #RRGGBB hex |
+| `-rail-height height` | `1.1` | safety handrail height above deck in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for hardware orientation variation |
+| `-segments segments` | `12` | radial tube segments for handrails, rods, and beacons (6..32) |
+| `-stairs` |  | add a descending steel access stair flight |
+| `-steel-color color` | `#4c5560` | structural steel I-beam and column color in #RRGGBB hex |
+| `-width width` | `1.4` | walkway deck width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
