@@ -15956,6 +15956,25 @@ kiln meshseismograph [flags]
 | `-tremor amplitude` | `0.35` | seismic tremor amplitude (0.0..1.0) controlling stylus deflection and waveform spikes |
 | `-width width` |  | overall assembly width in meters (0 = style default) |
 
+## kiln meshmerrygoround
+
+Generate procedural playground steel roundabout, inclusive seated spinner, and vintage park mini-carousel platform GLBs.
+
+```sh
+kiln meshmerrygoround [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bars count` | `6` | radial handrail or grab pole count (3..8) |
+| `-height height` |  | target overall height in meters (0 uses style default; 0.6..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` |  | circular deck radius in meters (0 uses style default; 0.6..5.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for pie-slice color & detail variation |
+| `-spin angle` |  | spinning deck rotation angle in degrees (-360..360) |
+| `-style style` | `classic` | merry-go-round style: classic, seated, or fairground |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
