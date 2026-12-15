@@ -19868,6 +19868,32 @@ kiln meshsaxophone [flags]
 | `-stand` | `true` | include folding tubular tripod saxophone stand |
 | `-stand-color color` | `#222428` | tubular steel tripod stand color in #RRGGBB hex |
 
+## kiln meshharp
+
+Generate procedural harp and lyre GLBs (concert, celtic, lyre, elven, laser).
+
+```sh
+kiln meshharp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall prop depth in meters (0 = preset default) |
+| `-glow-color color` |  | emissive glow color in #RRGGBB hex (empty = preset default) |
+| `-gold-color color` |  | gilded/trim material color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | overall prop height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pedals pedals` | `-1` | number of foot pedals (-1 = preset default: 7 for concert, 0 for others; 0..9) |
+| `-preset preset` | `concert` | harp preset: concert, celtic, lyre, elven, or laser |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `16` | radial and curve segments (6..64) |
+| `-soundboard-color color` |  | soundboard material color in #RRGGBB hex (empty = preset default) |
+| `-string-color color` |  | string material color in #RRGGBB hex (empty = preset default) |
+| `-strings strings` |  | number of strings (0 = preset default; 4..64) |
+| `-width width` |  | overall prop width in meters (0 = preset default) |
+| `-wood-color color` |  | frame/wood material color in #RRGGBB hex (empty = preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
