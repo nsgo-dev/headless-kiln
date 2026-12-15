@@ -24286,6 +24286,27 @@ kiln meshspacepod [flags]
 | `-thrusters clusters` | `4` | number of retro-thruster pods or RCS clusters (0..8) |
 | `-width width` | `2.4` | pod hull width in meters (0.8..12.0) |
 
+## kiln meshcryotube
+
+Generate procedural sci-fi cryosleep tube, colony hibernation rack, and laboratory specimen cryo-chamber GLBs.
+
+```sh
+kiln meshcryotube [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional overall depth along Z in metres (0 uses style default) |
+| `-glow` | `true` | enable emissive ice-blue displays, status LEDs, and bioluminescent core glow |
+| `-height metres` |  | optional overall height along Y in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | open canopy lid, extend a cryo-drawer, or raise the specimen flange |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle valve and berth detail variation |
+| `-style style` | `sleeper` | cryotube style: sleeper, rack, or specimen |
+| `-tiers tiers` | `2` | stacked berth tiers for rack style (1..3) |
+| `-width metres` |  | optional overall width along X in metres (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
