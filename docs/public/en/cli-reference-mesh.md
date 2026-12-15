@@ -17080,6 +17080,26 @@ kiln meshskidsteer [flags]
 | `-style style` | `bucket` | skid-steer style: bucket, tracked, or breaker |
 | `-width width` | `1.75` | overall nominal width in meters (> 0) |
 
+## kiln meshcarcarrier
+
+Generate procedural double-deck auto-transport car carriers, enclosed motorsport race-car haulers, and low-loader equipment carriers.
+
+```sh
+kiln meshcarcarrier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | target overall depth in meters (0 = style default) |
+| `-height height` |  | target overall height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing headlights, taillights, and amber clearance lights |
+| `-o file` |  | output GLB file (required) |
+| `-ramp` |  | deploy rear hydraulic loading ramps down to ground |
+| `-seed seed` | `1` | deterministic PRNG seed for livery and tie-down variation |
+| `-style style` | `doubledeck` | carrier style: doubledeck, motorsport, or lowboy |
+| `-width width` |  | target overall width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
