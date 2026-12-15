@@ -21521,6 +21521,25 @@ kiln meshconveyor [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and detail placement |
 | `-width width` | `1` | belt width in meters (> 0) |
 
+## kiln meshlathe
+
+Generate procedural industrial engine, CNC, vintage, woodworking, benchtop, and sci-fi lathe GLBs.
+
+```sh
+kiln meshlathe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `industrial` | finish color scheme: industrial, green, blue, rusted, or scifi |
+| `-guard` | `true` | include chuck or splash safety guard |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `engine` | lathe preset: engine, cnc, vintage, wood, bench, or scifi |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for carriage, chuck, and workpiece variation |
+| `-workpiece` | `true` | include mounted metal or wood workpiece in chuck |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
