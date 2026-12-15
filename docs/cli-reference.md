@@ -18631,6 +18631,36 @@ kiln meshwagon [flags]
 | `-width width` |  | wagon bed width in meters (0 uses preset default, otherwise 0.8..3.5) |
 | `-wood-color color` |  | timber bed and wheel color in #RRGGBB hex (empty uses preset default) |
 
+## kiln meshstagecoach
+
+Generate procedural Wild West stagecoach, royal carriage, gothic hearse, armored escort, and mail coach GLBs.
+
+```sh
+kiln meshstagecoach [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | coach cabin color in #RRGGBB hex (empty uses preset default) |
+| `-front-wheel-radius radius` |  | front wheel radius in meters (0 uses preset default, otherwise 0.25..1.50) |
+| `-glass-color color` |  | tinted carriage window glass color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | overall coach height in meters (0 uses preset default, otherwise 1.6..5.0) |
+| `-iron-color color` |  | forged iron tire, spring, and rack color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns` | `true` | mount brass/iron carriage lanterns with emissive glow |
+| `-length length` |  | overall coach length in meters (0 uses preset default, otherwise 2.0..12.0) |
+| `-light-color color` |  | emissive carriage lantern glow color in #RRGGBB hex (empty uses preset default) |
+| `-luggage` | `true` | include strapped rooftop trunks or rear cargo coffers |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `western` | coach preset: western, royal, gothic, armored, or mail |
+| `-rear-wheel-radius radius` |  | rear wheel radius in meters (0 uses preset default, otherwise 0.25..1.50) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and luggage variation |
+| `-segments segments` | `20` | radial segments for wheels, hubs, and arches (8..48) |
+| `-spokes count` |  | wheel spoke count (0 uses preset default, otherwise 6..24) |
+| `-trim-color color` |  | gold/brass trim and molding color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall coach width in meters (0 uses preset default, otherwise 1.2..4.5) |
+| `-wood-color color` |  | spoked wheel and chassis wood color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
