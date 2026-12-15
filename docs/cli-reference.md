@@ -18903,6 +18903,34 @@ kiln meshskateboard [flags]
 | `-wheel-radius radius` |  | wheel radius in meters (0.012..0.15; 0 uses preset default) |
 | `-width width` |  | deck width in meters (0.10..0.60; 0 uses preset default) |
 
+## kiln meshcanoe
+
+Generate procedural multi-material canoe GLBs (birchbark, cedar, outrigger, dugout, aluminum) with paddles.
+
+```sh
+kiln meshcanoe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beam beam` | `0.88` | maximum hull beam (width) in meters (> 0) |
+| `-depth depth` | `0.36` | amidships hull depth in meters (> 0) |
+| `-gunwale-color #RRGGBB` |  | optional gunwale and thwart sRGB #RRGGBB color override |
+| `-hull-color #RRGGBB` |  | optional hull sRGB #RRGGBB color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `4.8` | overall hull length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-paddle-color #RRGGBB` |  | optional paddle and lashing sRGB #RRGGBB color override |
+| `-paddles paddles` | `2` | number of resting wooden paddles (0..4) |
+| `-preset preset` | `birchbark` | canoe preset: birchbark, cedar, outrigger, dugout, or aluminum |
+| `-rib-color #RRGGBB` |  | optional interior rib sRGB #RRGGBB color override |
+| `-rocker rocker` | `0.1` | bow and stern keel rocker lift in meters (>= 0) |
+| `-sail` | `true` | include Polynesian crab-claw sail on outrigger preset |
+| `-seat-color #RRGGBB` |  | optional seat and sail sRGB #RRGGBB color override |
+| `-seats seats` | `2` | number of bench seats (0..4) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic variation |
+| `-segments segments` | `24` | longitudinal hull segments (8..64) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
