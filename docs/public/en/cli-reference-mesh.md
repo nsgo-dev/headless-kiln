@@ -17853,6 +17853,27 @@ kiln meshalchemyvat [flags]
 | `-style style` | `alchemist` | vat style: alchemist, biotank, or arcane |
 | `-width width` |  | overall vat width in meters (0 = style default) |
 
+## kiln meshmortar
+
+Generate procedural tactical infantry, medieval siege bombard, and sci-fi plasma mortar GLBs (infantry, siege, plasma).
+
+```sh
+kiln meshmortar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ammo` | `true` | include stacked ammunition (finned mortar shells in crate, iron/stone bombs, or energy canisters) |
+| `-depth depth` |  | footprint depth in meters (0 uses style default; 0.4..6) |
+| `-elev elevation` | `60` | high-angle mortar barrel elevation in degrees (40..80) |
+| `-height height` |  | barrel assembly height in meters (0 uses style default; 0.5..5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing plasma coils, targeting optics, or slow-match brazier ember |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for shell, crate, and detail variation |
+| `-style style` | `infantry` | mortar style: infantry, siege, or plasma |
+| `-width width` |  | footprint width in meters (0 uses style default; 0.4..6) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
