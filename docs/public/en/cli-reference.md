@@ -24327,6 +24327,27 @@ kiln meshcockpit [flags]
 | `-style style` | `fighter` | cockpit style: fighter, mech, or shuttle |
 | `-width width` |  | cockpit interior width in meters (0 = style default, or 0.8..6.0) |
 
+## kiln meshrailgun
+
+Generate procedural sci-fi electromagnetic railgun GLBs (rifle, naval turret, tripod railcannon).
+
+```sh
+kiln meshrailgun [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-charge intensity` | `1` | emissive cyan charge strip intensity (0..2.0) |
+| `-coils coils` |  | number of electromagnetic accelerator coils along the rails (2..24; 0 uses style default) |
+| `-depth length` |  | overall length along the barrel axis in meters (0 uses style default) |
+| `-elevation angle` |  | barrel elevation pitch angle in degrees (-15..60; defaults to style angle when omitted) |
+| `-height height` |  | overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for greeble and panel variation |
+| `-style style` | `rifle` | railgun style: rifle, naval, or tripod |
+| `-width width` |  | overall width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
