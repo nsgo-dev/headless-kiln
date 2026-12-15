@@ -22324,6 +22324,26 @@ kiln meshbelltower [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and weathering variation |
 | `-spire` | `true` | include tall spire, cupola, or cross finial |
 
+## kiln meshsubstation
+
+Generate procedural high-voltage electrical substation, transformer, switchgear, padmount, and Tesla relay GLBs.
+
+```sh
+kiln meshsubstation [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fence` |  | include perimeter chain-link security fence |
+| `-finish finish` | `industrial` | surface finish: industrial, green, galvanized, rusted, scifi |
+| `-glow` | `true` | include glowing status and arc indicators |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `yard` | substation preset: yard, transformer, switchgear, padmount, tesla, fenced |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and wire variation |
+| `-wires` | `true` | include overhead catenary busbar cables |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
