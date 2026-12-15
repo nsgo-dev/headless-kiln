@@ -21500,6 +21500,27 @@ kiln meshsawmill [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for log and lumber variation |
 
+## kiln meshconveyor
+
+Generate procedural industrial conveyor belt GLBs (straight, curve, incline, mining, scanner, scifi).
+
+```sh
+kiln meshconveyor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color palette` | `industrial` | finish palette: industrial, yellow, blue, rusted, or scifi |
+| `-crates crates` | `2` | number of cargo crates riding on the belt (0..5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `4` | conveyor length in meters (> 0) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `straight` | conveyor preset: straight, curve, incline, mining, scanner, or scifi |
+| `-rails` | `true` | include side guide rails |
+| `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo and detail placement |
+| `-width width` | `1` | belt width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
