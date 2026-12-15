@@ -5550,6 +5550,25 @@ kiln texgranite [flags]
 | `-tint tint` | `gray` | mineral palette tint (gray, rose, charcoal, ivory, emerald) |
 | `-wear wear` | `0.25` | surface micro-pitting, grime, and edge chipping wear factor (0..1) |
 
+## kiln texobsidian
+
+Synthesize seamless procedural volcanic obsidian glass, snowflake obsidian, and carved monolith PBR textures.
+
+```sh
+kiln texobsidian [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output directory or file prefix for PBR PNG maps (required) |
+| `-repeat repeat` | `4` | tileable pattern repeat density (1..32) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `conchoidal` | obsidian volcanic glass style (conchoidal, snowflake, monolith) |
+| `-tint tint` | `jet` | volcanic mineral sheen tint (jet, indigo, mahogany, emerald, silver) |
+| `-wear wear` | `0.25` | volcanic ash dust, edge chipping, and abrasion wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
