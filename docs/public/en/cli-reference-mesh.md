@@ -14164,6 +14164,26 @@ kiln meshcomposter [flags]
 | `-style style` | `cedar` | composter style: cedar, tumbler, or bay |
 | `-width metres` |  | overall composter width in metres (0 uses style default) |
 
+## kiln meshlighthousebeacon
+
+Generate procedural Fresnel lighthouse lantern assembly, harbor breakwater steel beacon tower, and coastal stone fire-brazier beacon GLBs.
+
+```sh
+kiln meshlighthousebeacon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacon-color color` |  | signal light / marine livery color: amber, red, green, white (empty uses style default) |
+| `-depth depth` |  | overall Z depth in metres (0 uses style default; else in \[0.5, 50\]) |
+| `-height height` |  | overall Y height in metres (0 uses style default; else in \[0.5, 50\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive glowing Fresnel lamp, navigation beacon, or fire-brazier flame |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry, boulder, and flame variation |
+| `-style style` | `fresnel` | coastal beacon style: fresnel, breakwater, firebeacon |
+| `-width width` |  | overall X width in metres (0 uses style default; else in \[0.5, 50\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
