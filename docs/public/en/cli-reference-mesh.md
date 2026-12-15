@@ -16213,6 +16213,26 @@ kiln meshlifeboat [flags]
 | `-style style` | `solas` | lifeboat style: solas, wooden, or raft |
 | `-width width` |  | hull beam width along X in meters (0 uses style default) |
 
+## kiln meshzeppelinhangar
+
+Generate procedural zeppelin airship hangar GLBs (airdock, barn, steampunk).
+
+```sh
+kiln meshzeppelinhangar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `72` | overall hangar bay depth in meters (24.0..260.0) |
+| `-height height` | `26` | overall hangar arch or ridge height in meters (10.0..80.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing rooftop aviation warning beacons and warm interior bay lights |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` | `0.35` | hangar door opening fraction in \[0.0, 1.0\] (0 = sealed, 1 = fully open) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural bay and fixture variation |
+| `-style style` | `airdock` | zeppelin hangar style: airdock, barn, or steampunk |
+| `-width width` | `36` | overall hangar span width in meters (14.0..120.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
