@@ -24839,6 +24839,28 @@ kiln meshexosuit [flags]
 | `-style style` | `loader` | exosuit style: loader, combat, or frame |
 | `-width width` |  | target overall width in meters (0 uses style default) |
 
+## kiln meshgravitywell
+
+Generate procedural sci-fi artificial gravity generator core, anti-grav lift pad, and singularity containment well GLBs (core, lift, singularity).
+
+```sh
+kiln meshgravitywell [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` | `true` | include emissive graviton rings, lift beam column, and containment energy halo |
+| `-depth depth` |  | overall Z-axis depth in meters (0 uses style default) |
+| `-field-color color` |  | emissive graviton color: violet, cyan, amber, or #RRGGBB hex (empty uses style default) |
+| `-height height` |  | overall Y-axis height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pylons pylons` | `4` | number of radial stabilizer pylons, guardrail posts, or warning bollards (3..8) |
+| `-rings rings` | `3` | number of gimbal, chevron field, or orbital rings (2..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-style style` | `core` | gravity well style: core, lift, or singularity |
+| `-width width` |  | overall X-axis width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
