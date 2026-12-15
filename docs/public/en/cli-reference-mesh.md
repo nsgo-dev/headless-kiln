@@ -17161,6 +17161,26 @@ kiln meshhumvee [flags]
 | `-turret degrees` |  | roof gunner turret yaw degrees (-180..180) |
 | `-width width` | `2.16` | vehicle body width in meters (1.4..3.6) |
 
+## kiln meshdronequad
+
+Generate a procedural multirotor drone GLB (cinema quadcopter, tactical recon UAV, or cargo delivery hexacopter).
+
+```sh
+kiln meshdronequad [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target depth in meters (0 uses style default; range \[0.15, 5.0\]) |
+| `-height meters` |  | target height in meters (0 uses style default; range \[0.10, 3.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate arm-tip red/green navigation LEDs and status beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for rotor phase offsets and detail variation |
+| `-spin degrees` |  | propeller blade rotation phase degrees |
+| `-style style` | `cinema` | drone style: cinema (4-arm heavy-lift gimbal quadcopter), recon (shrouded tactical scouting UAV), or cargo (6-arm parcel delivery hexacopter) |
+| `-width meters` |  | target width in meters (0 uses style default; range \[0.15, 5.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
