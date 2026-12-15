@@ -17010,6 +17010,32 @@ kiln texshingle [flags]
 | `-weathering amount` | `0.35` | surface aging, fading, and edge wear amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshcathedral
+
+Generate procedural cathedral and abbey landmark GLBs (gothic, romanesque, byzantine, ruined, sanctum).
+
+```sh
+kiln meshcathedral [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bays bays` | `6` | number of nave structural bays (2..12) |
+| `-buttresses` | `true` | add lateral flying buttresses or wall pilasters |
+| `-glass-color color` |  | stained-glass window color in #RRGGBB hex (empty uses preset palette) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `42` | overall nave length in meters (> 0) |
+| `-nave-height height` | `16` | main nave wall height in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `gothic` | cathedral preset: gothic, romanesque, byzantine, ruined, or sanctum |
+| `-roof-color color` |  | pitched roof and spire color in #RRGGBB hex (empty uses preset palette) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, rubble, and detail variation |
+| `-segments segments` | `16` | radial curve segments for arches, domes, and rose windows (8..48) |
+| `-spire-height height` | `38` | tallest spire or dome finial height in meters (>= nave-height) |
+| `-stone-color color` |  | masonry stone color in #RRGGBB hex (empty uses preset palette) |
+| `-trim-color color` |  | timber door and iron finial color in #RRGGBB hex (empty uses preset palette) |
+| `-width width` | `22` | nave and aisle width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
