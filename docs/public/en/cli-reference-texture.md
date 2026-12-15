@@ -7393,6 +7393,25 @@ kiln texmossystone [flags]
 | `-tint tint` | `jungle` | stone and moss color tint (jungle, granite, sandstone, slate, limestone) |
 | `-wear wear` | `0.45` | moss, lichen, and overgrowth wear intensity (0..1) |
 
+## kiln texiceglacier
+
+Synthesize seamless procedural glacial ice wall, fractured frozen lake, and arctic sastrugi snow-ice crust PBR textures.
+
+```sh
+kiln texiceglacier [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output directory or file prefix for 5-map PBR PNG set (required) |
+| `-repeat density` | `4` | fracture, bubble, or sastrugi repeat density per tile (1..64) |
+| `-seed seed` | `42` | deterministic integer seed for fracture, bubble, and drift variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `glacier` | ice/snow terrain style (glacier, frozenlake, sastrugi) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint overriding style base ice tone |
+| `-wear wear` | `0.35` | surface frost, crack crazing, and wind-scour wear factor (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
