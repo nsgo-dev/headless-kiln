@@ -15248,6 +15248,27 @@ kiln meshboommic [flags]
 | `-style style` | `studio` | boom mic rig style: studio, field, or soundcart |
 | `-width width` |  | base or cart width in meters (0 uses style default) |
 
+## kiln meshroundhouse
+
+Generate procedural steam railway brick roundhouse, frontier timber engine house, and industrial diesel locomotive shed GLBs.
+
+```sh
+kiln meshroundhouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bays bays` | `3` | number of locomotive stall bays (1 to 5) |
+| `-depth depth` | `14` | stall bay radial depth in meters (6 to 40) |
+| `-height height` | `7.2` | main eave wall height in meters (4 to 20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable warm doorway lantern and clerestory illumination |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | swing or roll stall doors open |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-style style` | `brick` | roundhouse style: brick, timber, or industrial |
+| `-width width` | `5.4` | single stall bay front width in meters (3 to 12) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
