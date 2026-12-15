@@ -20131,6 +20131,28 @@ kiln meshbusstopprop [flags]
 | `-style style` | `modern` | bus stop shelter style: modern, rural, or cyber |
 | `-width width` | `3.8` | overall shelter bay width in meters (> 0, \<= 100) |
 
+## kiln meshdumpsterbin
+
+Generate procedural alleyway dumpster, construction roll-off skip, and European recycling container GLBs.
+
+```sh
+kiln meshdumpsterbin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base type` | `auto` | undercarriage type: auto, casters, or skids |
+| `-depth depth` |  | overall container depth along Z in meters (0 = style default, or 0.5..10.0) |
+| `-fill fill` |  | interior trash bags and cardboard fill level (0..1) |
+| `-height height` |  | overall container height along Y in meters (0 = style default, or 0.5..5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` | `auto` | body finish preset: auto, green, blue, rusty, yellow, galvanized, or charcoal |
+| `-open fraction` |  | hinged lid or tailgate opening fraction (0..1) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for waste fill and lid detail variation |
+| `-style style` | `alley` | container style: alley, rolloff, or recycling |
+| `-width width` |  | overall container width along X in meters (0 = style default, or 0.5..10.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
