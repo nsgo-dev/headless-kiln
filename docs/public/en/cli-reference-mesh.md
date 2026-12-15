@@ -16497,6 +16497,26 @@ kiln meshdeliveryvan [flags]
 | `-style style` | `courier` | delivery van style: courier (high-roof parcel van), box (cutaway freight box), or camper (overland conversion) |
 | `-width meters` |  | optional target width along X in meters (0 uses style default) |
 
+## kiln meshfireengine
+
+Generate procedural fire engine GLBs (ladder, pumper, crash).
+
+```sh
+kiln meshfireengine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `10.2` | overall vehicle depth (length) in meters (> 0; auto-adjusted per style when unset) |
+| `-elev angle` | `25` | aerial ladder or foam monitor elevation angle in degrees (0 to 70) |
+| `-height height` | `3.65` | overall vehicle height in meters (> 0; auto-adjusted per style when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive headlights, taillights, and red/white emergency lightbar |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for turntable yaw, locker slat, and hose pack variation |
+| `-style style` | `ladder` | fire engine style: ladder, pumper, or crash |
+| `-width width` | `2.6` | overall vehicle width in meters (> 0; auto-adjusted per style when unset) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
