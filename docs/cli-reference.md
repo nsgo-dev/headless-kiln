@@ -22541,6 +22541,25 @@ kiln meshthrone [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for sculptural detail variation |
 
+## kiln mesharmoryrack
+
+Generate procedural armory weapon rack, armor stand, tactical gun locker, samurai dojo stand, heraldic wall plaque, and sci-fi armory bay GLBs (medieval, armorstand, tactical, samurai, wall, scifi).
+
+```sh
+kiln mesharmoryrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | rack material finish: oak, iron, tactical, lacquer, or scifi (empty selects preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | armory rack preset: medieval, armorstand, tactical, samurai, wall, or scifi |
+| `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for weapon and accessory variation |
+| `-shields` | `true` | include shields, helmets, or secondary armor gear on the rack |
+| `-slots slots` | `5` | number of weapon display slots (3..8) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
