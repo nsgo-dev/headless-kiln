@@ -21065,6 +21065,28 @@ kiln meshoilpumpjack [flags]
 | `-style style` | `classic` | pumpjack style: classic, wasteland, or modern |
 | `-width width` |  | overall skid width in meters (0 uses style default; 1.4..10.0) |
 
+## kiln meshbridgecrane
+
+Generate procedural factory overhead double-girder bridge crane, foundry ladle crane, and sci-fi hangar gantry hoist GLBs.
+
+```sh
+kiln meshbridgecrane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-drop drop` | `0.35` | hook or cargo clamp drop fraction (0.0 raised .. 1.0 lowered) |
+| `-height height` | `9.5` | overall bridge crane height along Y in meters (4.0..28.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing overhead warning beacons and underslung worklights |
+| `-material preset` | `auto` | material preset: auto, yellow, foundry, scifi, weathered, or blue |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
+| `-span span` | `16` | bridge girder span along X in meters (6.0..48.0) |
+| `-style style` | `factory` | bridge crane style: factory, foundry, or hangar |
+| `-trolley position` | `0.5` | trolley travel position along bridge span (0.0..1.0) |
+| `-width width` | `4.2` | end-truck carriage width along Z in meters (2.0..12.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
