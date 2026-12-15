@@ -22124,6 +22124,26 @@ kiln meshmonolith [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for crater, shard, and fracture variation |
 
+## kiln meshgargoyle
+
+Generate procedural gothic stone gargoyle statue, waterspout grotesque, winged sentinel, gatepost guardian, awakened boss, and corbel bust GLBs.
+
+```sh
+kiln meshgargoyle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `limestone` | stone/metal finish: limestone, granite, mossy, obsidian, or bronze |
+| `-glow` |  | include glowing sentinel eyes and rune accents |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss` |  | include weathered moss caps on plinth and shoulders |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `perched` | gargoyle preset: perched, waterspout, winged, guardian, awakened, or bust |
+| `-scale float` | `1` | uniform scale multiplier (0.1..20) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
+| `-wingspan float` | `1` | wing spread multiplier (0.6..1.8) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
