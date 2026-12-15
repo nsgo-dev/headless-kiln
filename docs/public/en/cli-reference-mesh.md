@@ -16597,6 +16597,26 @@ kiln meshzamboni [flags]
 | `-style style` | `arena` | resurfacer style: arena, compact, or vintage |
 | `-width width` |  | overall resurfacer width in meters (0 uses style default) |
 
+## kiln meshsnowcat
+
+Generate procedural tracked snowcat GLBs (groomer, polar, quadtrack).
+
+```sh
+kiln meshsnowcat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade` | `true` | include front hydraulic snow-grooming plow blade |
+| `-depth depth` | `5.2` | chassis depth (length) in meters \[3.0, 12.0\] |
+| `-height height` | `2.9` | overall vehicle height in meters \[1.8, 6.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | emit glow on cab roof floodlights, headlights, and amber beacons |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo and detail variation |
+| `-style style` | `groomer` | snowcat style: groomer, polar, or quadtrack |
+| `-width width` | `3.8` | overall track-to-track width in meters \[2.0, 8.0\] |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
