@@ -7146,6 +7146,25 @@ kiln texkevlarweave [flags]
 | `-tint override` |  | optional hex color override (#RRGGBB) for primary fabric fibers |
 | `-wear intensity` | `0.2` | tactical scuffing, crest abrasion, and dust intensity (0..1) |
 
+## kiln texribbedrubber
+
+Synthesize seamless procedural anti-slip ribbed rubber floor runner, gym speckled cable-mat, and truck-bed liner PBR textures.
+
+```sh
+kiln texribbedrubber [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeats` | `4` | rib or mat cell repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for micro-pebble grain, EPDM speckles, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `corrugated` | anti-slip rubber style (corrugated, gym, truckbed) |
+| `-tint tint` | `charcoal` | rubber compound color tint (charcoal, black, slate, terracotta, safety) |
+| `-wear wear` | `0.2` | scuffing, crown abrasion, and groove dust wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
