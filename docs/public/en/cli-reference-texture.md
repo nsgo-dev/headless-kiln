@@ -6291,6 +6291,25 @@ kiln texbamboomat [flags]
 | `-tint tint` |  | optional hex color tint override (e.g. #d4a259) |
 | `-wear wear` | `0.2` | aging, scuffing, and weathering wear intensity (0..1) |
 
+## kiln texbarkpine
+
+Synthesize seamless procedural pine, giant redwood, and mossy boreal spruce conifer bark PBR texture maps.
+
+```sh
+kiln texbarkpine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeats` | `3` | pattern tiling repeats across tile (1..16) |
+| `-seed seed` | `1` | deterministic integer seed for bark plates, grain, and weathering |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `ponderosa` | conifer bark style (ponderosa, redwood, mossy) |
+| `-tint #RRGGBB` |  | optional base bark #RRGGBB hex color \`tint\` override |
+| `-wear intensity` | `0.35` | bark flaking, weathering, or moss intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
