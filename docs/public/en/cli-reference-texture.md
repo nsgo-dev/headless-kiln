@@ -6975,6 +6975,25 @@ kiln texcastiron [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for iron base tone |
 | `-wear wear` | `0.2` | surface wear, ridge polish, and patina aging factor (0..1) |
 
+## kiln texterracottatile
+
+Synthesize seamless procedural Mexican Saltillo, Provençal hexagonal tomette, and weathered courtyard quarry terracotta floor tile PBR texture sets.
+
+```sh
+kiln texterracottatile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or \`.png\` file prefix (required) |
+| `-repeat repeats` | `4` | terracotta tile repeats across the texture (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for per-tile kiln variation and surface wear |
+| `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
+| `-style style` | `saltillo` | terracotta tile style (saltillo, hexagonal, quarry) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint applied to the clay tile palette |
+| `-wear intensity` | `0.25` | surface wear, scuffing, dust, and corner chipping intensity (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
