@@ -22244,6 +22244,27 @@ kiln meshstreetlamp [flags]
 | `-scale factor` | `1` | uniform scale factor (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 
+## kiln meshclocktower
+
+Generate procedural European town-square clock tower landmark GLBs (victorian, medieval, campanile, steampunk, modern, ruined).
+
+```sh
+kiln meshclocktower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bell` | `true` | include visible bronze belfry bell |
+| `-finish finish` |  | surface finish: limestone, brick, medieval, steampunk, granite (empty uses preset default) |
+| `-hour position` | `10` | hour hand position (0..11) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | emit warm illumination on the clock faces |
+| `-minute position` | `10` | minute hand position (0..59) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `victorian` | clock tower preset: victorian, medieval, campanile, steampunk, modern, ruined |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
