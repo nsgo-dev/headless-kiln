@@ -18796,6 +18796,33 @@ kiln meshkayak [flags]
 | `-trim-color color` |  | coaming, hatches, rigging, and hardware color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | hull beam width in meters in \[0.40, 1.50\] (0 uses preset default) |
 
+## kiln meshsleigh
+
+Generate procedural winter sleigh GLBs (holiday, troika, dogsled, bobsled, icequeen).
+
+```sh
+kiln meshsleigh [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | body lacquer/wood/fiberglass/crystal color in #RRGGBB hex (empty uses preset default) |
+| `-cargo` | `true` | include rear cargo bay items (gift sack & boxes, trunk, supply bag, gear, or crystal chest) |
+| `-height height` |  | overall sleigh height in meters (0 uses preset default, otherwise 0.45..2.4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanterns` | `true` | include twin carriage lanterns, trail lamps, marker lights, or frost lanterns |
+| `-length length` |  | overall sleigh length in meters (0 uses preset default, otherwise 1.2..6.0) |
+| `-light-color color` |  | lantern glow and rune emissive color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `holiday` | sleigh preset: holiday, troika, dogsled, bobsled, or icequeen |
+| `-runner-color color` |  | runner blade and stanchion color in #RRGGBB hex (empty uses preset default) |
+| `-runner-curl curl` | `1` | front runner upturn and scroll curl factor (0.0..1.5) |
+| `-seat-color color` |  | velvet/fur/canvas/foam seat color in #RRGGBB hex (empty uses preset default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle variation |
+| `-segments segments` | `20` | curve and radial tessellation segments (8..48) |
+| `-trim-color color` |  | gold/brass/lashing/silver trim color in #RRGGBB hex (empty uses preset default) |
+| `-width width` |  | overall sleigh width in meters (0 uses preset default, otherwise 0.5..2.6) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
