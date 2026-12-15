@@ -14760,6 +14760,25 @@ kiln meshwatercrane [flags]
 | `-swing angle` |  | spout arm swivel angle in degrees around vertical axis |
 | `-width width` | `2.2` | base footprint width in meters (> 0) |
 
+## kiln meshnewsstand
+
+Generate procedural urban sidewalk newsstand kiosk GLBs (nyc, parisian, tokyo) with magazine racks, newspapers, backlit signs, and coolers.
+
+```sh
+kiln meshnewsstand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | kiosk depth in metres (0 uses style default) |
+| `-height height` |  | kiosk height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate backlit sign boxes, header marquees, and interior lamps |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for magazine, newspaper, and prop variation |
+| `-style style` | `nyc` | newsstand style: nyc, parisian, or tokyo |
+| `-width width` |  | kiosk width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
