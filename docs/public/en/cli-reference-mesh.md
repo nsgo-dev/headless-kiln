@@ -19779,6 +19779,26 @@ kiln meshteleporterpad [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, rune, and crystal variation |
 | `-style style` | `starship` | teleporter pad style: starship, quantum, or arcane |
 
+## kiln meshhologramtable
+
+Generate procedural sci-fi tactical war-room hologram table GLBs.
+
+```sh
+kiln meshhologramtable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall table depth in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
+| `-height height` |  | overall table height in meters (0 = style default; otherwise in \[0.7, 2.5\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | project floating translucent holographic display and illuminate emitter accents |
+| `-material material` |  | chassis material preset: titanium, obsidian, military, cyber, or brass (empty = style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for holographic projection and panel layout |
+| `-style style` | `starmap` | hologram table style: starmap, terrain, or citygrid |
+| `-width width` |  | overall table width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
