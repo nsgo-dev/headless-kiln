@@ -25021,6 +25021,25 @@ kiln meshwarbanner [flags]
 | `-width width` | `1.1` | overall banner or crossbar width in meters (0.4..3.0) |
 | `-wind intensity` | `0.45` | cloth billow and wave intensity (0.0..1.0) |
 
+## kiln meshbatteringram
+
+Generate procedural medieval siege battering ram GLBs (covered, open, or war).
+
+```sh
+kiln meshbatteringram [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `5.6` | overall ram depth in meters \[2.0, 24.0\] |
+| `-height height` | `3.2` | overall canopy or frame height in meters \[1.2, 14.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for timber wear, bolts, and ember variation |
+| `-style style` | `covered` | battering ram style: covered, open, or war |
+| `-swing degrees` |  | ram beam swing degrees \[-25, 25\] (negative pullback, positive strike) |
+| `-width width` | `2.4` | overall carriage width in meters \[1.0, 12.0\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
