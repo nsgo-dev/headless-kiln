@@ -13743,6 +13743,27 @@ kiln meshcryptgate [flags]
 | `-style style` | `cemetery` | crypt gate style: cemetery, mausoleum, or iron |
 | `-width metres` | `4.8` | overall gate span in metres (> 0) |
 
+## kiln meshcathedralarch
+
+Generate procedural Gothic cathedral nave bay, rose window portal, and cloister arcade arch GLBs.
+
+```sh
+kiln meshcathedralarch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `4.8` | bay depth along Z in meters (> 0) |
+| `-height height` | `9` | overall arch height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing stained-glass backlight and emissive candlelight |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry and stained-glass variation |
+| `-segments segments` | `24` | arch and tracery curve segments (8..64) |
+| `-stone stone` | `limestone` | primary masonry stone: limestone, sandstone, slate, or marble |
+| `-style style` | `nave` | cathedral arch style: nave, rose, or cloister |
+| `-width width` | `6` | bay span width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
