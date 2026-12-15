@@ -18955,6 +18955,29 @@ kiln meshconsoledesk [flags]
 | `-style style` | `bridge` | console desk style: bridge, bunker, or security |
 | `-width width` | `2.4` | overall console desk width along X in meters (> 0) |
 
+## kiln meshradarconsole
+
+Generate procedural tactical radar operator console GLBs (naval CIC PPI, ATC dual-scope desk, sci-fi tactical scanner).
+
+```sh
+kiln meshradarconsole [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blips blips` | `6` | number of glowing radar target blips (0..24) |
+| `-depth depth` |  | overall console depth in meters (0 uses style default) |
+| `-height height` |  | overall console height in meters (0 uses style default) |
+| `-hood` | `true` | include anti-glare radar scope hood |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` |  | material preset: navy, charcoal, olive, titanium, or ivory (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-rack` | `true` | include side equipment rack and cooling vents |
+| `-seed seed` | `1` | deterministic PRNG seed for blip placement, LED states, and toggle positions |
+| `-style style` | `naval` | console style: naval, atc, or scifi |
+| `-sweep angle` | `42` | radar sweep beam angle in degrees (0..360) |
+| `-width width` |  | overall console width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
