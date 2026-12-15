@@ -14144,6 +14144,26 @@ kiln meshpiergate [flags]
 | `-style style` | `marina` | pier gate style: marina, boardwalk, or customs |
 | `-width width` |  | overall gate width along X in meters (0 uses style default) |
 
+## kiln meshcomposter
+
+Generate procedural farmyard compost bin, rotating drum tumbler, and three-bay composting station GLBs (cedar, tumbler, bay).
+
+```sh
+kiln meshcomposter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall composter depth in metres (0 uses style default) |
+| `-height metres` |  | overall composter height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-open amount` | `0.45` | lid or hatch opening amount (0.0 closed to 1.0 fully open) |
+| `-props` | `true` | include farmyard props (pitchfork, drip tray, sifter screen, and bucket) |
+| `-seed seed` | `1` | deterministic PRNG seed for compost mound, straw, and leaf variation |
+| `-style style` | `cedar` | composter style: cedar, tumbler, or bay |
+| `-width metres` |  | overall composter width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
