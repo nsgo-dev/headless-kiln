@@ -25659,6 +25659,26 @@ kiln meshtiki [flags]
 | `-style style` | `idol` | tiki prop style: idol, torch, or bar |
 | `-width width` |  | overall target width in meters (0 uses style default) |
 
+## kiln meshtotem
+
+Generate procedural 3D carved totem pole and shamanic spirit ward GLBs (cedar, shaman, stone).
+
+```sh
+kiln meshtotem [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.8` | base pole depth in meters (> 0) |
+| `-height height` | `4.2` | overall totem height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for carving and ornament variation |
+| `-style style` | `cedar` | totem style: cedar, shaman, or stone |
+| `-tiers tiers` | `3` | number of stacked carved guardian tiers (2..5) |
+| `-width width` | `0.8` | base pole width in meters (> 0) |
+| `-wings` | `true` | include crowning wings, horns, or ceremonial headdress |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
