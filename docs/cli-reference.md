@@ -17620,6 +17620,33 @@ kiln meshferriswheel [flags]
 | `-spokes spokes` |  | number of radial spokes per wheel face (0 uses preset default; otherwise 4..48) |
 | `-wheel-angle angle` |  | initial wheel rotation angle in degrees (gondolas stay gravity-aligned) |
 
+## kiln meshcinema
+
+Generate procedural urban cinema and movie theater GLBs (artdeco, drivein, multiplex, indie, cyberpunk).
+
+```sh
+kiln meshcinema [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-height height` | `6.5` | vertical neon blade sign height in meters (>= 0) |
+| `-depth depth` | `12` | building or lot depth in meters (> 0) |
+| `-glass-color color` |  | tinted lobby and atrium glass color in #RRGGBB hex (empty uses preset default) |
+| `-height height` | `10` | main facade or screen height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-marquee-color color` |  | marquee or canopy color in #RRGGBB hex (empty uses preset default) |
+| `-marquee-depth depth` | `2.6` | cantilevered marquee or canopy depth in meters (> 0) |
+| `-neon-color color` |  | emissive neon, bulb, and screen color in #RRGGBB hex (empty uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-posters count` | `4` | number of movie poster lightboxes or speaker pairs count (0..12) |
+| `-preset preset` | `artdeco` | cinema preset: artdeco, drivein, multiplex, indie, or cyberpunk |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle architectural variation |
+| `-segments segments` | `16` | curved atrium, LED wall, and cylindrical segments (6..48) |
+| `-trim-color color` |  | architectural trim and frame color in #RRGGBB hex (empty uses preset default) |
+| `-wall-color color` |  | facade wall color in #RRGGBB hex (empty uses preset default) |
+| `-width width` | `14` | building or screen width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
