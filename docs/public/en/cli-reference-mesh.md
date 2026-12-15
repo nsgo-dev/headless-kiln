@@ -15471,6 +15471,27 @@ kiln meshseedcabinet [flags]
 | `-style style` | `apothecary` | cabinet style: apothecary, botanical, or generalstore |
 | `-width width` |  | cabinet width in meters (0 uses style default) |
 
+## kiln meshdisplayrack
+
+Generate procedural retail display rack GLBs (spinner, gondola, boutique).
+
+```sh
+kiln meshdisplayrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | rack depth in meters (0 uses style default; otherwise 0.25..5.0) |
+| `-height height` |  | rack height in meters (0 uses style default; otherwise 0.25..5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable backlit header sign and under-shelf or spotlight illumination |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for merchandise layout and color variation |
+| `-stocked` | `true` | populate rack with colorful merchandise items |
+| `-style style` | `spinner` | display rack style: spinner, gondola, or boutique |
+| `-tiers tiers` | `4` | number of shelf or pocket tiers (2..8) |
+| `-width width` |  | rack width in meters (0 uses style default; otherwise 0.25..5.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
