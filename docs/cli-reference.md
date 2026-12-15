@@ -18028,6 +18028,34 @@ kiln meshinn [flags]
 | `-width width` | `10` | overall building footprint width along Z in meters (> 0) |
 | `-wood-color color` |  | timber/balcony/trim color in #RRGGBB hex (defaults to preset palette) |
 
+## kiln meshapothecary
+
+Generate procedural RPG apothecary shop and alchemy atelier GLBs (medieval, victorian, witch, herbalist, alchemist).
+
+```sh
+kiln meshapothecary [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chimney` | `true` | include stone or brick chimney stack |
+| `-depth depth` | `5.2` | building depth in meters (> 0) |
+| `-glass-color color` | `#8ec8d8` | display window, dome, and flask glass color in #RRGGBB hex |
+| `-glow-color color` | `#44e8a8` | emissive potion, carboy, and alembic elixir color in #RRGGBB hex |
+| `-height height` | `5.6` | wall/eave height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | apothecary preset: medieval, victorian, witch, herbalist, or alchemist |
+| `-roof-color color` | `#3f4852` | slate, shingle, tile, or copper roof color in #RRGGBB hex |
+| `-roof-pitch pitch` | `38` | roof pitch angle in degrees (10..70) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and framing variation |
+| `-segments segments` | `16` | radial segments for flasks, domes, and curved props (8..48) |
+| `-stories stories` | `2` | number of stories (1..4) |
+| `-vials vials` | `8` | number of display potion vials (0..24) |
+| `-wall-color color` | `#d4c8b2` | stone, plaster, or masonry wall color in #RRGGBB hex |
+| `-width width` | `6.4` | building width in meters (> 0) |
+| `-wood-color color` | `#4a3222` | timber framing, door, and herb-box color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
