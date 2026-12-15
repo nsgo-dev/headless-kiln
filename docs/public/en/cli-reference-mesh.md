@@ -19047,6 +19047,27 @@ kiln meshdeskoffice [flags]
 | `-style style` | `executive` | desk style: executive, standing, or detective |
 | `-width width` |  | desk width in meters (0 uses style default) |
 
+## kiln meshfilecabinet
+
+Generate procedural office and archive filing cabinet GLBs with open drawers, hanging folders, label frames, and locks (steel, library, vault).
+
+```sh
+kiln meshfilecabinet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.64` | overall cabinet depth in meters (> 0) |
+| `-drawers drawer` | `4` | number of vertical drawer rows (1..6) |
+| `-height height` | `1.32` | overall cabinet height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` |  | material preset: enamel, charcoal, oak, walnut, or armored (empty uses style default) |
+| `-open drawer` | `0.45` | pull-out fraction for the open drawer (0.0..0.85) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for folder and card tab variation |
+| `-style style` | `steel` | cabinet style: steel, library, or vault |
+| `-width width` | `0.48` | overall cabinet width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
