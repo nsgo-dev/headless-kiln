@@ -23465,6 +23465,25 @@ kiln meshwashingmachine [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 
+## kiln meshfridge
+
+Generate procedural refrigerator and beverage cooler GLBs (retro, modern, store, commercial, mini, abandoned).
+
+```sh
+kiln meshfridge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | exterior finish color: steel, mint, red, cream, black, or rusted (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include interior lighting, backlit marquee, or digital display glow |
+| `-open` |  | swing door open to reveal interior shelves and stocked drinks/food |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `retro` | refrigerator preset: retro, modern, store, commercial, mini, or abandoned |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for stocked items and weathering variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
