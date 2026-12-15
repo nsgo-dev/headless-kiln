@@ -16480,6 +16480,31 @@ kiln meshobelisk [flags]
 | `-stone-color color` |  | main shaft stone/obsidian color in #RRGGBB hex (default: preset palette) |
 | `-top-width width` | `0.68` | shaft top width in meters (> 0 and \<= base-width) |
 
+## kiln meshreactor
+
+Generate procedural sci-fi and arcane reactor core GLBs (tokamak, warp, fission, arcane, compact).
+
+```sh
+kiln meshreactor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-coils count` | `12` | radial magnet coils, rods, claws, or radiator fins count (4..32) |
+| `-core-color color` | `#28d8ff` | emissive plasma, warp, or crystal core color in #RRGGBB hex |
+| `-hazard-color color` | `#e6a818` | hazard collar and accent trim color in #RRGGBB hex |
+| `-height height` | `3.2` | overall reactor height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` | `#5a6572` | armored chassis color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-pipes count` | `6` | coolant manifold pipes, conduits, or siphons count (2..16) |
+| `-preset preset` | `tokamak` | reactor preset: tokamak, warp, fission, arcane, or compact |
+| `-radius radius` | `1.6` | base horizontal radius in meters (> 0) |
+| `-rings rings` | `5` | containment, energy, gimbal, or fuel-cell rings (2..16) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-segments segments` | `24` | radial lathe and torus segments (8..64) |
+| `-trim-color color` | `#b8783e` | copper/brass coils and coolant pipes color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
