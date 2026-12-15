@@ -15371,6 +15371,26 @@ kiln meshgrandfatherclock [flags]
 | `-swing swing` | `0.25` | pendulum swing deflection (-1..1) |
 | `-width width` | `0.56` | cabinet width in meters (0.25..2.0) |
 
+## kiln meshpotterykiln
+
+Generate procedural pottery kiln GLBs (beehive brick bottle kiln, anagama wood-fired tunnel kiln, electric studio kiln).
+
+```sh
+kiln meshpotterykiln [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall kiln depth in meters (0 uses style default; 0.2..30.0) |
+| `-height height` |  | overall kiln height in meters (0 uses style default; 0.2..30.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing firebox embers, heat coils, and pyrometer readout |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | open kiln door or lid to reveal interior shelves and ceramic vessels |
+| `-seed seed` | `1` | deterministic PRNG seed for pottery and firewood variation |
+| `-style style` | `beehive` | kiln style: beehive, anagama, or electric |
+| `-width width` |  | overall kiln width in meters (0 uses style default; 0.2..30.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
