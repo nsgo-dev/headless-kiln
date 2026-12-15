@@ -16056,6 +16056,28 @@ kiln mesharena [flags]
 | `-tiers int` | `5` | number of stepped spectator seating rows (2..10) |
 | `-wall-color #RRGGBB` |  | optional bleachers/wall sRGB #RRGGBB colour override |
 
+## kiln meshkiosk
+
+Generate procedural street-vendor kiosks and food stalls (yatai, newsstand, ticket, foodcart, cyberpunk) with awnings, glowing signs/lanterns, and optional customer stools.
+
+```sh
+kiln meshkiosk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-awning-color #RRGGBB` |  | awning, noren, umbrella, or shutter sRGB #RRGGBB base color (empty uses style default) |
+| `-body-color #RRGGBB` |  | booth body sRGB #RRGGBB base color (empty uses style default) |
+| `-depth depth` |  | kiosk depth in metres (0 uses style default) |
+| `-glow-color #RRGGBB` |  | emissive lantern, marquee, or neon sRGB #RRGGBB base color (empty uses style default) |
+| `-height height` |  | kiosk height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate paper lanterns, interior bulb, backlit ads, or neon marquee signs |
+| `-o file` |  | output GLB file (required) |
+| `-stools` | `true` | add front customer stools along the counter (defaults true for yatai and cyberpunk, false for others unless set) |
+| `-style style` | `yatai` | kiosk style: yatai, newsstand, ticket, foodcart, or cyberpunk |
+| `-width width` |  | kiosk width in metres (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
