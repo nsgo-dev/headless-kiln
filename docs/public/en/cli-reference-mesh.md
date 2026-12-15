@@ -15309,6 +15309,26 @@ kiln mesholivepress [flags]
 | `-style style` | `roman` | olive press style: roman, millstone, or courtyard |
 | `-width width` | `2.6` | overall footprint width in meters (0.5..20.0) |
 
+## kiln meshpaddock
+
+Generate procedural horse ranch paddock shelter, equestrian jump hurdle, and pasture hay feeder GLBs.
+
+```sh
+kiln meshpaddock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.6` | overall paddock section depth in meters (1.2..24.0) |
+| `-gate` |  | swing the paddock entry gate open |
+| `-height height` | `2.8` | overall shelter or roof height in meters (1.2..24.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rails rails` | `3` | number of horizontal fence rails (1..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for timber, hay, and foliage variation |
+| `-style style` | `shelter` | paddock style: shelter, jump, or feeder |
+| `-width width` | `4.8` | overall paddock section width in meters (1.2..24.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
