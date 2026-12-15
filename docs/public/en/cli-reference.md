@@ -25599,6 +25599,28 @@ kiln meshigloo [flags]
 | `-style style` | `snow` | igloo style: snow, ice, or outpost |
 | `-width meters` | `4` | dome diameter along X in meters in \[2.0, 20.0\] |
 
+## kiln meshyurt
+
+Generate procedural nomadic yurt dwellings, warlord command pavilions, and nordic turf-roof huts.
+
+```sh
+kiln meshyurt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-banners` | `true` | include flanking banner poles or decorative entrance pennants |
+| `-chimney` | `true` | include protruding stovepipe chimney and rain cap |
+| `-depth depth` | `5.4` | footprint depth along Z in meters (> 0) |
+| `-height height` | `3.4` | overall roof height along +Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-ropes` | `true` | include tensioned belly ropes, guy-lines, and ground stakes |
+| `-seed seed` | `1` | deterministic PRNG seed for organic cloth, stone, and prop variation |
+| `-segments segments` | `24` | radial wall and roof tessellation segments (12..48) |
+| `-style style` | `steppe` | yurt style: steppe, warlord, or nordic |
+| `-width width` | `5.4` | footprint width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
