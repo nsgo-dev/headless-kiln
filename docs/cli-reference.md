@@ -20951,6 +20951,26 @@ kiln meshrevolver [flags]
 | `-scale scale` | `1` | uniform mesh scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cartridge layout and variation |
 
+## kiln meshrifle
+
+Generate procedural tactical rifle, sniper, lever-action, bullpup, sci-fi pulse rifle, and armory rack GLBs.
+
+```sh
+kiln meshrifle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bipod` |  | include folding front bipod (default true for sniper, false otherwise) |
+| `-finish finish` |  | surface finish: tactical, tan, wood, arctic, or scifi (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `carbine` | weapon preset: carbine, sniper, lever, bullpup, scifi, or rack |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-scope` |  | include telescopic or red-dot optic (default depends on preset) |
+| `-seed seed` | `1` | deterministic PRNG seed for variation |
+| `-suppressor` |  | attach cylindrical muzzle suppressor (default true for sniper, false otherwise) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
