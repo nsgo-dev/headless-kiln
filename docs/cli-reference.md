@@ -19684,6 +19684,32 @@ kiln meshconsole [flags]
 | `-trim-color color` |  | brushed metal trim, bezel, and hardware color in #RRGGBB hex |
 | `-width width` | `1.8` | overall console width in meters (> 0) |
 
+## kiln meshprojector
+
+Generate procedural cinema, carousel, digital, magic-lantern, and holographic projector GLBs.
+
+```sh
+kiln meshprojector [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beam-length length` | `0.65` | volumetric projection beam length in meters (0..5, 0 disables beam) |
+| `-body-color #RRGGBB` |  | optional housing body sRGB #RRGGBB color override |
+| `-glass-color #RRGGBB` |  | optional optical lens glass sRGB #RRGGBB color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lens-length length` | `0.14` | optical lens barrel length in meters (0.03..0.60) |
+| `-light-color #RRGGBB` |  | optional emissive lamp and beam sRGB #RRGGBB color override |
+| `-metal-color #RRGGBB` |  | optional metallic hardware/brass sRGB #RRGGBB color override |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `cinema` | projector preset: cinema, carousel, digital, magiclantern, or holo |
+| `-reel-color #RRGGBB` |  | optional film reel/tray/fin sRGB #RRGGBB color override |
+| `-reel-radius radius` | `0.16` | film reel or slide tray radius in meters (0.04..0.50) |
+| `-scale factor` | `1` | uniform scale factor (0.05..50) |
+| `-seed seed` | `1` | deterministic PRNG seed for film fill, slide, and holo variation |
+| `-segments segments` | `24` | radial segments for cylindrical optics and reels (8..64) |
+| `-tilt-angle degrees` |  | head pitch tilt degrees (-45..45, positive pitches upward) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
