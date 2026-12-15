@@ -5151,6 +5151,25 @@ kiln texmacrame [flags]
 | `-tint #RRGGBB` |  | optional cord #RRGGBB hex color or named \`tint\` (natural, ecru, hemp, terracotta, indigo, olive, charcoal) |
 | `-wear intensity` | `0.25` | fiber fraying, fuzz, and weathering intensity (0..1) |
 
+## kiln texcircuitboard
+
+Synthesize seamless procedural PCB circuit board PBR textures (motherboard, cyber, vintage).
+
+```sh
+kiln texcircuitboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `2` | periodic circuit tile repeats per axis (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for circuit layout and patina |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `motherboard` | circuit board style (motherboard, cyber, vintage) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex tint applied to the solder mask |
+| `-wear wear` | `0.2` | surface oxidation, flux residue, and micro-scratch wear (0..1; uses style default when omitted) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
