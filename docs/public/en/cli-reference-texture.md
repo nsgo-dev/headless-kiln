@@ -6386,6 +6386,25 @@ kiln texgranitepolish [flags]
 | `-tint #RRGGBB` |  | optional base stone #RRGGBB hex \`color\` override |
 | `-wear intensity` | `0.15` | surface polish wear, micro-scratches, and pitting intensity (0..1) |
 
+## kiln texmarblevein
+
+Synthesize seamless procedural Carrara white, Nero Marquina gold-veined black, and Verde Guatemala emerald marble PBR texture sets.
+
+```sh
+kiln texmarblevein [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out string` |  | output directory for seamless veined marble PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `2` | vein pattern tile repeat frequency (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for domain-warped mineral veining |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `carrara` | marble stone style (carrara, nero, verde) |
+| `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color override |
+| `-wear wear` | `0.15` | surface polish wear, micro-etching, and fissure wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
