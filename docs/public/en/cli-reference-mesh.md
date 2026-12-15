@@ -15736,6 +15736,25 @@ kiln meshlifeguardchair [flags]
 | `-umbrella` | `true` | include sun umbrella or shade canopy |
 | `-width width` |  | overall chair or deck width in meters (> 0; 0 uses style default) |
 
+## kiln meshsurfboardrack
+
+Generate procedural surfboard display rack GLBs (shack, bamboo, horizontal).
+
+```sh
+kiln meshsurfboardrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-boards count` | `4` | surfboard count held in rack (1..8) |
+| `-depth depth` | `0.78` | overall rack depth in meters (0.35..3.0) |
+| `-height height` | `1.95` | overall rack height in meters (0.9..4.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for board colors, lengths, and subtle variation |
+| `-style style` | `shack` | rack style: shack, bamboo, or horizontal |
+| `-width width` | `1.85` | overall rack width in meters (0.6..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
