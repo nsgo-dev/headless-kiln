@@ -6310,6 +6310,25 @@ kiln texbarkpine [flags]
 | `-tint #RRGGBB` |  | optional base bark #RRGGBB hex color \`tint\` override |
 | `-wear intensity` | `0.35` | bark flaking, weathering, or moss intensity (0..1) |
 
+## kiln texbarkbirch
+
+Synthesize seamless procedural white paper-birch, peeling silver-birch, and mature fissured birch bark PBR texture maps.
+
+```sh
+kiln texbarkbirch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `3` | seamless pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for lenticels, scars, and bark variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `paper` | birch bark style (paper, peeling, mature) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for bark tint |
+| `-wear wear` | `0.35` | weathering, peel, and fissure wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
