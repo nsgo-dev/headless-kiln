@@ -16153,6 +16153,26 @@ kiln meshbiplane [flags]
 | `-style style` | `fighter` | biplane style: fighter, stunt, or duster |
 | `-width width` |  | wingspan width in meters (0 = style default, or 4.0..18.0) |
 
+## kiln meshairboat
+
+Generate procedural Everglades swamp fan-propeller airboat, search-and-rescue patrol airboat, and bayou tour airboat GLBs.
+
+```sh
+kiln meshairboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth length` | `5.6` | overall hull length in meters (3.2..12.0) |
+| `-height height` | `2.4` | overall height to fan cage or canopy top in meters (1.6..4.5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing bow LED floodlights and roof strobe beacon |
+| `-o file` |  | output GLB file (required) |
+| `-rudders angle` |  | twin air-rudder steering angle in degrees (-30..30) |
+| `-seed seed` | `1` | deterministic PRNG seed for propeller phase and deck variation |
+| `-style style` | `swamp` | airboat style: swamp, rescue, or tour |
+| `-width width` | `2.5` | hull beam width in meters (1.4..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
