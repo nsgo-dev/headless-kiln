@@ -20451,6 +20451,27 @@ kiln meshticketgate [flags]
 | `-style style` | `subway` | ticket gate style: subway, tripod, or fullheight |
 | `-width width` |  | overall bank width along X in meters (0 = style default; 0.5..20.0) |
 
+## kiln meshxrayscanner
+
+Generate procedural airport security, cargo pallet, and full-body X-ray scanner GLBs (airport, cargo, fullbody).
+
+```sh
+kiln meshxrayscanner [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall scanner height in meters along Y (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall scanner length in meters along X (0 uses style default) |
+| `-lit` | `true` | illuminate false-color X-ray displays, scan strips, and red radiation warning beacons |
+| `-material preset` | `auto` | material preset: auto, tsa, customs, industrial, scifi, or weathered |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-style style` | `airport` | scanner style: airport, cargo, or fullbody |
+| `-trays trays` | `3` | number of plastic security trays or cargo pallets (0..6) |
+| `-width width` |  | overall scanner width in meters along Z (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
