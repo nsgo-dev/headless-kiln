@@ -16437,6 +16437,26 @@ kiln meshtowtruck [flags]
 | `-style style` | `rollback` | tow truck style: rollback, wrecker, or wheellift |
 | `-width width` |  | overall X-axis width in meters (0 uses style default) |
 
+## kiln meshicecreamtruck
+
+Generate procedural neighborhood musical ice-cream van, vintage gelato step-van, and boardwalk soft-serve truck GLBs (retro, gelato, beach).
+
+```sh
+kiln meshicecreamtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall truck body depth (length) in meters (0 uses style default) |
+| `-height height` |  | overall truck body height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing roof sign, serving counter lights, and headlights |
+| `-o file` |  | output GLB file (required) |
+| `-open` | `true` | deploy striped awning, flip-down serving counter, and open serving window |
+| `-seed seed` | `1` | deterministic PRNG seed for menu tiles and counter props |
+| `-style style` | `retro` | ice-cream truck style: retro, gelato, or beach |
+| `-width width` |  | overall truck body width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
