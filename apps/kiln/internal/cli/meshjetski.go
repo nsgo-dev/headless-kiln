@@ -1,0 +1,122 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshjetskiCommand = &command{
+	name:    "meshjetski",
+	summary: "Generate procedural racing, standup, rescue, touring, and hydrofoil personal watercraft GLBs",
+	define:  mjskDefine,
+}
+
+type mjskResult struct {
+	result
+	author.MeshJetskiReport
+}
+
+func mjskDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshJetskiOptions()
+	var (
+		outPath     string
+		preset      string
+		length      float64
+		width       float64
+		height      float64
+		steerAngle  float64
+		sponsons    bool
+		segments    int
+		seed        int64
+		hullColor   string
+		deckColor   string
+		accentColor string
+		seatColor   string
+		trimColor   string
+		asJSON      bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&preset, "preset", defaults.Preset, "watercraft `preset`: racing, standup, rescue, touring, or hydrofoil")
+	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (0 uses preset default)")
+	fs.Float64Var(&width, "width", defaults.Width, "maximum beam `width` in meters (0 uses preset default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall craft `height` in meters (0 uses preset default)")
+	fs.Float64Var(&steerAngle, "steer-angle", defaults.SteerAngle, "handlebar and jet-nozzle steering `angle` in degrees (-40..40)")
+	fs.BoolVar(&sponsons, "sponsons", defaults.Sponsons, "add contoured side hull stabilizer sponsons")
+	fs.IntVar(&segments, "segments", defaults.Segments, "longitudinal hull and tube tessellation `segments` (8..64)")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hull variation")
+	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "lower hull fiberglass/carbon `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&deckColor, "deck-color", defaults.DeckColor, "upper deck and cowl `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "racing stripe and sponson accent `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "matte saddle seat and rubber footwell `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "metallic jet-nozzle, handlebar, and hardware `color` in #RRGGBB hex (empty uses preset default)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshjetski takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshjetski needs -o <output.glb>")
+		}
+
+		preset = strings.ToLower(strings.TrimSpace(preset))
+		switch preset {
+		case "racing", "standup", "rescue", "touring", "hydrofoil":
+		default:
+			return usagef("-preset must be racing, standup, rescue, touring, or hydrofoil, got %q", preset)
+		}
+
+		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {
+			return usagef("-length must be finite and >= 0, got %v", length)
+		}
+		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+			return usagef("-width must be finite and >= 0, got %v", width)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+			return usagef("-height must be finite and >= 0, got %v", height)
+		}
+		if math.IsNaN(steerAngle) || math.IsInf(steerAngle, 0) || steerAngle < -40 || steerAngle > 40 {
+			return usagef("-steer-angle must be in [-40, 40], got %v", steerAngle)
+		}
+		if segments < 8 || segments > 64 {
+			return usagef("-segments must be in [8, 64], got %d", segments)
+		}
+
+		opts := author.MeshJetskiOptions{
+			Preset:      preset,
+			Length:      length,
+			Width:       width,
+			Height:      height,
+			SteerAngle:  steerAngle,
+			Sponsons:    sponsons,
+			Segments:    segments,
+			Seed:        seed,
+			HullColor:   hullColor,
+			DeckColor:   deckColor,
+			AccentColor: accentColor,
+			SeatColor:   seatColor,
+			TrimColor:   trimColor,
+		}
+
+		rep, err := author.WriteMeshJetskiGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mjskResult{
+			result:           result{Version: jsonVersion, Command: "meshjetski"},
+			MeshJetskiReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (preset=%s, length=%.2f, width=%.2f, height=%.2f, steer=%.1f, sponsons=%t, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Preset, rep.Length, rep.Width, rep.Height, rep.SteerAngle, rep.Sponsons, rep.Vertices, rep.Triangles, rep.Submeshes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
