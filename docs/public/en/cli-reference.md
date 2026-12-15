@@ -25220,6 +25220,26 @@ kiln meshspellcircle [flags]
 | `-style style` | `arcane` | spell circle style: arcane, summoning, or celestial |
 | `-width metres` | `3` | overall circle width in metres (> 0) |
 
+## kiln meshwizarddesk
+
+Generate procedural fantasy archmage study writing desk, astrologer's scroll table, and dark enchanter's lectern desk GLBs.
+
+```sh
+kiln meshwizarddesk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall desk depth in meters (0 = style default) |
+| `-glow` | `true` | enable emissive crystal orb, rune inlay, soul-gem, and candlelight glow |
+| `-height height` |  | desktop working height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include tabletop arcane props (tomes, scrolls, orb, instruments, candles) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop jitter, book stacks, and scroll angles |
+| `-style style` | `archmage` | desk style: archmage, astrologer, or enchanter |
+| `-width width` |  | overall desk width in meters (0 = style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
