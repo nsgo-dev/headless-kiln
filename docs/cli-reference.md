@@ -22144,6 +22144,27 @@ kiln meshgargoyle [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
 | `-wingspan float` | `1` | wing spread multiplier (0.6..1.8) |
 
+## kiln meshcatacombs
+
+Generate procedural underground catacombs corridor, ossuary wall, crossroad vault, sarcophagus alcove, staircase, and collapsed tunnel GLBs.
+
+```sh
+kiln meshcatacombs [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alcoves` | `true` | populate side wall burial niches with skulls, bones, urns, and candles |
+| `-bays bays` | `2` | number of repeating tunnel or wall bays (1..5) |
+| `-finish finish` | `limestone` | stone material finish: limestone, damp, sandstone, basalt, or mossy |
+| `-gate` |  | include wrought-iron portcullis bar gate (enabled by default for sarcophagus) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include lit wall torches and vigil candles with emissive flames |
+| `-out .glb` |  | output .glb file (required) |
+| `-preset preset` | `corridor` | catacombs preset: corridor, ossuary, crossroad, sarcophagus, stairs, or collapsed |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry, bone, and rubble variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
