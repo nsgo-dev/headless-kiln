@@ -22796,6 +22796,26 @@ kiln meshgurney [flags]
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for caster swivel and cloth/wear variation |
 
+## kiln meshoperatingtable
+
+Generate procedural surgical operating table, overhead lamp, and Mayo tray GLBs (modern, vintage, dental, cyber, field, abandoned).
+
+```sh
+kiln meshoperatingtable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: steel, clinical, vintage, rusted, or cyber (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lamp` | `true` | include articulated overhead surgical shadowless lamp |
+| `-lit` | `true` | enable emissive overhead surgical lamp pods and displays |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `modern` | table preset: modern, vintage, dental, cyber, field, or abandoned |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for instrument and wear variation |
+| `-tray` | `true` | include wheeled stainless-steel Mayo surgical instrument stand |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
