@@ -20851,6 +20851,26 @@ kiln meshdagger [flags]
 | `-sheath` |  | include a fitted leather and metal scabbard beside the blade |
 | `-stand` |  | include a tabletop dagger display stand |
 
+## kiln meshscythe
+
+Generate procedural scythe, war-scythe, bone reaper, kama sickle, and altar display GLBs (reaper, farm, warscythe, bone, kama, display).
+
+```sh
+kiln meshscythe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-len length` |  | blade sweep length in meters (0 uses preset default) |
+| `-finish finish` |  | blade and trim finish: steel, rusted, obsidian, bone, or arcane (empty uses preset default) |
+| `-glow` |  | include emissive blade edge and rune highlight |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `reaper` | scythe preset: reaper, farm, warscythe, bone, kama, or display |
+| `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle organic and cloth variation |
+| `-wraps` | `true` | include cloth or leather shaft wrappings |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
