@@ -21030,6 +21030,26 @@ kiln meshmine [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
 
+## kiln meshshotgun
+
+Generate procedural shotgun weapon prop GLBs (pump, double, sawedoff, tactical, drum, scifi).
+
+```sh
+kiln meshshotgun [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: wood, tactical, weathered, chrome, or scifi (empty uses preset default) |
+| `-heatshield` |  | include perforated barrel heat-shield (auto-enabled on tactical unless explicitly false) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `pump` | shotgun preset: pump, double, sawedoff, tactical, drum, or scifi |
+| `-saddle` |  | include side receiver shell holder (auto-enabled on tactical unless explicitly false) |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for loose shell placement and weathering |
+| `-shells shells` | `4` | number of loose 12-gauge shells beside the shotgun (0..12) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
