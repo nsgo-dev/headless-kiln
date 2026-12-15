@@ -20916,6 +20916,27 @@ kiln meshpressbrake [flags]
 | `-style style` | `hydraulic` | press style: hydraulic, stamping, or hframe |
 | `-width metres` | `2.6` | overall machine width along X in metres (0.65..5.5) |
 
+## kiln meshtollbooth
+
+Generate procedural highway toll plaza booth, automated ETC/coin-basket lane, and customs inspection booth GLBs.
+
+```sh
+kiln meshtollbooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall canopy roof height along Y in meters (0 uses style default; range 3.2..10.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall longitudinal island/lane length along Z in meters (0 uses style default; range 4.0..24.0) |
+| `-lit` | `true` | enable glowing green arrow / red X lane signal, fare LED readout, and canopy lights |
+| `-material material` | `standard` | surface material preset: standard, weathered, stainless, or industrial |
+| `-open fraction` | `0.25` | lane barrier boom-arm opening fraction in \[0.0, 1.0\] (0 = closed, 1 = raised) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for fare readout and fixture variation |
+| `-style style` | `highway` | toll booth style: highway, automated, or customs |
+| `-width width` |  | overall canopy and lane width along X in meters (0 uses style default; range 3.0..14.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
