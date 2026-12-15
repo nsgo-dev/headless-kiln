@@ -19684,6 +19684,190 @@ kiln meshconsole [flags]
 | `-trim-color color` |  | brushed metal trim, bezel, and hardware color in #RRGGBB hex |
 | `-width width` | `1.8` | overall console width in meters (> 0) |
 
+## kiln meshprojector
+
+Generate procedural cinema, carousel, digital, magic-lantern, and holographic projector GLBs.
+
+```sh
+kiln meshprojector [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beam-length length` | `0.65` | volumetric projection beam length in meters (0..5, 0 disables beam) |
+| `-body-color #RRGGBB` |  | optional housing body sRGB #RRGGBB color override |
+| `-glass-color #RRGGBB` |  | optional optical lens glass sRGB #RRGGBB color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lens-length length` | `0.14` | optical lens barrel length in meters (0.03..0.60) |
+| `-light-color #RRGGBB` |  | optional emissive lamp and beam sRGB #RRGGBB color override |
+| `-metal-color #RRGGBB` |  | optional metallic hardware/brass sRGB #RRGGBB color override |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `cinema` | projector preset: cinema, carousel, digital, magiclantern, or holo |
+| `-reel-color #RRGGBB` |  | optional film reel/tray/fin sRGB #RRGGBB color override |
+| `-reel-radius radius` | `0.16` | film reel or slide tray radius in meters (0.04..0.50) |
+| `-scale factor` | `1` | uniform scale factor (0.05..50) |
+| `-seed seed` | `1` | deterministic PRNG seed for film fill, slide, and holo variation |
+| `-segments segments` | `24` | radial segments for cylindrical optics and reels (8..64) |
+| `-tilt-angle degrees` |  | head pitch tilt degrees (-45..45, positive pitches upward) |
+
+## kiln meshtelevision
+
+Generate procedural television and CCTV monitor stack GLBs (vintage, crt80s, oled, spaceage, stack).
+
+```sh
+kiln meshtelevision [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-antenna` | `true` | add rabbit-ear / dipole television antenna |
+| `-bezel-color color` |  | override bezel, controls, and cable color in #RRGGBB hex |
+| `-cabinet-color color` |  | override main cabinet color in #RRGGBB hex |
+| `-chrome-color color` |  | override chrome, brass, and aluminum hardware color in #RRGGBB hex |
+| `-depth depth` |  | override overall depth in meters (0 uses preset default, else 0.05..20) |
+| `-glow-color color` |  | override emissive screen glow color in #RRGGBB hex |
+| `-height height` |  | override overall height in meters (0 uses preset default, else 0.05..20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-legs` | `true` | add splayed legs, pedestal stand, rubber feet, or rack base |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `vintage` | television preset: vintage, crt80s, oled, spaceage, or stack |
+| `-screen-color color` |  | override dark screen glass color in #RRGGBB hex |
+| `-screen-on` | `true` | enable glowing emissive screen phosphor and power indicator |
+| `-seed seed` | `1` | deterministic PRNG seed for dial, antenna, and stack variation |
+| `-segments segments` | `16` | curved screen, dial, and cylinder tessellation segments (8..48) |
+| `-width width` |  | override overall width in meters (0 uses preset default, else 0.05..20) |
+
+## kiln meshchemistry
+
+Generate procedural chemistry lab distillation glassware, alchemist retort, mad-scientist Tesla fluid, test-tube rack, and bioreactor GLBs.
+
+```sh
+kiln meshchemistry [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-flame-color color` |  | burner flame, coals, plasma arc, or readout color in #RRGGBB hex (preset default if empty) |
+| `-flasks count` | `2` | auxiliary flasks or reagent vessels count (1..6) |
+| `-fluid-a-color color` |  | primary chemical reagent A color in #RRGGBB hex (preset default if empty) |
+| `-fluid-b-color color` |  | secondary chemical reagent B color in #RRGGBB hex (preset default if empty) |
+| `-glass-color color` |  | borosilicate laboratory glass color in #RRGGBB hex (preset default if empty) |
+| `-height height` | `0.56` | overall apparatus height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `distillation` | apparatus preset: distillation, alchemist, madlab, rack, or bioreactor |
+| `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for fluid levels and spark variation |
+| `-segments segments` | `20` | radial lathe segments (8..64) |
+| `-stand-color color` |  | stand, tray, rack, or chassis color in #RRGGBB hex (preset default if empty) |
+| `-tubes count` | `6` | test tubes, condenser coil turns, or feed tubes count (2..16) |
+| `-width width` | `0.78` | bench footprint width in meters (> 0) |
+
+## kiln meshradio
+
+Generate a procedural vintage cathedral, boombox, military, Bakelite, or ham radio GLB.
+
+```sh
+kiln meshradio [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | optional sRGB #RRGGBB override for knobs, handset, and trim accents |
+| `-antenna-length length` |  | whip antenna length in metres (0 uses preset default) |
+| `-body-color #RRGGBB` |  | optional sRGB #RRGGBB override for radio cabinet casing |
+| `-chrome-color #RRGGBB` |  | optional sRGB #RRGGBB override for chrome trims, louvers, and antenna |
+| `-depth depth` |  | cabinet depth in metres (0 uses preset default) |
+| `-dial-color #RRGGBB` |  | optional sRGB #RRGGBB override for backlit frequency dial and VU meters |
+| `-dial-glow intensity` | `1` | emissive backlit dial and meter intensity (0..4, 0 disables glow) |
+| `-grille-color #RRGGBB` |  | optional sRGB #RRGGBB override for speaker cloth and perforated grille |
+| `-height height` |  | cabinet height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-knobs knobs` |  | number of rotary tuning knobs (0 uses preset default, 1..12) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `cathedral` | radio preset: cathedral, boombox, military, bakelite, or ham |
+| `-seed seed` | `1` | deterministic PRNG seed for dial needles, knobs, and switch states |
+| `-segments segments` | `20` | radial curve segments (8..64) |
+| `-width width` |  | cabinet width in metres (0 uses preset default) |
+
+## kiln meshorgan
+
+Generate procedural pipe and console organ GLBs (cathedral, hammond, baroque, haunted, theater).
+
+```sh
+kiln meshorgan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include a matching grounded organ bench in front of the console |
+| `-depth depth` |  | overall organ depth in meters (0 = preset default) |
+| `-glow-color color` |  | optional emissive lamp/candle/tab color override in #RRGGBB hex |
+| `-gold-color color` |  | optional gilded trim/hardware color override in #RRGGBB hex |
+| `-height height` |  | overall organ height in meters (0 = preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key-color color` |  | optional ivory key/candle color override in #RRGGBB hex |
+| `-manuals manuals` |  | number of keyboard manuals (0 = preset default, or 1..5) |
+| `-o file` |  | output GLB file (required) |
+| `-pipe-color color` |  | optional organ pipe/metal color override in #RRGGBB hex |
+| `-pipe-count pipes` |  | number of facade organ pipes or drawbars (0 = preset default, or 5..96) |
+| `-preset preset` | `cathedral` | organ preset: cathedral, hammond, baroque, haunted, or theater |
+| `-seed seed` | `1` | deterministic PRNG seed for drawstop, drawbar, and candle variation |
+| `-segments segments` | `16` | radial segments for cylindrical pipes, turned legs, and finials (6..48) |
+| `-width width` |  | overall organ width in meters (0 = preset default) |
+| `-wood-color color` |  | optional organ case wood color override in #RRGGBB hex |
+
+## kiln meshsupercomputer
+
+Generate procedural supercomputer centerpiece GLBs (cray, quantum, exascale, aicore, nasa).
+
+```sh
+kiln meshsupercomputer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#b8252a` | glossy trim panel and armor color in #RRGGBB hex |
+| `-bench-color color` | `#3a2c26` | leather bench and console pad color in #RRGGBB hex |
+| `-cables cables` | `16` | number of coaxial cables, cooling hoses, or data conduits (0..48) |
+| `-chassis-color color` | `#232830` | anodized chassis and frame color in #RRGGBB hex |
+| `-columns columns` | `12` | number of cabinet columns or rack bays (4..24) |
+| `-glow-color color` | `#2ef2ff` | emissive LED, coolant, and AI core color in #RRGGBB hex |
+| `-gold-color color` | `#d4a63a` | polished gold/copper stage and busbar color in #RRGGBB hex |
+| `-height height` | `2.15` | overall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `cray` | supercomputer preset: cray, quantum, exascale, aicore, or nasa |
+| `-radius radius` | `1.35` | footprint radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for status light and cable variation |
+| `-segments segments` | `24` | radial segments (8..64) |
+| `-stages stages` | `5` | number of thermal stages, blade tiers, or lattice rings (2..10) |
+
+## kiln meshsaxophone
+
+Generate procedural saxophone musical prop GLBs (alto, tenor, baritone, soprano, stage).
+
+```sh
+kiln meshsaxophone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bell-radius multiplier` | `1` | acoustic bell flare radius multiplier (> 0) |
+| `-brass-color color` | `#d8aa38` | lacquered brass or gold keywork color in #RRGGBB hex |
+| `-cork-color color` | `#c69862` | neck cork and cane reed color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keys` | `true` | include mother-of-pearl key cups, rod linkages, and bell key guards |
+| `-mouthpiece-color color` | `#16161a` | ebonite mouthpiece and rubber pad color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-pearl-color color` | `#f2efe6` | iridescent mother-of-pearl key inlay color in #RRGGBB hex |
+| `-preset preset` | `alto` | saxophone preset: alto, tenor, baritone, soprano, or stage |
+| `-scale multiplier` | `1` | overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial tube segments (8..64) |
+| `-stand` | `true` | include folding tubular tripod saxophone stand |
+| `-stand-color color` | `#222428` | tubular steel tripod stand color in #RRGGBB hex |
+
 ## kiln airport
 
 Generate procedural airport terminal, hangar, and airfield prop assets.
