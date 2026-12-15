@@ -21830,6 +21830,25 @@ kiln texcopper [flags]
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size pixels` | `512` | square texture resolution in pixels (16..2048) |
 
+## kiln texwoodgrain
+
+Synthesize seamless procedural continuous timber woodgrain PBR textures with growth rings, knots, pores, medullary rays, and varnish.
+
+```sh
+kiln texwoodgrain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-knots knots` | `2` | number of organic warped wood knots (0..6; uses preset default when omitted) |
+| `-out file` |  | output albedo PNG file or path prefix for PBR maps (required) |
+| `-preset preset` | `oak` | timber species preset (oak, walnut, pine, mahogany, driftwood, charred) |
+| `-rings frequency` | `12` | growth ring frequency per tile (2..48; uses preset default when omitted) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (32..2048) |
+| `-varnish smoothness` | `0.35` | clearcoat gloss smoothness (0..1; uses preset default when omitted) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
