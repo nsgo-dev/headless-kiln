@@ -6063,6 +6063,25 @@ kiln texicecrack [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex ice tint \`color\` override |
 | `-wear intensity` | `0.35` | fracture weathering, frost, and scratch intensity (0..1) |
 
+## kiln texlavaflow
+
+Synthesize seamless procedural volcanic lava PBR textures (magma fissures, ropey pahoehoe folds, and glassy obsidian flow).
+
+```sh
+kiln texlavaflow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `3` | pattern tile repeat count per axis (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for fractures, flow warps, and ash |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `magma` | volcanic lava flow style (magma, pahoehoe, obsidian) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override |
+| `-wear wear` | `0.35` | volcanic ash, cooling crust, and pumice dust wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
