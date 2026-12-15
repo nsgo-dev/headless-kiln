@@ -16454,6 +16454,32 @@ kiln meshlighthouse [flags]
 | `-top-radius radius` | `1.8` | tower top radius in meters (> 0) |
 | `-tower-color color` | `#e8e6e0` | main tower masonry/metal color in #RRGGBB hex |
 
+## kiln meshobelisk
+
+Generate procedural obelisk, runic monolith, sci-fi alien monolith, ruined monument, and arcane pylon GLBs.
+
+```sh
+kiln meshobelisk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-width width` | `1.1` | shaft base width in meters (> 0) |
+| `-cap-color color` |  | pyramidion/metal trim color in #RRGGBB hex (default: preset palette) |
+| `-damage damage` |  | weathering and fracture damage factor (0..1) |
+| `-glow-color color` |  | emissive rune/energy conduit color in #RRGGBB hex (default: preset palette) |
+| `-height height` | `6` | overall monument height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pedestal-color color` |  | stepped pedestal/altar base color in #RRGGBB hex (default: preset palette) |
+| `-pedestal-height height` | `0.95` | stepped pedestal/altar height in meters (>= 0) |
+| `-preset preset` | `egyptian` | obelisk preset: egyptian, runic, scifi, ruined, or pylon |
+| `-pyramidion-ratio ratio` | `0.14` | capstone pyramidion height ratio of total height (0.05..0.40) |
+| `-rune-bands bands` | `4` | number of carved rune or relief bands along the shaft (0..16) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, rubble, and glyph variation |
+| `-stone-color color` |  | main shaft stone/obsidian color in #RRGGBB hex (default: preset palette) |
+| `-top-width width` | `0.68` | shaft top width in meters (> 0 and \<= base-width) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
