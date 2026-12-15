@@ -17895,6 +17895,25 @@ kiln meshgrandfather [flags]
 | `-swing degrees` | `8` | pendulum swing angle in degrees (-15..15) |
 | `-width width` |  | overall clock plinth width in meters (0 = style default) |
 
+## kiln meshsarcophagus
+
+Generate procedural Egyptian, Gothic, and Nordic tomb sarcophagus GLBs.
+
+```sh
+kiln meshsarcophagus [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall footprint depth in meters (0 uses style default; range 0.4..6.0) |
+| `-height height` |  | overall height in meters (0 uses style default; range 0.4..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` |  | lid slide and skew ajar factor (0.0 closed to 1.0 open) |
+| `-seed seed` | `1` | deterministic PRNG seed for flanking props and carving variation |
+| `-style style` | `egyptian` | sarcophagus style: egyptian, gothic, or nordic |
+| `-width width` |  | overall footprint width in meters (0 uses style default; range 0.4..6.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
