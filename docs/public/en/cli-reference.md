@@ -24245,6 +24245,26 @@ kiln meshmedpod [flags]
 | `-style style` | `autopod` | medical pod style: autopod, surgery, or field |
 | `-width width` | `1.35` | overall pod width in meters (0.6..4.0) |
 
+## kiln meshturretgun
+
+Generate procedural automated sentry turret, twin autocannon emplacement, and plasma defense turret GLBs.
+
+```sh
+kiln meshturretgun [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.35` | overall footprint depth in meters (0.25..20) |
+| `-height height` | `1.45` | overall turret height in meters (0.25..20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pitch angle` | `5` | weapon elevation angle in degrees (-25..55) |
+| `-seed seed` | `1` | deterministic PRNG seed for mechanical variation |
+| `-style style` | `sentry` | turret style: sentry, autocannon, or plasma |
+| `-width width` | `1.1` | overall footprint width in meters (0.25..20) |
+| `-yaw angle` |  | turret head horizontal aim angle in degrees (-180..180) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
