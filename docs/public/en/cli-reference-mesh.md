@@ -15104,6 +15104,27 @@ kiln meshdunktank [flags]
 | `-style style` | `carnival` | dunk tank style: carnival, medieval, or boardwalk |
 | `-width width` | `3.2` | overall booth width in meters (1.5..8.0) |
 
+## kiln meshcottoncandy
+
+Generate procedural carnival cotton-candy cart, fairground candy-floss stall, and tabletop spun-sugar machine GLBs.
+
+```sh
+kiln meshcottoncandy [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` | `true` | include pastel-striped canopy awning or marquee roof overhang |
+| `-cones cones` | `6` | number of display cotton-candy cones or hanging bags (0..12) |
+| `-depth depth` |  | target overall depth in meters (0 uses style default) |
+| `-height height` |  | target overall height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable warm emissive marquee bulbs and power indicator lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for spun-sugar fluff variation |
+| `-style style` | `cart` | cotton-candy style: cart, stall, or tabletop |
+| `-width width` |  | target overall width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
