@@ -14623,6 +14623,25 @@ kiln meshwoodstove [flags]
 | `-style style` | `potbelly` | woodstove style: potbelly, range, or nordic |
 | `-width width` |  | overall stove width in meters (0 uses style default) |
 
+## kiln meshraingauge
+
+Generate procedural weather and garden rain-gauge prop GLBs (garden, tipping, farm).
+
+```sh
+kiln meshraingauge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.36` | overall footprint depth in meters (0.1..5.0) |
+| `-height height` | `1.25` | total prop height in meters (0.25..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `garden` | rain gauge style: garden, tipping, or farm |
+| `-water-level fraction` | `0.42` | rainfall fill fraction inside the measuring cylinder (0..1) |
+| `-width width` | `0.36` | overall footprint width in meters (0.1..5.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
