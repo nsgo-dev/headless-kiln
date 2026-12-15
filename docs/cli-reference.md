@@ -17566,6 +17566,34 @@ kiln meshlaunchsite [flags]
 | `-tower-height height` | `32` | umbilical tower, crane, or railgun ramp height in meters (> 0) |
 | `-warning-color color` | `#e8a820` | hazard bollard, stripe, and clamp color in #RRGGBB hex |
 
+## kiln meshtavern
+
+Generate procedural fantasy tavern, Viking mead hall, frontier saloon, pirate rum-inn, and Japanese izakaya GLBs.
+
+```sh
+kiln meshtavern [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chimney` | `true` | include stone chimney stack, smoke louver, or exhaust flue |
+| `-glass-color color` |  | window/lantern glass color in #RRGGBB hex (empty = preset default) |
+| `-glow-color color` |  | emissive window/lantern glow color in #RRGGBB hex (empty = preset default) |
+| `-height height` |  | wall height to eaves in meters (0 = preset default; 2.4..16) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | building length along X in meters (0 = preset default; 4..32) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `medieval` | tavern preset: medieval, nordic, saloon, pirate, or izakaya |
+| `-roof-color color` |  | roof shingle/tile color in #RRGGBB hex (empty = preset default) |
+| `-roof-pitch degrees` |  | roof slope degrees (0 = preset default; 15..65) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and timber variation |
+| `-segments segments` | `16` | radial segments for barrels, lanterns, and pilings (8..48) |
+| `-sign` | `true` | include hanging tavern sign, saloon fascia, or noren signage |
+| `-stories stories` |  | number of stories (0 = preset default; 1..3) |
+| `-timber-color color` |  | timber framing color in #RRGGBB hex (empty = preset default) |
+| `-wall-color color` |  | wall material color in #RRGGBB hex (empty = preset default) |
+| `-width width` |  | building width along Z in meters (0 = preset default; 3.5..24) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
