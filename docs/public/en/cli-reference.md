@@ -23979,6 +23979,25 @@ kiln meshgrindstone [flags]
 | `-trough` | `true` | include water-cooling wooden/iron trough or quenching basin |
 | `-weapon` | `true` | include leaning sword, axe, or dagger awaiting sharpening |
 
+## kiln meshloom
+
+Generate procedural weaving loom GLBs (floor, tapestry, viking, industrial, tabletop, workshop).
+
+```sh
+kiln meshloom [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include weaver's wooden bench and yarn basket |
+| `-cloth-color color` | `crimson` | woven cloth color: crimson, indigo, emerald, ochre, or linen |
+| `-finish finish` | `oak` | loom frame material finish: oak, walnut, weathered, or iron |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `floor` | loom preset: floor, tapestry, viking, industrial, tabletop, or workshop |
+| `-scale scale` | `1` | uniform output scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle handcrafted variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
