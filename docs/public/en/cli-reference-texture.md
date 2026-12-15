@@ -5835,6 +5835,25 @@ kiln texcarbonweave [flags]
 | `-tint tint` | `none` | optional clearcoat or resin tint (none, charcoal, red, blue, gold, green, or #RRGGBB) |
 | `-wear wear` | `0.15` | clearcoat micro-scratch, scuffing, and resin-haze wear (0..1) |
 
+## kiln texchainlink
+
+Synthesize seamless procedural galvanized diamond chain-link fence, welded wire cage grid, and hexagonal chicken-wire PBR maps.
+
+```sh
+kiln texchainlink [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeats` | `8` | mesh cell repeats per tile (2..32) |
+| `-seed seed` | `42` | deterministic integer seed for zinc spangle, rust, and weathering |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `diamond` | wire-mesh fencing style (diamond, welded, chicken) |
+| `-tint tint` | `galvanized` | wire finish tint (galvanized, black, green, rust, brass, or #RRGGBB hex) |
+| `-wear wear` | `0.3` | rust, oxidation, zinc flaking, and grime wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
