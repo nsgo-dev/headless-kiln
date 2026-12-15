@@ -20383,6 +20383,26 @@ kiln meshbarbell [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle placement variation |
 
+## kiln meshdartboard
+
+Generate procedural pub dartboard cabinet, tournament bristle board, electronic arcade dart machine, and stuck darts GLBs.
+
+```sh
+kiln meshdartboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-darts darts` | `3` | number of darts embedded in the board (0..9) |
+| `-doors angle` | `125` | cabinet door open angle in degrees (0..170) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `cabinet` | dartboard preset: cabinet, tournament, electronic, pubwall, target, or stand |
+| `-scale scale` | `1` | uniform model scale factor (0.1..20.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for dart placement and surface variation |
+| `-surround` | `true` | include foam catch ring and LED halo surround |
+| `-wood wood` | `oak` | cabinet and frame wood finish: oak, walnut, mahogany, or painted |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
