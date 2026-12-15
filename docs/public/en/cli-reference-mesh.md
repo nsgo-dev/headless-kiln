@@ -21000,6 +21000,28 @@ kiln meshloadingdock [flags]
 | `-style style` | `warehouse` | loading dock style: warehouse, factory, or starport |
 | `-width metres` | `6` | overall bay width along X in metres (3.5..14.0) |
 
+## kiln meshcheckpoint
+
+Generate procedural military roadblock, quarantine decontamination arch, and sci-fi security checkpoint gate GLBs.
+
+```sh
+kiln meshcheckpoint [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `5.5` | checkpoint overall depth in meters (> 0) |
+| `-height height` | `4.6` | checkpoint overhead gantry height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate overhead floodlight pods, warning beacons, and scanner emitters |
+| `-open fraction` |  | counterweighted barrier arm lift fraction in \[0, 1\] |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `auto` | material preset: auto, olive, desert, hazmat, titanium, or weathered |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-spikes` | `true` | deploy retractable road tire-spike strip upward |
+| `-style style` | `military` | checkpoint style: military, quarantine, or scifi |
+| `-width width` | `9` | checkpoint overall width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
