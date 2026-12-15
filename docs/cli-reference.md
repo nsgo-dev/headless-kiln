@@ -20525,6 +20525,28 @@ kiln meshtrampoline [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for spring phase and weave variation |
 | `-springs springs` |  | visible radial springs count (0 uses preset default, valid range 8..120) |
 
+## kiln meshclimbingwall
+
+Generate procedural indoor bouldering, overhang lead, speed, tower, cave, and playground climbing wall GLBs.
+
+```sh
+kiln meshclimbingwall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-holds holds` | `48` | number of climbing holds (0..400) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-overhang degrees` | `15` | overhang tilt angle in degrees (0..45; defaults to preset angle when omitted) |
+| `-pads` | `true` | include floor crash pads |
+| `-preset preset` | `bouldering` | climbing wall preset: bouldering, overhang, tower, speed, cave, or playground |
+| `-rope` |  | include top-rope and anchor hardware (defaults on for overhang, tower, speed, and playground) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel, hold, and volume variation |
+| `-volumes volumes` | `5` | number of geometric climbing volumes (0..32) |
+| `-wall-height height` |  | wall height in meters (0 uses preset default) |
+| `-width width` |  | wall width in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
