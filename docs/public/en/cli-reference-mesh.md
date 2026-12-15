@@ -16717,6 +16717,26 @@ kiln meshgondolalift [flags]
 | `-style style` | `alpine` | gondola cabin style: alpine, egg, or urban |
 | `-width width` | `2.2` | overall cabin width along X in meters (0.8..8.0) |
 
+## kiln meshtramcar
+
+Generate procedural electric street tramcar GLBs with roof pantographs, bogies, doors, and destination headsigns (modern, lisbon, doubledeck).
+
+```sh
+kiln meshtramcar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `13.5` | overall tramcar length along the track in metres (> 0) |
+| `-height metres` | `3.85` | overall tramcar height including roof pantograph in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive headlights, taillights, LED destination headsign, and cabin interior glow |
+| `-o .glb` |  | output .glb file (required) |
+| `-open` |  | slide or fold passenger doors open to expose boarding steps and cabin interior |
+| `-seed seed` | `1` | deterministic PRNG seed for livery and equipment variation |
+| `-style style` | `modern` | tramcar style: modern, lisbon, or doubledeck |
+| `-width metres` | `2.45` | overall tramcar width in metres (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
