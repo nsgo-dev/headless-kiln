@@ -24096,6 +24096,26 @@ kiln meshteleporter [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing, chevron offset, and crystal variation |
 
+## kiln meshairlock
+
+Generate procedural sci-fi bulkhead airlock, iris hatch, decon chamber, vault blast door, submarine hatch, and breached airlock GLBs.
+
+```sh
+kiln meshairlock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `titanium` | armor surface finish: titanium, white, industrial, olive, or rusted |
+| `-hazard` | `true` | include yellow/black caution threshold stripes |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-locked` |  | set red locked status LEDs instead of green open status LEDs |
+| `-open fraction` |  | door leaf opening fraction (0.0..1.0) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `bulkhead` | airlock preset: bulkhead, iris, chamber, vault, submarine, or breached |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for conduit, bolt, and breach variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
