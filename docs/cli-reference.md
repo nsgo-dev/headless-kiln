@@ -20670,6 +20670,26 @@ kiln meshsnowboard [flags]
 | `-stance stance` | `duck` | binding stance: regular, goofy, or duck |
 | `-theme theme` | `alpine` | colorway theme: alpine, neon, wood, stealth, or retro |
 
+## kiln meshsurfboard
+
+Generate procedural surfboard, longboard, swallowtail fish, paddleboard (SUP), windsurfer, and beach rack GLBs.
+
+```sh
+kiln meshsurfboard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-boards boards` | `4` | number of upright boards for the rack preset (2..6) |
+| `-fins fins` | `3` | number of skeg fins (1, 2, 3, or 4; preset default used when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `shortboard` | surfboard preset: shortboard, longboard, fish, sup, windsurf, or rack |
+| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for board and prop variation |
+| `-stand` |  | include an upright wooden display stand |
+| `-stripe stripe` | `classic` | board color and stripe theme: classic, tropical, wood, neon, or vintage |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
