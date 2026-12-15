@@ -21734,6 +21734,25 @@ kiln meshkiln [flags]
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pottery, ember, and masonry variation |
 
+## kiln meshcrusher
+
+Generate procedural quarry jaw-crusher, scrapyard shredder, trommel screen, stamp mill, mobile crusher, and sci-fi ore-refiner GLBs.
+
+```sh
+kiln meshcrusher [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-catwalk` | `true` | include steel operator service platform and guardrail |
+| `-color palette` |  | finish palette: yellow, blue, rusted, industrial, or scifi (default: preset palette) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ore` | `true` | include crushed rock and ore chunks in hopper and chute |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `jaw` | crusher preset: jaw, shredder, trommel, stamp, mobile, or scifi |
+| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for rock and detail variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
