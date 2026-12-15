@@ -16134,6 +16134,25 @@ kiln meshsubmersible [flags]
 | `-style style` | `research` | submersible style: research, bathysphere, or rover |
 | `-width width` | `2.6` | overall hull beam width in meters (1.0..12.0) |
 
+## kiln meshbiplane
+
+Generate procedural biplane aircraft GLBs (fighter, stunt, duster).
+
+```sh
+kiln meshbiplane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | fuselage length depth in meters (0 = style default, or 3.5..14.0) |
+| `-height height` |  | overall height in meters (0 = style default, or 1.8..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-prop degrees` | `22` | propeller rotation degrees |
+| `-seed seed` | `1` | deterministic PRNG seed for livery and detail variation |
+| `-style style` | `fighter` | biplane style: fighter, stunt, or duster |
+| `-width width` |  | wingspan width in meters (0 = style default, or 4.0..18.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
