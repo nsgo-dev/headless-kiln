@@ -25867,6 +25867,25 @@ kiln meshcampstove [flags]
 | `-style style` | `suitcase` | camp stove style: suitcase, canister, or woodstove |
 | `-width width` |  | overall stove width in metres (0 uses style default; range \[0.08, 3.0\]) |
 
+## kiln meshguardtower
+
+Generate procedural perimeter guard tower GLBs (military concrete & steel watchtower, frontier timber fort watchtower, or sci-fi laser-turret perimeter tower).
+
+```sh
+kiln meshguardtower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.2` | tower footprint depth in meters (1.5..12.0) |
+| `-height height` | `8.5` | overall tower height in meters (4.0..24.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-searchlight` | `true` | include swivel searchlight, hanging lantern, or illumination pods |
+| `-seed seed` | `1` | deterministic PRNG seed for detail variation |
+| `-style style` | `military` | guard tower style: military, frontier, or scifi |
+| `-width width` | `3.2` | tower footprint width in meters (1.5..12.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
