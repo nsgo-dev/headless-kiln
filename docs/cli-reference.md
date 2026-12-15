@@ -17063,6 +17063,31 @@ kiln meshfactory [flags]
 | `-wall-color color` |  | optional main hall wall color override in #RRGGBB hex |
 | `-width width` | `14` | main hall width along Z in meters (> 0) |
 
+## kiln meshshrine
+
+Generate procedural Shinto, wayside, waypoint, forest, and oasis shrine GLBs.
+
+```sh
+kiln meshshrine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `3.6` | overall shrine depth in meters (> 0) |
+| `-glow-color color` | `#ffb84d` | emissive lantern, candle, or crystal color in #RRGGBB hex |
+| `-height height` | `3.4` | overall shrine height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lantern-count count` | `2` | flanking lantern, obelisk, or brazier count (0..6) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `shinto` | shrine preset: shinto, wayside, waypoint, forest, or oasis |
+| `-roof-color color` | `#3e464f` | roof tile, slate, copper, or moss color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle organic variation |
+| `-segments segments` | `16` | radial cylinder and lathe segments (6..64) |
+| `-steps steps` | `3` | foundation or pathway steps count (0..8) |
+| `-stone-color color` | `#9a968e` | carved stone or sandstone color in #RRGGBB hex |
+| `-width width` | `3.2` | overall shrine width in meters (> 0) |
+| `-wood-color color` | `#b83224` | timber, ironwork, or gilded trim color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
