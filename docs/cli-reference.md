@@ -20277,6 +20277,28 @@ kiln meshfootball [flags]
 | `-upright height` |  | upright height above crossbar in meters (0 uses preset default) |
 | `-width width` |  | crossbar, chain span, or sled width in meters (0 uses preset default) |
 
+## kiln meshhockey
+
+Generate procedural ice and street hockey goal, dasher boards, penalty box, pond, street, and crease prop GLBs.
+
+```sh
+kiln meshhockey [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.12` | goal cage or booth depth in meters (> 0) |
+| `-glass` | `true` | include clear plexiglass shielding for boards and penaltybox |
+| `-goal-height height` | `1.22` | goal cage or dasher board height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-net` | `true` | include woven nylon goal net mesh |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `goal` | hockey preset: goal, boards, penaltybox, pond, street, or crease |
+| `-pucks pucks` | `3` | number of vulcanized rubber pucks to scatter (0..24) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement and snow variation |
+| `-sticks sticks` | `2` | number of hockey sticks to place (0..12) |
+| `-width width` | `1.83` | goal, board section, or booth width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
