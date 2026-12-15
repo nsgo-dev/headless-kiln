@@ -7542,6 +7542,25 @@ kiln texcobblestreet [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex stone albedo tint |
 | `-wear wear` | `0.35` | surface wear, edge chipping, and weathering wear factor (0..1) |
 
+## kiln texhexpaver
+
+Synthesize seamless procedural hexagonal concrete sidewalk pavers, Mediterranean terracotta hex tiles, and mossy weathered park path hex stones PBR textures.
+
+```sh
+kiln texhexpaver [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-repeat repeat` | `4` | periodic hex grid repeat count per tile (2..16) |
+| `-seed seed` | `42` | deterministic integer seed |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-style style` | `concrete` | hexagonal paver style (concrete, terracotta, mossy) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex paver albedo tint |
+| `-wear wear` | `0.35` | surface wear, edge chipping, and weathering wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
