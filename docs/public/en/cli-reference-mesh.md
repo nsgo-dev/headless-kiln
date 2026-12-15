@@ -20728,6 +20728,26 @@ kiln meshrobotarm [flags]
 | `-style style` | `welding` | robot arm style: welding, cleanroom, or cargo |
 | `-yaw yaw` |  | base turret yaw angle in degrees |
 
+## kiln meshaircompressor
+
+Generate procedural workshop and construction air compressor GLBs (horizontal, vertical, trailer).
+
+```sh
+kiln meshaircompressor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height metres` |  | overall compressor height in metres (0 uses style default) |
+| `-hose` | `true` | include coiled orange pneumatic air hose attached to coupler |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | overall compressor length in metres (0 uses style default) |
+| `-material preset` |  | tank finish preset: red, blue, yellow, green, or weathered (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `42` | deterministic PRNG seed for gauge needles and detail variation |
+| `-style style` | `horizontal` | compressor style: horizontal, vertical, or trailer |
+| `-width metres` |  | overall compressor width in metres (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
