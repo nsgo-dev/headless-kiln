@@ -20367,6 +20367,27 @@ kiln meshwaterheater [flags]
 | `-style style` | `standing` | water heater style: standing, boiler, or tankless |
 | `-width meters` |  | target overall width in meters (0 = style default, otherwise 0.20..6.00) |
 
+## kiln meshmanholecover
+
+Generate procedural urban cast-iron sewer manhole cover, hinged storm-drain grate, and sci-fi sub-deck hatch GLBs (sewer, grate, scifi).
+
+```sh
+kiln meshmanholecover [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-collar preset` | `concrete` | outer collar ring preset: concrete, asphalt, iron, or steel |
+| `-diameter diameter` |  | cover diameter in meters for circular styles (0 = style default; 0.30..2.50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` | `castiron` | cover metal preset: castiron, rusted, galvanized, bronze, or titanium |
+| `-open fraction` |  | lid opening fraction in \[0.0, 1.0\] (0 = seated flush, 1 = ajar/open revealing shaft rim and ladder rung) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for lug wear, bolt angle, and lid offset variation |
+| `-style style` | `sewer` | manhole cover style: sewer, grate, or scifi |
+| `-thickness thickness` |  | cover and collar thickness in meters (0 = style default; 0.02..0.30) |
+| `-width width` |  | outer frame width in meters for square grate style (0 = style default; 0.30..2.50) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
