@@ -23289,6 +23289,25 @@ kiln meshatm [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for heist debris, wires, and subtle detail variation |
 
+## kiln meshshoppingcart
+
+Generate procedural shopping cart, nested corral, warehouse flatbed, survivor loot cart, and grocery basket GLBs (classic, nested, flatbed, survivor, basket, full).
+
+```sh
+kiln meshshoppingcart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `red` | plastic accent and finish color: red, blue, green, yellow, or rusted |
+| `-count int` | `4` | number of interlocked carts for nested preset or stacked baskets (2..5) |
+| `-items` |  | populate cart or basket with grocery or scavenged items |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `classic` | shopping cart preset: classic, nested, flatbed, survivor, basket, or full |
+| `-scale scale` | `1` | uniform world scale multiplier (0.1..10.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for caster angles and item placement |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
