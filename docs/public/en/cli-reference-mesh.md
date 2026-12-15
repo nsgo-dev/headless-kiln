@@ -19760,6 +19760,25 @@ kiln meshlighthouseprop [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for lens angle and detail variation |
 | `-style style` | `coastal` | lighthouse style: coastal, skeletal, or scifi |
 
+## kiln meshteleporterpad
+
+Generate procedural sci-fi and arcane teleporter pad GLBs (starship, quantum, arcane).
+
+```sh
+kiln meshteleporterpad [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-diameter diameter` | `4.4` | overall platform diameter in meters (2.0..14.0) |
+| `-height height` | `3.6` | overall pylon or arch height in meters (1.6..12.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing teleportation disc, emitter rings, conduits, and focus nodes |
+| `-material material` | `default` | surface material preset: default, titanium, obsidian, brass, marble, or rust |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for conduit, rune, and crystal variation |
+| `-style style` | `starship` | teleporter pad style: starship, quantum, or arcane |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
