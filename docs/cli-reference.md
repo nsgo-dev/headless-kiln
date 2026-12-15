@@ -19064,6 +19064,33 @@ kiln meshsled [flags]
 | `-width width` | `0.54` | overall sled width in meters (> 0) |
 | `-wood-color color` | `#c68b4a` | varnished wood slats, deck, or hull color in #RRGGBB hex |
 
+## kiln texcoral
+
+Synthesize seamless procedural tropical brain-coral, honeycomb star-coral, bleached reef limestone, living reef crust, and bioluminescent deep-sea coral PBR textures.
+
+```sh
+kiln texcoral [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-variation variation` | `0.5` | colony pigment hue and patch variation (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
+| `-o file` |  | output coral PNG file (required) |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
+| `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-pore-depth depth` | `0.55` | calcareous pore, septa, and valley recess depth (0..1) |
+| `-preset preset` | `brain` | coral biological preset (brain, honeycomb, bleached, reef, biolum) |
+| `-ridge-freq frequency` | `1` | labyrinth ridge and corallite frequency multiplier (0.25..4) |
+| `-scale scale` | `1` | overall seamless tiling scale (0.25..8) |
+| `-seed seed` | `1` | deterministic integer seed for coral colony variation |
+| `-wetness wetness` | `0.45` | marine moisture sheen wetness lowering roughness (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
