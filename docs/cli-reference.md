@@ -23170,6 +23170,26 @@ kiln meshpicnic [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for plank, umbrella, and prop variation |
 | `-umbrella` |  | include tall octagonal patio sun umbrella (enabled by default for umbrella preset) |
 
+## kiln meshhenhouse
+
+Generate procedural farm chicken coop, poultry run, red barn coop, tractor, medieval dovecote, and modern garden coop GLBs.
+
+```sh
+kiln meshhenhouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-eggs` | `true` | include straw nesting box with eggs and feed trough |
+| `-finish finish` |  | material finish: wood, redbarn, cedar, weathered, or white (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `coop` | henhouse preset: coop, run, redbarn, tractor, medieval, or modern |
+| `-ramp` | `true` | include a cleated wooden chicken ramp |
+| `-run` |  | attach an enclosed wire-mesh poultry run |
+| `-scale scale` | `1` | uniform scale multiplier (> 0 and \<= 20) |
+| `-seed seed` | `1` | deterministic PRNG seed for straw, egg, and plank variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
