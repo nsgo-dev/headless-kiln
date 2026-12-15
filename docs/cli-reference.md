@@ -18331,6 +18331,32 @@ kiln meshpolicecar [flags]
 | `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses preset default) |
 | `-width width` |  | overall vehicle width in meters (0 uses preset default) |
 
+## kiln meshambulance
+
+Generate procedural emergency ambulance GLBs (box, van, military, vintage, cyberpunk).
+
+```sh
+kiln meshambulance [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cross-color color` |  | medical cross emblem PBR base color in #RRGGBB hex |
+| `-door-open fraction` |  | rear door or ramp open fraction in \[0, 1\] |
+| `-height height` | `2.9` | overall vehicle height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `6.8` | overall vehicle length in meters (> 0) |
+| `-light-color color` |  | emergency lightbar and strobe emissive color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-paint-color color` |  | body paint PBR base color in #RRGGBB hex |
+| `-preset preset` | `box` | ambulance preset: box, van, military, vintage, or cyberpunk |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `20` | radial segments for wheels, beacons, and thrusters (8..64) |
+| `-stripe-color color` |  | accent stripe or panel PBR base color in #RRGGBB hex |
+| `-tire-color color` |  | rubber tire and underbody PBR base color in #RRGGBB hex |
+| `-wheel-radius radius` | `0.44` | wheel or thruster radius in meters (> 0) |
+| `-width width` | `2.4` | overall vehicle width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
