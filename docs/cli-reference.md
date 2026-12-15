@@ -16878,6 +16878,32 @@ kiln texstucco [flags]
 | `-weathering weathering` | `0.3` | patina, staining, and flaking weathering intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshviaduct
+
+Generate procedural modular viaduct and elevated guideway GLBs (railway, highway, truss, ruined, maglev).
+
+```sh
+kiln meshviaduct [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | emissive lamp or maglev track color in #RRGGBB hex (preset default if empty) |
+| `-curve-angle angle` |  | total horizontal curve angle in degrees (-120..120) |
+| `-damage intensity` |  | weathering and fracture intensity (0..1) |
+| `-deck-color color` |  | asphalt, ballast, or composite deck color in #RRGGBB hex (preset default if empty) |
+| `-deck-width width` | `8` | deck width in meters (> 0) |
+| `-height height` | `16` | viaduct deck height above ground in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | steel rails, trusses, guardrails, and poles color in #RRGGBB hex (preset default if empty) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `railway` | viaduct preset: railway, highway, truss, ruined, or maglev |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `16` | arch and curve tessellation segments (6..48) |
+| `-span-length meters` | `14` | length of each span in meters (> 0) |
+| `-spans spans` | `3` | number of modular spans (1..12) |
+| `-stone-color color` |  | masonry or concrete structure color in #RRGGBB hex (preset default if empty) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
