@@ -25907,6 +25907,35 @@ kiln meshwaterfountain [flags]
 | `-water` | `true` | include translucent water surface and pouring/bubbler stream |
 | `-width meters` |  | target width in meters (0 uses style default; range \[0.2, 4.0\]) |
 
+## kiln texdamascus
+
+Synthesize seamless procedural Damascus steel, mokume-gane copper-gold woodgrain metal, and Valyrian folded-steel PBR texture sets.
+
+```sh
+kiln texdamascus [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-etch depth` | `0.6` | acid-etch relief and micro-groove depth (0..1) |
+| `-hammer intensity` | `0.25` | forged hammer dimple intensity (0..1) |
+| `-height height` |  | optional output texture height in pixels (16..4096; overrides -size) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layers count` | `10` | folded billet lamination band count (2..32) |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, height, ao) |
+| `-o file` |  | output primary Damascus metal PNG file (required) |
+| `-out-albedo file` |  | optional companion sRGB albedo PNG file |
+| `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
+| `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
+| `-out-metallic file` |  | optional companion grayscale metallic map PNG file |
+| `-out-normal file` |  | optional companion tangent-space normal map PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-seed seed` | `1` | deterministic integer seed for swirl and hammer variation |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `steel` | folded-metal style (steel, mokume, valyrian) |
+| `-warp strength` | `0.75` | domain-warp swirl turbulence strength (0..2) |
+| `-width width` |  | optional output texture width in pixels (16..4096; overrides -size) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
