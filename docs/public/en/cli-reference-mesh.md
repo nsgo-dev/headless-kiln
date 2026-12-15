@@ -16858,6 +16858,27 @@ kiln meshsailboat [flags]
 | `-style style` | `sloop` | sailboat style: sloop, ketch, or cutter |
 | `-width width` |  | overall beam width along X in meters (0 = style default; 0.5..50.0) |
 
+## kiln meshgantrycrane
+
+Generate procedural seaport ship-to-shore, yard RTG, and factory overhead rail gantry crane GLBs.
+
+```sh
+kiln meshgantrycrane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `14` | track wheelbase depth in meters (4.0..60.0) |
+| `-height height` | `28` | overall crane height in meters (5.0..90.0) |
+| `-hoist drop` | `0.35` | spreader or hook drop fraction (0.0 raised .. 1.0 lowered) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing red apex aviation warning beacons and downward floodlights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
+| `-style style` | `seaport` | gantry crane style: seaport, rtg, or factory |
+| `-trolley position` | `0.5` | trolley horizontal position along boom or bridge (0.0..1.0) |
+| `-width width` | `18` | portal span width in meters (4.0..80.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
