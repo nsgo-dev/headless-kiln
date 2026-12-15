@@ -19902,6 +19902,27 @@ kiln meshspaceprobe [flags]
 | `-span span` |  | overall wing or boom span in meters (0 uses style default) |
 | `-style style` | `voyager` | space probe style: voyager, orbiter, or recon |
 
+## kiln meshfuelpump
+
+Generate procedural gas station fuel pump and EV charger GLBs (retro, modern, ev).
+
+```sh
+kiln meshfuelpump [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base` | `true` | include concrete protective island curb base and safety bollards |
+| `-depth meters` |  | optional target depth along Z in meters (0 uses style default) |
+| `-height meters` |  | optional target height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing backlit price/charge readout display, grade buttons, and marquee crown globe |
+| `-material preset` |  | material finish preset: enamel, industrial, cyber, weathered, or clean (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for hose drape variation and readout accents |
+| `-style style` | `retro` | fuel pump style: retro (1950s chrome glass-globe), modern (multi-grade digital dispenser), or ev (sci-fi EV/hydrogen fast charger) |
+| `-width meters` |  | optional target width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
