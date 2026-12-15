@@ -22855,6 +22855,26 @@ kiln meshespresso [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cup placement and bean pile variation |
 
+## kiln meshbeertap
+
+Generate procedural pub draft-beer tap tower, kegerator, cask pump, tavern keg, and cyberpunk bar dispenser GLBs (tbar, bridge, kegerator, cask, tavern, cyber).
+
+```sh
+kiln meshbeertap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | metallic finish: brass, chrome, copper, black, or cyber (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include backlit glowing tap medallions and neon accents |
+| `-out file` |  | output GLB file (required) |
+| `-pints int` | `2` | number of foaming pint glasses or wooden tankards on drip tray (0..4) |
+| `-preset preset` | `tbar` | beer tap preset: tbar, bridge, kegerator, cask, tavern, or cyber |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for handle profiles, foam variation, and pint placement |
+| `-taps faucets` | `4` | number of draft faucets (2..6) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
