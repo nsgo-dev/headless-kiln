@@ -17517,6 +17517,26 @@ kiln meshlongship [flags]
 | `-style style` | `drakkar` | Viking ship style: drakkar, knarr, or snekkja |
 | `-width metres` | `4.2` | hull beam width along X in metres (> 0) |
 
+## kiln meshgalleon
+
+Generate procedural Age-of-Sail tall ship galleon GLBs (pirate, royal, treasure).
+
+```sh
+kiln meshgalleon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | overall ship length in metres (0 = style default) |
+| `-height metres` |  | overall ship mast height in metres (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive stern cabin gallery windows and ornate stern lanterns |
+| `-o file` |  | output GLB file (required) |
+| `-sail factor` | `0.8` | sail billow and deploy factor in \[0.0, 1.0\] |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `pirate` | galleon style: pirate, royal, or treasure |
+| `-width metres` |  | overall ship beam and yardarm width in metres (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
