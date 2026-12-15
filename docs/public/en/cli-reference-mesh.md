@@ -14263,6 +14263,28 @@ kiln meshclockworkgear [flags]
 | `-style style` | `train` | clockwork style: train, escapement, or planetary |
 | `-width width` | `2.4` | overall assembly width in meters (> 0) |
 
+## kiln meshbrasspipe
+
+Generate procedural steampunk brass steam manifold, boiler pipework, and pneumatic tube station GLBs (manifold, boiler, pneumatic).
+
+```sh
+kiln meshbrasspipe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.75` | overall assembly depth in meters (> 0) |
+| `-gauges` | `true` | include circular dial pressure gauges |
+| `-height height` | `2.2` | overall assembly height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pipes int` | `3` | number of primary pipe runs or tube bays (2..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for gauge needles, valve rotations, and bolt detail |
+| `-segments segments` | `18` | radial pipe segments (8..48) |
+| `-style style` | `manifold` | pipework style: manifold, boiler, or pneumatic |
+| `-valves` | `true` | include crimson spoked shutoff valve handwheels |
+| `-width width` | `2.4` | overall assembly width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
