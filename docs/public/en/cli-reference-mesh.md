@@ -18499,6 +18499,25 @@ kiln meshhoopball [flags]
 | `-style style` | `arena` | basketball hoop style: arena, street, or yard |
 | `-width width` |  | backboard width in meters (0 uses style default) |
 
+## kiln meshskatebowl
+
+Generate procedural skatepark vert half-pipe, poured concrete bowl, and street funbox GLBs.
+
+```sh
+kiln meshskatebowl [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-board` | `true` | include a detailed skateboard resting on the deck or flat bottom |
+| `-depth depth` | `10` | obstacle longitudinal depth in meters (3 to 30) |
+| `-height height` | `2.4` | ramp lip or structure height in meters (0.6 to 6) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for board placement and accent variation |
+| `-style style` | `halfpipe` | skatepark obstacle style: halfpipe, concrete, or funbox |
+| `-width width` | `6` | obstacle lateral width in meters (2 to 24) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
