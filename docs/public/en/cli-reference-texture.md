@@ -6196,6 +6196,25 @@ kiln texcinderblock [flags]
 | `-tint #RRGGBB` |  | optional base concrete or paint #RRGGBB hex \`color\` override |
 | `-wear intensity` | `0.35` | weathering, scuffing, chipping, and grime intensity (0..1) |
 
+## kiln textatamiweave
+
+Synthesize seamless procedural Japanese woven igusa rush tatami flooring PBR textures (fresh, aged, ryukyu).
+
+```sh
+kiln textatamiweave [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeats` | `2` | tatami pattern repeats per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for stalk, weave, and wear variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `fresh` | tatami flooring style (fresh, aged, ryukyu) |
+| `-tint override` |  | optional hex color override (#RRGGBB) blended into the rush albedo |
+| `-wear wear` | `0.2` | fiber fray, edge wear, and foot-traffic sheen wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
