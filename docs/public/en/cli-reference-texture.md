@@ -6557,6 +6557,25 @@ kiln texdenimtwill [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for warp yarn dyeing |
 | `-wear wear` | `0.25` | fading, whiskering, and abrasion wear intensity (0..1) |
 
+## kiln texknitwool
+
+Synthesize seamless procedural chunky Aran cable-knit, 2x2 ribbed fisherman, and Nordic Fair-Isle wool PBR textures.
+
+```sh
+kiln texknitwool [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-repeat repeat` | `4` | pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for yarn fiber, ply, and wear variation |
+| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-style style` | `cable` | knitted wool style (cable, ribbed, nordic) |
+| `-tint color` |  | optional hex RGB color override for primary yarn (e.g. #c89d6c) |
+| `-wear wear` | `0.15` | wool pilling, fuzz, and fade wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
