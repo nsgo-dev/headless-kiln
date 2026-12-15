@@ -14800,6 +14800,27 @@ kiln meshcoaltower [flags]
 | `-style style` | `concrete` | coaling tower style: concrete, timber, or tipple |
 | `-width width` |  | overall target width along X in meters (0 uses style default) |
 
+## kiln meshsubwaygate
+
+Generate procedural subway fare gate and turnstile bank GLBs (metro, nyc, cyber).
+
+```sh
+kiln meshsubwaygate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | cabinet depth along passage direction in meters (0 uses style default) |
+| `-height height` |  | overall gate height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lanes lanes` | `2` | number of passage lanes (1..8) |
+| `-lit` | `true` | illuminate emissive lane indicators, card readers, and holographic barriers |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | barrier wing or turnstile arm open fraction (0..1) |
+| `-seed seed` | `1` | deterministic PRNG seed for lane indicator and rotor variation |
+| `-style style` | `metro` | fare gate style: metro, nyc, or cyber |
+| `-width width` |  | overall bank width in meters (0 uses style default for lane count) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
