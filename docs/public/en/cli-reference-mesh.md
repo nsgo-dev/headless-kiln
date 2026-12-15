@@ -16457,6 +16457,26 @@ kiln meshicecreamtruck [flags]
 | `-style style` | `retro` | ice-cream truck style: retro, gelato, or beach |
 | `-width width` |  | overall truck body width in meters (0 uses style default) |
 
+## kiln meshmailtruck
+
+Generate procedural Grumman LLV postal mail truck, European royal-post panel van, and vintage parcel delivery van GLBs.
+
+```sh
+kiln meshmailtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | vehicle body length/depth in meters (0 uses style default) |
+| `-height height` |  | vehicle total height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing headlights, red taillights, and amber roof beacon |
+| `-o file` |  | output GLB file (required) |
+| `-open` |  | open curbside sliding door and rear cargo door to reveal mail trays and parcels |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo and parcel layout |
+| `-style style` | `llv` | mail truck style: llv, royal, or vintage |
+| `-width width` |  | vehicle body width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
