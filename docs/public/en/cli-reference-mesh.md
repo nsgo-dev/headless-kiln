@@ -18110,6 +18110,25 @@ kiln meshgrandpiano [flags]
 | `-style style` | `concert` | grand piano style: concert, salon, or antique |
 | `-width metres` |  | piano body width in metres (0 uses style default) |
 
+## kiln meshportico
+
+Generate procedural classical temple and civic entrance portico facades (Doric, Corinthian, and ruined sandstone).
+
+```sh
+kiln meshportico [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-columns count` | `6` | front colonnade column count (4..8) |
+| `-depth depth` | `5.6` | overall portico depth along Z in meters (> 0) |
+| `-height height` | `7.8` | overall portico height along +Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, ruin collapse, and detail variation |
+| `-style style` | `doric` | portico style: doric, corinthian, or ruined |
+| `-width width` | `12` | overall portico width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
