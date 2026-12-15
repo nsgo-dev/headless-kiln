@@ -14001,6 +14001,27 @@ kiln meshboattrailer [flags]
 | `-style style` | `bunk` | boat trailer style: bunk, tandem, or jetski |
 | `-width width` |  | overall trailer width in meters (0 uses style default) |
 
+## kiln meshseawall
+
+Generate procedural coastal seawall, stone quay, and tetrapod breakwater GLBs (concrete, quay, tetrapod).
+
+```sh
+kiln meshseawall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armor int` | `10` | number of wave-dissipating tetrapod armor units for tetrapod style (0..40) |
+| `-depth depth` | `4` | embankment depth from seaward toe to promenade back in meters (1.5..20) |
+| `-height height` | `3.6` | seawall height from base to promenade coping in meters (1.5..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder` | `true` | include maintenance ladder (concrete) or stone access stairs (quay) |
+| `-o file` |  | output GLB file (required) |
+| `-railing` | `true` | include promenade safety handrail and mooring bollard |
+| `-seed seed` | `1` | deterministic PRNG seed for block, boulder, and tetrapod variation |
+| `-style style` | `concrete` | seawall style: concrete, quay, or tetrapod |
+| `-width width` | `8` | section width along shoreline in meters (2..40) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
