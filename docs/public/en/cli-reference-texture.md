@@ -5968,6 +5968,25 @@ kiln texcobblewet [flags]
 | `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color \`override\` |
 | `-wear factor` | `0.35` | surface wear, puddle pooling, and moss encroachment factor (0..1) |
 
+## kiln texslateroof
+
+Synthesize seamless procedural overlapping slate roof shingle PBR maps (rectangular Welsh slate, scalloped fish-scale, and weathered mossy slate).
+
+```sh
+kiln texslateroof [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeat` | `4` | shingle column repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for tile variation and weathering |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `rectangular` | slate roof shingle style (rectangular, scalloped, mossy) |
+| `-tint #RRGGBB` |  | optional slate base tint #RRGGBB hex \`color\` override |
+| `-wear wear` | `0.35` | weathering, chipping, and moss/lichen wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
