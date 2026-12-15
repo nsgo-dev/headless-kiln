@@ -25847,6 +25847,26 @@ kiln meshfirepit [flags]
 | `-style style` | `stone` | fire pit style: stone, viking, or modern |
 | `-width width` |  | overall pit width in meters (0 uses style default) |
 
+## kiln meshcampstove
+
+Generate a procedural suitcase dual-burner, backpacking canister, or tent wood-burning camp stove GLB.
+
+```sh
+kiln meshcampstove [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cookware` | `true` | include style-matched cookware (percolator/skillet, titanium mug, or cast-iron kettle) |
+| `-depth depth` |  | overall stove depth in metres (0 uses style default; range \[0.08, 3.0\]) |
+| `-height height` |  | overall stove height in metres (0 uses style default; range \[0.08, 3.5\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive glowing burner flames or firebox wood embers |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for flame, ember, and cookware detail variation |
+| `-style style` | `suitcase` | camp stove style: suitcase, canister, or woodstove |
+| `-width width` |  | overall stove width in metres (0 uses style default; range \[0.08, 3.0\]) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
