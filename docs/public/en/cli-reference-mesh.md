@@ -20895,6 +20895,27 @@ kiln meshcarwash [flags]
 | `-style style` | `gantry` | car wash style: gantry, selfserve, or truck |
 | `-width width` |  | wash bay or portal width in meters (0 uses style default; 3.0..12.0) |
 
+## kiln meshpressbrake
+
+Generate procedural sheet-metal press brake and stamping press GLBs (hydraulic, stamping, hframe).
+
+```sh
+kiln meshpressbrake [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `1.45` | overall frame depth along Z in metres (0.55..3.5) |
+| `-height metres` | `2.45` | overall machine height along Y in metres (1.2..4.2) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing CNC HMI screen, status indicator lamps, and work-zone LED |
+| `-material preset` |  | material preset: industrial, vintage, workshop, safety, or weathered (empty selects style default) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle tooling, hose, and workpiece variation |
+| `-stroke ratio` | `0.25` | ram stroke closure ratio from 0.0 (open) to 1.0 (closed) |
+| `-style style` | `hydraulic` | press style: hydraulic, stamping, or hframe |
+| `-width metres` | `2.6` | overall machine width along X in metres (0.65..5.5) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
