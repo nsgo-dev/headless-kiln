@@ -26068,6 +26068,26 @@ kiln meshoutpost [flags]
 | `-style style` | `scifi` | outpost style: scifi, military, or arctic |
 | `-width width` | `6` | outpost footprint width in meters (> 0) |
 
+## kiln meshsentrybox
+
+Generate procedural 3D sentry box and guard post GLBs (royal palace wooden box, military checkpoint kiosk, medieval stone bartizan turret).
+
+```sh
+kiln meshsentrybox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | footprint depth in metres (0 uses style default) |
+| `-detail` | `true` | include architectural ornaments and accessories (crest, barrier post, corbel brackets) |
+| `-height height` |  | overall height in metres (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate lantern, warning beacon, or iron wall torch |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-style style` | `royal` | sentry box style: royal, military, or stone |
+| `-width width` |  | footprint width in metres (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
