@@ -19923,6 +19923,26 @@ kiln meshfuelpump [flags]
 | `-style style` | `retro` | fuel pump style: retro (1950s chrome glass-globe), modern (multi-grade digital dispenser), or ev (sci-fi EV/hydrogen fast charger) |
 | `-width meters` |  | optional target width along X in meters (0 uses style default) |
 
+## kiln meshfirehydrant
+
+Generate procedural urban street fire hydrant & standpipe GLBs (american, european, industrial).
+
+```sh
+kiln meshfirehydrant [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bollards` |  | include protective sidewalk steel bollard guards flanking the hydrant |
+| `-chains` | `true` | include hanging brass retention chains attached to nozzle caps |
+| `-height height` | `0.88` | overall hydrant height in meters (0.40..2.50; auto-adjusted per style when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` |  | paint/material preset: red, yellow, green, blue, castiron, or weathered (empty uses style default) |
+| `-out file` |  | output GLB file (required) |
+| `-radius radius` | `0.11` | main barrel radius in meters (0.05..0.35; auto-adjusted per style when unset) |
+| `-seed seed` | `1` | deterministic PRNG seed for chain sag, bolt rotation, and rib variation |
+| `-style style` | `american` | fire hydrant style: american, european, or industrial |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
