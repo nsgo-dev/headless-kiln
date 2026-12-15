@@ -5816,6 +5816,25 @@ kiln texbrushedsteel [flags]
 | `-tint tint` | `steel` | metal alloy tint (steel, chrome, titanium, aluminum, bronze, gunmetal or #RRGGBB) |
 | `-wear wear` | `0.3` | smudge, scuff, oxidation, and scratch wear intensity (0..1) |
 
+## kiln texcarbonweave
+
+Generate seamless procedural glossy 2x2 twill carbon-fiber, Kevlar-carbon hybrid, and forged chopped-tow carbon PBR textures.
+
+```sh
+kiln texcarbonweave [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out path` |  | output directory, file prefix, or albedo PNG path for the 5-map PBR set (required) |
+| `-repeat repeat` | `8` | weave or chopped-tow pattern repeat count per tile (1..64) |
+| `-seed seed` | `42` | deterministic integer seed for filament, flake, and wear variation |
+| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `twill` | carbon-fiber composite style (twill, kevlar, forged) |
+| `-tint tint` | `none` | optional clearcoat or resin tint (none, charcoal, red, blue, gold, green, or #RRGGBB) |
+| `-wear wear` | `0.15` | clearcoat micro-scratch, scuffing, and resin-haze wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
