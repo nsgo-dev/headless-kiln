@@ -17399,6 +17399,25 @@ kiln meshkayakboat [flags]
 | `-style style` | `touring` | kayak style: touring, whitewater, or fishing |
 | `-width width` |  | kayak hull beam width along X in meters (0.40..1.80; 0 uses style default) |
 
+## kiln meshrowboatcraft
+
+Generate procedural wooden rowboat GLBs: clinker harbor dinghy, flat-bottomed river skiff, and ornate swan-prow fantasy shallop with paired oars (dinghy, skiff, shallop).
+
+```sh
+kiln meshrowboatcraft [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hull depth (length) along Z in meters (0 uses style default) |
+| `-height height` |  | overall height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-oars` | `true` | include paired wooden oars with leather collars in oarlocks |
+| `-seed seed` | `1` | deterministic PRNG seed for plank variation, rope coil, and accessory placement |
+| `-style style` | `dinghy` | rowboat style: dinghy, skiff, or shallop |
+| `-width width` |  | overall beam width along X in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
