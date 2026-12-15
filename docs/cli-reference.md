@@ -21985,6 +21985,26 @@ kiln meshspellbook [flags]
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for page flutter, stack rotation, and rune variation |
 
+## kiln meshrunestone
+
+Generate procedural RPG waystone, Nordic runestone, shattered arcane pillar, Celtic druid stone, obsidian stele, and shrine GLBs.
+
+```sh
+kiln meshrunestone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `granite` | stone surface finish: granite, mossy, obsidian, sandstone, or marble |
+| `-glow` | `true` | include emissive carved rune channels, arcane core, and shrine flames |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss` | `true` | include mossy caps and base accents |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `nordic` | runestone preset: nordic, waystone, shattered, celtic, obsidian, or shrine |
+| `-rune-color color` | `cyan` | emissive rune color: cyan, gold, crimson, emerald, or violet |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for weathering, boulders, and glyph variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
