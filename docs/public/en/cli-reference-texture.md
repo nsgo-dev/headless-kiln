@@ -6481,6 +6481,25 @@ kiln texfabricvelvet [flags]
 | `-tint override` |  | optional hex color override (e.g. #8B1A2B or 1A6B3C) |
 | `-wear wear` | `0.15` | fabric rubbing, fray, and aging wear intensity (0..1) |
 
+## kiln texhologrid
+
+Synthesize seamless procedural sci-fi tactical holographic floor grid, cyberpunk neon circuit deck, and alien hexagonal energy-field matrix PBR textures.
+
+```sh
+kiln texhologrid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for synthesized PBR PNG maps (required) |
+| `-repeat repeat` | `4` | grid pattern repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for circuit routing, noise, and wear |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `tactical` | holographic grid style (tactical, cyber, alien) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for energy grid and glow |
+| `-wear intensity` | `0.25` | surface scuffing, micro-scratch, and wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
