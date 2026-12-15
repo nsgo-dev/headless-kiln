@@ -23504,6 +23504,25 @@ kiln meshoven [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 
+## kiln meshmannequin
+
+Generate procedural fashion, tailor, artist, crash-test, horror, and cyber mannequin GLBs.
+
+```sh
+kiln meshmannequin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` |  | surface finish: white, linen, wood, yellow, chrome, or weathered (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-pose pose` |  | mannequin pose: neutral, contrapposto, action, or seated (empty uses preset default) |
+| `-preset preset` | `fashion` | mannequin preset: fashion, tailor, artist, crashtest, horror, or cyber |
+| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for pose, crack, and detail variation |
+| `-stand` | `true` | include circular glass/wood display plinth or tripod pedestal |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
