@@ -19594,6 +19594,27 @@ kiln meshcargoplane [flags]
 | `-style style` | `military` | cargo aircraft style: military, bush, or dropship |
 | `-wingspan wingspan` |  | overall wingspan in meters (0 = style default, or 12.0..70.0) |
 
+## kiln meshsilobunker
+
+Generate procedural missile silo and underground bunker hatch GLBs (icbm, pillbox, orbital).
+
+```sh
+kiln meshsilobunker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall apron depth in meters (0 uses style default; 6.0..80.0) |
+| `-height height` |  | superstructure height in meters (0 uses style default; 2.0..24.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive perimeter warning strobe lights and interior shaft illumination |
+| `-material preset` | `concrete` | material preset: concrete, weathered, olive, arctic, or titanium |
+| `-open fraction` | `0.35` | blast door opening fraction in \[0.0, 1.0\] (0 = sealed, 1 = fully open) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for conduit, bollard, and hardware variation |
+| `-style style` | `icbm` | silo bunker style: icbm, pillbox, or orbital |
+| `-width width` |  | overall apron width in meters (0 uses style default; 6.0..60.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
