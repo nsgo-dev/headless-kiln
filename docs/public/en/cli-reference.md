@@ -25141,6 +25141,27 @@ kiln meshcrystallamp [flags]
 | `-style style` | `elven` | crystal lamp style: elven, dwarven, or lantern |
 | `-width metres` |  | optional overall width in metres (0 uses style default) |
 
+## kiln meshgolempedestal
+
+Generate procedural fantasy golem pedestal, clockwork automaton cradle, and arcane construct dais GLBs (stone, clockwork, arcane).
+
+```sh
+kiln meshgolempedestal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-awakened` | `true` | enable glowing rune/power core emission and active construct posture |
+| `-depth depth` | `3.2` | overall pedestal depth in meters (> 0) |
+| `-height height` | `3.8` | overall construct and pedestal height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pillars pillars` | `4` | flanking ward-stone pillars, restraint arms, or obelisk anchor pillars (0..8) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle weathered stone, gear, and rune variation |
+| `-style style` | `stone` | pedestal style: stone, clockwork, or arcane |
+| `-tiers tiers` | `3` | stepped plinth or concentric ring tiers count (1..6) |
+| `-width width` | `3.2` | overall pedestal width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
