@@ -18576,6 +18576,33 @@ kiln meshdrill [flags]
 | `-segments segments` | `24` | radial mesh segments (8..64) |
 | `-steel-color color` | `#c8d0d8` | hardened-steel drill bit and cutter color in #RRGGBB hex |
 
+## kiln meshyacht
+
+Generate procedural superyacht, sport cruiser, sailing sloop, classic mahogany runabout, and catamaran yacht GLBs.
+
+```sh
+kiln meshyacht [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | underwater light, pool, and accent color in #RRGGBB hex (empty uses preset default) |
+| `-beam beam` |  | hull beam width in meters (0 uses preset default) |
+| `-deck-color color` |  | teak or mahogany deck color in #RRGGBB hex (empty uses preset default) |
+| `-decks decks` |  | number of superstructure decks (1..5; 0 uses preset default) |
+| `-glass-color color` |  | cabin window and windscreen color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | hull and cabin height in meters (0 uses preset default) |
+| `-hull-color color` |  | sculpted hull color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall yacht length in meters (0 uses preset default) |
+| `-mast-height height` |  | mast or radar tower height in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `superyacht` | yacht preset: superyacht, sport, sailing, runabout, or catamaran |
+| `-sails` |  | include billowing mainsail and jib sails (defaults true for sailing and catamaran) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments segments` | `24` | hull and curve segments (8..64) |
+| `-trim-color color` |  | chrome railing, mast, and hardware color in #RRGGBB hex (empty uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
