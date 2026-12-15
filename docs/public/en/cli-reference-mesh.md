@@ -20241,6 +20241,27 @@ kiln meshmedbaybed [flags]
 | `-style style` | `biobed` | medbay bed style: biobed, icu, or field |
 | `-width width` | `0.95` | bed overall width in meters (0.55..1.8) |
 
+## kiln meshfuseboxwall
+
+Generate procedural wall electrical breaker and fuse box GLBs (industrial, residential, rusty).
+
+```sh
+kiln meshfuseboxwall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.22` | enclosure depth in meters (> 0) |
+| `-height height` | `0.68` | enclosure height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | enable glowing live-power pilot lamp and internal bus indicator |
+| `-material preset` | `auto` | enclosure finish preset: auto, enamel, steel, olive, or rust |
+| `-open opening` |  | hinged front access door opening fraction (0..1) |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for breaker toggles, fuse slots, and conduit layout |
+| `-style style` | `industrial` | fuse box style: industrial, residential, or rusty |
+| `-width width` | `0.48` | enclosure width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
