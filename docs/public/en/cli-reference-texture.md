@@ -5664,6 +5664,25 @@ kiln texsnowtrack [flags]
 | `-tint tint` | `fresh` | snow and ice color tint (fresh, alpine, slush, twilight) |
 | `-wear wear` | `0.35` | compaction, slush thaw, and grit wear intensity (0..1) |
 
+## kiln texpinebark
+
+Synthesize seamless procedural ponderosa pine, redwood fibrous, and wildfire-charred conifer bark PBR textures.
+
+```sh
+kiln texpinebark [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeat` | `4` | periodic bark plate or ridge repeat frequency (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for bark plates and fissures |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `ponderosa` | conifer bark style (ponderosa, redwood, charred) |
+| `-tint #RGB` |  | optional #RGB or \`#RRGGBB\` hex tint applied to bark albedo |
+| `-wear wear` | `0.3` | bark weathering, flaking, moss, or ash wear factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
