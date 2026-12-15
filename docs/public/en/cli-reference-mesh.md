@@ -18248,6 +18248,25 @@ kiln meshpokertable [flags]
 | `-style style` | `casino` | poker table style: casino, saloon, or vip |
 | `-width width` |  | overall table width in meters (0 = style default) |
 
+## kiln meshdrumwar
+
+Generate procedural Japanese odaiko war drum, tribal hide battle drum, and Napoleonic military parade drum GLBs.
+
+```sh
+kiln meshdrumwar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.2` | overall drum assembly depth in meters (> 0) |
+| `-height height` | `1.8` | overall drum assembly height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop and detail variation |
+| `-sticks` | `true` | include pair of drumsticks or mallets on stand or drumhead |
+| `-style style` | `odaiko` | drum style: odaiko, tribal, or parade |
+| `-width width` | `1.4` | overall drum assembly width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
