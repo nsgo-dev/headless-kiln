@@ -7374,6 +7374,25 @@ kiln texcopperpatina [flags]
 | `-tint tint` | `verdigris` | metal alloy and patina tint (verdigris, copper, bronze, brass, antique) |
 | `-wear wear` | `0.45` | verdigris oxidation and patina buildup wear (0..1) |
 
+## kiln texmossystone
+
+Synthesize seamless procedural overgrown mossy ruin stone, temple masonry, fieldstone wall, and damp dungeon cobble PBR textures.
+
+```sh
+kiln texmossystone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | masonry pattern tile repeats per edge (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for surface variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `temple` | mossy stone masonry style (temple, fieldstone, dungeon) |
+| `-tint tint` | `jungle` | stone and moss color tint (jungle, granite, sandstone, slate, limestone) |
+| `-wear wear` | `0.45` | moss, lichen, and overgrowth wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
