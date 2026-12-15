@@ -23702,6 +23702,25 @@ kiln meshhotdogcart [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
 | `-umbrella` | `true` | include tall striped octagonal vendor umbrella or canopy |
 
+## kiln meshwatercooler
+
+Generate procedural water cooler, drinking fountain, bottle-filler station, vintage crock, and spare jug rack GLBs (office, fountain, bottlefiller, modern, vintage, rack).
+
+```sh
+kiln meshwatercooler [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | cabinet color scheme: white, black, steel, or beige (empty uses preset default) |
+| `-cups` | `true` | include side paper-cup dispenser tube and wastebasket |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-level level` | `0.72` | water fill level inside translucent jug (0.2..0.95) |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `office` | water cooler preset: office, fountain, bottlefiller, modern, vintage, or rack |
+| `-scale scale` | `1` | uniform model scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for bubbles and prop micro-variation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
