@@ -18740,6 +18740,26 @@ kiln meshbarcounter [flags]
 | `-style style` | `pub` | bar counter style: pub, saloon, or neon |
 | `-width width` | `3.6` | counter width along X in meters (> 0) |
 
+## kiln meshchimneystack
+
+Generate procedural architectural chimney stack and industrial factory smokestack GLBs (victorian, factory, stone).
+
+```sh
+kiln meshchimneystack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target overall depth in meters (0 = style default) |
+| `-height meters` |  | target overall height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing red aviation warning beacons on factory or hearth ember glow on stone |
+| `-o file` |  | output GLB file (required) |
+| `-pots int` | `3` | number of terracotta chimney pots on victorian style (1..4) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry relief, cobbles, and weathering |
+| `-style style` | `victorian` | chimney style: victorian, factory, or stone |
+| `-width meters` |  | target overall width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
