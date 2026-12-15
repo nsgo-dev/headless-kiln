@@ -25579,6 +25579,26 @@ kiln meshsmithy [flags]
 | `-style style` | `village` | smithy style: village, field, or dwarven |
 | `-width metres` | `3.2` | overall station width in metres (> 0) |
 
+## kiln meshigloo
+
+Generate procedural arctic snow-block igloo, glacial ice dome, and sci-fi polar outpost geodesic igloo GLBs.
+
+```sh
+kiln meshigloo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-courses courses` | `7` | number of snow-block or panel courses (4..14) |
+| `-depth meters` | `5.4` | overall footprint depth including entry tunnel along Z in meters in \[2.5, 25.0\] |
+| `-height meters` | `2.5` | dome crown height above Y=0 in meters in \[1.4, 14.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate warm interior hearth, lantern, or porthole glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for block jitter, snowdrifts, and icicles |
+| `-style style` | `snow` | igloo style: snow, ice, or outpost |
+| `-width meters` | `4` | dome diameter along X in meters in \[2.0, 20.0\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
