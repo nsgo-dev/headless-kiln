@@ -15655,6 +15655,26 @@ kiln meshbasketballhoop [flags]
 | `-style style` | `street` | hoop style: street, arena, or driveway |
 | `-width width` | `1.83` | backboard reference width in meters (> 0) |
 
+## kiln meshbookbindery
+
+Generate procedural artisan bookbinding standing press, sewing frame, guillotine cutter, and leather-bound folio GLBs (press, sewing, workshop).
+
+```sh
+kiln meshbookbindery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-books books` | `5` | number of stacked/clamped books or parchment signatures (1..24) |
+| `-depth depth` | `0.72` | workbench depth in meters (0.35..2.5) |
+| `-height height` | `0.84` | workbench tabletop height in meters (0.35..2.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-press amount` | `0.65` | screw/platen compression amount (0.0 open .. 1.0 compressed) |
+| `-seed seed` | `1` | deterministic PRNG seed for folio stacking and tool micro-variation |
+| `-style style` | `press` | bookbindery style: press, sewing, or workshop |
+| `-width width` | `1.25` | workbench width in meters (0.45..4.0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
