@@ -5246,6 +5246,25 @@ kiln texshoji [flags]
 | `-tint tint` | `hinoki` | wood and washi color tint (hinoki, cedar, smoked, ebony, ivory) |
 | `-wear wear` | `0.2` | paper aging, foxing, and wood patina wear (0..1) |
 
+## kiln texazulejo
+
+Synthesize seamless procedural Portuguese & Spanish hand-painted azulejo glazed ceramic tile PBR textures (albedo, normal, roughness, ao, height).
+
+```sh
+kiln texazulejo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | tile repeats per axis (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for brushwork and kiln variation |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `lisbon` | azulejo ceramic style (lisbon, moorish, talavera) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex glaze tint for primary pigment |
+| `-wear amount` | `0.18` | glaze craquelure, chipping, and grout aging amount (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
