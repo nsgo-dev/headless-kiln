@@ -25886,6 +25886,27 @@ kiln meshguardtower [flags]
 | `-style style` | `military` | guard tower style: military, frontier, or scifi |
 | `-width width` | `3.2` | tower footprint width in meters (1.5..12.0) |
 
+## kiln meshwaterfountain
+
+Generate a procedural drinking fountain or garden water basin GLB (park, wall, or tsukubai).
+
+```sh
+kiln meshwaterfountain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` |  | target depth in meters (0 uses style default; range \[0.2, 4.0\]) |
+| `-dogbowl` | `true` | include lower cast-iron pet drinking bowl on park style |
+| `-height meters` |  | target height in meters (0 uses style default; range \[0.2, 3.0\]) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-scale scale` | `1` | uniform scale multiplier in \[0.2, 5.0\] |
+| `-seed seed` | `1` | deterministic PRNG seed for organic stone, pebble, and bamboo variation |
+| `-style style` | `park` | fountain style: park (fluted cast-iron pedestal), wall (dual-height stainless bubbler), or tsukubai (Japanese granite & bamboo basin) |
+| `-water` | `true` | include translucent water surface and pouring/bubbler stream |
+| `-width meters` |  | target width in meters (0 uses style default; range \[0.2, 4.0\]) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
