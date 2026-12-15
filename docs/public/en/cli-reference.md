@@ -23940,6 +23940,25 @@ kiln meshspotlight [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for cable, shutter, and accent variation |
 | `-tilt angle` | `15` | lamp pitch angle in degrees (-45..75) |
 
+## kiln meshpotterywheel
+
+Generate procedural pottery wheel and ceramicist workshop GLBs (studio, kickwheel, japanese, workshop, tabletop, ancient).
+
+```sh
+kiln meshpotterywheel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-finish finish` | `studio` | wheel frame material finish: studio, oak, cedar, stone, or weathered |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `studio` | pottery wheel preset: studio, kickwheel, japanese, workshop, tabletop, or ancient |
+| `-scale scale` | `1` | uniform model scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for ceramic and prop variation |
+| `-stool` | `true` | include potter's stool and water bucket accessories |
+| `-vessel vessel` | `vase` | wet clay vessel on the wheelhead: vase, bowl, amphora, teapot, or none |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
