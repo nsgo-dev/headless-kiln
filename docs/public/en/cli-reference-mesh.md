@@ -17874,6 +17874,27 @@ kiln meshmortar [flags]
 | `-style style` | `infantry` | mortar style: infantry, siege, or plasma |
 | `-width width` |  | footprint width in meters (0 uses style default; 0.4..6) |
 
+## kiln meshgrandfather
+
+Generate procedural tall-case grandfather clock GLBs (Georgian mahogany, Gothic mansion, and steampunk observatory).
+
+```sh
+kiln meshgrandfather [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall clock plinth depth in meters (0 = style default) |
+| `-height height` |  | overall clock height in meters (0 = style default) |
+| `-hour hours` | `10.15` | clock hand time position in hours (0.0..12.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable softly backlit moonphase, clock dial, and vacuum tube glow |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for chime weight stagger and mechanical details |
+| `-style style` | `georgian` | clock style: georgian, gothic, or steampunk |
+| `-swing degrees` | `8` | pendulum swing angle in degrees (-15..15) |
+| `-width width` |  | overall clock plinth width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
