@@ -15936,6 +15936,26 @@ kiln meshobservatorydome [flags]
 | `-style style` | `classic` | observatory style: classic, modern, or steampunk |
 | `-width width` | `8` | overall observatory footprint width in meters (> 0) |
 
+## kiln meshseismograph
+
+Generate procedural vintage rotating-drum seismograph, glass-cased observatory barograph, and field geophone station GLBs.
+
+```sh
+kiln meshseismograph [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall assembly depth in meters (0 = style default) |
+| `-height height` |  | overall assembly height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include emissive calibration lamp, status LEDs, or digital waveform display |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for seismogram waveform phase and detail variation |
+| `-style style` | `vintage` | seismograph style: vintage, cased, or field |
+| `-tremor amplitude` | `0.35` | seismic tremor amplitude (0.0..1.0) controlling stylus deflection and waveform spikes |
+| `-width width` |  | overall assembly width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
