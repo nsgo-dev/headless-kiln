@@ -6880,6 +6880,25 @@ kiln texrubbergrid [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB or \`#RGB\` hex base rubber color override |
 | `-wear wear` | `0.25` | surface wear, scuffing, and dust accumulation factor (0..1) |
 
+## kiln texcheckerplate
+
+Synthesize seamless procedural industrial diamond-tread steel, 5-bar brushed aluminum, and rusted catwalk checker plate PBR textures.
+
+```sh
+kiln texcheckerplate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory (or .png base path) for PBR PNG maps (required) |
+| `-repeat repeats` | `4` | checker pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for mill-scale, scuffs, and rust |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `steel` | checker plate style (steel, aluminum, rusted) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex base metal tint override |
+| `-wear wear` | `0.3` | surface wear, boot scuffs, grime, and rust factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
