@@ -25359,6 +25359,27 @@ kiln mesharmorstand [flags]
 | `-weapon` | `true` | include mounted display weapon (longsword, katana, or bearded axe) |
 | `-width metres` | `0.78` | overall stand width in metres (0.25..4.0) |
 
+## kiln meshspikewall
+
+Generate procedural dungeon spike floor trap, crushing spiked corridor wall, and medieval cheval-de-frise barricade GLBs.
+
+```sh
+kiln meshspikewall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` |  | spike grid columns or stakes per tier (0 uses style default) |
+| `-depth depth` |  | overall depth along Z in meters (0 uses style default) |
+| `-extend factor` | `1` | spike extension or deployment factor in \[0, 1\] |
+| `-height height` |  | overall height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rows rows` |  | spike grid rows or stake tiers (0 uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry, spike, and ballast variation |
+| `-style style` | `floor` | spike trap or barrier style: floor, crusher, or barricade |
+| `-width width` |  | overall width along X in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
