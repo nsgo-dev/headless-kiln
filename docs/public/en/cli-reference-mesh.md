@@ -17418,6 +17418,25 @@ kiln meshrowboatcraft [flags]
 | `-style style` | `dinghy` | rowboat style: dinghy, skiff, or shallop |
 | `-width width` |  | overall beam width along X in meters (0 uses style default) |
 
+## kiln meshsailboatcraft
+
+Generate procedural sailing craft GLBs (sloop, cutter, outrigger).
+
+```sh
+kiln meshsailboatcraft [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth meters` | `8.5` | overall hull length along Z in meters (2..60) |
+| `-height meters` | `9.6` | overall masthead height in meters (2..60) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-sail factor` | `0.75` | sail wind-billow/fill factor (0..1) |
+| `-seed seed` | `1` | deterministic PRNG seed for sail ripple, rigging, and deck details |
+| `-style style` | `sloop` | sailing craft style: sloop, cutter, or outrigger |
+| `-width meters` | `2.8` | overall beam/width in meters (0.8..25) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
