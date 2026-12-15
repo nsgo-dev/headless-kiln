@@ -20748,6 +20748,27 @@ kiln meshaircompressor [flags]
 | `-style style` | `horizontal` | compressor style: horizontal, vertical, or trailer |
 | `-width metres` |  | overall compressor width in metres (0 uses style default) |
 
+## kiln meshcnclathe
+
+Generate procedural machine-shop metal lathe and CNC turning center GLBs (manual, cnc, turret).
+
+```sh
+kiln meshcnclathe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall machine height along Y in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall bed length along X in meters (0 uses style default) |
+| `-lit` | `true` | illuminate CNC DRO screen, overhead worklamp, and status beacon |
+| `-material preset` | `default` | finish preset: default, machine-gray, machinery-green, haas-white, oilfield-yellow, cobalt-blue, or weathered |
+| `-open opening` |  | sliding safety door or chuck guard opening fraction in \[0, 1\] |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for carriage, chuck, and workpiece variation |
+| `-style style` | `cnc` | lathe style: manual, cnc, or turret |
+| `-width width` |  | overall machine width (depth) along Z in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
