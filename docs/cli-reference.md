@@ -18083,6 +18083,33 @@ kiln meshpolicestation [flags]
 | `-wall-color color` |  | primary masonry, concrete, or armor wall color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | building footprint width in meters (0 uses preset default) |
 
+## kiln meshcarnival
+
+Generate procedural carnival booth, ticket kiosk, high-striker, funhouse arch, and midway arcade GLBs.
+
+```sh
+kiln meshcarnival [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bays bays` | `3` | midway arcade bays or shelf divisions (1..8) |
+| `-bulbs bulbs` | `16` | emissive marquee bulbs count (0..64) |
+| `-depth depth` | `2.2` | overall prop depth in meters (> 0) |
+| `-gold color` | `#d4a238` | brass bell, finial, and trim color in #RRGGBB hex |
+| `-height height` | `3.4` | overall prop height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light color` | `#ffcf60` | emissive marquee bulb and neon sign color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `booth` | carnival preset: booth, ticket, striker, funhouse, or midway |
+| `-seed seed` | `1` | deterministic PRNG seed for prize and prop variation |
+| `-segments segments` | `16` | radial lathe and arch segments (6..48) |
+| `-stripe-a color` | `#d62828` | primary stripe and curtain color in #RRGGBB hex |
+| `-stripe-b color` | `#f7f1e1` | secondary stripe and panel color in #RRGGBB hex |
+| `-stripes stripes` | `8` | awning and panel stripes count (2..32) |
+| `-width width` | `3.2` | overall prop width in meters (> 0) |
+| `-wood color` | `#6d4528` | painted timber booth and counter color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
