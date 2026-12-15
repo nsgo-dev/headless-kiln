@@ -18720,6 +18720,26 @@ kiln meshvanity [flags]
 | `-style style` | `victorian` | vanity style: victorian, backstage, or artdeco |
 | `-width width` |  | vanity desk width in meters (0 uses style default) |
 
+## kiln meshbarcounter
+
+Generate procedural pub, saloon, and neon nightclub bar counters with footrails, taps, bottles, and barstools.
+
+```sh
+kiln meshbarcounter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.2` | counter assembly depth along Z in meters (> 0) |
+| `-height height` | `1.12` | countertop height along +Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing under-bar LED strips, tap medallions, and signage |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bottle, glass, and stool placement variation |
+| `-stools int` | `3` | number of barstools lined up along the front rail (0..5) |
+| `-style style` | `pub` | bar counter style: pub, saloon, or neon |
+| `-width width` | `3.6` | counter width along X in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
