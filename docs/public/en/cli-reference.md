@@ -24368,6 +24368,27 @@ kiln meshhangardoor [flags]
 | `-style style` | `blast` | hangar door style: blast, iris, or forcefield |
 | `-width width` | `12` | overall portal frame width in meters (3.0..48.0) |
 
+## kiln meshdropcrate
+
+Generate procedural orbital supply drop crates, tactical airdrop pallets, and medical relief drop containers as GLBs (orbital, airdrop, medical).
+
+```sh
+kiln meshdropcrate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beacon` | `true` | include locator beacon strobe, smoke flare, or signal mast |
+| `-depth depth` | `1` | crate body depth along Z in meters (> 0) |
+| `-harness` | `true` | include parachute harness, D-rings, or retro-thruster ring |
+| `-height height` | `1.1` | crate body height along Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lid-open factor` |  | hatch or lid opening factor in \[0, 1\] |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for panel, bolt, and trim variation |
+| `-style style` | `orbital` | drop crate style: orbital, airdrop, or medical |
+| `-width width` | `1.2` | crate body width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
