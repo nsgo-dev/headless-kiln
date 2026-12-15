@@ -16163,6 +16163,26 @@ kiln meshplane [flags]
 | `-trim-color #RRGGBB` |  | optional sRGB #RRGGBB override for stripes, struts, and trim accents |
 | `-wingspan metres` |  | wing tip-to-tip span in metres (0 uses style default: 9.5m biplane/fighter, 12.5m jet/seaplane, 24m airliner) |
 
+## kiln meshtruck
+
+Generate procedural commercial and utility trucks (pickup, semi, dump, military, fire) as multi-material PBR GLB.
+
+```sh
+kiln meshtruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bed-angle angle` |  | dump bed tilt angle in degrees in \[0, 45\] (used by dump style) |
+| `-body-color #RRGGBB` |  | painted cab/body material sRGB #RRGGBB base color (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall truck length in metres (0 uses style default: 5.4m pickup, 7.2m semi/dump/military, 8.5m fire) |
+| `-lit` | `true` | illuminate headlights, taillights, and fire-truck emergency lightbar |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `pickup` | truck style: pickup, semi, dump, military, or fire |
+| `-trim-color #RRGGBB` |  | chrome/steel trim material sRGB #RRGGBB base color (empty uses style default) |
+| `-wheel-color #RRGGBB` |  | rubber tire material sRGB #RRGGBB base color (empty uses default dark rubber) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
