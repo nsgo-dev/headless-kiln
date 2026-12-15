@@ -14963,6 +14963,25 @@ kiln meshticketbooth [flags]
 | `-style style` | `carnival` | booth style: carnival, cinema, or park |
 | `-width width` | `1.8` | overall booth width in meters (> 0) |
 
+## kiln meshfortunebox
+
+Generate procedural fortune-teller automaton booth, Shinto omikuji box, and steampunk oracle cabinet GLBs.
+
+```sh
+kiln meshfortunebox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall cabinet depth in meters (0 uses style default) |
+| `-height height` |  | overall cabinet height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing crystal ball, marquee bulbs, and shrine lantern lights |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for slip, drapery, and clockwork variation |
+| `-style style` | `automaton` | fortune cabinet style: automaton, omikuji, or oracle |
+| `-width width` |  | overall cabinet width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
