@@ -16275,6 +16275,28 @@ kiln meshcementmixer [flags]
 | `-style style` | `truck` | cement mixer style: truck, portable, or trailer |
 | `-width width` |  | overall mixer width in meters (0 uses style default) |
 
+## kiln meshcranetruck
+
+Generate procedural mobile hydraulic crane truck, utility bucket cherry-picker truck, and heavy wrecker tow crane GLBs (mobile, utility, wrecker).
+
+```sh
+kiln meshcranetruck [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall truck depth (length) in meters (0 uses style default) |
+| `-elev angle` | `38` | boom elevation angle in degrees (10..75) |
+| `-height height` |  | overall cab/chassis reference height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing headlights and amber warning beacons |
+| `-o file` |  | output GLB file (required) |
+| `-outriggers` | `true` | extend stabilizing outrigger legs and ground pads |
+| `-seed seed` | `1` | deterministic PRNG seed for panel and wheel micro-detail |
+| `-slew angle` |  | turret slewing angle in degrees (-180..180) |
+| `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker |
+| `-width width` |  | overall chassis width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
