@@ -6006,6 +6006,25 @@ kiln texterrazzotile [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for binder tint |
 | `-wear wear` | `0.15` | surface scuffing, micro-pitting, and matte wear intensity (0..1) |
 
+## kiln texmudcrack
+
+Synthesize seamless procedural sun-baked cracked mud, alkali salt-flat polygon crust, and damp river-silt PBR textures.
+
+```sh
+kiln texmudcrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-repeat repeat` | `4` | periodic polygon plate repeat count per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for polygon layout and surface detail |
+| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-style style` | `baked` | mud-crack material style (baked, saltflat, damp) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override |
+| `-wear wear` | `0.35` | desiccation, dust, erosion, and sub-crack wear intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
