@@ -17220,6 +17220,32 @@ kiln meshrefinery [flags]
 | `-towers towers` | `3` | number of cracking or scrubber towers (1..8) |
 | `-width width` | `18` | overall Z footprint width in meters (> 0) |
 
+## kiln meshpowerplant
+
+Generate procedural power plant landmark GLBs (nuclear, thermal, geothermal, solar, fusion).
+
+```sh
+kiln meshpowerplant [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-concrete-color color` |  | concrete or brick base color in #RRGGBB hex (default depends on preset) |
+| `-glow-color color` |  | emissive beacon, solar receiver, or plasma color in #RRGGBB hex (default depends on preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `84` | station footprint length along X in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `nuclear` | power plant preset: nuclear, thermal, geothermal, solar, or fusion |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-segments segments` | `28` | radial lathe segments for towers, domes, and stacks (12..64) |
+| `-stacks stacks` | `2` | number of exhaust stacks, fan cells offset, or switchyard pylons (1..4) |
+| `-steel-color color` |  | industrial steel cladding and pipe color in #RRGGBB hex (default depends on preset) |
+| `-tower-height height` | `48` | primary tower or stack height in meters (> 0) |
+| `-towers towers` | `2` | number of primary cooling towers, drums, tanks, or plasma conduits (1..4) |
+| `-trim-color color` |  | structural trim, louver, and mirror color in #RRGGBB hex (default depends on preset) |
+| `-warning-color color` |  | aviation warning stripe and insulator color in #RRGGBB hex (default depends on preset) |
+| `-width width` | `56` | station footprint width along Z in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
