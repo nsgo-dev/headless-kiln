@@ -25300,6 +25300,25 @@ kiln meshpendulumtrap [flags]
 | `-swing degrees` | `22` | pendulum swing pose degrees (-75..75) |
 | `-width width` | `3.6` | overall corridor archway span width in meters (> 0) |
 
+## kiln meshportcullis
+
+Generate procedural castle, dungeon, and fortress iron portcullis gatehouse GLBs.
+
+```sh
+kiln meshportcullis [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `1.3` | stone wall depth in meters (0.5..6) |
+| `-height height` | `4.4` | overall archway height in meters (2.2..16) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open factor` | `0.25` | portcullis grate lift factor in \[0, 1\] (0 = sealed, 1 = raised) |
+| `-seed seed` | `1` | deterministic PRNG seed for masonry and iron variation |
+| `-style style` | `castle` | portcullis style: castle, dungeon, or fortress |
+| `-width width` | `3.6` | overall archway width in meters (1.5..16) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
