@@ -16125,6 +16125,25 @@ kiln meshrocket [flags]
 | `-style style` | `retro` | rocket style: retro, orbital, booster, lander, or missile |
 | `-trim-color #RRGGBB` |  | optional fins, foil, or landing-leg sRGB #RRGGBB colour override |
 
+## kiln meshcar
+
+Generate a procedural stylized low-poly vehicle GLB (sedan, sports, suv, police, hovercar).
+
+```sh
+kiln meshcar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` |  | optional painted car body sRGB #RRGGBB colour override |
+| `-glass-color #RRGGBB` |  | optional tinted cabin glass sRGB #RRGGBB colour override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | overall vehicle length in metres (0 = realistic ~4.4m style default) |
+| `-lit` | `true` | illuminate headlights, taillights, and police lightbar or hover thrusters |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `sedan` | vehicle style: sedan, sports, suv, police, or hovercar |
+| `-wheel-color #RRGGBB` |  | optional rubber tire sRGB #RRGGBB colour override |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
