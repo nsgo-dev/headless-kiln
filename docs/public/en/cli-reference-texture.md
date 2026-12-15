@@ -6443,6 +6443,25 @@ kiln texcarpetpersian [flags]
 | `-tint color` |  | optional hex color override for primary carpet field (e.g. #8B1E24) |
 | `-wear wear` | `0.18` | foot-traffic fading and pile wear intensity (0..1) |
 
+## kiln texcrystalvein
+
+Synthesize seamless procedural fantasy cave crystal ore vein PBR maps (amethyst geode seam, cyan mana-quartz matrix, emerald cavern pockets).
+
+```sh
+kiln texcrystalvein [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for synthesized PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-repeat repeat` | `3` | periodic vein network repeat frequency per tile (1..16) |
+| `-seed seed` | `1` | deterministic integer seed for fractures, veins, and crystal facets |
+| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `amethyst` | crystal ore vein style (amethyst, mana, emerald) |
+| `-tint #RRGGBB` |  | optional crystal #RRGGBB hex \`color\` override |
+| `-wear wear` | `0.35` | cavern dust, crystal chipping, and rock erosion wear (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
