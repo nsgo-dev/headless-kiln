@@ -14582,6 +14582,28 @@ kiln meshicebox [flags]
 | `-style style` | `antique` | icebox style: antique, store, or merchandiser |
 | `-width metres` |  | cabinet width in metres (0 uses style default) |
 
+## kiln meshhorsewagon
+
+Generate procedural medieval farm hay wagon, frontier buckboard cargo wagon, and royal enclosed town carriage GLBs.
+
+```sh
+kiln meshhorsewagon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cargo` | `true` | include style-specific cargo, crates, hay bales, luggage, and lamps |
+| `-depth depth` |  | wagon body depth in meters (0 uses style default, otherwise 1.5..6.0) |
+| `-height height` |  | overall wagon height in meters (0 uses style default, otherwise 1.0..4.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable warm emissive glow on hanging lanterns and brass coach lamps |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cargo and spoke variation |
+| `-spokes wheel` |  | spokes per wheel (0 uses style default, otherwise 6..20) |
+| `-steer angle` |  | front axle steering angle in degrees (-35..35) |
+| `-style style` | `haywagon` | wagon style: haywagon, buckboard, or carriage |
+| `-width width` |  | wagon body width in meters (0 uses style default, otherwise 0.8..3.2) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
