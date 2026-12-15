@@ -17773,6 +17773,26 @@ kiln meshchandeliers [flags]
 | `-style style` | `iron` | chandelier style: iron, crystal, or antler |
 | `-width width` |  | overall chandelier width along X in meters (0 = style default) |
 
+## kiln meshbookcase
+
+Generate procedural towering wizard library bookcase, Victorian mahogany glass-front bookcase, and rustic dungeon/tavern bookshelf GLBs.
+
+```sh
+kiln meshbookcase [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall bookcase depth in meters (0 = style default) |
+| `-fill density` | `0.8` | shelf book and curio density in \[0.0, 1.0\] |
+| `-height height` |  | overall bookcase height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for books, leans, scrolls, and curios |
+| `-shelves tiers` | `5` | number of horizontal shelf tiers in \[3, 7\] |
+| `-style style` | `wizard` | bookcase style: wizard, victorian, or rustic |
+| `-width width` |  | overall bookcase width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
