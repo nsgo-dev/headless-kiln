@@ -20556,6 +20556,30 @@ kiln meshcabletray [flags]
 | `-style style` | `ladder` | cable tray style: ladder, basket, or scifi |
 | `-width width` | `0.6` | overall cable tray width along X in meters (> 0) |
 
+## kiln meshventduct
+
+Generate procedural rectangular galvanized ceiling ductwork, spiral-seam exposed loft air ducts with 90-degree elbow, and sci-fi armored bulkhead exhaust shafts with louvered grilles and exhaust fans.
+
+```sh
+kiln meshventduct [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fan` | `true` | include interior exhaust fan rotor and shroud assembly |
+| `-hangers` | `true` | include threaded steel ceiling hanger trapeze brackets |
+| `-height height` | `0.48` | duct cross-section height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `3.6` | overall duct run length in meters (> 0) |
+| `-lit` | `true` | enable warning beacon and status indicator lights |
+| `-material material` | `galvanized` | surface material preset: galvanized, brushed, painted, weathered, or gunmetal (spiral defaults to brushed, scifi defaults to gunmetal) |
+| `-open` |  | swing hinged access vent cover open for crawlspace entry |
+| `-out file` |  | output GLB file (required) |
+| `-sections sections` | `3` | number of modular flanged duct sections (1..6) |
+| `-seed seed` | `1` | deterministic PRNG seed for blade angle and mechanical detail variation |
+| `-style style` | `rect` | ventilation duct style: rect, spiral, or scifi |
+| `-width width` | `0.72` | duct cross-section width in meters (> 0) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
