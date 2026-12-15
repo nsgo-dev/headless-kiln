@@ -18518,6 +18518,25 @@ kiln meshskatebowl [flags]
 | `-style style` | `halfpipe` | skatepark obstacle style: halfpipe, concrete, or funbox |
 | `-width width` | `6` | obstacle lateral width in meters (2 to 24) |
 
+## kiln meshtennisnet
+
+Generate procedural championship tennis net, urban park chain-link net, and beach volleyball court net GLBs.
+
+```sh
+kiln meshtennisnet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | assembly footprint depth in meters (0 uses style default) |
+| `-height height` |  | net post height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-props` | `true` | include court props (umpire high chair, tennis rackets/balls, or beach volleyball) |
+| `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
+| `-style style` | `championship` | court net style: championship, park, or volleyball |
+| `-width width` |  | net post-to-post span width in meters (0 uses style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
