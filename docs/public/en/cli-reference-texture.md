@@ -6994,6 +6994,25 @@ kiln texterracottatile [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint applied to the clay tile palette |
 | `-wear intensity` | `0.25` | surface wear, scuffing, dust, and corner chipping intensity (0..1; uses style default when omitted) |
 
+## kiln texporcelain
+
+Synthesize seamless procedural glazed porcelain, Ming blue-and-white ceramic, and crackle-glazed jade celadon PBR textures.
+
+```sh
+kiln texporcelain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-repeat repeats` | `3` | pattern repeats per tile (1..32) |
+| `-seed seed` | `42` | deterministic integer seed for glaze pooling, crackle, and brushwork |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `bone` | porcelain glaze style (bone, ming, celadon) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` tint override for the glaze body |
+| `-wear wear` | `0.15` | surface wear, micro-scratches, crazing, and glaze aging factor (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
