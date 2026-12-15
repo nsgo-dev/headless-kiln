@@ -17242,6 +17242,26 @@ kiln meshforklifttruck [flags]
 | `-style style` | `warehouse` | forklift style: warehouse, reach, or telehandler |
 | `-width metres` | `1.25` | overall chassis width along X in metres (0.8..3.2) |
 
+## kiln meshgyrocopter
+
+Generate procedural open-cockpit sport autogyro, enclosed tandem touring gyroplane, and scrapyard gyrocopter GLBs.
+
+```sh
+kiln meshgyrocopter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall longitudinal depth in metres (0 preserves style proportion) |
+| `-height height` |  | overall aircraft height in metres (0 uses style default: 2.7 sport, 2.8 enclosed, 2.6 scrap) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate nose landing headlight and tail/mast anti-collision strobes |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
+| `-spin angle` |  | overhead main rotor and rear pusher propeller phase angle in degrees |
+| `-style style` | `sport` | gyrocopter style: sport, enclosed, or scrap |
+| `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
