@@ -20769,6 +20769,27 @@ kiln meshcnclathe [flags]
 | `-style style` | `cnc` | lathe style: manual, cnc, or turret |
 | `-width width` |  | overall machine width (depth) along Z in meters (0 uses style default) |
 
+## kiln meshweldingcart
+
+Generate procedural workshop MIG/TIG welder, twin-tank oxy-acetylene, and sci-fi plasma-cutter cart GLBs.
+
+```sh
+kiln meshweldingcart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` |  | overall cart height in metres (0 uses style default; range \[0.65, 2.0\]) |
+| `-helmet` | `true` | place a welding helmet with auto-darkening visor on the top shelf |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall cart length in metres (0 uses style default; range \[0.45, 2.4\]) |
+| `-lit` | `true` | illuminate digital amp readout, power status LEDs, and plasma indicators |
+| `-material preset` | `auto` | finish preset: auto, blue, red, steel, weathered, or scifi |
+| `-out file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for cable, coil, and detail variation |
+| `-style style` | `mig` | welding cart style: mig, oxy, or plasma |
+| `-width width` |  | overall cart width in metres (0 uses style default; range \[0.3, 1.4\]) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
