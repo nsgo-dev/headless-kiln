@@ -16737,6 +16737,26 @@ kiln meshtramcar [flags]
 | `-style style` | `modern` | tramcar style: modern, lisbon, or doubledeck |
 | `-width metres` | `2.45` | overall tramcar width in metres (> 0) |
 
+## kiln meshpirateship
+
+Generate procedural Golden-Age pirate galleon, Caribbean brigantine raider, and haunted ghost-ship frigate GLBs.
+
+```sh
+kiln meshpirateship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` |  | overall hull depth (stern-to-bow length) in meters (0 = style default) |
+| `-height height` |  | overall mast height in meters (0 = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing stern lanterns and captain's cabin windows |
+| `-o file` |  | output GLB file (required) |
+| `-sails` | `true` | hoist billowing full square and jib sails (false = bare masts and yards) |
+| `-seed seed` | `1` | deterministic PRNG seed for sail billow, tears, and prop variation |
+| `-style style` | `galleon` | ship style: galleon, brigantine, or ghost |
+| `-width width` |  | hull beam width in meters (0 = style default) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
