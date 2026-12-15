@@ -22501,6 +22501,26 @@ kiln meshshipwheel [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
 | `-spokes spokes` |  | number of turned wheel spokes: 6, 8, or 10 (0 uses preset default) |
 
+## kiln meshtreasurepile
+
+Generate procedural dragon gold hoard, pirate treasure cave pile, bullion stack, relic cluster, and cursed treasure mound GLBs.
+
+```sh
+kiln meshtreasurepile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chalices chalices` | `3` | number of golden chalices or goblets (0..6) |
+| `-chest` |  | include a half-buried open treasure chest |
+| `-gems gemstones` | `12` | number of faceted gemstones (4..24) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output GLB file (required) |
+| `-preset preset` | `hoard` | treasure pile preset: hoard, pirate, bullion, relics, small, or cursed |
+| `-radius radius` |  | mound spread radius in meters (0 selects preset default) |
+| `-scale scale` | `1` | uniform output scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for scatter and prop placement |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
