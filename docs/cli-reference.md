@@ -19737,6 +19737,32 @@ kiln meshtelevision [flags]
 | `-segments segments` | `16` | curved screen, dial, and cylinder tessellation segments (8..48) |
 | `-width width` |  | override overall width in meters (0 uses preset default, else 0.05..20) |
 
+## kiln meshchemistry
+
+Generate procedural chemistry lab distillation glassware, alchemist retort, mad-scientist Tesla fluid, test-tube rack, and bioreactor GLBs.
+
+```sh
+kiln meshchemistry [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-flame-color color` |  | burner flame, coals, plasma arc, or readout color in #RRGGBB hex (preset default if empty) |
+| `-flasks count` | `2` | auxiliary flasks or reagent vessels count (1..6) |
+| `-fluid-a-color color` |  | primary chemical reagent A color in #RRGGBB hex (preset default if empty) |
+| `-fluid-b-color color` |  | secondary chemical reagent B color in #RRGGBB hex (preset default if empty) |
+| `-glass-color color` |  | borosilicate laboratory glass color in #RRGGBB hex (preset default if empty) |
+| `-height height` | `0.56` | overall apparatus height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `distillation` | apparatus preset: distillation, alchemist, madlab, rack, or bioreactor |
+| `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for fluid levels and spark variation |
+| `-segments segments` | `20` | radial lathe segments (8..64) |
+| `-stand-color color` |  | stand, tray, rack, or chassis color in #RRGGBB hex (preset default if empty) |
+| `-tubes count` | `6` | test tubes, condenser coil turns, or feed tubes count (2..16) |
+| `-width width` | `0.78` | bench footprint width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
