@@ -19817,6 +19817,32 @@ kiln meshorgan [flags]
 | `-width width` |  | overall organ width in meters (0 = preset default) |
 | `-wood-color color` |  | optional organ case wood color override in #RRGGBB hex |
 
+## kiln meshsupercomputer
+
+Generate procedural supercomputer centerpiece GLBs (cray, quantum, exascale, aicore, nasa).
+
+```sh
+kiln meshsupercomputer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` | `#b8252a` | glossy trim panel and armor color in #RRGGBB hex |
+| `-bench-color color` | `#3a2c26` | leather bench and console pad color in #RRGGBB hex |
+| `-cables cables` | `16` | number of coaxial cables, cooling hoses, or data conduits (0..48) |
+| `-chassis-color color` | `#232830` | anodized chassis and frame color in #RRGGBB hex |
+| `-columns columns` | `12` | number of cabinet columns or rack bays (4..24) |
+| `-glow-color color` | `#2ef2ff` | emissive LED, coolant, and AI core color in #RRGGBB hex |
+| `-gold-color color` | `#d4a63a` | polished gold/copper stage and busbar color in #RRGGBB hex |
+| `-height height` | `2.15` | overall height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `cray` | supercomputer preset: cray, quantum, exascale, aicore, or nasa |
+| `-radius radius` | `1.35` | footprint radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for status light and cable variation |
+| `-segments segments` | `24` | radial segments (8..64) |
+| `-stages stages` | `5` | number of thermal stages, blade tiers, or lattice rings (2..10) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
