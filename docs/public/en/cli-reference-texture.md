@@ -5873,6 +5873,25 @@ kiln texgravelroad [flags]
 | `-tint #RRGGBB` |  | optional stone aggregate #RRGGBB hex tint override |
 | `-wear wear` | `0.35` | tire-track dust, pebble polish, or rail-rust wear intensity (0..1) |
 
+## kiln texdryearth
+
+Synthesize seamless procedural sun-parched arid steppe dirt, packed hiking trail earth, and pebbled desert hardpan PBR texture sets.
+
+```sh
+kiln texdryearth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-repeat repeat` | `4` | periodic pattern repeat multiplier per tile (1..16) |
+| `-seed seed` | `42` | deterministic integer seed for terrain micro-detail and stone scatter |
+| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-style style` | `steppe` | dry earth terrain style (steppe, trail, hardpan) |
+| `-tint #RRGGBB` |  | optional base soil #RRGGBB hex \`tint\` override |
+| `-wear intensity` | `0.45` | fracture, erosion, and weathering intensity (0..1) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
