@@ -18275,6 +18275,34 @@ kiln meshrollercoaster [flags]
 | `-supports count` | `8` | number of support bents or columns count (2..32) |
 | `-track-width width` | `1.25` | running rail gauge width in meters (> 0) |
 
+## kiln meshoilrig
+
+Generate procedural offshore oil platform, pumpjack, semi-submersible, jack-up, and ocean fortress rig GLBs.
+
+```sh
+kiln meshoilrig [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-deck-color color` |  | concrete or anti-slip deck color in #RRGGBB hex (empty uses preset default) |
+| `-deck-height meters` |  | main deck elevation above Y=0 in meters (0 uses preset default) |
+| `-derrick-height meters` |  | derrick or superstructure height above main deck in meters (0 uses preset default) |
+| `-flame-color color` |  | emissive flare flame and beacon color in #RRGGBB hex (empty uses preset default) |
+| `-flare` | `true` | include angled flare boom or vent stack with emissive gas flame |
+| `-helipad` | `true` | include cantilevered octagonal helipad with safety-yellow H marking |
+| `-hull-color color` |  | hull, pontoon, quarters, and tank color in #RRGGBB hex (empty uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-legs count` |  | support leg or column count (0 uses preset default, or 3..8) |
+| `-length meters` |  | platform length along X in meters (0 uses preset default) |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `offshore` | oil rig preset: offshore, pumpjack, semisub, jackup, fortress |
+| `-seed seed` | `1` | deterministic PRNG seed for crane, armor, and flame variation |
+| `-segments segments` | `12` | radial segments for cylindrical legs, silos, and flames (6..32) |
+| `-steel-color color` |  | structural steel jacket and derrick color in #RRGGBB hex (empty uses preset default) |
+| `-warning-color color` |  | safety-yellow cranes, railings, and markings color in #RRGGBB hex (empty uses preset default) |
+| `-width meters` |  | platform width along Z in meters (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
