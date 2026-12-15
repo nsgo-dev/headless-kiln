@@ -16746,6 +16746,33 @@ kiln meshcolosseum [flags]
 | `-tiers tiers` | `3` | stacked facade tiers (1..5) |
 | `-trim-color color` |  | interior seating stone/timber/deck color in #RRGGBB hex (default depends on preset) |
 
+## kiln meshobservatory
+
+Generate procedural astronomical observatory landmark GLBs (modern, victorian, radio, arcane, scifi).
+
+```sh
+kiln meshobservatory [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | railing, trim, and holographic accent color override in #RRGGBB hex |
+| `-base-height height` | `5.5` | base drum or tower height in meters (> 0) |
+| `-dome-color color` |  | dome shell or dish color override in #RRGGBB hex |
+| `-dome-radius radius` | `4.2` | dome, radio dish, or armillary radius in meters (> 0) |
+| `-dome-yaw degrees` | `25` | dome or dish azimuth rotation degrees in \[-360, 360\] |
+| `-glass-color color` |  | lens, window, and sensor core color override in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | telescope, truss, and hardware color override in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `modern` | observatory preset: modern, victorian, radio, arcane, or scifi |
+| `-radius radius` | `4.5` | base building radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for architectural variation |
+| `-segments segments` | `28` | radial segments (8..64) |
+| `-slit-open fraction` | `0.75` | dome shutter slit opening fraction in \[0, 1\] |
+| `-telescope-pitch degrees` | `38` | telescope, dish, or emitter elevation degrees in \[0, 85\] |
+| `-wall-color color` |  | wall/drum base color override in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
