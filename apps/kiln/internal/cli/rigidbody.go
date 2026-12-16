@@ -41,6 +41,10 @@ type rigidbodyResult struct {
 	SettledAt  int                      `json:"settledAtFrame"`
 	Decimated  *anim.AnimDecimateReport `json:"decimated,omitempty"`
 	Bodies     []scene.RigidBodyReport  `json:"bodies"`
+	// Constraints, Broken and Breaks appear only when the world has constraints.
+	Constraints []scene.RigidConstraintReport `json:"constraints,omitempty"`
+	Broken      int                           `json:"broken,omitempty"`
+	Breaks      []scene.RigidBreakFrame       `json:"breaks,omitempty"`
 }
 
 func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
@@ -71,8 +75,12 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 		decimate     float64
 		decimateRot  float64
 		asJSON       bool
+		connect      string
+		connectThr   float64
+		connectPat   string
+		connectTol   float64
 	)
-	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation}; later rules win over earlier ones and over the flags")
+	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: <globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions}")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the input with the baked clip added (default out/<name>-rigidbody.glb)")
 	fs.StringVar(&clipName, "clip", "rigidbody", "`name` of the baked clip")
 	fs.StringVar(&sourceClip, "source-clip", "", "input clip `name` that animated passive bodies follow (default the first)")
@@ -97,6 +105,10 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&force, "force", 0, "explosion impulse in `N*s`, divided by the squared distance beyond 1 m (needs -explode)")
 	fs.Float64Var(&decimate, "decimate", 0, "drop keys a linear blend reproduces within this translation `tolerance` in metres (0 keeps every frame)")
 	fs.Float64Var(&decimateRot, "decimate-rot", 0.25, "rotation tolerance in `degrees` for -decimate")
+	fs.StringVar(&connect, "connect", "", "link every pair of touching active bodies, such as kiln fracture shards, with a constraint of this `type`: "+strings.Join(scene.RigidConstraintTypes, ", ")+" (Blender's Connect)")
+	fs.Float64Var(&connectThr, "connect-threshold", scene.DefaultRigidBreakThreshold, "breaking `impulse` in N*s of each -connect link per substep; 0 makes them unbreakable")
+	fs.StringVar(&connectPat, "connect-pattern", scene.RigidConnectAll, "-connect `pattern`: all links every touching pair, nearest only the shortest links that still join each touching cluster")
+	fs.Float64Var(&connectTol, "connect-tolerance", scene.DefaultRigidConnectTolerance, "widest gap in `metres` between two colliders that -connect still treats as touching")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -156,6 +168,21 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return err
 		}
+		var conn *scene.RigidConnect
+		switch {
+		case connect != "" && !slices.Contains(scene.RigidConstraintTypes, connect):
+			return usagef("-connect must be one of %s, got %q", strings.Join(scene.RigidConstraintTypes, ", "), connect)
+		case connect == "" && (connectThr != scene.DefaultRigidBreakThreshold || connectPat != scene.RigidConnectAll || connectTol != scene.DefaultRigidConnectTolerance):
+			return usagef("-connect-threshold, -connect-pattern and -connect-tolerance need -connect")
+		case !slices.Contains(scene.RigidConnectPatterns, connectPat):
+			return usagef("-connect-pattern must be one of %s, got %q", strings.Join(scene.RigidConnectPatterns, ", "), connectPat)
+		case !finite(connectThr) || connectThr < 0:
+			return usagef("-connect-threshold must be >= 0, got %v", connectThr)
+		case !finite(connectTol) || connectTol < 0:
+			return usagef("-connect-tolerance must be >= 0, got %v", connectTol)
+		case connect != "":
+			conn = &scene.RigidConnect{Type: connect, Threshold: connectThr, Pattern: connectPat, Tolerance: connectTol}
+		}
 		var explode *[3]float64
 		if strings.TrimSpace(explodeStr) != "" {
 			c, err := parseRigidVec("-explode", explodeStr)
@@ -178,13 +205,13 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-o must end in .glb, got %q", out)
 		}
 
-		var rules []scene.RigidBodyRule
+		var spec scene.RigidBodySpec
 		if bodiesPath != "" {
 			data, err := os.ReadFile(bodiesPath)
 			if err != nil {
 				return err
 			}
-			if rules, err = scene.ParseRigidBodyRules(data); err != nil {
+			if spec, err = scene.ParseRigidBodySpec(data); err != nil {
 				return usagef("-bodies %s: %v", bodiesPath, err)
 			}
 		}
@@ -226,18 +253,20 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 				AngularVelocity: angVel,
 				Deactivation:    deactivation,
 			},
-			Rules:      rules,
-			Gravity:    gravity,
-			FPS:        fps,
-			Frames:     frames,
-			Substeps:   substeps,
-			Iterations: iterations,
-			Ground:     ground,
-			GroundY:    groundY,
-			Explode:    explode,
-			Force:      force,
-			SourceClip: sourceClip,
-			ClipName:   clipName,
+			Rules:       spec.Bodies,
+			Constraints: spec.Constraints,
+			Connect:     conn,
+			Gravity:     gravity,
+			FPS:         fps,
+			Frames:      frames,
+			Substeps:    substeps,
+			Iterations:  iterations,
+			Ground:      ground,
+			GroundY:     groundY,
+			Explode:     explode,
+			Force:       force,
+			SourceClip:  sourceClip,
+			ClipName:    clipName,
 		})
 		if err != nil {
 			return fail(err)
@@ -246,6 +275,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 		doc.Active, doc.Passive = bake.Active, bake.Passive
 		doc.SettledAt = bake.SettledAt
 		doc.Keys = len(bake.Animation.Times)
+		doc.Constraints, doc.Broken, doc.Breaks = bake.Constraints, bake.Broken, bake.Breaks
 
 		var anims []scenemodel.GLBAnimation
 		clips, _ := scene.ModelClips(sc.Built, fps)
@@ -284,6 +314,17 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			fmt.Fprintf(w, "baked %d active and %d passive bodies over %d frames at %d fps (%s) -> %s clip %q (%d bytes)\n",
 				bake.Active, bake.Passive, frames, fps, settled, out, clipName, doc.Bytes)
+			if len(bake.Constraints) > 0 {
+				fmt.Fprintf(w, "%d constraints, %d broken\n", len(bake.Constraints), bake.Broken)
+				for _, br := range bake.Breaks {
+					names := make([]string, len(br.Constraints))
+					for i, c := range br.Constraints {
+						r := bake.Constraints[c]
+						names[i] = fmt.Sprintf("%s (%s-%s)", r.Name, r.A, r.B)
+					}
+					fmt.Fprintf(w, "  frame %d: %d broke: %s\n", br.Frame, br.Count, strings.Join(names, ", "))
+				}
+			}
 		})
 	}
 }

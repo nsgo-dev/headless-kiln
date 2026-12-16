@@ -7744,9 +7744,13 @@ kiln rigidbody [flags] <scene.yaml|model.glb>
 | --- | --- | --- |
 | `-angular-damping fraction` | `0.1` | default fraction of angular velocity lost per second, in \[0, 1\] |
 | `-angular-velocity x,y,z` | `0,0,0` | default initial angular velocity x,y,z in rad/s |
-| `-bodies file` |  | YAML or JSON file of per-node rules: a bodies list of {match: \<glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation}; later rules win over earlier ones and over the flags |
+| `-bodies file` |  | YAML or JSON file of per-node rules: a bodies list of {match: \<glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: \<globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions} |
 | `-bounciness e` |  | default restitution e in \[0, 1\]; a contact uses the larger of both bodies' |
 | `-clip name` | `rigidbody` | name of the baked clip |
+| `-connect type` |  | link every pair of touching active bodies, such as kiln fracture shards, with a constraint of this type: fixed, point, hinge, slider, piston, generic, generic\_spring, motor (Blender's Connect) |
+| `-connect-pattern pattern` | `all` | -connect pattern: all links every touching pair, nearest only the shortest links that still join each touching cluster |
+| `-connect-threshold impulse` | `10` | breaking impulse in N\*s of each -connect link per substep; 0 makes them unbreakable |
+| `-connect-tolerance metres` | `0.01` | widest gap in metres between two colliders that -connect still treats as touching |
 | `-deactivation` | `true` | let resting bodies fall asleep (Blender's Enable Deactivation) |
 | `-decimate tolerance` |  | drop keys a linear blend reproduces within this translation tolerance in metres (0 keeps every frame) |
 | `-decimate-rot degrees` | `0.25` | rotation tolerance in degrees for -decimate |
