@@ -1,0 +1,186 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var correctiveCommand = &command{
+	name:    "corrective",
+	args:    "<rig.glb|.gltf>",
+	summary: "Run Blender's Corrective Smooth (delta mush) on a skinned model to undo candy-wrapper and elbow collapse: freeze one pose into a static mesh, or bake a whole clip into per-frame morph targets that keep the skin",
+	define:  defineCorrective,
+}
+
+type correctiveResult struct {
+	result
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	Bytes  int    `json:"bytes,omitempty"`
+	scene.CorrectiveSmoothReport
+}
+
+func defineCorrective(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out, clip, poseFile string
+		smoothStr, restStr  string
+		vgroup, prefix      string
+		timeSec, factor     float64
+		scale               float64
+		frame, fps, iters   int
+		all, pin, onlySmth  bool
+		invertVG, asJSON    bool
+	)
+	fs.StringVar(&out, "o", "", "output `.glb` (default out/<name>-corrective.glb)")
+	fs.StringVar(&clip, "clip", "", "embedded glTF clip `name` to pose from or, with -all, to bake (default the first clip, or the rest pose when there is none)")
+	fs.Float64Var(&timeSec, "time", 0, "pose time in `seconds` within -clip; excludes -frame")
+	fs.IntVar(&frame, "frame", 0, "0-based pose `frame` at frame/fps within -clip; excludes -time")
+	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("frame `rate` (1-%d) for -frame and for the frames -all samples", anim.MaxFPS))
+	fs.StringVar(&poseFile, "pose", "", "*.pose.yaml `file` (from kiln pose save) to pose the rig with instead of -clip")
+	fs.BoolVar(&all, "all", false, "bake every frame of -clip into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose")
+	fs.StringVar(&prefix, "name", scene.DefaultCorrectivePrefix, "-all: morph target name `prefix`; targets are <prefix>.<clip>.<frame>")
+	fs.IntVar(&iters, "iterations", scene.DefaultCorrectiveIterations, fmt.Sprintf("smoothing `iterations` (0-%d), Blender's Repeat", scene.MaxCorrectiveIterations))
+	fs.Float64Var(&factor, "factor", scene.DefaultCorrectiveFactor, "smoothing `factor` in [0, 1]")
+	fs.Float64Var(&scale, "scale", scene.DefaultCorrectiveScale, "`multiplier` of the restored rest detail, compensating for scale")
+	fs.StringVar(&smoothStr, "smooth", string(scene.CorrectiveSmoothSimple), "smooth `type`: simple or length-weight")
+	fs.StringVar(&restStr, "rest", string(scene.CorrectiveRestOriginal), "rest `source` the detail is measured on: original (mesh positions) or bind (skinned at the rig's rest pose)")
+	fs.BoolVar(&pin, "pin-boundary", false, "keep open boundary vertices from smoothing")
+	fs.BoolVar(&onlySmth, "only-smooth", false, "output the smoothed deformation without restoring rest detail")
+	fs.StringVar(&vgroup, "vgroup", "", "limit the effect per vertex by a `channel`: joint:<name> (its skin weight) or color:r|g|b|a")
+	fs.BoolVar(&invertVG, "invert-vgroup", false, "invert the -vgroup weights")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("corrective takes one skinned .glb or .gltf, got %d arguments", len(args))
+		}
+		in := args[0]
+		if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" {
+			return usagef("corrective input %q must be a .glb or .gltf", in)
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["time"] && set["frame"] {
+			return usagef("-time and -frame are mutually exclusive")
+		}
+		if poseFile != "" && (set["clip"] || set["time"] || set["frame"] || all) {
+			return usagef("-pose excludes -clip, -time, -frame and -all")
+		}
+		if all && (set["time"] || set["frame"]) {
+			return usagef("-all bakes the whole clip and takes neither -time nor -frame")
+		}
+		if set["name"] && !all {
+			return usagef("-name applies only with -all")
+		}
+		if math.IsNaN(timeSec) || math.IsInf(timeSec, 0) || timeSec < 0 {
+			return usagef("-time must be finite and >= 0, got %v", timeSec)
+		}
+		if frame < 0 {
+			return usagef("-frame must be >= 0, got %d", frame)
+		}
+		if fps < 1 || fps > anim.MaxFPS {
+			return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+		}
+		if strings.TrimSpace(prefix) == "" {
+			return usagef("-name must not be empty")
+		}
+		smooth, err := scene.ParseCorrectiveSmoothType(smoothStr)
+		if err != nil {
+			return usagef("-smooth: %v", err)
+		}
+		rest, err := scene.ParseCorrectiveRest(restStr)
+		if err != nil {
+			return usagef("-rest: %v", err)
+		}
+		if invertVG && vgroup == "" {
+			return usagef("-invert-vgroup needs -vgroup")
+		}
+		opts := scene.CorrectiveSmoothOptions{
+			Iterations: iters, Factor: factor, Scale: scale, Smooth: smooth, Rest: rest,
+			PinBoundary: pin, OnlySmooth: onlySmth, VGroup: vgroup, InvertVGroup: invertVG,
+		}
+		if err := scene.ValidateCorrectiveSmoothOptions(opts); err != nil {
+			return usagef("%v", err)
+		}
+		if out == "" {
+			out = filepath.Join("out", strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))+"-corrective.glb")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+
+		doc := correctiveResult{result: result{Version: jsonVersion, Command: "corrective"}, Input: in}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		var pose scene.CorrectivePose
+		if poseFile != "" {
+			raw, err := os.ReadFile(poseFile)
+			if err != nil {
+				return fail(err)
+			}
+			if pose.Pose, err = scene.UnmarshalPoseYAML(raw); err != nil {
+				return fail(fmt.Errorf("-pose %s: %w", poseFile, err))
+			}
+		}
+		sc, ds, err := loadMeshInput(in)
+		if err != nil && sc == nil {
+			return fail(err)
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		var anims []scenemodel.GLBAnimation
+		if all {
+			anims, doc.CorrectiveSmoothReport, err = scene.CorrectiveSmoothClip(sc.Built, clip, fps, prefix, opts)
+		} else {
+			pose.Clip, pose.Time = clip, timeSec
+			if set["frame"] {
+				pose.Time = float64(frame) / float64(fps)
+			}
+			doc.CorrectiveSmoothReport, err = scene.CorrectiveSmoothPose(sc.Built, pose, opts)
+		}
+		if err != nil {
+			return fail(err)
+		}
+		outBytes, _, err := scene.ExportGLB(sc.Built, anims)
+		if err != nil {
+			return fail(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return fail(err)
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return fail(err)
+		}
+		doc.Output, doc.Bytes = out, len(outBytes)
+		if !asJSON {
+			rep := doc.CorrectiveSmoothReport
+			what := "rest pose"
+			switch {
+			case all:
+				what = fmt.Sprintf("clip %q, %d frames as morph targets", rep.Clip, rep.Frames)
+			case poseFile != "":
+				what = "pose " + poseFile
+			case rep.Clip != "":
+				what = fmt.Sprintf("clip %q at %.3fs", rep.Clip, rep.Time)
+			}
+			fmt.Fprintf(a.stdout, "%s (%s; %d vertices, max correction %.4f, mean %.4f; %d bytes)\n", out, what, rep.Vertices, rep.MaxCorrection, rep.MeanCorrection, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
