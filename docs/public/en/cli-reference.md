@@ -7769,6 +7769,41 @@ kiln rigidbody [flags] <scene.yaml|model.glb>
 | `-type type` | `active` | default body type: active (simulated and keyed), passive (a collider, static or animated) or none (left out) |
 | `-velocity x,y,z` | `0,0,0` | default initial velocity x,y,z in m/s |
 
+## kiln vweight
+
+Run Blender's Vertex Weight Edit, Mix or Proximity modifier on a joint's skin weights or a COLOR\_0 channel, renormalizing skins to at most 4 influences.
+
+```sh
+kiln vweight [flags] <edit|mix|proximity> <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-add-threshold t` |  | edit: add vertices outside -group whose new weight reaches t |
+| `-curve points` |  | control points x:y,... in \[0, 1\] for -falloff curve, a monotone cubic as kiln texcurves uses |
+| `-default weight` |  | edit and mix: weight of vertices outside -group |
+| `-default-b weight` |  | mix: weight of vertices outside -group-b |
+| `-falloff mapping` |  | edit and proximity: mapping linear, sharp, smooth, root, sphere, random, step or curve (default linear) |
+| `-group channel` |  | channel to modify: joint:\<name> (that joint's skin weights), color:r\|g\|b\|a (a COLOR\_0 channel); for mix, group A |
+| `-group-b channel` |  | mix: channel B, also group:\<name> from -groups |
+| `-groups file` |  | modifier stack file (\*.modifiers.yaml) whose vertexGroups group:\<name> channels read |
+| `-invert` |  | edit and proximity: invert the mapped weight (1 - w) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask channel` |  | channel whose weight scales the effect per vertex: joint:, color: or group:\<name> |
+| `-mask-factor factor` | `1` | global influence factor in \[0, 1\] |
+| `-max-dist distance` | `1` | proximity: distance mapped to weight 1; below -min-dist, weights fall with distance |
+| `-max-influences N` | `4` | most joints N (1-4) a rewritten skin vertex keeps, pruning the smallest |
+| `-min-dist distance` |  | proximity: distance mapped to weight 0 |
+| `-mix-mode mode` |  | mix: mode set, add, subtract, multiply, divide, difference, average, min or max (default set) |
+| `-mix-set set` |  | mix: vertices set to affect: all, a, b, or (A or B) or and (A and B) (default and) |
+| `-mode origin` |  | proximity: measure to the target's origin: object, or its geometry: geometry (default object) |
+| `-nearest elements` |  | proximity -mode geometry: target elements vertex, edge and face, comma-separated (default vertex) |
+| `-normalize` |  | remap the affected weights so they span \[0, 1\] |
+| `-o .glb` |  | output .glb file (default out/\<name>-vweight.glb) |
+| `-remove-threshold t` |  | edit: remove members whose new weight falls below t |
+| `-seed seed` |  | seed of -falloff random |
+| `-target node` |  | proximity: node to measure distance to; its own meshes are left alone |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
