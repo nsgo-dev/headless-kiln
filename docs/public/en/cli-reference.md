@@ -8035,6 +8035,35 @@ kiln soundbake [flags] <input.glb>
 | `-target target` |  | target channel driven from -min to -max (repeatable): \<node>/translation.x\|y\|z, \<node>/rotation.x\|y\|z (degrees composed onto the rotation), \<node>/scale.x\|y\|z or \<node>/morph:\<name>; a node glob such as 'Bar\*' drives every match |
 | `-threshold amplitude` |  | amplitude below which the input counts as silence |
 
+## kiln buildmod
+
+Apply a Blender-style Build modifier: faces or islands appear (or disappear) one by one, as a per-face build-time attribute for dissolve shaders and/or a baked morph-target clip.
+
+```sh
+kiln buildmod [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim` |  | bake the build into morph targets and a weights clip that plays without custom shaders |
+| `-attr channel` |  | write each face's 0..1 build time to channel uv1 (TEXCOORD\_1.x) or alpha (COLOR\_0 alpha) for a dissolve shader |
+| `-axis axis` | `y` | axis order sweep axis: x, y or z, signed (-y sweeps top to bottom) |
+| `-clip name` | `build` | baked animation name |
+| `-drop-height metres` | `1` | height in metres -grow drop slides pieces in from |
+| `-fps fps` | `24` | clip fps that converts frames to seconds |
+| `-from x,y,z` |  | distance order origin x,y,z in world space (default the model's bounds centre) |
+| `-grow mode` | `collapse` | how -anim hides an unbuilt piece: mode collapse (faces to their centroids), scale (pieces from zero) or drop (pieces raised by -drop-height) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length frames` | `100` | build span in frames |
+| `-max-targets targets` | `32` | most morph targets -anim writes, each a slice of the build order (1-256) |
+| `-o .glb` |  | output .glb file (default out/\<name>-build.glb) |
+| `-order order` | `index` | build order: index, random, distance (from -from) or axis (along -axis) |
+| `-per unit` | `face` | build unit: face, or island to build each connected piece at once |
+| `-randomize` |  | shuffle the order with -seed, as -order random |
+| `-reverse` |  | remove the pieces over the span instead, last built first |
+| `-seed seed` |  | random order seed |
+| `-start frame` |  | first frame of the build |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
