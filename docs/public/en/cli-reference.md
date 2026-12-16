@@ -8229,6 +8229,32 @@ kiln hook [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-strength factor` | `1` | hook factor in \[0, 1\] |
 | `-uniform` |  | measure falloff in world space, unaffected by the mesh's own scale |
 
+## kiln ragdoll
+
+Simulate a rigged character as a ragdoll of per-bone rigid bodies and joint limits and bake its fall into a skeletal clip.
+
+```sh
+kiln ragdoll [flags] <rigged.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend-in seconds` |  | crossfade from -from-clip, which keeps playing, into the simulation over this many seconds |
+| `-clip-name name` | `ragdoll` | name of the baked clip |
+| `-colliders file` |  | scene or model file whose geometry the ragdoll collides with, held still |
+| `-duration seconds` | `3` | seconds to simulate |
+| `-fps rate` | `30` | key rate of the baked clip, per second |
+| `-from-clip name` |  | start from the pose and velocities of the clip name at -from-time (a death fall from a run) instead of standing still in the rest pose |
+| `-from-time seconds` |  | time in seconds into -from-clip to start from |
+| `-ground y` |  | add a static floor whose top is at this height y in metres |
+| `-impulse bone:x,y,z` |  | hit bone:x,y,z: an impulse in N\*s at the centre of the bone's body at the first frame (repeatable) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-motor strength` |  | powered ragdoll strength in \[0, 1\]: each joint pulls toward the -from-clip pose (the rest pose without one); 0 is limp |
+| `-o file` |  | output file (.glb): the input with the baked clip added (default out/\<name>-ragdoll.glb) |
+| `-rig file` |  | ragdoll file (\*.ragdoll.yaml) from kiln collision -ragdoll; without it one is fitted to the model's skin for a 70 kg character |
+| `-seed seed` |  | nonzero seed of a small random spin on every body, so a balanced pose topples |
+| `-substeps N` | `10` | simulation substeps N per key |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
