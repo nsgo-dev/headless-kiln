@@ -896,19 +896,24 @@ func (b *vcolBVH) vcolOccluded(orig, dir [3]float64, tMin, tMax float64) bool {
 	return false
 }
 
+// vcolSafeInv returns 1/v, infinite where the ray runs parallel to an axis, which vcolRayIntersectsAABB tests apart.
 func vcolSafeInv(v float64) float64 {
 	if math.Abs(v) < 1e-18 {
-		if v < 0 {
-			return -1e18
-		}
-		return 1e18
+		return math.Inf(1)
 	}
 	return 1.0 / v
 }
 
+// vcolRayIntersectsAABB reports whether the ray orig + t*dir, with invDir from vcolSafeInv, meets the box for some t in [tMin, tMax]. An axis the ray runs parallel to (an infinite invDir) bounds no t when orig lies in its slab, faces included, and misses otherwise: the slab formula there would keep only one side of an origin on a face.
 func vcolRayIntersectsAABB(orig, invDir, bMin, bMax [3]float64, tMin, tMax float64) bool {
 	lo, hi := tMin, tMax
 	for k := range 3 {
+		if math.IsInf(invDir[k], 0) {
+			if orig[k] < bMin[k] || orig[k] > bMax[k] {
+				return false
+			}
+			continue
+		}
 		t0 := (bMin[k] - orig[k]) * invDir[k]
 		t1 := (bMax[k] - orig[k]) * invDir[k]
 		if t0 > t1 {
