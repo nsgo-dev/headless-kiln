@@ -42,6 +42,8 @@ type exportResult struct {
 	AnimationNames []string       `json:"animationNames,omitempty"`
 	FPS            int            `json:"fps,omitempty"`
 	Textures       *textureReport `json:"textures,omitempty"`
+	// DeformOnly reports the bones -deform-only stripped.
+	DeformOnly *anim.DeformOnlyReport `json:"deformOnly,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -106,17 +108,19 @@ func cutsceneClipBase(path string) string {
 
 func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out      string
-		animList animListFlag
-		onlyStr  string
-		fps      int
-		tSec     float64
-		frameNum int
-		axes     meshAxisFlags
-		asJSON   bool
-		clipMode string
-		clipName string
-		textures textureFlags
+		out        string
+		animList   animListFlag
+		onlyStr    string
+		fps        int
+		tSec       float64
+		frameNum   int
+		axes       meshAxisFlags
+		asJSON     bool
+		clipMode   string
+		clipName   string
+		textures   textureFlags
+		deformOnly bool
+		keepBones  string
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
@@ -128,6 +132,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	textures.define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out")
 	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples (default the first)")
+	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, reparenting what they held and baking every clip so the rest keep their world motion")
+	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -167,6 +173,13 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		keepNames, err := parseListFlag("-keep-bones", keepBones)
+		if err != nil {
+			return err
+		}
+		if set["keep-bones"] && !deformOnly {
+			return usagef("-keep-bones needs -deform-only")
+		}
 
 		scenePath := args[0]
 		if out == "" {
@@ -178,6 +191,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if err := axes.check(format); err != nil {
 			return err
+		}
+		if deformOnly && format != "glb" {
+			return usagef("-deform-only needs .glb output, not .%s", format)
 		}
 		if !scene.FormatKeepsSkins(format) && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb, .fbx, .usda and .usdz export, not .%s", format)
@@ -347,6 +363,18 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			outBytes, report, err = scene.ExportGLB(sc.Built, anims)
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
+			}
+			if deformOnly {
+				var drep anim.DeformOnlyReport
+				if outBytes, drep, err = anim.DeformOnlyGLB(outBytes, anim.DeformOnlyOptions{Keep: keepNames}); err != nil {
+					if errors.Is(err, anim.ErrNotAJoint) {
+						return usagef("-keep-bones: %v", err)
+					}
+					return fmt.Errorf("export -deform-only: %w", err)
+				}
+				doc.DeformOnly = &drep
+				anims = slices.DeleteFunc(anims, func(a scenemodel.GLBAnimation) bool { return slices.Contains(drep.DroppedClips, a.Name) })
+				report.Animations -= len(drep.DroppedClips)
 			}
 			if outBytes, err = applyTextureOptions(outBytes, texOpts, &doc.Textures); err != nil {
 				return fmt.Errorf("export: %w", err)
