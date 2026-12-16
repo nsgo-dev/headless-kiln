@@ -8001,6 +8001,40 @@ kiln ikchain [flags] <input.glb>
 | `-new-clip name` |  | create a clip of this name from the rest pose instead, with -frames samples at -fps |
 | `-o file` |  | output file (.glb), required |
 
+## kiln soundbake
+
+Bake a .wav's band-passed loudness envelope onto node channels or morph weights, as Blender's Sound to Samples, for audio-reactive props and equalizer bars.
+
+```sh
+kiln soundbake [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accumulate` |  | sum the envelope's rises so the value only grows |
+| `-additive` |  | with -accumulate, also follow the envelope's falls, as Blender's Additive |
+| `-attack seconds` | `0.005` | envelope rise time in seconds to 90% of a step |
+| `-bands N` | `1` | split -low-freq..-high-freq into N log-spaced bands (1-64), band i driving the i-th node, in name order, of each target's glob |
+| `-clip clip` | `sound` | animation clip to key, rewritten in place when the model has it (keeping its other channels), else appended |
+| `-end second` |  | last second of the sound to bake (0 bakes to its end) |
+| `-fps rate` | `30` | key rate per second (1-240) |
+| `-high-freq Hz` | `100000` | low-pass cutoff in Hz (at or above half the sample rate keeps the highs) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-low-freq Hz` |  | high-pass cutoff in Hz (0 keeps the lows) |
+| `-map rule` |  | rule keying one target with its own range (repeatable), e.g. 'target=Speaker/scale.y, min=1, max=1.3' |
+| `-maps file` |  | YAML or JSON file listing {target, min, max}, read before -map and -target |
+| `-max value` | `1` | value -target writes for a full-scale envelope |
+| `-min value` |  | value -target writes for silence |
+| `-normalize` |  | scale each band so its loudest key reaches 1 |
+| `-o file` |  | output file (.glb), required |
+| `-release seconds` | `0.2` | envelope fall time in seconds to 10% after a step |
+| `-sound file` |  | 16-bit PCM file (.wav), required; stereo is mixed to mono |
+| `-square` |  | gate the envelope to 0 or 1 at -square-threshold, keyed with step interpolation |
+| `-square-threshold level` | `0.1` | level at which -square switches on |
+| `-start second` |  | first second of the sound to bake; keys start at clip time 0 |
+| `-target target` |  | target channel driven from -min to -max (repeatable): \<node>/translation.x\|y\|z, \<node>/rotation.x\|y\|z (degrees composed onto the rotation), \<node>/scale.x\|y\|z or \<node>/morph:\<name>; a node glob such as 'Bar\*' drives every match |
+| `-threshold amplitude` |  | amplitude below which the input counts as silence |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
