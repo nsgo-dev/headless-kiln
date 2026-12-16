@@ -408,7 +408,7 @@ type MeshDrop struct {
 	What   string
 }
 
-// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, 3mf or step) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor.
+// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, 3mf, step or fbx) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor. An fbx keeps skins and vertex colours and drops only the metallic-roughness, occlusion and transmission maps and maps without a decoded image.
 func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 	if b == nil {
 		return nil
@@ -427,9 +427,23 @@ func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
+			m := p.Material
+			if format == "fbx" {
+				for _, mp := range []struct {
+					name string
+					t    *scenemodel.Texture
+				}{{"base colour", m.BaseColorTexture}, {"normal", m.NormalTexture}, {"roughness", m.RoughnessTexture}, {"emissive", m.EmissiveTexture}} {
+					if mp.t != nil && mp.t.Image == nil {
+						addMap(mp.name, mp.t)
+					}
+				}
+				addMap("metallic-roughness", m.MetallicRoughnessTexture)
+				addMap("occlusion", m.OcclusionTexture)
+				addMap("transmission", m.TransmissionTexture)
+				continue
+			}
 			skin = skin || partSkinned(d, p)
 			colours = colours || len(p.VertexColors) > 0 || len(p.Mesh.Colors) > 0
-			m := p.Material
 			if t := m.BaseColorTexture; format != "obj" || t == nil || t.Image == nil {
 				addMap("base colour", t)
 			}

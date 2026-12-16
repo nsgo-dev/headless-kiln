@@ -19,9 +19,9 @@ import (
 )
 
 // meshFormatExts lists the mesh output extensions, for flag help and usage errors.
-const meshFormatExts = ".glb, .obj, .stl, .3mf or .step"
+const meshFormatExts = ".glb, .obj, .stl, .3mf, .step or .fbx"
 
-// meshFormat returns the mesh format the extension of path names: glb, obj, stl, 3mf or step (from .step or .stp).
+// meshFormat returns the mesh format the extension of path names: glb, obj, stl, 3mf, step (from .step or .stp) or fbx.
 func meshFormat(path string) (string, bool) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".glb":
@@ -34,6 +34,8 @@ func meshFormat(path string) (string, bool) {
 		return "3mf", true
 	case ".step", ".stp":
 		return "step", true
+	case ".fbx":
+		return "fbx", true
 	}
 	return "", false
 }
@@ -42,7 +44,7 @@ func meshFormat(path string) (string, bool) {
 type meshAxisFlags struct{ unit, up string }
 
 func (f *meshAxisFlags) define(fs *flag.FlagSet) {
-	fs.StringVar(&f.unit, "unit", "", "length `unit` of an .stl, .obj, .3mf or .step output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj and .step)")
+	fs.StringVar(&f.unit, "unit", "", "length `unit` of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx)")
 	fs.StringVar(&f.up, "up", "", "up `axis` of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj)")
 }
 
@@ -76,7 +78,7 @@ func (f meshAxisFlags) set(opts scene.SolidOptions) scene.SolidOptions {
 	return opts
 }
 
-// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps, named after out. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
+// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and an .fbx's material maps, named after out. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
 func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.SolidOptions) ([]byte, int, []scene.MeshFile, []diag.Diagnostic, error) {
 	notSolid := func(severity string, is scene.SolidIssue) diag.Diagnostic {
 		fix := "close the mesh, or write .glb, .obj, .stl or .3mf, which take open meshes"
@@ -97,6 +99,10 @@ func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.So
 	case "obj":
 		opts.MTL = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, files, tris, err := scene.EncodeOBJ(b, opts)
+		return data, tris, files, nil, err
+	case "fbx":
+		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		data, files, tris, err := scene.EncodeFBX(b, nil, opts)
 		return data, tris, files, nil, err
 	case "stl":
 		data, tris, err := scene.EncodeSTL(b, opts)

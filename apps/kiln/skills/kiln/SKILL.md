@@ -59,7 +59,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 ### 8. Export
 
-`kiln export <scene>` writes .glb (with each `-anim` cutscene as a named clip), .obj, .stl, .3mf or .step. Check the exported file with `kiln check` and `kiln views` as well.
+`kiln export <scene>` writes .glb (with each `-anim` cutscene as a named clip), .fbx (skins, blend shapes and each clip as an animation stack, for Unity and Unreal), .obj, .stl, .3mf or .step. Check the exported file with `kiln check` and `kiln views` as well.
 
 ### 9. Present
 

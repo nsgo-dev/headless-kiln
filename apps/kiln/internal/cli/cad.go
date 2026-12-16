@@ -23,7 +23,7 @@ import (
 var cadCommand = &command{
 	name:    "cad",
 	args:    "<file.cad.yaml>",
-	summary: "Build a watertight parametric polyhedral hard-surface assembly from a *.cad.yaml file and export to .glb, .obj, .stl, .3mf or .step",
+	summary: "Build a watertight parametric polyhedral hard-surface assembly from a *.cad.yaml file and export to .glb, .obj, .stl, .3mf, .step or .fbx",
 	define:  defineCAD,
 }
 
