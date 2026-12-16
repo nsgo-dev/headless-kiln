@@ -7833,28 +7833,6 @@ kiln bbone [flags] <input.glb>
 | `-scale-out scale` | `1` | tail thickness scale, added on top of the rest pose |
 | `-segments N` | `4` | B-Bone segments N (2-32); each bone gets N+1 joints from head to tail |
 
-## kiln bvh
-
-Export a skinned model's clip as Blender-style BVH motion capture for mocap and retargeting tools.
-
-```sh
-kiln bvh [flags] <input.glb|.gltf>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | animation clip name or index to write (default the model's only clip) |
-| `-end seconds` |  | last frame's time in seconds (default the clip's end) |
-| `-fps rate` | `30` | sampling rate in frames per second (1-240) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.bvh, default out/\<name>-\<clip>.bvh) |
-| `-root name` |  | skin joint name the hierarchy starts at (default the skin's skeleton root) |
-| `-root-transform-only` |  | give position channels to the root only, so the other joints keep their rest offsets |
-| `-rotate-mode order` | `ZXY` | rotation channel order as the CHANNELS lines list it: native (Blender's ZYX for quaternion bones), XYZ, XZY, YXZ, YZX, ZXY or ZYX |
-| `-scale factor` | `1` | global factor on every length, on top of -unit |
-| `-start seconds` |  | first frame's time in seconds |
-| `-unit unit` | `m` | length unit of offsets and positions: m, cm, mm or in |
-
 ## kiln boids
 
 Bake a Blender-style boid flock (separate, flock, goal, avoid, avoid\_collision, follow\_leader, average\_speed rules) into a glTF animation with one node per boid.
@@ -8111,6 +8089,28 @@ kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-rotate axis,deg` |  | rotate the handle about its centroid by axis,deg: x, y or z, or ax,ay,az, then degrees |
 | `-scale s` |  | scale the handle about its centroid by s or sx,sy,sz |
 | `-translate x,y,z` |  | move the handle by x,y,z world units |
+
+## kiln bvh
+
+Export a skinned model's clip as Blender-style BVH motion capture for mocap and retargeting tools.
+
+```sh
+kiln bvh [flags] <input.glb|.gltf>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | animation clip name or index to write (default the model's only clip) |
+| `-end seconds` |  | last frame's time in seconds (default the clip's end) |
+| `-fps rate` | `30` | sampling rate in frames per second (1-240) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.bvh, default out/\<name>-\<clip>.bvh) |
+| `-root name` |  | skin joint name the hierarchy starts at (default the skin's skeleton root) |
+| `-root-transform-only` |  | give position channels to the root only, so the other joints keep their rest offsets |
+| `-rotate-mode order` | `ZXY` | rotation channel order as the CHANNELS lines list it: native (Blender's ZYX for quaternion bones), XYZ, XZY, YXZ, YZX, ZXY or ZYX |
+| `-scale factor` | `1` | global factor on every length, on top of -unit |
+| `-start seconds` |  | first frame's time in seconds |
+| `-unit unit` | `m` | length unit of offsets and positions: m, cm, mm or in |
 
 ## kiln skill
 
