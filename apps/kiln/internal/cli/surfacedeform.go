@@ -177,6 +177,7 @@ func defineSurfaceDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		if rep.Animation != nil {
 			anims = append(anims, *rep.Animation)
 		}
+		scene.PadMorphWeightChannels(bound, anims)
 		outBytes, _, err := scene.ExportGLB(bound, anims)
 		if err != nil {
 			return err

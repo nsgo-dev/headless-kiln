@@ -321,3 +321,32 @@ func TestSurfaceDeformUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestSurfaceDeformMorphsPadsExistingClipWeights(t *testing.T) {
+	dir := t.TempDir()
+	body := filepath.Join(dir, "body.glb")
+	shell := filepath.Join(dir, "shell.glb")
+	bm := sdefSphere(1, 12, 16, sdefIdentity)
+	inflate := scenemodel.MorphTarget{Name: "inflate", Positions: make([]math3d.Vec3, len(bm.Positions))}
+	for i, n := range bm.Normals {
+		inflate.Positions[i] = n.Scale(0.2)
+	}
+	sdefWriteGLB(t, body, []render3d.Mesh{bm}, []scenemodel.MorphTarget{inflate}, nil)
+	// The shell's own clip animates its one existing morph target.
+	sm := sdefSphere(1.1, 7, 10, sdefIdentity)
+	keep := scenemodel.MorphTarget{Name: "keep", Positions: make([]math3d.Vec3, len(sm.Positions))}
+	for i := range keep.Positions {
+		keep.Positions[i] = math3d.Vec3{Z: 0.3}
+	}
+	sdefWriteGLB(t, shell, []render3d.Mesh{sm}, []scenemodel.MorphTarget{keep}, pulseClip)
+
+	out := filepath.Join(dir, "out.glb")
+	runSurfaceDeform(t, shell, "-target", body, "-morphs", "-o", out)
+	if names := sdefLoadParts(t, out)[0].MorphTargetNames(); len(names) != 2 || names[0] != "keep" || names[1] != "inflate" {
+		t.Fatalf("morph names %v", names)
+	}
+	w := clipWeights(t, out, "pulse")
+	if last := w[len(w)-1]; len(last) != 2 || last[0] != 1 || last[1] != 0 {
+		t.Fatalf("pulse weights end at %v, want [1 0]", last)
+	}
+}
