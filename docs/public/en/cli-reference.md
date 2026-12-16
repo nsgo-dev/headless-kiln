@@ -7827,6 +7827,55 @@ kiln bbone [flags] <input.glb>
 | `-scale-out scale` | `1` | tail thickness scale, added on top of the rest pose |
 | `-segments N` | `4` | B-Bone segments N (2-32); each bone gets N+1 joints from head to tail |
 
+## kiln boids
+
+Bake a Blender-style boid flock (separate, flock, goal, avoid, avoid\_collision, follow\_leader, average\_speed rules) into a glTF animation with one node per boid.
+
+```sh
+kiln boids [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent file` |  | boid model file (.glb, .gltf, .obj, .stl, \*.cad.yaml, \*.sculpt.yaml), facing -forward with +Y up; required |
+| `-agent-clip name` |  | agent animation name each boid loops from a random phase, such as a flap cycle (default: the agent's first clip) |
+| `-air-min-speed fraction` |  | minimum flight speed as a fraction of -max-speed |
+| `-avg-speed fraction` | `0.5` | average\_speed rule speed as a fraction of -max-speed |
+| `-avoid points` |  | avoid rule predators: points x,y,z or -world node names, separated by ; |
+| `-avoid-radius metres` | `6` | avoid rule fear radius around each predator in metres |
+| `-banking factor` | `1` | roll into turns factor (1 banks like a coordinated turn, 0 stays level) |
+| `-count N` | `24` | number of boids N |
+| `-decimate metres` |  | drop keyframes within this translation error in metres (0 keeps every frame) |
+| `-decimate-rot degrees` | `0.5` | rotation error in degrees allowed when -decimate is set |
+| `-eval mode` | `fuzzy` | rule evaluation mode: fuzzy (first rule that changes course decides), random (one rule picked by weight) or average (weighted mean) |
+| `-flock-radius metres` | `4` | flock rule neighbourhood radius in metres |
+| `-forward axis` | `+z` | agent forward axis: +z, -z, +x or -x |
+| `-fps second` | `24` | frames per second |
+| `-frames frames` | `120` | number of baked frames |
+| `-fuzziness threshold` | `0.5` | fuzzy mode threshold: a rule decides when its wanted velocity differs by more than this times the current speed |
+| `-goal x,y,z` |  | goal rule target: a point x,y,z, a path x,y,z;x,y,z;... travelled over the clip, or a -world node name |
+| `-height metres` |  | clearance in metres kept above the -world surface below each boid |
+| `-include-world` |  | write the -world mesh into the output .glb |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leader-distance metres` | `1.5` | follow\_leader distance in metres behind the boid ahead (boid 0 leads) |
+| `-level amount` |  | average\_speed rule amount in \[0, 1\] that levels the flight |
+| `-look-ahead seconds` | `1` | avoid\_collision look-ahead in seconds |
+| `-max-acc fraction` | `0.5` | maximum speed change per second as a fraction of -max-speed |
+| `-max-ang-acc fraction` | `0.5` | maximum turn rate as a fraction of 180 degrees per second (Blender's Max Angular Velocity) |
+| `-max-speed m/s` | `10` | maximum flight speed in m/s |
+| `-o .glb` |  | output .glb file (required) |
+| `-pitch factor` | `1` | nose follows climb and dive factor in \[0, 1\] |
+| `-report file` |  | output JSON report file (default: \<out>.boids.json) |
+| `-rules rules` | `avoid_collision,separate,flock` | ordered boid brain rules with optional weights, such as separate:1.5,flock,goal:0.5 (separate, flock, goal, avoid, avoid\_collision, follow\_leader, average\_speed) |
+| `-scale scale` | `1` | uniform boid scale |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-separation metres` |  | separate rule personal space radius in metres (0: three body radii) |
+| `-spawn x,y,z` | `0,2,0` | spawn box centre x,y,z |
+| `-spawn-size w,h,d` | `6,2,6` | spawn box size w,h,d |
+| `-substeps steps` | `2` | fixed simulation steps per frame |
+| `-wander amount` | `0.1` | average\_speed rule random heading change amount |
+| `-world file` |  | optional scene, terrain or collider file the boids avoid, cannot fly through and keep -height above |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
