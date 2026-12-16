@@ -3,6 +3,7 @@ package cad
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"golang.org/x/image/font"
@@ -92,40 +93,9 @@ func Text(o TextOptions) (*PolyMesh, error) {
 			return nil, fmt.Errorf("font %s, glyph %q: %w", name, r, err)
 		}
 		pt := func(p fixed.Point26_6) Vec2 { return Vec2{pen + float64(p.X)/64*s, -float64(p.Y) / 64 * s} }
-		var cur []Vec2
-		flush := func() {
-			if n := len(cur); n > 1 && cur[0] == cur[n-1] {
-				cur = cur[:n-1]
-			}
-			if len(cur) >= 3 {
-				loops = append(loops, cur)
-			}
-			cur = nil
+		for _, l := range FlattenOutline(segs, pt, o.Segs) {
+			loops = append(loops, l.Pts)
 		}
-		for _, sg := range segs {
-			switch sg.Op {
-			case sfnt.SegmentOpMoveTo:
-				flush()
-				cur = append(cur, pt(sg.Args[0]))
-			case sfnt.SegmentOpLineTo:
-				cur = append(cur, pt(sg.Args[0]))
-			case sfnt.SegmentOpQuadTo:
-				p0, c, p1 := cur[len(cur)-1], pt(sg.Args[0]), pt(sg.Args[1])
-				for k := 1; k <= o.Segs; k++ {
-					t := float64(k) / float64(o.Segs)
-					u := 1 - t
-					cur = append(cur, p0.Scale(u*u).Add(c.Scale(2*u*t)).Add(p1.Scale(t*t)))
-				}
-			case sfnt.SegmentOpCubeTo:
-				p0, c0, c1, p1 := cur[len(cur)-1], pt(sg.Args[0]), pt(sg.Args[1]), pt(sg.Args[2])
-				for k := 1; k <= o.Segs; k++ {
-					t := float64(k) / float64(o.Segs)
-					u := 1 - t
-					cur = append(cur, p0.Scale(u*u*u).Add(c0.Scale(3*u*u*t)).Add(c1.Scale(3*u*t*t)).Add(p1.Scale(t*t*t)))
-				}
-			}
-		}
-		flush()
 		adv, err := f.GlyphAdvance(&buf, gi, upem, font.HintingNone)
 		if err != nil {
 			return nil, fmt.Errorf("font %s, glyph %q: %w", name, r, err)
@@ -151,35 +121,16 @@ func Text(o TextOptions) (*PolyMesh, error) {
 		}
 	}
 
-	// A loop inside an odd number of others is a counter (the hole of an o); it belongs to the smallest outline around it.
-	depthOf := make([]int, len(loops))
-	areas := make([]float64, len(loops))
-	for i, l := range loops {
-		areas[i] = math.Abs(signedArea2D(l))
-		for j, o := range loops {
-			if i != j && pointInPoly2D(l[0], o) {
-				depthOf[i]++
-			}
-		}
-	}
+	parents := NestLoops(loops)
 	holes := make(map[int][][]Vec2)
 	for i, l := range loops {
-		if depthOf[i]%2 == 0 {
-			continue
-		}
-		parent := -1
-		for j, o := range loops {
-			if depthOf[j] == depthOf[i]-1 && pointInPoly2D(l[0], o) && (parent < 0 || areas[j] < areas[parent]) {
-				parent = j
-			}
-		}
-		if parent >= 0 {
-			holes[parent] = append(holes[parent], l)
+		if parents[i] >= 0 {
+			holes[parents[i]] = append(holes[parents[i]], l)
 		}
 	}
 	out := NewPolyMesh()
 	for i, l := range loops {
-		if depthOf[i]%2 != 0 {
+		if parents[i] != -1 {
 			continue
 		}
 		g, err := Extrude2D(l, holes[i], o.Depth)
@@ -203,6 +154,108 @@ func Text(o TextOptions) (*PolyMesh, error) {
 		out.Merge(g)
 	}
 	return out, nil
+}
+
+// TextFont returns the embedded Go font a text primitive names, "" for regular.
+func TextFont(name string) ([]byte, bool) {
+	if name == "" {
+		name = "regular"
+	}
+	ttf, ok := fontTTFs[name]
+	return ttf, ok
+}
+
+// TextFontNames lists the embedded fonts TextFont accepts.
+func TextFontNames() []string { return slices.Clone(fontNames) }
+
+// OutlineLoop is one closed contour of a flattened glyph outline. Corner marks the points where two outline segments meet; the points between them lie inside one curve, where the outline is smooth.
+type OutlineLoop struct {
+	Pts    []Vec2
+	Corner []bool
+}
+
+// FlattenOutline flattens glyph segments into closed loops, mapping each point through pt and cutting every quadratic and cubic curve into segs straight pieces. Loops with fewer than three points are dropped.
+func FlattenOutline(glyph sfnt.Segments, pt func(fixed.Point26_6) Vec2, segs int) []OutlineLoop {
+	var loops []OutlineLoop
+	var cur OutlineLoop
+	add := func(p Vec2, corner bool) {
+		cur.Pts = append(cur.Pts, p)
+		cur.Corner = append(cur.Corner, corner)
+	}
+	flush := func() {
+		if n := len(cur.Pts); n > 1 && cur.Pts[0] == cur.Pts[n-1] {
+			cur.Pts, cur.Corner = cur.Pts[:n-1], cur.Corner[:n-1]
+		}
+		if len(cur.Pts) >= 3 {
+			loops = append(loops, cur)
+		}
+		cur = OutlineLoop{}
+	}
+	for _, sg := range glyph {
+		switch sg.Op {
+		case sfnt.SegmentOpMoveTo:
+			flush()
+			add(pt(sg.Args[0]), true)
+		case sfnt.SegmentOpLineTo:
+			add(pt(sg.Args[0]), true)
+		case sfnt.SegmentOpQuadTo:
+			p0, c, p1 := cur.Pts[len(cur.Pts)-1], pt(sg.Args[0]), pt(sg.Args[1])
+			for k := 1; k <= segs; k++ {
+				t := float64(k) / float64(segs)
+				u := 1 - t
+				add(p0.Scale(u*u).Add(c.Scale(2*u*t)).Add(p1.Scale(t*t)), k == segs)
+			}
+		case sfnt.SegmentOpCubeTo:
+			p0, c0, c1, p1 := cur.Pts[len(cur.Pts)-1], pt(sg.Args[0]), pt(sg.Args[1]), pt(sg.Args[2])
+			for k := 1; k <= segs; k++ {
+				t := float64(k) / float64(segs)
+				u := 1 - t
+				add(p0.Scale(u*u*u).Add(c0.Scale(3*u*u*t)).Add(c1.Scale(3*u*t*t)).Add(p1.Scale(t*t*t)), k == segs)
+			}
+		}
+	}
+	flush()
+	return loops
+}
+
+// NestLoops sorts closed loops into outlines and counters: a loop inside an odd number of others is a counter (the hole of an o) and belongs to the smallest outline around it. It returns, for each loop, -1 for an outline, the index of its outline for a counter, and -2 for a counter no outline holds.
+func NestLoops(loops [][]Vec2) []int {
+	depthOf := make([]int, len(loops))
+	areas := make([]float64, len(loops))
+	for i, l := range loops {
+		areas[i] = math.Abs(signedArea2D(l))
+		for j, o := range loops {
+			if i != j && pointInPoly2D(l[0], o) {
+				depthOf[i]++
+			}
+		}
+	}
+	parents := make([]int, len(loops))
+	for i, l := range loops {
+		parents[i] = -1
+		if depthOf[i]%2 == 0 {
+			continue
+		}
+		parents[i] = -2
+		for j, o := range loops {
+			if depthOf[j] == depthOf[i]-1 && pointInPoly2D(l[0], o) && (parents[i] < 0 || areas[j] < areas[parents[i]]) {
+				parents[i] = j
+			}
+		}
+	}
+	return parents
+}
+
+// TriangulatePolygon2D triangulates a counter-clockwise outline with clockwise holes, returning triangles that index the outline's points followed by each hole's in turn.
+func TriangulatePolygon2D(outer []Vec2, holes [][]Vec2) ([][3]int, error) {
+	if len(holes) == 0 {
+		tris := earClip2D(outer)
+		if len(tris) == 0 {
+			return nil, fmt.Errorf("failed to ear-clip polygon")
+		}
+		return tris, nil
+	}
+	return triangulatePolyWithHoles2D(outer, holes)
 }
 
 // pointInPoly2D reports whether p lies inside the closed polygon poly, by ray crossing.
