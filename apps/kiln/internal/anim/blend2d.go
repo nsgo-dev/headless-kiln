@@ -46,6 +46,10 @@ type ClipEventsOptions struct {
 	AutoFootsteps bool
 	// Map maps humanoid roles to rig bone names for AutoFootsteps; nil infers from VRM metadata or bone names.
 	Map *anim3d.BoneMap
+	// Feet names the joints AutoFootsteps tracks, any nodes of the file; empty uses the rig's left and right feet.
+	Feet []string
+	// KeepKeys leaves the clip's keys alone: the returned animation carries only the events, for SetClipEventsGLB to write into the clip's extras. Without it the clip is resampled at FPS into a new animation.
+	KeepKeys bool
 	// FPS is the sample rate in frames per second (default 30) used for footstep detection and output resampling.
 	FPS int
 	// ReadOnly inspects existing events without synthesizing an output GLBNodeAnimation.
@@ -93,8 +97,8 @@ type Blend2DReport struct {
 	Events   []GaitEvent    `json:"events,omitempty"`
 }
 
-// ParseEventSpecs parses comma-separated time:name[:payload] specifications (e.g. "0.25:hit_start,0.40:hit_end").
-func ParseEventSpecs(s string) ([]ClipEventSpec, error) {
+// ParseEventSpecs parses comma-separated time:name[:payload] specifications (e.g. "0.25:hit_start,12f:hit_end:heavy"), where a time with an f suffix is a frame at fps.
+func ParseEventSpecs(s string, fps int) ([]ClipEventSpec, error) {
 	trimmed := strings.TrimSpace(s)
 	if trimmed == "" {
 		return nil, errors.New("events: empty -add specification")
@@ -110,10 +114,18 @@ func ParseEventSpecs(s string) ([]ClipEventSpec, error) {
 		if len(fields) < 2 {
 			return nil, fmt.Errorf("events: invalid event %q (want time:name or time:name:payload)", tok)
 		}
-		t, err := strconv.ParseFloat(strings.TrimSpace(fields[0]), 64)
-		if err != nil || math.IsNaN(t) || math.IsInf(t, 0) || t < 0 {
-			return nil, fmt.Errorf("events: invalid timestamp in %q (want finite nonnegative seconds)", tok)
+		at, scale := strings.TrimSpace(fields[0]), 1.0
+		if f, ok := strings.CutSuffix(at, "f"); ok {
+			if fps < 1 {
+				return nil, fmt.Errorf("events: frame time in %q needs a positive fps", tok)
+			}
+			at, scale = f, 1/float64(fps)
 		}
+		t, err := strconv.ParseFloat(at, 64)
+		if err != nil || math.IsNaN(t) || math.IsInf(t, 0) || t < 0 {
+			return nil, fmt.Errorf("events: invalid timestamp in %q (want finite nonnegative seconds or frames with an f suffix)", tok)
+		}
+		t *= scale
 		name := strings.TrimSpace(fields[1])
 		if name == "" {
 			return nil, fmt.Errorf("events: missing event name in %q", tok)
@@ -253,7 +265,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 	}
 
 	if o.AutoFootsteps {
-		detected, leftBone, rightBone, err := DetectFootsteps(doc, ai, fps, o.Map)
+		detected, leftBone, rightBone, err := clipEventFootsteps(doc, ai, fps, o.Map, o.Feet)
 		if err != nil {
 			return none, rep, fmt.Errorf("clip events: auto-footsteps: %w", err)
 		}
@@ -286,6 +298,15 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 
 	sortGLBClipEvents(events)
 
+	rep.AfterCount = len(events)
+	rep.Added = added
+	rep.Removed = removed
+	rep.Shifted = r6(o.Shift)
+	rep.Events = toGaitEvents(events)
+	if o.KeepKeys {
+		return scene.GLBNodeAnimation{Name: o.Clip, Events: events}, rep, nil
+	}
+
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
 		return none, rep, fmt.Errorf("clip events: %w", err)
@@ -300,13 +321,33 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scene.GLBNodeAnima
 	an := rp.animation(o.Clip, c)
 	copyClipMorphs(&an, doc, ai, c.times, dur)
 	an.Events = events
-
-	rep.AfterCount = len(events)
-	rep.Added = added
-	rep.Removed = removed
-	rep.Shifted = r6(o.Shift)
-	rep.Events = toGaitEvents(events)
 	return an, rep, nil
+}
+
+// clipEventFootsteps detects footstep events with the contact detector on the named feet, or with DetectFootsteps on the rig's feet when none are named.
+func clipEventFootsteps(doc *gltf.Document, ai, fps int, bm *anim3d.BoneMap, feet []string) ([]scene.GLBClipEvent, string, string, error) {
+	if len(feet) == 0 {
+		return DetectFootsteps(doc, ai, fps, bm)
+	}
+	contacts, err := DetectFootContacts(doc, ai, feet, float64(max(fps, 30)), 0, 0)
+	if err != nil {
+		return nil, "", "", err
+	}
+	var events []scene.GLBClipEvent
+	var left, right string
+	for _, c := range contacts {
+		switch c.Marker {
+		case "footstep_l":
+			left = c.Foot
+		case "footstep_r":
+			right = c.Foot
+		}
+		if c.Onset {
+			events = append(events, scene.GLBClipEvent{Time: float32(c.Start), Name: c.Marker})
+		}
+	}
+	sortGLBClipEvents(events)
+	return events, left, right, nil
 }
 
 // DetectFootsteps samples animation ai and detects left/right foot plant onset moments from world foot height and speed minima.

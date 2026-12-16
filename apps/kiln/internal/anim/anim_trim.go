@@ -222,7 +222,12 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 			keysAfter = atrmCountClipKeyframes(&cropped)
 			chCount = len(cropped.Channels)
 			c := cropped
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+			offset := trimStart
+			if opts.KeepOffset {
+				offset = 0
+			}
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c,
+				Events: []asliceEventSource{{Anim: ai, Map: cevxWindow(trimStart, trimEnd, offset)}}})
 		}
 
 		didTrim := !noOp || keysBefore != keysAfter

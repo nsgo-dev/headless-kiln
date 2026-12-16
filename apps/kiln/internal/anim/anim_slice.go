@@ -75,6 +75,8 @@ type asliceAnimEntry struct {
 	KeepIndex  int
 	ExtrasFrom int
 	New        *asliceClip
+	// Events, when set, replaces the clip events in the copied extras with those of each source mapped onto New's timeline.
+	Events []asliceEventSource
 }
 
 // ParseAnimSplitSpecs parses a comma-separated list of "name:start-end" clip ranges in seconds,
@@ -779,6 +781,17 @@ func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
 			}
 			if raw, ok := animations[entry.ExtrasFrom]["extensions"]; ok {
 				animObj["extensions"] = raw
+			}
+		}
+		if entry.Events != nil {
+			extras, err := cevxRetimeExtras(animObj["extras"], animations, entry.Events)
+			if err != nil {
+				return nil, fmt.Errorf("clip events: %w", err)
+			}
+			if extras == nil {
+				delete(animObj, "extras")
+			} else {
+				animObj["extras"] = extras
 			}
 		}
 		if clip.Name != "" {

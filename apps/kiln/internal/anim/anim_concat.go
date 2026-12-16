@@ -132,6 +132,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	}
 
 	segments := make([]acncResolvedSegment, 0, len(clipNames))
+	segAnims := make([]int, 0, len(clipNames))
 	for _, name := range clipNames {
 		idx := findAnimationIndex(doc, name)
 		if idx < 0 {
@@ -142,6 +143,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 		if dispName == "" {
 			dispName = name
 		}
+		segAnims = append(segAnims, idx)
 		segments = append(segments, acncResolvedSegment{
 			clipName: dispName,
 			anim:     a,
@@ -151,18 +153,23 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	}
 
 	built, totalDur, frameCount, repSegments := acncBuildConcatClip(doc, segments, outName, blendSec, fps)
+	// Each source clip's markers follow it to where its segment starts in the montage.
+	events := make([]asliceEventSource, len(segments))
+	for i, seg := range segments {
+		events[i] = asliceEventSource{Anim: segAnims[i], Map: cevxWindow(0, seg.duration, -seg.start)}
+	}
 
 	var entries []asliceAnimEntry
 	if opts.Replace {
 		c := built
-		entries = []asliceAnimEntry{{KeepIndex: -1, ExtrasFrom: -1, New: &c}}
+		entries = []asliceAnimEntry{{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events}}
 	} else {
 		entries = make([]asliceAnimEntry, 0, len(doc.Animations)+1)
 		for ai := range doc.Animations {
 			entries = append(entries, asliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 		}
 		c := built
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)

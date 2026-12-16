@@ -145,8 +145,10 @@ func ScaleAnimSpeedGLBBytes(in []byte, opts AnimSpeedScaleOptions) ([]byte, Anim
 
 		clip := asscExtractClip(srcAnim)
 		tStart, tEnd, hasKeys := asscClipTimeRange(&clip)
+		rebase := 0.0
 
 		if opts.RebaseZero && hasKeys && tStart != 0 {
+			rebase = tStart
 			asscShiftClipTimes(&clip, -tStart)
 			tEnd -= tStart
 			if tEnd < 0 && math.Abs(tEnd) < 1e-6 {
@@ -194,7 +196,17 @@ func ScaleAnimSpeedGLBBytes(in []byte, opts AnimSpeedScaleOptions) ([]byte, Anim
 		})
 
 		c := clip
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+		retime := func(t float64) (float64, bool) {
+			t -= rebase
+			if hasKeys && opts.Reverse {
+				t = tStart + (tEnd - t)
+			}
+			if hasKeys && math.Abs(effSpeed-1.0) > 1e-12 {
+				t /= effSpeed
+			}
+			return t, t >= -cevxTimeEps
+		}
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: []asliceEventSource{{Anim: ai, Map: retime}}})
 	}
 
 	outGLB, err := asliceRepackGLB(in, entries)
