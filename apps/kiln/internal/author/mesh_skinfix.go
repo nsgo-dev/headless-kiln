@@ -25,6 +25,7 @@ const (
 	mskfDefaultMaxInf       int     = 4
 	mskfDefaultFallback     int     = 0
 	mskfUnnormalizedEpsilon float64 = 1e-5
+	mskfDefaultMirrorTol    float64 = 1e-4
 )
 
 // MeshSkinFixOptions configures FixMeshSkinGLB and FixMeshSkinGLBBytes.
@@ -39,15 +40,20 @@ type MeshSkinFixOptions struct {
 	// SortDescending sorts each vertex's 4 (joint, weight) pairs by weight descending,
 	// with joint 0 for zero-weight slots.
 	SortDescending bool
+	// Mirror, "+x" or "-x", symmetrizes the weights instead of fixing every vertex: the vertices on that side of each skinned mesh's local X = 0 plane are the source, kept byte for byte, and only the other side and the centre line are rewritten, pruned, limited and renormalized as above.
+	Mirror string
+	// MirrorTolerance is the distance in mesh units within which a mirrored position matches a source vertex, and the half-width of the centre line.
+	MirrorTolerance float64
 }
 
 // DefaultMeshSkinFixOptions returns default options for FixMeshSkinGLB.
 func DefaultMeshSkinFixOptions() MeshSkinFixOptions {
 	return MeshSkinFixOptions{
-		PruneThreshold: mskfDefaultPrune,
-		MaxInfluences:  mskfDefaultMaxInf,
-		FallbackJoint:  mskfDefaultFallback,
-		SortDescending: true,
+		PruneThreshold:  mskfDefaultPrune,
+		MaxInfluences:   mskfDefaultMaxInf,
+		FallbackJoint:   mskfDefaultFallback,
+		SortDescending:  true,
+		MirrorTolerance: mskfDefaultMirrorTol,
 	}
 }
 
@@ -64,6 +70,7 @@ type MeshSkinFixReport struct {
 	MaxWeightErrorBefore float64 `json:"maxWeightErrorBefore"`
 	MaxWeightErrorAfter  float64 `json:"maxWeightErrorAfter"`
 	MaxInfluences        int     `json:"maxInfluences"`
+	*MeshSkinMirrorReport
 }
 
 type mskfChunk struct {
@@ -88,8 +95,9 @@ type mskfDocView struct {
 }
 
 type mskfNode struct {
-	Mesh *int `json:"mesh"`
-	Skin *int `json:"skin"`
+	Name string `json:"name"`
+	Mesh *int   `json:"mesh"`
+	Skin *int   `json:"skin"`
 }
 
 type mskfSkin struct {
@@ -102,6 +110,8 @@ type mskfMesh struct {
 
 type mskfPrimitive struct {
 	Attributes map[string]int `json:"attributes"`
+	Indices    *int           `json:"indices"`
+	Mode       *int           `json:"mode"`
 }
 
 type mskfAccessor struct {
@@ -177,6 +187,9 @@ func FixMeshSkinGLB(inPath, outPath string, opts MeshSkinFixOptions) (MeshSkinFi
 func FixMeshSkinGLBBytes(in []byte, opts MeshSkinFixOptions) ([]byte, MeshSkinFixReport, error) {
 	if err := mskfValidateOptions(opts); err != nil {
 		return nil, MeshSkinFixReport{}, err
+	}
+	if opts.Mirror != "" {
+		return mskfMirrorGLBBytes(in, opts)
 	}
 
 	g, rawJSON, err := mskfUnpackGLB(in)
@@ -394,6 +407,12 @@ func mskfValidateOptions(opts MeshSkinFixOptions) error {
 	}
 	if opts.FallbackJoint < 0 || opts.FallbackJoint > math.MaxUint16 {
 		return fmt.Errorf("meshskinfix: fallback-joint must be in [0, %d], got %d", math.MaxUint16, opts.FallbackJoint)
+	}
+	if opts.Mirror != "" && opts.Mirror != "+x" && opts.Mirror != "-x" {
+		return fmt.Errorf("meshskinfix: mirror must be +x or -x, got %q", opts.Mirror)
+	}
+	if opts.Mirror != "" && (math.IsNaN(opts.MirrorTolerance) || math.IsInf(opts.MirrorTolerance, 0) || opts.MirrorTolerance <= 0) {
+		return fmt.Errorf("meshskinfix: mirror tolerance must be finite and > 0, got %v", opts.MirrorTolerance)
 	}
 	return nil
 }

@@ -220,6 +220,11 @@ func TestMeshSkinFixCLIErrors(t *testing.T) {
 		{"meshskinfix", inPath, "-prune", "-0.1", "-o", outPath},
 		{"meshskinfix", inPath, "-prune", "0.6", "-o", outPath},
 		{"meshskinfix", inPath, "-fallback-joint", "-1", "-o", outPath},
+		{"meshskinfix", inPath, "-mirror", "y", "-o", outPath},
+		{"meshskinfix", inPath, "-mirror", "", "-o", outPath},
+		{"meshskinfix", inPath, "-mirror-tolerance", "0.01", "-o", outPath},
+		{"meshskinfix", inPath, "-mirror", "+x", "-mirror-tolerance", "0", "-o", outPath},
+		{"meshskinfix", inPath, "-mirror", "+x", "-mirror-tolerance", "NaN", "-o", outPath},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -236,5 +241,49 @@ func TestMeshSkinFixCLIErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("args %v: got exit %d, want ExitFailed (%d); stderr=%s", args, code, ExitFailed, stderr.String())
 		}
+	}
+}
+
+func TestMeshSkinFixCLIMirrorReportsVerticesWithoutMirror(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "rigged.glb")
+	outPath := filepath.Join(dir, "mirrored.glb")
+	mskfWriteTestRiggedGLB(t, inPath)
+
+	// The vertices sit at x 0, 1 and 2: from -x, the centre-line one is the only thing to copy from.
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshskinfix", inPath, "-mirror", "-x", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshskinfix exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc struct {
+		OK       bool   `json:"ok"`
+		Mirror   string `json:"mirror"`
+		Source   int    `json:"sourceVertices"`
+		Nearest  int    `json:"nearestMirrors"`
+		NoMirror []struct {
+			Vertex   int     `json:"vertex"`
+			Distance float64 `json:"distance"`
+		} `json:"noMirror"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Mirror != "-x" || doc.Source != 0 || doc.Nearest != 2 || len(doc.NoMirror) != 2 || doc.NoMirror[1].Vertex != 2 || doc.NoMirror[1].Distance != 2 {
+		t.Fatalf("unexpected mirror report: %s", stdout.String())
+	}
+	outBytes, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gltf.Load(outBytes, nil); err != nil {
+		t.Fatalf("gltf.Load output glb failed: %v", err)
+	}
+
+	stdout.Reset()
+	if code := Run([]string{"meshskinfix", inPath, "-mirror", "-x", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshskinfix exit %d, stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "mirror -x") || !strings.Contains(stdout.String(), "no mirror: mesh 0 primitive 0 vertex 2") {
+		t.Fatalf("unexpected human output: %s", stdout.String())
 	}
 }

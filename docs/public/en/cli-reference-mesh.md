@@ -1466,7 +1466,7 @@ kiln meshnavmesh [flags] <input.glb>
 
 ## kiln meshskinfix
 
-Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize skin weights in a rigged GLB.
+Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize skin weights in a rigged GLB, or mirror them from one side to the other.
 
 ```sh
 kiln meshskinfix [flags] <input.glb>
@@ -1477,6 +1477,8 @@ kiln meshskinfix [flags] <input.glb>
 | `-fallback-joint index` |  | fallback joint index (>= 0) assigned to zero-weight vertices |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-influences [1, 4]` | `4` | maximum bone influences per vertex in \[1, 4\] |
+| `-mirror side` |  | copy the weights of the side +x or -x of each mesh's local X = 0 plane onto the other, swapping left and right joints, as Blender's Symmetrize with X-Mirror; only the other side and the centre line are rewritten |
+| `-mirror-tolerance distance` | `0.0001` | -mirror: distance in mesh units within which a mirrored position matches a vertex, and the centre line's half-width; farther vertices interpolate the nearest source surface point |
 | `-o file` |  | output GLB file (required) |
 | `-prune threshold` | `0.001` | prune bone weights strictly below threshold in \[0, 0.5\] |
 | `-sort` | `true` | sort each vertex's (joint, weight) pairs descending by weight |
