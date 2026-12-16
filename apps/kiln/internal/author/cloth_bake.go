@@ -366,6 +366,14 @@ type clothBakeMesh struct {
 	particleTris   [][3]int
 }
 
+// clothBakeExport names the nodes, morph targets and clip of a baked asset and says whether its materials render both faces.
+type clothBakeExport struct {
+	label       string
+	doubleSided bool
+}
+
+var clothExport = clothBakeExport{label: "cloth", doubleSided: true}
+
 type clothBakeConstraint struct {
 	a, b       int
 	restLength float64
@@ -449,36 +457,11 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 
 			for range clothBakeSolverIters {
 				for _, c := range constraints {
-					wa := invMass[c.a]
-					wb := invMass[c.b]
-					wSum := wa + wb
-					if wSum == 0 {
-						continue
-					}
-					pa := pos[c.a]
-					pb := pos[c.b]
-					dx := pb[0] - pa[0]
-					dy := pb[1] - pa[1]
-					dz := pb[2] - pa[2]
-					dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
-					if dist <= 1e-12 {
-						continue
-					}
 					stiff := norm.stiffness
 					if c.isBending {
 						stiff *= 0.35
 					}
-					corr := ((dist - c.restLength) / dist) * (stiff / wSum)
-					if wa > 0 {
-						pos[c.a][0] += dx * corr * wa
-						pos[c.a][1] += dy * corr * wa
-						pos[c.a][2] += dz * corr * wa
-					}
-					if wb > 0 {
-						pos[c.b][0] -= dx * corr * wb
-						pos[c.b][1] -= dy * corr * wb
-						pos[c.b][2] -= dz * corr * wb
-					}
+					projectClothBakeConstraint(pos, invMass, c, stiff, 0)
 				}
 			}
 
@@ -592,7 +575,7 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 
 	switch norm.format {
 	case ClothBakeFormatMorph:
-		glbBytes, err := buildClothBakeMorphGLB(meshData, restPos32, restNorm32, framePos32, frameNorm32, norm.fps)
+		glbBytes, err := buildClothBakeMorphGLB(meshData, restPos32, restNorm32, framePos32, frameNorm32, norm.fps, clothExport)
 		if err != nil {
 			return nil, fmt.Errorf("clothbake: export morph glb: %w", err)
 		}
@@ -611,6 +594,7 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 			frameVertPos,
 			frameVertNorm,
 			norm,
+			clothExport,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("clothbake: export vat: %w", err)
@@ -961,6 +945,36 @@ func buildClothBakeConstraints(rest [][3]float64, tris [][3]int) []clothBakeCons
 	return constraints
 }
 
+// projectClothBakeConstraint moves the two ends of c toward its rest length, weighted by inverse mass. With alpha 0 it is the plain PBD projection scaled by stiff, which clothbake uses; softbody passes stiff 1 and an XPBD compliance alpha (already divided by the squared substep), so the same constraint becomes a spring whose strength holds across substep counts.
+func projectClothBakeConstraint(pos [][3]float64, invMass []float64, c clothBakeConstraint, stiff, alpha float64) {
+	wa := invMass[c.a]
+	wb := invMass[c.b]
+	wSum := wa + wb
+	if wSum == 0 {
+		return
+	}
+	pa := pos[c.a]
+	pb := pos[c.b]
+	dx := pb[0] - pa[0]
+	dy := pb[1] - pa[1]
+	dz := pb[2] - pa[2]
+	dist := math.Sqrt(dx*dx + dy*dy + dz*dz)
+	if dist <= 1e-12 {
+		return
+	}
+	corr := ((dist - c.restLength) / dist) * (stiff / (wSum + alpha))
+	if wa > 0 {
+		pos[c.a][0] += dx * corr * wa
+		pos[c.a][1] += dy * corr * wa
+		pos[c.a][2] += dz * corr * wa
+	}
+	if wb > 0 {
+		pos[c.b][0] -= dx * corr * wb
+		pos[c.b][1] -= dy * corr * wb
+		pos[c.b][2] -= dz * corr * wb
+	}
+}
+
 func accumulateClothBakeWind(
 	forces, pos, vel [][3]float64,
 	tris [][3]int,
@@ -1124,6 +1138,7 @@ func buildClothBakeMorphGLB(
 	framePos32 [][]math3d.Vec3,
 	frameNorm32 [][]math3d.Vec3,
 	fps int,
+	ex clothBakeExport,
 ) ([]byte, error) {
 	root := scene3d.NewNode("main")
 	built := &scenemodel.Built{
@@ -1156,7 +1171,7 @@ func buildClothBakeMorphGLB(
 			baseName = srcD.Object
 		}
 		if baseName == "" {
-			baseName = fmt.Sprintf("cloth_%d", di)
+			baseName = fmt.Sprintf("%s_%d", ex.label, di)
 		}
 		nodeName := baseName
 		if c := usedNames[baseName]; c > 0 {
@@ -1200,7 +1215,9 @@ func buildClothBakeMorphGLB(
 			}
 
 			mat := origPart.Material
-			mat.DoubleSided = true
+			if ex.doubleSided {
+				mat.DoubleSided = true
+			}
 			part := scenemodel.Part{
 				Mesh:       mesh,
 				MeshID:     meshID,
@@ -1233,7 +1250,7 @@ func buildClothBakeMorphGLB(
 					dn[v] = frameNorm32[fi][gv].Sub(restNorm32[gv])
 				}
 				targets[fi] = scenemodel.MorphTarget{
-					Name:      fmt.Sprintf("cloth_frame_%03d", fi),
+					Name:      fmt.Sprintf("%s_frame_%03d", ex.label, fi),
 					Positions: dp,
 					Normals:   dn,
 				}
@@ -1282,7 +1299,7 @@ func buildClothBakeMorphGLB(
 	}
 
 	glbBytes, _, err = scene.AppendGLBAnimations(glbBytes, []scene.GLBNodeAnimation{{
-		Name:     "cloth_bake",
+		Name:     ex.label + "_bake",
 		Times:    times,
 		Channels: channels,
 	}})
@@ -1300,6 +1317,7 @@ func buildClothBakeVAT(
 	frameVertPos [][][3]float64,
 	frameVertNorm [][][3]float64,
 	norm clothBakeNormOpts,
+	ex clothBakeExport,
 ) (image.Image, image.Image, *ClothBakeVATMetadata, []byte, error) {
 	vertexCount := meshData.totalVerts
 	frameCount := norm.frames
@@ -1397,7 +1415,7 @@ func buildClothBakeVAT(
 			baseName = srcD.Object
 		}
 		if baseName == "" {
-			baseName = fmt.Sprintf("cloth_%d", di)
+			baseName = fmt.Sprintf("%s_%d", ex.label, di)
 		}
 		nodeName := baseName
 		if c := usedNames[baseName]; c > 0 {
@@ -1455,7 +1473,9 @@ func buildClothBakeVAT(
 			}
 
 			mat := origPart.Material
-			mat.DoubleSided = true
+			if ex.doubleSided {
+				mat.DoubleSided = true
+			}
 			part := scenemodel.Part{
 				Mesh:       mesh,
 				MeshID:     meshID,
