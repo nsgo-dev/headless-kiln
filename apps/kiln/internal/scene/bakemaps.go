@@ -230,6 +230,8 @@ type BakeMapsOptions struct {
 	// Cage is an optional custom cage scene whose visible parts have matching vertex count/order per part as the low-poly mesh.
 	// When set, each texel casts its projection ray from the barycentrically interpolated cage point C inward toward the low-poly surface point P.
 	Cage *scenemodel.Built
+	// IDMode chooses what each flat colour of the material-id map stands for (empty selects BakeIDMaterial).
+	IDMode BakeIDMode
 	// BakeToVColor optionally samples the chosen baked map ("ao", "curvature", "thickness", or "combined") onto the low-poly mesh's COLOR_0 vertex colors.
 	BakeToVColor string
 	// Name is the base texture name prefix (default "baked").
@@ -550,8 +552,12 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if opts.Name == "" {
 		opts.Name = "baked"
 	}
+	idMode, err := ParseBakeIDMode(string(opts.IDMode))
+	if err != nil {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: %w", err)
+	}
 
-	bvh := buildHighPolyBVH(high)
+	bvh := buildHighPolyBVH(high, idMode)
 	if len(bvh.tris) == 0 {
 		return BakeMapsResult{}, errors.New("bakemaps: high-poly scene has no visible triangles")
 	}
@@ -987,7 +993,7 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					}
 				}
 				if needMatID && !hasID {
-					idColor = materialIDColor(tri.matIdx)
+					idColor = materialIDColor(tri.id)
 					hasID = true
 				}
 				if needBaseColor {

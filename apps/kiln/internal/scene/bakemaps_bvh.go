@@ -149,6 +149,7 @@ type bakeTri struct {
 	uv0, uv1, uv2 [2]float64
 	curv          [3]float64 // precomputed signed curvature per corner in [-1, 1]
 	matIdx        int
+	id            int // material-id map index under the bake's BakeIDMode
 	extra         int // index into bakeBVH.extras, or -1
 	hasColor      bool
 	hasUV         bool
@@ -294,7 +295,7 @@ func bakeMaterialOf(object string, p *scenemodel.Part, getTex func(object, slot 
 
 // buildHighPolyBVH extracts all visible triangles from high in world space at rest, precomputes
 // vertex dihedral curvature, and constructs a deterministic binary BVH.
-func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
+func buildHighPolyBVH(high *scenemodel.Built, idMode BakeIDMode) *bakeBVH {
 	bvh := &bakeBVH{
 		minB: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)},
 		maxB: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)},
@@ -331,11 +332,14 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 	}
 	matDiags := map[string]bool{}
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
+	// partID numbers the visible objects and islandID the islands in the order the bake meets them, so both are stable for one input.
+	partID, islandID := -1, 0
 
 	for _, d := range high.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
 		}
+		partID++
 		if names := d.MorphTargetNames(); len(names) > 0 {
 			key := d.Object + "\x00morph"
 			if !matDiags[key] {
@@ -439,6 +443,12 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 				}
 			}
 
+			var islandRoot []int
+			islandOf := map[int]int{}
+			if idMode == BakeIDIsland {
+				islandRoot = meshIslands(m, hasUV)
+			}
+
 			nTris := nVerts / 3
 			indexed := len(m.Indices) >= 3
 			if indexed {
@@ -486,6 +496,7 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 					fn: fn,
 					n0: n0, n1: n1, n2: n2,
 					matIdx: matIdx,
+					id:     int(p.MaterialID),
 					extra:  -1,
 					hasUV:  hasUV,
 					minB: [3]float64{
@@ -503,6 +514,19 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 						(v0[1] + v1[1] + v2[1]) / 3.0,
 						(v0[2] + v1[2] + v2[2]) / 3.0,
 					},
+				}
+				switch idMode {
+				case BakeIDPart:
+					tri.id = partID
+				case BakeIDIsland:
+					root := islandRoot[t]
+					isl, ok := islandOf[root]
+					if !ok {
+						isl = islandID
+						islandOf[root] = isl
+						islandID++
+					}
+					tri.id = isl
 				}
 				if hasUV {
 					tri.uv0 = [2]float64{float64(m.UVs[idx[0]].X), float64(m.UVs[idx[0]].Y)}

@@ -177,8 +177,8 @@ func TestBakeMapsCyclesMapsAndDeterminism(t *testing.T) {
 	}
 	allowed := map[color.NRGBA]bool{
 		{0, 0, 0, 255}: true,
-		encColor(0):    true,
 		encColor(1):    true,
+		encColor(2):    true,
 	}
 	seenID0, seenID1 := false, false
 	for i := 0; i < len(idImg.Pix); i += 4 {
@@ -186,10 +186,10 @@ func TestBakeMapsCyclesMapsAndDeterminism(t *testing.T) {
 		if !allowed[c] {
 			t.Fatalf("material-id contains blended/unexpected color %v (allowed: %v)", c, allowed)
 		}
-		if c == encColor(0) {
+		if c == encColor(1) {
 			seenID0 = true
 		}
-		if c == encColor(1) {
+		if c == encColor(2) {
 			seenID1 = true
 		}
 	}
