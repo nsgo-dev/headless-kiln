@@ -409,10 +409,13 @@ type MeshDrop struct {
 	What   string
 }
 
-// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, 3mf, step or fbx) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor. An fbx keeps skins and vertex colours and drops only the metallic-roughness, occlusion and transmission maps and maps without a decoded image.
+// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, 3mf, step, fbx, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor. An fbx keeps skins and vertex colours and drops only the metallic-roughness, occlusion and transmission maps and maps without a decoded image. USD keeps skins, vertex colours and every decoded map UsdPreviewSurface has an input for, so it drops only transmission maps and maps without a decoded image, such as KTX2 textures.
 func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 	if b == nil {
 		return nil
+	}
+	if format == "usda" || format == "usdz" {
+		return usdFormatDrops(b)
 	}
 	var out []MeshDrop
 	for _, d := range b.Drawables {
@@ -460,6 +463,40 @@ func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 		}
 		if colours {
 			out = append(out, MeshDrop{Object: d.Object, What: "vertex colours"})
+		}
+		if len(maps) > 0 {
+			what := "the " + maps[0] + " map"
+			if len(maps) > 1 {
+				what = "the " + strings.Join(maps, ", ") + " maps"
+			}
+			out = append(out, MeshDrop{Object: d.Object, What: what})
+		}
+	}
+	return out
+}
+
+// usdFormatDrops is MeshFormatDrops for a USD output.
+func usdFormatDrops(b *scenemodel.Built) []MeshDrop {
+	var out []MeshDrop
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		var maps []string
+		add := func(name string, t *scenemodel.Texture, always bool) {
+			if t != nil && (always || t.Image == nil) && !slices.Contains(maps, name) {
+				maps = append(maps, name)
+			}
+		}
+		for pi := range d.Parts {
+			m := d.Parts[pi].Material
+			add("base colour", m.BaseColorTexture, false)
+			add("normal", m.NormalTexture, false)
+			add("metallic-roughness", m.MetallicRoughnessTexture, false)
+			add("roughness", m.RoughnessTexture, m.MetallicRoughnessTexture != nil && m.MetallicRoughnessTexture.Image != nil)
+			add("occlusion", m.OcclusionTexture, false)
+			add("emissive", m.EmissiveTexture, false)
+			add("transmission", m.TransmissionTexture, true)
 		}
 		if len(maps) > 0 {
 			what := "the " + maps[0] + " map"

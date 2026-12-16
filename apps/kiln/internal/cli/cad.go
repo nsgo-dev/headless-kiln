@@ -171,7 +171,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-collision needs a .glb output, which alone carries collision nodes")
 		}
 		// Formats that carry UVs always get them, so a CAD model takes a texture or a material remap without another step.
-		unwrapUV = unwrapUV || format == "glb" || format == "obj"
+		unwrapUV = unwrapUV || format == "glb" || format == "obj" || isUSD(format)
 		if err := checkUVSize(fs, uvSize, unwrapUV); err != nil {
 			return err
 		}
@@ -239,7 +239,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		default:
-			if len(asm.Materials) > 1 && format != "obj" {
+			if len(asm.Materials) > 1 && !keepsMaterials(format) {
 				what := "PBR materials"
 				if format == "3mf" || format == "step" {
 					what = "the roughness and metallic of its materials, keeping their base colours"
