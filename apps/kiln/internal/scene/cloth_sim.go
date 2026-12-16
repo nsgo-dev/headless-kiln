@@ -204,6 +204,8 @@ type ClothSimOptions struct {
 	InternalSprings *ClothInternalSprings
 	// ShrinkMin is Blender cloth's Shrinking Factor: every spring rests at (1 - ShrinkMin) of its modelled length, in [-1, 1).
 	ShrinkMin float64
+	// Tear, when non-nil, breaks springs stretched past its threshold and splits the mesh along torn edges (incompatible with Loop).
+	Tear *ClothTear
 }
 
 // ClothSimStats summarizes a cloth simulation run for CLI and JSON reporting.
@@ -237,6 +239,9 @@ type ClothSimStats struct {
 	ShrinkMin        float64             `json:"shrinkMin,omitempty"`
 	InternalSprings  int                 `json:"internalSprings,omitempty"`
 	Pressure         *ClothPressureStats `json:"pressure,omitempty"`
+
+	// Tear is set when tearing was on.
+	Tear *ClothTearStats `json:"tear,omitempty"`
 }
 
 // ClothSimResult holds the built scene, encoded GLB bytes, and simulation statistics.
@@ -345,6 +350,10 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		pressure = newClothPressure(norm.pressure, meshData)
 	}
 	invMass := computeClothInvMasses(meshData.particles, meshData.particleTris, pinned)
+	var tear *clothTear
+	if norm.tear != nil {
+		tear = newClothTear(norm.tear, meshData, constraints)
+	}
 
 	pos := make([][3]float64, nParticles)
 	prev := make([][3]float64, nParticles)
@@ -377,6 +386,9 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	collisionHits := 0
 
 	stepOneFrame := func() {
+		if tear != nil {
+			tear.beginFrame()
+		}
 		for range norm.substeps {
 			simTime += dt
 			// 1. Accumulate external forces: gravity + triangle-based aerodynamic wind with Perlin turbulence.
@@ -460,6 +472,12 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 				vel[i][1] = (pos[i][1] - prev[i][1]) * invDt
 				vel[i][2] = (pos[i][2] - prev[i][2]) * invDt
 			}
+
+			// 6. Tearing: break overstretched springs and split the mesh along torn edges.
+			if tear != nil && tear.step(&pos, &prev, &vel, &invMass) {
+				constraints = tear.active
+				nParticles = len(pos)
+			}
 		}
 	}
 
@@ -487,6 +505,14 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		for range norm.frames {
 			stepOneFrame()
 		}
+	}
+
+	if tear != nil {
+		// Particles split off mid-run start every earlier frame on the particle they came from.
+		for fi := range recordedFrames {
+			recordedFrames[fi] = tear.pad(recordedFrames[fi], nParticles)
+		}
+		rest = tear.pad(rest, nParticles)
 	}
 
 	// Compute displacement and bounding box stats.
@@ -665,6 +691,9 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 			FinalVolume:  round6(pressure.orient * pressure.volume(finalPos, true)),
 		}
 	}
+	if tear != nil {
+		stats.Tear = tear.stats()
+	}
 	return &ClothSimResult{
 		Scene: sc,
 		GLB:   glbBytes,
@@ -700,6 +729,7 @@ type normalizedClothSimOptions struct {
 	pressure     *clothPressureNorm
 	internal     *clothInternalNorm
 	shrinkMin    float64
+	tear         *clothTearNorm
 }
 
 func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, error) {
@@ -847,6 +877,11 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 		return normalizedClothSimOptions{}, fmt.Errorf("clothsim: fps must be between 1 and %d, got %d", MaxClothFPS, fps)
 	}
 
+	tear, err := normalizeClothTear(opts.Tear, opts.Loop, opts.Pressure != nil)
+	if err != nil {
+		return normalizedClothSimOptions{}, err
+	}
+
 	colorHex := strings.TrimSpace(opts.Color)
 	if colorHex == "" && opts.InputScene == nil {
 		colorHex = spec.color
@@ -897,6 +932,7 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 		pressure:     pressure,
 		internal:     internal,
 		shrinkMin:    opts.ShrinkMin,
+		tear:         tear,
 	}, nil
 }
 

@@ -2168,6 +2168,8 @@ kiln clothsim [flags] [input]
 | `-stiffness stiffness` | `0.9` | PBD constraint stiffness in \[0, 1\] |
 | `-substeps substeps` | `4` | PBD solver substeps per frame (1-64) |
 | `-target-volume volume` |  | volume in cubic metres the pressure holds (0 is the rest volume) |
+| `-tear-max n` |  | at most n springs break per frame, for stable tears (0 is unlimited; needs -tear-threshold) |
+| `-tear-threshold ratio` |  | stretch ratio (> 1) past which a spring breaks; the mesh splits along edges whose spring broke (0 is off) |
 | `-thickness thickness` | `0.01` | collision surface offset thickness in metres (>= 0) |
 | `-turbulence turbulence` | `0.3` | Perlin wind turbulence intensity (>= 0, relative to wind speed) |
 | `-wind vx,vy,vz` | `0,0,0` | wind velocity vector vx,vy,vz in m/s |
