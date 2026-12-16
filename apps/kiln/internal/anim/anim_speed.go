@@ -188,7 +188,24 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		})
 
 		c := clip
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+		retime := func(t float64) (float64, bool) {
+			if !hasKeys {
+				return t, true
+			}
+			if opts.Reverse {
+				t = tEnd - (t - tStart)
+			}
+			origin := tStart
+			if opts.ZeroStart && tStart != 0 {
+				t -= tStart
+				origin = 0
+			}
+			if math.Abs(effSpeed-1.0) > 1e-12 {
+				t = origin + (t-origin)/effSpeed
+			}
+			return t, t >= -cevxTimeEps
+		}
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: []asliceEventSource{{Anim: ai, Map: retime}}})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)

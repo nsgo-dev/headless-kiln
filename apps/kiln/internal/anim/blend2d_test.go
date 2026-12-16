@@ -60,7 +60,7 @@ func makeEventBlendTestDoc(t *testing.T) *gltf.Document {
 }
 
 func TestClipEventsParseAndEdit(t *testing.T) {
-	specs, err := ParseEventSpecs("0.25:hit_start, 0.40:hit_end:heavy")
+	specs, err := ParseEventSpecs("0.25:hit_start, 0.40:hit_end:heavy", 30)
 	if err != nil {
 		t.Fatalf("ParseEventSpecs: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestClipEventsParseAndEdit(t *testing.T) {
 		t.Fatalf("unexpected specs: %+v", specs)
 	}
 	for _, bad := range []string{"", "0.25", "-0.1:neg", "abc:hit", "0.2:"} {
-		if _, err := ParseEventSpecs(bad); err == nil {
+		if _, err := ParseEventSpecs(bad, 30); err == nil {
 			t.Errorf("ParseEventSpecs(%q) unexpectedly succeeded", bad)
 		}
 	}

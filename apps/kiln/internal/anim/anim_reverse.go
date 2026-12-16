@@ -121,12 +121,22 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 		outDur := arevClipDuration(&outClip)
 		keysAfter := arevCountClipKeyframes(&outClip)
 		c := outClip
+		events := []asliceEventSource{{Anim: ai, Map: func(t float64) (float64, bool) { return max(0, origDur-t), true }}}
+		if opts.PingPong {
+			// The forward half keeps each marker and the backward half mirrors it about the turnaround, except at the turnaround itself and the loop seam.
+			events = []asliceEventSource{
+				{Anim: ai, Map: func(t float64) (float64, bool) { return t, true }},
+				{Anim: ai, Map: func(t float64) (float64, bool) {
+					return 2*origDur - t, t > cevxTimeEps && t < origDur-cevxTimeEps
+				}},
+			}
+		}
 
 		if opts.Append {
 			entries = append(entries, asliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
-			appendedEntries = append(appendedEntries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+			appendedEntries = append(appendedEntries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events})
 		} else {
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events})
 		}
 
 		srcDisplay := arevClipDisplayName(srcAnim.Name, ai)

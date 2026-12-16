@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -16,7 +17,7 @@ import (
 )
 
 func init() {
-	clipFlags[anim.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "map"}
+	clipFlags[anim.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "feet", "map"}
 	clipFlags[anim.ClipBlend2D] = []string{"clips", "duration"}
 }
 
@@ -27,15 +28,17 @@ type clipEventsFlags struct {
 	clear         bool
 	shift         float64
 	autoFootsteps bool
+	feet          string
 }
 
 func (f *clipEventsFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&f.list, "list", false, "events: inspect existing clip events without writing an output .glb")
-	fs.StringVar(&f.add, "add", "", "events: comma-separated `t:name[:payload]` events to insert, e.g. 0.25:hit_start,0.40:hit_end")
+	fs.StringVar(&f.add, "add", "", "events: comma-separated `t:name[:payload]` events to insert, t in seconds or frames at -fps with an f suffix, e.g. 0.25:hit_start,12f:hit_end:heavy")
 	fs.StringVar(&f.remove, "remove", "", "events: comma-separated event `names` to remove")
 	fs.BoolVar(&f.clear, "clear", false, "events: remove all existing events before applying -add or -auto-footsteps")
 	fs.Float64Var(&f.shift, "shift", 0, "events: shift existing event timestamps by `seconds`, clamped to [0, duration]")
 	fs.BoolVar(&f.autoFootsteps, "auto-footsteps", false, "events: detect left/right foot plant onsets and insert footstep_l and footstep_r events")
+	fs.StringVar(&f.feet, "feet", "", "events: comma-separated foot `joints` -auto-footsteps tracks, any nodes, marking each where it is lowest and nearly still horizontally (default: the rig's left and right feet)")
 }
 
 func (f *clipEventsFlags) run(a *app, fs *flag.FlagSet, op, in, out, name, src, clips, mapFile string, fps int, dur float64, durSet, asJSON bool) error {
@@ -82,10 +85,14 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 	var addSpecs []anim.ClipEventSpec
 	if strings.TrimSpace(f.add) != "" {
 		var err error
-		addSpecs, err = anim.ParseEventSpecs(f.add)
+		addSpecs, err = anim.ParseEventSpecs(f.add, fps)
 		if err != nil {
 			return usagef("clip events: %v", err)
 		}
+	}
+	feet := splitClipList(f.feet)
+	if len(feet) > 0 && !f.autoFootsteps {
+		return usagef("clip events: -feet needs -auto-footsteps")
 	}
 	var removeNames []string
 	if strings.TrimSpace(f.remove) != "" {
@@ -134,8 +141,11 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 		Shift:         f.shift,
 		AutoFootsteps: f.autoFootsteps,
 		Map:           bm,
+		Feet:          feet,
 		FPS:           fps,
 		ReadOnly:      !mutating,
+		// Editing a clip's events in place only rewrites its extras; a copy under another -name is resampled into a new clip.
+		KeepKeys: name == src,
 	})
 	if err != nil {
 		return fail(err)
@@ -157,8 +167,14 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 		return a.finish(asJSON, &doc, &doc.result)
 	}
 
-	an.Name = name
-	outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+	var outBytes []byte
+	var replaced []string
+	if name == src {
+		outBytes, err = anim.SetClipEventsGLB(glb, slices.IndexFunc(model.Animations, func(c gltf.Animation) bool { return c.Name == src }), an.Events)
+	} else {
+		an.Name = name
+		outBytes, replaced, err = scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+	}
 	if err != nil {
 		return fail(err)
 	}
