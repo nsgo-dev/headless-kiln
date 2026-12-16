@@ -19479,6 +19479,35 @@ kiln meshtankturret [flags]
 | `-style style` | `mbt` | turret style: mbt, wwii, or scifi |
 | `-width width` |  | turret hull width in meters (0 = style default, or 1.5..8.0) |
 
+## kiln meshanalysis
+
+Run Blender's Mesh Analysis on each mesh part: overhang, wall thickness, self-intersections, quad distortion and sharp edges, with an optional heatmap preview.
+
+```sh
+kiln meshanalysis [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-analyses list` | `overhang,thickness,intersect,distortion,sharp` | comma-separated list of analyses to run: overhang, thickness, intersect, distortion, sharp |
+| `-axis axis` | `-y` | overhang axis, such as -y (faces looking down) or +x |
+| `-az degrees` | `35` | preview camera azimuth in degrees (needs -o) |
+| `-distort-max degrees` | `45` | and at most this many degrees |
+| `-distort-min degrees` | `5` | flag quads whose two triangles bend at least this many degrees |
+| `-el degrees` | `25` | preview camera elevation in degrees, negative to look from below (needs -o) |
+| `-fail-on list` |  | comma-separated list of analyses that fail the command when they flag anything |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o png` |  | write a heatmap preview png of one analysis, flagged faces blue (mild) to red (worst), the rest grey |
+| `-overhang-max degrees` | `45` | and at most this many degrees |
+| `-overhang-min degrees` |  | flag faces whose normal is at least this many degrees from the axis |
+| `-sharp-max degrees` | `180` | and at most this many degrees |
+| `-sharp-min degrees` | `90` | flag edges whose faces meet at least this many degrees apart |
+| `-show analysis` |  | analysis the preview colours (default the first one run; needs -o) |
+| `-size WxH` | `640x360` | preview size WxH (needs -o) |
+| `-thickness-max metres` | `0.1` | and at most this thick, in metres |
+| `-thickness-min metres` |  | flag walls at least this thick, in metres |
+| `-thickness-samples N` | `1` | thickness rays cast per face, N in \[1, 64\]; the thinnest wins |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
