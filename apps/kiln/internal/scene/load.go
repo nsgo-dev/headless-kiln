@@ -72,6 +72,11 @@ type Scene struct {
 
 	// colliders are the collision nodes of the scene's models (colliders.go).
 	colliders []ModelCollider
+
+	// pointerFS serves Assets its models without their KHR_animation_pointer channels; pointerChannels holds them by model object id, and pointer plays them (pointer_load.go, pointer_play.go).
+	pointerFS       *pointerFS
+	pointerChannels map[string][]PointerChannel
+	pointer         *PointerPlayer
 }
 
 // LoadOptions configures Load.
@@ -114,7 +119,9 @@ func LoadBytes(path string, data []byte, o LoadOptions) (*Scene, []diag.Diagnost
 	if fsys == nil {
 		fsys = os.DirFS(dir)
 	}
-	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(fsys), fsys: fsys}
+	// Models are read through pointerFS, which sets their KHR_animation_pointer channels aside so NSGo Game can load them (https://github.com/nsgo-dev/nsgo-game/issues/4033).
+	pfs := newPointerFS(fsys)
+	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(pfs), fsys: fsys, pointerFS: pfs}
 	ds, err := s.load(o)
 	diag.Sort(ds)
 	return s, ds, err
@@ -201,6 +208,7 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 	}
 	ApplyModelToon(s.Built, built)
 	ds = append(ds, s.checkModels()...)
+	ds = append(ds, s.collectPointerChannels()...)
 	s.collectColliders()
 	return ds, nil
 }

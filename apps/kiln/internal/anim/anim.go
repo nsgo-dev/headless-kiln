@@ -110,6 +110,16 @@ type Clip struct {
 	by     map[string][]string  // object id -> what moves it
 	// modelNodes holds the node-path ids of glTF model nodes the cutscene names, in the order it first names them.
 	modelNodes []string
+
+	// pointer plays the KHR_animation_pointer channels of the models' glTF clips, which NSGo Game cannot load (https://github.com/nsgo-dev/nsgo-game/issues/4033), on the tracks in pointerTracks; nil when no clip the cutscene plays has any.
+	pointer       *scene.PointerPlayer
+	pointerTracks []pointerTrack
+}
+
+// pointerTrack is the glTF clips of one animation track, in the order the timeline player selects among them.
+type pointerTrack struct {
+	target string
+	clips  []cutscene.Clip
 }
 
 // AnimFile is one *.animation.yaml file a cutscene plays.
@@ -224,6 +234,7 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 	}
 	// Keep generated tracks private to playback so diagnostics and exports retain the authored track indices.
 	c.Tracks = slices.Concat(c.Tracks, states)
+	clip.bindPointers(c.Tracks)
 	p, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{
 		Scene3D:      target,
 		FS:           playerFS,
@@ -264,6 +275,7 @@ const ParticleStep = time.Second / 60
 // Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates all 3D timeline tracks and depends only on t, plus Built.SeekTime for smoke domains, fixed-step cloth simulation and particle replay. The emitters of control tracks are the player's; ActiveParticles3D returns them.
 func (c *Clip) Pose(t time.Duration) {
 	c.player.Seek(t)
+	c.posePointers(t)
 	if c.sc != nil && c.sc.Built != nil {
 		c.sc.Built.SeekTime(t)
 		at := min(max(t, 0), c.Length())
@@ -275,6 +287,10 @@ func (c *Clip) Pose(t time.Duration) {
 // Reset puts the scene back in the pose it had when Load bound the cutscene.
 func (c *Clip) Reset() {
 	c.player.Reset()
+	if c.pointer != nil {
+		c.pointer.Begin()
+		c.pointer.Flush()
+	}
 	if c.sc != nil && c.sc.Built != nil {
 		c.sc.Built.SeekTime(0)
 		c.sc.Built.SimulateTo(0)

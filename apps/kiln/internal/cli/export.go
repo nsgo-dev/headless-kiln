@@ -326,6 +326,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					usedNames[a.Name] = true
 					anims = append(anims, a)
 				}
+				if format == "glb" {
+					doc.Diagnostics = append(doc.Diagnostics, pointerDropped(sc, scenePath, onlyIDs)...)
+				}
 			}
 			return anims, nil
 		}
@@ -499,6 +502,35 @@ func animDropped(file, object, clip, what string) diag.Diagnostic {
 		Message:  msg,
 		Fix:      "a glTF clip keys node translation, rotation and scale only: key the effect as a transform, bake it into the meshes, or render the cutscene with kiln frames to see it",
 	}
+}
+
+// pointerDropped is the export-anim-dropped warning for each model clip whose KHR_animation_pointer channels the .glb leaves out: Kiln loads them beside NSGo Game (https://github.com/nsgo-dev/nsgo-game/issues/4033), whose exporter cannot write them, and does not patch them back in, since the export renumbers and renames the materials, nodes and lights they point at.
+func pointerDropped(sc *scene.Scene, file string, onlyIDs []string) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	for _, id := range sc.PointerObjects() {
+		if !scene.WithinObjects(sc.Built, id, onlyIDs) {
+			continue
+		}
+		counts := map[string]int{}
+		var clips []string
+		for _, ch := range sc.PointerChannels(id) {
+			if counts[ch.Clip] == 0 {
+				clips = append(clips, ch.Clip)
+			}
+			counts[ch.Clip]++
+		}
+		for _, clip := range clips {
+			n := counts[clip]
+			what := fmt.Sprintf("%d KHR_animation_pointer channel", n)
+			if n != 1 {
+				what += "s"
+			}
+			d := animDropped(file, id, clip, what+" of material, light or camera properties, which NSGo Game's .glb export cannot write (nsgo-game#4033)")
+			d.Fix = "key them again on the exported .glb with kiln matanim"
+			ds = append(ds, d)
+		}
+	}
+	return ds
 }
 
 // glbSkipDiagnostics turns what scenemodel.ExportGLB reports it skipped into export-attribute-dropped diagnostics: a warning for each object's mesh or material data, and one info per kind of scene object a .glb has no place for, such as lights, among the objects selected reports in.
