@@ -1,0 +1,736 @@
+package scene
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"math"
+	"path"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/physics3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"go.yaml.in/yaml/v3"
+)
+
+// Rigid body types and collision shapes, named as Blender's Rigid Body panel names them.
+const (
+	RigidBodyActive  = "active"
+	RigidBodyPassive = "passive"
+	RigidBodyNone    = "none"
+
+	RigidShapeBox     = "box"
+	RigidShapeSphere  = "sphere"
+	RigidShapeCapsule = "capsule"
+	RigidShapeConvex  = "convex"
+	RigidShapeMesh    = "mesh"
+)
+
+// RigidBodyTypes and RigidBodyShapes list the accepted type and shape names.
+var (
+	RigidBodyTypes  = []string{RigidBodyActive, RigidBodyPassive, RigidBodyNone}
+	RigidBodyShapes = []string{RigidShapeBox, RigidShapeSphere, RigidShapeCapsule, RigidShapeConvex, RigidShapeMesh}
+)
+
+// Blender's Rigid Body World and Rigid Body defaults.
+const (
+	DefaultRigidFPS            = 24
+	DefaultRigidFrames         = 250
+	DefaultRigidSubsteps       = 10
+	DefaultRigidIterations     = 10
+	DefaultRigidMass           = 1.0
+	DefaultRigidFriction       = 0.5
+	DefaultRigidLinearDamping  = 0.04
+	DefaultRigidAngularDamping = 0.1
+	// rigidHullVertices caps a convex shape's corners, as NSGo Game's default convex collider does.
+	rigidHullVertices = physics3d.DefaultHullVertices
+	// rigidMinHalf is the thinnest half extent a box keeps, so a plane still collides as a thin slab.
+	rigidMinHalf = 1e-3
+	// rigidGroundHalf is the half size of the -ground slab: wide and deep enough to act as an infinite floor while float32 keeps millimetres at its edge.
+	rigidGroundHalf = 500
+)
+
+// RigidBodySettings is one node's resolved rigid body.
+type RigidBodySettings struct {
+	Type            string
+	Shape           string
+	Mass            float64
+	Friction        float64
+	Bounciness      float64
+	LinearDamping   float64
+	AngularDamping  float64
+	Velocity        [3]float64
+	AngularVelocity [3]float64
+	// Animated makes a passive body follow its node's keys in the source clip, pushing active bodies as Blender's Animated checkbox does.
+	Animated bool
+	// Deactivation lets the body fall asleep once it rests.
+	Deactivation bool
+}
+
+// RigidBodyRule overrides the settings of every node whose name matches the glob Match; later rules win.
+type RigidBodyRule struct {
+	Match           string      `yaml:"match" json:"match"`
+	Type            string      `yaml:"type,omitempty" json:"type,omitempty"`
+	Shape           string      `yaml:"shape,omitempty" json:"shape,omitempty"`
+	Mass            *float64    `yaml:"mass,omitempty" json:"mass,omitempty"`
+	Friction        *float64    `yaml:"friction,omitempty" json:"friction,omitempty"`
+	Bounciness      *float64    `yaml:"bounciness,omitempty" json:"bounciness,omitempty"`
+	LinearDamping   *float64    `yaml:"linearDamping,omitempty" json:"linearDamping,omitempty"`
+	AngularDamping  *float64    `yaml:"angularDamping,omitempty" json:"angularDamping,omitempty"`
+	Velocity        *[3]float64 `yaml:"velocity,omitempty" json:"velocity,omitempty"`
+	AngularVelocity *[3]float64 `yaml:"angularVelocity,omitempty" json:"angularVelocity,omitempty"`
+	Animated        *bool       `yaml:"animated,omitempty" json:"animated,omitempty"`
+	Deactivation    *bool       `yaml:"deactivation,omitempty" json:"deactivation,omitempty"`
+}
+
+type rigidBodyFile struct {
+	Bodies []RigidBodyRule `yaml:"bodies"`
+}
+
+// ParseRigidBodyRules decodes a bodies file, YAML or JSON, strictly: `bodies:` holds the rules in order.
+func ParseRigidBodyRules(data []byte) ([]RigidBodyRule, error) {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	var f rigidBodyFile
+	if err := dec.Decode(&f); err != nil {
+		return nil, err
+	}
+	for i, r := range f.Bodies {
+		if err := r.validate(); err != nil {
+			return nil, fmt.Errorf("bodies[%d]: %w", i, err)
+		}
+	}
+	return f.Bodies, nil
+}
+
+func (r RigidBodyRule) validate() error {
+	if strings.TrimSpace(r.Match) == "" {
+		return errors.New("match is required")
+	}
+	if _, err := path.Match(r.Match, ""); err != nil {
+		return fmt.Errorf("match %q: %w", r.Match, err)
+	}
+	if r.Type != "" && !slices.Contains(RigidBodyTypes, r.Type) {
+		return fmt.Errorf("type must be one of %s, got %q", strings.Join(RigidBodyTypes, ", "), r.Type)
+	}
+	if r.Shape != "" && !slices.Contains(RigidBodyShapes, r.Shape) {
+		return fmt.Errorf("shape must be one of %s, got %q", strings.Join(RigidBodyShapes, ", "), r.Shape)
+	}
+	check := func(name string, v *float64, lo, hi float64, loOpen bool) error {
+		if v == nil {
+			return nil
+		}
+		if math.IsNaN(*v) || math.IsInf(*v, 0) || *v < lo || (loOpen && *v == lo) || *v > hi {
+			return fmt.Errorf("%s out of range: %v", name, *v)
+		}
+		return nil
+	}
+	for _, c := range []struct {
+		name   string
+		v      *float64
+		lo, hi float64
+		open   bool
+	}{
+		{"mass", r.Mass, 0, math.MaxFloat32, true},
+		{"friction", r.Friction, 0, math.MaxFloat32, false},
+		{"bounciness", r.Bounciness, 0, 1, false},
+		{"linearDamping", r.LinearDamping, 0, 1, false},
+		{"angularDamping", r.AngularDamping, 0, 1, false},
+	} {
+		if err := check(c.name, c.v, c.lo, c.hi, c.open); err != nil {
+			return err
+		}
+	}
+	for _, v := range []*[3]float64{r.Velocity, r.AngularVelocity} {
+		if v != nil && !finite3(*v) {
+			return fmt.Errorf("velocity must be finite, got %v", *v)
+		}
+	}
+	return nil
+}
+
+func finite3(v [3]float64) bool {
+	for _, c := range v {
+		if math.IsNaN(c) || math.IsInf(c, 0) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r RigidBodyRule) apply(s *RigidBodySettings) {
+	if r.Type != "" {
+		s.Type = r.Type
+	}
+	if r.Shape != "" {
+		s.Shape = r.Shape
+	}
+	setF := func(dst *float64, v *float64) {
+		if v != nil {
+			*dst = *v
+		}
+	}
+	setF(&s.Mass, r.Mass)
+	setF(&s.Friction, r.Friction)
+	setF(&s.Bounciness, r.Bounciness)
+	setF(&s.LinearDamping, r.LinearDamping)
+	setF(&s.AngularDamping, r.AngularDamping)
+	if r.Velocity != nil {
+		s.Velocity = *r.Velocity
+	}
+	if r.AngularVelocity != nil {
+		s.AngularVelocity = *r.AngularVelocity
+	}
+	if r.Animated != nil {
+		s.Animated = *r.Animated
+	}
+	if r.Deactivation != nil {
+		s.Deactivation = *r.Deactivation
+	}
+}
+
+// RigidBodyOptions configures BakeRigidBodies: Defaults apply to every node before Rules.
+type RigidBodyOptions struct {
+	Defaults RigidBodySettings
+	Rules    []RigidBodyRule
+	Gravity  [3]float64
+	FPS      int
+	Frames   int
+	Substeps int
+	// Iterations is the solver's velocity and position passes per substep.
+	Iterations int
+	// Ground adds an invisible static floor whose top is at GroundY.
+	Ground  bool
+	GroundY float64
+	// Explode, when set, gives every active body an impulse of Force newton-seconds away from it at the first frame, falling off with the square of the distance beyond one metre.
+	Explode *[3]float64
+	Force   float64
+	// SourceClip names the clip animated passive bodies follow; empty takes the first.
+	SourceClip string
+	// ClipName names the baked clip.
+	ClipName string
+}
+
+// RigidBodyReport is one simulated node.
+type RigidBodyReport struct {
+	Name     string     `json:"name"`
+	Type     string     `json:"type"`
+	Shape    string     `json:"shape"`
+	Mass     float64    `json:"mass,omitempty"`
+	Animated bool       `json:"animated,omitempty"`
+	Keyed    bool       `json:"keyed"`
+	Sleeping bool       `json:"sleeping,omitempty"`
+	SleptAt  int        `json:"sleptAtFrame,omitempty"`
+	Start    [3]float64 `json:"start"`
+	End      [3]float64 `json:"end"`
+	EndRot   [4]float64 `json:"endRotation"`
+}
+
+// RigidBodyBake is a baked simulation: the clip with every active body's translation and rotation keys, and what each node did.
+type RigidBodyBake struct {
+	Animation scenemodel.GLBAnimation
+	Bodies    []RigidBodyReport
+	Active    int
+	Passive   int
+	// SettledAt is the first frame from which every active body sleeps to the end, or -1.
+	SettledAt int
+}
+
+// rigidNode is a node that moves as one rigid body, carrying the geometry of every drawing node beneath it.
+type rigidNode struct {
+	name  string
+	node  *scene3d.Node
+	verts [][3]float64 // world space
+	tris  [][3]uint32
+}
+
+// rigidNodes returns the scene's candidate bodies in draw order: each drawing node with no drawing ancestor, so a model's glTF nodes and a scene's objects become bodies alike, and a drawing child moves with its parent.
+func rigidNodes(b *scenemodel.Built) []*rigidNode {
+	drawing := map[*scene3d.Node]bool{}
+	for _, d := range b.Drawables {
+		if d != nil && d.Node != nil && nodeChainVisible(d.Node) && len(d.Parts) > 0 {
+			drawing[d.Node] = true
+		}
+	}
+	var out []*rigidNode
+	byNode := map[*scene3d.Node]*rigidNode{}
+	names := map[string]int{}
+	var jm []math3d.Mat4
+	for _, d := range b.Drawables {
+		if d == nil || !drawing[d.Node] {
+			continue
+		}
+		top := d.Node
+		for cur := d.Node.Parent(); cur != nil; cur = cur.Parent() {
+			if drawing[cur] {
+				top = cur
+			}
+		}
+		rn := byNode[top]
+		if rn == nil {
+			name := top.Name
+			if name == "" {
+				name = fmt.Sprintf("node%d", len(out))
+			}
+			names[name]++
+			if n := names[name]; n > 1 {
+				name = fmt.Sprintf("%s#%d", name, n)
+			}
+			rn = &rigidNode{name: name, node: top}
+			byNode[top] = rn
+			out = append(out, rn)
+		}
+		for pi := range d.Parts {
+			mesh := d.Parts[pi].Mesh
+			world := partWorldPositions(d, pi, &jm)
+			base := uint32(len(rn.verts))
+			for _, p := range world {
+				rn.verts = append(rn.verts, [3]float64{float64(p.X), float64(p.Y), float64(p.Z)})
+			}
+			n := len(world) / 3
+			if len(mesh.Indices) >= 3 {
+				n = len(mesh.Indices) / 3
+			}
+			for t := range n {
+				i0, i1, i2 := t*3, t*3+1, t*3+2
+				if len(mesh.Indices) >= 3 {
+					i0, i1, i2 = int(mesh.Indices[t*3]), int(mesh.Indices[t*3+1]), int(mesh.Indices[t*3+2])
+				}
+				if i0 >= len(world) || i1 >= len(world) || i2 >= len(world) {
+					continue
+				}
+				rn.tris = append(rn.tris, [3]uint32{base + uint32(i0), base + uint32(i1), base + uint32(i2)})
+			}
+		}
+	}
+	return out
+}
+
+// rigidSim is one node in the physics world.
+type rigidSim struct {
+	rn  *rigidNode
+	set RigidBodySettings
+	// shape is the resolved shape; offset is the body origin (its centre of mass) in the node's unscaled frame.
+	shape  string
+	offset physics3d.Vec3
+	body   *physics3d.Body
+	// parent is the rest world transform of the node's parent, which local keys are relative to.
+	parent  math3d.Transform
+	track   *nodeTrack
+	sleptAt int
+	pos     []math3d.Vec3
+	rot     []math3d.Quat
+}
+
+func rigidVec(v [3]float64) physics3d.Vec3 {
+	return physics3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
+}
+
+func physQuat(q math3d.Quat) physics3d.Quat {
+	return physics3d.Quat{X: q.X, Y: q.Y, Z: q.Z, W: q.W}
+}
+
+// rigidShape builds the kind of collider around local, points in the node's unscaled world frame (origin at the node, axes along its rotation) and returns it with the body origin in that frame.
+func rigidShape(kind string, local []physics3d.Vec3) (physics3d.Shape, physics3d.Vec3, string, error) {
+	lo := physics3d.Vec3{X: math.MaxFloat32, Y: math.MaxFloat32, Z: math.MaxFloat32}
+	hi := physics3d.Vec3{X: -math.MaxFloat32, Y: -math.MaxFloat32, Z: -math.MaxFloat32}
+	for _, p := range local {
+		lo = physics3d.Vec3{X: min(lo.X, p.X), Y: min(lo.Y, p.Y), Z: min(lo.Z, p.Z)}
+		hi = physics3d.Vec3{X: max(hi.X, p.X), Y: max(hi.Y, p.Y), Z: max(hi.Z, p.Z)}
+	}
+	center := lo.Add(hi).Scale(0.5)
+	half := hi.Sub(lo).Scale(0.5)
+	switch kind {
+	case RigidShapeConvex:
+		pts := make([]physics3d.Vec3, len(local))
+		for i, p := range local {
+			pts[i] = p.Sub(center)
+		}
+		h, err := physics3d.NewConvexHull(pts, rigidHullVertices)
+		if errors.Is(err, physics3d.ErrDegenerateHull) {
+			// A flat or linear node has no hull; it collides as a thin box, as Blender's convex shape of a plane does.
+			return rigidShape(RigidShapeBox, local)
+		}
+		if err != nil {
+			return physics3d.Shape{}, physics3d.Vec3{}, "", err
+		}
+		h = h.Recentered()
+		off := center.Add(h.Center)
+		h.Center = physics3d.Vec3{}
+		return physics3d.ConvexHullShape(h), off, kind, nil
+	case RigidShapeSphere:
+		r := max(half.X, half.Y, half.Z, rigidMinHalf)
+		return physics3d.SphereShape(physics3d.Sphere{Radius: r}), center, kind, nil
+	case RigidShapeCapsule:
+		// The capsule runs along the longest axis of the node's bounds, its radius the larger of the other two half extents.
+		axis := physics3d.Vec3{Y: 1}
+		long, r := half.Y, max(half.X, half.Z)
+		if half.X >= half.Y && half.X >= half.Z {
+			axis, long, r = physics3d.Vec3{X: 1}, half.X, max(half.Y, half.Z)
+		} else if half.Z > half.Y {
+			axis, long, r = physics3d.Vec3{Z: 1}, half.Z, max(half.X, half.Y)
+		}
+		r = max(r, rigidMinHalf)
+		seg := max(long-r, 0)
+		return physics3d.CapsuleShape(physics3d.Capsule{A: axis.Scale(-seg), B: axis.Scale(seg), Radius: r}), center, kind, nil
+	default:
+		half = physics3d.Vec3{X: max(half.X, rigidMinHalf), Y: max(half.Y, rigidMinHalf), Z: max(half.Z, rigidMinHalf)}
+		return physics3d.BoxShape(physics3d.Box{HalfExtents: half}), center, RigidShapeBox, nil
+	}
+}
+
+// blenderDamping converts Blender's damping, the fraction of velocity lost per second, into physics3d's per-substep 1/(1+d*dt) factor at substep h.
+func blenderDamping(d, h float64) float32 {
+	if d <= 0 {
+		return 0
+	}
+	if d >= 1 {
+		return 1e6
+	}
+	return float32((math.Pow(1-d, -h) - 1) / h)
+}
+
+// BakeRigidBodies simulates sc's nodes as a Blender Rigid Body World on NSGo Game's physics3d and bakes every active body's motion into one clip of translation and rotation keys, one per frame from frame 0 to opts.Frames (Bake To Keyframes).
+func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
+	if sc == nil || sc.Built == nil {
+		return nil, errors.New("scene: rigidbody needs a built scene")
+	}
+	if opts.FPS <= 0 || opts.Frames <= 0 || opts.Substeps <= 0 || opts.Iterations <= 0 {
+		return nil, errors.New("scene: rigidbody needs positive fps, frames, substeps and iterations")
+	}
+	nodes := rigidNodes(sc.Built)
+	if len(nodes) == 0 {
+		return nil, errors.New("scene: rigidbody input draws no geometry")
+	}
+
+	matched := make([]int, len(opts.Rules))
+	sims := make([]*rigidSim, 0, len(nodes))
+	for _, rn := range nodes {
+		set := opts.Defaults
+		for i, r := range opts.Rules {
+			if ok, _ := path.Match(r.Match, rn.name); ok {
+				r.apply(&set)
+				matched[i]++
+			}
+		}
+		if set.Type == RigidBodyNone {
+			continue
+		}
+		if set.Type == RigidBodyActive && set.Shape == RigidShapeMesh {
+			return nil, fmt.Errorf("scene: rigidbody %q: shape mesh is for passive bodies only", rn.name)
+		}
+		if set.Type == RigidBodyActive && set.Animated {
+			return nil, fmt.Errorf("scene: rigidbody %q: only passive bodies can be animated", rn.name)
+		}
+		if set.Animated && set.Shape == RigidShapeMesh {
+			return nil, fmt.Errorf("scene: rigidbody %q: an animated passive body cannot use shape mesh, which collides only where it rests", rn.name)
+		}
+		sims = append(sims, &rigidSim{rn: rn, set: set, sleptAt: -1})
+	}
+	for i, n := range matched {
+		if n == 0 {
+			return nil, fmt.Errorf("scene: rigidbody bodies[%d] (match %q) matches no node; nodes are %s", i, opts.Rules[i].Match, rigidNodeNames(nodes))
+		}
+	}
+
+	var clip *scenemodel.GLBAnimation
+	for _, s := range sims {
+		if !s.set.Animated {
+			continue
+		}
+		if clip == nil {
+			c, err := sourceClip(sc.Built, opts.FPS, opts.SourceClip)
+			if err != nil {
+				return nil, err
+			}
+			clip = c
+		}
+		s.track = newNodeTrack(clip, s.rn.node)
+		if s.track == nil {
+			return nil, fmt.Errorf("scene: rigidbody %q is animated but clip %q has no keys on it", s.rn.name, clip.Name)
+		}
+	}
+
+	h := 1 / float64(opts.FPS) / float64(opts.Substeps)
+	w := physics3d.NewWorld()
+	w.Gravity = rigidVec(opts.Gravity)
+	w.SolverIterations = opts.Iterations
+	w.Substeps = 1
+	if opts.Ground {
+		g := physics3d.NewStaticBody(physics3d.BoxShape(physics3d.Box{HalfExtents: physics3d.Vec3{X: rigidGroundHalf, Y: 1, Z: rigidGroundHalf}}), physics3d.Vec3{Y: float32(opts.GroundY) - 1})
+		g.Tag = "ground"
+		g.Friction = float32(opts.Defaults.Friction)
+		g.Restitution = float32(opts.Defaults.Bounciness)
+		w.AddBody(g)
+	}
+
+	bake := &RigidBodyBake{SettledAt: -1}
+	for _, s := range sims {
+		wt := s.rn.node.WorldTransform()
+		if p := s.rn.node.Parent(); p != nil {
+			s.parent = p.WorldTransform()
+		} else {
+			s.parent = math3d.TransformIdentity()
+		}
+		rot := physQuat(wt.Rot.Norm())
+		inv := rot.Conjugate()
+		origin := physics3d.Vec3{X: wt.Pos.X, Y: wt.Pos.Y, Z: wt.Pos.Z}
+		if s.set.Shape == RigidShapeMesh {
+			verts := make([]physics3d.Vec3, len(s.rn.verts))
+			for i, v := range s.rn.verts {
+				verts[i] = rigidVec(v)
+			}
+			idx := make([]uint32, 0, 3*len(s.rn.tris))
+			for _, t := range s.rn.tris {
+				idx = append(idx, t[0], t[1], t[2])
+			}
+			tm := physics3d.NewTriMeshCollider(verts, idx)
+			tm.Tag = s.rn.name
+			tm.Friction = float32(s.set.Friction)
+			tm.Restitution = float32(s.set.Bounciness)
+			w.AddTriMesh(tm)
+			s.shape = RigidShapeMesh
+			bake.Passive++
+			continue
+		}
+		local := make([]physics3d.Vec3, len(s.rn.verts))
+		for i, v := range s.rn.verts {
+			local[i] = inv.RotateVec(rigidVec(v).Sub(origin))
+		}
+		shape, off, kind, err := rigidShape(s.set.Shape, local)
+		if err != nil {
+			return nil, fmt.Errorf("scene: rigidbody %q: %w", s.rn.name, err)
+		}
+		s.shape, s.offset = kind, off
+		pos := origin.Add(rot.RotateVec(off))
+		var b physics3d.Body
+		switch {
+		case s.set.Type == RigidBodyActive:
+			b = physics3d.NewDynamicBody(shape, pos, float32(s.set.Mass))
+			b.LinearDamping = blenderDamping(s.set.LinearDamping, h)
+			b.AngularDamping = blenderDamping(s.set.AngularDamping, h)
+			b.Vel = rigidVec(s.set.Velocity)
+			b.AngVel = rigidVec(s.set.AngularVelocity)
+			b.AllowSleep = s.set.Deactivation
+			bake.Active++
+		case s.set.Animated:
+			b = physics3d.Body{Shape: shape, Pos: pos, Kinematic: true}
+			bake.Passive++
+		default:
+			b = physics3d.NewStaticBody(shape, pos)
+			bake.Passive++
+		}
+		b.Tag = s.rn.name
+		b.Rot = rot
+		b.Friction = float32(s.set.Friction)
+		b.Restitution = float32(s.set.Bounciness)
+		s.body = w.AddBody(b)
+	}
+	if bake.Active == 0 {
+		return nil, errors.New("scene: rigidbody has no active body to simulate")
+	}
+
+	if opts.Explode != nil && opts.Force != 0 {
+		c := rigidVec(*opts.Explode)
+		for _, s := range sims {
+			if s.set.Type != RigidBodyActive {
+				continue
+			}
+			d := s.body.WorldCenterOfMass().Sub(c)
+			dist := d.Len()
+			dir := physics3d.Vec3{Y: 1}
+			if dist > 1e-6 {
+				dir = d.Scale(1 / dist)
+			}
+			s.body.ApplyImpulse(dir.Scale(float32(opts.Force / max(1, float64(dist*dist)))))
+		}
+	}
+
+	record := func() {
+		for _, s := range sims {
+			if s.set.Type != RigidBodyActive {
+				continue
+			}
+			p, q := s.body.Pos.Sub(s.body.Rot.RotateVec(s.offset)), s.body.Rot.Norm()
+			lp, lq := s.toLocal(math3d.Vec3{X: p.X, Y: p.Y, Z: p.Z}, math3d.Quat{X: q.X, Y: q.Y, Z: q.Z, W: q.W})
+			if n := len(s.rot); n > 0 && s.rot[n-1].Dot(lq) < 0 {
+				lq = math3d.Quat{X: -lq.X, Y: -lq.Y, Z: -lq.Z, W: -lq.W}
+			}
+			s.pos = append(s.pos, lp)
+			s.rot = append(s.rot, lq)
+		}
+	}
+	drive := func(t0, t1 float64) {
+		for _, s := range sims {
+			if s.track == nil {
+				continue
+			}
+			p0, q0 := s.drivenPose(t0)
+			p1, q1 := s.drivenPose(t1)
+			s.body.Pos, s.body.Rot = p0, q0
+			s.body.Vel = p1.Sub(p0).Scale(float32(1 / (t1 - t0)))
+			s.body.AngVel = physics3d.AngularVelocityBetween(q0, q1, float32(t1-t0))
+		}
+	}
+
+	step := time.Duration(math.Round(h * float64(time.Second)))
+	times := make([]float32, 0, opts.Frames+1)
+	times = append(times, 0)
+	record()
+	for f := 0; f < opts.Frames; f++ {
+		for sub := 0; sub < opts.Substeps; sub++ {
+			t := float64(f)/float64(opts.FPS) + float64(sub)*h
+			drive(t, t+h)
+			w.Step(step)
+		}
+		times = append(times, float32(float64(f+1)/float64(opts.FPS)))
+		record()
+		for _, s := range sims {
+			if s.set.Type != RigidBodyActive {
+				continue
+			}
+			if !s.body.Sleeping {
+				s.sleptAt = -1
+			} else if s.sleptAt < 0 {
+				s.sleptAt = f + 1
+			}
+		}
+	}
+
+	bake.Animation = scenemodel.GLBAnimation{Name: opts.ClipName, Times: times}
+	allAsleep := true
+	for _, s := range sims {
+		r := RigidBodyReport{Name: s.rn.name, Type: s.set.Type, Shape: s.shape, Animated: s.set.Animated}
+		wt := s.rn.node.WorldTransform()
+		r.Start = [3]float64{round6(float64(wt.Pos.X)), round6(float64(wt.Pos.Y)), round6(float64(wt.Pos.Z))}
+		r.End = r.Start
+		q := wt.Rot.Norm()
+		r.EndRot = [4]float64{round6(float64(q.X)), round6(float64(q.Y)), round6(float64(q.Z)), round6(float64(q.W))}
+		if s.set.Type == RigidBodyActive {
+			r.Mass = s.set.Mass
+			r.Keyed = true
+			r.Sleeping = s.body.Sleeping
+			if s.sleptAt >= 0 {
+				r.SleptAt = s.sleptAt
+			} else {
+				allAsleep = false
+			}
+			p, q := s.body.Pos.Sub(s.body.Rot.RotateVec(s.offset)), s.body.Rot.Norm()
+			r.End = [3]float64{round6(float64(p.X)), round6(float64(p.Y)), round6(float64(p.Z))}
+			r.EndRot = [4]float64{round6(float64(q.X)), round6(float64(q.Y)), round6(float64(q.Z)), round6(float64(q.W))}
+			bake.SettledAt = max(bake.SettledAt, s.sleptAt)
+			bake.Animation.Channels = append(bake.Animation.Channels,
+				scenemodel.GLBChannel{Node: s.rn.node, NodeName: s.rn.node.Name, Path: scenemodel.GLBPathTranslation, Translations: s.pos},
+				scenemodel.GLBChannel{Node: s.rn.node, NodeName: s.rn.node.Name, Path: scenemodel.GLBPathRotation, Rotations: s.rot})
+		}
+		bake.Bodies = append(bake.Bodies, r)
+	}
+	if !allAsleep {
+		bake.SettledAt = -1
+	}
+	return bake, nil
+}
+
+// toLocal turns a world pose of s's node into its local translation and rotation under its parent's rest pose.
+func (s *rigidSim) toLocal(p math3d.Vec3, q math3d.Quat) (math3d.Vec3, math3d.Quat) {
+	pinv := s.parent.Rot.Norm().Inverse()
+	d := pinv.RotateVec3(p.Sub(s.parent.Pos))
+	sc := s.parent.Scale
+	if sc.X != 0 && sc.Y != 0 && sc.Z != 0 {
+		d = math3d.Vec3{X: d.X / sc.X, Y: d.Y / sc.Y, Z: d.Z / sc.Z}
+	}
+	return d, pinv.Mul(q).Norm()
+}
+
+// drivenPose is the body pose of an animated passive node at time t: its parent's rest pose times its keyed local pose, moved to the body origin.
+func (s *rigidSim) drivenPose(t float64) (physics3d.Vec3, physics3d.Quat) {
+	local := s.track.sample(float32(t))
+	world := s.parent.Mul(local)
+	rot := physQuat(world.Rot.Norm())
+	pos := physics3d.Vec3{X: world.Pos.X, Y: world.Pos.Y, Z: world.Pos.Z}
+	return pos.Add(rot.RotateVec(s.offset)), rot
+}
+
+func rigidNodeNames(nodes []*rigidNode) string {
+	names := make([]string, len(nodes))
+	for i, n := range nodes {
+		names[i] = n.name
+	}
+	return strings.Join(names, ", ")
+}
+
+// sourceClip returns the model clip named name, or the first one, resampled at fps.
+func sourceClip(b *scenemodel.Built, fps int, name string) (*scenemodel.GLBAnimation, error) {
+	clips, _ := ModelClips(b, fps)
+	var names []string
+	for i := range clips {
+		a := &clips[i].Animation
+		if name == "" || a.Name == name {
+			return a, nil
+		}
+		names = append(names, a.Name)
+	}
+	if name == "" {
+		return nil, errors.New("scene: rigidbody has animated passive bodies but the input has no clip")
+	}
+	return nil, fmt.Errorf("scene: rigidbody source clip %q not found (clips: %s)", name, strings.Join(names, ", "))
+}
+
+// nodeTrack samples one node's keyed translation and rotation in a clip, holding its rest values where the clip keys neither.
+type nodeTrack struct {
+	rest  math3d.Transform
+	times []float32
+	pos   []math3d.Vec3
+	rot   []math3d.Quat
+}
+
+func newNodeTrack(a *scenemodel.GLBAnimation, n *scene3d.Node) *nodeTrack {
+	tr := &nodeTrack{rest: n.Local, times: a.Times}
+	for _, ch := range a.Channels {
+		if ch.Node != n {
+			continue
+		}
+		switch ch.Path {
+		case scenemodel.GLBPathTranslation:
+			tr.pos = ch.Translations
+		case scenemodel.GLBPathRotation:
+			tr.rot = ch.Rotations
+		}
+	}
+	if tr.pos == nil && tr.rot == nil {
+		return nil
+	}
+	return tr
+}
+
+func (tr *nodeTrack) sample(t float32) math3d.Transform {
+	out := tr.rest
+	if len(tr.times) == 0 {
+		return out
+	}
+	i, u := 0, float32(0)
+	switch last := len(tr.times) - 1; {
+	case t <= tr.times[0]:
+	case t >= tr.times[last]:
+		i = last
+	default:
+		i, _ = slices.BinarySearch(tr.times, t)
+		i--
+		if span := tr.times[i+1] - tr.times[i]; span > 0 {
+			u = (t - tr.times[i]) / span
+		}
+	}
+	j := min(i+1, len(tr.times)-1)
+	if tr.pos != nil {
+		a, b := tr.pos[i], tr.pos[j]
+		out.Pos = a.Add(b.Sub(a).Scale(u))
+	}
+	if tr.rot != nil {
+		out.Rot = tr.rot[i].Slerp(tr.rot[j], u)
+	}
+	return out
+}
