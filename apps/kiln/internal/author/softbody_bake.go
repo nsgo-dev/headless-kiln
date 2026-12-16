@@ -89,6 +89,8 @@ type SoftBodyOptions struct {
 	Drop float64
 	// Impulse is an initial velocity in m/s given to every free point.
 	Impulse [3]float64
+	// Fields are force fields acting on every free point, divided by Mass.
+	Fields []scene.ForceField
 
 	VATMaxWidth int
 }
@@ -260,7 +262,7 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 	}
 	pullAlpha, pushAlpha, bendAlpha := alphaFor(opts.Pull), alphaFor(opts.Push), alphaFor(opts.Bending)
 
-	substep := func(gA, gB [][3]float64, frac float64) {
+	substep := func(gA, gB [][3]float64, frac, t float64) {
 		for i := range nP {
 			if frac == 1 {
 				goalNow[i] = gB[i]
@@ -275,6 +277,12 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 				continue
 			}
 			vel[i][1] += opts.Gravity * h
+			if len(opts.Fields) > 0 {
+				f := scene.ForceFieldsAt(opts.Fields, pos[i], vel[i], t)
+				for c := range 3 {
+					vel[i][c] += f[c] / opts.Mass * h
+				}
+			}
 			for c := range 3 {
 				vel[i][c] *= drag
 				pos[i][c] += vel[i][c] * h
@@ -388,7 +396,7 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 			}
 		}
 		for s := range opts.Substeps {
-			substep(gA, gB, float64(s+1)/float64(opts.Substeps))
+			substep(gA, gB, float64(s+1)/float64(opts.Substeps), (float64(fi-1)+float64(s)/float64(opts.Substeps))/float64(fps))
 		}
 		record(fi, gB)
 		gA = gB
@@ -540,6 +548,9 @@ func validateSoftBodyOptions(o SoftBodyOptions) error {
 		}
 	default:
 		return fmt.Errorf("softbody: unknown ground mode %q", o.GroundMode)
+	}
+	if err := scene.ValidateForceFields(o.Fields); err != nil {
+		return fmt.Errorf("softbody: %w", err)
 	}
 	if o.VATMaxWidth < 1 || o.VATMaxWidth > 16384 {
 		return fmt.Errorf("softbody: vat max width must be between 1 and 16384, got %d", o.VATMaxWidth)

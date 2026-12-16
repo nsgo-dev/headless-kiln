@@ -248,3 +248,46 @@ func TestBakeSoftBodyGoalSources(t *testing.T) {
 		t.Fatal("bad channel should fail")
 	}
 }
+
+func TestBakeSoftBodyWindPushesDownwind(t *testing.T) {
+	opts := DefaultSoftBodyOptions()
+	opts.Frames = 24
+	still, err := BakeSoftBody(makeTestSoftCube(t, 2, 1, nil), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Fields = []scene.ForceField{}
+	empty, err := BakeSoftBody(makeTestSoftCube(t, 2, 1, nil), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(still.GLB, empty.GLB) || !reflect.DeepEqual(still.Stats, empty.Stats) {
+		t.Fatal("an empty field list changed the bake")
+	}
+	wind, err := scene.ParseForceField("wind:direction=1,0,0,strength=20,noise=0.3,seed=4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Fields = []scene.ForceField{wind}
+	blown, err := BakeSoftBody(makeTestSoftCube(t, 2, 1, nil), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := blown.Stats.BoundsMax[0] - still.Stats.BoundsMax[0]; d < 0.02 {
+		t.Fatalf("wind along +x should lean the jelly downwind, max x grew by %v", d)
+	}
+	if d := still.Stats.BoundsMin[0] - blown.Stats.BoundsMin[0]; d > 1e-6 {
+		t.Fatalf("wind along +x pulled points upwind by %v", d)
+	}
+	again, err := BakeSoftBody(makeTestSoftCube(t, 2, 1, nil), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(blown.GLB, again.GLB) {
+		t.Fatal("two identical field bakes differ")
+	}
+	opts.Fields = []scene.ForceField{{Type: scene.ForceFieldVortex}}
+	if _, err := BakeSoftBody(makeTestSoftCube(t, 2, 1, nil), opts); err == nil {
+		t.Fatal("an invalid field was accepted")
+	}
+}

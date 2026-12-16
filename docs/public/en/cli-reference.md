@@ -7759,6 +7759,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-clip clip` |  | embedded animation clip the goal follows (default the first clip; a model without clips keeps a static goal) |
 | `-damping damping` | `0.5` | edge spring damping in \[0, 1\] |
 | `-drop height` |  | drop the model from this height in metres onto the ground at frame 0 |
+| `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every free point, divided by -mass |
 | `-format format` | `morph` | export format: morph, vat (vat writes clothbake's bundle layout) |
 | `-fps fps` | `24` | simulation and playback fps (1-120) |
 | `-frames frames` |  | baked frames (0 covers the clip, or 48 for a static model; max 600) |
@@ -7805,6 +7806,7 @@ kiln rigidbody [flags] <scene.yaml|model.glb>
 | `-decimate tolerance` |  | drop keys a linear blend reproduces within this translation tolerance in metres (0 keeps every frame) |
 | `-decimate-rot degrees` | `0.25` | rotation tolerance in degrees for -decimate |
 | `-explode x,y,z` |  | explosion centre x,y,z in metres: each active body gets -force away from it at frame 0 |
+| `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every active body at its centre of mass, and a -bodies file takes the same keys in a fields list |
 | `-force N*s` |  | explosion impulse in N\*s, divided by the squared distance beyond 1 m (needs -explode) |
 | `-fps rate` | `24` | frame rate of the baked clip, in frames per second |
 | `-frames N` | `250` | frames N to simulate; the clip keys frames 0 to N |
@@ -7902,6 +7904,7 @@ kiln boids [flags]
 | `-decimate metres` |  | drop keyframes within this translation error in metres (0 keeps every frame) |
 | `-decimate-rot degrees` | `0.5` | rotation error in degrees allowed when -decimate is set |
 | `-eval mode` | `fuzzy` | rule evaluation mode: fuzzy (first rule that changes course decides), random (one rule picked by weight) or average (weighted mean) |
+| `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; accelerates every boid after its brain steers, still capped at -max-speed |
 | `-flock-radius metres` | `4` | flock rule neighbourhood radius in metres |
 | `-forward axis` | `+z` | agent forward axis: +z, -z, +x or -x |
 | `-fps second` | `24` | frames per second |

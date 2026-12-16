@@ -91,6 +91,8 @@ type RigidBodyRule struct {
 type RigidBodySpec struct {
 	Bodies      []RigidBodyRule       `yaml:"bodies"`
 	Constraints []RigidConstraintRule `yaml:"constraints,omitempty"`
+	// Fields are force fields acting on every active body.
+	Fields []ForceField `yaml:"fields,omitempty"`
 }
 
 // ParseRigidBodyRules decodes a bodies file and returns its rules; see ParseRigidBodySpec.
@@ -99,7 +101,7 @@ func ParseRigidBodyRules(data []byte) ([]RigidBodyRule, error) {
 	return f.Bodies, err
 }
 
-// ParseRigidBodySpec decodes a bodies file, YAML or JSON, strictly: `bodies:` holds the rules in order and `constraints:` the constraints.
+// ParseRigidBodySpec decodes a bodies file, YAML or JSON, strictly: `bodies:` holds the rules in order, `constraints:` the constraints and `fields:` the force fields.
 func ParseRigidBodySpec(data []byte) (RigidBodySpec, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -116,6 +118,9 @@ func ParseRigidBodySpec(data []byte) (RigidBodySpec, error) {
 		if err := c.validate(); err != nil {
 			return RigidBodySpec{}, fmt.Errorf("constraints[%d]: %w", i, err)
 		}
+	}
+	if err := ValidateForceFields(f.Fields); err != nil {
+		return RigidBodySpec{}, err
 	}
 	return f, nil
 }
@@ -229,6 +234,8 @@ type RigidBodyOptions struct {
 	// Constraints join bodies; Connect, when set, also links every touching pair of active bodies.
 	Constraints []RigidConstraintRule
 	Connect     *RigidConnect
+	// Fields push every active body each substep with the force they put on its centre of mass, as Blender applies effectors to rigid bodies.
+	Fields []ForceField
 }
 
 // RigidBodyReport is one simulated node.
@@ -422,6 +429,9 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	if opts.FPS <= 0 || opts.Frames <= 0 || opts.Substeps <= 0 || opts.Iterations <= 0 {
 		return nil, errors.New("scene: rigidbody needs positive fps, frames, substeps and iterations")
 	}
+	if err := ValidateForceFields(opts.Fields); err != nil {
+		return nil, fmt.Errorf("scene: rigidbody %w", err)
+	}
 	nodes := rigidNodes(sc.Built)
 	if len(nodes) == 0 {
 		return nil, errors.New("scene: rigidbody input draws no geometry")
@@ -606,6 +616,22 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 		}
 	}
 
+	push := func(t float64) {
+		if len(opts.Fields) == 0 {
+			return
+		}
+		for _, s := range sims {
+			if s.set.Type != RigidBodyActive {
+				continue
+			}
+			c, v := s.body.WorldCenterOfMass(), s.body.Vel
+			f := ForceFieldsAt(opts.Fields, [3]float64{float64(c.X), float64(c.Y), float64(c.Z)}, [3]float64{float64(v.X), float64(v.Y), float64(v.Z)}, t)
+			if f != ([3]float64{}) {
+				s.body.ApplyImpulse(rigidVec(scale3(f, h)))
+			}
+		}
+	}
+
 	step := time.Duration(math.Round(h * float64(time.Second)))
 	times := make([]float32, 0, opts.Frames+1)
 	times = append(times, 0)
@@ -614,6 +640,7 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 		for sub := 0; sub < opts.Substeps; sub++ {
 			t := float64(f)/float64(opts.FPS) + float64(sub)*h
 			drive(t, t+h)
+			push(t)
 			w.Step(step)
 			for _, ev := range w.JointBreakEvents() {
 				i := jointIndex[ev.Joint]

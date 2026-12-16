@@ -109,6 +109,8 @@ type BoidOptions struct {
 	BodyRadius float64
 	// Forward is the agent model's forward axis: +z (glTF's convention), -z, +x or -x.
 	Forward string
+	// Fields accelerate every boid after its brain steers, as on a 1 kg point, with the speed still capped at MaxSpeed.
+	Fields []ForceField
 }
 
 // BoidResult holds one sample per boid per frame.
@@ -386,6 +388,9 @@ func ValidateBoidOptions(o *BoidOptions) error {
 				return fmt.Errorf("scene: boids points must be finite, got %v", p)
 			}
 		}
+	}
+	if err := ValidateForceFields(o.Fields); err != nil {
+		return fmt.Errorf("scene: boids %w", err)
 	}
 	switch o.Forward {
 	case "":
@@ -692,6 +697,12 @@ func (s *boidSim) step(t, dt float64, stats *BoidStats) {
 		}
 		speed = math.Min(math.Max(speed, minSpeed), maxSpeed)
 		nv := scale3(newDir, speed)
+		if len(o.Fields) > 0 {
+			nv = add3(nv, scale3(ForceFieldsAt(o.Fields, s.pos[i], old, t), dt))
+			if l := norm3(nv); l > maxSpeed {
+				nv = scale3(nv, maxSpeed/l)
+			}
+		}
 
 		// Banking follows the sideways acceleration, smoothed so step-to-step noise does not roll the boid.
 		acc := scale3(sub3(nv, old), 1/dt)
