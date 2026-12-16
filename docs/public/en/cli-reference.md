@@ -7597,6 +7597,26 @@ kiln quadify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-uvs` |  | do not join across edges whose UVs differ |
 | `-vcols` |  | do not join across edges whose vertex colours differ |
 
+## kiln fcurve
+
+Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles) on glTF animation channels and bake them.
+
+```sh
+kiln fcurve [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | animation clip name to modify (all clips when omitted) |
+| `-end seconds` |  | extend the bake to this time in seconds so cycles repeat past the clip's end |
+| `-fps rate` |  | bake rate in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mod spec` |  | modifier spec kind\[:key=value,...\], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat\|offset\|mirror (or before=,after= with none),count=0 |
+| `-node glob` | `*` | node name glob selecting the channels to modify |
+| `-o file` |  | output file (.glb), required |
+| `-path paths` | `all` | comma-separated channel paths: translation, rotation, scale, weights or all |
+| `-seed seed` |  | noise seed |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
