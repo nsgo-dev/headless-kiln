@@ -70,6 +70,12 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 
 		tearThreshold float64
 		tearMax       int
+
+		selfCollide  bool
+		selfDistance float64
+		selfFriction float64
+		selfClamp    float64
+		selfVGroup   string
 	)
 
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("built-in cloth sheet `preset`: %s (default %s when no input mesh is given)", strings.Join(scene.ClothPresets(), ", "), scene.DefaultClothPreset))
@@ -104,6 +110,11 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&shrinkMin, "shrink-min", 0, fmt.Sprintf("Blender's Shrinking Factor: springs rest at 1 - `factor` of their modelled length, in [%g, %g)", scene.MinClothShrink, scene.MaxClothShrink))
 	fs.Float64Var(&tearThreshold, "tear-threshold", 0, "stretch `ratio` (> 1) past which a spring breaks; the mesh splits along edges whose spring broke (0 is off)")
 	fs.IntVar(&tearMax, "tear-max", 0, "at most `n` springs break per frame, for stable tears (0 is unlimited; needs -tear-threshold)")
+	fs.BoolVar(&selfCollide, "self-collision", false, "keep the cloth from passing through itself with vertex-face and edge-edge contacts, as Blender's Self Collisions")
+	fs.Float64Var(&selfDistance, "self-distance", scene.DefaultClothSelfDistance, fmt.Sprintf("Blender's Self Collision Distance: `metres` [%g, %g] the cloth keeps between its own layers", scene.MinClothSelfDistance, scene.MaxClothSelfDistance))
+	fs.Float64Var(&selfFriction, "self-friction", scene.DefaultClothSelfFriction, fmt.Sprintf("Blender's Self Collision Friction `factor` in [0, %g]", scene.MaxClothSelfFriction))
+	fs.Float64Var(&selfClamp, "self-impulse-clamp", 0, "Blender's Impulse Clamping: the largest separation `speed` in m/s one self contact may add (0 is off)")
+	fs.StringVar(&selfVGroup, "self-vgroup", "", "leave input-mesh vertices with a positive weight in a `channel` out of self collision: joint:<name> or color:r|g|b|a")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -176,6 +187,32 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 			internalOpts = &scene.ClothInternalSprings{MaxLength: internalMaxLen, MaxDiversion: &internalMaxDiv}
 		} else if set["internal-spring-max-length"] || set["internal-spring-max-diversion"] {
 			return usagef("-internal-spring-max-length and -internal-spring-max-diversion need -internal-springs")
+		}
+
+		var selfOpts *scene.ClothSelfCollision
+		if selfCollide {
+			switch {
+			case !(selfDistance >= scene.MinClothSelfDistance && selfDistance <= scene.MaxClothSelfDistance):
+				return usagef("-self-distance must be in [%g, %g] metres, got %g", scene.MinClothSelfDistance, scene.MaxClothSelfDistance, selfDistance)
+			case !(selfFriction >= 0 && selfFriction <= scene.MaxClothSelfFriction):
+				return usagef("-self-friction must be in [0, %g], got %g", scene.MaxClothSelfFriction, selfFriction)
+			case !(selfClamp >= 0) || math.IsInf(selfClamp, 0):
+				return usagef("-self-impulse-clamp must be >= 0 (0 is off), got %g", selfClamp)
+			case strings.TrimSpace(selfVGroup) != "" && len(args) == 0:
+				return usagef("-self-vgroup needs an input mesh")
+			}
+			if strings.TrimSpace(selfVGroup) != "" {
+				if err := scene.ValidateClothSelfVGroup(selfVGroup); err != nil {
+					return usagef("-self-vgroup: %v", err)
+				}
+			}
+			selfOpts = &scene.ClothSelfCollision{Distance: selfDistance, Friction: &selfFriction, ImpulseClamp: selfClamp, VGroup: selfVGroup}
+		} else {
+			for _, name := range []string{"self-distance", "self-friction", "self-impulse-clamp", "self-vgroup"} {
+				if set[name] {
+					return usagef("-%s needs -self-collision", name)
+				}
+			}
 		}
 
 		var inputPath string
@@ -279,6 +316,7 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 			InternalSprings: internalOpts,
 			ShrinkMin:       shrinkMin,
 			Tear:            tearOpts,
+			SelfCollision:   selfOpts,
 		})
 		if err != nil {
 			return err
@@ -318,6 +356,9 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			if t := simRes.Stats.Tear; t != nil {
 				fmt.Fprintf(w, "clothsim: tear broke %d springs, tore %d edges, split %d vertices\n", t.BrokenSprings, t.TornEdges, t.SplitVertices)
+			}
+			if sc := simRes.Stats.SelfCollision; sc != nil {
+				fmt.Fprintf(w, "clothsim: self collision %d vertex-face and %d edge-edge contacts\n", sc.VertexFaceContacts, sc.EdgeEdgeContacts)
 			}
 		})
 	}
