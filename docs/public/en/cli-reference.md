@@ -7617,6 +7617,23 @@ kiln fcurve [flags] <input.glb>
 | `-path paths` | `all` | comma-separated channel paths: translation, rotation, scale, weights or all |
 | `-seed seed` |  | noise seed |
 
+## kiln driver
+
+Bake Blender-style drivers into a .glb clip: drive morph weights or node channels from expressions over other channels.
+
+```sh
+kiln driver [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip clip` |  | animation clip to sample and write (defaults to the first) |
+| `-driver driver` |  | inline driver (repeatable, evaluated after the -drivers file), e.g. 'Body/morph:fix = clamp(bend / radians(90), 0, 1); bend = rotation\_diff:UpperArm,Forearm' |
+| `-drivers file` |  | YAML or JSON file listing drivers, evaluated in order each frame: {target: {node, channel, rotationMode}, type: scripted\|average\|sum\|min\|max, expression, variables: \[{name, type: single\_prop\|transform\|rotation\_diff\|distance, node, channel, nodes, space: world\|local, rotationMode}\]}; channels are loc\_x..loc\_z, rot\_x..rot\_z (radians), scale\_x..scale\_z and morph:\<target>, and transform reads rot\_w with rotationMode quaternion or swing and twist with swing\_twist\_x..z |
+| `-fps rate` |  | sample at this rate instead of the clip's key times (0 uses its key times) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), required |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
