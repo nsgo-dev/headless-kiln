@@ -8255,6 +8255,35 @@ kiln ragdoll [flags] <rigged.glb>
 | `-seed seed` |  | nonzero seed of a small random spin on every body, so a balanced pose topples |
 | `-substeps N` | `10` | simulation substeps N per key |
 
+## kiln liquidsim
+
+Simulate a Blender-style Mantaflow liquid domain with FLIP and bake its surface into a flipbook GLB.
+
+```sh
+kiln liquidsim [flags] <scene.yaml|model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-domain glob` | `domain*` | glob naming the one node whose bounds are the closed simulation box (Blender's Domain) |
+| `-fps rate` | `24` | frame rate of the simulation and clip (1-240) |
+| `-frames N` | `48` | baked frames N, frame 0 the initial state (1-1000) |
+| `-gravity x,y,z` | `0,-9.81,0` | gravity x,y,z in m/s^2 |
+| `-inflow glob` | `inflow*` | glob naming nodes that keep emitting liquid (Blender's Inflow flow) |
+| `-inflow-frames N` |  | stop the inflows after N frames (0 keeps them on) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-liquid glob` | `liquid*` | glob naming nodes whose volume is liquid at frame 0 (Blender's Geometry flow) |
+| `-mesh-scale factor` | `2` | surface grid upres factor over the simulation grid (1-4) |
+| `-mesh-smoothing passes` | `1` | smoothing passes over the surface field (0-8) |
+| `-o file` |  | output file (.glb): one node per frame and a STEP scale clip that shows them in turn (default out/\<name>-liquid.glb) |
+| `-obstacle glob` | `*` | glob naming the static collider nodes among the rest (Blender's Effector); other nodes are ignored |
+| `-particle-radius cells` | `0.6` | surface radius of each particle in cells (0.25-4) |
+| `-particles dir` |  | also write each frame's particles to dir as binary PLY point clouds with velocities |
+| `-resolution N` | `32` | simulation cells N along the domain's longest side (8-128) |
+| `-seed seed` |  | seed of the particle sampling jitter |
+| `-velocity x,y,z` | `0,0,0` | initial velocity x,y,z in m/s of liquid and inflow volumes |
+| `-viscosity m^2/s` |  | kinematic viscosity in m^2/s (water 1e-6, honey about 2e-3) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
