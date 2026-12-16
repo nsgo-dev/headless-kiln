@@ -515,11 +515,11 @@ func worldAffines(parentOf []int, local []affine) []affine {
 	return world
 }
 
-var axisIndex = map[byte]int{'X': 0, 'Y': 1, 'Z': 2}
+var bvhAxisIndex = map[byte]int{'X': 0, 'Y': 1, 'Z': 2}
 
 // eulerFromMat decomposes r into angles (a, b, c) in radians with r = R_i(a)·R_j(b)·R_k(c) for the axes order names, the composition ParseBVH reads its channels in. With prior, the result is the equivalent triple nearest prev, each angle unwrapped by whole turns, so a motion never jumps by a turn or flips between the two solutions; at gimbal lock it keeps prev's last angle.
 func eulerFromMat(r mat3, order string, prev vec, prior bool) vec {
-	i, j, k := axisIndex[order[0]], axisIndex[order[1]], axisIndex[order[2]]
+	i, j, k := bvhAxisIndex[order[0]], bvhAxisIndex[order[1]], bvhAxisIndex[order[2]]
 	s := 1.0
 	if (j-i+3)%3 != 1 {
 		s = -1
