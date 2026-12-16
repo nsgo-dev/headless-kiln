@@ -568,3 +568,22 @@ func tcrvCurveBuildLUTs(cfg tcrvCurveResolved) (lutR, lutG, lutB [256]uint8) {
 func tcrvCurveRound6(v float64) float64 {
 	return math.Round(v*1e6) / 1e6
 }
+
+// ToneCurve is a curve through control points in [0, 1] x [0, 1], evaluated by the monotone cubic Hermite spline that kiln texcurves applies, for callers that map a scalar rather than an image channel.
+type ToneCurve struct {
+	s *tcrvCurveSpline
+}
+
+// ParseToneCurve parses control points written as kiln texcurves takes them, x:y pairs separated by commas with strictly increasing x, such as "0:0,0.5:0.8,1:1".
+func ParseToneCurve(spec string) (ToneCurve, error) {
+	pts, err := tcrvCurveParsePoints(spec)
+	if err != nil {
+		return ToneCurve{}, err
+	}
+	return ToneCurve{s: tcrvCurveNewSpline(pts)}, nil
+}
+
+// Eval returns the curve at x, holding the end values outside the first and last control points; the zero ToneCurve is the identity clamped to [0, 1].
+func (c ToneCurve) Eval(x float64) float64 {
+	return tcrvCurveEvalSpline(c.s, x)
+}
