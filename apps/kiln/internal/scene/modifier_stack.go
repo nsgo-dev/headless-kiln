@@ -162,6 +162,7 @@ const (
 	ModLattice        ModifierType = "lattice"
 	ModVWeight        ModifierType = "vweight"
 	ModLaplacian      ModifierType = "laplacian"
+	ModWarp           ModifierType = "warp"
 )
 
 // ModifierStep configures one ordered modifier in a ModifierStackSpec.
@@ -238,6 +239,9 @@ type ModifierStep struct {
 	Handle    MaskRef     `yaml:"handle,omitempty"`
 	Translate *[3]float64 `yaml:"translate,omitempty"`
 	Repeat    *int        `yaml:"repeat,omitempty"`
+
+	// Warp configures a warp step; the step's mask weights it.
+	Warp *WarpSpec `yaml:"warp,omitempty"`
 
 	// ShrinkwrapTris lets Go callers provide target triangles directly without loading a file.
 	ShrinkwrapTris [][3][3]float64 `yaml:"-"`
@@ -469,7 +473,7 @@ func EvaluateVertexMask(m render3d.Mesh, bounds math3d.AABB, spec MaskSpec) ([]f
 
 func modifierSupportsMask(t ModifierType) bool {
 	switch t {
-	case ModSmooth, ModTaper, ModTwist, ModBend, ModShear, ModStretch, ModCast, ModWave, ModDisplace, ModShrinkwrap, ModLattice:
+	case ModSmooth, ModTaper, ModTwist, ModBend, ModShear, ModStretch, ModCast, ModWave, ModDisplace, ModShrinkwrap, ModLattice, ModWarp:
 		return true
 	default:
 		return false
@@ -757,6 +761,11 @@ func validateModifierStep(spec *ModifierStackSpec, t ModifierType, s ModifierSte
 			return err
 		}
 		return ValidateLaplacianDeformOptions(opts)
+	case ModWarp:
+		if s.Warp == nil {
+			return errors.New("warp requires a warp block")
+		}
+		return ValidateWarpSpec(*s.Warp)
 	default:
 		return fmt.Errorf("unknown modifier type %q", s.Type)
 	}
@@ -1239,6 +1248,26 @@ func applyStackStep(ctx context.Context, b *scenemodel.Built, spec *ModifierStac
 		}
 		_, err = applyLaplacianDeform(ctx, b, opts, mm, "laplacian")
 		return err
+
+	case ModWarp:
+		// The frames are read before the meshes enter world space, which may move their nodes.
+		x, err := resolveWarp(b, *s.Warp)
+		if err != nil {
+			return err
+		}
+		var maskErr error
+		err = runMaskedWorldMeshStep(ctx, b, "warp", nil, mm, func(m render3d.Mesh, bounds math3d.AABB) render3d.Mesh {
+			var weights []float64
+			if mask != nil {
+				var err error
+				if weights, err = EvaluateVertexMask(m, bounds, *mask); err != nil {
+					maskErr = err
+					return m
+				}
+			}
+			return warpMesh(m, x, weights)
+		})
+		return errors.Join(err, maskErr)
 
 	default:
 		return fmt.Errorf("unknown modifier type %q", t)
