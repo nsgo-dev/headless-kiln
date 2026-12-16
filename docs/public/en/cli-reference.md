@@ -8284,6 +8284,25 @@ kiln liquidsim [flags] <scene.yaml|model.glb>
 | `-velocity x,y,z` | `0,0,0` | initial velocity x,y,z in m/s of liquid and inflow volumes |
 | `-viscosity m^2/s` |  | kinematic viscosity in m^2/s (water 1e-6, honey about 2e-3) |
 
+## kiln matanim
+
+Key material, light and camera properties into a .glb clip as Blender's glTF exporter does, with KHR\_animation\_pointer and KHR\_texture\_transform.
+
+```sh
+kiln matanim [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | clip name to write into, created when the file has none by that name (default the spec's clip, else matanim) |
+| `-end seconds` |  | bake curves to this time in seconds, so cycles and noise run past the last key |
+| `-fps rate` |  | bake rate for curves with eases or modifiers glTF cannot carry, also the frame unit of modifier parameters (0 uses the spec's, else 30) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key curve` |  | keyed curve (repeatable, after the -spec curves): '\<target> = \<t>:\<value>\[@\<ease>\]; ... \[\| \<modifier>\]...', a vector's components separated by commas, e.g. 'material:Rune.emissiveStrength = 0:1; 0.5:6@sine-in-out; 1:1 \| cycles'. Targets are material:\<name>.\<property> (emissiveFactor, emissiveStrength, baseColorFactor, metallicFactor, roughnessFactor, alphaCutoff, or \<texture>.offset\|scale\|rotation of baseColorTexture, metallicRoughnessTexture, normalTexture, occlusionTexture, emissiveTexture), light:\<node>.\<property> (intensity, color, range, spot.innerConeAngle, spot.outerConeAngle) and camera:\<node>.\<property> (yfov, znear, zfar, xmag, ymag), in glTF units (radians for angles); #N names a material or node by index. Eases are linear (default), constant, bezier (Blender's auto-clamped) or an easing such as sine-in-out; modifiers are fcurve's stepped, noise and cycles |
+| `-o file` |  | output file (.glb), required |
+| `-seed seed` |  | noise seed |
+| `-spec file` |  | YAML file: {clip, fps, curves: \[{target, keys: \[{t, value, ease}\], modifiers: \[...\]}\]}, or a bare list of curves |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
