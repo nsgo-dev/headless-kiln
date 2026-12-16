@@ -7876,6 +7876,26 @@ kiln boids [flags]
 | `-wander amount` | `0.1` | average\_speed rule random heading change amount |
 | `-world file` |  | optional scene, terrain or collider file the boids avoid, cannot fly through and keep -height above |
 
+## kiln quadremesh
+
+Retopologize a mesh into quad-dominant faces along a smooth cross field (Blender QuadriFlow remesh).
+
+```sh
+kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-edge-length length` |  | target quad edge length in world units, instead of -faces |
+| `-faces count` | `5000` | target count of output faces over all parts (6-1000000) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-quadremesh.obj); .obj writes quad faces, other formats keep each quad's two triangles next to each other |
+| `-preserve-boundary` | `true` | align the quads to open boundaries and keep vertices on them |
+| `-preserve-sharp` |  | align the quads to sharp edges and keep vertices on them |
+| `-seed seed` |  | random seed of the initial fields; the same seed gives the same mesh |
+| `-sharp-angle degrees` | `30` | dihedral angle in degrees (0-180, exclusive) above which an edge is sharp |
+| `-smooth passes` | `2` | relaxation passes after extraction, each reprojected onto the input (0-100) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
