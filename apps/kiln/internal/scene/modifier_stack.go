@@ -160,6 +160,7 @@ const (
 	ModUVProject      ModifierType = "uv_project"
 	ModVColor         ModifierType = "vcolor"
 	ModLattice        ModifierType = "lattice"
+	ModVWeight        ModifierType = "vweight"
 )
 
 // ModifierStep configures one ordered modifier in a ModifierStackSpec.
@@ -227,6 +228,9 @@ type ModifierStep struct {
 	// Lattice parameters.
 	LatticePath string       `yaml:"latticePath,omitempty"`
 	Lattice     *LatticeSpec `yaml:"lattice,omitempty"`
+
+	// VWeight configures a vertex weight edit, mix or proximity step; its group: channels name the stack's vertexGroups.
+	VWeight *VWeightSpec `yaml:"vweight,omitempty"`
 
 	// ShrinkwrapTris lets Go callers provide target triangles directly without loading a file.
 	ShrinkwrapTris [][3][3]float64 `yaml:"-"`
@@ -502,6 +506,13 @@ func ValidateModifierStack(spec *ModifierStackSpec) error {
 		if err := validateModifierStep(t, step); err != nil {
 			return fmt.Errorf("modifiers[%d] (%s): %w", i, t, err)
 		}
+		if t == ModVWeight {
+			for _, g := range step.VWeight.GroupNames() {
+				if _, ok := spec.VertexGroups[g]; !ok {
+					return fmt.Errorf("modifiers[%d] (%s): unknown vertex group %q", i, t, g)
+				}
+			}
+		}
 	}
 	return nil
 }
@@ -726,6 +737,13 @@ func validateModifierStep(t ModifierType, s ModifierStep) error {
 				return err
 			}
 		}
+	case ModVWeight:
+		if s.VWeight == nil {
+			return errors.New("vweight requires a vweight block")
+		}
+		if err := ValidateVWeightSpec(*s.VWeight); err != nil {
+			return err
+		}
 	default:
 		return fmt.Errorf("unknown modifier type %q", s.Type)
 	}
@@ -882,7 +900,7 @@ func ApplyModifierStackCtx(ctx context.Context, b *scenemodel.Built, spec *Modif
 			if err != nil {
 				return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
 			}
-			if err := applyStackStep(ctx, b, modType, step, maskSpec, baseDir, mm); err != nil {
+			if err := applyStackStep(ctx, b, modType, step, maskSpec, spec.VertexGroups, baseDir, mm); err != nil {
 				return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
 			}
 			syncMutator()
@@ -933,7 +951,7 @@ func resolveRelativePath(baseDir, path string) string {
 	return filepath.Join(baseDir, path)
 }
 
-func applyStackStep(ctx context.Context, b *scenemodel.Built, t ModifierType, s ModifierStep, mask *MaskSpec, baseDir string, mm *meshMutator) error {
+func applyStackStep(ctx context.Context, b *scenemodel.Built, t ModifierType, s ModifierStep, mask *MaskSpec, groups map[string]MaskSpec, baseDir string, mm *meshMutator) error {
 	switch t {
 	case ModWeld:
 		return applyWeldModifier(ctx, b, s.Distance, mm)
@@ -1195,6 +1213,10 @@ func applyStackStep(ctx context.Context, b *scenemodel.Built, t ModifierType, s 
 			return err
 		}
 		_, err = BakeVertexColors(b, opts)
+		return err
+
+	case ModVWeight:
+		_, err := applyVertexWeights(b, *s.VWeight, groups, mm)
 		return err
 
 	default:
