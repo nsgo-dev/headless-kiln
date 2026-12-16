@@ -2303,7 +2303,7 @@ kiln vrm [flags] <rigged.glb>
 
 ## kiln uv
 
-Project, unwrap, rectify, align, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap).
+Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap).
 
 ```sh
 kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -2312,6 +2312,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-align-islands` |  | rotate each UV island around its centroid to align its minimum-area oriented bounding box to U/V axes |
+| `-align-uv axis` |  | flatten the selected UVs onto one line through their centre: axis x, y or auto (Blender's Align) |
 | `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart and -project lscm |
 | `-audit-uv2` |  | audit TEXCOORD\_1 (UV2s) lightmap readiness (shorthand for -channel 1) |
 | `-axis axis` | `y` | symmetry axis (x, y or z) for -project cylinder and -project sphere |
@@ -2339,10 +2340,13 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-object id` |  | optional object id (and descendants) to inspect or modify instead of the whole scene |
 | `-pack` |  | repack UV islands into \[0,1\]^2 with uniform world-scale texel density |
 | `-pin-boundary` |  | keep island boundary vertices in place during -minimize-stretch |
+| `-pixel-round mode` | `center` | where -snap-pixels lands UVs: mode center or corner |
 | `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads) |
 | `-rectify` |  | straighten UV island boundaries to axis-aligned rectangles and relax interior UVs |
 | `-seams mode` | `auto` | seam cutting mode for -project lscm, abf and the triangles follow-quads leaves out of quads: auto, sharp or symmetry |
 | `-size pixels` | `512` | square output PNG image size in pixels (64-4096) |
+| `-snap-pixels w[,h]` |  | round the selected UVs to the texel grid of a w\[,h\] pixel texture (Blender's Snap to Pixels) |
+| `-stitch` |  | join UV islands along shared 3D seam edges, rotating and moving the smaller island of each pair onto the larger (Blender's Stitch with Snap Islands) |
 | `-stretch` |  | render stretch heatmap PNG (shorthand for -heatmap stretch) |
 | `-swap-uv` |  | swap UV0 (TEXCOORD\_0) and UV1 (TEXCOORD\_1) and regenerate tangents for the new UV0 |
 | `-tex-size pixels` | `1024` | texture size in pixels (64-8192) for -margin-audit |
@@ -2352,10 +2356,12 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-uv-offset du,dv` |  | translate UVs by du,dv |
 | `-uv-rotate degrees` |  | rotate UVs counter-clockwise around (0.5, 0.5) by degrees |
 | `-uv-scale sx[,sy]` |  | scale UVs around (0.5, 0.5) by sx\[,sy\] |
+| `-uv-select umin,vmin,umax,vmax` |  | limit -stitch, -weld-uv, -align-uv and -snap-pixels to UVs inside the box umin,vmin,umax,vmax (default all) |
 | `-uv-size pixels` | `1024` | target atlas size in pixels (64-4096) for packing and texel density calculation |
 | `-uv2-angle degrees` | `66` | face angle limit in degrees (0-90) for -generate-uv2 Smart UV charting |
 | `-uv2-margin margin` | `4` | pixel margin between packed lightmap UV2 charts and atlas border (0-256) |
 | `-uv2-size pixels` | `1024` | target lightmap atlas size in pixels (64-4096) for -generate-uv2 and UV2 auditing |
+| `-weld-uv distance` | `-1` | merge UVs within distance in UV space to their average (Blender's Merge by Distance; 0 is a no-op) |
 
 ## kiln trim
 

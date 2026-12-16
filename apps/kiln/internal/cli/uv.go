@@ -20,7 +20,7 @@ import (
 var uvCommand = &command{
 	name:    "uv",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Project, unwrap, rectify, align, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap)",
+	summary: "Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap)",
 	define:  defineUV,
 }
 
@@ -38,6 +38,10 @@ type uvResult struct {
 	Quads            int                            `json:"quads,omitempty"`
 	ABFFallbacks     int                            `json:"abfFallbacks,omitempty"`
 	MinimizeStretch  *scene.UVMinimizeStretchReport `json:"minimizeStretch,omitempty"`
+	Stitch           *scene.UVStitchReport          `json:"stitch,omitempty"`
+	Weld             *scene.UVEditReport            `json:"weld,omitempty"`
+	AlignUV          *scene.UVEditReport            `json:"alignUV,omitempty"`
+	SnapPixels       *scene.UVEditReport            `json:"snapPixels,omitempty"`
 	DistortionBefore *scene.UVDistortion            `json:"distortionBefore,omitempty"`
 	DistortionAfter  *scene.UVDistortion            `json:"distortionAfter,omitempty"`
 	Rectified        bool                           `json:"rectified,omitempty"`
@@ -72,6 +76,12 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		stretchIters   int
 		stretchBlend   float64
 		pinBoundary    bool
+		stitch         bool
+		weldUV         float64
+		alignUV        string
+		snapPixelsStr  string
+		pixelRound     string
+		uvSelectStr    string
 		rectifyFlag    bool
 		alignIslands   bool
 		fixOverlaps    bool
@@ -118,6 +128,12 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&stretchIters, "iterations", scene.DefaultUVStretchIterations, "relaxation `sweeps` for -minimize-stretch (1-10000)")
 	fs.Float64Var(&stretchBlend, "blend", 0, "`factor` (0-1) blending the original UVs back in after -minimize-stretch")
 	fs.BoolVar(&pinBoundary, "pin-boundary", false, "keep island boundary vertices in place during -minimize-stretch")
+	fs.BoolVar(&stitch, "stitch", false, "join UV islands along shared 3D seam edges, rotating and moving the smaller island of each pair onto the larger (Blender's Stitch with Snap Islands)")
+	fs.Float64Var(&weldUV, "weld-uv", -1, "merge UVs within `distance` in UV space to their average (Blender's Merge by Distance; 0 is a no-op)")
+	fs.StringVar(&alignUV, "align-uv", "", "flatten the selected UVs onto one line through their centre: `axis` x, y or auto (Blender's Align)")
+	fs.StringVar(&snapPixelsStr, "snap-pixels", "", "round the selected UVs to the texel grid of a `w[,h]` pixel texture (Blender's Snap to Pixels)")
+	fs.StringVar(&pixelRound, "pixel-round", string(scene.UVPixelCenter), "where -snap-pixels lands UVs: `mode` center or corner")
+	fs.StringVar(&uvSelectStr, "uv-select", "", "limit -stitch, -weld-uv, -align-uv and -snap-pixels to UVs inside the box `umin,vmin,umax,vmax` (default all)")
 	fs.BoolVar(&rectifyFlag, "rectify", false, "straighten UV island boundaries to axis-aligned rectangles and relax interior UVs")
 	fs.BoolVar(&alignIslands, "align-islands", false, "rotate each UV island around its centroid to align its minimum-area oriented bounding box to U/V axes")
 	fs.BoolVar(&fixOverlaps, "fix-overlaps", false, "detect cross-island UV triangle overlaps and repack colliding islands into non-overlapping [0,1]^2 space with -margin padding")
@@ -217,6 +233,8 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-seams must be auto, sharp or symmetry, got %q", seamsMode)
 		}
 
+		weldSet := false
+		pixelRoundSet := false
 		heatmapSet := false
 		udimSet := false
 		marginSet := false
@@ -230,6 +248,10 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			switch f.Name {
 			case "heatmap":
 				heatmapSet = true
+			case "weld-uv":
+				weldSet = true
+			case "pixel-round":
+				pixelRoundSet = true
 			case "udim":
 				udimSet = true
 			case "margin":
@@ -250,6 +272,33 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		})
 		if stretchFlagsSet != "" && !minStretch {
 			return usagef("-%s requires -minimize-stretch", stretchFlagsSet)
+		}
+		if weldSet && (math.IsNaN(weldUV) || math.IsInf(weldUV, 0) || weldUV < 0) {
+			return usagef("-weld-uv must be a finite distance >= 0, got %v", weldUV)
+		}
+		alignUV = strings.ToLower(strings.TrimSpace(alignUV))
+		switch alignUV {
+		case "", "x", "y", "auto":
+		default:
+			return usagef("-align-uv must be x, y or auto, got %q", alignUV)
+		}
+		snapW, snapH, snapSet, err := parseSnapPixelsFlag(snapPixelsStr)
+		if err != nil {
+			return err
+		}
+		pixelRound = strings.ToLower(strings.TrimSpace(pixelRound))
+		if pixelRound != string(scene.UVPixelCenter) && pixelRound != string(scene.UVPixelCorner) {
+			return usagef("-pixel-round must be center or corner, got %q", pixelRound)
+		}
+		if pixelRoundSet && !snapSet {
+			return usagef("-pixel-round requires -snap-pixels")
+		}
+		uvSel, err := parseUVSelectFlag(uvSelectStr)
+		if err != nil {
+			return err
+		}
+		if uvSel.HasBox && !stitch && !weldSet && alignUV == "" && !snapSet {
+			return usagef("-uv-select requires -stitch, -weld-uv, -align-uv or -snap-pixels")
 		}
 		if edgeLengthSet && projectMode != "follow-quads" {
 			return usagef("-edge-length-mode requires -project follow-quads")
@@ -340,7 +389,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		hasTransform := uvScaleSet || uvOffsetSet || uvRotate != 0 || flipU || flipV || normalizeUV
 		hasUDIM := udimTiles > 0 || udimByMaterial
-		modifying := projectMode != "" || rectifyFlag || minStretch || alignIslands || fixOverlaps || packFlag || hasTransform || hasUDIM || generateUV2 || copyUVStr != "" || swapUV || dropUV2
+		modifying := projectMode != "" || stitch || weldSet || alignUV != "" || snapSet || rectifyFlag || minStretch || alignIslands || fixOverlaps || packFlag || hasTransform || hasUDIM || generateUV2 || copyUVStr != "" || swapUV || dropUV2
 		scenePath := args[0]
 		if out == "" {
 			if modifying {
@@ -354,7 +403,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .png or .glb, got %q", out)
 		}
 		if ext == ".glb" && !modifying {
-			return usagef("-o ending in .glb requires -project, -rectify, -minimize-stretch, -align-islands, -fix-overlaps, -pack, -udim, -udim-by-material, -generate-uv2, -copy-uv, -swap-uv, -drop-uv2, or a UV transform flag")
+			return usagef("-o ending in .glb requires -project, -stitch, -weld-uv, -align-uv, -snap-pixels, -rectify, -minimize-stretch, -align-islands, -fix-overlaps, -pack, -udim, -udim-by-material, -generate-uv2, -copy-uv, -swap-uv, -drop-uv2, or a UV transform flag")
 		}
 
 		sc, ds, err := loadMeshInput(scenePath)
@@ -425,6 +474,27 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.ABFFallbacks = projRep.ABFFallbacks
 			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold" || projectMode == "lscm" || projectMode == "abf" || projectMode == "follow-quads"
 			doc.Charts = projRep.Charts
+		}
+		if stitch {
+			stRep, err := scene.StitchBuiltUVs(sc.Built, objectID, uvSel)
+			if err != nil {
+				return err
+			}
+			doc.Stitch = &stRep
+		}
+		if weldSet {
+			wRep, err := scene.WeldBuiltUVs(sc.Built, objectID, weldUV, uvSel)
+			if err != nil {
+				return err
+			}
+			doc.Weld = &wRep
+		}
+		if alignUV != "" {
+			aRep, err := scene.AlignBuiltUVs(sc.Built, objectID, scene.UVAlignAxis(alignUV), uvSel)
+			if err != nil {
+				return usagef("%v", err)
+			}
+			doc.AlignUV = &aRep
 		}
 		if rectifyFlag {
 			if _, err := scene.RectifyBuiltUVs(sc.Built, objectID); err != nil {
@@ -499,6 +569,13 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Transformed = true
+		}
+		if snapSet {
+			snRep, err := scene.SnapBuiltUVsToPixels(sc.Built, objectID, snapW, snapH, scene.UVPixelRound(pixelRound), uvSel)
+			if err != nil {
+				return err
+			}
+			doc.SnapPixels = &snRep
 		}
 		if generateUV2 {
 			uv2Rep, err := scene.GenerateBuiltUV2(sc.Built, objectID, scene.UV2GenerateOptions{
@@ -621,6 +698,18 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprintf(a.stdout, "minimize-stretch: l2-stretch %.4f -> %.4f (islands=%d, iterations=%d, blend=%.2f)\n",
 					doc.MinimizeStretch.Before, doc.MinimizeStretch.After, doc.MinimizeStretch.Islands, doc.MinimizeStretch.Iterations, doc.MinimizeStretch.Blend)
 			}
+			if doc.Stitch != nil {
+				fmt.Fprintf(a.stdout, "stitch: islands %d -> %d (edges=%d, moved=%d)\n", doc.Stitch.IslandsBefore, doc.Stitch.IslandsAfter, doc.Stitch.StitchedEdges, doc.Stitch.MovedIslands)
+			}
+			if doc.Weld != nil {
+				fmt.Fprintf(a.stdout, "weld-uv: %d/%d UVs merged\n", doc.Weld.Moved, doc.Weld.Selected)
+			}
+			if doc.AlignUV != nil {
+				fmt.Fprintf(a.stdout, "align-uv %s: %d/%d UVs moved\n", doc.AlignUV.Axis, doc.AlignUV.Moved, doc.AlignUV.Selected)
+			}
+			if doc.SnapPixels != nil {
+				fmt.Fprintf(a.stdout, "snap-pixels %dx%d %s: %d/%d UVs moved\n", snapW, snapH, pixelRound, doc.SnapPixels.Moved, doc.SnapPixels.Selected)
+			}
 			if doc.DistortionAfter != nil {
 				var b scene.UVDistortion
 				if doc.DistortionBefore != nil {
@@ -675,6 +764,52 @@ func parseUVPairFlag(flagName, raw string, allowSingle bool) (x, y float64, set 
 		return 0, 0, false, usagef("%s expects finite numbers, got %q", flagName, raw)
 	}
 	return x, y, true, nil
+}
+
+func parseSnapPixelsFlag(raw string) (w, h int, set bool, err error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, 0, false, nil
+	}
+	parts := strings.Split(raw, ",")
+	if len(parts) > 2 {
+		return 0, 0, false, usagef("-snap-pixels expects w or w,h, got %q", raw)
+	}
+	var dims [2]int
+	for i, p := range parts {
+		n, perr := strconv.Atoi(strings.TrimSpace(p))
+		if perr != nil || n < 1 || n > 16384 {
+			return 0, 0, false, usagef("-snap-pixels expects pixel sizes between 1 and 16384, got %q", raw)
+		}
+		dims[i] = n
+	}
+	if len(parts) == 1 {
+		dims[1] = dims[0]
+	}
+	return dims[0], dims[1], true, nil
+}
+
+func parseUVSelectFlag(raw string) (scene.UVSelection, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return scene.UVSelection{}, nil
+	}
+	parts := strings.Split(raw, ",")
+	if len(parts) != 4 {
+		return scene.UVSelection{}, usagef("-uv-select expects umin,vmin,umax,vmax, got %q", raw)
+	}
+	var box [4]float64
+	for i, p := range parts {
+		v, perr := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if perr != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return scene.UVSelection{}, usagef("-uv-select expects finite numbers, got %q", raw)
+		}
+		box[i] = v
+	}
+	if box[0] > box[2] || box[1] > box[3] {
+		return scene.UVSelection{}, usagef("-uv-select needs umin <= umax and vmin <= vmax, got %q", raw)
+	}
+	return scene.UVSelection{Box: box, HasBox: true}, nil
 }
 
 func writeBytesAtomic(path string, data []byte) (err error) {
