@@ -7896,6 +7896,42 @@ kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-sharp-angle degrees` | `30` | dihedral angle in degrees (0-180, exclusive) above which an edge is sharp |
 | `-smooth passes` | `2` | relaxation passes after extraction, each reprojected onto the input (0-100) |
 
+## kiln dynpaint
+
+Bake brushes moving over a canvas into paint, wetness or displacement maps or vertex data (Blender Dynamic Paint).
+
+```sh
+kiln dynpaint [flags] -canvas <ground.glb> (-brush <brush.glb> | -brush-node <glob> | -path <x,y,z;...>)
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-brush file` |  | brush model or scene file, moved by its glTF animation |
+| `-brush-mode mode` | `proximity` | mode: volume paints inside the brush (a -radius sphere for -path), proximity also within -radius of it |
+| `-brush-node glob` |  | node name glob picking the brush meshes (nodes or their ancestors), from -brush or, without it, out of the canvas file |
+| `-canvas file` |  | canvas model or scene file to paint, taken at its rest pose (required) |
+| `-clip name` |  | glTF animation name that moves the brush (default the first) |
+| `-color colour` | `#000000` | paint colour #rrggbb |
+| `-dilate pixels` | `4` | UV gutter pixels the image maps bleed into |
+| `-dissolve seconds` |  | seconds a full value takes to fade away (0 never fades) |
+| `-dry seconds` |  | seconds a fully wet point takes to dry (wetmap; 0 never dries) |
+| `-falloff falloff` | `smooth` | proximity falloff over -radius: smooth, constant or ramp |
+| `-final` |  | write only the last frame's image map |
+| `-format format` | `image` | output format: image (PNG maps through the canvas UVs) or vertex (COLOR\_0, or moved vertices for displace) |
+| `-fps rate` | `30` | rate in frames per second (1-240) |
+| `-frames count` |  | frame count to simulate (0 = the brush clip's length, or one second) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-depth metres` | `0.05` | deepest displacement in metres (displace) |
+| `-o file` |  | vertex output file ending in .glb (default out/\<canvas>-dynpaint.glb) |
+| `-out-dir directory` |  | image map directory (default out/\<canvas>-dynpaint) |
+| `-path x,y,z;x,y,z;...` |  | point brush route x,y,z;x,y,z;... in world metres, travelled at constant speed from the first frame to the last |
+| `-radius metres` | `0.25` | proximity distance, and a -path brush's sphere radius, in metres |
+| `-size pixels` | `1024` | image map size in pixels (8-8192) |
+| `-spline` |  | route -path on a Catmull-Rom spline through its points |
+| `-strength strength` | `1` | brush strength per step (0-10); above 1 saturates the falloff edge sooner |
+| `-substeps steps` | `-1` | brush steps between frames (0-64; -1 keeps each step's travel within half the radius) |
+| `-surface type` | `paint` | canvas type: paint (colour and alpha), wetmap or displace |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
