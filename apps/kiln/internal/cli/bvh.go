@@ -1,0 +1,121 @@
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var bvhCommand = &command{
+	name:    "bvh",
+	args:    "<input.glb|.gltf>",
+	summary: "Export a skinned model's clip as Blender-style BVH motion capture for mocap and retargeting tools",
+	define:  defineBVH,
+}
+
+type bvhResult struct {
+	result
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	Bytes  int    `json:"bytes,omitempty"`
+	*anim.BVHExportReport
+}
+
+func defineBVH(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		o      anim.BVHExportOptions
+		out    string
+		asJSON bool
+	)
+	fs.StringVar(&o.Clip, "clip", "", "animation clip `name` or index to write (default the model's only clip)")
+	fs.StringVar(&o.Root, "root", "", "skin joint `name` the hierarchy starts at (default the skin's skeleton root)")
+	fs.StringVar(&o.RotateMode, "rotate-mode", "ZXY", "rotation channel `order` as the CHANNELS lines list it: native (Blender's ZYX for quaternion bones), XYZ, XZY, YXZ, YZX, ZXY or ZYX")
+	fs.BoolVar(&o.RootTransformOnly, "root-transform-only", false, "give position channels to the root only, so the other joints keep their rest offsets")
+	fs.StringVar(&o.Unit, "unit", "m", "length `unit` of offsets and positions: m, cm, mm or in")
+	fs.Float64Var(&o.Scale, "scale", 1, "global `factor` on every length, on top of -unit")
+	fs.Float64Var(&o.FPS, "fps", 30, "sampling `rate` in frames per second (1-240)")
+	fs.Float64Var(&o.Start, "start", 0, "first frame's time in `seconds`")
+	fs.Float64Var(&o.End, "end", 0, "last frame's time in `seconds` (default the clip's end)")
+	fs.StringVar(&out, "o", "", "output `file` (.bvh, default out/<name>-<clip>.bvh)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("bvh takes one .glb or .gltf file, got %d arguments", len(args))
+		}
+		in := args[0]
+		if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" {
+			return usagef("bvh input %q must end with .glb or .gltf", in)
+		}
+		if !slices.Contains(anim.BVHRotateModes, o.RotateMode) {
+			return usagef("-rotate-mode must be one of %s, got %q", strings.Join(anim.BVHRotateModes, ", "), o.RotateMode)
+		}
+		if _, ok := anim.BVHUnits[o.Unit]; !ok {
+			return usagef("-unit must be m, cm, mm or in, got %q", o.Unit)
+		}
+		if !(o.Scale > 0) || math.IsInf(o.Scale, 0) {
+			return usagef("-scale must be positive, got %v", o.Scale)
+		}
+		if !(o.FPS >= 1 && o.FPS <= 240) {
+			return usagef("-fps must be 1 to 240, got %v", o.FPS)
+		}
+		if !(o.Start >= 0) || math.IsInf(o.Start, 0) {
+			return usagef("-start must be non-negative, got %v", o.Start)
+		}
+		if !(o.End >= 0) || math.IsInf(o.End, 0) || (o.End > 0 && o.End < o.Start) {
+			return usagef("-end must be 0 (the clip's end) or at least -start, got %v", o.End)
+		}
+		if out != "" && !strings.EqualFold(filepath.Ext(out), ".bvh") {
+			return usagef("-o %q must end with .bvh", out)
+		}
+
+		doc := bvhResult{result: result{Version: jsonVersion, Command: "bvh"}, Input: in}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		model, err := gltf.LoadFS(os.DirFS(filepath.Dir(in)), filepath.Base(in))
+		if err != nil {
+			return fail(fmt.Errorf("load %s: %w", in, err))
+		}
+		data, rep, err := anim.ExportBVH(model, o)
+		if errors.Is(err, anim.ErrBVHExportInput) {
+			return usagef("%s: %v", in, strings.TrimPrefix(err.Error(), anim.ErrBVHExportInput.Error()+": "))
+		}
+		if err != nil {
+			return fail(err)
+		}
+		if out == "" {
+			stem := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
+			clip := strings.Map(func(r rune) rune {
+				if r == '-' || r == '.' || r == '_' || r >= '0' && r <= '9' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' {
+					return r
+				}
+				return '_'
+			}, rep.Clip)
+			out = filepath.Join("out", stem+"-"+clip+".bvh")
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return fail(err)
+		}
+		if err := media.WriteFile(out, data); err != nil {
+			return fail(err)
+		}
+		doc.Output, doc.Bytes, doc.BVHExportReport = out, len(data), &rep
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (clip %s, root %s, %d joints, %d end sites, %d frames at %g fps, %s rotations, %d bytes)\n",
+				out, rep.Clip, rep.Root, len(rep.Joints), rep.EndSites, rep.Frames, rep.FPS, rep.RotateMode, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
