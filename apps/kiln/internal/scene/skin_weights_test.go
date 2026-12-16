@@ -318,7 +318,7 @@ func TestMirrorSkinWeights(t *testing.T) {
 	}
 
 	b := makeTestSkinnedScene(jointNames, positions, indices, joints, weights)
-	rep, err := MirrorSkinWeights(b, "x", "+to-")
+	rep, err := MirrorSkinWeights(b, MirrorWeightsOptions{Axis: "x", Dir: "+to-"})
 	if err != nil {
 		t.Fatalf("MirrorSkinWeights: %v", err)
 	}

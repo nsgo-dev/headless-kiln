@@ -324,6 +324,25 @@ func mirrorPartners(rig *anim3d.Rig, m *anim3d.BoneMap) ([]int, []MirrorPair) {
 	return partner, pairs
 }
 
+// MirrorJointPartners pairs the joints named names across the body as clip mirror pairs a rig's bones, by the humanoid roles anim3d.GuessBoneMap gives them, else by their side markers, for callers that hold only joint names, such as a skin's joint list: partner[j] is j's opposite joint, or j itself when it has none.
+func MirrorJointPartners(names []string) ([]int, []MirrorPair) {
+	bones := make([]anim3d.BoneDesc, len(names))
+	for i, name := range names {
+		bones[i] = anim3d.BoneDesc{Name: name, Parent: -1}
+	}
+	rig, err := anim3d.NewRigFromBones(bones)
+	if err != nil {
+		// Flat root bones cannot form a cycle or point at a missing parent, so this does not happen; pair nothing if it ever does.
+		partner := make([]int, len(names))
+		for j := range partner {
+			partner[j] = j
+		}
+		return partner, nil
+	}
+	m, _ := anim3d.GuessBoneMap(names)
+	return mirrorPartners(rig, &m)
+}
+
 // mirrorName returns the bone name with its side marker swapped and whether name is the left one, or "" when name has no side marker: Left/Right, left/right or LEFT/RIGHT anywhere in it, or a one-letter l, r, L or R joined by _, ., - or a space at its start or end.
 func mirrorName(name string) (string, bool) {
 	for _, w := range [][2]string{{"Left", "Right"}, {"left", "right"}, {"LEFT", "RIGHT"}} {

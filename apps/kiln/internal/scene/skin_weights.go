@@ -73,6 +73,13 @@ type SkinWeightReport struct {
 	Unmatched int `json:"unmatched,omitempty"`
 	// MaxDistance is the farthest any matched vertex lay from its source match, in metres.
 	MaxDistance float64 `json:"maxDistance,omitempty"`
+	// MirrorExact, MirrorNearest and MirrorMissing count the target vertices mirroring copied from the source vertex at their mirrored position, interpolated from the nearest point of the source surface, or left as they were for want of any source; MirrorCentre counts the centre-line vertices it made symmetric.
+	MirrorExact   int `json:"mirrorExact,omitempty"`
+	MirrorNearest int `json:"mirrorNearest,omitempty"`
+	MirrorMissing int `json:"mirrorMissing,omitempty"`
+	MirrorCentre  int `json:"mirrorCentre,omitempty"`
+	// NoMirror lists the first target vertices with no exact mirror.
+	NoMirror []MirrorVertex `json:"noMirror,omitempty"`
 }
 
 // Merge combines another SkinWeightReport into r, keeping the latest vertex and max-influence counts.
@@ -87,6 +94,11 @@ func (r *SkinWeightReport) Merge(o SkinWeightReport) {
 	if o.MirroredBones > 0 {
 		r.MirroredBones = o.MirroredBones
 	}
+	r.MirrorExact += o.MirrorExact
+	r.MirrorNearest += o.MirrorNearest
+	r.MirrorMissing += o.MirrorMissing
+	r.MirrorCentre += o.MirrorCentre
+	r.NoMirror = append(r.NoMirror, o.NoMirror[:min(len(o.NoMirror), max(0, mirrorNoMirrorCap-len(r.NoMirror)))]...)
 	r.Cleaned += o.Cleaned
 	r.Limited += o.Limited
 	r.Normalized += o.Normalized
@@ -698,42 +710,93 @@ func isASCIILower(c byte) bool { return c >= 'a' && c <= 'z' }
 func isASCIIUpper(c byte) bool { return c >= 'A' && c <= 'Z' }
 
 // buildMirrorBoneMap maps each joint index of sk to its opposite-side joint index (or itself for center/unpaired bones) and returns the number of matched L/R pairs.
-func buildMirrorBoneMap(sk *scenemodel.Skin) ([]uint16, int) {
+// partners, when set, pairs joints first; MirrorBoneName pairs the joints it leaves unpaired.
+func buildMirrorBoneMap(sk *scenemodel.Skin, partners func(names []string) []int) ([]uint16, int) {
 	n := len(sk.Joints)
 	m := make([]uint16, n)
+	names := make([]string, n)
 	byName := make(map[string]int, n)
 	for i, j := range sk.Joints {
 		m[i] = uint16(i)
 		if j != nil && j.Name != "" {
+			names[i] = j.Name
 			if _, exists := byName[j.Name]; !exists {
 				byName[j.Name] = i
 			}
 		}
 	}
+	paired := make([]bool, n)
 	pairs := 0
-	for i, j := range sk.Joints {
-		if j == nil || j.Name == "" {
+	pair := func(a, b int) {
+		if a == b || a < 0 || b < 0 || a >= n || b >= n || paired[a] || paired[b] {
+			return
+		}
+		m[a], m[b] = uint16(b), uint16(a)
+		paired[a], paired[b] = true, true
+		pairs++
+	}
+	if partners != nil {
+		if p := partners(names); len(p) == n {
+			for i, o := range p {
+				if o > i && o < n && p[o] == i {
+					pair(i, o)
+				}
+			}
+		}
+	}
+	for i, name := range names {
+		if name == "" || paired[i] {
 			continue
 		}
-		swapped, ok := MirrorBoneName(j.Name)
+		swapped, ok := MirrorBoneName(name)
 		if !ok {
 			continue
 		}
-		if other, found := byName[swapped]; found && other != i {
-			m[i] = uint16(other)
-			if i < other {
-				pairs++
-			}
+		if other, found := byName[swapped]; found {
+			pair(i, other)
 		}
 	}
 	return m, pairs
 }
 
-// MirrorSkinWeights symmetrizes skin weights across the given axis ("x", "y" or "z")
-// from the source side to the target side (dir: "+to-" or "-to+"), matching mirrored
-// rest-pose positions via surface BVH barycentric interpolation and swapping L/R bone pairs.
-func MirrorSkinWeights(b *scenemodel.Built, axis, dir string) (SkinWeightReport, error) {
+// DefaultMirrorTolerance is MirrorWeightsOptions.Tolerance when it is unset, in metres.
+const DefaultMirrorTolerance = 1e-5
+
+// mirrorNoMirrorCap bounds the vertices SkinWeightReport.NoMirror lists; the counts stay exact.
+const mirrorNoMirrorCap = 32
+
+// mirrorCentreSymmetryEpsilon is how far a centre-line vertex's weight on a joint may differ from its weight on the joint's partner before the vertex is rewritten.
+const mirrorCentreSymmetryEpsilon = 1e-6
+
+// MirrorWeightsOptions configures MirrorSkinWeights.
+type MirrorWeightsOptions struct {
+	// Axis is "x" (the default), "y" or "z".
+	Axis string
+	// Dir is "+to-" (the default), copying the positive side onto the negative one, or "-to+".
+	Dir string
+	// Tolerance, in metres of the rest pose, is how near a mirrored position must come to a source vertex to copy it as it is, and the half-width of the centre line; 0 means DefaultMirrorTolerance.
+	Tolerance float64
+	// Partners, when set, pairs the skin's joints by name before MirrorBoneName pairs the rest: partner[j] is j's opposite joint, or j itself.
+	Partners func(names []string) []int
+}
+
+// MirrorVertex is a target vertex that had no source vertex at its mirrored position.
+type MirrorVertex struct {
+	Node     string     `json:"node"`
+	Part     int        `json:"part"`
+	Vertex   int        `json:"vertex"`
+	Position [3]float64 `json:"position"`
+	// Distance is from the mirrored position to the source surface point the weights came from, in metres, or -1 when the mesh had nothing on the source side and the vertex kept its weights.
+	Distance float64 `json:"distance"`
+}
+
+type mirrorVertRef struct{ part, vert int }
+
+// MirrorSkinWeights symmetrizes skin weights across opts.Axis from the source side to the target side, as Blender's vertex group Symmetrize with X-Mirror: a target vertex copies the source vertex within opts.Tolerance of its mirrored rest position, else interpolates barycentrically at the nearest point of its mesh's source-side surface, with L/R bone pairs swapped.
+// Source vertices keep their weights; centre-line vertices that are not symmetric average each joint's weight with its partner's.
+func MirrorSkinWeights(b *scenemodel.Built, opts MirrorWeightsOptions) (SkinWeightReport, error) {
 	var rep SkinWeightReport
+	axis := opts.Axis
 	if axis == "" {
 		axis = "x"
 	}
@@ -748,6 +811,7 @@ func MirrorSkinWeights(b *scenemodel.Built, axis, dir string) (SkinWeightReport,
 	default:
 		return rep, fmt.Errorf("mirror weights: axis must be x, y or z, got %q", axis)
 	}
+	dir := opts.Dir
 	if dir == "" {
 		dir = "+to-"
 	}
@@ -760,158 +824,271 @@ func MirrorSkinWeights(b *scenemodel.Built, axis, dir string) (SkinWeightReport,
 	default:
 		return rep, fmt.Errorf("mirror weights: dir must be +to- or -to+, got %q", dir)
 	}
+	tol := opts.Tolerance
+	if tol == 0 {
+		tol = DefaultMirrorTolerance
+	}
+	if math.IsNaN(tol) || math.IsInf(tol, 0) || tol < 0 {
+		return rep, fmt.Errorf("mirror weights: tolerance must be finite and > 0, got %g", tol)
+	}
 
 	ds, ps, err := collectSkinnedParts(b)
 	if err != nil {
 		return rep, err
 	}
 
-	const centerEps = 1e-5
 	boneMaps := map[*scenemodel.Skin][]uint16{}
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
-	for _, d := range ds {
+	// Each drawable mirrors as one mesh, so a part may copy from another part of it, as when a material splits the body down the middle.
+	var groups [][]int
+	groupOf := map[*scenemodel.Drawable]int{}
+	for i, d := range ds {
 		if _, ok := boneMaps[d.Skin]; !ok {
-			bm, pairs := buildMirrorBoneMap(d.Skin)
+			bm, pairs := buildMirrorBoneMap(d.Skin, opts.Partners)
 			boneMaps[d.Skin] = bm
 			rep.MirroredBones += pairs
 			if !d.Skin.WorldSpace {
 				jms[d.Skin] = skinRestJointMatrices(d.Skin)
 			}
 		}
+		g, ok := groupOf[d]
+		if !ok {
+			g = len(groups)
+			groupOf[d] = g
+			groups = append(groups, nil)
+		}
+		groups[g] = append(groups[g], i)
 	}
 
-	for pi, p := range ps {
-		d := ds[pi]
+	cell := func(p [3]float64) [3]int64 {
+		return [3]int64{int64(math.Floor(p[0] / tol)), int64(math.Floor(p[1] / tol)), int64(math.Floor(p[2] / tol))}
+	}
+	for _, group := range groups {
+		d := ds[group[0]]
 		sk := d.Skin
 		bm := boneMaps[sk]
 		jm := jms[sk]
-		nVerts := len(p.Mesh.Positions)
-		if nVerts == 0 {
-			continue
-		}
-
-		// Evaluate rest world positions and snapshot original influences.
-		wpos := make([][3]float64, nVerts)
-		origJoints := slices.Clone(p.Skin.Joints)
-		origWeights := slices.Clone(p.Skin.Weights)
-		var srcVerts []int
-		for v, pos := range p.Mesh.Positions {
-			wp := pos
-			if !sk.WorldSpace {
-				wp = blendRestMatrix(origJoints[v], origWeights[v], jm).TransformPoint(pos)
-			}
-			wpos[v] = [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
-			if wpos[v][axisIdx]*srcSign >= -centerEps {
-				srcVerts = append(srcVerts, v)
-			}
-		}
-
-		// Build surface BVH over source-side triangles for accurate mirrored barycentric lookup.
-		type triRef struct{ v0, v1, v2 int }
-		var triRefs []triRef
-		var triCoords [][3][3]float64
-		addTri := func(i0, i1, i2 int) {
-			if i0 >= nVerts || i1 >= nVerts || i2 >= nVerts {
-				return
-			}
-			// Include triangles that have at least one vertex on the source side (or centerline).
-			if wpos[i0][axisIdx]*srcSign < -centerEps &&
-				wpos[i1][axisIdx]*srcSign < -centerEps &&
-				wpos[i2][axisIdx]*srcSign < -centerEps {
-				return
-			}
-			triRefs = append(triRefs, triRef{i0, i1, i2})
-			triCoords = append(triCoords, [3][3]float64{wpos[i0], wpos[i1], wpos[i2]})
-		}
-		idx := p.Mesh.Indices
-		if len(idx) >= 3 {
-			for t := 0; t+2 < len(idx); t += 3 {
-				addTri(int(idx[t]), int(idx[t+1]), int(idx[t+2]))
-			}
-		} else {
-			for t := 0; t+2 < nVerts; t += 3 {
-				addTri(t, t+1, t+2)
-			}
-		}
-		bvh := newSurfaceBVH(triCoords)
-
+		jointCount := len(sk.Joints)
 		remap := func(j uint16) uint16 {
 			if int(j) < len(bm) {
 				return bm[j]
 			}
 			return j
 		}
-
-		jointCount := len(sk.Joints)
-		for v := range nVerts {
-			coord := wpos[v][axisIdx]
-			if math.Abs(coord) <= centerEps {
-				// Centerline vertex: average its weights with its L/R-swapped weights for exact symmetry.
-				orig := unpackInfluences(origJoints[v], origWeights[v])
-				entries := make([]jointWeight, 0, len(orig)*2)
-				for _, e := range orig {
-					entries = append(entries, jointWeight{joint: e.joint, weight: 0.5 * e.weight})
-					entries = append(entries, jointWeight{joint: remap(e.joint), weight: 0.5 * e.weight})
+		parts := make([]*scenemodel.Part, len(group))
+		partIdx := make([]int, len(group))
+		for gi, i := range group {
+			parts[gi] = ps[i]
+			for k := range d.Parts {
+				if &d.Parts[k] == ps[i] {
+					partIdx[gi] = k
 				}
-				fb := fallbackJointFor(origJoints[v], jointCount)
+			}
+		}
+
+		// Rest world positions, sides (1 source, -1 target, 0 centre line) and the influences interpolation samples: the source as it is and the centre line once symmetric.
+		wpos := make([][][3]float64, len(parts))
+		side := make([][]int8, len(parts))
+		resolved := make([][][]jointWeight, len(parts))
+		rewrite := make([][]bool, len(parts))
+		grid := map[[3]int64][]mirrorVertRef{}
+		for gi, p := range parts {
+			n := len(p.Mesh.Positions)
+			wpos[gi] = make([][3]float64, n)
+			side[gi] = make([]int8, n)
+			resolved[gi] = make([][]jointWeight, n)
+			rewrite[gi] = make([]bool, n)
+			for v, pos := range p.Mesh.Positions {
+				wp := pos
+				if !sk.WorldSpace {
+					wp = blendRestMatrix(p.Skin.Joints[v], p.Skin.Weights[v], jm).TransformPoint(pos)
+				}
+				wpos[gi][v] = [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
+				infl := unpackInfluences(p.Skin.Joints[v], p.Skin.Weights[v])
+				c := wpos[gi][v][axisIdx] * srcSign
+				switch {
+				case c > tol:
+					side[gi][v] = 1
+					k := cell(wpos[gi][v])
+					grid[k] = append(grid[k], mirrorVertRef{gi, v})
+				case c < -tol:
+					side[gi][v] = -1
+				default:
+					if !mirrorSymmetric(infl, remap) {
+						sym := make([]jointWeight, 0, len(infl)*2)
+						for _, e := range infl {
+							sym = append(sym, jointWeight{joint: e.joint, weight: 0.5 * e.weight}, jointWeight{joint: remap(e.joint), weight: 0.5 * e.weight})
+						}
+						infl = mergeJointWeights(sym)
+						rewrite[gi][v] = true
+						rep.MirrorCentre++
+					}
+				}
+				resolved[gi][v] = infl
+			}
+		}
+
+		// Triangles whose corners all lie on the source side or the centre line carry the source surface; one reaching onto the target side would blend its weights in.
+		var triRefs [][3]mirrorVertRef
+		var triCoords [][3][3]float64
+		for gi, p := range parts {
+			nVerts := len(p.Mesh.Positions)
+			addTri := func(i0, i1, i2 int) {
+				if i0 >= nVerts || i1 >= nVerts || i2 >= nVerts {
+					return
+				}
+				s := side[gi]
+				if s[i0] < 0 || s[i1] < 0 || s[i2] < 0 || (s[i0] == 0 && s[i1] == 0 && s[i2] == 0) {
+					return
+				}
+				triRefs = append(triRefs, [3]mirrorVertRef{{gi, i0}, {gi, i1}, {gi, i2}})
+				triCoords = append(triCoords, [3][3]float64{wpos[gi][i0], wpos[gi][i1], wpos[gi][i2]})
+			}
+			if idx := p.Mesh.Indices; len(idx) >= 3 {
+				for t := 0; t+2 < len(idx); t += 3 {
+					addTri(int(idx[t]), int(idx[t+1]), int(idx[t+2]))
+				}
+			} else {
+				for t := 0; t+2 < nVerts; t += 3 {
+					addTri(t, t+1, t+2)
+				}
+			}
+		}
+		bvh := newSurfaceBVH(triCoords)
+
+		out := make([][][]jointWeight, len(parts))
+		for gi := range parts {
+			out[gi] = make([][]jointWeight, len(wpos[gi]))
+		}
+		for gi := range parts {
+			for v := range wpos[gi] {
+				if side[gi][v] != -1 {
+					continue
+				}
+				q := wpos[gi][v]
+				q[axisIdx] = -q[axisIdx]
+				var src []jointWeight
+				if ref, ok := mirrorExactVertex(grid, wpos, q, tol, cell); ok {
+					rep.MirrorExact++
+					src = resolved[ref.part][ref.vert]
+				} else {
+					dist := -1.0
+					if ti, dd := bvh.closest(q, nil); ti >= 0 {
+						tr, tc := triRefs[ti], triCoords[ti]
+						_, u, vv := closestPointOnTri(q, tc[0], tc[1], tc[2])
+						bw := [3]float64{1 - u - vv, u, vv}
+						for ci := range 3 {
+							if bw[ci] <= 1e-9 {
+								continue
+							}
+							for _, e := range resolved[tr[ci].part][tr[ci].vert] {
+								src = append(src, jointWeight{joint: e.joint, weight: e.weight * bw[ci]})
+							}
+						}
+						dist = dd
+					} else if ref, dd, ok := mirrorNearestVertex(side, wpos, q); ok {
+						// A mesh with no triangles on the source side, such as a point cloud.
+						src = resolved[ref.part][ref.vert]
+						dist = dd
+					}
+					if dist >= 0 {
+						rep.MirrorNearest++
+					} else {
+						rep.MirrorMissing++
+					}
+					if len(rep.NoMirror) < mirrorNoMirrorCap {
+						rep.NoMirror = append(rep.NoMirror, MirrorVertex{Node: d.Node.Name, Part: partIdx[gi], Vertex: v, Position: wpos[gi][v], Distance: dist})
+					}
+					if dist < 0 {
+						continue
+					}
+				}
+				entries := make([]jointWeight, len(src))
+				for k, e := range src {
+					entries[k] = jointWeight{joint: remap(e.joint), weight: e.weight}
+				}
+				out[gi][v] = entries
+				rewrite[gi][v] = true
+			}
+		}
+
+		for gi, p := range parts {
+			for v := range wpos[gi] {
+				rep.Vertices++
+				if !rewrite[gi][v] {
+					rep.MaxInfluences = max(rep.MaxInfluences, len(resolved[gi][v]))
+					continue
+				}
+				entries := resolved[gi][v]
+				fb := fallbackJointFor(p.Skin.Joints[v], jointCount)
+				if side[gi][v] == -1 {
+					entries = out[gi][v]
+					fb = remap(fb)
+				}
 				j4, w4, n := packInfluences(entries, 4, fb)
 				p.Skin.Joints[v] = j4
 				p.Skin.Weights[v] = w4
 				rep.Mirrored++
-				rep.Vertices++
 				rep.MaxInfluences = max(rep.MaxInfluences, n)
-				continue
 			}
-			if coord*srcSign > centerEps {
-				// Source side: keep original weights, count vertex stats.
-				infl := unpackInfluences(origJoints[v], origWeights[v])
-				rep.Vertices++
-				rep.MaxInfluences = max(rep.MaxInfluences, len(infl))
-				continue
-			}
-
-			// Target side: query mirrored position on the source side.
-			q := wpos[v]
-			q[axisIdx] = -q[axisIdx]
-
-			var entries []jointWeight
-			if ti, _ := bvh.closest(q, nil); ti >= 0 {
-				tr := triRefs[ti]
-				tc := triCoords[ti]
-				_, u, vv := closestPointOnTri(q, tc[0], tc[1], tc[2])
-				bw := [3]float64{1 - u - vv, u, vv}
-				vs := [3]int{tr.v0, tr.v1, tr.v2}
-				for ci := range 3 {
-					if bw[ci] <= 1e-9 {
-						continue
-					}
-					for _, e := range unpackInfluences(origJoints[vs[ci]], origWeights[vs[ci]]) {
-						entries = append(entries, jointWeight{joint: remap(e.joint), weight: e.weight * bw[ci]})
-					}
-				}
-			} else if len(srcVerts) > 0 {
-				bestV, bestD2 := srcVerts[0], math.Inf(1)
-				for _, sv := range srcVerts {
-					d := sub3(q, wpos[sv])
-					if d2 := dot3(d, d); d2 < bestD2 {
-						bestD2, bestV = d2, sv
-					}
-				}
-				for _, e := range unpackInfluences(origJoints[bestV], origWeights[bestV]) {
-					entries = append(entries, jointWeight{joint: remap(e.joint), weight: e.weight})
-				}
-			}
-
-			fb := remap(fallbackJointFor(origJoints[v], jointCount))
-			j4, w4, n := packInfluences(entries, 4, fb)
-			p.Skin.Joints[v] = j4
-			p.Skin.Weights[v] = w4
-			rep.Mirrored++
-			rep.Vertices++
-			rep.MaxInfluences = max(rep.MaxInfluences, n)
 		}
 	}
 	return rep, nil
+}
+
+// mirrorSymmetric reports whether a centre-line vertex already weighs every joint as its partner.
+func mirrorSymmetric(infl []jointWeight, remap func(uint16) uint16) bool {
+	weightOf := func(j uint16) float64 {
+		for _, e := range infl {
+			if e.joint == j {
+				return e.weight
+			}
+		}
+		return 0
+	}
+	for _, e := range infl {
+		if math.Abs(e.weight-weightOf(remap(e.joint))) > mirrorCentreSymmetryEpsilon {
+			return false
+		}
+	}
+	return true
+}
+
+// mirrorExactVertex returns the source vertex nearest q within tol, ties to the first in part and vertex order.
+func mirrorExactVertex(grid map[[3]int64][]mirrorVertRef, wpos [][][3]float64, q [3]float64, tol float64, cell func([3]float64) [3]int64) (mirrorVertRef, bool) {
+	c := cell(q)
+	best, bestD := mirrorVertRef{}, math.Inf(1)
+	for dx := int64(-1); dx <= 1; dx++ {
+		for dy := int64(-1); dy <= 1; dy++ {
+			for dz := int64(-1); dz <= 1; dz++ {
+				for _, r := range grid[[3]int64{c[0] + dx, c[1] + dy, c[2] + dz}] {
+					dv := sub3(wpos[r.part][r.vert], q)
+					d := math.Sqrt(dot3(dv, dv))
+					if d <= tol && (d < bestD || d == bestD && (r.part < best.part || r.part == best.part && r.vert < best.vert)) {
+						best, bestD = r, d
+					}
+				}
+			}
+		}
+	}
+	return best, !math.IsInf(bestD, 1)
+}
+
+// mirrorNearestVertex returns the source or centre-line vertex nearest q and its distance.
+func mirrorNearestVertex(side [][]int8, wpos [][][3]float64, q [3]float64) (mirrorVertRef, float64, bool) {
+	best, bestD2 := mirrorVertRef{-1, -1}, math.Inf(1)
+	for gi := range wpos {
+		for v, p := range wpos[gi] {
+			if side[gi][v] < 0 {
+				continue
+			}
+			dv := sub3(q, p)
+			if d2 := dot3(dv, dv); d2 < bestD2 {
+				best, bestD2 = mirrorVertRef{gi, v}, d2
+			}
+		}
+	}
+	return best, math.Sqrt(bestD2), best.part >= 0
 }
 
 // TransferSkinWeights transfers the skeleton and vertex skin weights from the rigged source scene src onto the target scene dst, matching each target vertex to the source by opts.Mapping (nearest-surface barycentric interpolation via surfaceBVH by default), with optional distance falloff, cutoff, blending with the target's own weights, smoothing and k-nearest vertex fallback.

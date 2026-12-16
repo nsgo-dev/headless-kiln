@@ -101,7 +101,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		outfit, outfitFit, clothFrom              string
 		transferWeights, mirrorWeights, mirrorDir string
 		voxels, limitWeights, smoothWeights       int
-		cleanWeights, smoothFactor                float64
+		cleanWeights, smoothFactor, mirrorTol     float64
 		landmarks                                 landmarkFlag
 		asJSON, body, bodyKeep, normalizeWeights  bool
 		bodyHands                                 string
@@ -137,8 +137,9 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&normalizeWeights, "normalize-weights", false, "ensure every skinned vertex's weights sum strictly to 1.0, assigning zero-weight vertices to joint 0")
 	fs.IntVar(&smoothWeights, "smooth-weights", 0, "run `iterations` passes of Laplacian smoothing on vertex skin weights across mesh neighbors, keeping the top 4 influences normalized to 1.0")
 	fs.Float64Var(&smoothFactor, "smooth-factor", 0.5, "blend `factor` (0-1) per iteration for -smooth-weights")
-	fs.StringVar(&mirrorWeights, "mirror-weights", "", "symmetrize skin weights across `axis` (x, y or z) by matching mirrored rest positions and swapping L/R bone pairs (.L/.R, _L/_R, Left/Right)")
+	fs.StringVar(&mirrorWeights, "mirror-weights", "", "symmetrize skin weights across `axis` (x, y or z), as Blender's Symmetrize with X-Mirror: each target vertex copies the source vertex at its mirrored rest position, else the nearest point of the source surface, with L/R bones swapped (humanoid roles, .L/.R, _L/_R, Left/Right); centre-line vertices average each bone with its partner, and -json lists the vertices without an exact mirror")
 	fs.StringVar(&mirrorDir, "mirror-dir", "+to-", "mirror `direction` for -mirror-weights: +to- copies from positive to negative side, -to+ from negative to positive")
+	fs.Float64Var(&mirrorTol, "mirror-tolerance", scene.DefaultMirrorTolerance, "with -mirror-weights, the `distance` in metres within which a mirrored position matches a source vertex, and the half-width of the centre line")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -255,6 +256,9 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if mirrorDir != "+to-" && mirrorDir != "-to+" {
 			return usagef("-mirror-dir must be +to- or -to+, got %q", mirrorDir)
+		}
+		if math.IsNaN(mirrorTol) || math.IsInf(mirrorTol, 0) || mirrorTol <= 0 {
+			return usagef("-mirror-tolerance must be finite and > 0, got %g", mirrorTol)
 		}
 		viewAz, viewEl := float32(32), float32(22)
 		if view != "" {
@@ -409,7 +413,15 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if mirrorWeights != "" {
-				wr, err := scene.MirrorSkinWeights(sc.Built, mirrorWeights, mirrorDir)
+				wr, err := scene.MirrorSkinWeights(sc.Built, scene.MirrorWeightsOptions{
+					Axis:      mirrorWeights,
+					Dir:       mirrorDir,
+					Tolerance: mirrorTol,
+					Partners: func(names []string) []int {
+						p, _ := anim.MirrorJointPartners(names)
+						return p
+					},
+				})
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -506,6 +518,16 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			} else {
 				fmt.Fprintf(a.stdout, "%s (%d bones, %d vertices, max %d influences)\n", out, len(doc.Bones), doc.Vertices, doc.MaxInfluences)
+			}
+			if w := doc.Weights; mirrorWeights != "" && w != nil {
+				fmt.Fprintf(a.stdout, "  mirrored %d bone pairs: %d exact, %d nearest, %d without a source, %d centre-line\n", w.MirroredBones, w.MirrorExact, w.MirrorNearest, w.MirrorMissing, w.MirrorCentre)
+				for _, v := range w.NoMirror {
+					how := fmt.Sprintf("%.4g m from the source surface", v.Distance)
+					if v.Distance < 0 {
+						how = "kept, nothing on the source side"
+					}
+					fmt.Fprintf(a.stdout, "  %s part %d vertex %d at %.4g,%.4g,%.4g: no exact mirror, %s\n", v.Node, v.Part, v.Vertex, v.Position[0], v.Position[1], v.Position[2], how)
+				}
 			}
 			if doc.Preview != "" {
 				fmt.Fprintln(a.stdout, doc.Preview)

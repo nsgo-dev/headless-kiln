@@ -77,3 +77,17 @@ func TestLoopVelocityLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestMirrorJointPartners(t *testing.T) {
+	names := []string{"Hips", "LeftUpperArm", "RightUpperArm", "thigh.L", "thigh.R", "foot_l", "foot_r", "Spine", "Left Eye"}
+	partner, pairs := MirrorJointPartners(names)
+	want := []int{0, 2, 1, 4, 3, 6, 5, 7, 8}
+	for j, p := range partner {
+		if p != want[j] {
+			t.Errorf("partner[%s] = %d, want %d", names[j], p, want[j])
+		}
+	}
+	if len(pairs) != 3 || pairs[0] != (MirrorPair{Left: "LeftUpperArm", Right: "RightUpperArm"}) {
+		t.Errorf("pairs = %v, want 3 starting with LeftUpperArm/RightUpperArm", pairs)
+	}
+}
