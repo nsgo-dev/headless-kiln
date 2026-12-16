@@ -7634,6 +7634,29 @@ kiln driver [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
 
+## kiln dirtyvc
+
+Blender-style Dirty Vertex Colors: a concavity mask from vertex normals and neighbour directions, welded across UV seams, into COLOR\_0, a named attribute or a UV-baked PNG.
+
+```sh
+kiln dirtyvc [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-attr name` |  | write the mask as this FLOAT vertex attribute name (leading underscore, e.g. \_DIRT) and keep COLOR\_0 |
+| `-bake png` |  | also bake the mask through UV0 into this grayscale png |
+| `-blur-iterations passes` | `1` | blur passes over mesh edges (0-40) |
+| `-blur-strength weight` | `1` | weight of the neighbours in each blur pass (0.01-1) |
+| `-clean-angle degrees` | `180` | degrees at and above which a ridge is fully clean (0-180) |
+| `-dirt-angle degrees` |  | degrees at and below which a crevice is fully dirty (0-180, below -clean-angle) |
+| `-dirt-only` |  | keep only the dirt: everything at or above the midpoint becomes white |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `replace` | combine mode with existing COLOR\_0: replace or multiply |
+| `-normalize` | `true` | stretch the mask to the mesh's own darkest and lightest vertex instead of the dirt and clean angles |
+| `-o file` |  | output GLB file (required) |
+| `-size pixels` | `1024` | bake pixels per side (8-8192) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
