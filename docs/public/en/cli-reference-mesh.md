@@ -18537,6 +18537,27 @@ kiln meshtennisnet [flags]
 | `-style style` | `championship` | court net style: championship, park, or volleyball |
 | `-width width` |  | net post-to-post span width in meters (0 uses style default) |
 
+## kiln meshdeform
+
+Deform a model with a closed low-poly cage bound by mean value coordinates (Blender Mesh Deform modifier).
+
+```sh
+kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim` |  | bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed |
+| `-bind method` | `mvc` | binding method: mvc (mean value coordinates) |
+| `-cage file` |  | closed cage file (model or scene) at rest, the shape the target binds to (required) |
+| `-clip name` |  | cage clip name to bake with -anim (default the first) |
+| `-deformed file` |  | deformed cage file: the -cage mesh with its vertices moved, same parts, vertex counts and triangles |
+| `-fps rate` | `30` | sample rate of the -anim bake in frames per second (1-240) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-meshdeform.glb); -anim writes .glb only |
+| `-strength factor` | `1` | blend factor in \[0, 1\] between the input and the full deformation |
+| `-vgroup channel` |  | limit the deformation by a per-vertex weight channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
