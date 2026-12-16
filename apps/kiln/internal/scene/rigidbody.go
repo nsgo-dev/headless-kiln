@@ -87,24 +87,37 @@ type RigidBodyRule struct {
 	Deactivation    *bool       `yaml:"deactivation,omitempty" json:"deactivation,omitempty"`
 }
 
-type rigidBodyFile struct {
-	Bodies []RigidBodyRule `yaml:"bodies"`
+// RigidBodySpec is a bodies file: per-node rules in order and the constraints between bodies.
+type RigidBodySpec struct {
+	Bodies      []RigidBodyRule       `yaml:"bodies"`
+	Constraints []RigidConstraintRule `yaml:"constraints,omitempty"`
 }
 
-// ParseRigidBodyRules decodes a bodies file, YAML or JSON, strictly: `bodies:` holds the rules in order.
+// ParseRigidBodyRules decodes a bodies file and returns its rules; see ParseRigidBodySpec.
 func ParseRigidBodyRules(data []byte) ([]RigidBodyRule, error) {
+	f, err := ParseRigidBodySpec(data)
+	return f.Bodies, err
+}
+
+// ParseRigidBodySpec decodes a bodies file, YAML or JSON, strictly: `bodies:` holds the rules in order and `constraints:` the constraints.
+func ParseRigidBodySpec(data []byte) (RigidBodySpec, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
-	var f rigidBodyFile
+	var f RigidBodySpec
 	if err := dec.Decode(&f); err != nil {
-		return nil, err
+		return RigidBodySpec{}, err
 	}
 	for i, r := range f.Bodies {
 		if err := r.validate(); err != nil {
-			return nil, fmt.Errorf("bodies[%d]: %w", i, err)
+			return RigidBodySpec{}, fmt.Errorf("bodies[%d]: %w", i, err)
 		}
 	}
-	return f.Bodies, nil
+	for i, c := range f.Constraints {
+		if err := c.validate(); err != nil {
+			return RigidBodySpec{}, fmt.Errorf("constraints[%d]: %w", i, err)
+		}
+	}
+	return f, nil
 }
 
 func (r RigidBodyRule) validate() error {
@@ -213,6 +226,9 @@ type RigidBodyOptions struct {
 	SourceClip string
 	// ClipName names the baked clip.
 	ClipName string
+	// Constraints join bodies; Connect, when set, also links every touching pair of active bodies.
+	Constraints []RigidConstraintRule
+	Connect     *RigidConnect
 }
 
 // RigidBodyReport is one simulated node.
@@ -238,6 +254,10 @@ type RigidBodyBake struct {
 	Passive   int
 	// SettledAt is the first frame from which every active body sleeps to the end, or -1.
 	SettledAt int
+	// Constraints are the world's constraints in rule then connect order, Broken how many of them broke and Breaks the frames they broke in.
+	Constraints []RigidConstraintReport
+	Broken      int
+	Breaks      []RigidBreakFrame
 }
 
 // rigidNode is a node that moves as one rigid body, carrying the geometry of every drawing node beneath it.
@@ -533,6 +553,15 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	if bake.Active == 0 {
 		return nil, errors.New("scene: rigidbody has no active body to simulate")
 	}
+	joints, err := buildRigidConstraints(sims, opts.Constraints, opts.Connect, h)
+	if err != nil {
+		return nil, err
+	}
+	jointIndex := make(map[physics3d.Joint3D]int, len(joints))
+	for i, j := range joints {
+		w.AddJoint(j.joint)
+		jointIndex[j.joint] = i
+	}
 
 	if opts.Explode != nil && opts.Force != 0 {
 		c := rigidVec(*opts.Explode)
@@ -586,6 +615,19 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 			t := float64(f)/float64(opts.FPS) + float64(sub)*h
 			drive(t, t+h)
 			w.Step(step)
+			for _, ev := range w.JointBreakEvents() {
+				i := jointIndex[ev.Joint]
+				r := &joints[i].report
+				r.BrokeAt = f + 1
+				r.Impulse = round6(float64(max(ev.Force.Len(), ev.Torque.Len())) * h)
+				if n := len(bake.Breaks); n == 0 || bake.Breaks[n-1].Frame != f+1 {
+					bake.Breaks = append(bake.Breaks, RigidBreakFrame{Frame: f + 1})
+				}
+				br := &bake.Breaks[len(bake.Breaks)-1]
+				br.Count++
+				br.Constraints = append(br.Constraints, i)
+				bake.Broken++
+			}
 		}
 		times = append(times, float32(float64(f+1)/float64(opts.FPS)))
 		record()
@@ -631,6 +673,9 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	}
 	if !allAsleep {
 		bake.SettledAt = -1
+	}
+	for _, j := range joints {
+		bake.Constraints = append(bake.Constraints, j.report)
 	}
 	return bake, nil
 }
