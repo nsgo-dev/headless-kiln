@@ -7932,6 +7932,35 @@ kiln dynpaint [flags] -canvas <ground.glb> (-brush <brush.glb> | -brush-node <gl
 | `-substeps steps` | `-1` | brush steps between frames (0-64; -1 keeps each step's travel within half the radius) |
 | `-surface type` | `paint` | canvas type: paint (colour and alpha), wetmap or displace |
 
+## kiln text3d
+
+Build extruded, bevelled 3D text from a font as a mesh (Blender Text object).
+
+```sh
+kiln text3d [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align string` | `left` | horizontal alignment of each line on X = 0: left, center, right, justify; justify stretches the word gaps of every line but the last to the widest |
+| `-bevel-depth metres` |  | metres the bevel rounds the edges out and the caps forward |
+| `-bevel-resolution segments` | `4` | extra bevel profile segments, 0-32; 0 is a straight chamfer |
+| `-char-spacing factor` | `1` | advance factor of every character |
+| `-color #rrggbb` | `#e8e8e8` | sRGB #rrggbb of the front and back faces |
+| `-extrude depth` | `0.1` | depth in metres the text extends each way along Z, so it is twice this thick |
+| `-fill string` | `both` | which caps to close: both, front, back, none |
+| `-font file` | `regular` | TrueType or OpenType font file, or an embedded Go font: regular, bold, italic, bolditalic, mono, monobold |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-line-spacing factor` | `1` | line height factor |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/text3d.glb) |
+| `-offset metres` |  | metres every outline grows, or shrinks when negative |
+| `-resolution segments` | `12` | straight segments per curve of an outline, 1-64 |
+| `-side-color #rrggbb` | `#8c8c8c` | sRGB #rrggbb of the extruded and bevelled sides |
+| `-size size` | `1` | em size in metres |
+| `-text text` |  | UTF-8 text to build, with \\n for a line break and \\\\ for a backslash (required) |
+| `-valign string` | `baseline` | vertical alignment on Y = 0: baseline (of the first line), top, center or bottom |
+| `-word-spacing factor` | `1` | advance factor of whitespace |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
