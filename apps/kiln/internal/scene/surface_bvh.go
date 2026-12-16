@@ -100,6 +100,11 @@ func surfaceRayBox(o, inv, lo, hi [3]float64, tmin, tmax float64) bool {
 
 // rayTri returns where the ray o + t·d crosses triangle t, from either side (Möller-Trumbore).
 func rayTri(o, d [3]float64, t *[3][3]float64) (float64, bool) {
+	return rayTriSlack(o, d, t, 0)
+}
+
+// rayTriSlack is rayTri with the triangle grown by slack in barycentric terms, so a ray through a shared edge or corner meets one of the triangles there despite rounding.
+func rayTriSlack(o, d [3]float64, t *[3][3]float64, slack float64) (float64, bool) {
 	e1, e2 := sub3(t[1], t[0]), sub3(t[2], t[0])
 	p := cross3(d, e2)
 	det := dot3(e1, p)
@@ -109,15 +114,36 @@ func rayTri(o, d [3]float64, t *[3][3]float64) (float64, bool) {
 	inv := 1 / det
 	s := sub3(o, t[0])
 	u := dot3(s, p) * inv
-	if u < 0 || u > 1 {
+	if u < -slack || u > 1+slack {
 		return 0, false
 	}
 	q := cross3(s, e1)
 	v := dot3(d, q) * inv
-	if v < 0 || u+v > 1 {
+	if v < -slack || u+v > 1+slack {
 		return 0, false
 	}
 	return dot3(e2, q) * inv, true
+}
+
+// surfaceRayBoxOnFace is surfaceRayBox for a ray that may start on a face of a box it runs parallel to: such a ray lies in that slab for every t, where surfaceRayBox's products of 0 and reciprocal's 1e30 give it only one side of its origin, so walkOnFace finds hits behind a ray as well as ahead.
+func surfaceRayBoxOnFace(o, inv, lo, hi [3]float64, tmin, tmax float64) bool {
+	for a := range 3 {
+		if math.Abs(inv[a]) >= 1e30 {
+			if o[a] < lo[a] || o[a] > hi[a] {
+				return false
+			}
+			continue
+		}
+		t0, t1 := (lo[a]-o[a])*inv[a], (hi[a]-o[a])*inv[a]
+		if t0 > t1 {
+			t0, t1 = t1, t0
+		}
+		tmin, tmax = math.Max(tmin, t0), math.Min(tmax, t1)
+		if tmax < tmin {
+			return false
+		}
+	}
+	return true
 }
 
 func reciprocal(d [3]float64) [3]float64 {
@@ -144,6 +170,33 @@ func (b *surfaceBVH) walk(o, d [3]float64, tmin, tmax float64, leaf func(ti int3
 		sp--
 		n := &b.nodes[stack[sp]]
 		if !surfaceRayBox(o, inv, n.lo, n.hi, tmin, tmax) {
+			continue
+		}
+		if n.left < 0 {
+			for _, ti := range b.order[n.start : n.start+n.count] {
+				if !leaf(ti) {
+					return
+				}
+			}
+			continue
+		}
+		stack[sp], stack[sp+1] = n.right, n.left
+		sp += 2
+	}
+}
+
+// walkOnFace is walk with surfaceRayBoxOnFace, for a ray that may start on the faces of the boxes it runs parallel to and looks both ways along itself (a negative tmin).
+func (b *surfaceBVH) walkOnFace(o, d [3]float64, tmin, tmax float64, leaf func(ti int32) bool) {
+	if len(b.nodes) == 0 {
+		return
+	}
+	inv := reciprocal(d)
+	var stack [64]int32
+	sp := 1
+	for sp > 0 {
+		sp--
+		n := &b.nodes[stack[sp]]
+		if !surfaceRayBoxOnFace(o, inv, n.lo, n.hi, tmin, tmax) {
 			continue
 		}
 		if n.left < 0 {

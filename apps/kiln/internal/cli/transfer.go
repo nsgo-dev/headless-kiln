@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -18,7 +19,7 @@ import (
 var transferCommand = &command{
 	name:    "transfer",
 	args:    "<target.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Transfer vertex normals, UV0 coordinates or vertex colours from a source mesh or bounding ellipsoid onto a target mesh",
+	summary: "Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh or bounding ellipsoid onto a target mesh",
 	define:  defineTransfer,
 }
 
@@ -32,6 +33,10 @@ type transferResult struct {
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
 	Mix      float64  `json:"mix"`
+	// Mapping, Skin and Clips describe the skin layer: its vertex mapping, what it bound, and how many of the source's animation clips the output carries.
+	Mapping string                  `json:"mapping,omitempty"`
+	Skin    *scene.SkinWeightReport `json:"skin,omitempty"`
+	Clips   int                     `json:"clips,omitempty"`
 	scene.TransferReport
 }
 
@@ -43,15 +48,19 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		attrsStr   string
 		mix        float64
 		maxDist    float64
+		mapping    string
+		smooth     int
 		out        string
 		asJSON     bool
 	)
 	fs.StringVar(&fromPath, "from", "", "source mesh or scene `file` (.glb, .gltf, .obj, .stl or *.scene.yaml) to sample attributes from")
 	fs.BoolVar(&fromSphere, "from-sphere", false, "transfer smooth radial normals from the target mesh's own bounding ellipsoid instead of a source file")
 	fs.BoolVar(&fromBounds, "from-bounds", false, "alias for -from-sphere")
-	fs.StringVar(&attrsStr, "attrs", "normals", "comma-separated `attributes` to transfer: normals, uv, colors")
+	fs.StringVar(&attrsStr, "attrs", "normals", "comma-separated `attributes` to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips)")
 	fs.Float64Var(&mix, "mix", 1.0, "blend `factor` in [0, 1] (0 keeps target attributes, 1 replaces with transferred values)")
-	fs.Float64Var(&maxDist, "max-dist", 0, "maximum world-space search distance in `metres` (0 unlimited)")
+	fs.Float64Var(&maxDist, "max-dist", 0, "maximum world-space search distance in `metres` (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices'")
+	fs.StringVar(&mapping, "mapping", string(scene.SkinMapNearestFace), "skin vertex `mapping`: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal)")
+	fs.IntVar(&smooth, "smooth", 0, "skin weight smoothing `passes` over the target's topology")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-transferred.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -73,6 +82,26 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		attrs, err := scene.ParseTransferAttrs(attrsStr)
 		if err != nil {
 			return usagef("-attrs: %v", err)
+		}
+		wantSkin := slices.Contains(attrs, scene.TransferSkin)
+		surfaceAttrs := slices.DeleteFunc(slices.Clone(attrs), func(a scene.TransferAttr) bool { return a == scene.TransferSkin })
+		skinMapping, err := scene.ParseSkinMapping(mapping)
+		if err != nil {
+			return usagef("-mapping: %v", err)
+		}
+		if !wantSkin {
+			var skinFlags []string
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name == "mapping" || f.Name == "smooth" {
+					skinFlags = append(skinFlags, "-"+f.Name)
+				}
+			})
+			if len(skinFlags) > 0 {
+				return usagef("%s only applies to -attrs skin", strings.Join(skinFlags, " and "))
+			}
+		}
+		if smooth < 0 {
+			return usagef("-smooth must be non-negative, got %d", smooth)
 		}
 		if useSphere {
 			for _, attr := range attrs {
@@ -98,6 +127,9 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		format, ok := meshFormat(out)
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+		if wantSkin && format != "glb" {
+			return usagef("-attrs skin writes a skinned glTF; -o %q must end with .glb", out)
 		}
 
 		mode := "surface"
@@ -133,16 +165,47 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			sourceBuilt = sourceScene.Built
+			if wantSkin && !scene.HasSkin(sourceBuilt) {
+				return usagef("-attrs skin needs a skinned -from source; %s has no skin", fromPath)
+			}
 		}
 
-		rep, err := scene.TransferAttributes(targetScene.Built, sourceBuilt, scene.TransferOptions{
-			Attrs:      attrs,
-			Mix:        mix,
-			MaxDist:    maxDist,
-			FromSphere: useSphere,
-		})
-		if err != nil {
-			return err
+		var rep scene.TransferReport
+		if len(surfaceAttrs) > 0 {
+			if rep, err = scene.TransferAttributes(targetScene.Built, sourceBuilt, scene.TransferOptions{
+				Attrs:      surfaceAttrs,
+				Mix:        mix,
+				MaxDist:    maxDist,
+				FromSphere: useSphere,
+			}); err != nil {
+				return err
+			}
+		}
+		// The skin layer runs last: it rebinds the target under the source's skeleton, baking its vertices (and any normals transferred above) into the skin's bind space.
+		if wantSkin {
+			skinned, wrep, err := scene.TransferSkinWeights(sourceBuilt, targetScene.Built, scene.TransferWeightsOptions{
+				Mapping: skinMapping,
+				Cutoff:  maxDist,
+				Keep:    1 - mix,
+				Smooth:  smooth,
+			})
+			if err != nil {
+				return err
+			}
+			targetScene.Built = skinned
+			wrep.MaxDistance = sig6(wrep.MaxDistance)
+			doc.Skin, doc.Mapping = &wrep, string(skinMapping)
+			if len(surfaceAttrs) == 0 {
+				parts := 0
+				for _, d := range skinned.Drawables {
+					parts += len(d.Parts)
+				}
+				rep = scene.TransferReport{TotalVertices: wrep.Vertices, MatchedVertices: wrep.Vertices - wrep.Unmatched, UnmatchedVertices: wrep.Unmatched, PartsProcessed: parts, MaxDistance: wrep.MaxDistance}
+			}
+		}
+		rep.Attrs = make([]string, len(attrs))
+		for i, a := range attrs {
+			rep.Attrs[i] = string(a)
 		}
 		doc.TransferReport = rep
 		doc.MaxDistance = sig6(rep.MaxDistance)
@@ -155,6 +218,9 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 			clips, _ := scene.ModelClips(targetScene.Built, 30)
 			for _, mc := range clips {
 				modelAnims = append(modelAnims, mc.Animation)
+			}
+			if wantSkin {
+				doc.Clips = len(modelAnims)
 			}
 			outBytes, _, err = scene.ExportGLB(targetScene.Built, modelAnims)
 			if err != nil {

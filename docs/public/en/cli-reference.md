@@ -1109,7 +1109,7 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln transfer
 
-Transfer vertex normals, UV0 coordinates or vertex colours from a source mesh or bounding ellipsoid onto a target mesh.
+Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh or bounding ellipsoid onto a target mesh.
 
 ```sh
 kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1117,14 +1117,16 @@ kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-attrs attributes` | `normals` | comma-separated attributes to transfer: normals, uv, colors |
+| `-attrs attributes` | `normals` | comma-separated attributes to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips) |
 | `-from file` |  | source mesh or scene file (.glb, .gltf, .obj, .stl or \*.scene.yaml) to sample attributes from |
 | `-from-bounds` |  | alias for -from-sphere |
 | `-from-sphere` |  | transfer smooth radial normals from the target mesh's own bounding ellipsoid instead of a source file |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-dist metres` |  | maximum world-space search distance in metres (0 unlimited) |
+| `-mapping mapping` | `nearest-face-interpolated` | skin vertex mapping: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal) |
+| `-max-dist metres` |  | maximum world-space search distance in metres (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices' |
 | `-mix factor` | `1` | blend factor in \[0, 1\] (0 keeps target attributes, 1 replaces with transferred values) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-transferred.glb) |
+| `-smooth passes` |  | skin weight smoothing passes over the target's topology |
 
 ## kiln vcolor
 
