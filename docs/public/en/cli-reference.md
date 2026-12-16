@@ -8206,7 +8206,7 @@ kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-mix-limit degrees` | `180` | largest angle in degrees (0-180) a normal may turn; 180 does not limit |
 | `-mode mode` | `radial` | mode: radial (away from a center) or directional (toward -target or -center) |
 | `-no-polynors` |  | lock polygon normals: keep the triangles' winding and flip normals that face away from their faces, instead of flipping triangles |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-normaledit.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-normaledit.glb) |
 | `-offset x,y,z` |  | x,y,z in each object's space: radial center without -target or -center, and the start of -parallel directions (default 0,0,0) |
 | `-parallel` |  | directional: make every normal the direction from -offset to the target |
 | `-size x,y,z` |  | radial ellipsoid half extents x,y,z in object space (default half the object's bounding box) |
