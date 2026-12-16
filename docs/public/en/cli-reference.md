@@ -1368,6 +1368,9 @@ kiln scatter [flags] <surface>
 | --- | --- | --- |
 | `-count N` |  | target number N of placed instances (defaults to 100 when neither -count nor -density is set) |
 | `-density pts/m^2` |  | target instance density in pts/m^2 of eligible surface area (excludes -count) |
+| `-density-attr attribute` |  | scale density per point by a surface attribute in \[0, 1\]: color:\<r\|g\|b\|a> (COLOR\_0), weight:\<joint> (skin weight) or texture:\<r\|g\|b\|a> (-density-texture through TEXCOORD\_0) |
+| `-density-texture file` |  | density mask image file sampled by -density-attr texture:\<channel> |
+| `-density-threshold t` |  | drop points whose -density-attr factor is below t in \[0, 1\] |
 | `-include-surface` |  | include the base surface mesh in the exported .glb |
 | `-instance file` |  | instance mesh files (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
 | `-json` |  | write one JSON document to stdout, also on failure |

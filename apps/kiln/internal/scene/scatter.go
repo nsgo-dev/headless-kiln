@@ -52,6 +52,10 @@ type ScatterOptions struct {
 	Weights []float64
 	// MaxAttempts caps candidate sampling trials (<= 0 derives a deterministic default from target count).
 	MaxAttempts int
+	// DensityField optionally scales density over the surface by a per-point factor, so Density and Count spread over the factor-weighted area and factor-0 regions get no points.
+	DensityField *ScatterDensityField
+	// DensityAttr makes ScatterPointsFromScene build DensityField from a surface attribute.
+	DensityAttr *ScatterDensityAttr
 }
 
 // ScatterPoint is one placed instance transform on a surface mesh.
@@ -62,6 +66,7 @@ type ScatterPoint struct {
 	Quat          [4]float64 `json:"-"`
 	Scale         float64    `json:"scale"`
 	InstanceIndex int        `json:"instanceIndex"`
+	Density       float64    `json:"density,omitempty"`
 }
 
 // ScatterStats summarizes surface eligibility and placement results.
@@ -69,6 +74,7 @@ type ScatterStats struct {
 	SurfaceTriangles int     `json:"surfaceTriangles"`
 	SurfaceArea      float64 `json:"surfaceArea"`
 	EligibleArea     float64 `json:"eligibleArea"`
+	WeightedArea     float64 `json:"weightedArea,omitempty"`
 	TargetCount      int     `json:"targetCount"`
 	Attempts         int     `json:"attempts"`
 	PlacedCount      int     `json:"placedCount"`
@@ -78,6 +84,8 @@ type scatterTri struct {
 	a, b, c [3]float64
 	normal  [3]float64
 	area    float64
+	idx     [3]int32
+	bound   float64
 }
 
 type scatterGridKey struct {
@@ -89,6 +97,12 @@ type scatterGridKey struct {
 func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]ScatterPoint, ScatterStats, error) {
 	if err := validateScatterOptions(&opts); err != nil {
 		return nil, ScatterStats{}, err
+	}
+	field := opts.DensityField
+	if field != nil {
+		if err := field.validate(len(verts)); err != nil {
+			return nil, ScatterStats{}, err
+		}
 	}
 	stats := ScatterStats{SurfaceTriangles: len(tris)}
 	if len(tris) == 0 || len(verts) == 0 {
@@ -103,7 +117,7 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 
 	eligible := make([]scatterTri, 0, len(tris))
 	cdf := make([]float64, 0, len(tris))
-	var totalArea, eligibleArea, samplingArea float64
+	var totalArea, eligibleArea, samplingArea, weightedArea float64
 
 	for _, t := range tris {
 		if int(t[0]) < 0 || int(t[0]) >= len(verts) ||
@@ -146,18 +160,33 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 			}
 		}
 		eligibleArea += bandArea
-		samplingArea += area
-		eligible = append(eligible, scatterTri{a: a, b: b, c: c, normal: n, area: area})
+		bound := 1.0
+		if field != nil {
+			var mean float64
+			bound, mean = field.triStats(t)
+			if bound <= 0 {
+				continue
+			}
+			weightedArea += bandArea * mean
+		}
+		// Rejection sampling against bound keeps placement density proportional to the factor.
+		samplingArea += area * bound
+		eligible = append(eligible, scatterTri{a: a, b: b, c: c, normal: n, area: area, idx: t, bound: bound})
 		cdf = append(cdf, samplingArea)
 	}
 
 	stats.SurfaceArea = round6(totalArea)
 	stats.EligibleArea = round6(eligibleArea)
+	effectiveArea := eligibleArea
+	if field != nil {
+		stats.WeightedArea = round6(weightedArea)
+		effectiveArea = weightedArea
+	}
 
 	target := opts.Count
 	if target == 0 {
 		if opts.Density > 0 {
-			target = int(math.Round(opts.Density * eligibleArea))
+			target = int(math.Round(opts.Density * effectiveArea))
 		} else {
 			target = DefaultScatterCount
 		}
@@ -194,7 +223,12 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 	if maxAttempts <= 0 {
 		// Scale attempt budget if height clipping leaves only a fraction of samplingArea eligible.
 		ratio := 1.0
-		if eligibleArea > 0 && samplingArea > eligibleArea {
+		if field != nil {
+			// Density rejections also spend attempts, so budget for the share of samples the factor accepts.
+			if effectiveArea > 0 && samplingArea > effectiveArea {
+				ratio = min(samplingArea/effectiveArea, 100.0)
+			}
+		} else if eligibleArea > 0 && samplingArea > eligibleArea {
 			ratio = min(samplingArea/eligibleArea, 20.0)
 		}
 		maxAttempts = max(int(math.Ceil(float64(target)*30*ratio)), 1000)
@@ -245,6 +279,15 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 				break
 			}
 			continue
+		}
+
+		// Density factor: thresholded points never place, others place with probability factor/bound. These rejections are expected, so they do not count toward the stall limit.
+		var density float64
+		if field != nil {
+			density = field.value(tri.idx, b0, b1, b2)
+			if density <= 0 || rng.Float64()*tri.bound >= density {
+				continue
+			}
 		}
 
 		// Alignment quaternion from world +Y toward surface normal by opts.NormalAlign.
@@ -312,6 +355,7 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 			Quat:          q,
 			Scale:         round6(scale),
 			InstanceIndex: instIdx,
+			Density:       round6(density),
 		})
 	}
 
@@ -323,6 +367,14 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 func ScatterPointsFromScene(sc *Scene, opts ScatterOptions) ([]ScatterPoint, ScatterStats, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, ScatterStats{}, errors.New("scene: nil built surface scene")
+	}
+	if opts.DensityAttr != nil {
+		verts, tris, field, err := ScatterSurfaceWithDensity(sc, *opts.DensityAttr)
+		if err != nil {
+			return nil, ScatterStats{}, err
+		}
+		opts.DensityField = field
+		return ScatterPoints(verts, tris, opts)
 	}
 	var verts [][3]float64
 	var tris [][3]int32
