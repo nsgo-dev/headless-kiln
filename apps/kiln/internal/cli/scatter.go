@@ -80,6 +80,9 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 		includeSurface bool
 		pointsOnly     bool
 		asJSON         bool
+		densityAttr    string
+		densityTexture string
+		densityThresh  float64
 	)
 	fs.Var(&instances, "instance", "instance mesh `file`s (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
 	fs.StringVar(&weightsStr, "weights", "", "comma-separated non-negative selection `weights` matching -instance (default: uniform)")
@@ -87,6 +90,9 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&count, "count", 0, "target number `N` of placed instances (defaults to 100 when neither -count nor -density is set)")
 	fs.Float64Var(&density, "density", 0, "target instance density in `pts/m^2` of eligible surface area (excludes -count)")
 	fs.Float64Var(&minDist, "min-dist", 0, "Poisson-disk minimum spacing in `metres` between placed instances")
+	fs.StringVar(&densityAttr, "density-attr", "", "scale density per point by a surface `attribute` in [0, 1]: color:<r|g|b|a> (COLOR_0), weight:<joint> (skin weight) or texture:<r|g|b|a> (-density-texture through TEXCOORD_0)")
+	fs.StringVar(&densityTexture, "density-texture", "", "density mask image `file` sampled by -density-attr texture:<channel>")
+	fs.Float64Var(&densityThresh, "density-threshold", 0, "drop points whose -density-attr factor is below `t` in [0, 1]")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed`")
 	fs.Float64Var(&maxSlope, "max-slope", 90, "maximum surface slope from +Y in `degrees` (0-180)")
 	fs.Float64Var(&minHeight, "min-height", 0, "minimum surface Y elevation in `metres`")
@@ -139,6 +145,27 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		if math.IsNaN(sink) || math.IsInf(sink, 0) {
 			return usagef("-sink must be finite, got %v", sink)
+		}
+
+		var dattr *scene.ScatterDensityAttr
+		if densityAttr != "" {
+			parsed, perr := scene.ParseScatterDensityAttr(densityAttr)
+			if perr != nil {
+				return usagef("-density-attr: %v", perr)
+			}
+			dattr = &parsed
+		}
+		if dattr == nil && (densityTexture != "" || set["density-threshold"]) {
+			return usagef("-density-texture and -density-threshold need -density-attr")
+		}
+		if dattr != nil {
+			if (dattr.Kind == scene.ScatterDensityTexture) != (densityTexture != "") {
+				return usagef("-density-texture goes with -density-attr texture:<channel> and only with it")
+			}
+			if math.IsNaN(densityThresh) || math.IsInf(densityThresh, 0) || densityThresh < 0 || densityThresh > 1 {
+				return usagef("-density-threshold must be in [0, 1], got %v", densityThresh)
+			}
+			dattr.Threshold = densityThresh
 		}
 
 		scaleMin, scaleMax, err := parseScaleRange(scaleRangeStr)
@@ -200,6 +227,14 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 			return a.finishReport(asJSON, &doc, &doc.result, nil)
 		}
 
+		if dattr != nil && densityTexture != "" {
+			img, ierr := decodeImageFile(densityTexture)
+			if ierr != nil {
+				return ierr
+			}
+			dattr.Texture = img
+		}
+
 		instCount := len(instances.items)
 		if instCount == 0 {
 			instCount = max(1, len(weights))
@@ -223,6 +258,7 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 			Sink:          sink,
 			InstanceCount: instCount,
 			Weights:       weights,
+			DensityAttr:   dattr,
 		}
 
 		pts, stats, err := scene.ScatterPointsFromScene(surfScene, opts)
