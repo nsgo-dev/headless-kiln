@@ -8117,6 +8117,35 @@ kiln bvh [flags] <input.glb|.gltf>
 | `-start seconds` |  | first frame's time in seconds |
 | `-unit unit` | `m` | length unit of offsets and positions: m, cm, mm or in |
 
+## kiln corrective
+
+Run Blender's Corrective Smooth (delta mush) on a skinned model to undo candy-wrapper and elbow collapse: freeze one pose into a static mesh, or bake a whole clip into per-frame morph targets that keep the skin.
+
+```sh
+kiln corrective [flags] <rig.glb|.gltf>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-all` |  | bake every frame of -clip into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose |
+| `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (default the first clip, or the rest pose when there is none) |
+| `-factor factor` | `0.5` | smoothing factor in \[0, 1\] |
+| `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
+| `-frame frame` |  | 0-based pose frame at frame/fps within -clip; excludes -time |
+| `-invert-vgroup` |  | invert the -vgroup weights |
+| `-iterations iterations` | `5` | smoothing iterations (0-200), Blender's Repeat |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name prefix` | `corrective` | -all: morph target name prefix; targets are \<prefix>.\<clip>.\<frame> |
+| `-o .glb` |  | output .glb (default out/\<name>-corrective.glb) |
+| `-only-smooth` |  | output the smoothed deformation without restoring rest detail |
+| `-pin-boundary` |  | keep open boundary vertices from smoothing |
+| `-pose file` |  | \*.pose.yaml file (from kiln pose save) to pose the rig with instead of -clip |
+| `-rest source` | `original` | rest source the detail is measured on: original (mesh positions) or bind (skinned at the rig's rest pose) |
+| `-scale multiplier` | `1` | multiplier of the restored rest detail, compensating for scale |
+| `-smooth type` | `simple` | smooth type: simple or length-weight |
+| `-time seconds` |  | pose time in seconds within -clip; excludes -frame |
+| `-vgroup channel` |  | limit the effect per vertex by a channel: joint:\<name> (its skin weight) or color:r\|g\|b\|a |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
