@@ -47,7 +47,7 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&skeletonStr, "skeleton", string(author.SkinBindSkeletonHumanoid), "skeleton `preset` to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis)")
 	fs.IntVar(&bones, "bones", author.DefaultSkinBindBones, fmt.Sprintf("bone count `N` for -skeleton spine (1-%d)", author.MaxSkinBindBones))
 	fs.StringVar(&rigPath, "rig", "", "copy the skeleton hierarchy from an existing rigged `.glb` or `.gltf` `file` and bind the input mesh to it")
-	fs.StringVar(&methodStr, "method", string(author.SkinBindMethodHeat), "skin-weight solver `method`: heat (Laplacian mesh-graph heat diffusion) or distance (smooth inverse-distance envelope)")
+	fs.StringVar(&methodStr, "method", string(author.SkinBindMethodHeat), "skin-weight solver `method`: heat (Laplacian mesh-graph heat diffusion), distance (smooth inverse-distance envelope) or bone-heat (Blender's automatic weights: heat from the bones each vertex sees, diffused by solving over the cotangent Laplacian; a vertex that sees none takes its nearest bones, counted as noVisibleBone)")
 	fs.IntVar(&smoothIters, "smooth-iters", author.DefaultSkinBindSmoothIters, "Laplacian mesh-graph heat-diffusion passes `N` (>= 0)")
 	fs.Float64Var(&falloff, "falloff", author.DefaultSkinBindFalloff, "weight falloff exponent `f` (> 0)")
 	fs.IntVar(&maxInfluences, "max-influences", author.DefaultSkinBindMaxInfluences, "maximum bone influences per vertex `N` (1-4)")
@@ -58,7 +58,7 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("skinbind takes one model file, got %d arguments", len(args))
 		}
-		var skeletonSet, smoothSet, bonesSet bool
+		var skeletonSet, smoothSet, bonesSet, falloffSet bool
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
 			case "skeleton":
@@ -67,6 +67,8 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 				smoothSet = true
 			case "bones":
 				bonesSet = true
+			case "falloff":
+				falloffSet = true
 			}
 		})
 		if rigPath != "" && skeletonSet {
@@ -92,6 +94,9 @@ func defineSkinbind(a *app, fs *flag.FlagSet) func(args []string) error {
 		method, err := author.ParseSkinBindMethod(methodStr)
 		if err != nil {
 			return usagef("-method: %v", err)
+		}
+		if method == author.SkinBindMethodBoneHeat && (smoothSet || falloffSet) {
+			return usagef("-method bone-heat solves the weights outright, so it takes neither -smooth-iters nor -falloff")
 		}
 		if smoothIters < 0 {
 			return usagef("-smooth-iters must be >= 0, got %d", smoothIters)

@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -218,6 +219,63 @@ func TestSkinbindCLISpineAndValidation(t *testing.T) {
 		stderr.Reset()
 		if got := Run(args, nil, &stdout, &stderr); got != ExitUsage {
 			t.Fatalf("args=%v exit=%d, want ExitUsage (%d)", args, got, ExitUsage)
+		}
+	}
+}
+
+// TestSkinbindCLIBoneHeat binds a two-bone spine and a copied humanoid rig by -method bone-heat: every vertex has at most four influences summing to 1, the cylinder sees its bones everywhere, the output is the same at every run, and bone-heat refuses the diffusion flags it has no use for.
+func TestSkinbindCLIBoneHeat(t *testing.T) {
+	dir := t.TempDir()
+	tail := filepath.Join(dir, "tail.glb")
+	writeTransformedTestGLB(t, tail, "tail", makeCLISkinbindCylinderMesh(2.0, 0.12, 16, 10), math3d.TransformIdentity())
+	run := func(args ...string) skinbindResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := Run(append(args, "-json"), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%v: exit %d\n%s\n%s", args, code, stdout.String(), stderr.String())
+		}
+		var doc skinbindResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, stdout.String())
+		}
+		if doc.Method != "bone-heat" || doc.ZeroWeightVertices != 0 || doc.MaxInfluences > 4 || doc.WeightNormMaxError > 1e-6 || doc.SmoothIters != 0 || doc.Falloff != 0 {
+			t.Fatalf("%v: report %+v", args, doc.SkinBindReport)
+		}
+		return doc
+	}
+	var outs [2][]byte
+	for i := range outs {
+		out := filepath.Join(dir, fmt.Sprintf("tail-%d.glb", i))
+		doc := run("skinbind", tail, "-skeleton", "spine", "-bones", "2", "-method", "bone-heat", "-o", out)
+		if doc.NoVisibleBone != 0 || doc.BoneCount != 2 || doc.AvgInfluences <= 1 {
+			t.Fatalf("spine report %+v, want two bones blended, all of them visible", doc.SkinBindReport)
+		}
+		var err error
+		if outs[i], err = os.ReadFile(out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bytes.Equal(outs[0], outs[1]) {
+		t.Fatal("skinbind -method bone-heat is not deterministic")
+	}
+
+	char := filepath.Join(dir, "char.glb")
+	writeTransformedTestGLB(t, char, "char", makeCLISkinbindHumanoidMesh(), math3d.TransformIdentity())
+	rig := filepath.Join(dir, "char-rig.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"skinbind", char, "-o", rig}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("skinbind: exit %d\n%s", code, stderr.String())
+	}
+	if doc := run("skinbind", char, "-rig", rig, "-method", "bone-heat", "-o", filepath.Join(dir, "char-heat.glb")); doc.Skeleton != "rig" || doc.BoneCount != 19 {
+		t.Fatalf("-rig report %+v", doc.SkinBindReport)
+	}
+
+	for _, args := range [][]string{
+		{"skinbind", tail, "-method", "bone-heat", "-smooth-iters", "3"},
+		{"skinbind", tail, "-method", "bone-heat", "-falloff", "2"},
+	} {
+		if got := Run(args, nil, &stdout, &stderr); got != ExitUsage {
+			t.Errorf("%v: exit %d, want %d", args, got, ExitUsage)
 		}
 	}
 }

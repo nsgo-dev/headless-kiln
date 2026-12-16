@@ -3225,7 +3225,7 @@ kiln skinbind [flags] <model.glb|.gltf|.obj|.stl>
 | `-falloff f` | `2.5` | weight falloff exponent f (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-influences N` | `4` | maximum bone influences per vertex N (1-4) |
-| `-method method` | `heat` | skin-weight solver method: heat (Laplacian mesh-graph heat diffusion) or distance (smooth inverse-distance envelope) |
+| `-method method` | `heat` | skin-weight solver method: heat (Laplacian mesh-graph heat diffusion), distance (smooth inverse-distance envelope) or bone-heat (Blender's automatic weights: heat from the bones each vertex sees, diffused by solving over the cotangent Laplacian; a vertex that sees none takes its nearest bones, counted as noVisibleBone) |
 | `-o .glb` |  | output skinned .glb \`file\` (default out/\<name>-skinned.glb) |
 | `-rig .glb` |  | copy the skeleton hierarchy from an existing rigged .glb or \`.gltf\` \`file\` and bind the input mesh to it |
 | `-skeleton preset` | `humanoid` | skeleton preset to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis) |
