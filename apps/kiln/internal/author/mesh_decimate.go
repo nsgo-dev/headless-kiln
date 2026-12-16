@@ -48,7 +48,7 @@ type MeshDecimateOptions struct {
 	RecomputeNormals bool
 	// Symmetry is Blender's Collapse "Symmetry" axis, x, y or z: each collapse and its mirror image across the mesh's local plane run together, so a mirror-symmetric mesh stays symmetric. Empty disables it.
 	Symmetry string
-	// VGroup is a per-vertex weight channel, joint:<name> or color:r|g|b|a; weighted vertices resist collapse, their cost scaled by 1 + VGroupFactor*(w0+w1) as in Blender.
+	// VGroup is a per-vertex weight channel, joint:<name> or color:r|g|b|a; weighted vertices resist collapse, their cost scaled by 1 + VGroupFactor*(w0+w1).
 	VGroup string
 	// VGroupFactor is the strength of VGroup (Blender's vertex group factor, default 1).
 	VGroupFactor float64
