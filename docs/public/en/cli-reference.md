@@ -8303,6 +8303,30 @@ kiln matanim [flags] <model.glb>
 | `-seed seed` |  | noise seed |
 | `-spec file` |  | YAML file: {clip, fps, curves: \[{target, keys: \[{t, value, ease}\], modifiers: \[...\]}\]}, or a bare list of curves |
 
+## kiln vbake
+
+Blender-style bake of a scene's lights and sky (combined, diffuse, direct, indirect, AO or shadow) into vertex colors, COLOR\_0 or a named attribute, leaving materials as they are.
+
+```sh
+kiln vbake [flags] <scene.yaml|model>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-albedo` |  | diffuse, direct, indirect: multiply by the surface's diffuse albedo (Cycles' Color toggle); off bakes pure light for -mode multiply |
+| `-attr name` |  | write the bake as this VEC4 vertex attribute name (COLOR\_1 and up, or a leading underscore) and keep COLOR\_0 |
+| `-bounces bounces` | `2` | diffuse bounces of indirect light (0-16) |
+| `-distance length` |  | ao: ray length in scene units (0 = a quarter of the scene's bounding diagonal) |
+| `-exclude patterns` |  | comma-separated object id patterns (\*, ?) to leave unbaked |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `replace` | combine mode with existing COLOR\_0: replace, multiply (lightmap over painted albedo) or add |
+| `-o file` |  | output GLB file (required) |
+| `-objects patterns` |  | comma-separated object id patterns (\*, ?) to bake; every visible object still shadows and bounces light (default all) |
+| `-samples N` | `64` | hemisphere rays per vertex N (1-4096) |
+| `-seed seed` | `1` | deterministic sampling seed |
+| `-subdivide-max-edge length` |  | first split baked edges longer than this length in scene units so lighting resolves (0 = off) |
+| `-type type` | `combined` | bake type: combined (lit albedo plus emission), diffuse (direct plus indirect light), direct, indirect, ao or shadow |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
