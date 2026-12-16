@@ -206,6 +206,8 @@ type ClothSimOptions struct {
 	ShrinkMin float64
 	// Tear, when non-nil, breaks springs stretched past its threshold and splits the mesh along torn edges (incompatible with Loop).
 	Tear *ClothTear
+	// SelfCollision, when non-nil, keeps the cloth from passing through itself.
+	SelfCollision *ClothSelfCollision
 }
 
 // ClothSimStats summarizes a cloth simulation run for CLI and JSON reporting.
@@ -242,6 +244,9 @@ type ClothSimStats struct {
 
 	// Tear is set when tearing was on.
 	Tear *ClothTearStats `json:"tear,omitempty"`
+
+	// SelfCollision is set when self collision was on.
+	SelfCollision *ClothSelfCollisionStats `json:"selfCollision,omitempty"`
 }
 
 // ClothSimResult holds the built scene, encoded GLB bytes, and simulation statistics.
@@ -354,6 +359,12 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	if norm.tear != nil {
 		tear = newClothTear(norm.tear, meshData, constraints)
 	}
+	var self *clothSelfCollider
+	if norm.self != nil {
+		if self, err = newClothSelfCollider(norm.self, meshData, norm.inputScene, norm.color, norm.hasFloorY, norm.floorY+norm.thickness); err != nil {
+			return nil, err
+		}
+	}
 
 	pos := make([][3]float64, nParticles)
 	prev := make([][3]float64, nParticles)
@@ -454,6 +465,11 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 				if pressure != nil {
 					pressure.project(pos, invMass, norm.gravity)
 				}
+			}
+
+			// Self collision runs before obstacles so the obstacle and floor keep the last word.
+			if self != nil {
+				self.resolve(pos, prev, invMass, meshData.particleTris, dt)
 			}
 
 			// 4. Obstacle BVH and floor plane collision projection with friction.
@@ -694,6 +710,9 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	if tear != nil {
 		stats.Tear = tear.stats()
 	}
+	if self != nil {
+		stats.SelfCollision = self.stats()
+	}
 	return &ClothSimResult{
 		Scene: sc,
 		GLB:   glbBytes,
@@ -730,6 +749,7 @@ type normalizedClothSimOptions struct {
 	internal     *clothInternalNorm
 	shrinkMin    float64
 	tear         *clothTearNorm
+	self         *clothSelfNorm
 }
 
 func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, error) {
@@ -900,6 +920,10 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 	if err != nil {
 		return normalizedClothSimOptions{}, err
 	}
+	self, err := normalizeClothSelf(opts.SelfCollision, opts.InputScene != nil)
+	if err != nil {
+		return normalizedClothSimOptions{}, err
+	}
 	if !(opts.ShrinkMin >= MinClothShrink && opts.ShrinkMin < MaxClothShrink) {
 		return normalizedClothSimOptions{}, fmt.Errorf("clothsim: shrink-min must be in [%g, %g), got %v", MinClothShrink, MaxClothShrink, opts.ShrinkMin)
 	}
@@ -933,6 +957,7 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 		internal:     internal,
 		shrinkMin:    opts.ShrinkMin,
 		tear:         tear,
+		self:         self,
 	}, nil
 }
 

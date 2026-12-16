@@ -2174,6 +2174,11 @@ kiln clothsim [flags] [input]
 | `-pressure-vgroup channel` |  | weight the pressure per vertex of the input mesh by a channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 | `-res NX,NY` | `24,24` | grid subdivisions NX,NY (2-256 per axis) for built-in presets |
 | `-seed seed` |  | deterministic integer seed for wind Perlin turbulence |
+| `-self-collision` |  | keep the cloth from passing through itself with vertex-face and edge-edge contacts, as Blender's Self Collisions |
+| `-self-distance metres` | `0.015` | Blender's Self Collision Distance: metres \[0.001, 1\] the cloth keeps between its own layers |
+| `-self-friction factor` | `5` | Blender's Self Collision Friction factor in \[0, 80\] |
+| `-self-impulse-clamp speed` |  | Blender's Impulse Clamping: the largest separation speed in m/s one self contact may add (0 is off) |
+| `-self-vgroup channel` |  | leave input-mesh vertices with a positive weight in a channel out of self collision: joint:\<name> or color:r\|g\|b\|a |
 | `-shrink-min factor` |  | Blender's Shrinking Factor: springs rest at 1 - factor of their modelled length, in \[-1, 1) |
 | `-size W,H` |  | cloth sheet W,H in metres for built-in presets (empty uses preset default) |
 | `-stiffness stiffness` | `0.9` | PBD constraint stiffness in \[0, 1\] |
