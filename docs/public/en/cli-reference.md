@@ -7695,6 +7695,43 @@ kiln ocean [flags]
 | `-wave-scale factor` | `1` | wave height factor |
 | `-wind-velocity m/s` | `30` | wind speed in m/s (0 gives flat water) |
 
+## kiln softbody
+
+Bake a Blender-style soft body (jelly, slimes, bouncy props, flesh jiggle) that follows the model's clip into a morph-target GLB or VAT bundle.
+
+```sh
+kiln softbody [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bending stiffness` | `0.5` | bending spring stiffness across neighbouring triangles, in \[0, 1\] |
+| `-clip clip` |  | embedded animation clip the goal follows (default the first clip; a model without clips keeps a static goal) |
+| `-damping damping` | `0.5` | edge spring damping in \[0, 1\] |
+| `-drop height` |  | drop the model from this height in metres onto the ground at frame 0 |
+| `-format format` | `morph` | export format: morph, vat (vat writes clothbake's bundle layout) |
+| `-fps fps` | `24` | simulation and playback fps (1-120) |
+| `-frames frames` |  | baked frames (0 covers the clip, or 48 for a static model; max 600) |
+| `-friction friction` | `0.5` | media (air) friction slowing every point, in \[0, 50\] |
+| `-goal weight` | `0.7` | uniform goal weight in \[0, 1\]; 1 follows the input exactly, 0 is free |
+| `-goal-damping damping` | `0.2` | goal spring damping toward the goal's velocity in \[0, 1\] |
+| `-goal-gradient axis` |  | goal weights rising along an axis: x, y or z, signed (+y pins the top, -y the bottom) |
+| `-goal-max weight` | `1` | goal weight that a painted or gradient weight of 1 maps to |
+| `-goal-min weight` |  | goal weight that a painted or gradient weight of 0 maps to |
+| `-goal-stiffness stiffness` | `0.5` | goal spring stiffness in \[0, 1\] |
+| `-goal-vcolor channel` |  | read goal weights from a COLOR\_0 channel: r, g, b or a |
+| `-gravity gravity` | `-9.81` | vertical gravity acceleration in m/s^2 |
+| `-ground y` | `auto` | ground plane y: a height in metres, auto (the lowest goal point) or none |
+| `-ground-friction friction` | `0.5` | ground contact friction in \[0, 1\] |
+| `-impulse vx,vy,vz` | `0,0,0` | initial velocity vx,vy,vz in m/s given to every free point |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mass kg` | `1` | mass of each point in kg |
+| `-o .glb` |  | output .glb file (required for -format morph unless -out-dir is set) |
+| `-out-dir directory` |  | output directory for -format vat (vat\_pos.png, vat\_norm.png, softbody.json and base .glb) |
+| `-pull stiffness` | `0.5` | edge spring stiffness when stretched, in \[0, 1\] |
+| `-push stiffness` | `0.5` | edge spring stiffness when compressed, in \[0, 1\] |
+| `-substeps steps` | `8` | fixed solver steps per frame (1-64) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
