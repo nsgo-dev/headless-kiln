@@ -904,8 +904,15 @@ func (b *bakeBVH) buildNode(start, end int) int {
 	return nodeIdx
 }
 
+// rayAABB returns where the ray orig + t*dir, with invDir from safeInvDir, enters the box within [tMin, tMax], touching included. An axis the ray runs parallel to (an infinite invDir) bounds no t when orig lies in its slab, faces included, and misses otherwise, as surfaceRayBox tests it.
 func rayAABB(orig, invDir [3]float64, minB, maxB [3]float64, tMin, tMax float64) (float64, bool) {
 	for k := range 3 {
+		if math.IsInf(invDir[k], 0) {
+			if orig[k] < minB[k] || orig[k] > maxB[k] {
+				return 0, false
+			}
+			continue
+		}
 		t0 := (minB[k] - orig[k]) * invDir[k]
 		t1 := (maxB[k] - orig[k]) * invDir[k]
 		if t0 > t1 {
@@ -952,11 +959,12 @@ func rayTriIntersect(orig, dir [3]float64, tri *bakeTri, tMin, tMax float64) (t,
 	return t, u, v, true
 }
 
+// safeInvDir returns 1/dir per axis, infinite on an axis dir runs parallel to, which rayAABB tests apart.
 func safeInvDir(dir [3]float64) [3]float64 {
 	var inv [3]float64
 	for k := range 3 {
 		if math.Abs(dir[k]) < 1e-30 {
-			inv[k] = math.Copysign(1e30, dir[k])
+			inv[k] = math.Inf(1)
 		} else {
 			inv[k] = 1.0 / dir[k]
 		}
