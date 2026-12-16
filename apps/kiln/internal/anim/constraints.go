@@ -33,7 +33,24 @@ const (
 	ConstraintTrackTo       = "track_to"
 	ConstraintFloor         = "floor"
 	ConstraintTwoBoneIK     = "two_bone_ik"
+
+	ConstraintCopyTransforms = "copy_transforms"
+	ConstraintLimitLocation  = "limit_location"
+	ConstraintLimitScale     = "limit_scale"
+	ConstraintLimitDistance  = "limit_distance"
+	ConstraintMaintainVolume = "maintain_volume"
+	ConstraintLockedTrack    = "locked_track"
+	ConstraintStretchTo      = "stretch_to"
+	ConstraintChildOf        = "child_of"
+	ConstraintTransformation = "transformation"
+	ConstraintFollowPath     = "follow_path"
+	ConstraintClampTo        = "clamp_to"
+	ConstraintPivot          = "pivot"
+	ConstraintShrinkwrap     = "shrinkwrap"
 )
+
+// constraintTypeList names every supported type for error messages.
+const constraintTypeList = "copy_location, copy_rotation, copy_scale, copy_transforms, limit_location, limit_rotation, limit_scale, limit_distance, maintain_volume, damped_track, track_to, locked_track, stretch_to, child_of, transformation, follow_path, clamp_to, pivot, shrinkwrap, floor or two_bone_ik"
 
 // Space modes for copy_* constraints.
 const (
@@ -43,7 +60,7 @@ const (
 
 // BoneConstraint describes a single bone constraint evaluated each frame in stack order.
 type BoneConstraint struct {
-	// Type is one of copy_location, copy_rotation, copy_scale, limit_rotation, damped_track, track_to, floor or two_bone_ik.
+	// Type is one of the Constraint* type names.
 	Type string `json:"type"`
 	// Bone is the constrained bone name (or humanoid role name).
 	Bone string `json:"bone"`
@@ -51,11 +68,11 @@ type BoneConstraint struct {
 	Target string `json:"target,omitempty"`
 	// TargetPos is a fixed world-space target position [x, y, z] (alternative to Target).
 	TargetPos *[3]float64 `json:"targetPos,omitempty"`
-	// Space is "world" (default) or "local" for copy_location, copy_rotation and copy_scale.
+	// Space is "world" (default) or "local": the owner and target space of copy_*, limit_location, limit_scale, maintain_volume and transformation, and the space of shrinkwrap's projectAxis.
 	Space string `json:"space,omitempty"`
-	// Axes selects which axes to copy ("x", "y", "z", e.g. "xyz", "xz") for copy_location and copy_scale.
+	// Axes selects which axes to copy ("x", "y", "z", e.g. "xyz", "xz") for copy_location and copy_scale, and which to limit for limit_location and limit_scale.
 	Axes string `json:"axes,omitempty"`
-	// UseOffset adds the bone's original location into the copied location for copy_location.
+	// UseOffset adds the bone's original location into the copied location for copy_location and into the path point for follow_path.
 	UseOffset bool `json:"useOffset,omitempty"`
 	// FloorOffset is the plane offset along FloorAxis for floor constraints.
 	FloorOffset float64 `json:"floorOffset,omitempty"`
@@ -63,14 +80,14 @@ type BoneConstraint struct {
 	FloorAxis string `json:"floorAxis,omitempty"`
 	// Influence blends the constraint result in [0, 1]; nil defaults to 1.
 	Influence *float64 `json:"influence,omitempty"`
-	// Min and Max are local Euler XYZ rotation bounds in degrees for limit_rotation.
+	// Min and Max are local Euler XYZ rotation bounds in degrees for limit_rotation, and the per-axis location or scale bounds of limit_location and limit_scale, where an infinite bound leaves that side free.
 	Min *[3]float64 `json:"min,omitempty"`
 	Max *[3]float64 `json:"max,omitempty"`
-	// AimAxis is the bone axis aimed at the target ("+x", "-x", "+y", "-y", "+z", "-z", default "+y") for damped_track and track_to.
+	// AimAxis is the bone axis aimed at the target ("+x", "-x", "+y", "-y", "+z", "-z", default "+y") for damped_track, track_to, locked_track and stretch_to, the forward axis of follow_path, and the axis shrinkwrap aligns to the surface normal.
 	AimAxis string `json:"aimAxis,omitempty"`
-	// UpAxis is the bone axis aligned with WorldUp for track_to (default "+z" when AimAxis is ±y, else "+y").
+	// UpAxis is the bone axis aligned with WorldUp for track_to and follow_path (default "+z" when AimAxis is ±y, else "+y").
 	UpAxis string `json:"upAxis,omitempty"`
-	// WorldUp is the world reference up vector for track_to (default [0, 1, 0]).
+	// WorldUp is the world reference up vector for track_to and follow_path (default [0, 1, 0]).
 	WorldUp *[3]float64 `json:"worldUp,omitempty"`
 	// Upper, Lower and End optionally specify the 2-bone IK chain; omitted joints are derived from Bone's parent chain.
 	Upper string `json:"upper,omitempty"`
@@ -82,6 +99,66 @@ type BoneConstraint struct {
 	PolePos *[3]float64 `json:"polePos,omitempty"`
 	// PoleAngle rotates the pole vector around the upper-to-target axis in degrees for two_bone_ik.
 	PoleAngle float64 `json:"poleAngle,omitempty"`
+
+	// Mix is how copy_transforms combines target and owner (replace, before or after) and how transformation writes its result (replace, add, before, after or multiply).
+	Mix string `json:"mix,omitempty"`
+	// Mode selects limit_distance's inside, outside or surface, maintain_volume's strict, uniform or single_axis, stretch_to's volume (xz, x, y, z or none) and shrinkwrap's nearest_surface, project or nearest_vertex.
+	Mode string `json:"mode,omitempty"`
+	// Distance is limit_distance's radius (0 takes the rest-pose distance) and shrinkwrap's offset from the surface.
+	Distance float64 `json:"distance,omitempty"`
+	// FreeAxis is the axis maintain_volume leaves free (x, y or z, default y).
+	FreeAxis string `json:"freeAxis,omitempty"`
+	// Volume is maintain_volume's target volume (default 1).
+	Volume *float64 `json:"volume,omitempty"`
+	// LockAxis is the bone axis locked_track turns around (default "+z", or "+x" when AimAxis is ±z).
+	LockAxis string `json:"lockAxis,omitempty"`
+	// RestLength is stretch_to's unstretched length; 0 takes the rest-pose distance to the target.
+	RestLength float64 `json:"restLength,omitempty"`
+	// Bulge is stretch_to's volume variation exponent (default 1); BulgeMin and BulgeMax bound it, softened by BulgeSmooth in [0, 1].
+	Bulge       *float64 `json:"bulge,omitempty"`
+	BulgeMin    *float64 `json:"bulgeMin,omitempty"`
+	BulgeMax    *float64 `json:"bulgeMax,omitempty"`
+	BulgeSmooth float64  `json:"bulgeSmooth,omitempty"`
+	// SetInverse makes child_of cancel the target's transform at InverseFrame (a frame index at the output fps), so the owner keeps its pose there.
+	SetInverse   bool `json:"setInverse,omitempty"`
+	InverseFrame int  `json:"inverseFrame,omitempty"`
+	// UseLocation, UseRotation and UseScale select the target channels child_of inherits (axes like "xyz", default all, or "none").
+	UseLocation string `json:"useLocation,omitempty"`
+	UseRotation string `json:"useRotation,omitempty"`
+	UseScale    string `json:"useScale,omitempty"`
+	// MapFrom and MapTo are transformation's source and destination channels (location, rotation or scale, default location); rotations are Euler XYZ degrees.
+	MapFrom string `json:"mapFrom,omitempty"`
+	MapTo   string `json:"mapTo,omitempty"`
+	// FromMin, FromMax, ToMin and ToMax are transformation's per-axis ranges (default 0, or 1 for scale).
+	FromMin *[3]float64 `json:"fromMin,omitempty"`
+	FromMax *[3]float64 `json:"fromMax,omitempty"`
+	ToMin   *[3]float64 `json:"toMin,omitempty"`
+	ToMax   *[3]float64 `json:"toMax,omitempty"`
+	// FromAxes names the source axis of each destination axis for transformation (default "xyz").
+	FromAxes string `json:"fromAxes,omitempty"`
+	// Extrapolate lets transformation map source values beyond the from range.
+	Extrapolate bool `json:"extrapolate,omitempty"`
+	// Path is the world-space Catmull-Rom spline of follow_path and clamp_to; PathNodes names nodes whose animated positions are its points instead.
+	Path      [][3]float64 `json:"path,omitempty"`
+	PathNodes []string     `json:"pathNodes,omitempty"`
+	// Closed makes the path cyclic.
+	Closed bool `json:"closed,omitempty"`
+	// PathOffset is follow_path's position along the path as a fraction of its length.
+	PathOffset float64 `json:"pathOffset,omitempty"`
+	// AnimatePath moves follow_path's owner from the start to the end of the path over the clip, shifted by PathOffset.
+	AnimatePath bool `json:"animatePath,omitempty"`
+	// FollowCurve turns follow_path's owner so AimAxis runs along the path.
+	FollowCurve bool `json:"followCurve,omitempty"`
+	// MainAxis is the world axis clamp_to measures the owner along (auto, x, y or z, default auto).
+	MainAxis string `json:"mainAxis,omitempty"`
+	// PivotOffset is added to the pivot point: the target, targetPos, or the owner when neither is given.
+	PivotOffset *[3]float64 `json:"pivotOffset,omitempty"`
+	// RotationRange limits pivot to frames whose world Euler rotation about an axis is positive (+x, +y, +z) or negative (-x, -y, -z); default always.
+	RotationRange string `json:"rotationRange,omitempty"`
+	// ProjectAxis is shrinkwrap's project direction (default "-y"), ProjectBoth also casts the opposite way, and ProjectLimit caps the cast distance (0 for none).
+	ProjectAxis  string  `json:"projectAxis,omitempty"`
+	ProjectBoth  bool    `json:"projectBoth,omitempty"`
+	ProjectLimit float64 `json:"projectLimit,omitempty"`
 }
 
 // ConstrainOptions configures ApplyConstraints.
@@ -129,6 +206,41 @@ type yamlBoneConstraint struct {
 	Pole        string      `yaml:"pole"`
 	PolePos     *[3]float64 `yaml:"polePos"`
 	PoleAngle   float64     `yaml:"poleAngle"`
+
+	Mix           string       `yaml:"mix"`
+	Mode          string       `yaml:"mode"`
+	Distance      float64      `yaml:"distance"`
+	FreeAxis      string       `yaml:"freeAxis"`
+	Volume        *float64     `yaml:"volume"`
+	LockAxis      string       `yaml:"lockAxis"`
+	RestLength    float64      `yaml:"restLength"`
+	Bulge         *float64     `yaml:"bulge"`
+	BulgeMin      *float64     `yaml:"bulgeMin"`
+	BulgeMax      *float64     `yaml:"bulgeMax"`
+	BulgeSmooth   float64      `yaml:"bulgeSmooth"`
+	SetInverse    bool         `yaml:"setInverse"`
+	InverseFrame  int          `yaml:"inverseFrame"`
+	UseLocation   string       `yaml:"useLocation"`
+	UseRotation   string       `yaml:"useRotation"`
+	UseScale      string       `yaml:"useScale"`
+	MapFrom       string       `yaml:"mapFrom"`
+	MapTo         string       `yaml:"mapTo"`
+	FromMin       *[3]float64  `yaml:"fromMin"`
+	FromMax       *[3]float64  `yaml:"fromMax"`
+	ToMin         *[3]float64  `yaml:"toMin"`
+	ToMax         *[3]float64  `yaml:"toMax"`
+	FromAxes      string       `yaml:"fromAxes"`
+	Extrapolate   bool         `yaml:"extrapolate"`
+	Path          [][3]float64 `yaml:"path"`
+	PathNodes     []string     `yaml:"pathNodes"`
+	Closed        bool         `yaml:"closed"`
+	AnimatePath   bool         `yaml:"animatePath"`
+	FollowCurve   bool         `yaml:"followCurve"`
+	MainAxis      string       `yaml:"mainAxis"`
+	RotationRange string       `yaml:"rotationRange"`
+	ProjectAxis   string       `yaml:"projectAxis"`
+	ProjectBoth   bool         `yaml:"projectBoth"`
+	ProjectLimit  float64      `yaml:"projectLimit"`
 }
 
 type yamlConstraintFile struct {
@@ -198,6 +310,43 @@ func (r yamlBoneConstraint) toConstraint() (BoneConstraint, error) {
 		Pole:      strings.TrimSpace(r.Pole),
 		PolePos:   r.PolePos,
 		PoleAngle: r.PoleAngle,
+
+		Mix:           lowerTrim(r.Mix),
+		Mode:          lowerTrim(r.Mode),
+		Distance:      r.Distance,
+		FreeAxis:      lowerTrim(r.FreeAxis),
+		Volume:        r.Volume,
+		LockAxis:      lowerTrim(r.LockAxis),
+		RestLength:    r.RestLength,
+		Bulge:         r.Bulge,
+		BulgeMin:      r.BulgeMin,
+		BulgeMax:      r.BulgeMax,
+		BulgeSmooth:   r.BulgeSmooth,
+		SetInverse:    r.SetInverse,
+		InverseFrame:  r.InverseFrame,
+		UseLocation:   lowerTrim(r.UseLocation),
+		UseRotation:   lowerTrim(r.UseRotation),
+		UseScale:      lowerTrim(r.UseScale),
+		MapFrom:       lowerTrim(r.MapFrom),
+		MapTo:         lowerTrim(r.MapTo),
+		FromMin:       r.FromMin,
+		FromMax:       r.FromMax,
+		ToMin:         r.ToMin,
+		ToMax:         r.ToMax,
+		FromAxes:      lowerTrim(r.FromAxes),
+		Extrapolate:   r.Extrapolate,
+		Path:          r.Path,
+		Closed:        r.Closed,
+		AnimatePath:   r.AnimatePath,
+		FollowCurve:   r.FollowCurve,
+		MainAxis:      lowerTrim(r.MainAxis),
+		RotationRange: lowerTrim(r.RotationRange),
+		ProjectAxis:   lowerTrim(r.ProjectAxis),
+		ProjectBoth:   r.ProjectBoth,
+		ProjectLimit:  r.ProjectLimit,
+	}
+	for _, n := range r.PathNodes {
+		c.PathNodes = append(c.PathNodes, strings.TrimSpace(n))
 	}
 	if r.FloorOffset != nil {
 		c.FloorOffset = *r.FloorOffset
@@ -216,6 +365,18 @@ func (r yamlBoneConstraint) toConstraint() (BoneConstraint, error) {
 				return c, fmt.Errorf("floor offset must be a number: %w", err)
 			}
 			c.FloorOffset = f
+		case ConstraintFollowPath:
+			var f float64
+			if err := r.Offset.Decode(&f); err != nil {
+				return c, fmt.Errorf("follow_path offset must be a number: %w", err)
+			}
+			c.PathOffset = f
+		case ConstraintPivot:
+			var v [3]float64
+			if err := r.Offset.Decode(&v); err != nil {
+				return c, fmt.Errorf("pivot offset must be [x, y, z]: %w", err)
+			}
+			c.PivotOffset = &v
 		default:
 			return c, fmt.Errorf("constraint %q does not use offset", c.Type)
 		}
@@ -234,6 +395,19 @@ func (r yamlBoneConstraint) toConstraint() (BoneConstraint, error) {
 //   - track_to:<bone>:<target|x,y,z>[:<aimAxis>[:<upAxis>[:<influence>]]]
 //   - floor:<bone>[:<offset>[:<axis>[:<influence>]]]
 //   - two_bone_ik:<bone>:<target|x,y,z>[:<pole|x,y,z>[:<influence>[:<poleAngle>]]]
+//   - copy_transforms:<bone>:<target>[:<influence>[:<mix>[:<space>]]]
+//   - limit_location:<bone>:<minX,maxX,minY,maxY,minZ,maxZ>[:<influence>[:<space>]] (an empty bound is free)
+//   - limit_scale:<bone>:<minX,maxX,minY,maxY,minZ,maxZ>[:<influence>[:<space>]] (an empty bound is free)
+//   - limit_distance:<bone>:<target|x,y,z>[:<distance>[:<mode>[:<influence>]]]
+//   - maintain_volume:<bone>[:<mode>[:<freeAxis>[:<volume>[:<influence>]]]]
+//   - locked_track:<bone>:<target|x,y,z>[:<aimAxis>[:<lockAxis>[:<influence>]]]
+//   - stretch_to:<bone>:<target|x,y,z>[:<restLength>[:<volume>[:<bulge>[:<influence>]]]]
+//   - child_of:<bone>:<target>[:<influence>[:<inverseFrame>[:<useLocation>[:<useRotation>[:<useScale>]]]]]
+//   - transformation:<bone>:<target>:<from>:<minX,maxX,minY,maxY,minZ,maxZ>:<to>:<minX,maxX,minY,maxY,minZ,maxZ>[:<influence>[:<mix>[:extrapolate]]]
+//   - follow_path:<bone>:<x,y,z;x,y,z;...|node,node,...>[:<offset|animate>[:<forwardAxis>[:<influence>]]]
+//   - clamp_to:<bone>:<x,y,z;x,y,z;...|node,node,...>[:<mainAxis>[:<influence>]]
+//   - pivot:<bone>[:<target|x,y,z>[:<offset x,y,z>[:<rotationRange>[:<influence>]]]]
+//   - shrinkwrap:<bone>:<meshNode>[:<mode>[:<distance>[:<influence>]]]
 func ParseConstraintRule(rule string) (BoneConstraint, error) {
 	var c BoneConstraint
 	parts := strings.Split(rule, ":")
@@ -470,7 +644,10 @@ func ParseConstraintRule(rule string) (BoneConstraint, error) {
 		}
 
 	default:
-		return c, fmt.Errorf("unknown constraint type %q (want copy_location, copy_rotation, copy_scale, limit_rotation, damped_track, track_to, floor or two_bone_ik)", c.Type)
+		if isBlenderConstraint(c.Type) {
+			return c, parseBlenderConstraintRule(rule, parts, &c)
+		}
+		return c, fmt.Errorf("unknown constraint type %q (want %s)", c.Type, constraintTypeList)
 	}
 	return c, nil
 }
@@ -498,6 +675,7 @@ type resolvedConstraint struct {
 	pole             int // -1 when PolePos or default pole is used
 	polePos          *math3d.Vec3
 	poleAngle        float32
+	blender          *blenderConstraint // state of the constraints beyond the original eight
 }
 
 // ApplyConstraints evaluates o.Constraints in stack order on every sampled frame of o.Clip and bakes the resulting glTF animation.
@@ -530,7 +708,7 @@ func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scene.GLBNodeAnim
 	resolved := make([]resolvedConstraint, len(o.Constraints))
 	affected := make([]bool, rig.JointCount())
 	for i, c := range o.Constraints {
-		rc, err := resolveConstraint(rp, bm, c)
+		rc, err := resolveConstraint(rp, bm, doc, c)
 		if err != nil {
 			return none, rep, fmt.Errorf("clip constrain: constraint[%d] (%s): %w", i, c.Type, err)
 		}
@@ -569,13 +747,27 @@ func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scene.GLBNodeAnim
 		return none, rep, fmt.Errorf("clip constrain: %q has no length", o.Clip)
 	}
 
+	// child_of's set inverse reads the target as the stack before it leaves it at the inverse frame.
+	for i, rc := range resolved {
+		if rc.blender == nil || !rc.blender.setInverse {
+			continue
+		}
+		t := min(dur, max(0, float64(rc.blender.inverseFrame)/float64(o.FPS)))
+		player.Seek(time.Duration(math.Round(t * float64(time.Second))))
+		local := slices.Clone(player.LocalTransforms())
+		for _, prev := range resolved[:i] {
+			evaluateConstraintAt(rp, local, prev, t/dur)
+		}
+		setChildOfInverse(rp.globals(local), rc)
+	}
+
 	c := sampledClip{times: frameTimes(dur, o.FPS)}
 	c.frames = make([][]math3d.Transform, len(c.times))
 	for k, t := range c.times {
 		player.Seek(time.Duration(math.Round(min(dur, max(0, t)) * float64(time.Second))))
 		local := slices.Clone(player.LocalTransforms())
 		for _, rc := range resolved {
-			evaluateConstraint(rp, local, rc)
+			evaluateConstraintAt(rp, local, rc, min(1, max(0, t/dur)))
 		}
 		c.frames[k] = local
 	}
@@ -604,7 +796,7 @@ func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scene.GLBNodeAnim
 	return an, rep, nil
 }
 
-func resolveConstraint(rp *rigPose, bm *anim3d.BoneMap, c BoneConstraint) (resolvedConstraint, error) {
+func resolveConstraint(rp *rigPose, bm *anim3d.BoneMap, doc *gltf.Document, c BoneConstraint) (resolvedConstraint, error) {
 	typ := strings.ToLower(strings.TrimSpace(c.Type))
 	rc := resolvedConstraint{
 		typ:    typ,
@@ -864,7 +1056,15 @@ func resolveConstraint(rp *rigPose, bm *anim3d.BoneMap, c BoneConstraint) (resol
 		rc.poleAngle = float32(c.PoleAngle * math.Pi / 180.0)
 
 	default:
-		return rc, fmt.Errorf("unknown constraint type %q (want copy_location, copy_rotation, copy_scale, limit_rotation, damped_track, track_to, floor or two_bone_ik)", c.Type)
+		if isBlenderConstraint(typ) {
+			bc, err := resolveBlenderConstraint(rp, bm, doc, c, &rc, resolveTargetOrPos, resolveSpace)
+			if err != nil {
+				return rc, err
+			}
+			rc.blender = bc
+			return rc, nil
+		}
+		return rc, fmt.Errorf("unknown constraint type %q (want %s)", c.Type, constraintTypeList)
 	}
 	return rc, nil
 }
