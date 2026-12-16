@@ -115,7 +115,8 @@ func EncodeOBJ(b *scenemodel.Built, opts SolidOptions) ([]byte, []MeshFile, int,
 			hasUV := len(m.UVs) == len(m.Positions)
 			if hasUV {
 				for _, uv := range m.UVs {
-					fmt.Fprintf(&buf, "vt %.6g %.6g\n", cleanZero(uv.X), cleanZero(uv.Y))
+					// OBJ puts the texture origin at the bottom left and glTF at the top left, so V flips, as the OBJ importer flips it back.
+					fmt.Fprintf(&buf, "vt %.6g %.6g\n", cleanZero(uv.X), cleanZero(1-uv.Y))
 				}
 			}
 			hasNorm := len(m.Normals) == len(m.Positions)

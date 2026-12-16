@@ -235,6 +235,8 @@ type SolidIssue struct {
 	OrientationErrors int
 	InvertedShells    int
 	Edges             [][2]Vec
+	// Omitted says Encode3MF left the object out because it has fewer triangles than a 3MF mesh object may.
+	Omitted bool
 }
 
 const maxIssueEdges = 4
@@ -257,6 +259,9 @@ func (i SolidIssue) String() string {
 			es[k] = fmt.Sprintf("(%g, %g, %g)-(%g, %g, %g)", e[0][0], e[0][1], e[0][2], e[1][0], e[1][1], e[1][2])
 		}
 		msg += "; first at " + strings.Join(es, ", ") + " (world metres)"
+	}
+	if i.Omitted {
+		msg += "; left out of the 3MF, which needs at least 4 triangles per object"
 	}
 	return msg
 }
