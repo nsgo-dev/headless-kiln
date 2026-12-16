@@ -87,7 +87,7 @@ func TestExportUSD(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"unknown extension", []string{"-o", filepath.Join(dir, "lift.fbx")}, "must end with .glb, .obj, .stl, .3mf, .step, .usda or .usdz"},
+		{"unknown extension", []string{"-o", filepath.Join(dir, "lift.dae")}, "must end with .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz"},
 		{"unit", []string{"-o", usda, "-unit", "mm"}, "-unit does not apply to .usda"},
 		{"clip on obj", []string{"-o", filepath.Join(dir, "lift.obj"), "-clip", "rise"}, "-clip applies only to .usda and .usdz"},
 		{"missing clip", []string{"-o", usda, "-anim", cutPath, "-clip", "nope"}, `-clip "nope" names no clip; the clips are lift`},
