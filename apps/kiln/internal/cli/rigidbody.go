@@ -45,6 +45,8 @@ type rigidbodyResult struct {
 	Constraints []scene.RigidConstraintReport `json:"constraints,omitempty"`
 	Broken      int                           `json:"broken,omitempty"`
 	Breaks      []scene.RigidBreakFrame       `json:"breaks,omitempty"`
+	// Fields appear only when force fields act on the world.
+	Fields []scene.ForceField `json:"fields,omitempty"`
 }
 
 func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
@@ -79,6 +81,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 		connectThr   float64
 		connectPat   string
 		connectTol   float64
+		fields       forceFieldFlags
 	)
 	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: <globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions}")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the input with the baked clip added (default out/<name>-rigidbody.glb)")
@@ -109,6 +112,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&connectThr, "connect-threshold", scene.DefaultRigidBreakThreshold, "breaking `impulse` in N*s of each -connect link per substep; 0 makes them unbreakable")
 	fs.StringVar(&connectPat, "connect-pattern", scene.RigidConnectAll, "-connect `pattern`: all links every touching pair, nearest only the shortest links that still join each touching cluster")
 	fs.Float64Var(&connectTol, "connect-tolerance", scene.DefaultRigidConnectTolerance, "widest gap in `metres` between two colliders that -connect still treats as touching")
+	fs.Var(&fields, "field", forceFieldUsage+"; pushes every active body at its centre of mass, and a -bodies file takes the same keys in a fields list")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -215,6 +219,11 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 				return usagef("-bodies %s: %v", bodiesPath, err)
 			}
 		}
+		flagFields, err := fields.parse()
+		if err != nil {
+			return err
+		}
+		allFields := append(spec.Fields, flagFields...)
 
 		doc := rigidbodyResult{
 			result:     result{Version: jsonVersion, Command: "rigidbody", Diagnostics: []diag.Diagnostic{}},
@@ -225,6 +234,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			Substeps:   substeps,
 			Iterations: iterations,
 			Bodies:     []scene.RigidBodyReport{},
+			Fields:     allFields,
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
@@ -256,6 +266,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			Rules:       spec.Bodies,
 			Constraints: spec.Constraints,
 			Connect:     conn,
+			Fields:      allFields,
 			Gravity:     gravity,
 			FPS:         fps,
 			Frames:      frames,

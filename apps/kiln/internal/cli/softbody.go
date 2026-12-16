@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 var softbodyCommand = &command{
@@ -36,6 +37,7 @@ type softBodyResult struct {
 	Bytes        int                          `json:"bytes,omitempty"`
 	Stats        *author.SoftBodyStats        `json:"stats,omitempty"`
 	VAT          *author.ClothBakeVATMetadata `json:"vat,omitempty"`
+	Fields       []scene.ForceField           `json:"fields,omitempty"`
 }
 
 func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
@@ -47,6 +49,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		out        string
 		outDir     string
 		asJSON     bool
+		fields     forceFieldFlags
 	)
 	fs.StringVar(&format, "format", string(author.ClothBakeFormatMorph), fmt.Sprintf("export `format`: %s (vat writes clothbake's bundle layout)", strings.Join(author.ClothBakeFormats(), ", ")))
 	fs.StringVar(&o.Clip, "clip", "", "embedded animation `clip` the goal follows (default the first clip; a model without clips keeps a static goal)")
@@ -71,6 +74,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&o.GroundFriction, "ground-friction", o.GroundFriction, "ground contact `friction` in [0, 1]")
 	fs.Float64Var(&o.Drop, "drop", 0, "drop the model from this `height` in metres onto the ground at frame 0")
 	fs.StringVar(&impulseStr, "impulse", "0,0,0", "initial velocity `vx,vy,vz` in m/s given to every free point")
+	fs.Var(&fields, "field", forceFieldUsage+"; pushes every free point, divided by -mass")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for -format morph unless -out-dir is set)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -format vat (vat_pos.png, vat_norm.png, softbody.json and base .glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -111,6 +115,9 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 		if o.Impulse, err = parseVec3CSV(impulseStr); err != nil {
 			return usagef("-impulse: %v", err)
 		}
+		if o.Fields, err = fields.parse(); err != nil {
+			return err
+		}
 
 		inPath := args[0]
 		sc, ds, stem, err := loadBakeInput(inPath)
@@ -128,6 +135,7 @@ func defineSoftBody(a *app, fs *flag.FlagSet) func([]string) error {
 			result: result{Version: jsonVersion, Command: "softbody", Diagnostics: ds},
 			Input:  inPath,
 			Format: string(fmtMode),
+			Fields: o.Fields,
 		}
 		if diag.HasErrors(ds) {
 			return a.finishReport(asJSON, &doc, &doc.result, nil)

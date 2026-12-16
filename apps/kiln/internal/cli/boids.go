@@ -39,6 +39,7 @@ type boidsResult struct {
 	Goal       [][3]float64           `json:"goal,omitempty"`
 	Predators  [][3]float64           `json:"predators,omitempty"`
 	Seed       int64                  `json:"seed"`
+	Fields     []scene.ForceField     `json:"fields,omitempty"`
 	Stats      scene.BoidStats        `json:"stats"`
 	Export     scene.BoidExportReport `json:"export"`
 	// Keyframes counts the clip's keyframes, after -decimate when it is set.
@@ -63,6 +64,7 @@ func defineBoids(a *app, fs *flag.FlagSet) func([]string) error {
 		scale                                            float64
 		forward                                          string
 		decimate, decimateRot                            float64
+		fields                                           forceFieldFlags
 	)
 	fs.StringVar(&agentPath, "agent", "", "boid model `file` (.glb, .gltf, .obj, .stl, *.cad.yaml, *.sculpt.yaml), facing -forward with +Y up; required")
 	fs.StringVar(&agentClip, "agent-clip", "", "agent animation `name` each boid loops from a random phase, such as a flap cycle (default: the agent's first clip)")
@@ -97,6 +99,7 @@ func defineBoids(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&spawnSizeStr, "spawn-size", "6,2,6", "spawn box size `w,h,d`")
 	fs.StringVar(&goalStr, "goal", "", "goal rule target: a point `x,y,z`, a path x,y,z;x,y,z;... travelled over the clip, or a -world node name")
 	fs.StringVar(&avoidStr, "avoid", "", "avoid rule predators: `points` x,y,z or -world node names, separated by ;")
+	fs.Var(&fields, "field", forceFieldUsage+"; accelerates every boid after its brain steers, still capped at -max-speed")
 	fs.Float64Var(&scale, "scale", 1, "uniform boid `scale`")
 	fs.StringVar(&forward, "forward", "+z", "agent forward `axis`: +z, -z, +x or -x")
 	fs.Float64Var(&decimate, "decimate", 0, "drop keyframes within this translation error in `metres` (0 keeps every frame)")
@@ -157,6 +160,10 @@ func defineBoids(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		goalItems := splitBoidPoints(goalStr)
 		avoidItems := splitBoidPoints(avoidStr)
+		forceFields, err := fields.parse()
+		if err != nil {
+			return err
+		}
 
 		doc := boidsResult{
 			result: result{Version: jsonVersion, Command: "boids", Diagnostics: []diag.Diagnostic{}},
@@ -164,6 +171,7 @@ func defineBoids(a *app, fs *flag.FlagSet) func([]string) error {
 			World:  worldPath,
 			Rules:  rules,
 			Seed:   seed,
+			Fields: forceFields,
 		}
 
 		var world *scene.Scene
@@ -221,7 +229,7 @@ func defineBoids(a *app, fs *flag.FlagSet) func([]string) error {
 			Separation: separation, FlockRadius: flockRadius, LookAhead: lookAhead, AvoidRadius: avoidRadius,
 			AverageSpeed: avgSpeed, Wander: wander, Level: level, LeaderDistance: leaderDist,
 			SpawnCenter: spawn, SpawnSize: spawnSize, Goal: goal, Predators: predators,
-			BodyRadius: bodyRadius, Forward: forward,
+			BodyRadius: bodyRadius, Forward: forward, Fields: forceFields,
 		}
 		if err := scene.ValidateBoidOptions(&opts); err != nil {
 			return usagef("%v", strings.TrimPrefix(err.Error(), "scene: "))
@@ -274,10 +282,11 @@ func defineBoids(a *app, fs *flag.FlagSet) func([]string) error {
 			BodyRadius float64                `json:"bodyRadius"`
 			Separation float64                `json:"separation"`
 			Seed       int64                  `json:"seed"`
+			Fields     []scene.ForceField     `json:"fields,omitempty"`
 			Stats      scene.BoidStats        `json:"stats"`
 			Export     scene.BoidExportReport `json:"export"`
 			Keyframes  int                    `json:"keyframes"`
-		}{agentPath, worldPath, out, rules, doc.BodyRadius, doc.Separation, seed, res.Stats, exp, doc.Keyframes}); err != nil {
+		}{agentPath, worldPath, out, rules, doc.BodyRadius, doc.Separation, seed, opts.Fields, res.Stats, exp, doc.Keyframes}); err != nil {
 			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(reportPath), 0o755); err != nil {
