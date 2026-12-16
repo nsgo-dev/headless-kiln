@@ -18558,6 +18558,33 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-strength factor` | `1` | blend factor in \[0, 1\] between the input and the full deformation |
 | `-vgroup channel` |  | limit the deformation by a per-vertex weight channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 
+## kiln meshcache
+
+Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2 or MDD.
+
+```sh
+kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cache .pc2\|.mdd` |  | apply: the .pc2\|.mdd cache file to read |
+| `-clip name` |  | apply: name of the baked clip (default meshcache); export: embedded clip name to sample (default the first) |
+| `-deform-mode mode` | `overwrite` | apply: mode overwrite moves vertices to the cache, integrate adds the cache's offset from its frame 0 to the mesh |
+| `-eval-frame frame` |  | apply: cache frame custom play mode evaluates, fractional between frames |
+| `-factor factor` | `1` | apply: blend factor from the mesh (0) to the cached result (1) |
+| `-flip-axis axes` |  | Kiln axes (any of x, y, z) negated after the axis conversion |
+| `-forward-axis axis` | `-z` | the cache's forward axis (x, y, z, -x, -y, -z), which maps to Kiln's -z; y with -up-axis z reads Blender object space |
+| `-fps N` | `30` | frames per second N of the applied clip or the exported samples (1-240) |
+| `-frame-scale scale` | `1` | apply: cache frames per scene frame, the scale scene frame f reads cache frame scale\*f - frame-start at |
+| `-frame-start frame` |  | apply: scene frame the cache's frame 0 plays at (scene play mode) |
+| `-interpolation mode` | `linear` | apply: mode none reads the nearest cache frame, linear blends the two around it |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | apply: output file .glb (default out/\<name>-meshcache.glb); export: the .pc2 or .mdd file to write (required) |
+| `-play-mode mode` | `scene` | apply: mode scene keys a clip over the cache, custom bakes the frame -eval-frame into the mesh |
+| `-space space` | `object` | space of the cache positions: object (each mesh's node space) or world (against the rest-pose transforms) |
+| `-up-axis axis` | `y` | the cache's up axis, which maps to Kiln's y |
+
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
