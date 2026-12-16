@@ -12,6 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // SkinBindSkeleton selects how BindSkin constructs or acquires the skeleton.
@@ -34,6 +36,8 @@ const (
 	SkinBindMethodHeat SkinBindMethod = "heat"
 	// SkinBindMethodDistance computes smooth inverse-distance weights to bone segments.
 	SkinBindMethodDistance SkinBindMethod = "distance"
+	// SkinBindMethodBoneHeat is Blender's "With Automatic Weights": bone heat solved over the cotangent Laplacian, with heat only from the bones each vertex sees (scene.BoneHeatWeights).
+	SkinBindMethodBoneHeat SkinBindMethod = "bone-heat"
 )
 
 const (
@@ -93,8 +97,10 @@ func ParseSkinBindMethod(s string) (SkinBindMethod, error) {
 		return SkinBindMethodHeat, nil
 	case SkinBindMethodDistance:
 		return SkinBindMethodDistance, nil
+	case SkinBindMethodBoneHeat:
+		return SkinBindMethodBoneHeat, nil
 	default:
-		return "", fmt.Errorf("unknown method %q (want heat or distance)", s)
+		return "", fmt.Errorf("unknown method %q (want heat, distance or bone-heat)", s)
 	}
 }
 
@@ -106,7 +112,7 @@ type SkinBindOptions struct {
 	Bones int
 	// RigSource, when non-nil, copies the skeleton hierarchy from an existing rigged scene instead of fitting a preset.
 	RigSource *scenemodel.Built
-	// Method selects "heat" (default) or "distance".
+	// Method selects "heat" (default), "distance" or "bone-heat".
 	Method SkinBindMethod
 	// SmoothIters is the number of Laplacian heat-diffusion passes (defaults to DefaultSkinBindSmoothIters unless SmoothItersSet is true).
 	SmoothIters    int
@@ -139,6 +145,8 @@ type SkinBindReport struct {
 	SmoothIters        int                  `json:"smoothIters"`
 	Falloff            float64              `json:"falloff"`
 	Bones              []SkinBindBoneReport `json:"bones"`
+	// NoVisibleBone counts, for bone-heat, the vertices that saw no bone through the mesh and took their nearest bones as heat sources instead.
+	NoVisibleBone int `json:"noVisibleBone,omitempty"`
 }
 
 type skinBindBone struct {
@@ -325,7 +333,21 @@ func BindSkin(b *scenemodel.Built, opts SkinBindOptions) (SkinBindReport, error)
 	}
 
 	var groupWeights [][]float64
+	noVisible := 0
 	switch method {
+	case SkinBindMethodBoneHeat:
+		groupTris := make([][3]int, len(triangles))
+		for i, t := range triangles {
+			groupTris[i] = [3]int{vertToGroup[t[0]], vertToGroup[t[1]], vertToGroup[t[2]]}
+		}
+		heads, tails := make([][3]float64, nBones), make([][3]float64, nBones)
+		for i, bn := range bones {
+			heads[i], tails[i] = bn.head, bn.tail
+		}
+		res := scene.BoneHeatWeights(groupPos, groupTris, heads, tails)
+		groupWeights, noVisible = res.Weights, res.NoVisibleBone
+		// Bone heat has no passes or falloff to report.
+		smoothIters, falloff = 0, 0
 	case SkinBindMethodDistance:
 		groupWeights = solveDistanceWeights(dists, falloff, diag)
 	case SkinBindMethodHeat:
@@ -474,6 +496,7 @@ func BindSkin(b *scenemodel.Built, opts SkinBindOptions) (SkinBindReport, error)
 		WeightNormMaxError: maxNormErr,
 		SmoothIters:        smoothIters,
 		Falloff:            falloff,
+		NoVisibleBone:      noVisible,
 		Bones:              boneReports,
 	}
 	return rep, nil
