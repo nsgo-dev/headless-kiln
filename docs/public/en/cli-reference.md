@@ -7732,6 +7732,43 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-push stiffness` | `0.5` | edge spring stiffness when compressed, in \[0, 1\] |
 | `-substeps steps` | `8` | fixed solver steps per frame (1-64) |
 
+## kiln rigidbody
+
+Simulate a Blender-style rigid body world and bake every active body's motion into an animation clip.
+
+```sh
+kiln rigidbody [flags] <scene.yaml|model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angular-damping fraction` | `0.1` | default fraction of angular velocity lost per second, in \[0, 1\] |
+| `-angular-velocity x,y,z` | `0,0,0` | default initial angular velocity x,y,z in rad/s |
+| `-bodies file` |  | YAML or JSON file of per-node rules: a bodies list of {match: \<glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation}; later rules win over earlier ones and over the flags |
+| `-bounciness e` |  | default restitution e in \[0, 1\]; a contact uses the larger of both bodies' |
+| `-clip name` | `rigidbody` | name of the baked clip |
+| `-deactivation` | `true` | let resting bodies fall asleep (Blender's Enable Deactivation) |
+| `-decimate tolerance` |  | drop keys a linear blend reproduces within this translation tolerance in metres (0 keeps every frame) |
+| `-decimate-rot degrees` | `0.25` | rotation tolerance in degrees for -decimate |
+| `-explode x,y,z` |  | explosion centre x,y,z in metres: each active body gets -force away from it at frame 0 |
+| `-force N*s` |  | explosion impulse in N\*s, divided by the squared distance beyond 1 m (needs -explode) |
+| `-fps rate` | `24` | frame rate of the baked clip, in frames per second |
+| `-frames N` | `250` | frames N to simulate; the clip keys frames 0 to N |
+| `-friction coefficient` | `0.5` | default Coulomb friction coefficient (>= 0); a contact uses the geometric mean of both bodies' |
+| `-gravity x,y,z` | `0,-9.81,0` | world gravity x,y,z in m/s^2 |
+| `-ground` |  | add an invisible static ground plane at -ground-y |
+| `-ground-y metres` |  | height of the -ground plane in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-linear-damping fraction` | `0.04` | default fraction of linear velocity lost per second, in \[0, 1\] |
+| `-mass kg` | `1` | default mass in kg (> 0) |
+| `-o file` |  | output file (.glb): the input with the baked clip added (default out/\<name>-rigidbody.glb) |
+| `-shape shape` | `convex` | default collision shape fitted in each node's frame: box, sphere, capsule, convex or mesh (passive only) |
+| `-solver-iterations N` | `10` | constraint solver iterations N per substep |
+| `-source-clip name` |  | input clip name that animated passive bodies follow (default the first) |
+| `-substeps N` | `10` | simulation substeps N per frame |
+| `-type type` | `active` | default body type: active (simulated and keyed), passive (a collider, static or animated) or none (left out) |
+| `-velocity x,y,z` | `0,0,0` | default initial velocity x,y,z in m/s |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
