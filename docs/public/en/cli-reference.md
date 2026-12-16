@@ -7961,6 +7961,27 @@ kiln text3d [flags]
 | `-valign string` | `baseline` | vertical alignment on Y = 0: baseline (of the first line), top, center or bottom |
 | `-word-spacing factor` | `1` | advance factor of whitespace |
 
+## kiln surfacedeform
+
+Blender-style Surface Deform: bind a mesh to a target surface at rest and follow the target's deformation, as moved geometry, same-named morph targets for each of the target's, or per-frame morph targets for a target clip.
+
+```sh
+kiln surfacedeform [flags] <mesh.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bind-max-dist metres` |  | leave vertices farther than this many metres from the target unbound and unmoved (0 binds all) |
+| `-clip clip` |  | embedded glTF clip of the target to bake into one morph target per frame and a same-named clip playing them |
+| `-falloff power` | `4` | interpolation falloff power: higher binds each vertex more tightly to its nearest faces (> 0) |
+| `-fps rate` | `30` | sampling rate in frames per second for -clip |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-morphs` |  | write a same-named morph target onto the mesh for every morph target of the target |
+| `-o file` |  | output GLB file (default out/\<name>-surfacedeform.glb) |
+| `-strength factor` | `1` | displacement factor: 0 keeps the mesh, 1 follows the target |
+| `-target file` |  | target mesh file in its rest state (.glb, .gltf, .obj, .stl or \*.scene.yaml), required |
+| `-target-deformed file` |  | deformed target file with the rest target's parts and vertex counts; the mesh's geometry follows it |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
