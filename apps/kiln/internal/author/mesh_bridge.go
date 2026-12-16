@@ -48,6 +48,11 @@ type MeshBridgeOptions struct {
 	// RecomputeNormals recomputes smooth area-weighted normals on the bridged
 	// geometry (default true).
 	RecomputeNormals bool
+	// Merge welds each paired loop onto one shared ring instead of adding faces
+	// (Blender Bridge Edge Loops "Merge"); both loops need the same vertex count.
+	Merge bool
+	// MergeFactor places the merged ring between Loop A (0) and Loop B (1).
+	MergeFactor float64
 }
 
 // DefaultMeshBridgeOptions returns the default options for BridgeMeshBuilt and BridgeMeshGLB.
@@ -58,6 +63,7 @@ func DefaultMeshBridgeOptions() MeshBridgeOptions {
 		Twist:            0,
 		AllPairs:         false,
 		RecomputeNormals: true,
+		MergeFactor:      0.5,
 	}
 }
 
@@ -73,6 +79,7 @@ type MeshBridgeReport struct {
 	Segments        int     `json:"segments"`
 	Smooth          float64 `json:"smooth"`
 	Twist           int     `json:"twist"`
+	MergedVertices  int     `json:"mergedVertices,omitempty"`
 }
 
 func mbrgValidateOptions(o MeshBridgeOptions) error {
@@ -81,6 +88,9 @@ func mbrgValidateOptions(o MeshBridgeOptions) error {
 	}
 	if !mbrgIsFiniteFloat(o.Smooth) || o.Smooth < mbrgMinSmooth || o.Smooth > mbrgMaxSmooth {
 		return fmt.Errorf("meshbridge: smooth must be finite and in [%v, %v], got %v", mbrgMinSmooth, mbrgMaxSmooth, o.Smooth)
+	}
+	if !mbrgIsFiniteFloat(o.MergeFactor) || o.MergeFactor < 0 || o.MergeFactor > 1 {
+		return fmt.Errorf("meshbridge: merge factor must be finite and in [0, 1], got %v", o.MergeFactor)
 	}
 	return nil
 }
@@ -219,9 +229,18 @@ func BridgeMeshBuilt(b *scenemodel.Built, opts MeshBridgeOptions) (MeshBridgeRep
 	}
 
 	addedTris := 0
+	mergedVerts := 0
 	for _, pair := range pairs {
 		la := loops[pair.a]
 		lb := loops[pair.b]
+		if opts.Merge {
+			n, err := mbrgMergePair(parts, la, lb, opts)
+			if err != nil {
+				return MeshBridgeReport{}, err
+			}
+			mergedVerts += n
+			continue
+		}
 		targetRef := parts[la.partRefIdx]
 		nAdded := mbrgBridgePairIntoPart(targetRef, la, lb, opts)
 		addedTris += nAdded
@@ -236,6 +255,7 @@ func BridgeMeshBuilt(b *scenemodel.Built, opts MeshBridgeOptions) (MeshBridgeRep
 		Segments:        opts.Segments,
 		Smooth:          mbrgCleanZero64(opts.Smooth),
 		Twist:           opts.Twist,
+		MergedVertices:  mergedVerts,
 	}, nil
 }
 
@@ -1056,6 +1076,55 @@ func mbrgBridgePairIntoPart(
 	}
 	m.Indices = outIndices
 	return len(newTris)
+}
+
+// mbrgMergePair collapses two aligned loops of equal size onto one shared ring
+// at MergeFactor between them. Every vertex coincident with a loop vertex moves
+// with it, so split normals and UV seams on either side stay welded.
+func mbrgMergePair(parts []mbrgPartRef, loopA, loopB mbrgLoop, opts MeshBridgeOptions) (int, error) {
+	nA, nB := len(loopA.verts), len(loopB.verts)
+	if nA != nB {
+		return 0, fmt.Errorf("meshbridge: merge needs loops with the same vertex count, got %d and %d", nA, nB)
+	}
+	alignedB := mbrgAlignLoopB(loopA.verts, loopB.verts, opts.Twist)
+
+	// Targets per part, keyed by the welded world position of the moving vertex.
+	targets := map[int]map[mbrgPosKey][3]float64{}
+	add := func(ref int, from, to [3]float64) {
+		if targets[ref] == nil {
+			targets[ref] = map[mbrgPosKey][3]float64{}
+		}
+		targets[ref][mbrgQuantizePos(from[0], from[1], from[2])] = to
+	}
+	for i := 0; i < nA; i++ {
+		to := mbrgLerp3(loopA.verts[i].pos, alignedB[i].pos, opts.MergeFactor)
+		add(loopA.partRefIdx, loopA.verts[i].pos, to)
+		add(loopB.partRefIdx, alignedB[i].pos, to)
+	}
+
+	refs := make([]int, 0, len(targets))
+	for ref := range targets {
+		refs = append(refs, ref)
+	}
+	sort.Ints(refs)
+	moved := 0
+	for _, ref := range refs {
+		pr := parts[ref]
+		m := &pr.part.Mesh
+		for vi, p := range m.Positions {
+			wp := p
+			if !pr.isIdent {
+				wp = pr.wm.TransformPoint(p)
+			}
+			to, ok := targets[ref][mbrgQuantizePos(float64(wp.X), float64(wp.Y), float64(wp.Z))]
+			if !ok {
+				continue
+			}
+			m.Positions[vi] = mbrgWorldPointToLocal(to, pr.invWM, pr.isIdent)
+			moved++
+		}
+	}
+	return moved, nil
 }
 
 // --- Helpers ---
