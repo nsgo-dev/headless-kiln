@@ -113,13 +113,15 @@ func unsubdivSharedBorders(parts []scenemodel.Part) map[pdecPosKey]bool {
 	seen := map[pdecPosKey]int{}
 	for pi := range parts {
 		m := parts[pi].Mesh
-		if len(m.Indices) < 3 {
+		// Unindexed parts (a reloaded .glb without normals is unrolled to one vertex per corner) still share borders.
+		idx := clothBakeTriIndices(&m)
+		if len(idx) < 3 {
 			continue
 		}
 		uses := map[[2]pdecPosKey]int{}
-		for i := 0; i+2 < len(m.Indices); i += 3 {
+		for i := 0; i+2 < len(idx); i += 3 {
 			for k := range 3 {
-				a, b := m.Indices[i+k], m.Indices[i+(k+1)%3]
+				a, b := idx[i+k], idx[i+(k+1)%3]
 				if int(a) >= len(m.Positions) || int(b) >= len(m.Positions) {
 					continue
 				}
