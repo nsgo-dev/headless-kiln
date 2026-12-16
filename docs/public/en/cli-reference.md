@@ -8337,6 +8337,29 @@ kiln vbake [flags] <scene.yaml|model>
 | `-subdivide-max-edge length` |  | first split baked edges longer than this length in scene units so lighting resolves (0 = off) |
 | `-type type` | `combined` | bake type: combined (lit albedo plus emission), diffuse (direct plus indirect light), direct, indirect, ao or shadow |
 
+## kiln dqs
+
+Skin a model by dual quaternions, Blender's Armature modifier with Preserve Volume, so twisted and bent joints keep their volume: freeze one pose into a static mesh, or bake a whole clip's difference from linear blend skinning into per-frame morph targets that keep the skin.
+
+```sh
+kiln dqs [flags] <rig.glb|.gltf>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-all` |  | bake each frame of -clip's difference from linear blend skinning into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose |
+| `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (default the first clip, or the rest pose when there is none) |
+| `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
+| `-frame frame` |  | 0-based pose frame at frame/fps within -clip; excludes -time |
+| `-invert-vgroup` |  | invert the -vgroup weights |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix amount` | `1` | amount in \[0, 1\] from linear blend (0) to dual quaternion skinning (1); Blender has no such control |
+| `-name prefix` | `dqs` | -all: morph target name prefix; targets are \<prefix>.\<clip>.\<frame> |
+| `-o .glb` |  | output .glb (default out/\<name>-dqs.glb) |
+| `-pose file` |  | \*.pose.yaml file (from kiln pose save) to pose the rig with instead of -clip |
+| `-time seconds` |  | pose time in seconds within -clip; excludes -frame |
+| `-vgroup channel` |  | limit the effect per vertex by a channel: joint:\<name> (its skin weight) or color:r\|g\|b\|a |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
