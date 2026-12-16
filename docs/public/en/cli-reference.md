@@ -7982,6 +7982,25 @@ kiln surfacedeform [flags] <mesh.glb>
 | `-target file` |  | target mesh file in its rest state (.glb, .gltf, .obj, .stl or \*.scene.yaml), required |
 | `-target-deformed file` |  | deformed target file with the rest target's parts and vertex counts; the mesh's geometry follows it |
 
+## kiln ikchain
+
+Bake Blender-style Inverse Kinematics constraints on bone chains of any length (tails, tentacles, arms, legs) into a .glb clip.
+
+```sh
+kiln ikchain [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip clip` |  | animation clip to sample and write (defaults to the first) |
+| `-fps second` | `30` | samples per second added to the clip's key times (0 to 240; 0 samples at key times only), also the rate of -new-clip |
+| `-frames count` |  | sample count of a -new-clip clip |
+| `-ik constraint` |  | inline IK constraint (repeatable, solved after the -iks file), e.g. 'tip=Hand; chain=3; target=Ball; pole=Elbow; limit=Forearm x:0,150'; a target or pole is a node, x,y,z or t:x,y,z\|t:x,y,z, influence a number or t:v,t:v |
+| `-iks file` |  | YAML or JSON file listing IK constraints, solved in order each frame: {name, tip, chain (0 = to the root), useTail, target and pole (a node, \[x, y, z\] or {path: \[{time, point}\]}), poleAngle (degrees), iterations, tolerance, weight, rotationWeight, stretch, influence (a number or \[{time, value}\]), bones: {\<bone or \*>: {stiffness: {x, y, z}, lock: \[x, y, z\], limit: {x: \[min, max\]} (degrees from rest), stretch}}} |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-new-clip name` |  | create a clip of this name from the rest pose instead, with -frames samples at -fps |
+| `-o file` |  | output file (.glb), required |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
