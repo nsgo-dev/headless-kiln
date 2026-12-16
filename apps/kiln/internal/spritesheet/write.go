@@ -23,7 +23,7 @@ func DepthAtlasPath(png string) string {
 	return strings.TrimSuffix(png, filepath.Ext(png)) + "_depth.png"
 }
 
-// Write writes r's sheet to png (along with any companion normal and depth atlases), its atlas in format beside it (AtlasPath) and the sheet's NSGo Game import sidecar, and returns the paths of the atlas and the sidecar ("" when there was nothing to put in one).
+// Write writes r's sheet to png (along with any companion normal, depth and motion atlases), its atlas in format beside it (AtlasPath) and the sheet's NSGo Game import sidecar, and returns the paths of the atlas and the sidecar ("" when there was nothing to put in one).
 func (r *Result) Write(png, format string) (atlas, sidecar string, err error) {
 	if err := os.MkdirAll(filepath.Dir(png), 0o755); err != nil {
 		return "", "", err
@@ -38,6 +38,11 @@ func (r *Result) Write(png, format string) (atlas, sidecar string, err error) {
 	}
 	if r.DepthSheet != nil {
 		if err := media.WritePNG(DepthAtlasPath(png), r.DepthSheet); err != nil {
+			return "", "", err
+		}
+	}
+	if r.MotionSheet != nil {
+		if err := media.WritePNG(MotionAtlasPath(png), r.MotionSheet); err != nil {
 			return "", "", err
 		}
 	}

@@ -101,6 +101,8 @@ type Result struct {
 	Sheet       *image.RGBA
 	NormalSheet *image.RGBA
 	DepthSheet  *image.RGBA
+	// MotionSheet holds screen-space motion vectors for frame blending, written by Flipbook only.
+	MotionSheet *image.RGBA
 	Atlas       *Atlas
 	Diagnostics []diag.Diagnostic
 	Device      render.DeviceInfo

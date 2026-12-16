@@ -1,0 +1,90 @@
+package spritesheet
+
+import (
+	"image"
+	"path/filepath"
+	"runtime"
+	"strings"
+)
+
+// MotionAtlasPath is the companion motion-vector PNG written beside the sheet at png.
+func MotionAtlasPath(png string) string {
+	return strings.TrimSuffix(png, filepath.Ext(png)) + "_motion.png"
+}
+
+// FlipbookOptions describes a sheet of already rendered frames that play as one clip, such as a simulation baked frame by frame.
+type FlipbookOptions struct {
+	// Name names the clip and prefixes every frame's name.
+	Name string
+	// Image is the sheet's file name the atlas refers to; the companion atlases are named after it.
+	Image string
+	// Cols is the number of columns the frames fill row by row from the top left.
+	Cols int
+	FPS  int
+	Loop bool
+	// PivotX and PivotY are each frame's anchor as a fraction of the cell from its top left.
+	PivotX, PivotY float64
+}
+
+// Flipbook packs frames, all of one size, into a grid sheet of o.Cols columns with an atlas listing them as one clip, the layout and atlas kiln sprite writes for an animated sprite of one direction. normals and motion, when not nil, hold a companion frame for every frame, packed the same way into NormalSheet and MotionSheet.
+func Flipbook(frames, normals, motion []*image.RGBA, o FlipbookOptions) *Result {
+	w, h := frames[0].Rect.Dx(), frames[0].Rect.Dy()
+	cols := max(1, min(o.Cols, len(frames)))
+	rows := (len(frames) + cols - 1) / cols
+	at := &Atlas{
+		Version:      1,
+		Image:        o.Image,
+		CellWidth:    w,
+		CellHeight:   h,
+		Directions:   1,
+		FramesPerDir: len(frames),
+		FPS:          o.FPS,
+		Loop:         o.Loop,
+		Ortho:        true,
+		Clips:        []ClipInfo{{Name: o.Name, Frames: len(frames), Loop: o.Loop}},
+		Renderer:     Renderer{Device: "cpu", GOARCH: runtime.GOARCH},
+	}
+	tag := frameName(0, o.Name)
+	for i := range frames {
+		at.Frames = append(at.Frames, Frame{
+			Name:      frameName(i+1, o.Name),
+			Clip:      o.Name,
+			Direction: DirectionName(0, 1),
+			Frame:     i + 1,
+			X:         i % cols * w,
+			Y:         i / cols * h,
+			W:         w,
+			H:         h,
+			PivotX:    round4(o.PivotX),
+			PivotY:    round4(o.PivotY),
+			source:    -1,
+			tag:       tag,
+			loop:      o.Loop,
+		})
+	}
+	grid := image.Rect(0, 0, cols*w, rows*h)
+	pack := func(cells []*image.RGBA) *image.RGBA {
+		if cells == nil {
+			return nil
+		}
+		out := image.NewRGBA(grid)
+		for i, c := range cells {
+			x, y := i%cols*w, i/cols*h
+			for row := range h {
+				s := c.PixOffset(c.Rect.Min.X, c.Rect.Min.Y+row)
+				d := out.PixOffset(x, y+row)
+				copy(out.Pix[d:d+4*w], c.Pix[s:s+4*w])
+			}
+		}
+		return out
+	}
+	res := &Result{Sheet: pack(frames), NormalSheet: pack(normals), MotionSheet: pack(motion), Atlas: at, Workers: 1}
+	res.Sheet = Layout(res.Sheet, at, false, false)
+	if res.NormalSheet != nil {
+		at.NormalAtlas = NormalAtlasPath(o.Image)
+	}
+	if res.MotionSheet != nil {
+		at.MotionAtlas = MotionAtlasPath(o.Image)
+	}
+	return res
+}
