@@ -1,0 +1,833 @@
+package scene
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"slices"
+	"strings"
+)
+
+// Boid rule names, in the order Blender lists them in a boid brain.
+const (
+	BoidRuleGoal           = "goal"
+	BoidRuleAvoid          = "avoid"
+	BoidRuleAvoidCollision = "avoid_collision"
+	BoidRuleSeparate       = "separate"
+	BoidRuleFlock          = "flock"
+	BoidRuleFollowLeader   = "follow_leader"
+	BoidRuleAverageSpeed   = "average_speed"
+)
+
+// Boid rule evaluation modes, Blender's ruleset types.
+const (
+	BoidEvalFuzzy   = "fuzzy"
+	BoidEvalRandom  = "random"
+	BoidEvalAverage = "average"
+)
+
+// BoidRules lists every rule SimulateBoids knows.
+var BoidRules = []string{BoidRuleSeparate, BoidRuleFlock, BoidRuleGoal, BoidRuleAvoid, BoidRuleAvoidCollision, BoidRuleFollowLeader, BoidRuleAverageSpeed}
+
+// BoidEvals lists the rule evaluation modes.
+var BoidEvals = []string{BoidEvalFuzzy, BoidEvalRandom, BoidEvalAverage}
+
+// Blender's boid defaults where Kiln has the same setting; the rest are chosen for game-scale flocks in metres.
+const (
+	DefaultBoidCount          = 24
+	DefaultBoidFrames         = 120
+	DefaultBoidFPS            = 24.0
+	DefaultBoidSubsteps       = 2
+	DefaultBoidMaxSpeed       = 10.0
+	DefaultBoidMinSpeed       = 0.0
+	DefaultBoidMaxAcc         = 0.5
+	DefaultBoidMaxAngVel      = 0.5
+	DefaultBoidBanking        = 1.0
+	DefaultBoidPitch          = 1.0
+	DefaultBoidFuzziness      = 0.5
+	DefaultBoidSeparation     = 1.0
+	DefaultBoidFlockRadius    = 4.0
+	DefaultBoidLookAhead      = 1.0
+	DefaultBoidAvoidRadius    = 6.0
+	DefaultBoidAverageSpeed   = 0.5
+	DefaultBoidWander         = 0.1
+	DefaultBoidLeaderDistance = 1.5
+)
+
+const boidGravity = 9.81
+
+// BoidRuleWeight is one rule of a boid brain with its weight: the share of its steering applied in fuzzy and random modes, its share of the mean in average mode, and its chance of being picked in random mode.
+type BoidRuleWeight struct {
+	Rule   string  `json:"rule"`
+	Weight float64 `json:"weight"`
+}
+
+// BoidOptions configures SimulateBoids. Speeds are metres per second; MinSpeed, MaxAcc and MaxAngVel are relative, as in Blender: MinSpeed and MaxAcc (per second) to MaxSpeed, MaxAngVel to 180 degrees per second.
+type BoidOptions struct {
+	Count    int
+	Frames   int
+	FPS      float64
+	Substeps int
+	Seed     int64
+
+	Rules     []BoidRuleWeight
+	Eval      string
+	Fuzziness float64
+
+	MaxSpeed  float64
+	MinSpeed  float64
+	MaxAcc    float64
+	MaxAngVel float64
+	Banking   float64
+	Pitch     float64
+	// Height is the clearance kept above the world's surface below a boid; it applies only with a world.
+	Height float64
+
+	// Separation is the personal space radius of the separate rule.
+	Separation float64
+	// FlockRadius is the neighbourhood of the flock rule.
+	FlockRadius float64
+	// LookAhead is how many seconds ahead avoid_collision looks for the world and other boids.
+	LookAhead float64
+	// AvoidRadius is how near a predator has to be before the avoid rule flees it.
+	AvoidRadius float64
+	// AverageSpeed is the average_speed rule's speed relative to MaxSpeed; Wander its random heading change and Level how strongly it levels the flight.
+	AverageSpeed float64
+	Wander       float64
+	Level        float64
+	// LeaderDistance is how far behind the boid ahead a follow_leader boid keeps.
+	LeaderDistance float64
+
+	SpawnCenter [3]float64
+	SpawnSize   [3]float64
+	// Goal is the goal rule's target: one point, or a path the target travels along at constant speed over the clip.
+	Goal [][3]float64
+	// Predators are the points the avoid rule flees.
+	Predators [][3]float64
+	// BodyRadius is a boid's collision radius against the world and other boids.
+	BodyRadius float64
+	// Forward is the agent model's forward axis: +z (glTF's convention), -z, +x or -x.
+	Forward string
+}
+
+// BoidResult holds one sample per boid per frame.
+type BoidResult struct {
+	Times []float64
+	Pos   [][][3]float64
+	Vel   [][][3]float64
+	Rot   [][][4]float64
+	Stats BoidStats
+}
+
+// BoidStats summarizes a SimulateBoids run.
+type BoidStats struct {
+	Count         int     `json:"count"`
+	Frames        int     `json:"frames"`
+	FPS           float64 `json:"fps"`
+	Steps         int     `json:"steps"`
+	Eval          string  `json:"eval"`
+	WorldTris     int     `json:"worldTris"`
+	MinSeparation float64 `json:"minSeparation"`
+	// MinSeparationSettled is the minimum after the first second, once the spawn has spread out.
+	MinSeparationSettled float64 `json:"minSeparationSettled"`
+	MeanSpeed            float64 `json:"meanSpeed"`
+	MaxSpeed             float64 `json:"maxSpeed"`
+	// WorldCollisions counts the steps a boid's move was stopped at the world's surface.
+	WorldCollisions int `json:"worldCollisions"`
+	// BoidOverlaps counts boid pairs per frame closer than two body radii.
+	BoidOverlaps int `json:"boidOverlaps"`
+	// RuleDecisions counts, per rule, the boid steps it decided (fuzzy and random) or took part in (average).
+	RuleDecisions map[string]int `json:"ruleDecisions"`
+	StartCentroid [3]float64     `json:"startCentroid"`
+	EndCentroid   [3]float64     `json:"endCentroid"`
+}
+
+type boidWorld struct {
+	gc *groundCollider
+}
+
+// nearest returns the nearest surface the ray o + t·d meets for t in (0, tmax], with its unit normal facing the ray's origin.
+func (w *boidWorld) nearest(o, d [3]float64, tmax float64) (float64, [3]float64, bool) {
+	if w == nil || w.gc == nil {
+		return 0, [3]float64{}, false
+	}
+	best, bestTri := math.Inf(1), int32(-1)
+	w.gc.bvh.walk(o, d, 0, tmax, func(ti int32) bool {
+		if t, ok := rayTri(o, d, &w.gc.bvh.tris[ti]); ok && t > 0 && t <= tmax && (t < best || t == best && ti < bestTri) {
+			best, bestTri = t, ti
+		}
+		return true
+	})
+	if bestTri < 0 {
+		return 0, [3]float64{}, false
+	}
+	n := w.gc.triNormals[bestTri]
+	if dot3(n, d) > 0 {
+		n = scale3(n, -1)
+	}
+	return best, n, true
+}
+
+type boidGrid struct {
+	cell  float64
+	cells map[[3]int32][]int
+}
+
+func newBoidGrid(cell float64, pos [][3]float64) *boidGrid {
+	g := &boidGrid{cell: cell, cells: make(map[[3]int32][]int, len(pos))}
+	for i, p := range pos {
+		k := g.key(p)
+		g.cells[k] = append(g.cells[k], i)
+	}
+	return g
+}
+
+func (g *boidGrid) key(p [3]float64) [3]int32 {
+	return [3]int32{int32(math.Floor(p[0] / g.cell)), int32(math.Floor(p[1] / g.cell)), int32(math.Floor(p[2] / g.cell))}
+}
+
+// near calls fn, in ascending index order, with every boid other than self in the 27 cells around p.
+func (g *boidGrid) near(p [3]float64, self int, buf []int, fn func(j int)) []int {
+	k := g.key(p)
+	buf = buf[:0]
+	for dx := int32(-1); dx <= 1; dx++ {
+		for dy := int32(-1); dy <= 1; dy++ {
+			for dz := int32(-1); dz <= 1; dz++ {
+				buf = append(buf, g.cells[[3]int32{k[0] + dx, k[1] + dy, k[2] + dz}]...)
+			}
+		}
+	}
+	slices.Sort(buf)
+	for _, j := range buf {
+		if j != self {
+			fn(j)
+		}
+	}
+	return buf
+}
+
+type boidSim struct {
+	opts      BoidOptions
+	world     *boidWorld
+	rng       *rand.Rand
+	pos, vel  [][3]float64
+	latAcc    [][3]float64
+	grid      *boidGrid
+	buf       []int
+	duration  float64
+	pathLen   []float64
+	decisions map[string]int
+}
+
+// SimulateBoids bakes Blender-style boid particle physics: every step each boid's brain evaluates its ordered rules from the previous state (fuzzy, random or average, as Blender's ruleset types), and its body turns toward the wanted velocity no faster than MaxAngVel and changes speed no faster than MaxAcc. A world, when given, is avoided by look-ahead raycasts and stops any move that would cross its surface, and Height is kept above its surface below each boid. Boids fly only: there are no ground or land states.
+func SimulateBoids(world *Scene, opts BoidOptions) (*BoidResult, error) {
+	if err := ValidateBoidOptions(&opts); err != nil {
+		return nil, err
+	}
+	sim := &boidSim{opts: opts, rng: rand.New(rand.NewPCG(uint64(opts.Seed), 0x626f696473)), decisions: map[string]int{}}
+	stats := BoidStats{Count: opts.Count, Frames: opts.Frames, FPS: opts.FPS, Eval: opts.Eval, RuleDecisions: sim.decisions}
+	if world != nil {
+		if world.Built == nil {
+			return nil, errors.New("scene: boids world has no built scene")
+		}
+		gc, err := buildGroundCollider(world)
+		if err != nil {
+			return nil, fmt.Errorf("scene: boids world: %w", err)
+		}
+		sim.world = &boidWorld{gc: gc}
+		stats.WorldTris = len(gc.bvh.tris)
+	}
+	sim.duration = float64(opts.Frames-1) / opts.FPS
+	if len(opts.Goal) > 1 {
+		sim.pathLen = make([]float64, len(opts.Goal))
+		for i := 1; i < len(opts.Goal); i++ {
+			sim.pathLen[i] = sim.pathLen[i-1] + norm3(sub3(opts.Goal[i], opts.Goal[i-1]))
+		}
+	}
+	sim.spawn()
+
+	res := &BoidResult{
+		Times: make([]float64, opts.Frames),
+		Pos:   make([][][3]float64, opts.Count),
+		Vel:   make([][][3]float64, opts.Count),
+		Rot:   make([][][4]float64, opts.Count),
+	}
+	for i := range opts.Count {
+		res.Pos[i] = make([][3]float64, opts.Frames)
+		res.Vel[i] = make([][3]float64, opts.Frames)
+		res.Rot[i] = make([][4]float64, opts.Frames)
+	}
+	dt := 1 / (opts.FPS * float64(opts.Substeps))
+	settledFrom := int(math.Ceil(opts.FPS))
+	stats.MinSeparation, stats.MinSeparationSettled = math.Inf(1), math.Inf(1)
+	var speedSum float64
+	for f := range opts.Frames {
+		if f > 0 {
+			for range opts.Substeps {
+				sim.step(float64(f-1)/opts.FPS, dt, &stats)
+				stats.Steps++
+			}
+		}
+		res.Times[f] = float64(f) / opts.FPS
+		for i := range opts.Count {
+			res.Pos[i][f] = sim.pos[i]
+			res.Vel[i][f] = sim.vel[i]
+			q := sim.orientation(i)
+			if f > 0 {
+				if p := res.Rot[i][f-1]; p[0]*q[0]+p[1]*q[1]+p[2]*q[2]+p[3]*q[3] < 0 {
+					q = [4]float64{-q[0], -q[1], -q[2], -q[3]}
+				}
+			}
+			res.Rot[i][f] = q
+			s := norm3(sim.vel[i])
+			speedSum += s
+			stats.MaxSpeed = math.Max(stats.MaxSpeed, s)
+		}
+		minSep, overlaps := sim.separation()
+		stats.BoidOverlaps += overlaps
+		stats.MinSeparation = math.Min(stats.MinSeparation, minSep)
+		if f >= settledFrom || opts.Frames <= settledFrom && f == opts.Frames-1 {
+			stats.MinSeparationSettled = math.Min(stats.MinSeparationSettled, minSep)
+		}
+	}
+	stats.MeanSpeed = round6(speedSum / float64(opts.Count*opts.Frames))
+	stats.MaxSpeed = round6(stats.MaxSpeed)
+	if math.IsInf(stats.MinSeparation, 1) {
+		stats.MinSeparation, stats.MinSeparationSettled = 0, 0
+	}
+	stats.MinSeparation, stats.MinSeparationSettled = round6(stats.MinSeparation), round6(stats.MinSeparationSettled)
+	for f, dst := range []*[3]float64{&stats.StartCentroid, &stats.EndCentroid} {
+		frame := f * (opts.Frames - 1)
+		for i := range opts.Count {
+			*dst = add3(*dst, res.Pos[i][frame])
+		}
+		*dst = [3]float64{round6(dst[0] / float64(opts.Count)), round6(dst[1] / float64(opts.Count)), round6(dst[2] / float64(opts.Count))}
+	}
+	res.Stats = stats
+	return res, nil
+}
+
+// ValidateBoidOptions checks o as SimulateBoids does, filling in the default forward axis.
+func ValidateBoidOptions(o *BoidOptions) error {
+	finite := func(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+	switch {
+	case o.Count < 1:
+		return fmt.Errorf("scene: boids count must be >= 1, got %d", o.Count)
+	case o.Frames < 1:
+		return fmt.Errorf("scene: boids frames must be >= 1, got %d", o.Frames)
+	case !finite(o.FPS) || o.FPS <= 0:
+		return fmt.Errorf("scene: boids fps must be > 0, got %v", o.FPS)
+	case o.Substeps < 1:
+		return fmt.Errorf("scene: boids substeps must be >= 1, got %d", o.Substeps)
+	case !finite(o.MaxSpeed) || o.MaxSpeed <= 0:
+		return fmt.Errorf("scene: boids max speed must be > 0, got %v", o.MaxSpeed)
+	case !finite(o.MinSpeed) || o.MinSpeed < 0 || o.MinSpeed > 1:
+		return fmt.Errorf("scene: boids min speed must be in [0, 1] of max speed, got %v", o.MinSpeed)
+	case !finite(o.MaxAcc) || o.MaxAcc <= 0:
+		return fmt.Errorf("scene: boids max acceleration must be > 0, got %v", o.MaxAcc)
+	case !finite(o.MaxAngVel) || o.MaxAngVel <= 0:
+		return fmt.Errorf("scene: boids max angular velocity must be > 0, got %v", o.MaxAngVel)
+	case !finite(o.Banking) || o.Banking < 0:
+		return fmt.Errorf("scene: boids banking must be >= 0, got %v", o.Banking)
+	case !finite(o.Pitch) || o.Pitch < 0 || o.Pitch > 1:
+		return fmt.Errorf("scene: boids pitch must be in [0, 1], got %v", o.Pitch)
+	case !finite(o.Height) || o.Height < 0:
+		return fmt.Errorf("scene: boids height must be >= 0, got %v", o.Height)
+	case !finite(o.Fuzziness) || o.Fuzziness < 0:
+		return fmt.Errorf("scene: boids fuzziness must be >= 0, got %v", o.Fuzziness)
+	}
+	for name, v := range map[string]float64{"separation": o.Separation, "flock radius": o.FlockRadius, "look-ahead": o.LookAhead, "avoid radius": o.AvoidRadius, "leader distance": o.LeaderDistance, "body radius": o.BodyRadius, "average speed": o.AverageSpeed, "wander": o.Wander} {
+		if !finite(v) || v < 0 {
+			return fmt.Errorf("scene: boids %s must be finite and >= 0, got %v", name, v)
+		}
+	}
+	if !finite(o.Level) || o.Level < 0 || o.Level > 1 {
+		return fmt.Errorf("scene: boids level must be in [0, 1], got %v", o.Level)
+	}
+	for a := range 3 {
+		if !finite(o.SpawnCenter[a]) || !finite(o.SpawnSize[a]) || o.SpawnSize[a] < 0 {
+			return fmt.Errorf("scene: boids spawn box must be finite with sizes >= 0, got center %v size %v", o.SpawnCenter, o.SpawnSize)
+		}
+	}
+	if !slices.Contains(BoidEvals, o.Eval) {
+		return fmt.Errorf("scene: boids eval must be one of %s, got %q", strings.Join(BoidEvals, ", "), o.Eval)
+	}
+	if len(o.Rules) == 0 {
+		return errors.New("scene: boids need at least one rule")
+	}
+	seen := map[string]bool{}
+	var total float64
+	for _, r := range o.Rules {
+		if !slices.Contains(BoidRules, r.Rule) {
+			return fmt.Errorf("scene: unknown boid rule %q (want %s)", r.Rule, strings.Join(BoidRules, ", "))
+		}
+		if seen[r.Rule] {
+			return fmt.Errorf("scene: boid rule %q is listed twice", r.Rule)
+		}
+		seen[r.Rule] = true
+		if !finite(r.Weight) || r.Weight < 0 {
+			return fmt.Errorf("scene: boid rule %q weight must be finite and >= 0, got %v", r.Rule, r.Weight)
+		}
+		total += r.Weight
+	}
+	if total <= 0 {
+		return errors.New("scene: boid rule weights must have a positive sum")
+	}
+	if seen[BoidRuleGoal] && len(o.Goal) == 0 {
+		return errors.New("scene: the goal rule needs a goal point or path")
+	}
+	if seen[BoidRuleAvoid] && len(o.Predators) == 0 {
+		return errors.New("scene: the avoid rule needs at least one predator")
+	}
+	for _, pts := range [][][3]float64{o.Goal, o.Predators} {
+		for _, p := range pts {
+			if !finite(p[0]) || !finite(p[1]) || !finite(p[2]) {
+				return fmt.Errorf("scene: boids points must be finite, got %v", p)
+			}
+		}
+	}
+	switch o.Forward {
+	case "":
+		o.Forward = "+z"
+	case "+z", "-z", "+x", "-x":
+	default:
+		return fmt.Errorf("scene: boids forward axis must be +z, -z, +x or -x, got %q", o.Forward)
+	}
+	return nil
+}
+
+func (s *boidSim) uniform(lo, hi float64) float64 { return lo + (hi-lo)*s.rng.Float64() }
+
+// randUnit returns a uniformly distributed unit vector.
+func (s *boidSim) randUnit() [3]float64 {
+	for {
+		v := [3]float64{s.uniform(-1, 1), s.uniform(-1, 1), s.uniform(-1, 1)}
+		if l := norm3(v); l > 1e-6 && l <= 1 {
+			return scale3(v, 1/l)
+		}
+	}
+}
+
+func (s *boidSim) spawn() {
+	o := s.opts
+	s.pos = make([][3]float64, o.Count)
+	s.vel = make([][3]float64, o.Count)
+	s.latAcc = make([][3]float64, o.Count)
+	minGap := 0.5 * math.Max(o.Separation, 2*o.BodyRadius)
+	speed := math.Max(0.5, o.MinSpeed) * o.MaxSpeed
+	for i := range o.Count {
+		var p [3]float64
+		for try := range 30 {
+			for a := range 3 {
+				p[a] = o.SpawnCenter[a] + o.SpawnSize[a]*(s.rng.Float64()-0.5)
+			}
+			clear := true
+			for j := range i {
+				if norm3(sub3(p, s.pos[j])) < minGap {
+					clear = false
+					break
+				}
+			}
+			if clear || try == 29 {
+				break
+			}
+		}
+		s.pos[i] = s.keepHeight(p, &s.vel[i])
+		yaw := s.uniform(0, 2*math.Pi)
+		s.vel[i] = [3]float64{math.Sin(yaw) * speed, 0, math.Cos(yaw) * speed}
+	}
+}
+
+// goalAt returns where the goal is at time t: the point, or the point that far along the path.
+func (s *boidSim) goalAt(t float64) [3]float64 {
+	g := s.opts.Goal
+	if len(g) == 1 || s.duration <= 0 {
+		return g[0]
+	}
+	want := s.pathLen[len(g)-1] * math.Min(1, math.Max(0, t/s.duration))
+	for i := 1; i < len(g); i++ {
+		if want <= s.pathLen[i] || i == len(g)-1 {
+			seg := s.pathLen[i] - s.pathLen[i-1]
+			if seg <= 0 {
+				return g[i]
+			}
+			u := (want - s.pathLen[i-1]) / seg
+			return add3(g[i-1], scale3(sub3(g[i], g[i-1]), u))
+		}
+	}
+	return g[len(g)-1]
+}
+
+func boidDir(v [3]float64) ([3]float64, float64) {
+	l := norm3(v)
+	if l < 1e-9 {
+		return [3]float64{0, 0, 1}, 0
+	}
+	return scale3(v, 1/l), l
+}
+
+// rule returns the velocity boid i wants by one rule, and whether the rule applies.
+func (s *boidSim) rule(name string, i int, t float64) ([3]float64, bool) {
+	o := s.opts
+	p, v := s.pos[i], s.vel[i]
+	dir, speed := boidDir(v)
+	switch name {
+	case BoidRuleSeparate:
+		var push [3]float64
+		if o.Separation <= 0 {
+			return v, false
+		}
+		s.buf = s.grid.near(p, i, s.buf, func(j int) {
+			d := sub3(p, s.pos[j])
+			if l := norm3(d); l < o.Separation && l > 1e-9 {
+				push = add3(push, scale3(d, (o.Separation-l)/(o.Separation*l)))
+			}
+		})
+		if norm3(push) == 0 {
+			return v, false
+		}
+		// As Blender's rule_separate: straight away from the crowding at full speed.
+		pd, _ := boidDir(push)
+		return scale3(pd, o.MaxSpeed), true
+
+	case BoidRuleFlock:
+		var c, av [3]float64
+		n := 0
+		s.buf = s.grid.near(p, i, s.buf, func(j int) {
+			if norm3(sub3(s.pos[j], p)) < o.FlockRadius {
+				c, av = add3(c, s.pos[j]), add3(av, s.vel[j])
+				n++
+			}
+		})
+		if n == 0 {
+			return v, false
+		}
+		c, av = scale3(c, 1/float64(n)), scale3(av, 1/float64(n))
+		return add3(av, sub3(c, p)), true
+
+	case BoidRuleGoal:
+		d := sub3(s.goalAt(t), p)
+		l := norm3(d)
+		if l < 1e-6 {
+			return v, false
+		}
+		arrive := math.Max(1, 2*o.Separation)
+		return scale3(d, o.MaxSpeed*math.Min(1, l/arrive)/l), true
+
+	case BoidRuleAvoid:
+		var flee [3]float64
+		for _, q := range o.Predators {
+			d := sub3(p, q)
+			if l := norm3(d); l < o.AvoidRadius && l > 1e-9 {
+				flee = add3(flee, scale3(d, (o.AvoidRadius-l)/(o.AvoidRadius*l)))
+			}
+		}
+		if norm3(flee) == 0 {
+			return v, false
+		}
+		fd, _ := boidDir(flee)
+		return scale3(fd, o.MaxSpeed), true
+
+	case BoidRuleAvoidCollision:
+		reach := speed*o.LookAhead + o.BodyRadius
+		if th, n, hit := s.world.nearest(p, dir, reach); hit && reach > 0 {
+			urgency := 1 - th/reach
+			tangent := sub3(dir, scale3(n, dot3(dir, n)))
+			if norm3(tangent) < 1e-6 {
+				tangent = cross3(n, [3]float64{0, 1, 0})
+				if norm3(tangent) < 1e-6 {
+					tangent = cross3(n, [3]float64{1, 0, 0})
+				}
+			}
+			td, _ := boidDir(tangent)
+			wd, _ := boidDir(add3(td, scale3(n, 2*urgency)))
+			return scale3(wd, math.Max(speed*(1-0.5*urgency), o.MinSpeed*o.MaxSpeed)), true
+		}
+		// Steer away from the boid this one would pass nearest within the look-ahead.
+		bestT, found := math.Inf(1), [3]float64{}
+		s.buf = s.grid.near(p, i, s.buf, func(j int) {
+			r, u := sub3(s.pos[j], p), sub3(s.vel[j], v)
+			uu := dot3(u, u)
+			if uu < 1e-12 {
+				return
+			}
+			tca := -dot3(r, u) / uu
+			if tca <= 0 || tca > o.LookAhead || tca >= bestT {
+				return
+			}
+			if miss := add3(r, scale3(u, tca)); norm3(miss) < 2*o.BodyRadius {
+				bestT, found = tca, miss
+			}
+		})
+		if math.IsInf(bestT, 1) {
+			return v, false
+		}
+		away, l := boidDir(scale3(found, -1))
+		if l < 1e-9 {
+			away = cross3(dir, [3]float64{0, 1, 0})
+			away, _ = boidDir(away)
+		}
+		wd, _ := boidDir(add3(dir, scale3(away, 1-bestT/o.LookAhead)))
+		return scale3(wd, speed), true
+
+	case BoidRuleFollowLeader:
+		if i == 0 {
+			return v, false
+		}
+		lp, lv := s.pos[i-1], s.vel[i-1]
+		ld, _ := boidDir(lv)
+		target := sub3(lp, scale3(ld, o.LeaderDistance))
+		return add3(lv, sub3(target, p)), true
+
+	case BoidRuleAverageSpeed:
+		wd := add3(dir, scale3(s.randUnit(), o.Wander))
+		wd[1] *= 1 - o.Level
+		wd, _ = boidDir(wd)
+		return scale3(wd, o.AverageSpeed*o.MaxSpeed), true
+	}
+	return v, false
+}
+
+// brain evaluates boid i's rules as Blender's boid_brain does for its ruleset type.
+func (s *boidSim) brain(i int, t float64) [3]float64 {
+	o := s.opts
+	v := s.vel[i]
+	steer := func(w [3]float64, weight float64) [3]float64 { return add3(v, scale3(sub3(w, v), weight)) }
+	switch o.Eval {
+	case BoidEvalRandom:
+		var total float64
+		for _, r := range o.Rules {
+			total += r.Weight
+		}
+		pick := s.rng.Float64() * total
+		for k, r := range o.Rules {
+			if pick -= r.Weight; pick < 0 || k == len(o.Rules)-1 {
+				if r.Weight == 0 {
+					continue
+				}
+				if w, ok := s.rule(r.Rule, i, t); ok {
+					s.decisions[r.Rule]++
+					return w
+				}
+				return v
+			}
+		}
+		return v
+	case BoidEvalAverage:
+		var sum [3]float64
+		var total float64
+		for _, r := range o.Rules {
+			if r.Weight == 0 {
+				continue
+			}
+			if w, ok := s.rule(r.Rule, i, t); ok {
+				s.decisions[r.Rule]++
+				sum, total = add3(sum, scale3(w, r.Weight)), total+r.Weight
+			}
+		}
+		if total == 0 {
+			return v
+		}
+		return scale3(sum, 1/total)
+	default:
+		// Fuzzy: the first rule whose wanted velocity differs from the current one by more than fuzziness times its speed decides.
+		limit := o.Fuzziness * norm3(v)
+		for _, r := range o.Rules {
+			if r.Weight == 0 {
+				continue
+			}
+			if w, ok := s.rule(r.Rule, i, t); ok && norm3(sub3(w, v)) > limit {
+				s.decisions[r.Rule]++
+				return steer(w, r.Weight)
+			}
+		}
+		return v
+	}
+}
+
+// turn rotates the unit vector from toward the unit vector to by at most maxAngle radians.
+func boidTurn(from, to [3]float64, maxAngle float64) [3]float64 {
+	c := math.Max(-1, math.Min(1, dot3(from, to)))
+	ang := math.Acos(c)
+	if ang <= maxAngle {
+		return to
+	}
+	axis := cross3(from, to)
+	if norm3(axis) < 1e-9 {
+		if axis = cross3(from, [3]float64{0, 1, 0}); norm3(axis) < 1e-9 {
+			axis = cross3(from, [3]float64{1, 0, 0})
+		}
+	}
+	axis, _ = boidDir(axis)
+	out, _ := boidDir(quatRotateVec(quatFromAxisAngle(axis, maxAngle), from))
+	return out
+}
+
+func (s *boidSim) step(t, dt float64, stats *BoidStats) {
+	o := s.opts
+	s.grid = newBoidGrid(math.Max(math.Max(o.FlockRadius, o.Separation), math.Max(4*o.BodyRadius, 1e-3)), s.pos)
+	wanted := make([][3]float64, o.Count)
+	for i := range o.Count {
+		wanted[i] = s.brain(i, t)
+	}
+	maxSpeed, minSpeed := o.MaxSpeed, o.MinSpeed*o.MaxSpeed
+	for i := range o.Count {
+		old := s.vel[i]
+		oldDir, oldSpeed := boidDir(old)
+		wDir, wSpeed := boidDir(wanted[i])
+		if wSpeed < 1e-9 {
+			wDir = oldDir
+		}
+		if oldSpeed < 1e-9 {
+			oldDir = wDir
+		}
+		newDir := boidTurn(oldDir, wDir, o.MaxAngVel*math.Pi*dt)
+		maxDelta := o.MaxAcc * maxSpeed * dt
+		speed := math.Min(wSpeed, maxSpeed)
+		if speed < oldSpeed {
+			speed = math.Max(speed, oldSpeed-maxDelta)
+		} else {
+			speed = math.Min(speed, oldSpeed+maxDelta)
+		}
+		speed = math.Min(math.Max(speed, minSpeed), maxSpeed)
+		nv := scale3(newDir, speed)
+
+		// Banking follows the sideways acceleration, smoothed so step-to-step noise does not roll the boid.
+		acc := scale3(sub3(nv, old), 1/dt)
+		lat := sub3(acc, scale3(newDir, dot3(acc, newDir)))
+		s.latAcc[i] = add3(scale3(s.latAcc[i], 0.8), scale3(lat, 0.2))
+
+		p := s.pos[i]
+		np := add3(p, scale3(nv, dt))
+		if s.world != nil {
+			move := sub3(np, p)
+			md, ml := boidDir(move)
+			if ml > 0 {
+				if th, n, hit := s.world.nearest(p, md, ml+o.BodyRadius); hit {
+					np = add3(add3(p, scale3(md, math.Max(0, th-o.BodyRadius))), scale3(n, 1e-3))
+					if vn := dot3(nv, n); vn < 0 {
+						nv = sub3(nv, scale3(n, vn))
+					}
+					stats.WorldCollisions++
+				}
+			}
+			np = s.keepHeight(np, &nv)
+		}
+		s.pos[i], s.vel[i] = np, nv
+	}
+}
+
+// keepHeight lifts p to Height above the world's surface below it, and stops v from sinking there.
+func (s *boidSim) keepHeight(p [3]float64, v *[3]float64) [3]float64 {
+	if s.world == nil {
+		return p
+	}
+	lift := s.opts.Height + s.opts.BodyRadius + 1e-3
+	o := add3(p, [3]float64{0, lift, 0})
+	th, _, hit := s.world.nearest(o, [3]float64{0, -1, 0}, lift+s.opts.Height+s.opts.BodyRadius)
+	if !hit {
+		return p
+	}
+	floor := o[1] - th + s.opts.Height
+	if p[1] < floor {
+		p[1] = floor
+		if v[1] < 0 {
+			v[1] = 0
+		}
+	}
+	return p
+}
+
+// orientation turns the agent's forward axis along boid i's flight, pitched by Pitch toward its climb and banked by Banking into its turn.
+func (s *boidSim) orientation(i int) [4]float64 {
+	o := s.opts
+	v := s.vel[i]
+	flat := [3]float64{v[0], 0, v[2]}
+	fwd := add3(flat, scale3(sub3(v, flat), o.Pitch))
+	f, l := boidDir(fwd)
+	if l < 1e-9 {
+		if f, l = boidDir(flat); l < 1e-9 {
+			f = [3]float64{0, 0, 1}
+		}
+	}
+	up := add3([3]float64{0, 1, 0}, scale3(s.latAcc[i], o.Banking/boidGravity))
+	x := cross3(up, f)
+	if norm3(x) < 1e-9 {
+		x = cross3([3]float64{0, 0, 1}, f)
+		if norm3(x) < 1e-9 {
+			x = [3]float64{1, 0, 0}
+		}
+	}
+	x, _ = boidDir(x)
+	y := cross3(f, x)
+	q := boidQuatFromBasis(x, y, f)
+	var yaw float64
+	switch o.Forward {
+	case "-z":
+		yaw = math.Pi
+	case "+x":
+		yaw = -math.Pi / 2
+	case "-x":
+		yaw = math.Pi / 2
+	}
+	if yaw != 0 {
+		q = quatMul(q, quatFromAxisAngle([3]float64{0, 1, 0}, yaw))
+	}
+	return quatNormalize(q)
+}
+
+// boidQuatFromBasis returns the rotation taking the local axes to the orthonormal columns x, y, z.
+func boidQuatFromBasis(x, y, z [3]float64) [4]float64 {
+	m00, m01, m02 := x[0], y[0], z[0]
+	m10, m11, m12 := x[1], y[1], z[1]
+	m20, m21, m22 := x[2], y[2], z[2]
+	tr := m00 + m11 + m22
+	var q [4]float64
+	switch {
+	case tr > 0:
+		s := 2 * math.Sqrt(tr+1)
+		q = [4]float64{(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, s / 4}
+	case m00 > m11 && m00 > m22:
+		s := 2 * math.Sqrt(1+m00-m11-m22)
+		q = [4]float64{s / 4, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s}
+	case m11 > m22:
+		s := 2 * math.Sqrt(1+m11-m00-m22)
+		q = [4]float64{(m01 + m10) / s, s / 4, (m12 + m21) / s, (m02 - m20) / s}
+	default:
+		s := 2 * math.Sqrt(1+m22-m00-m11)
+		q = [4]float64{(m02 + m20) / s, (m12 + m21) / s, s / 4, (m10 - m01) / s}
+	}
+	return quatNormalize(q)
+}
+
+// separation returns the nearest distance between any two boids now and how many pairs are closer than two body radii.
+func (s *boidSim) separation() (float64, int) {
+	n := len(s.pos)
+	if n < 2 {
+		return math.Inf(1), 0
+	}
+	cell := math.Max(math.Max(s.opts.FlockRadius, s.opts.Separation), math.Max(4*s.opts.BodyRadius, 1e-3))
+	g := newBoidGrid(cell, s.pos)
+	best, overlaps := math.Inf(1), 0
+	for i := range n {
+		s.buf = g.near(s.pos[i], i, s.buf, func(j int) {
+			if j < i {
+				return
+			}
+			d := norm3(sub3(s.pos[i], s.pos[j]))
+			best = math.Min(best, d)
+			if d < 2*s.opts.BodyRadius {
+				overlaps++
+			}
+		})
+	}
+	if math.IsInf(best, 1) {
+		for i := range n {
+			for j := i + 1; j < n; j++ {
+				best = math.Min(best, norm3(sub3(s.pos[i], s.pos[j])))
+			}
+		}
+	}
+	return best, overlaps
+}

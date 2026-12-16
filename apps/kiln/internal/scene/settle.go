@@ -450,8 +450,13 @@ func SettleProps(ground *Scene, props []*Scene, opts SettleOptions) ([]SettledPr
 // MeshIDs and MaterialIDs (so ExportGLB writes each prop mesh once and instances it across nodes),
 // optionally including the ground scene.
 func BuildSettledScene(name string, ground *Scene, props []*Scene, settled []SettledProp, includeGround bool) (*Scene, error) {
+	return buildInstanceScene(name, "settle", ground, props, settled, includeGround)
+}
+
+// buildInstanceScene is BuildSettledScene with the instance nodes named prefix_NNNN and the scene path name.prefix.glb.
+func buildInstanceScene(name, prefix string, ground *Scene, props []*Scene, settled []SettledProp, includeGround bool) (*Scene, error) {
 	if name == "" {
-		name = "settle"
+		name = prefix
 	}
 	if len(settled) > 0 && len(props) == 0 {
 		return nil, errors.New("scene: settle requires at least one prop mesh")
@@ -550,7 +555,7 @@ func BuildSettledScene(name string, ground *Scene, props []*Scene, settled []Set
 			return nil, fmt.Errorf("scene: settled prop %d has invalid prop index %d", pi, sp.PropIndex)
 		}
 		tpl := templates[sp.PropIndex]
-		nodeName := fmt.Sprintf("settle_%04d", pi)
+		nodeName := fmt.Sprintf("%s_%04d", prefix, pi)
 		instNode := scene3d.NewNode(nodeName)
 		instNode.SetPosition(math3d.Vec3{
 			X: float32(sp.Pos[0]),
@@ -599,9 +604,9 @@ func BuildSettledScene(name string, ground *Scene, props []*Scene, settled []Set
 	merged.Meshes = int(nextMeshID - 1)
 	merged.Materials = int(nextMatID - 1)
 	if len(merged.Drawables) == 0 {
-		return nil, errors.New("scene: settle produced no drawable geometry")
+		return nil, fmt.Errorf("scene: %s produced no drawable geometry", prefix)
 	}
-	return &Scene{Path: name + ".settle.glb", Built: merged, MaterialNames: matNames}, nil
+	return &Scene{Path: name + "." + prefix + ".glb", Built: merged, MaterialNames: matNames}, nil
 }
 
 func validateSettleOptions(opts *SettleOptions, propCount int) error {

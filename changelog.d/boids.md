@@ -1,0 +1,3 @@
+### Added
+
+- Add `kiln boids` to bake Blender-style boid particle physics into a `.glb` with one node per boid instancing an `-agent` model (looping its clip, such as a flap cycle, from a per-boid phase), evaluating ordered weighted `-rules` (`separate`, `flock`, `goal`, `avoid`, `avoid_collision`, `follow_leader`, `average_speed`) in `fuzzy`, `random` or `average` mode with Blender's speed, acceleration, turn-rate, banking and pitch limits, avoiding and never crossing a `-world` mesh, keying translation and banked rotation per frame with optional `-decimate`, and writing a JSON report of separation, speed and collisions; boids fly only (by @houko).
