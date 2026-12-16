@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// SolidOptions configures Encode3MF, EncodeSTEP, EncodeSTL, EncodeOBJ and EncodeFBX.
+// SolidOptions configures Encode3MF, EncodeSTEP, EncodeSTL, EncodeOBJ, EncodeFBX, EncodeUSDA and EncodeUSDZ.
 type SolidOptions struct {
 	// Unit is the length unit the file declares and writes its coordinates in: m, mm, cm or in. Empty picks the format's default: millimetres for 3MF, which also writes m as millimetres since slicers expect them, and for STL, and metres for STEP, OBJ and FBX.
 	Unit string
@@ -28,8 +28,13 @@ type SolidOptions struct {
 	MaterialNames map[uint32]string
 	// Surfaces gives the exact curved surfaces under the triangles of some drawables, which EncodeSTEP writes as analytic faces where it can.
 	Surfaces map[*scenemodel.Drawable]DrawableSurfaces
-	// Quads gives, per part, how many leading triangle pairs EncodeOBJ writes as one quad face each: triangle 2k starts with the pair's shared diagonal and 2k+1 runs it backwards, as author.QuadLayout describes.
+	// Quads gives, per part, how many leading triangle pairs EncodeOBJ, EncodeUSDA and EncodeUSDZ write as one quad face each: triangle 2k starts with the pair's shared diagonal and 2k+1 runs it backwards, as author.QuadLayout describes.
 	Quads map[*scenemodel.Part]int
+	// Sidecar names the files EncodeUSDA writes beside its layer, Sidecar+"_"+material+"_"+map+".png", and the layer inside EncodeUSDZ's archive, Sidecar+".usda".
+	Sidecar string
+	// Animation is the clip EncodeUSDA and EncodeUSDZ write as time samples at FPS time codes per second (30 when FPS is 0); nil writes the scene as it stands.
+	Animation *scenemodel.GLBAnimation
+	FPS       int
 }
 
 // unitScale converts metres to unit u.

@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,11 +19,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf, .step or .fbx.
+// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz.
 var exportCommand = &command{
 	name:    "export",
 	args:    "<scene.yaml>",
-	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step or .fbx",
+	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz",
 	define:  defineExport,
 }
 
@@ -114,17 +115,19 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		axes     meshAxisFlags
 		asJSON   bool
 		clipMode string
+		clipName string
 		textures textureFlags
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
-	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each), or single clip posed via -t/-frame")
+	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
 	axes.define(fs)
 	textures.define(fs)
-	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, drop leaves them out")
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out")
+	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples (default the first)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -176,8 +179,14 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := axes.check(format); err != nil {
 			return err
 		}
-		if format != "glb" && format != "fbx" && len(animList.items) > 1 {
-			return usagef("multiple -anim clips are supported only for .glb and .fbx export, not .%s", format)
+		if format != "glb" && format != "fbx" && !isUSD(format) && len(animList.items) > 1 {
+			return usagef("multiple -anim clips are supported only for .glb, .fbx, .usda and .usdz export, not .%s", format)
+		}
+		if set["clip"] && !isUSD(format) {
+			return usagef("-clip applies only to .usda and .usdz outputs, got a .%s output", format)
+		}
+		if set["clip"] && (set["t"] || set["frame"]) {
+			return usagef("-clip cannot be combined with static pose flags -t or -frame")
 		}
 		texOpts, err := textures.options(format)
 		if err != nil {
@@ -266,20 +275,15 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var outBytes []byte
 		var sidecars []scene.MeshFile
-		switch format {
-		case "glb", "fbx":
+		posed := set["t"] || set["frame"]
+		// sampleClips samples the -anim cutscenes and, with -model-clips keep, the models' own clips into glTF clips, reporting what they drop.
+		sampleClips := func() ([]scenemodel.GLBAnimation, error) {
 			var anims []scenemodel.GLBAnimation
-			posed := set["t"] || set["frame"]
-			if posed {
-				if err := poseAt(); err != nil {
-					return err
-				}
-			}
 			if len(clips) > 0 && !posed {
 				for _, lc := range clips {
 					gltfAnim, serr := lc.clip.SampleGLTFAnimation(fps)
 					if serr != nil {
-						return fmt.Errorf("export %s: %w", lc.name, serr)
+						return nil, fmt.Errorf("export %s: %w", lc.name, serr)
 					}
 					if lc.name != "" {
 						gltfAnim.Name = lc.name
@@ -306,6 +310,20 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					usedNames[a.Name] = true
 					anims = append(anims, a)
 				}
+			}
+			return anims, nil
+		}
+
+		switch format {
+		case "glb", "fbx":
+			if posed {
+				if err := poseAt(); err != nil {
+					return err
+				}
+			}
+			anims, err := sampleClips()
+			if err != nil {
+				return err
 			}
 			if format == "fbx" {
 				doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(sc.Built, format, scenePath)...)
@@ -340,12 +358,54 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, glbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scene.WithinObjects(sc.Built, id, onlyIDs) })...)
 			diag.Sort(doc.Diagnostics)
 		default:
-			if err := poseAt(); err != nil {
+			opts := axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: scene.MaterialNames(sc)})
+			if isUSD(format) && !posed {
+				anims, err := sampleClips()
+				if err != nil {
+					return err
+				}
+				pick := 0
+				if set["clip"] {
+					pick = slices.IndexFunc(anims, func(a scenemodel.GLBAnimation) bool { return a.Name == clipName })
+					if pick < 0 {
+						names := make([]string, len(anims))
+						for i, a := range anims {
+							names[i] = a.Name
+						}
+						if len(names) == 0 {
+							return usagef("-clip %q names no clip: the scene has none and no -anim is given", clipName)
+						}
+						return usagef("-clip %q names no clip; the clips are %s", clipName, strings.Join(names, ", "))
+					}
+				}
+				if len(anims) > 0 {
+					opts.Animation, opts.FPS = &anims[pick], fps
+					doc.AnimationNames = []string{anims[pick].Name}
+					doc.Animations = 1
+					var left []string
+					for i, a := range anims {
+						if i != pick {
+							left = append(left, a.Name)
+						}
+					}
+					if len(left) > 0 {
+						doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+							Severity: diag.Info,
+							Code:     diag.CodeExportAnimDropped,
+							Stage:    diag.StageExport,
+							File:     scenePath,
+							Message:  fmt.Sprintf("the .%s output writes the clip %q and leaves out %s", format, anims[pick].Name, strings.Join(left, ", ")),
+							Fix:      "pick another clip with -clip, or write .glb to keep every clip",
+						})
+					}
+					doc.FPS = fps
+				}
+			} else if err := poseAt(); err != nil {
 				return err
 			}
 			doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(sc.Built, format, scenePath)...)
 			var eds []diag.Diagnostic
-			outBytes, doc.Triangles, sidecars, eds, err = encodeMeshFile(sc.Built, format, scenePath, out, axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: scene.MaterialNames(sc)}))
+			outBytes, doc.Triangles, sidecars, eds, err = encodeMeshFile(sc.Built, format, scenePath, out, opts)
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}

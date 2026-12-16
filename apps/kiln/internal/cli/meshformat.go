@@ -19,9 +19,9 @@ import (
 )
 
 // meshFormatExts lists the mesh output extensions, for flag help and usage errors.
-const meshFormatExts = ".glb, .obj, .stl, .3mf, .step or .fbx"
+const meshFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz"
 
-// meshFormat returns the mesh format the extension of path names: glb, obj, stl, 3mf, step (from .step or .stp) or fbx.
+// meshFormat returns the mesh format the extension of path names: glb, obj, stl, 3mf, step (from .step or .stp), fbx, usda or usdz.
 func meshFormat(path string) (string, bool) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".glb":
@@ -36,6 +36,10 @@ func meshFormat(path string) (string, bool) {
 		return "step", true
 	case ".fbx":
 		return "fbx", true
+	case ".usda":
+		return "usda", true
+	case ".usdz":
+		return "usdz", true
 	}
 	return "", false
 }
@@ -48,11 +52,11 @@ func (f *meshAxisFlags) define(fs *flag.FlagSet) {
 	fs.StringVar(&f.up, "up", "", "up `axis` of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj)")
 }
 
-// check refuses the flags for a format that fixes them: .glb is metres with Y up, and .3mf and .step are Z-up.
+// check refuses the flags for a format that fixes them: .glb, .usda and .usdz are metres with Y up, and .3mf and .step are Z-up.
 func (f meshAxisFlags) check(format string) error {
 	if f.unit != "" {
-		if format == "glb" {
-			return usagef("-unit does not apply to .glb, which is always in metres")
+		if format == "glb" || isUSD(format) {
+			return usagef("-unit does not apply to .%s, which is always in metres", format)
 		}
 		if _, err := scene.MeshFrame("", f.unit, ""); err != nil {
 			return usagef("-unit must be m, cm, mm or in, got %q", f.unit)
@@ -78,7 +82,13 @@ func (f meshAxisFlags) set(opts scene.SolidOptions) scene.SolidOptions {
 	return opts
 }
 
-// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and an .fbx's material maps, named after out. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
+// isUSD reports whether format is one of the Universal Scene Description outputs.
+func isUSD(format string) bool { return format == "usda" || format == "usdz" }
+
+// keepsMaterials reports whether an output of format keeps several named PBR materials, as .glb does: .obj through its .mtl, and USD.
+func keepsMaterials(format string) bool { return format == "obj" || isUSD(format) }
+
+// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx and a .usda, named after out; a .usdz packs its maps. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
 func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.SolidOptions) ([]byte, int, []scene.MeshFile, []diag.Diagnostic, error) {
 	notSolid := func(severity string, is scene.SolidIssue) diag.Diagnostic {
 		fix := "close the mesh, or write .glb, .obj, .stl or .3mf, which take open meshes"
@@ -104,6 +114,14 @@ func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.So
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, files, tris, err := scene.EncodeFBX(b, nil, opts)
 		return data, tris, files, nil, err
+	case "usda":
+		opts.Sidecar = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		data, files, tris, err := scene.EncodeUSDA(b, opts)
+		return data, tris, files, nil, err
+	case "usdz":
+		opts.Sidecar = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		data, tris, err := scene.EncodeUSDZ(b, opts)
+		return data, tris, nil, nil, err
 	case "stl":
 		data, tris, err := scene.EncodeSTL(b, opts)
 		return data, tris, nil, nil, err

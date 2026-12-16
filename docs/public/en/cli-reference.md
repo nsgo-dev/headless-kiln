@@ -803,7 +803,7 @@ kiln cage [flags] <low-poly-file>
 | --- | --- | --- |
 | `-high file` |  | optional high-poly mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) to auto-fit the cage envelope around |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output cage mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-cage.glb) |
+| `-o file` |  | output cage mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-cage.glb) |
 | `-offset metres` |  | base outward extrusion distance along averaged smooth normals in metres (0 defaults to 2% of diagonal without -high, or local auto-fit with -high) |
 | `-padding metres` | `0.005` | extra outward safety margin in metres added when auto-fitting to -high |
 | `-smooth passes` | `2` | envelope-preserving Laplacian smoothing passes on the per-vertex offset field (0 disables) |
@@ -975,7 +975,7 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-remeshed.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-remeshed.glb) |
 | `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
 | `-resolution cells` | `64` | voxel grid resolution cells along the longest axis (12-1024); excludes -voxel-size |
 | `-sharp` |  | preserve sharp creases and corners via dual-contouring QEF placement and split normals |
@@ -997,7 +997,7 @@ kiln optimize [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-cache-size N` | `16` | FIFO post-transform vertex cache size N for ACMR/ATVR reporting (1-128) |
 | `-dedup` |  | merge vertices whose position, normal, tangent, UV, color, skin and morph deltas match exactly before reordering |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-optimized.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-optimized.glb) |
 
 ## kiln lodgen
 
@@ -1081,7 +1081,7 @@ kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-stacked.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-stacked.glb) |
 | `-stack file` |  | modifier stack YAML file (\*.modifiers.yaml) defining vertexGroups and ordered modifiers |
 
 ## kiln pivot
@@ -1098,7 +1098,7 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-cursor x,y,z` |  | world-space point x,y,z moved to (0, 0, 0) when -origin cursor is set |
 | `-fit-height metres` |  | scale uniformly so total Y height equals target metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-pivot.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-pivot.glb) |
 | `-offset x,y,z` |  | explicit translation x,y,z applied after -origin |
 | `-origin mode` | `bottom-center` | origin mode moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor |
 | `-rotate-y degrees` |  | rotate mesh around the Y axis by degrees (e.g. 180 to flip -Z/+Z forward) |
@@ -1125,7 +1125,7 @@ kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
 | `-mapping mapping` | `nearest-face-interpolated` | skin vertex mapping: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal) |
 | `-max-dist metres` |  | maximum world-space search distance in metres (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices' |
 | `-mix factor` | `1` | blend factor in \[0, 1\] (0 keeps target attributes, 1 replaces with transferred values) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-transferred.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-transferred.glb) |
 | `-smooth passes` |  | skin weight smoothing passes over the target's topology |
 
 ## kiln vcolor
@@ -1147,7 +1147,7 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-invert` |  | invert RGB channels (1 - c) after baking and smoothing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels min,max` |  | remap contrast range as min,max (for example 0.2,0.8) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-vcolor.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-vcolor.glb) |
 | `-r field` |  | geometric field to pack into the red channel of COLOR\_0 |
 | `-samples N` | `32` | hemisphere ray count N per vertex for ao baking (16-128) |
 | `-smooth iterations` |  | Laplacian vertex colour smoothing iterations across mesh neighbours |
@@ -1166,7 +1166,7 @@ kiln csg [flags] <base.glb|.gltf|.obj|.stl>
 | `-bevel-segments N` | `1` | bevel profile segments N (1 = flat chamfer, >= 2 = circular fillet) |
 | `-bevel-width metres` |  | edge bevel offset width in metres (required for -op bevel; optional post-boolean bevel) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-\<op>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-\<op>.glb) |
 | `-op operation` |  | CSG operation: union, subtract, intersect or bevel |
 | `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before CSG |
 | `-tool file` |  | tool mesh file (.glb, .gltf, .obj or .stl) for union, subtract or intersect |
@@ -1188,7 +1188,7 @@ kiln fracture [flags] <input.glb|.gltf|.obj|.stl>
 | `-inner-color #rrggbb` | `#c4b9a8` | sRGB hex #rrggbb color for newly created interior cut faces (material fracture\_inner) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin metres` |  | gap between adjacent shards in metres (>= 0) so rigid bodies do not interpenetrate on spawn |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-fracture.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-fracture.glb) |
 | `-pieces N` | `8` | number of Voronoi fracture shards N (>= 1) |
 | `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before fracturing |
 | `-seed seed` | `1` | deterministic RNG seed for Voronoi point placement |
@@ -1214,7 +1214,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>.glb) |
 | `-orm-map size` | `auto` | bake a packed occlusion/roughness/metallic (ORM) map of size texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-pose name` |  | apply the pose name from the file's poses, which replaces the pos and rot of the frames it lists |
@@ -1299,7 +1299,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-ground` |  | shift assembly vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>.glb) |
 | `-palette-atlas` |  | pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
@@ -1321,7 +1321,7 @@ kiln assemble [flags] <file.assembly.yaml>
 | `-exclude ids` |  | comma-separated part ids to omit from exported drawables while keeping them as fit/skin references |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output combined mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>.glb) |
+| `-o file` |  | output combined mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>.glb) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-preview file` |  | optional studio PBR preview PNG file |
 | `-scene file` |  | optional standard NSGo Game \*.scene.yaml file referencing the exported .glb (needs a .glb -o) |
@@ -1981,7 +1981,7 @@ kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene
 
 ## kiln export
 
-Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step or .fbx.
+Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz.
 
 ```sh
 kiln export [flags] <scene.yaml>
@@ -1989,13 +1989,14 @@ kiln export [flags] <scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each), or single clip posed via -t/-frame |
+| `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame |
+| `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples (default the first) |
 | `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
 | `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
-| `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, drop leaves them out |
-| `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<scene name>.glb) |
+| `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out |
+| `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
 | `-texture-format format` | `keep` | format of the .glb's textures: keep, png, or jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG |
@@ -2690,7 +2691,7 @@ kiln seam [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-uv-seams` |  | with -weld, preserve UV seam boundaries by only merging vertices whose UVs also match |
 | `-max-hole-edges N` | `32` | maximum boundary edge count N for a hole loop to be filled by -fill-holes |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-repaired.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-repaired.glb) |
 | `-recalc-normals` |  | propagate consistent winding per connected shell and flip closed shells to point strictly outward |
 | `-weight-mode mode` | `area` | face weighting mode for -weighted-normals: area, angle or combined |
 | `-weight-power f` | `1` | exponent f (> 0) applied to face weights for -weighted-normals; higher values favor large flat faces |
@@ -2779,7 +2780,7 @@ kiln foliage [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-bend-power p` | `1` | radial trunk-to-tip branch bend exponent p for COLOR\_0.G (G = r^p) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-blend factor` | `0.75` | blend weight factor (0-1) for -spherical-normals |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-foliage.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-foliage.glb) |
 | `-pivot-mode mode` | `xz` | TEXCOORD\_1 pivot encoding mode: xz (normalized local XZ) or height-radius |
 | `-seed seed` |  | deterministic seed for per-island phase offsets in COLOR\_0.B |
 | `-spherical-normals` |  | blend vertex normals toward outward radial normals from the canopy center |
@@ -3774,7 +3775,7 @@ kiln deform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-grounded` |  | re-seat the deformed mesh's minimum Y back to its original floor height |
 | `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -axis to restrict deformation |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-\<op>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-\<op>.glb) |
 | `-op operation` |  | deformation operation: bend, taper, twist, inflate, spherify, wave or noise (required) |
 | `-phase radians` |  | phase offset in radians for wave |
 | `-radius radius` |  | target sphere radius in metres for spherify (0 uses the mesh bounding sphere radius) |
@@ -3795,7 +3796,7 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-bisect` |  | clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles |
 | `-flip-u` |  | flip mirrored UV.u coordinate as 1 - u |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-mirrored.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-mirrored.glb) |
 | `-plane-offset offset` |  | symmetry plane offset along -axis in metres |
 | `-side side` | `+` | kept side of the symmetry plane when bisecting: + or - |
 | `-tol tolerance` | `0.001` | maximum vertex pairing asymmetry tolerance in metres for -audit |
@@ -3897,7 +3898,7 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-merge eps` |  | weld touching seam vertices between adjacent copies within eps metres (> 0, ignored with -separate-nodes) |
 | `-mode mode` | `linear` | array mode: linear, radial, grid or spiral |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-array.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-array.glb) |
 | `-offset dx,dy,dz` |  | constant translation step dx,dy,dz in metres for linear and grid modes |
 | `-radius metres` |  | radial distance in metres from -axis for radial and spiral modes |
 | `-relative rx,ry,rz` |  | bounding-box-relative translation step rx,ry,rz for linear and grid modes (default 1,0,0 for linear and 1,1,1 for grid when neither -offset nor -relative is set) |
@@ -3945,7 +3946,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-clamp-overlap` | `true` | clamp bevel width per part so beveled edges never self-intersect on short edges |
 | `-fill-rim` | `true` | with -solidify, stitch open boundary loops with UV-mapped rim quads |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-beveled.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-beveled.glb) |
 | `-offset f` | `-1` | solidify offset bias f in \[-1, 1\] (-1 inward, 0 centered, 1 outward) |
 | `-segments N` | `1` | bevel profile segments N (1-4: 1 flat chamfer, 2-4 rounded circular arc) |
 | `-solidify metres` |  | shell solidify thickness in metres (0 disables; > 0 thickens open sheets into closed solid volumes before beveling) |
@@ -3965,7 +3966,7 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-crease-angle degrees` | `180` | dihedral angle threshold in degrees (0-180) above which edges are marked as sharp creases; 180 smooths all edges |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels levels` | `1` | subdivision levels (1-4) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-subdiv.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-subdiv.glb) |
 | `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split) |
 | `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
 
@@ -4043,7 +4044,7 @@ kiln boolean [flags] <base.glb> <cutter.glb>
 | `-cut-material name` |  | material slot name assigned to faces originating from the cutter surface |
 | `-hard-angle degrees` | `45` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<base>-\<op>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<base>-\<op>.glb) |
 | `-offset x,y,z` |  | cutter translation x,y,z in metres before applying the boolean |
 | `-op operation` | `difference` | boolean operation: difference, union or intersect |
 | `-recalc-normals` | `true` | recompute creased outward normals and glTF tangents on the result |
@@ -4136,7 +4137,7 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-gradient-top #RRGGBB` |  | optional #RRGGBB vertical gradient color at the top of the model |
 | `-jitter factor` |  | organic vertex perturbation factor scaled by local edge length (boundary and y=0 vertices stay pinned) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-lowpoly.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-lowpoly.glb) |
 | `-palette-tint #RRGGBB` |  | optional #RRGGBB palette tint multiplied into baked face colors |
 | `-ratio ratio` | `0.25` | triangle retention ratio in (0, 1\] when -target-tris is not set |
 | `-roughness roughness` | `0.85` | matte stylized PBR roughness in \[0, 1\] |
@@ -4236,7 +4237,7 @@ kiln shrinkwrap [flags] <source.glb> <target.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-dist metres` |  | maximum snap or projection distance in metres (0 = unlimited) |
 | `-mode mode` | `nearest` | wrap mode: nearest, project, outside or inside |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<source>-shrinkwrap.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<source>-shrinkwrap.glb) |
 | `-offset metres` | `0.002` | surface standoff distance in metres along the target normal (positive = outward) |
 | `-recalc-normals` |  | recompute smooth/creased normals and tangents after wrapping |
 | `-transfer-normals` |  | blend/copy target surface normals at hit points onto wrapped vertices |
@@ -4257,7 +4258,7 @@ kiln wire [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic f` | `0.6` | wireframe material PBR metallic factor f in \[0, 1\] |
 | `-min-angle degrees` |  | optional crease angle filter in degrees (0-180): only turn edges sharper than this angle into struts |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-wire.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-wire.glb) |
 | `-replace` | `true` | replace the original surface with the 3D wireframe; false keeps the surface underneath with a distinct wireframe material slot |
 | `-roughness f` | `0.35` | wireframe material PBR roughness factor f in \[0, 1\] |
 | `-sides N` | `6` | cross-section side count N (3-32: 4 square beams, 6 hexagonal struts, 8 smooth pipes) |
@@ -4677,7 +4678,7 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-even` | `true` | Blender Even Thickness mode: scale corner displacement by 1/max(cos(theta), 0.25) to preserve uniform wall thickness |
 | `-flip-normals` |  | invert output triangle winding and recomputed outward normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-solidify.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-solidify.glb) |
 | `-offset f` | `-1` | shell placement bias f in \[-1, 1\] (-1 extrudes inward, 0 centers equally, +1 extrudes outward) |
 | `-only-rim` |  | emit only the boundary rim strip (omits outer and inner shells) |
 | `-rim` | `true` | stitch open boundary half-edges between the outer and inner shells with UV-mapped rim quads |
@@ -4701,7 +4702,7 @@ kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-iterations iterations` | `5` | smoothing iterations (1-200) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode algorithm` | `taubin` | smoothing algorithm: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), or hc (Vollmer-Mencl-Muller corrective smooth) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-smooth.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-smooth.glb) |
 | `-pin-boundaries` | `true` | lock open mesh boundary vertices so tile borders and hems stay exact |
 | `-preserve-volume` |  | apply global post-pass volume restoration scaling around centroid for closed shells |
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after smoothing |
@@ -4721,7 +4722,7 @@ kiln displace [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-midlevel value` | `0.5` | neutral height value in \[0, 1\] producing zero displacement (\< carves inward, > pushes outward) |
 | `-noise mode` | `fbm` | procedural 3D noise mode: fbm, ridged, voronoi, wave or cellular |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-displace.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-displace.glb) |
 | `-octaves count` | `4` | octave count for procedural 3D noise (1-16) |
 | `-pin-boundaries` |  | keep open mesh boundary edges fixed at their original positions |
 | `-recalc-normals` | `true` | recompute unit normals and glTF tangents after displacement |
@@ -4831,7 +4832,7 @@ kiln planar [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-collinear-angle degrees` | `1` | maximum boundary turning angle in degrees (0-180) for dissolving collinear boundary vertices |
 | `-delimit-uv` | `true` | preserve UV seams and non-linear UV boundaries across planar regions |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-planar.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-planar.glb) |
 | `-recalc-normals` |  | recompute area-weighted vertex normals after planar decimation |
 
 ## kiln uvchecker
@@ -4893,7 +4894,7 @@ kiln normalxfer [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-dist metres` |  | maximum distance in metres from the source proxy beyond which vertices keep their original normals (0 = unlimited) |
 | `-mode mode` |  | normal transfer mode: nearest-surface, nearest-vertex, radial or hemisphere (default nearest-surface with -source, else radial) |
-| `-o file` |  | required output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx |
+| `-o file` |  | required output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz |
 | `-recalc-tangents` | `true` | recompute glTF tangents so normal maps align with the new custom normals |
 | `-source file` |  | source proxy mesh file for nearest-surface or nearest-vertex normal transfer |
 | `-up-bias bias` | `0.35` | upward +Y bias for hemisphere foliage shading mode |
@@ -5096,7 +5097,7 @@ kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-sharp` | `true` | split smooth normal fans across sharp edges exceeding -sharp-angle |
 | `-mode mode` | `face-area` | weighting mode: face-area, corner-angle, or area-angle |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-wnormals.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-wnormals.glb) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after updating vertex normals |
 | `-sharp-angle degrees` | `60` | dihedral angle threshold in degrees (0-180) preserved as sharp when -keep-sharp is set |
 | `-threshold threshold` | `0.01` | relative weight threshold in \[0, 1\] below which two face weights are treated as equal |
@@ -5119,7 +5120,7 @@ kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-limit-radius metres` |  | maximum distance from center in metres for vertices to be affected (0 = unlimited) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-cast.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-cast.glb) |
 | `-radius radius` |  | target shape radius or cuboid half-extent in metres (0 = auto mean vertex distance from center) |
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after deformation |
 | `-shape shape` | `sphere` | target cast shape: sphere, cylinder, or cuboid |
@@ -5164,7 +5165,7 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `radial` | wave propagation mode: radial, linear or gerstner |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-wave.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-wave.glb) |
 | `-origin x,y,z` |  | optional wave source x,y,z in metres (default mesh bounding-box center) |
 | `-phase radians` |  | phase offset in radians for stepping wave frames |
 | `-pin-boundaries` |  | keep open mesh boundary edges fixed at their original positions |
@@ -5185,7 +5186,7 @@ kiln triplanar [flags] <input.glb>
 | `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normalize` |  | remap projected UVs into \[0, 1\] while preserving aspect ratio |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-triplanar.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-triplanar.glb) |
 | `-offset u,v` | `0,0` | UV offset as u,v |
 | `-recalc-tangents` | `true` | regenerate glTF tangents so normal maps align with projected UVs |
 | `-rotate degrees` |  | UV rotation in degrees |
@@ -5266,7 +5267,7 @@ kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-angle degrees` | `30` | dihedral crease angle threshold in degrees (0-180); edges sharper than this are split |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-edgesplit.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-edgesplit.glb) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after splitting and smooth-group normal calculation |
 | `-reweld` | `true` | group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle |
 | `-split-uv-seams` |  | also split edges where UV coordinates are discontinuous across adjacent triangles |
@@ -5330,7 +5331,7 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-lock-y` |  | lock Y-axis scaling during taper and stretch |
 | `-lock-z` |  | lock Z-axis scaling during taper and stretch |
 | `-mode mode` | `bend` | Simple Deform mode: bend, twist, taper or stretch |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-bend.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-bend.glb) |
 | `-recalc-normals` | `true` | recompute unit normals and glTF tangents after deformation |
 
 ## kiln animmirror
@@ -7555,7 +7556,7 @@ kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-cuts int` | `1` | evenly spaced loops to insert per ring (1-256) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-near x,y,z` |  | cut the ring of the quad edge closest to this world x,y,z point |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-loopcut.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-loopcut.glb) |
 | `-slide [-1, 1]` |  | slide the loops along the ring edges in \[-1, 1\]; positive moves toward +axis with -axis, or toward the larger end of the picked edge's dominant axis with -near |
 | `-smoothness factor` |  | bend new vertices off the straight edges along the surface curvature by this factor (0 keeps them on the edges) |
 
@@ -7573,7 +7574,7 @@ kiln lattice [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-group substrings` |  | deform only objects whose object or node name contains one of these comma-separated substrings; the lattice fits them alone |
 | `-interp interpolation` | `bspline` | interpolation between control points: linear, cardinal, catmull-rom or bspline |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-lattice.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-lattice.glb) |
 | `-points i,j,k:dx,dy,dz;...` |  | control point offsets in metres as i,j,k:dx,dy,dz;..., added to the preset |
 | `-points-file file` |  | JSON file with an array of {"i","j","k","offset":\[dx,dy,dz\]} control point offsets |
 | `-preset displacement` | `none` | procedural control-point displacement: none, bulge, pinch, taper or twist |
@@ -7592,7 +7593,7 @@ kiln unsubdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-iterations n` | `1` | subdivision levels n to reverse (1-10); one equals two of Blender's Un-Subdivide iterations |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-unsubdiv.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-unsubdiv.glb) |
 
 ## kiln quadify
 
@@ -7607,7 +7608,7 @@ kiln quadify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-face-angle degrees` | `40` | maximum angle in degrees (0-180) between the normals of two triangles that join; 180 disables the check |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-materials` |  | do not join triangles with different materials |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-quadify.obj); .obj writes quad faces, other formats keep the paired triangles next to each other |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-quadify.obj); .obj writes quad faces, other formats keep the paired triangles next to each other |
 | `-seams` |  | do not join across seams: edges whose vertices are split, or that cross parts |
 | `-shape-angle degrees` | `40` | maximum deviation in degrees (0-180) of each quad corner from a right angle; 180 disables the check |
 | `-sharp` |  | do not join across sharp edges, where the vertex normals differ |
@@ -7910,7 +7911,7 @@ kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-edge-length length` |  | target quad edge length in world units, instead of -faces |
 | `-faces count` | `5000` | target count of output faces over all parts (6-1000000) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-quadremesh.obj); .obj writes quad faces, other formats keep each quad's two triangles next to each other |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-quadremesh.obj); .obj writes quad faces, other formats keep each quad's two triangles next to each other |
 | `-preserve-boundary` | `true` | align the quads to open boundaries and keep vertices on them |
 | `-preserve-sharp` |  | align the quads to sharp edges and keep vertices on them |
 | `-seed seed` |  | random seed of the initial fields; the same seed gives the same mesh |
@@ -7973,7 +7974,7 @@ kiln text3d [flags]
 | `-font file` | `regular` | TrueType or OpenType font file, or an embedded Go font: regular, bold, italic, bolditalic, mono, monobold |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-line-spacing factor` | `1` | line height factor |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/text3d.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/text3d.glb) |
 | `-offset metres` |  | metres every outline grows, or shrinks when negative |
 | `-resolution segments` | `12` | straight segments per curve of an outline, 1-64 |
 | `-side-color #rrggbb` | `#8c8c8c` | sRGB #rrggbb of the extruded and bevelled sides |
@@ -8099,7 +8100,7 @@ kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-groups file` |  | YAML file whose vertexGroups (the \*.modifiers.yaml format of kiln stack) name regions for -anchor and -handle |
 | `-handle region` |  | moved region, in the same forms as -anchor (repeatable; required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-laplacian.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-laplacian.glb) |
 | `-repeat iterations` | `1` | rotation-estimation iterations after the first solve (0-50); more keeps detail better under rotation |
 | `-rotate axis,deg` |  | rotate the handle about its centroid by axis,deg: x, y or z, or ax,ay,az, then degrees |
 | `-scale s` |  | scale the handle about its centroid by s or sx,sy,sz |
@@ -8702,7 +8703,7 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
 | `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-bisected.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-bisected.glb) |
 | `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
 | `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
 | `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
@@ -8782,7 +8783,7 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
 | `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-capped.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-capped.glb) |
 | `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
 
 ## kiln carnival
@@ -9797,7 +9798,7 @@ kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels count` | `1` | subdivision level count (1-4, used by subdivide) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-topo.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-topo.glb) |
 | `-op op` | `subdivide` | topology or shading op: subdivide, poke, flat, smooth or flip |
 | `-poke-offset metres` |  | outward centroid offset in metres along each face normal (used by poke) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after topology or normal updates |
@@ -9856,7 +9857,7 @@ kiln unwrap [flags] <input.glb>
 | `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (required) |
 | `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
 | `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
 | `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
