@@ -518,6 +518,36 @@ func normalizeCurveSpec(spec CurveMeshSpec) (CurveMeshSpec, error) {
 	return spec, nil
 }
 
+// CurveSample is one point of an evaluated curve: its position, the control points' radius factor and tilt interpolated, the curve's twist up to it added to the tilt, and its arc length from the start.
+type CurveSample struct {
+	Pos     [3]float64
+	Radius  float64
+	TiltDeg float64
+	ArcLen  float64
+}
+
+// SampleCurve evaluates spec's spline, sag included, into the samples kiln curve sweeps its profile along, so other tools follow the same curve.
+func SampleCurve(spec CurveMeshSpec) ([]CurveSample, error) {
+	norm, err := normalizeCurveSpec(spec)
+	if err != nil {
+		return nil, err
+	}
+	samples, err := sampleCurveSpline(norm)
+	if err != nil {
+		return nil, err
+	}
+	total := samples[len(samples)-1].arcLen
+	out := make([]CurveSample, len(samples))
+	for i, s := range samples {
+		tilt := s.tiltDeg
+		if total > 0 {
+			tilt += norm.TwistDeg * s.arcLen / total
+		}
+		out[i] = CurveSample{Pos: s.pos, Radius: s.radius, TiltDeg: tilt, ArcLen: s.arcLen}
+	}
+	return out, nil
+}
+
 func pointRadius(p CurveControlPoint) float64 {
 	if p.Radius == nil {
 		return 1.0
