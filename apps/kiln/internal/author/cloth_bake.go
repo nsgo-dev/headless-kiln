@@ -353,6 +353,7 @@ type clothBakePartRef struct {
 	partIndex int
 	baseVert  int
 	vertCount int
+	tris      []uint32 // the part's triangle-list indices, sequential when its mesh is unindexed
 }
 
 type clothBakeMesh struct {
@@ -612,6 +613,18 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 	}
 }
 
+// clothBakeTriIndices returns m's triangle-list indices, numbering the positions in order when m is unindexed: render3d.Mesh allows that, and scenemodel builds a glTF primitive without NORMAL that way when it flat-shades it.
+func clothBakeTriIndices(m *render3d.Mesh) []uint32 {
+	if len(m.Indices) > 0 {
+		return m.Indices
+	}
+	idx := make([]uint32, len(m.Positions)/3*3)
+	for i := range idx {
+		idx[i] = uint32(i)
+	}
+	return idx
+}
+
 func extractClothBakeMesh(built *scenemodel.Built) (*clothBakeMesh, error) {
 	var parts []clothBakePartRef
 	totalVerts := 0
@@ -620,8 +633,10 @@ func extractClothBakeMesh(built *scenemodel.Built) (*clothBakeMesh, error) {
 			continue
 		}
 		for pi := range d.Parts {
-			n := len(d.Parts[pi].Mesh.Positions)
-			if n == 0 || len(d.Parts[pi].Mesh.Indices) < 3 {
+			m := &d.Parts[pi].Mesh
+			n := len(m.Positions)
+			tris := clothBakeTriIndices(m)
+			if n == 0 || len(tris) < 3 {
 				continue
 			}
 			parts = append(parts, clothBakePartRef{
@@ -629,6 +644,7 @@ func extractClothBakeMesh(built *scenemodel.Built) (*clothBakeMesh, error) {
 				partIndex: pi,
 				baseVert:  totalVerts,
 				vertCount: n,
+				tris:      tris,
 			})
 			totalVerts += n
 		}
@@ -704,7 +720,7 @@ func extractClothBakeMesh(built *scenemodel.Built) (*clothBakeMesh, error) {
 	// Collect non-degenerate particle triangles in deterministic order.
 	var particleTris [][3]int
 	for _, ref := range parts {
-		idx := ref.drawable.Parts[ref.partIndex].Mesh.Indices
+		idx := ref.tris
 		for t := 0; t+2 < len(idx); t += 3 {
 			a := vertToParticle[ref.baseVert+int(idx[t])]
 			b := vertToParticle[ref.baseVert+int(idx[t+1])]
