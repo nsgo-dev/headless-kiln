@@ -12,14 +12,16 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// SolidOptions configures Encode3MF, EncodeSTEP, EncodeSTL and EncodeOBJ.
+// SolidOptions configures Encode3MF, EncodeSTEP, EncodeSTL, EncodeOBJ and EncodeFBX.
 type SolidOptions struct {
-	// Unit is the length unit the file declares and writes its coordinates in: m, mm, cm or in. Empty picks the format's default: millimetres for 3MF, which also writes m as millimetres since slicers expect them, and for STL, and metres for STEP and OBJ.
+	// Unit is the length unit the file declares and writes its coordinates in: m, mm, cm or in. Empty picks the format's default: millimetres for 3MF, which also writes m as millimetres since slicers expect them, and for STL, and metres for STEP, OBJ and FBX.
 	Unit string
-	// Up is the axis STL and OBJ write up, y or z; empty picks Z for STL and Y for OBJ. 3MF and STEP are always Z-up.
+	// Up is the axis STL and OBJ write up, y or z; empty picks Z for STL and Y for OBJ. 3MF and STEP are always Z-up, and FBX Y-up.
 	Up string
 	// MTL names the material library EncodeOBJ writes, without its .mtl extension; empty writes none.
 	MTL string
+	// MapPrefix names the material map PNGs EncodeFBX writes beside its file, <MapPrefix>_<material>_<map>.png; empty embeds them in the FBX.
+	MapPrefix string
 	// Name names the STEP file in its header.
 	Name string
 	// MaterialNames names materials by Part.MaterialID; a material without a name is called after its sRGB colour.

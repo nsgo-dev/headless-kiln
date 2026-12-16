@@ -25,7 +25,7 @@ import (
 var assembleCommand = &command{
 	name:    "assemble",
 	args:    "<file.assembly.yaml>",
-	summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml, or into .obj, .stl, .3mf or .step",
+	summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml, or into .obj, .stl, .3mf, .step or .fbx",
 	define:  defineAssemble,
 }
 

@@ -15,7 +15,7 @@ Kiln is headless 3D modeling, rendering and animation for agents, built on [NSGo
 - **Diagnose by line**: catch wrong units, floating parts, out-of-reach IK, open loops and game-asset budget violations before rendering.
 - **Sculpt and model**: extract watertight meshes from `*.sculpt.yaml` SDF sculpts, build parametric `*.cad.yaml` parts and hybrid `*.assembly.yaml` assets.
 - **Compare and fit**: measure silhouettes against reference images and fit sculpt or CAD parameters with a bounded, deterministic search.
-- **Build game assets**: bake lightmaps, PBR maps and spritesheets, synthesize procedural textures, auto-rig humanoid and quadruped meshes, generate clips for humanoid rigs, and import or export `.glb`, `.obj`, `.stl`, `.3mf` and `.step`.
+- **Build game assets**: bake lightmaps, PBR maps and spritesheets, synthesize procedural textures, auto-rig humanoid and quadruped meshes, generate clips for humanoid rigs, import `.glb`, `.obj` and `.stl`, and export those, `.fbx`, `.3mf` and `.step`.
 - **Draw 2D scenes**: render NSGo Game 2D scenes and bake 3D assets into sprite atlases NSGo Game loads directly.
 - **Find and make assets**: download free models, materials and HDRIs with their licence and credit, or generate concept images and 3D models.
 

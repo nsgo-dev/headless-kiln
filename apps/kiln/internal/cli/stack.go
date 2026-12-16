@@ -18,7 +18,7 @@ import (
 var stackCommand = &command{
 	name:    "stack",
 	args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf or .step",
+	summary: "Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf, .step or .fbx",
 	define:  defineStack,
 }
 

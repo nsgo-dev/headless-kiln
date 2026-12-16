@@ -18,11 +18,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf or .step.
+// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf, .step or .fbx.
 var exportCommand = &command{
 	name:    "export",
 	args:    "<scene.yaml>",
-	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf or .step",
+	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step or .fbx",
 	define:  defineExport,
 }
 
@@ -117,14 +117,14 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		textures textureFlags
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
-	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, or single clip posed via -t/-frame")
+	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
 	axes.define(fs)
 	textures.define(fs)
-	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, drop leaves them out")
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, drop leaves them out")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -176,8 +176,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := axes.check(format); err != nil {
 			return err
 		}
-		if format != "glb" && len(animList.items) > 1 {
-			return usagef("multiple -anim clips are supported only for .glb export, not .%s", format)
+		if format != "glb" && format != "fbx" && len(animList.items) > 1 {
+			return usagef("multiple -anim clips are supported only for .glb and .fbx export, not .%s", format)
 		}
 		texOpts, err := textures.options(format)
 		if err != nil {
@@ -267,7 +267,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		var outBytes []byte
 		var sidecars []scene.MeshFile
 		switch format {
-		case "glb":
+		case "glb", "fbx":
 			var anims []scenemodel.GLBAnimation
 			posed := set["t"] || set["frame"]
 			if posed {
@@ -307,6 +307,24 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					anims = append(anims, a)
 				}
 			}
+			if format == "fbx" {
+				doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(sc.Built, format, scenePath)...)
+				for _, a := range anims {
+					for _, ch := range a.Channels {
+						if ch.Node == nil {
+							doc.Diagnostics = append(doc.Diagnostics, animDropped(scenePath, ch.NodeName, a.Name, fmt.Sprintf("the %s track of %s, which the .fbx has no node for", ch.Path, ch.NodeName)))
+						}
+					}
+					doc.AnimationNames = append(doc.AnimationNames, a.Name)
+				}
+				doc.Animations = len(anims)
+				opts := axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: scene.MaterialNames(sc), MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))})
+				if outBytes, sidecars, doc.Triangles, err = scene.EncodeFBX(sc.Built, anims, opts); err != nil {
+					return fmt.Errorf("export: %w", err)
+				}
+				diag.Sort(doc.Diagnostics)
+				break
+			}
 			var report scenemodel.ExportReport
 			outBytes, report, err = scene.ExportGLB(sc.Built, anims)
 			if err != nil {
@@ -325,17 +343,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := poseAt(); err != nil {
 				return err
 			}
-			for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning,
-					Code:     diag.CodeExportAttributeDropped,
-					Stage:    diag.StageExport,
-					File:     scenePath,
-					Object:   dr.Object,
-					Message:  fmt.Sprintf("%s: the %s output drops %s", dr.Object, format, dr.What),
-					Fix:      "write .glb to keep skins, vertex colours and every PBR map",
-				})
-			}
+			doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(sc.Built, format, scenePath)...)
 			var eds []diag.Diagnostic
 			outBytes, doc.Triangles, sidecars, eds, err = encodeMeshFile(sc.Built, format, scenePath, out, axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: scene.MaterialNames(sc)}))
 			if err != nil {
@@ -368,6 +376,27 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// meshDropDiagnostics is an export-attribute-dropped warning for each thing scene.MeshFormatDrops says a format output of b leaves out.
+func meshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagnostic {
+	fix := "write .glb to keep skins, vertex colours and every PBR map"
+	if format == "fbx" {
+		fix = "write .glb to keep every PBR map"
+	}
+	var ds []diag.Diagnostic
+	for _, dr := range scene.MeshFormatDrops(b, format) {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeExportAttributeDropped,
+			Stage:    diag.StageExport,
+			File:     file,
+			Object:   dr.Object,
+			Message:  fmt.Sprintf("%s: the %s output drops %s", dr.Object, format, dr.What),
+			Fix:      fix,
+		})
+	}
+	return ds
 }
 
 // animDropped is the export-anim-dropped warning for what of clip a .glb leaves out.
