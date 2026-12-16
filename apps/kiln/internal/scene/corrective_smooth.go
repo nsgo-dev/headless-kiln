@@ -248,9 +248,28 @@ func csTransformPoint(m math3d.Mat4, p csVec) csVec {
 	}
 }
 
-// csPart is one skinned part of a csMesh: its index in the drawable and where its vertices start in the flat vertex list.
+// csPart is one skinned part of a skinParts: its index in the drawable and where its vertices start in the flat vertex list.
 type csPart struct {
 	pi, off, n int
+}
+
+// skinParts is the skinned parts of one drawable laid out as one flat vertex list, the unit a skin correction freezes or bakes.
+type skinParts struct {
+	d     *scenemodel.Drawable
+	parts []csPart
+	nv    int
+}
+
+// newSkinParts collects the skinned parts of d that have vertices.
+func newSkinParts(d *scenemodel.Drawable) skinParts {
+	sp := skinParts{d: d}
+	for pi := range d.Parts {
+		if skinnedPart(d, pi) && len(d.Parts[pi].Mesh.Positions) > 0 {
+			sp.parts = append(sp.parts, csPart{pi: pi, off: sp.nv, n: len(d.Parts[pi].Mesh.Positions)})
+			sp.nv += len(d.Parts[pi].Mesh.Positions)
+		}
+	}
+	return sp
 }
 
 // csCorner is one triangle corner on the welded surface.
@@ -260,9 +279,7 @@ type csCorner struct {
 
 // csMesh is the welded surface of one drawable's skinned parts and its rest-pose deltas.
 type csMesh struct {
-	d          *scenemodel.Drawable
-	parts      []csPart
-	nv         int
+	skinParts
 	group      []int // flat vertex -> welded point
 	ng         int
 	gcount     []int
@@ -318,33 +335,15 @@ func newCorrectiveSetup(b *scenemodel.Built, opts CorrectiveSmoothOptions) (*csS
 			continue
 		}
 		seen[d] = true
-		m := &csMesh{d: d}
-		for pi := range d.Parts {
-			if skinnedPart(d, pi) && len(d.Parts[pi].Mesh.Positions) > 0 {
-				m.parts = append(m.parts, csPart{pi: pi, off: m.nv, n: len(d.Parts[pi].Mesh.Positions)})
-				m.nv += len(d.Parts[pi].Mesh.Positions)
-			}
-		}
+		m := &csMesh{skinParts: newSkinParts(d)}
 		if len(m.parts) == 0 {
 			continue
 		}
-		if vkind == "color" {
-			for _, cp := range m.parts {
-				if len(d.Parts[cp.pi].VertexColors) != cp.n {
-					return nil, fmt.Errorf("vertex group %s: part %d of %s has no COLOR_0", opts.VGroup, cp.pi, drawableLabel(d))
-				}
-			}
+		jointIdx, err := m.vgroupJoint(opts.VGroup, vkind, vname)
+		if err != nil {
+			return nil, err
 		}
-		jointIdx := -1
-		if vkind == "joint" {
-			for ji, j := range d.Skin.Joints {
-				if j != nil && j.Name == vname {
-					jointIdx = ji
-					jointFound = true
-					break
-				}
-			}
-		}
+		jointFound = jointFound || jointIdx >= 0
 		rest := m.flatRest(opts.Rest)
 		m.weld()
 		if len(m.corners) == 0 {
@@ -377,6 +376,25 @@ func newCorrectiveSetup(b *scenemodel.Built, opts CorrectiveSmoothOptions) (*csS
 		return nil, fmt.Errorf("vertex group %s: no skin has a joint named %q", opts.VGroup, vname)
 	}
 	return s, nil
+}
+
+// vgroupJoint checks that sp can read the vertex group kind:name (vgroup as the user wrote it) and returns the index of its joint in sp's skin, or -1 when the group is no joint group or the skin has no such joint.
+func (sp skinParts) vgroupJoint(vgroup, kind, name string) (int, error) {
+	switch kind {
+	case "color":
+		for _, cp := range sp.parts {
+			if len(sp.d.Parts[cp.pi].VertexColors) != cp.n {
+				return -1, fmt.Errorf("vertex group %s: part %d of %s has no COLOR_0", vgroup, cp.pi, drawableLabel(sp.d))
+			}
+		}
+	case "joint":
+		for ji, j := range sp.d.Skin.Joints {
+			if j != nil && j.Name == name {
+				return ji, nil
+			}
+		}
+	}
+	return -1, nil
 }
 
 // flatRest returns the rest positions of m's vertices: the mesh's own positions, or for bind the skin's rest-pose deformation in world space.
@@ -485,25 +503,7 @@ func (m *csMesh) vertexWeights(kind, name string, jointIdx int, opts CorrectiveS
 	for _, cp := range m.parts {
 		p := &m.d.Parts[cp.pi]
 		for v := range cp.n {
-			w := 1.0
-			switch kind {
-			case "joint":
-				w = 0
-				if jointIdx >= 0 {
-					ws := p.Skin.Weights[v]
-					total := float64(ws.X + ws.Y + ws.Z + ws.W)
-					arr := [4]float32{ws.X, ws.Y, ws.Z, ws.W}
-					for k := range 4 {
-						if int(p.Skin.Joints[v][k]) == jointIdx && total > 0 {
-							w += float64(arr[k]) / total
-						}
-					}
-				}
-			case "color":
-				c := p.VertexColors[v]
-				w = float64(map[string]float32{"r": c.X, "g": c.Y, "b": c.Z, "a": c.W}[name])
-			}
-			sum[m.group[cp.off+v]] += min(max(w, 0), 1)
+			sum[m.group[cp.off+v]] += vgroupVertexWeight(p, v, kind, name, jointIdx)
 		}
 	}
 	m.weight = make([]float64, m.ng)
@@ -517,6 +517,29 @@ func (m *csMesh) vertexWeights(kind, name string, jointIdx int, opts CorrectiveS
 		}
 		m.weight[g] = w
 	}
+}
+
+// vgroupVertexWeight returns vertex v's weight in [0, 1] in the vertex group kind:name of parseCorrectiveVGroup, jointIdx being the named joint's index in the skin or -1, and 1 without a group.
+func vgroupVertexWeight(p *scenemodel.Part, v int, kind, name string, jointIdx int) float64 {
+	w := 1.0
+	switch kind {
+	case "joint":
+		w = 0
+		if jointIdx >= 0 {
+			ws := p.Skin.Weights[v]
+			total := float64(ws.X + ws.Y + ws.Z + ws.W)
+			arr := [4]float32{ws.X, ws.Y, ws.Z, ws.W}
+			for k := range 4 {
+				if int(p.Skin.Joints[v][k]) == jointIdx && total > 0 {
+					w += float64(arr[k]) / total
+				}
+			}
+		}
+	case "color":
+		c := p.VertexColors[v]
+		w = float64(map[string]float32{"r": c.X, "g": c.Y, "b": c.Z, "a": c.W}[name])
+	}
+	return min(max(w, 0), 1)
 }
 
 // normalClusters groups the vertices of each welded point whose rest normals agree, so recomputed normals stay smooth across UV seams and hard across creases.
@@ -802,6 +825,22 @@ func CorrectiveSmoothPose(b *scenemodel.Built, pose CorrectivePose, opts Correct
 	if err != nil {
 		return CorrectiveSmoothReport{}, err
 	}
+	meshes := make([]skinParts, len(s.meshes))
+	for i, m := range s.meshes {
+		meshes[i] = m.skinParts
+	}
+	s.rep.Clip, s.rep.Time, err = freezeSkinCorrection(b, pose, meshes, func(i int) csFrame { return s.evaluate(s.meshes[i]) })
+	if err != nil {
+		return s.rep, err
+	}
+	s.rep.Frames = 1
+	return s.finish(), nil
+}
+
+// freezeSkinCorrection poses b at pose, has eval correct meshes[i] there, and freezes the result into static meshes at b's rest node transforms: every part of meshes takes eval's out positions and normals, every other moved or morphed part keeps its posed shape, and skins and morph targets are dropped. It returns the clip and time it posed at, empty for a pose asset or the rest pose.
+func freezeSkinCorrection(b *scenemodel.Built, pose CorrectivePose, meshes []skinParts, eval func(i int) csFrame) (string, float64, error) {
+	var clipName string
+	var clipTime float64
 	restoreNodes := SnapshotNodeLocals(b)
 	restoreWeights := snapshotMorphWeights(b)
 	restWorld := map[*scenemodel.Drawable]math3d.Mat4{}
@@ -816,33 +855,33 @@ func CorrectiveSmoothPose(b *scenemodel.Built, pose CorrectivePose, opts Correct
 	case pose.Pose != nil:
 		if err := applyPoseAsset(b, pose.Pose); err != nil {
 			undo()
-			return s.rep, err
+			return clipName, clipTime, err
 		}
 	case pose.Clip != "" || len(b.Models) > 0:
 		m, a, name, err := correctiveFindClip(b, pose.Clip)
 		if err != nil {
 			if pose.Clip != "" {
 				undo()
-				return s.rep, err
+				return clipName, clipTime, err
 			}
 			break // no clips: the rest pose
 		}
 		dur := vatClipDuration(a)
 		if pose.Time < 0 || pose.Time > dur+1e-6 {
 			undo()
-			return s.rep, fmt.Errorf("time %g s is outside clip %q (0..%g s)", pose.Time, name, dur)
+			return clipName, clipTime, fmt.Errorf("time %g s is outside clip %q (0..%g s)", pose.Time, name, dur)
 		}
 		applyVATClipAt(m, a, drawablesByNode(b), float32(min(pose.Time, dur)))
-		s.rep.Clip, s.rep.Time = name, round6(pose.Time)
+		clipName, clipTime = name, round6(pose.Time)
 	}
 
 	type frozen struct {
 		pos, nrm []csVec
 	}
 	byPart := map[*scenemodel.Drawable][]frozen{}
-	corrected := map[*scenemodel.Drawable]*csMesh{}
-	for _, m := range s.meshes {
-		corrected[m.d] = m
+	corrected := map[*scenemodel.Drawable]int{}
+	for i, m := range meshes {
+		corrected[m.d] = i
 	}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -850,9 +889,9 @@ func CorrectiveSmoothPose(b *scenemodel.Built, pose CorrectivePose, opts Correct
 		}
 		parts := make([]frozen, len(d.Parts))
 		var cf csFrame
-		m := corrected[d]
-		if m != nil {
-			cf = s.evaluate(m)
+		var m *skinParts
+		if i, ok := corrected[d]; ok {
+			m, cf = &meshes[i], eval(i)
 		}
 		changed := m != nil || !d.Node.WorldMatrix().ApproxEqual(restWorld[d], 0) || slices.ContainsFunc(d.MorphWeights(), func(w float32) bool { return w != 0 })
 		if !changed {
@@ -893,14 +932,14 @@ func CorrectiveSmoothPose(b *scenemodel.Built, pose CorrectivePose, opts Correct
 		if len(d.MorphTargetNames()) > 0 {
 			for pi := range d.Parts {
 				if err := d.SetMorphTargets(pi, nil); err != nil {
-					return s.rep, err
+					return clipName, clipTime, err
 				}
 			}
 		}
 		rw := restWorld[d]
 		inv, ok := rw.Inverse()
 		if !ok {
-			return s.rep, fmt.Errorf("%s: its node's world matrix has no inverse", drawableLabel(d))
+			return clipName, clipTime, fmt.Errorf("%s: its node's world matrix has no inverse", drawableLabel(d))
 		}
 		toLocalN := csMat3Of(rw).transpose()
 		for pi := range d.Parts {
@@ -922,7 +961,7 @@ func CorrectiveSmoothPose(b *scenemodel.Built, pose CorrectivePose, opts Correct
 			if len(p.Mesh.Tangents) > 0 {
 				if len(p.Mesh.UVs) == len(pos) && len(p.Mesh.Normals) == len(pos) {
 					if err := p.Mesh.GenerateTangents(); err != nil {
-						return s.rep, err
+						return clipName, clipTime, err
 					}
 				} else {
 					p.Mesh.Tangents = nil
@@ -933,8 +972,7 @@ func CorrectiveSmoothPose(b *scenemodel.Built, pose CorrectivePose, opts Correct
 		}
 		d.Skin = nil
 	}
-	s.rep.Frames = 1
-	return s.finish(), nil
+	return clipName, clipTime, nil
 }
 
 // CorrectiveSmoothClip bakes Blender's Corrective Smooth over clip into morph targets on b's skinned drawables, one per sampled frame and named <prefix>.<clip>.<frame>, keeping the skin. It returns the model's clips for ExportGLB, the baked clip resampled at every 1/fps seconds and its own keys, with a weights channel that blends between neighbouring frames' targets, and every other clip's weights channels padded for the new targets.
@@ -942,21 +980,49 @@ func CorrectiveSmoothClip(b *scenemodel.Built, clip string, fps int, prefix stri
 	if b == nil {
 		return nil, CorrectiveSmoothReport{}, errors.New("nil built scene")
 	}
-	if fps <= 0 {
-		return nil, CorrectiveSmoothReport{}, fmt.Errorf("fps must be > 0, got %d", fps)
-	}
 	if prefix == "" {
 		prefix = DefaultCorrectivePrefix
 	}
-	m, a, name, err := correctiveFindClip(b, clip)
-	if err != nil {
+	if _, _, _, err := correctiveFindClip(b, clip); err != nil {
 		return nil, CorrectiveSmoothReport{}, err
 	}
 	s, err := newCorrectiveSetup(b, opts)
 	if err != nil {
 		return nil, CorrectiveSmoothReport{}, err
 	}
-	s.rep.Clip = name
+	meshes := make([]skinParts, len(s.meshes))
+	for i, m := range s.meshes {
+		meshes[i] = m.skinParts
+	}
+	anims, bk, err := bakeSkinCorrectionClip(b, clip, fps, prefix, meshes, func(i int) csFrame { return s.evaluate(s.meshes[i]) })
+	s.rep.Clip, s.rep.Frames, s.rep.Targets = bk.clip, bk.frames, bk.targets
+	s.rep.Unrepresentable, s.rep.MaxResidual = bk.unrepresentable, bk.maxResidual
+	if err != nil {
+		return nil, s.rep, err
+	}
+	return anims, s.finish(), nil
+}
+
+// skinBake summarizes a bakeSkinCorrectionClip run.
+type skinBake struct {
+	clip            string
+	frames, targets int
+	// unrepresentable counts the vertex frames whose correction no morph target under the skin carries within correctiveResidualTol, and maxResidual is the largest miss.
+	unrepresentable int
+	maxResidual     float64
+}
+
+// bakeSkinCorrectionClip bakes the corrections eval computes for meshes[i] at every sampled frame of clip into morph targets on their drawables, one per frame and named <prefix>.<clip>.<frame>, keeping the skin: each target is the correction pulled back through the vertex's blended skin matrix, solved by damped least squares where that matrix is near singular. It returns the model's clips for ExportGLB, the baked clip resampled at every 1/fps seconds and its own keys, with a weights channel that blends between neighbouring frames' targets, and every other clip's weights channels padded for the new targets.
+func bakeSkinCorrectionClip(b *scenemodel.Built, clip string, fps int, prefix string, meshes []skinParts, eval func(i int) csFrame) ([]scenemodel.GLBAnimation, skinBake, error) {
+	var bk skinBake
+	if fps <= 0 {
+		return nil, bk, fmt.Errorf("fps must be > 0, got %d", fps)
+	}
+	m, a, name, err := correctiveFindClip(b, clip)
+	if err != nil {
+		return nil, bk, err
+	}
+	bk.clip = name
 	clips, _ := ModelClips(b, fps)
 	var anims []scenemodel.GLBAnimation
 	baked := -1
@@ -967,17 +1033,17 @@ func CorrectiveSmoothClip(b *scenemodel.Built, clip string, fps int, prefix stri
 		anims = append(anims, mc.Animation)
 	}
 	if baked < 0 {
-		return nil, s.rep, fmt.Errorf("clip %q animates no node the scene builds", name)
+		return nil, bk, fmt.Errorf("clip %q animates no node the scene builds", name)
 	}
 	dur := vatClipDuration(a)
 	times := correctiveTimes(anims[baked].Times, dur, fps)
 	width := len(fmt.Sprint(len(times) - 1))
 	targetName := func(f int) string { return fmt.Sprintf("%s.%s.%0*d", prefix, name, width, f) }
-	for _, cm := range s.meshes {
+	for _, cm := range meshes {
 		names := cm.d.MorphTargetNames()
 		for f := range times {
 			if slices.Contains(names, targetName(f)) {
-				return nil, s.rep, fmt.Errorf("%s already has a morph target named %q", drawableLabel(cm.d), targetName(f))
+				return nil, bk, fmt.Errorf("%s already has a morph target named %q", drawableLabel(cm.d), targetName(f))
 			}
 		}
 	}
@@ -990,8 +1056,8 @@ func CorrectiveSmoothClip(b *scenemodel.Built, clip string, fps int, prefix stri
 	byNode := drawablesByNode(b)
 	restoreNodes := SnapshotNodeLocals(b)
 	restoreWeights := snapshotMorphWeights(b)
-	targets := make([][][]scenemodel.MorphTarget, len(s.meshes)) // mesh -> part -> frame target
-	for mi, cm := range s.meshes {
+	targets := make([][][]scenemodel.MorphTarget, len(meshes)) // mesh -> part -> frame target
+	for mi, cm := range meshes {
 		targets[mi] = make([][]scenemodel.MorphTarget, len(cm.d.Parts))
 		for pi := range cm.d.Parts {
 			targets[mi][pi] = make([]scenemodel.MorphTarget, len(times))
@@ -1019,8 +1085,8 @@ func CorrectiveSmoothClip(b *scenemodel.Built, clip string, fps int, prefix stri
 				chans[ci].Weights = append(chans[ci].Weights, w)
 			}
 		}
-		for mi, cm := range s.meshes {
-			cf := s.evaluate(cm)
+		for mi, cm := range meshes {
+			cf := eval(mi)
 			jms := map[*scenemodel.Skin][]math3d.Mat4{}
 			for pi := range cm.d.Parts {
 				n := len(cm.d.Parts[pi].Mesh.Positions)
@@ -1062,8 +1128,8 @@ func CorrectiveSmoothClip(b *scenemodel.Built, clip string, fps int, prefix stri
 						}
 						tg.Positions[v] = dl
 						if r > correctiveResidualTol {
-							s.rep.Unrepresentable++
-							s.rep.MaxResidual = max(s.rep.MaxResidual, r)
+							bk.unrepresentable++
+							bk.maxResidual = max(bk.maxResidual, r)
 						}
 					}
 					if !exact {
@@ -1088,12 +1154,12 @@ func CorrectiveSmoothClip(b *scenemodel.Built, clip string, fps int, prefix stri
 	restoreWeights()
 
 	oldCount := map[*scene3d.Node]int{}
-	for mi, cm := range s.meshes {
+	for mi, cm := range meshes {
 		oldCount[cm.d.Node] = len(cm.d.MorphTargetNames())
 		if err := appendMorphTargets(cm.d, targets[mi]); err != nil {
-			return nil, s.rep, err
+			return nil, bk, err
 		}
-		s.rep.Targets += len(times)
+		bk.targets += len(times)
 	}
 	frameKeys := func(node *scene3d.Node, old []float32, f int) []float32 {
 		w := make([]float32, oldCount[node]+len(times))
@@ -1113,7 +1179,7 @@ func CorrectiveSmoothClip(b *scenemodel.Built, clip string, fps int, prefix stri
 			}
 		}
 	}
-	for _, cm := range s.meshes {
+	for _, cm := range meshes {
 		if hasWeights[cm.d.Node] {
 			continue
 		}
@@ -1145,8 +1211,8 @@ func CorrectiveSmoothClip(b *scenemodel.Built, clip string, fps int, prefix stri
 			}
 		}
 	}
-	s.rep.Frames = len(times)
-	return anims, s.finish(), nil
+	bk.frames = len(times)
+	return anims, bk, nil
 }
 
 // correctiveTimes merges a clip's own keys with a 1/fps grid over [0, dur], dropping times closer than 1e-5 s.
