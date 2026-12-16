@@ -1,10 +1,12 @@
 package scene
 
 import (
+	"fmt"
 	"image"
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
@@ -218,8 +220,105 @@ func traceHitCavity(bvh *bakeBVH, hitPos, nh, geomN [3]float64, curv, cavityDist
 	return clampF64(localAO*concave, 0, 1)
 }
 
+// BakeIDMode chooses what one flat colour of the material-id map stands for on the high-poly input.
+type BakeIDMode string
+
+const (
+	// BakeIDMaterial colours each high-poly material, so parts sharing one material share its colour.
+	BakeIDMaterial BakeIDMode = "material"
+	// BakeIDPart colours each visible high-poly object.
+	BakeIDPart BakeIDMode = "part"
+	// BakeIDIsland colours each UV island of the high-poly mesh, or each connected piece of a part without UVs.
+	BakeIDIsland BakeIDMode = "island"
+)
+
+// ParseBakeIDMode validates an -id-mode value; empty selects BakeIDMaterial.
+func ParseBakeIDMode(spec string) (BakeIDMode, error) {
+	switch m := BakeIDMode(strings.ToLower(strings.TrimSpace(spec))); m {
+	case "":
+		return BakeIDMaterial, nil
+	case BakeIDMaterial, BakeIDPart, BakeIDIsland:
+		return m, nil
+	default:
+		return "", fmt.Errorf("unknown id mode %q (valid: material, part, island)", spec)
+	}
+}
+
+// meshIslands labels each triangle of m (in index order) with the root of its island: triangles join across an edge whose ends are welded, a vertex welding to another that shares its position and, when uvs is set, its UV, so a UV seam splits islands while a split normal does not.
+func meshIslands(m *render3d.Mesh, uvs bool) []int {
+	n := len(m.Positions)
+	var tris [][3]int
+	if len(m.Indices) >= 3 {
+		for t := 0; t+2 < len(m.Indices); t += 3 {
+			tris = append(tris, [3]int{int(m.Indices[t]), int(m.Indices[t+1]), int(m.Indices[t+2])})
+		}
+	} else {
+		for t := 0; t+2 < n; t += 3 {
+			tris = append(tris, [3]int{t, t + 1, t + 2})
+		}
+	}
+	parent := make([]int, len(tris))
+	for i := range parent {
+		parent[i] = i
+	}
+	find := func(i int) int {
+		for parent[i] != i {
+			parent[i] = parent[parent[i]]
+			i = parent[i]
+		}
+		return i
+	}
+	union := func(a, b int) {
+		ra, rb := find(a), find(b)
+		if ra == rb {
+			return
+		}
+		// The lower index becomes the root, so labels do not depend on union order.
+		if rb < ra {
+			ra, rb = rb, ra
+		}
+		parent[rb] = ra
+	}
+	type weldKey struct{ x, y, z, u, v uint32 }
+	weld := make(map[weldKey]int, n)
+	welded := make([]int, n)
+	for i, p := range m.Positions {
+		k := weldKey{x: math.Float32bits(p.X), y: math.Float32bits(p.Y), z: math.Float32bits(p.Z)}
+		if uvs {
+			k.u, k.v = math.Float32bits(m.UVs[i].X), math.Float32bits(m.UVs[i].Y)
+		}
+		w, ok := weld[k]
+		if !ok {
+			w = len(weld)
+			weld[k] = w
+		}
+		welded[i] = w
+	}
+	edges := make(map[[2]int]int, len(tris)*3/2)
+	for ti, tr := range tris {
+		if tr[0] >= n || tr[1] >= n || tr[2] >= n {
+			continue
+		}
+		for e := range 3 {
+			a, b := welded[tr[e]], welded[tr[(e+1)%3]]
+			if b < a {
+				a, b = b, a
+			}
+			if first, ok := edges[[2]int{a, b}]; ok {
+				union(first, ti)
+			} else {
+				edges[[2]int{a, b}] = ti
+			}
+		}
+	}
+	for i := range parent {
+		parent[i] = find(i)
+	}
+	return parent
+}
+
 // materialIDColor returns a deterministic, high-contrast flat RGB color in [0, 1]
-// for a high-poly material/part index using golden-angle hue stepping.
+// for a high-poly material, part or island index using golden-angle hue stepping.
 func materialIDColor(id int) [3]float64 {
 	if id < 0 {
 		id = 0

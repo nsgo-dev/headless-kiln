@@ -26,6 +26,7 @@ func TestBakemapsCyclesFlagsAnd16BitPNG(t *testing.T) {
 		"-target-tris", "300",
 		"-size", "64",
 		"-maps", "thickness,bent-normal,position,id,cavity,curvature,height",
+		"-id-mode", "island",
 		"-maps-dir", mapsDir,
 		"-ao-samples", "8",
 		"-thickness-distance", "0.5",
@@ -45,8 +46,8 @@ func TestBakemapsCyclesFlagsAnd16BitPNG(t *testing.T) {
 	if !doc.OK {
 		t.Fatalf("expected ok=true, got %+v", doc)
 	}
-	if doc.BitDepth != 16 || doc.Margin != 6 {
-		t.Fatalf("expected bitDepth=16 margin=6, got bitDepth=%d margin=%d", doc.BitDepth, doc.Margin)
+	if doc.BitDepth != 16 || doc.Margin != 6 || doc.IDMode != "island" {
+		t.Fatalf("expected bitDepth=16 margin=6 idMode=island, got bitDepth=%d margin=%d idMode=%q", doc.BitDepth, doc.Margin, doc.IDMode)
 	}
 	if len(doc.MapFiles) != 7 {
 		t.Fatalf("expected 7 map files, got %v", doc.MapFiles)
@@ -74,6 +75,9 @@ func TestBakemapsCyclesFlagsAnd16BitPNG(t *testing.T) {
 		{"bakemaps", "-margin", "65", cadPath, "-json"},
 		{"bakemaps", "-bit-depth", "12", cadPath, "-json"},
 		{"bakemaps", "-thickness-distance", "-0.1", cadPath, "-json"},
+		{"bakemaps", "-maps", "normal,bogus", cadPath, "-json"},
+		{"bakemaps", "-maps", "id", "-id-mode", "uv", cadPath, "-json"},
+		{"bakemaps", "-maps", "normal", "-id-mode", "part", cadPath, "-json"},
 	} {
 		stdout.Reset()
 		stderr.Reset()

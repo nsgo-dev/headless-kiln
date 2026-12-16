@@ -50,6 +50,7 @@ type bakemapsResult struct {
 	Margin         int                   `json:"margin,omitempty"`
 	BitDepth       int                   `json:"bitDepth,omitempty"`
 	MaterialPreset string                `json:"materialPreset,omitempty"`
+	IDMode         string                `json:"idMode,omitempty"`
 	MapFiles       map[string]string     `json:"mapFiles,omitempty"`
 	LODs           []lodLevelResult      `json:"lods,omitempty"`
 	Preview        string                `json:"preview,omitempty"`
@@ -114,6 +115,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		texSize       int
 		mapsSpec      string
 		mapsDir       string
+		idModeStr     string
 		cageOffset    float64
 		maxRayDist    float64
 		aa            int
@@ -144,6 +146,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping packed UV charts on an explicit -low mesh")
 	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..4096)")
 	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
+	fs.StringVar(&idModeStr, "id-mode", string(scene.BakeIDMaterial), "what each flat colour of the material-id map stands for: `mode` material, part (high-poly object) or island (high-poly UV island)")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also write standalone PNG files for every baked map")
 	fs.Float64Var(&cageOffset, "cage-offset", 0, "outward ray origin offset along smoothed low-poly normals in `metres` (0 auto-computes 2% of high-poly bounding-box diagonal)")
 	fs.Float64Var(&maxRayDist, "max-ray-dist", 0, "maximum inward ray distance beyond the low-poly surface in `metres` (0 auto-computes from cage offset and diagonal)")
@@ -221,6 +224,13 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		mapSet, err := scene.ParseBakeMaps(mapsSpec)
 		if err != nil {
 			return usagef("%v", err)
+		}
+		idMode, err := scene.ParseBakeIDMode(idModeStr)
+		if err != nil {
+			return usagef("-id-mode: %v", err)
+		}
+		if set["id-mode"] && !mapSet.MaterialID {
+			return usagef("-id-mode needs material-id in -maps")
 		}
 		vcolMap, err := scene.ParseBakeVColorMap(bakeToVColor)
 		if err != nil {
@@ -407,6 +417,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			BitDepth:          bitDepth,
 			Cage:              cageBuilt,
 			BakeToVColor:      vcolMap,
+			IDMode:            idMode,
 			Name:              sanitizeFilePart(stem),
 		})
 		if err != nil {
@@ -514,6 +525,9 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.MeanAO = bakeRes.MeanAO
 		doc.Margin = bakeRes.Margin
 		doc.BitDepth = bakeRes.BitDepth
+		if mapSet.MaterialID {
+			doc.IDMode = string(idMode)
+		}
 		if bakeRes.Covered > 0 && doc.UVCoverage < minBakeUVCoverage {
 			doc.Diagnostics = append(doc.Diagnostics, lowUVCoverage(doc.UVCoverage, lowPath, texSize, packedSize))
 		}
