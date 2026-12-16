@@ -18554,7 +18554,7 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-deformed file` |  | deformed cage file: the -cage mesh with its vertices moved, same parts, vertex counts and triangles |
 | `-fps rate` | `30` | sample rate of the -anim bake in frames per second (1-240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-meshdeform.glb); -anim writes .glb only |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-meshdeform.glb); -anim writes .glb only |
 | `-strength factor` | `1` | blend factor in \[0, 1\] between the input and the full deformation |
 | `-vgroup channel` |  | limit the deformation by a per-vertex weight channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 
