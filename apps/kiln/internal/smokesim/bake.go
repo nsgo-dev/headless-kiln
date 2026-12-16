@@ -1,0 +1,102 @@
+package smokesim
+
+import (
+	"fmt"
+	"math"
+)
+
+// BakeOptions configures Bake. Sim.DT is set from FPS and Substeps.
+type BakeOptions struct {
+	Sim    Options
+	Render RenderOptions
+	// Frames are the frames output; Warmup frames are simulated before the first and not output.
+	Frames, Warmup, Substeps int
+	FPS                      float64
+	// Loop simulates LoopFrames more frames and crossfades them into the first ones, so the last frame leads into the first.
+	Loop       bool
+	LoopFrames int
+}
+
+// BakeResult is the rendered frames and what the run did.
+type BakeResult struct {
+	Frames []Frame
+	Grid   [3]int
+	DX     float64
+	// Steps are the simulation steps taken, warmup and loop frames included.
+	Steps int
+	// PeakDensity is the largest cell density over the output frames.
+	PeakDensity float64
+	// PivotX and PivotY are the first emitter's centre in the frame, as fractions from its top left.
+	PivotX, PivotY float64
+}
+
+// Bake simulates and renders o.Frames frames.
+func Bake(o BakeOptions) (*BakeResult, error) {
+	if o.Frames < 1 || o.Substeps < 1 || o.Warmup < 0 || !(o.FPS > 0) {
+		return nil, fmt.Errorf("frames and substeps must be >= 1, warmup >= 0 and fps > 0")
+	}
+	extra := 0
+	if o.Loop {
+		if o.LoopFrames < 1 || o.LoopFrames > o.Frames {
+			return nil, fmt.Errorf("loop frames must be between 1 and %d, got %d", o.Frames, o.LoopFrames)
+		}
+		extra = o.LoopFrames
+	}
+	o.Sim.DT = 1 / o.FPS / float64(o.Substeps)
+	s, err := New(o.Sim)
+	if err != nil {
+		return nil, err
+	}
+	o.Render.FPS = o.FPS
+	res := &BakeResult{Grid: [3]int{s.NX, s.NY, s.NZ}, DX: s.DX, PivotX: 0.5, PivotY: 1}
+	if len(o.Sim.Emitters) > 0 {
+		res.PivotX, res.PivotY = s.viewUV(o.Render.View, o.Sim.Emitters[0].Center)
+	}
+	step := func() {
+		for range o.Substeps {
+			s.Step()
+		}
+	}
+	for range o.Warmup {
+		step()
+	}
+	for range o.Frames + extra {
+		step()
+		fr, err := s.Render(o.Render)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range s.Density() {
+			res.PeakDensity = max(res.PeakDensity, float64(d))
+		}
+		res.Frames = append(res.Frames, fr)
+	}
+	for j := range extra {
+		t := float64(j+1) / float64(extra+1)
+		tail, head := res.Frames[o.Frames+j], res.Frames[j]
+		Crossfade(head.Color, tail.Color, head.Color, t)
+		if head.Normal != nil {
+			Crossfade(head.Normal, tail.Normal, head.Normal, t)
+		}
+		if head.Motion != nil {
+			Crossfade(head.Motion, tail.Motion, head.Motion, t)
+		}
+	}
+	res.Frames = res.Frames[:o.Frames]
+	res.Steps = s.Steps
+	return res, nil
+}
+
+// viewUV is where point p in the domain's frame falls in view, as fractions of the frame from its top left, clamped to it.
+func (s *Sim) viewUV(name string, p [3]float64) (float64, float64) {
+	size := s.Size()
+	gx, gy, gz := (p[0]+size[0]/2)/size[0], p[1]/size[1], (p[2]+size[2]/2)/size[2]
+	clamp := func(v float64) float64 { return math.Round(min(max(v, 0), 1)*1e4) / 1e4 }
+	switch name {
+	case ViewSide:
+		return clamp(1 - gz), clamp(1 - gy)
+	case ViewTop:
+		return clamp(gx), clamp(gz)
+	}
+	return clamp(gx), clamp(1 - gy)
+}

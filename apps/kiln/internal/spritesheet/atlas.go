@@ -55,6 +55,7 @@ type Atlas struct {
 	Image        string  `json:"image"`
 	NormalAtlas  string  `json:"normalAtlas,omitempty"`
 	DepthAtlas   string  `json:"depthAtlas,omitempty"`
+	MotionAtlas  string  `json:"motionAtlas,omitempty"`
 	Width        int     `json:"width"`
 	Height       int     `json:"height"`
 	CellWidth    int     `json:"cellWidth"`
@@ -288,6 +289,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		Image       string        `json:"image"`
 		NormalAtlas string        `json:"normalAtlas,omitempty"`
 		DepthAtlas  string        `json:"depthAtlas,omitempty"`
+		MotionAtlas string        `json:"motionAtlas,omitempty"`
 		Format      string        `json:"format"`
 		Size        wh            `json:"size"`
 		Scale       string        `json:"scale"`
@@ -369,7 +371,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		}
 	}
 	buf.WriteString("\n  },\n  \"meta\": ")
-	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
+	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, MotionAtlas: a.MotionAtlas, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
 	if err != nil {
 		return nil, err
 	}

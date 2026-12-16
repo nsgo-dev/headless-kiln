@@ -1,0 +1,236 @@
+package smokesim
+
+import (
+	"fmt"
+	"image"
+	"math"
+)
+
+// Orthographic views: front looks along -z, side along -x (from the right) and top down -y with -z up the image.
+const (
+	ViewFront = "front"
+	ViewSide  = "side"
+	ViewTop   = "top"
+)
+
+const (
+	sunLight     = 1.0
+	ambientLight = 0.3
+)
+
+// RenderOptions configures Render.
+type RenderOptions struct {
+	View string
+	// Width and Height are the frame's size in pixels; FrameSize gives the ones that keep the domain's aspect.
+	Width, Height int
+	// Absorption is the extinction per metre of one unit of density.
+	Absorption float64
+	// Light is the direction toward the directional light, in the domain's frame.
+	Light      [3]float64
+	SelfShadow bool
+	// SmokeColor is the smoke's linear albedo.
+	SmokeColor [3]float64
+	// FlameIntensity is the radiance per metre of a full flame.
+	FlameIntensity float64
+	// Normals and Motion add the frame's normal and motion vector images. MotionRange is the per-frame offset, as a fraction of the frame, that the motion encoding's full range spans, at FPS frames a second.
+	Normals, Motion bool
+	MotionRange     float64
+	FPS             float64
+}
+
+// Frame is one rendered frame: premultiplied colour, and when asked for, view-space normals from the density gradient (RGB = n*0.5+0.5, x right, y up, z toward the viewer) and screen-space motion (R and G = 0.5 + the per-frame offset right and down / (2 * MotionRange)).
+type Frame struct {
+	Color, Normal, Motion *image.RGBA
+}
+
+// view is a view's mapping from frame coordinates to cells.
+type view struct {
+	right, up, toward [3]float64
+	depth             int
+	extentU, extentV  float64 // metres across and down the frame
+	at                func(u, v, d float64) (x, y, z float64)
+}
+
+func (s *Sim) view(name string) (view, error) {
+	nx, ny, nz := float64(s.NX), float64(s.NY), float64(s.NZ)
+	switch name {
+	case ViewFront:
+		return view{[3]float64{1, 0, 0}, [3]float64{0, 1, 0}, [3]float64{0, 0, 1}, s.NZ, nx * s.DX, ny * s.DX,
+			func(u, v, d float64) (float64, float64, float64) { return u * nx, (1 - v) * ny, nz - d }}, nil
+	case ViewSide:
+		return view{[3]float64{0, 0, -1}, [3]float64{0, 1, 0}, [3]float64{1, 0, 0}, s.NX, nz * s.DX, ny * s.DX,
+			func(u, v, d float64) (float64, float64, float64) { return nx - d, (1 - v) * ny, (1 - u) * nz }}, nil
+	case ViewTop:
+		return view{[3]float64{1, 0, 0}, [3]float64{0, 0, -1}, [3]float64{0, 1, 0}, s.NY, nx * s.DX, nz * s.DX,
+			func(u, v, d float64) (float64, float64, float64) { return u * nx, ny - d, v * nz }}, nil
+	}
+	return view{}, fmt.Errorf("view must be %s, %s or %s, got %q", ViewFront, ViewSide, ViewTop, name)
+}
+
+// FrameSize is the frame size whose longer side is longest pixels and whose aspect is o's domain, in whole cells, seen from view.
+func FrameSize(o Options, name string, longest int) (int, int, error) {
+	nx, ny, nz, dx := gridSize(o)
+	v, err := (&Sim{NX: nx, NY: ny, NZ: nz, DX: dx}).view(name)
+	if err != nil {
+		return 0, 0, err
+	}
+	if v.extentU >= v.extentV {
+		return longest, max(1, int(math.Round(float64(longest)*v.extentV/v.extentU))), nil
+	}
+	return max(1, int(math.Round(float64(longest)*v.extentU/v.extentV))), longest, nil
+}
+
+// shadowMap returns each cell's transmittance toward the light through the density, fluid3d's upwind sweep.
+func (s *Sim) shadowMap(o RenderOptions) []float32 {
+	l := o.Light
+	return s.D.ComputeLightTransmittance(nil, [3]float32{float32(l[0]), float32(l[1]), float32(l[2])}, float32(o.Absorption))
+}
+
+// Render raymarches the domain from o.View: front to back through cell centres, absorbing and scattering a directional light (shadowed by the density when o.SelfShadow) and adding the flame's blackbody glow.
+func (s *Sim) Render(o RenderOptions) (Frame, error) {
+	v, err := s.view(o.View)
+	if err != nil {
+		return Frame{}, err
+	}
+	if o.Width < 1 || o.Height < 1 {
+		return Frame{}, fmt.Errorf("frame size must be positive, got %dx%d", o.Width, o.Height)
+	}
+	var sh []float32
+	if o.SelfShadow {
+		sh = s.shadowMap(o)
+	}
+	rect := image.Rect(0, 0, o.Width, o.Height)
+	fr := Frame{Color: image.NewRGBA(rect)}
+	if o.Normals {
+		fr.Normal = image.NewRGBA(rect)
+	}
+	if o.Motion {
+		fr.Motion = image.NewRGBA(rect)
+	}
+	cl := s.cellLattice()
+	dens := s.D.Density()
+	ds := s.DX
+	fire := s.o.Flow != FlowSmoke
+	rows := newPool(o.Height)
+	rows.slices(o.Height, func(py int) {
+		for px := range o.Width {
+			u, vv := (float64(px)+0.5)/float64(o.Width), (float64(py)+0.5)/float64(o.Height)
+			T := 1.0
+			var col, grad, vel [3]float64
+			wsum := 0.0
+			for d := range v.depth {
+				x, y, z := v.at(u, vv, float64(d)+0.5)
+				d := sample(cl, dens, x, y, z)
+				flame := 0.0
+				if fire {
+					flame = sample(cl, s.Flame, x, y, z)
+				}
+				if d <= 1e-6 && flame <= 1e-6 {
+					continue
+				}
+				a := 1 - math.Exp(-o.Absorption*d*ds)
+				light := ambientLight + sunLight
+				if sh != nil {
+					light = ambientLight + sunLight*sample(cl, sh, x, y, z)
+				}
+				for c := range 3 {
+					col[c] += T * a * o.SmokeColor[c] * light
+				}
+				if flame > 0 {
+					bb := blackbody(flame)
+					for c := range 3 {
+						col[c] += T * bb[c] * flame * o.FlameIntensity * ds
+					}
+				}
+				w := T * (a + min(flame*o.FlameIntensity*ds, 1))
+				if o.Normals {
+					grad[0] += w * (sample(cl, dens, x+1, y, z) - sample(cl, dens, x-1, y, z))
+					grad[1] += w * (sample(cl, dens, x, y+1, z) - sample(cl, dens, x, y-1, z))
+					grad[2] += w * (sample(cl, dens, x, y, z+1) - sample(cl, dens, x, y, z-1))
+				}
+				if o.Motion {
+					vx, vy, vz := s.Velocity(x, y, z)
+					vel[0], vel[1], vel[2] = vel[0]+w*vx, vel[1]+w*vy, vel[2]+w*vz
+				}
+				wsum += w
+				T *= 1 - a
+				if T < 1e-4 {
+					T = 0
+					break
+				}
+			}
+			alpha := 1 - T
+			alpha = min(max(alpha, col[0], col[1], col[2]), 1)
+			off := fr.Color.PixOffset(px, py)
+			if alpha > 0 {
+				for c := range 3 {
+					fr.Color.Pix[off+c] = toByte(linearToSRGB(min(col[c]/alpha, 1)) * alpha)
+				}
+				fr.Color.Pix[off+3] = toByte(alpha)
+			}
+			if o.Normals && fr.Color.Pix[off+3] > 0 {
+				n := [3]float64{-dot3(grad, v.right), -dot3(grad, v.up), -dot3(grad, v.toward)}
+				l := math.Sqrt(dot3(n, n))
+				if l < 1e-9 {
+					n, l = [3]float64{0, 0, 1}, 1
+				}
+				for c := range 3 {
+					fr.Normal.Pix[off+c] = toByte(n[c]/l*0.5 + 0.5)
+				}
+				fr.Normal.Pix[off+3] = 255
+			}
+			if o.Motion {
+				du, dv := 0.0, 0.0
+				if wsum > 0 {
+					du = dot3(vel, v.right) / wsum / o.FPS / v.extentU
+					dv = -dot3(vel, v.up) / wsum / o.FPS / v.extentV
+				}
+				fr.Motion.Pix[off] = toByte(0.5 + du/(2*o.MotionRange))
+				fr.Motion.Pix[off+1] = toByte(0.5 + dv/(2*o.MotionRange))
+				fr.Motion.Pix[off+3] = 255
+			}
+		}
+	})
+	return fr, nil
+}
+
+func dot3(a, b [3]float64) float64 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
+
+func toByte(v float64) uint8 { return uint8(math.Round(min(max(v, 0), 1) * 255)) }
+
+func linearToSRGB(c float64) float64 {
+	if c <= 0.0031308 {
+		return 12.92 * c
+	}
+	return 1.055*math.Pow(c, 1/2.4) - 0.055
+}
+
+// blackbody is a linear colour ramp from a dying ember through red and orange to a yellow core, for flame in [0, 1].
+func blackbody(t float64) [3]float64 {
+	stops := [...]struct {
+		t   float64
+		rgb [3]float64
+	}{
+		{0, [3]float64{0.02, 0, 0}},
+		{0.15, [3]float64{0.35, 0.02, 0}},
+		{0.4, [3]float64{1, 0.12, 0.005}},
+		{0.7, [3]float64{1, 0.38, 0.05}},
+		{1, [3]float64{1, 0.7, 0.25}},
+	}
+	t = min(max(t, 0), 1)
+	for i := 1; i < len(stops); i++ {
+		if t <= stops[i].t {
+			a, b := stops[i-1], stops[i]
+			f := (t - a.t) / (b.t - a.t)
+			return [3]float64{a.rgb[0] + (b.rgb[0]-a.rgb[0])*f, a.rgb[1] + (b.rgb[1]-a.rgb[1])*f, a.rgb[2] + (b.rgb[2]-a.rgb[2])*f}
+		}
+	}
+	return stops[len(stops)-1].rgb
+}
+
+// Crossfade sets dst to a blended toward b by t in [0, 1], channel by channel.
+func Crossfade(dst, a, b *image.RGBA, t float64) {
+	for i := range dst.Pix {
+		dst.Pix[i] = uint8(math.Round(float64(a.Pix[i]) + (float64(b.Pix[i])-float64(a.Pix[i]))*t))
+	}
+}
