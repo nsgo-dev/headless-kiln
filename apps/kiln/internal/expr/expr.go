@@ -17,6 +17,20 @@ type Func func(name string, args []float64) (v float64, ok bool, err error)
 // Supported constants: pi, tau, e.
 // Supported functions: Funcs.
 func Eval(src string, vars map[string]float64, funcs Func) (float64, error) {
+	return eval(src, vars, funcs, false)
+}
+
+// Check reports the errors Eval would give src over variables named names whatever their values: syntax, unknown names and functions, and argument counts. Errors that depend on the values, such as division by zero or a non-finite result, are left to Eval.
+func Check(src string, names []string, funcs Func) error {
+	vars := make(map[string]float64, len(names))
+	for _, n := range names {
+		vars[n] = 1
+	}
+	_, err := eval(src, vars, funcs, true)
+	return err
+}
+
+func eval(src string, vars map[string]float64, funcs Func, check bool) (float64, error) {
 	s := strings.TrimSpace(src)
 	if s == "" {
 		return 0, fmt.Errorf("empty expression")
@@ -25,6 +39,7 @@ func Eval(src string, vars map[string]float64, funcs Func) (float64, error) {
 		src:   s,
 		vars:  vars,
 		funcs: funcs,
+		check: check,
 	}
 	v, err := p.parseAddSub(0)
 	if err != nil {
@@ -34,7 +49,7 @@ func Eval(src string, vars map[string]float64, funcs Func) (float64, error) {
 	if p.pos < len(p.src) {
 		return 0, fmt.Errorf("unexpected token %q in expression %q", p.src[p.pos:], src)
 	}
-	if math.IsNaN(v) || math.IsInf(v, 0) {
+	if !p.check && (math.IsNaN(v) || math.IsInf(v, 0)) {
 		return 0, fmt.Errorf("expression %q evaluated to non-finite value %v", src, v)
 	}
 	if v == 0 {
@@ -69,6 +84,8 @@ type exprParser struct {
 	pos   int
 	vars  map[string]float64
 	funcs Func
+	// check skips the errors that depend on the values (see Check).
+	check bool
 }
 
 func (p *exprParser) skipWS() {
@@ -130,12 +147,12 @@ func (p *exprParser) parseMulDiv(depth int) (float64, error) {
 		case '*':
 			left *= right
 		case '/':
-			if right == 0 {
+			if right == 0 && !p.check {
 				return 0, fmt.Errorf("division by zero")
 			}
 			left /= right
 		case '%':
-			if right == 0 {
+			if right == 0 && !p.check {
 				return 0, fmt.Errorf("modulo by zero")
 			}
 			left = math.Mod(left, right)
@@ -329,7 +346,7 @@ func (p *exprParser) parseFuncCall(name string, depth int) (float64, error) {
 		if err := need(1); err != nil {
 			return 0, err
 		}
-		if args[0] < -1 || args[0] > 1 {
+		if (args[0] < -1 || args[0] > 1) && !p.check {
 			return 0, fmt.Errorf("asin argument %g out of [-1, 1]", args[0])
 		}
 		return math.Asin(args[0]), nil
@@ -337,7 +354,7 @@ func (p *exprParser) parseFuncCall(name string, depth int) (float64, error) {
 		if err := need(1); err != nil {
 			return 0, err
 		}
-		if args[0] < -1 || args[0] > 1 {
+		if (args[0] < -1 || args[0] > 1) && !p.check {
 			return 0, fmt.Errorf("acos argument %g out of [-1, 1]", args[0])
 		}
 		return math.Acos(args[0]), nil
@@ -355,7 +372,7 @@ func (p *exprParser) parseFuncCall(name string, depth int) (float64, error) {
 		if err := need(1); err != nil {
 			return 0, err
 		}
-		if args[0] < 0 {
+		if args[0] < 0 && !p.check {
 			return 0, fmt.Errorf("sqrt of negative number %g", args[0])
 		}
 		return math.Sqrt(args[0]), nil

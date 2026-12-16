@@ -44,3 +44,17 @@ func TestSeeded(t *testing.T) {
 		t.Error("rand evaluates without Seeded")
 	}
 }
+
+func TestCheck(t *testing.T) {
+	names := []string{"a", "b"}
+	for _, src := range []string{"a / (b - 1)", "asin(a * 3) + sqrt(-b)", "a % 0", "clamp(a / rad(90), 0, 1)"} {
+		if err := Check(src, names, nil); err != nil {
+			t.Errorf("%s: %v", src, err)
+		}
+	}
+	for _, src := range []string{"a + c", "a +", "foo(a)", "clamp(a, 1)", "(a"} {
+		if err := Check(src, names, nil); err == nil {
+			t.Errorf("%s: no error", src)
+		}
+	}
+}
