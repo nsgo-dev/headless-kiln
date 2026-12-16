@@ -8519,6 +8519,21 @@ kiln smokesim [flags]
 | `-vorticity float` | `0.2` | vorticity confinement strength (>= 0) |
 | `-warmup int` |  | frames simulated before the first baked one |
 
+## kiln beautify
+
+Flip the diagonals of nearly flat triangle pairs to raise their minimum angle, keeping vertices, seams and triangle count (Blender Beautify Faces).
+
+```sh
+kiln beautify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `5` | largest angle in degrees (0-180) between the two triangles of a pair, before and after the flip, that may flip |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-beautify.glb) |
+| `-shortest-diagonal` |  | prefer the shorter diagonal instead of the larger minimum angle (Blender Rotate Edge, Shortest Diagonal) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
