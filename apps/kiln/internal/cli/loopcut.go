@@ -1,0 +1,182 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var loopcutCommand = &command{
+	name:    "loopcut",
+	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Insert evenly spaced edge loops across a quad edge ring picked by a point or a plane (Blender Loop Cut and Slide)",
+	define:  defineLoopCut,
+}
+
+type loopcutResult struct {
+	result
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.LoopCutReport
+}
+
+func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out        string
+		nearStr    string
+		axis       string
+		at         float64
+		cuts       int
+		slide      float64
+		smoothness float64
+		asJSON     bool
+	)
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-loopcut.glb)")
+	fs.StringVar(&nearStr, "near", "", "cut the ring of the quad edge closest to this world `x,y,z` point")
+	fs.StringVar(&axis, "axis", "", "cut every ring with an edge crossing the plane `axis` = -at: x, y or z")
+	fs.Float64Var(&at, "at", 0, "world `coordinate` of the -axis plane")
+	fs.IntVar(&cuts, "cuts", author.DefaultLoopCutCuts, fmt.Sprintf("evenly spaced loops to insert per ring (1-%d)", author.MaxLoopCutCuts))
+	fs.Float64Var(&slide, "slide", 0, "slide the loops along the ring edges in `[-1, 1]`; positive moves toward +axis with -axis, or toward the larger end of the picked edge's dominant axis with -near")
+	fs.Float64Var(&smoothness, "smoothness", 0, "bend new vertices off the straight edges along the surface curvature by this `factor` (0 keeps them on the edges)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("loopcut takes one model or scene file, got %d arguments", len(args))
+		}
+		atSet := false
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "at" {
+				atSet = true
+			}
+		})
+		opts := author.LoopCutOptions{Cuts: cuts, Slide: slide, Smoothness: smoothness}
+		switch {
+		case nearStr != "" && axis != "":
+			return usagef("-near and -axis are exclusive; pick the ring one way")
+		case nearStr != "":
+			if atSet {
+				return usagef("-at needs -axis")
+			}
+			p, err := parseVec3CSV(nearStr)
+			if err != nil {
+				return usagef("-near: %v", err)
+			}
+			opts.Near, opts.NearSet = p, true
+		case axis != "":
+			if axis != "x" && axis != "y" && axis != "z" {
+				return usagef("-axis must be x, y or z, got %q", axis)
+			}
+			if math.IsNaN(at) || math.IsInf(at, 0) {
+				return usagef("-at must be finite, got %v", at)
+			}
+			opts.Axis, opts.At = axis, at
+		default:
+			return usagef("loopcut needs -near x,y,z or -axis x|y|z -at value to pick the edge ring")
+		}
+		if cuts < 1 || cuts > author.MaxLoopCutCuts {
+			return usagef("-cuts must be in [1, %d], got %d", author.MaxLoopCutCuts, cuts)
+		}
+		if math.IsNaN(slide) || slide < -1 || slide > 1 {
+			return usagef("-slide must be in [-1, 1], got %v", slide)
+		}
+		if math.IsNaN(smoothness) || math.IsInf(smoothness, 0) {
+			return usagef("-smoothness must be finite, got %v", smoothness)
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-loopcut.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := loopcutResult{
+			result: result{Version: jsonVersion, Command: "loopcut"},
+			Input:  inPath,
+			Format: format,
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := author.LoopCutBuilt(sc.Built, opts)
+		if err != nil {
+			return err
+		}
+		doc.LoopCutReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(sc.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout,
+				"%s (rings %d (%d closed), edges cut %d, verts %d->%d, tris %d->%d, %d bytes)\n",
+				out, rep.Rings, rep.ClosedRings, rep.EdgesCut,
+				rep.VerticesBefore, rep.VerticesAfter,
+				rep.TrianglesBefore, rep.TrianglesAfter, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
