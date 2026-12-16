@@ -110,3 +110,36 @@ func TestClipConstrainValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestClipConstrainBlenderSet(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120", "-in-place")
+	yamlPath := writeTestFile(t, filepath.Join(dir, "blender.yaml"), `
+- type: maintain_volume
+  bone: spine
+- type: child_of
+  bone: foot_r
+  target: pelvis
+  setInverse: true
+`)
+	rep := clipRun(t, dir, "constrain",
+		"-clip", "walk",
+		"-constraints", yamlPath,
+		"-rule", "follow_path:head:0,2,0;1,2,0:1",
+		"-rule", "limit_location:foot_l:,,0.1,,,",
+		"-name", "walk_blender",
+	)
+	if rep.Constrain == nil || rep.Constrain.Constraints != 4 {
+		t.Fatalf("unexpected constrain report: %+v", rep.Constrain)
+	}
+	g := newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+	for k := range 5 {
+		p := g.pose(t, "walk_blender", float64(k)/5)
+		if head := p["head"]; head.Sub(math3d.Vec3{X: 1, Y: 2}).Len() > 1e-3 {
+			t.Errorf("k=%d: follow_path head at %v, want (1, 2, 0)", k, head)
+		}
+		if p["foot_l"].Y < 0.1-1e-3 {
+			t.Errorf("k=%d: limit_location foot_l y %g below 0.1", k, p["foot_l"].Y)
+		}
+	}
+}

@@ -1,0 +1,48 @@
+package scene
+
+import "math"
+
+// SurfaceQuery answers nearest-point and ray queries against a fixed set of triangles, so packages outside scene (the shrinkwrap constraint of `kiln clip constrain`) share the BVH mesh cleanup and LOD measurement use.
+type SurfaceQuery struct {
+	b *surfaceBVH
+}
+
+// NewSurfaceQuery indexes tris; the query answers in the space the triangles are given in.
+func NewSurfaceQuery(tris [][3][3]float64) *SurfaceQuery {
+	return &SurfaceQuery{b: newSurfaceBVH(tris)}
+}
+
+// Nearest returns the point of the surface closest to p and the unit normal of the triangle it lies on (zero for a degenerate triangle); ok is false for an empty surface.
+func (q *SurfaceQuery) Nearest(p [3]float64) (point, normal [3]float64, ok bool) {
+	ti, _ := q.b.closest(p, nil)
+	if ti < 0 {
+		return point, normal, false
+	}
+	t := &q.b.tris[ti]
+	point, _, _ = closestPointOnTri(p, t[0], t[1], t[2])
+	return point, triUnitNormal(t), true
+}
+
+// Raycast returns the smallest t in [0, maxT] at which o + t·d meets the surface from either side, and the unit normal of the triangle it meets; ok is false when the ray meets none.
+func (q *SurfaceQuery) Raycast(o, d [3]float64, maxT float64) (t float64, normal [3]float64, ok bool) {
+	best, bestTri := math.Inf(1), int32(-1)
+	q.b.walk(o, d, 0, maxT, func(ti int32) bool {
+		if h, hit := rayTri(o, d, &q.b.tris[ti]); hit && h >= 0 && h <= maxT && (h < best || (h == best && ti < bestTri)) {
+			best, bestTri = h, ti
+		}
+		return true
+	})
+	if bestTri < 0 {
+		return 0, normal, false
+	}
+	return best, triUnitNormal(&q.b.tris[bestTri]), true
+}
+
+func triUnitNormal(t *[3][3]float64) [3]float64 {
+	n := cross3(sub3(t[1], t[0]), sub3(t[2], t[0]))
+	l := norm3(n)
+	if l < 1e-30 {
+		return [3]float64{}
+	}
+	return [3]float64{n[0] / l, n[1] / l, n[2] / l}
+}
