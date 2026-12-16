@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -20,7 +21,7 @@ import (
 var dynpaintCommand = &command{
 	name:    "dynpaint",
 	args:    "-canvas <ground.glb> (-brush <brush.glb> | -brush-node <glob> | -path <x,y,z;...>)",
-	summary: "Bake brushes moving over a canvas into paint, wetness or displacement maps or vertex data (Blender Dynamic Paint)",
+	summary: "Bake brushes moving over a canvas into paint, wetness, displacement or simulated water-wave maps or vertex data (Blender Dynamic Paint)",
 	define:  defineDynpaint,
 }
 
@@ -31,7 +32,12 @@ type dynpaintResult struct {
 	OutDir string   `json:"outDir,omitempty"`
 	File   string   `json:"file,omitempty"`
 	Images []string `json:"images,omitempty"`
-	Bytes  int      `json:"bytes,omitempty"`
+	// Normals are the waves normal maps, one per height map in Images.
+	Normals     []string `json:"normals,omitempty"`
+	Sheet       string   `json:"sheet,omitempty"`
+	NormalSheet string   `json:"normalSheet,omitempty"`
+	SheetMeta   string   `json:"sheetMeta,omitempty"`
+	Bytes       int      `json:"bytes,omitempty"`
 	author.DynPaintReport
 }
 
@@ -46,6 +52,12 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 		final                                           bool
 		outDir, out                                     string
 		asJSON                                          bool
+		waveSpeed, waveDamping, waveSpring              float64
+		waveSmooth, waveTimescale, waveFactor           float64
+		waveClamp                                       float64
+		waveTypeStr                                     string
+		wrap, sheet                                     bool
+		loop                                            int
 	)
 	fs.StringVar(&canvasPath, "canvas", "", "canvas model or scene `file` to paint, taken at its rest pose (required)")
 	fs.StringVar(&brushPath, "brush", "", "brush model or scene `file`, moved by its glTF animation")
@@ -53,13 +65,13 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clip, "clip", "", "glTF animation `name` that moves the brush (default the first)")
 	fs.StringVar(&pathStr, "path", "", "point brush route `x,y,z;x,y,z;...` in world metres, travelled at constant speed from the first frame to the last")
 	fs.BoolVar(&spline, "spline", false, "route -path on a Catmull-Rom spline through its points")
-	fs.StringVar(&surfaceStr, "surface", string(author.DynPaintPaint), "canvas `type`: paint (colour and alpha), wetmap or displace")
+	fs.StringVar(&surfaceStr, "surface", string(author.DynPaintPaint), "canvas `type`: paint (colour and alpha), wetmap, displace or waves (a simulated water height field, as height and normal maps or a morph-target clip)")
 	fs.StringVar(&modeStr, "brush-mode", string(author.DynPaintProximity), "`mode`: volume paints inside the brush (a -radius sphere for -path), proximity also within -radius of it")
 	fs.StringVar(&falloffStr, "falloff", string(author.DynPaintSmooth), "proximity `falloff` over -radius: smooth, constant or ramp")
 	fs.Float64Var(&radius, "radius", author.DefaultDynPaintRadius, "proximity distance, and a -path brush's sphere radius, in `metres`")
 	fs.StringVar(&colorStr, "color", "#000000", "paint `colour` #rrggbb")
 	fs.Float64Var(&strength, "strength", 1, fmt.Sprintf("brush `strength` per step (0-%d); above 1 saturates the falloff edge sooner", author.MaxDynPaintStrength))
-	fs.Float64Var(&maxDepth, "max-depth", author.DefaultDynPaintMaxDepth, "deepest displacement in `metres` (displace)")
+	fs.Float64Var(&maxDepth, "max-depth", author.DefaultDynPaintMaxDepth, "deepest displacement in `metres` (displace); for waves how deep a full-strength brush pushes the water, and the height maps' +- range")
 	fs.Float64Var(&dry, "dry", 0, "`seconds` a fully wet point takes to dry (wetmap; 0 never dries)")
 	fs.Float64Var(&dissolve, "dissolve", 0, "`seconds` a full value takes to fade away (0 never fades)")
 	fs.StringVar(&formatStr, "format", string(author.DynPaintImage), "output `format`: image (PNG maps through the canvas UVs) or vertex (COLOR_0, or moved vertices for displace)")
@@ -69,6 +81,17 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&fps, "fps", author.DefaultDynPaintFPS, "`rate` in frames per second (1-240)")
 	fs.IntVar(&substeps, "substeps", -1, fmt.Sprintf("brush `steps` between frames (0-%d; -1 keeps each step's travel within half the radius)", author.MaxDynPaintSubsteps))
 	fs.BoolVar(&final, "final", false, "write only the last frame's image map")
+	fs.Float64Var(&waveSpeed, "wave-speed", author.DefaultDynPaintWaveSpeed, fmt.Sprintf("waves `speed`, relative to the canvas size (0-%d]", author.MaxDynPaintWaveSpeed))
+	fs.Float64Var(&waveDamping, "wave-damping", author.DefaultDynPaintWaveDamping, "`share` of wave velocity lost per 1/24 s of wave time (0-1)")
+	fs.Float64Var(&waveSpring, "wave-spring", author.DefaultDynPaintWaveSpring, "`strength` pulling the water back to rest (0-1)")
+	fs.Float64Var(&waveSmooth, "wave-smoothness", author.DefaultDynPaintWaveSmoothness, fmt.Sprintf("`limit` on wave steepness, higher is smoother (0 off, up to %d)", author.MaxDynPaintWaveSmoothness))
+	fs.Float64Var(&waveTimescale, "wave-timescale", author.DefaultDynPaintWaveTimescale, fmt.Sprintf("wave time per second of the bake, as a `factor` (0-%d]", author.MaxDynPaintWaveTimescale))
+	fs.Float64Var(&waveFactor, "wave-factor", author.DefaultDynPaintWaveFactor, fmt.Sprintf("brush wave `factor` (-%d to %d; negative pulls the water up)", author.MaxDynPaintWaveFactor, author.MaxDynPaintWaveFactor))
+	fs.Float64Var(&waveClamp, "wave-clamp", 0, "deepest brush reach in `metres` the waves feel (0 no clamp)")
+	fs.StringVar(&waveTypeStr, "wave-type", string(author.DynPaintWaveChange), "brush wave `type`: change (moving brushes push), depth (an obstacle held at the brush depth), force (sets velocity) or reflect (a wall)")
+	fs.BoolVar(&wrap, "wrap", false, "link opposite edges of the UV grid so the waves maps tile (waves, -format image)")
+	fs.IntVar(&loop, "loop", 0, "cross-fade this many `frames` simulated past the last into the first, so the waves sequence loops seamlessly")
+	fs.BoolVar(&sheet, "sheet", false, "also pack the waves height and normal frames into flipbook sheets with a UV manifest")
 	fs.StringVar(&outDir, "out-dir", "", "image map `directory` (default out/<canvas>-dynpaint)")
 	fs.StringVar(&out, "o", "", "vertex output `file` ending in .glb (default out/<canvas>-dynpaint.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -100,6 +123,20 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return usagef("-surface: %v", err)
 		}
+		waves := surface == author.DynPaintWaves
+		var waveFlags []string
+		fs.Visit(func(f *flag.Flag) {
+			if strings.HasPrefix(f.Name, "wave-") || f.Name == "wrap" || f.Name == "loop" || f.Name == "sheet" {
+				waveFlags = append(waveFlags, "-"+f.Name)
+			}
+		})
+		if !waves && len(waveFlags) > 0 {
+			return usagef("%s apply to -surface waves", strings.Join(waveFlags, ", "))
+		}
+		waveType, err := author.ParseDynPaintWaveType(waveTypeStr)
+		if err != nil {
+			return usagef("-wave-type: %v", err)
+		}
 		mode, err := author.ParseDynPaintBrushMode(modeStr)
 		if err != nil {
 			return usagef("-brush-mode: %v", err)
@@ -129,6 +166,34 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if dynpaintBad(dissolve) || dissolve < 0 {
 			return usagef("-dissolve must be >= 0 seconds, got %v", dissolve)
+		}
+		if waves {
+			switch {
+			case dissolve > 0:
+				return usagef("-dissolve does not apply to -surface waves; use -wave-damping")
+			case dynpaintBad(waveSpeed) || waveSpeed <= 0 || waveSpeed > author.MaxDynPaintWaveSpeed:
+				return usagef("-wave-speed must be in (0, %d], got %v", author.MaxDynPaintWaveSpeed, waveSpeed)
+			case dynpaintBad(waveDamping) || waveDamping < 0 || waveDamping > 1:
+				return usagef("-wave-damping must be in [0, 1], got %v", waveDamping)
+			case dynpaintBad(waveSpring) || waveSpring < 0 || waveSpring > 1:
+				return usagef("-wave-spring must be in [0, 1], got %v", waveSpring)
+			case dynpaintBad(waveSmooth) || waveSmooth < 0 || waveSmooth > author.MaxDynPaintWaveSmoothness:
+				return usagef("-wave-smoothness must be in [0, %d], got %v", author.MaxDynPaintWaveSmoothness, waveSmooth)
+			case dynpaintBad(waveTimescale) || waveTimescale <= 0 || waveTimescale > author.MaxDynPaintWaveTimescale:
+				return usagef("-wave-timescale must be in (0, %d], got %v", author.MaxDynPaintWaveTimescale, waveTimescale)
+			case dynpaintBad(waveFactor) || math.Abs(waveFactor) > author.MaxDynPaintWaveFactor:
+				return usagef("-wave-factor must be in [-%d, %d], got %v", author.MaxDynPaintWaveFactor, author.MaxDynPaintWaveFactor, waveFactor)
+			case dynpaintBad(waveClamp) || waveClamp < 0:
+				return usagef("-wave-clamp must be >= 0 metres, got %v", waveClamp)
+			case loop < 0 || loop > author.MaxDynPaintFrames:
+				return usagef("-loop must be in [0, %d], got %d", author.MaxDynPaintFrames, loop)
+			case loop > 0 && frames > 0 && loop >= frames:
+				return usagef("-loop must be below -frames, got %d of %d", loop, frames)
+			case loop > 0 && final:
+				return usagef("-loop and -final do not combine")
+			case sheet && final:
+				return usagef("-sheet packs the whole sequence; drop -final")
+			}
 		}
 		if frames < 0 || frames > author.MaxDynPaintFrames {
 			return usagef("-frames must be in [0, %d], got %d", author.MaxDynPaintFrames, frames)
@@ -168,8 +233,11 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 		if format == author.DynPaintImage && out != "" {
 			return usagef("-o applies to -format vertex; image maps go to -out-dir")
 		}
-		if format == author.DynPaintVertex && (outDir != "" || final) {
-			return usagef("-out-dir and -final apply to -format image")
+		if format == author.DynPaintVertex && (outDir != "" || final || wrap || sheet) {
+			return usagef("-out-dir, -final, -wrap and -sheet apply to -format image")
+		}
+		if waves && format == author.DynPaintVertex && frames > author.MaxDynPaintWaveMorphs {
+			return usagef("-format vertex waves make one morph target per frame, so -frames must be at most %d, got %d", author.MaxDynPaintWaveMorphs, frames)
 		}
 
 		stem := strings.TrimSuffix(filepath.Base(canvasPath), filepath.Ext(canvasPath))
@@ -248,22 +316,39 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 			Size:     size,
 			Dilate:   dilate,
 			Final:    final,
+
+			WaveSpeed:      waveSpeed,
+			WaveDamping:    waveDamping,
+			WaveSpring:     waveSpring,
+			WaveSmoothness: waveSmooth,
+			WaveTimescale:  waveTimescale,
+			WaveFactor:     waveFactor,
+			WaveClamp:      waveClamp,
+			WaveType:       waveType,
+			Wrap:           wrap,
+			Loop:           loop,
 		}
 		if format == author.DynPaintImage {
 			if err := os.MkdirAll(outDir, 0o755); err != nil {
 				return err
 			}
-			opts.OnFrame = func(frame int, img *image.NRGBA) error {
-				name := string(surface) + ".png"
-				if !final {
-					name = fmt.Sprintf("%s-%04d.png", surface, frame)
+			write := func(prefix string, list *[]string) func(int, *image.NRGBA) error {
+				return func(frame int, img *image.NRGBA) error {
+					name := prefix + ".png"
+					if !final {
+						name = fmt.Sprintf("%s-%04d.png", prefix, frame)
+					}
+					p := filepath.Join(outDir, name)
+					if err := media.WritePNG(p, img); err != nil {
+						return err
+					}
+					*list = append(*list, p)
+					return nil
 				}
-				p := filepath.Join(outDir, name)
-				if err := media.WritePNG(p, img); err != nil {
-					return err
-				}
-				doc.Images = append(doc.Images, p)
-				return nil
+			}
+			opts.OnFrame = write(string(surface), &doc.Images)
+			if waves {
+				opts.OnNormal = write(string(surface)+"-normal", &doc.Normals)
 			}
 		}
 
@@ -272,12 +357,32 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.DynPaintReport = rep
+		// -loop writes the faded first frames last; the zero-padded names sort back into frame order.
+		slices.Sort(doc.Images)
+		slices.Sort(doc.Normals)
+		if sheet {
+			doc.Sheet = filepath.Join(outDir, string(surface)+"-sheet.png")
+			doc.SheetMeta = strings.TrimSuffix(doc.Sheet, ".png") + ".json"
+			doc.NormalSheet = filepath.Join(outDir, string(surface)+"-normal-sheet.png")
+			if _, err := media.PackFlipbookFiles(doc.Images, doc.Sheet, media.FlipbookPackOptions{MetaPath: doc.SheetMeta}); err != nil {
+				return err
+			}
+			if _, err := media.PackFlipbookFiles(doc.Normals, doc.NormalSheet, media.FlipbookPackOptions{}); err != nil {
+				return err
+			}
+		}
 
 		if format == author.DynPaintVertex {
 			var anims []scenemodel.GLBAnimation
 			clips, _ := scene.ModelClips(csc.Built, 30)
 			for _, mc := range clips {
+				if rep.Animation != nil && mc.Animation.Name == rep.Animation.Name {
+					continue
+				}
 				anims = append(anims, mc.Animation)
+			}
+			if rep.Animation != nil {
+				anims = append(anims, *rep.Animation)
 			}
 			data, _, err := scene.ExportGLB(csc.Built, anims)
 			if err != nil {
@@ -297,7 +402,7 @@ func defineDynpaint(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !asJSON {
 			dest := doc.File
 			if dest == "" {
-				dest = fmt.Sprintf("%s (%d images)", outDir, len(doc.Images))
+				dest = fmt.Sprintf("%s (%d images)", outDir, len(doc.Images)+len(doc.Normals))
 			}
 			fmt.Fprintf(a.stdout, "%s (%s %s, %d frames, %d steps, %d/%d samples painted, max %g)\n",
 				dest, rep.Surface, rep.Format, rep.Frames, rep.Steps, rep.Painted, rep.Samples, rep.MaxValue)

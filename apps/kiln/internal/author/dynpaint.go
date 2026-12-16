@@ -27,6 +27,7 @@ const (
 	DynPaintPaint    DynPaintSurface = "paint"
 	DynPaintWetmap   DynPaintSurface = "wetmap"
 	DynPaintDisplace DynPaintSurface = "displace"
+	DynPaintWaves    DynPaintSurface = "waves"
 )
 
 // DynPaintBrushMode selects which canvas points a brush reaches.
@@ -77,10 +78,10 @@ const (
 // ParseDynPaintSurface validates a surface type name.
 func ParseDynPaintSurface(s string) (DynPaintSurface, error) {
 	switch v := DynPaintSurface(strings.ToLower(strings.TrimSpace(s))); v {
-	case DynPaintPaint, DynPaintWetmap, DynPaintDisplace:
+	case DynPaintPaint, DynPaintWetmap, DynPaintDisplace, DynPaintWaves:
 		return v, nil
 	}
-	return "", fmt.Errorf("unknown surface %q (want paint, wetmap or displace)", s)
+	return "", fmt.Errorf("unknown surface %q (want paint, wetmap, displace or waves)", s)
 }
 
 // ParseDynPaintBrushMode validates a brush mode name.
@@ -133,7 +134,7 @@ type DynPaintOptions struct {
 	Radius   float64
 	Color    [3]float64 // sRGB in [0, 1]
 	Strength float64
-	MaxDepth float64 // metres, displace only
+	MaxDepth float64 // metres: displace's deepest point; for waves how deep a full-strength brush pushes and the height maps' +- range
 	Dry      float64 // seconds a fully wet point takes to dry, wetmap only; 0 never dries
 	Dissolve float64 // seconds a full value takes to fade away; 0 never fades
 	Frames   int
@@ -142,6 +143,21 @@ type DynPaintOptions struct {
 	Size     int // image format texture size
 	Dilate   int // image format gutter in pixels
 	Final    bool
+	// Waves settings, as Blender's: speed relative to the canvas size, damping as the share of velocity lost per 1/24 s of wave time, spring pulling heights back to rest, smoothness limiting slopes (0 off), timescale of wave time per second, and the brush's wave factor (negative pulls up), clamp (deepest metres it counts, 0 off) and type.
+	WaveSpeed      float64
+	WaveDamping    float64
+	WaveSpring     float64
+	WaveSmoothness float64
+	WaveTimescale  float64
+	WaveFactor     float64
+	WaveClamp      float64
+	WaveType       DynPaintWaveType
+	// Wrap links opposite edges of an image canvas's UV grid so the waves maps tile.
+	Wrap bool
+	// Loop simulates Loop frames past the last and cross-fades them into the first Loop frames, so the waves sequence repeats seamlessly.
+	Loop int
+	// OnNormal receives each waves frame's normal map alongside its OnFrame height map.
+	OnNormal func(frame int, img *image.NRGBA) error
 	// OnFrame receives each frame's map (1-based frame numbers) in image format, or only the last with Final.
 	OnFrame func(frame int, img *image.NRGBA) error
 }
@@ -167,6 +183,11 @@ type DynPaintReport struct {
 	MaxValue       float64 `json:"maxValue"`
 	MeanValue      float64 `json:"meanValue"`
 	MaxDepth       float64 `json:"maxDepth,omitempty"`
+	WaveSteps      int     `json:"waveSteps,omitempty"`
+	Loop           int     `json:"loop,omitempty"`
+	Morphs         int     `json:"morphs,omitempty"`
+	// Animation is the vertex-format waves clip that plays the morph targets DynPaint added.
+	Animation *scenemodel.GLBAnimation `json:"-"`
 }
 
 // DynPaintSplitNodes splits b's drawables into those whose node or an ancestor has a name matching glob, the brush, and the rest, the canvas.
@@ -206,13 +227,16 @@ type dpntSample struct {
 }
 
 type dpntVertexPart struct {
+	d     *scenemodel.Drawable
+	pi    int
 	part  *scenemodel.Part
 	wm    math3d.Mat4
 	start int
 	n     int
+	flip  bool
 }
 
-// DynPaint paints canvasDrawables of canvas with brush over opts.Frames frames and writes the result: per-frame maps through OnFrame in image format, or the final state onto the canvas meshes (COLOR_0 for paint and wetmap, moved positions for displace) in vertex format. The canvas is taken at its rest pose; only the brush moves.
+// DynPaint paints canvasDrawables of canvas with brush over opts.Frames frames and writes the result: per-frame maps through OnFrame (and waves normal maps through OnNormal) in image format, or onto the canvas meshes in vertex format: the final state as COLOR_0 for paint and wetmap and moved positions for displace, and every waves frame as a morph target played by the report's Animation. The canvas is taken at its rest pose; only the brush moves.
 func DynPaint(canvas *scenemodel.Built, canvasDrawables []*scenemodel.Drawable, brush DynPaintBrush, opts DynPaintOptions) (DynPaintReport, error) {
 	if err := opts.dpntNormalize(); err != nil {
 		return DynPaintReport{}, err
@@ -239,7 +263,8 @@ func DynPaint(canvas *scenemodel.Built, canvasDrawables []*scenemodel.Drawable, 
 	if pathBrush {
 		rep.Brush = "path"
 	}
-	if opts.Surface == DynPaintDisplace {
+	waves := opts.Surface == DynPaintWaves
+	if opts.Surface == DynPaintDisplace || waves {
 		rep.MaxDepth = opts.MaxDepth
 	}
 
@@ -276,7 +301,13 @@ func DynPaint(canvas *scenemodel.Built, canvasDrawables []*scenemodel.Drawable, 
 			}
 			parts, _, _, _ := vbakCollectParts(&scenemodel.Built{Drawables: []*scenemodel.Drawable{d}})
 			for _, pd := range parts {
-				vparts = append(vparts, dpntVertexPart{part: pd.part, wm: wm, start: len(samples), n: len(pd.wPos)})
+				pi := 0
+				for k := range d.Parts {
+					if &d.Parts[k] == pd.part {
+						pi = k
+					}
+				}
+				vparts = append(vparts, dpntVertexPart{d: d, pi: pi, part: pd.part, wm: wm, start: len(samples), n: len(pd.wPos), flip: pd.flip})
 				for i := range pd.wPos {
 					samples = append(samples, dpntSample{pos: pd.wPos[i], normal: pd.wNorm[i]})
 				}
@@ -285,6 +316,15 @@ func DynPaint(canvas *scenemodel.Built, canvasDrawables []*scenemodel.Drawable, 
 	}
 	if len(samples) == 0 {
 		return DynPaintReport{}, errors.New("dynpaint: canvas has no mesh surface to paint")
+	}
+	var ws *dpntWaveSim
+	var weldOf [][]int // vertex-format waves: each canvas part vertex's welded sample
+	if waves {
+		if opts.Format == DynPaintImage {
+			ws = dpntNewGridWaveSim(samples, texIndex, opts.Size, opts.Wrap)
+		} else {
+			samples, weldOf, ws = dpntWeldWaveSamples(vparts, samples)
+		}
 	}
 	rep.Samples = len(samples)
 
@@ -312,6 +352,15 @@ func DynPaint(canvas *scenemodel.Built, canvasDrawables []*scenemodel.Drawable, 
 		opts.Frames = opts.FPS + 1
 	}
 	rep.Frames = opts.Frames
+	if waves {
+		switch {
+		case opts.Loop > 0 && opts.Loop >= opts.Frames:
+			return DynPaintReport{}, fmt.Errorf("dynpaint: loop must be below the %d frames, got %d", opts.Frames, opts.Loop)
+		case opts.Format == DynPaintVertex && opts.Frames > MaxDynPaintWaveMorphs:
+			return DynPaintReport{}, fmt.Errorf("dynpaint: vertex waves make one morph target per frame, at most %d, got %d frames", MaxDynPaintWaveMorphs, opts.Frames)
+		}
+		rep.Loop = opts.Loop
+	}
 	endTime := float64(opts.Frames-1) / float64(opts.FPS)
 	frameTime := func(k int) float64 { return float64(k) / float64(opts.FPS) }
 	center := func(t float64) [3]float64 {
@@ -359,10 +408,47 @@ func DynPaint(canvas *scenemodel.Built, canvasDrawables []*scenemodel.Drawable, 
 		}
 	}
 
+	var morphFrames [][]float32
+	if waves && opts.Format == DynPaintVertex {
+		morphFrames = make([][]float32, opts.Frames)
+	}
+	var loopHead [][]float64
+	var blend []float64
+	// emitWaves writes output frame f (0-based) of heights h.
+	emitWaves := func(f int, h []float64) error {
+		for _, v := range h {
+			rep.MaxValue = max(rep.MaxValue, math.Abs(v))
+		}
+		if morphFrames != nil {
+			fr := make([]float32, len(h))
+			for i, v := range h {
+				fr[i] = float32(v)
+			}
+			morphFrames[f] = fr
+			return nil
+		}
+		if opts.OnFrame == nil && opts.OnNormal == nil {
+			return nil
+		}
+		hm, nm, err := opts.encodeWaves(ws, valid, texIndex, h)
+		if err != nil {
+			return err
+		}
+		if opts.OnFrame != nil {
+			if err := opts.OnFrame(f+1, hm); err != nil {
+				return err
+			}
+		}
+		if opts.OnNormal != nil {
+			return opts.OnNormal(f+1, nm)
+		}
+		return nil
+	}
+
 	prevT := 0.0
 	prevC := center(0)
 	steps := 0
-	for k := range opts.Frames {
+	for k := range opts.Frames + opts.Loop {
 		tk := frameTime(k)
 		var times []float64
 		if k > 0 {
@@ -392,9 +478,45 @@ func DynPaint(canvas *scenemodel.Built, canvasDrawables []*scenemodel.Drawable, 
 				inf = mb.influence(&opts)
 				rep.BrushTriangles = max(rep.BrushTriangles, mb.triCount())
 			}
-			opts.applyBrush(samples, state, inf)
+			if ws != nil {
+				dpntParallel(len(samples), func(lo, hi int) {
+					for i := lo; i < hi; i++ {
+						if f := inf(samples[i].pos); f > 0 {
+							ws.mix(i, min(1, f*opts.Strength)*opts.MaxDepth, &opts)
+						}
+					}
+				})
+				rep.WaveSteps = max(rep.WaveSteps, ws.advance((t-prevT)*opts.WaveTimescale, &opts))
+				ws.reset()
+			} else {
+				opts.applyBrush(samples, state, inf)
+			}
 			prevT = t
 			steps++
+		}
+		if ws != nil {
+			var err error
+			switch {
+			case k < opts.Loop:
+				loopHead = append(loopHead, slices.Clone(ws.h))
+			case k < opts.Frames:
+				if morphFrames != nil || !opts.Final || k == opts.Frames-1 {
+					err = emitWaves(k, ws.h)
+				}
+			default:
+				// Frame k-Frames of the loop fades from this continuation of the last frame into the simulated one.
+				f := k - opts.Frames
+				a := float64(f) / float64(opts.Loop)
+				blend = slices.Grow(blend[:0], len(ws.h))[:len(ws.h)]
+				for i, v := range ws.h {
+					blend[i] = v*(1-a) + loopHead[f][i]*a
+				}
+				err = emitWaves(f, blend)
+			}
+			if err != nil {
+				return DynPaintReport{}, err
+			}
+			continue
 		}
 		if valid != nil && opts.OnFrame != nil && (!opts.Final || k == opts.Frames-1) {
 			frame, err := opts.encodeImage(valid, texIndex, state)
@@ -408,6 +530,27 @@ func DynPaint(canvas *scenemodel.Built, canvasDrawables []*scenemodel.Drawable, 
 	}
 	rep.Steps = steps
 	rep.MaxStepTravel = dpntRound(rep.MaxStepTravel)
+
+	if ws != nil {
+		var sum float64
+		for i, v := range ws.h {
+			if ws.touched[i] {
+				rep.Painted++
+			}
+			sum += math.Abs(v)
+		}
+		rep.Coverage = dpntRound(float64(rep.Painted) / float64(len(samples)))
+		rep.MaxValue = dpntRound(rep.MaxValue)
+		rep.MeanValue = dpntRound(sum / float64(len(samples)))
+		if morphFrames != nil {
+			anim, err := opts.writeWaveMorphs(vparts, weldOf, samples, morphFrames)
+			if err != nil {
+				return DynPaintReport{}, err
+			}
+			rep.Animation, rep.Morphs = anim, len(morphFrames)
+		}
+		return rep, nil
+	}
 
 	var sum float64
 	for _, v := range state {
@@ -469,7 +612,7 @@ func (o *DynPaintOptions) dpntNormalize() error {
 		return fmt.Errorf("dynpaint: radius must be > 0, got %v", o.Radius)
 	case !finite(o.Strength) || o.Strength < 0 || o.Strength > MaxDynPaintStrength:
 		return fmt.Errorf("dynpaint: strength must be in [0, %d], got %v", MaxDynPaintStrength, o.Strength)
-	case o.Surface == DynPaintDisplace && (!finite(o.MaxDepth) || o.MaxDepth <= 0):
+	case (o.Surface == DynPaintDisplace || o.Surface == DynPaintWaves) && (!finite(o.MaxDepth) || o.MaxDepth <= 0):
 		return fmt.Errorf("dynpaint: max depth must be > 0, got %v", o.MaxDepth)
 	case !finite(o.Dry) || o.Dry < 0:
 		return fmt.Errorf("dynpaint: dry time must be >= 0, got %v", o.Dry)
@@ -483,10 +626,17 @@ func (o *DynPaintOptions) dpntNormalize() error {
 		return fmt.Errorf("dynpaint: fps must be in [1, 240], got %d", o.FPS)
 	case o.Substeps < -1 || o.Substeps > MaxDynPaintSubsteps:
 		return fmt.Errorf("dynpaint: substeps must be -1 (auto) or in [0, %d], got %d", MaxDynPaintSubsteps, o.Substeps)
+	case o.Surface != DynPaintWaves && (o.Wrap || o.Loop != 0):
+		return errors.New("dynpaint: wrap and loop apply to the waves surface")
 	case o.Size < MinDynPaintSize || o.Size > MaxDynPaintSize:
 		return fmt.Errorf("dynpaint: size must be in [%d, %d], got %d", MinDynPaintSize, MaxDynPaintSize, o.Size)
 	case o.Dilate < 0 || o.Dilate > o.Size:
 		return fmt.Errorf("dynpaint: dilate must be in [0, %d], got %d", o.Size, o.Dilate)
+	}
+	if o.Surface == DynPaintWaves {
+		if err := o.dpntNormalizeWaves(); err != nil {
+			return err
+		}
 	}
 	for _, c := range o.Color {
 		if !finite(c) || c < 0 || c > 1 {
@@ -556,6 +706,11 @@ func (o *DynPaintOptions) encodeImage(valid []bool, texIndex []int, state []floa
 			out.Pix[o4], out.Pix[o4+1], out.Pix[o4+2] = v, v, v
 		}
 	}
+	return o.dilateMap(out, valid)
+}
+
+// dilateMap bleeds out's canvas texels into the UV gutter -dilate pixels wide.
+func (o *DynPaintOptions) dilateMap(out *image.NRGBA, valid []bool) (*image.NRGBA, error) {
 	if o.Dilate == 0 {
 		return out, nil
 	}

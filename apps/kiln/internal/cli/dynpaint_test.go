@@ -3,8 +3,10 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -89,7 +91,7 @@ func TestDynpaintCLIUsageErrors(t *testing.T) {
 		{"-canvas", canvas},
 		{"-canvas", canvas, "-path", "0,0,0", "-brush", canvas},
 		{"-canvas", canvas, "-path", "0,0"},
-		{"-canvas", canvas, "-path", "0,0,0", "-surface", "waves"},
+		{"-canvas", canvas, "-path", "0,0,0", "-surface", "ripple"},
 		{"-canvas", canvas, "-path", "0,0,0", "-brush-mode", "touch"},
 		{"-canvas", canvas, "-path", "0,0,0", "-falloff", "sharp"},
 		{"-canvas", canvas, "-path", "0,0,0", "-radius", "0"},
@@ -164,5 +166,104 @@ func TestDynpaintCLIBrushNodeFromCanvasFile(t *testing.T) {
 	}
 	if code, _, _ := dynpaintRun(t, "-canvas", both, "-brush-node", "nothing*", "-final", "-out-dir", filepath.Join(dir, "none")); code != ExitFailed {
 		t.Fatalf("unmatched -brush-node: exit=%d, want failure", code)
+	}
+}
+
+func TestDynpaintCLIWavesMapsSheetAndMorphClip(t *testing.T) {
+	dir := t.TempDir()
+	canvas := filepath.Join(dir, "pond.glb")
+	writeTransformedTestGLB(t, canvas, "pond", makeCLISubdivFlatGrid(8, 8), math3d.TransformIdentity())
+	route := "0.2,0,0.5;0.8,0,0.5"
+
+	seq := filepath.Join(dir, "waves")
+	args := []string{"-canvas", canvas, "-path", route, "-surface", "waves", "-radius", "0.15", "-size", "32", "-frames", "6", "-loop", "2", "-wrap", "-sheet", "-wave-speed", "1.5", "-wave-smoothness", "0", "-out-dir", seq, "-json"}
+	code, out, errOut := dynpaintRun(t, args...)
+	if code != ExitOK {
+		t.Fatalf("exit=%d stderr=%s stdout=%s", code, errOut, out)
+	}
+	var doc dynpaintResult
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("json: %v\n%s", err, out)
+	}
+	if !doc.OK || doc.Surface != "waves" || doc.Loop != 2 || doc.Painted == 0 || doc.MaxValue == 0 || len(doc.Images) != 6 || len(doc.Normals) != 6 {
+		t.Fatalf("unexpected result: %+v", doc)
+	}
+	for i := range 6 {
+		if filepath.Base(doc.Images[i]) != fmt.Sprintf("waves-%04d.png", i+1) || filepath.Base(doc.Normals[i]) != fmt.Sprintf("waves-normal-%04d.png", i+1) {
+			t.Fatalf("frame %d files %s, %s", i+1, doc.Images[i], doc.Normals[i])
+		}
+	}
+	for _, p := range []string{doc.Sheet, doc.NormalSheet, doc.SheetMeta} {
+		if st, err := os.Stat(p); err != nil || st.Size() == 0 {
+			t.Fatalf("sheet output %q: %v", p, err)
+		}
+	}
+	// Same flags, same bytes.
+	args[len(args)-2] = filepath.Join(dir, "again")
+	if code, _, errOut := dynpaintRun(t, args...); code != ExitOK {
+		t.Fatalf("rerun exit=%d stderr=%s", code, errOut)
+	}
+	for _, name := range []string{"waves-0003.png", "waves-normal-0003.png", "waves-sheet.png"} {
+		a, _ := os.ReadFile(filepath.Join(seq, name))
+		b, _ := os.ReadFile(filepath.Join(dir, "again", name))
+		if len(a) == 0 || !bytes.Equal(a, b) {
+			t.Fatalf("%s differs between runs", name)
+		}
+	}
+
+	glb := filepath.Join(dir, "pond-waves.glb")
+	code, out, errOut = dynpaintRun(t, "-canvas", canvas, "-path", route, "-surface", "waves", "-radius", "0.15", "-format", "vertex", "-frames", "5", "-o", glb)
+	if code != ExitOK {
+		t.Fatalf("vertex exit=%d stderr=%s", code, errOut)
+	}
+	if !strings.Contains(out, "pond-waves.glb (waves vertex, 5 frames") {
+		t.Fatalf("unexpected summary: %s", out)
+	}
+	sc, ds, err := loadMeshInput(glb)
+	if err != nil || len(ds) > 0 || sc == nil || sc.Built == nil {
+		t.Fatalf("reload: %v %v", err, ds)
+	}
+	if names := sc.Built.Drawables[0].MorphTargetNames(); len(names) != 5 || names[0] != "waves-0001" {
+		t.Fatalf("morph targets %v", names)
+	}
+	clips, _ := scene.ModelClips(sc.Built, 30)
+	found := false
+	for _, mc := range clips {
+		found = found || mc.Animation.Name == "dynpaint-waves"
+	}
+	if !found {
+		t.Fatalf("no dynpaint-waves clip among %d clips", len(clips))
+	}
+}
+
+func TestDynpaintCLIWavesUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	canvas := filepath.Join(dir, "pond.glb")
+	writeTransformedTestGLB(t, canvas, "pond", makeCLISubdivFlatGrid(2, 2), math3d.TransformIdentity())
+	base := []string{"-canvas", canvas, "-path", "0,0,0"}
+	cases := [][]string{
+		{"-wave-speed", "2"},
+		{"-loop", "2"},
+		{"-surface", "waves", "-wave-speed", "0"},
+		{"-surface", "waves", "-wave-damping", "1.5"},
+		{"-surface", "waves", "-wave-spring", "-1"},
+		{"-surface", "waves", "-wave-smoothness", "20"},
+		{"-surface", "waves", "-wave-timescale", "0"},
+		{"-surface", "waves", "-wave-factor", "3"},
+		{"-surface", "waves", "-wave-clamp", "-1"},
+		{"-surface", "waves", "-wave-type", "splash"},
+		{"-surface", "waves", "-dissolve", "1"},
+		{"-surface", "waves", "-frames", "4", "-loop", "4"},
+		{"-surface", "waves", "-loop", "2", "-final"},
+		{"-surface", "waves", "-sheet", "-final"},
+		{"-surface", "waves", "-format", "vertex", "-wrap"},
+		{"-surface", "waves", "-format", "vertex", "-sheet"},
+		{"-surface", "waves", "-format", "vertex", "-frames", "300"},
+	}
+	for _, extra := range cases {
+		args := append(slices.Clone(base), extra...)
+		if code, out, errOut := dynpaintRun(t, args...); code != ExitUsage {
+			t.Errorf("%v: exit=%d, want usage (stdout=%s stderr=%s)", extra, code, out, errOut)
+		}
 	}
 }
