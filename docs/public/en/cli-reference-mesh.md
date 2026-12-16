@@ -1053,6 +1053,8 @@ kiln meshbridge [flags] <input.glb>
 | --- | --- | --- |
 | `-all-pairs` |  | greedily bridge all mutually closest open boundary loop pairs instead of only the closest pair |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-merge` |  | weld each loop pair onto one shared ring instead of adding faces (loops need equal vertex counts) |
+| `-merge-factor factor` | `0.5` | merged ring position factor in \[0, 1\] from Loop A to Loop B |
 | `-o file` |  | output GLB file (required) |
 | `-recompute-normals` | `true` | recompute smooth area-weighted normals on the bridged geometry |
 | `-segments segments` | `1` | number of longitudinal bridge segments in \[1, 64\] |
