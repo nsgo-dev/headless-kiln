@@ -8202,6 +8202,33 @@ kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-target node` |  | node whose origin is the radial center or directional target; its own meshes are left alone |
 | `-vgroup channel` |  | channel scaling -mix-factor per vertex: joint:\<name> (skin weight) or color:r\|g\|b\|a (COLOR\_0 channel) |
 
+## kiln hook
+
+Blender-style Hook modifier: vertices of a group, or within a radius, follow a controller node or joint from its rest transform with falloff, as a deformed mesh or per-frame morph targets for a clip.
+
+```sh
+kiln hook [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center x,y,z` |  | falloff center x,y,z in world metres (default the controller's rest origin) |
+| `-clip clip` |  | embedded glTF clip moving the controllers: bake one morph target per frame into it |
+| `-falloff shape` | `none` | falloff shape from the center to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant |
+| `-fps rate` | `30` | -clip sampling rate in frames per second, added to the clip's key times |
+| `-groups file` |  | modifier stack file (\*.modifiers.yaml) whose vertexGroups group:\<name> reads |
+| `-hook node[:group]` |  | hook node\[:group\] (repeatable): a controller node or joint, and the vertex group it moves, joint:\<name>, color:r\|g\|b\|a or group:\<name> (default every vertex) |
+| `-hooks file` |  | YAML or JSON file listing hooks, applied before -hook: \[{node, group, falloff, radius, strength, center, uniform, move, rotate, scale}\]; unset keys take the flags |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-move x,y,z` |  | without -clip: move the controller by x,y,z world metres from its rest |
+| `-o .glb` |  | output .glb file (default out/\<name>-hook.glb) |
+| `-object node` |  | deform only the meshes under this node |
+| `-radius distance` |  | falloff distance beyond which vertices stay put, in the mesh's own units (world metres with -uniform) |
+| `-rotate x,y,z` |  | without -clip: turn the controller by x,y,z XYZ Euler degrees about its origin |
+| `-scale x,y,z` |  | without -clip: scale the controller by x,y,z about its origin |
+| `-strength factor` | `1` | hook factor in \[0, 1\] |
+| `-uniform` |  | measure falloff in world space, unaffected by the mesh's own scale |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
