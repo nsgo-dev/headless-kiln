@@ -8146,6 +8146,37 @@ kiln corrective [flags] <rig.glb|.gltf>
 | `-time seconds` |  | pose time in seconds within -clip; excludes -frame |
 | `-vgroup channel` |  | limit the effect per vertex by a channel: joint:\<name> (its skin weight) or color:r\|g\|b\|a |
 
+## kiln splineik
+
+Bake a Blender-style Spline IK constraint, a bone chain (tail, tentacle, rope, snake, cable) following a curve, into a .glb clip.
+
+```sh
+kiln splineik [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chain joint` |  | tip joint of the chain, Blender's owner bone; its tail ends the chain |
+| `-clip clip` |  | animation clip to sample and write (defaults to the first) |
+| `-count N` |  | bones in the chain from the tip towards the root, Blender's chain count (N, 0 = to the root joint) |
+| `-curve file` |  | world-space curve file in kiln curve's YAML (points with pos, tilt, radius and handles, spline, closed, sag, twist) |
+| `-even` |  | space the joints evenly instead of by bone length |
+| `-fit mode` | `curve` | mode: curve scales the chain to span the whole curve, chain keeps its length |
+| `-fps second` | `30` | samples per second added to the clip's key times (0 to 240; 0 samples at key times only), also the rate of -new-clip |
+| `-frames count` |  | sample count of a -new-clip clip |
+| `-hooks nodes` |  | comma-separated nodes, one per curve point, whose positions in the clip move the points as Blender's hooks do; alone they make the points |
+| `-influence number` | `1` | blend over the clip's pose, a number in \[0, 1\] or t:v,t:v keys |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-new-clip name` |  | create a clip of this name from the rest pose instead, with -frames samples at -fps |
+| `-o file` |  | output file (.glb), required |
+| `-points points` |  | world-space curve control points as x,y,z;x,y,z;..., instead of -curve |
+| `-radius factors` |  | per-point radius factors, comma-separated, for -use-curve-radius |
+| `-spline type` |  | curve interpolation type: catmull-rom (default), bezier or polyline |
+| `-twist degrees` |  | per-point tilt in degrees, comma-separated, rolling the bones about the curve |
+| `-use-curve-radius` |  | scale the bones' X and Z by the curve's point radius |
+| `-xz-scale mode` | `none` | bone X and Z scale mode: none (rest), bone-original (the clip's), inverse or volume-preserve of the Y stretch |
+| `-y-scale mode` | `fit` | bone Y scale mode: fit stretches each bone to its joints, none keeps the rest scale, bone-original the clip's |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
