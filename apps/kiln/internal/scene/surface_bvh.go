@@ -83,9 +83,15 @@ func (b *surfaceBVH) build(start, end int, cent [][3]float64) int32 {
 	return idx
 }
 
-// surfaceRayBox reports whether the ray o + t·d, with inv the reciprocal of d, meets the box for some t in [tmin, tmax].
+// surfaceRayBox reports whether the ray o + t·d, with inv the reciprocal of d, meets the box for some t in [tmin, tmax], touching included. On an axis d runs parallel to (an infinite inv) the ray lies in the slab for every t when o does, its faces included, and for none otherwise; the slab formula there would multiply a zero offset by infinity, or, with a large finite reciprocal, keep only one side of an origin on a face and so miss a box a ray starts on the face of.
 func surfaceRayBox(o, inv, lo, hi [3]float64, tmin, tmax float64) bool {
 	for a := range 3 {
+		if math.IsInf(inv[a], 0) {
+			if o[a] < lo[a] || o[a] > hi[a] {
+				return false
+			}
+			continue
+		}
 		t0, t1 := (lo[a]-o[a])*inv[a], (hi[a]-o[a])*inv[a]
 		if t0 > t1 {
 			t0, t1 = t1, t0
@@ -125,32 +131,12 @@ func rayTriSlack(o, d [3]float64, t *[3][3]float64, slack float64) (float64, boo
 	return dot3(e2, q) * inv, true
 }
 
-// surfaceRayBoxOnFace is surfaceRayBox for a ray that may start on a face of a box it runs parallel to: such a ray lies in that slab for every t, where surfaceRayBox's products of 0 and reciprocal's 1e30 give it only one side of its origin, so walkOnFace finds hits behind a ray as well as ahead.
-func surfaceRayBoxOnFace(o, inv, lo, hi [3]float64, tmin, tmax float64) bool {
-	for a := range 3 {
-		if math.Abs(inv[a]) >= 1e30 {
-			if o[a] < lo[a] || o[a] > hi[a] {
-				return false
-			}
-			continue
-		}
-		t0, t1 := (lo[a]-o[a])*inv[a], (hi[a]-o[a])*inv[a]
-		if t0 > t1 {
-			t0, t1 = t1, t0
-		}
-		tmin, tmax = math.Max(tmin, t0), math.Min(tmax, t1)
-		if tmax < tmin {
-			return false
-		}
-	}
-	return true
-}
-
+// reciprocal returns 1/d per axis, infinite on an axis d runs parallel to, which surfaceRayBox tests apart.
 func reciprocal(d [3]float64) [3]float64 {
 	var inv [3]float64
 	for a := range 3 {
 		if math.Abs(d[a]) < 1e-30 {
-			inv[a] = math.Copysign(1e30, d[a])
+			inv[a] = math.Inf(1)
 		} else {
 			inv[a] = 1 / d[a]
 		}
@@ -170,33 +156,6 @@ func (b *surfaceBVH) walk(o, d [3]float64, tmin, tmax float64, leaf func(ti int3
 		sp--
 		n := &b.nodes[stack[sp]]
 		if !surfaceRayBox(o, inv, n.lo, n.hi, tmin, tmax) {
-			continue
-		}
-		if n.left < 0 {
-			for _, ti := range b.order[n.start : n.start+n.count] {
-				if !leaf(ti) {
-					return
-				}
-			}
-			continue
-		}
-		stack[sp], stack[sp+1] = n.right, n.left
-		sp += 2
-	}
-}
-
-// walkOnFace is walk with surfaceRayBoxOnFace, for a ray that may start on the faces of the boxes it runs parallel to and looks both ways along itself (a negative tmin).
-func (b *surfaceBVH) walkOnFace(o, d [3]float64, tmin, tmax float64, leaf func(ti int32) bool) {
-	if len(b.nodes) == 0 {
-		return
-	}
-	inv := reciprocal(d)
-	var stack [64]int32
-	sp := 1
-	for sp > 0 {
-		sp--
-		n := &b.nodes[stack[sp]]
-		if !surfaceRayBoxOnFace(o, inv, n.lo, n.hi, tmin, tmax) {
 			continue
 		}
 		if n.left < 0 {
