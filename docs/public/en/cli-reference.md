@@ -7950,7 +7950,7 @@ kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln dynpaint
 
-Bake brushes moving over a canvas into paint, wetness or displacement maps or vertex data (Blender Dynamic Paint).
+Bake brushes moving over a canvas into paint, wetness, displacement or simulated water-wave maps or vertex data (Blender Dynamic Paint).
 
 ```sh
 kiln dynpaint [flags] -canvas <ground.glb> (-brush <brush.glb> | -brush-node <glob> | -path <x,y,z;...>)
@@ -7973,16 +7973,27 @@ kiln dynpaint [flags] -canvas <ground.glb> (-brush <brush.glb> | -brush-node <gl
 | `-fps rate` | `30` | rate in frames per second (1-240) |
 | `-frames count` |  | frame count to simulate (0 = the brush clip's length, or one second) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-depth metres` | `0.05` | deepest displacement in metres (displace) |
+| `-loop frames` |  | cross-fade this many frames simulated past the last into the first, so the waves sequence loops seamlessly |
+| `-max-depth metres` | `0.05` | deepest displacement in metres (displace); for waves how deep a full-strength brush pushes the water, and the height maps' +- range |
 | `-o file` |  | vertex output file ending in .glb (default out/\<canvas>-dynpaint.glb) |
 | `-out-dir directory` |  | image map directory (default out/\<canvas>-dynpaint) |
 | `-path x,y,z;x,y,z;...` |  | point brush route x,y,z;x,y,z;... in world metres, travelled at constant speed from the first frame to the last |
 | `-radius metres` | `0.25` | proximity distance, and a -path brush's sphere radius, in metres |
+| `-sheet` |  | also pack the waves height and normal frames into flipbook sheets with a UV manifest |
 | `-size pixels` | `1024` | image map size in pixels (8-8192) |
 | `-spline` |  | route -path on a Catmull-Rom spline through its points |
 | `-strength strength` | `1` | brush strength per step (0-10); above 1 saturates the falloff edge sooner |
 | `-substeps steps` | `-1` | brush steps between frames (0-64; -1 keeps each step's travel within half the radius) |
-| `-surface type` | `paint` | canvas type: paint (colour and alpha), wetmap or displace |
+| `-surface type` | `paint` | canvas type: paint (colour and alpha), wetmap, displace or waves (a simulated water height field, as height and normal maps or a morph-target clip) |
+| `-wave-clamp metres` |  | deepest brush reach in metres the waves feel (0 no clamp) |
+| `-wave-damping share` | `0.04` | share of wave velocity lost per 1/24 s of wave time (0-1) |
+| `-wave-factor factor` | `1` | brush wave factor (-2 to 2; negative pulls the water up) |
+| `-wave-smoothness limit` | `1` | limit on wave steepness, higher is smoother (0 off, up to 10) |
+| `-wave-speed speed` | `1` | waves speed, relative to the canvas size (0-10\] |
+| `-wave-spring strength` | `0.2` | strength pulling the water back to rest (0-1) |
+| `-wave-timescale factor` | `1` | wave time per second of the bake, as a factor (0-3\] |
+| `-wave-type type` | `change` | brush wave type: change (moving brushes push), depth (an obstacle held at the brush depth), force (sets velocity) or reflect (a wall) |
+| `-wrap` |  | link opposite edges of the UV grid so the waves maps tile (waves, -format image) |
 
 ## kiln text3d
 
