@@ -568,36 +568,34 @@ func (b *scBVH) hitClosest(orig, dir math3d.Vec3, maxT float32) (float32, bool) 
 	return best, hit
 }
 
+// safeInvDir returns 1/d per axis, infinite on an axis d runs parallel to, which rayHitsAABB tests apart.
 func safeInvDir(d math3d.Vec3) math3d.Vec3 {
 	inv := func(v float32) float32 {
 		if math.Abs(float64(v)) < 1e-12 {
-			if v < 0 {
-				return -1e12
-			}
-			return 1e12
+			return float32(math.Inf(1))
 		}
 		return 1 / v
 	}
 	return math3d.Vec3{X: inv(d.X), Y: inv(d.Y), Z: inv(d.Z)}
 }
 
+// rayHitsAABB reports whether the ray orig + t*dir, with invDir from safeInvDir, meets the box for some t in [0, maxT), touching included. An axis the ray runs parallel to (an infinite invDir) bounds no t when orig lies in its slab, faces included, and misses otherwise: the slab formula there would keep only one side of an origin on a face.
 func rayHitsAABB(orig, invDir, bMin, bMax math3d.Vec3, maxT float32) bool {
-	tx1 := (bMin.X - orig.X) * invDir.X
-	tx2 := (bMax.X - orig.X) * invDir.X
-	tMin := min(tx1, tx2)
-	tMax := max(tx1, tx2)
+	tMin, tMax := float32(math.Inf(-1)), float32(math.Inf(1))
+	ok := true
+	tMin, tMax, ok = scSlab(orig.X, invDir.X, bMin.X, bMax.X, tMin, tMax, ok)
+	tMin, tMax, ok = scSlab(orig.Y, invDir.Y, bMin.Y, bMax.Y, tMin, tMax, ok)
+	tMin, tMax, ok = scSlab(orig.Z, invDir.Z, bMin.Z, bMax.Z, tMin, tMax, ok)
+	return ok && tMax >= max(float32(0), tMin) && tMin < maxT
+}
 
-	ty1 := (bMin.Y - orig.Y) * invDir.Y
-	ty2 := (bMax.Y - orig.Y) * invDir.Y
-	tMin = max(tMin, min(ty1, ty2))
-	tMax = min(tMax, max(ty1, ty2))
-
-	tz1 := (bMin.Z - orig.Z) * invDir.Z
-	tz2 := (bMax.Z - orig.Z) * invDir.Z
-	tMin = max(tMin, min(tz1, tz2))
-	tMax = min(tMax, max(tz1, tz2))
-
-	return tMax >= max(float32(0), tMin) && tMin < maxT
+// scSlab narrows [tMin, tMax] to where the ray, at o with reciprocal direction inv on one axis, lies within [lo, hi] on it; ok turns false when it never does.
+func scSlab(o, inv, lo, hi, tMin, tMax float32, ok bool) (float32, float32, bool) {
+	if math.IsInf(float64(inv), 0) {
+		return tMin, tMax, ok && o >= lo && o <= hi
+	}
+	t1, t2 := (lo-o)*inv, (hi-o)*inv
+	return max(tMin, min(t1, t2)), min(tMax, max(t1, t2)), ok
 }
 
 func rayHitsTri(orig, dir math3d.Vec3, tri *scTri, maxT float32) (float32, bool) {
