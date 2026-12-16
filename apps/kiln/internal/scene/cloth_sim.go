@@ -198,36 +198,45 @@ type ClothSimOptions struct {
 	Animate bool
 	// Loop blends the last 25% of animated frames smoothly back to frame 0 for a seamless loop (requires Animate).
 	Loop bool
+	// Pressure, when non-nil, applies Blender cloth's internal air pressure.
+	Pressure *ClothPressure
+	// InternalSprings, when non-nil, ties each vertex to the opposite side of a closed mesh, as Blender cloth's Internal Springs.
+	InternalSprings *ClothInternalSprings
+	// ShrinkMin is Blender cloth's Shrinking Factor: every spring rests at (1 - ShrinkMin) of its modelled length, in [-1, 1).
+	ShrinkMin float64
 }
 
 // ClothSimStats summarizes a cloth simulation run for CLI and JSON reporting.
 type ClothSimStats struct {
-	Preset           string     `json:"preset,omitempty"`
-	Pin              string     `json:"pin"`
-	Vertices         int        `json:"vertices"`
-	Particles        int        `json:"particles"`
-	PinnedParticles  int        `json:"pinnedParticles"`
-	Triangles        int        `json:"triangles"`
-	Constraints      int        `json:"constraints"`
-	Frames           int        `json:"frames"`
-	FPS              int        `json:"fps"`
-	Substeps         int        `json:"substeps"`
-	Stiffness        float64    `json:"stiffness"`
-	Damping          float64    `json:"damping"`
-	Gravity          float64    `json:"gravity"`
-	Wind             [3]float64 `json:"wind"`
-	Turbulence       float64    `json:"turbulence"`
-	Thickness        float64    `json:"thickness"`
-	Animated         bool       `json:"animated"`
-	Loop             bool       `json:"loop"`
-	MorphTargets     int        `json:"morphTargets,omitempty"`
-	CollideTriangles int        `json:"collideTriangles,omitempty"`
-	CollisionHits    int        `json:"collisionHits"`
-	MaxDisplacement  float64    `json:"maxDisplacement"`
-	BoundsMin        [3]float64 `json:"boundsMin"`
-	BoundsMax        [3]float64 `json:"boundsMax"`
-	HasTangents      bool       `json:"hasTangents"`
-	DoubleSided      bool       `json:"doubleSided"`
+	Preset           string              `json:"preset,omitempty"`
+	Pin              string              `json:"pin"`
+	Vertices         int                 `json:"vertices"`
+	Particles        int                 `json:"particles"`
+	PinnedParticles  int                 `json:"pinnedParticles"`
+	Triangles        int                 `json:"triangles"`
+	Constraints      int                 `json:"constraints"`
+	Frames           int                 `json:"frames"`
+	FPS              int                 `json:"fps"`
+	Substeps         int                 `json:"substeps"`
+	Stiffness        float64             `json:"stiffness"`
+	Damping          float64             `json:"damping"`
+	Gravity          float64             `json:"gravity"`
+	Wind             [3]float64          `json:"wind"`
+	Turbulence       float64             `json:"turbulence"`
+	Thickness        float64             `json:"thickness"`
+	Animated         bool                `json:"animated"`
+	Loop             bool                `json:"loop"`
+	MorphTargets     int                 `json:"morphTargets,omitempty"`
+	CollideTriangles int                 `json:"collideTriangles,omitempty"`
+	CollisionHits    int                 `json:"collisionHits"`
+	MaxDisplacement  float64             `json:"maxDisplacement"`
+	BoundsMin        [3]float64          `json:"boundsMin"`
+	BoundsMax        [3]float64          `json:"boundsMax"`
+	HasTangents      bool                `json:"hasTangents"`
+	DoubleSided      bool                `json:"doubleSided"`
+	ShrinkMin        float64             `json:"shrinkMin,omitempty"`
+	InternalSprings  int                 `json:"internalSprings,omitempty"`
+	Pressure         *ClothPressureStats `json:"pressure,omitempty"`
 }
 
 // ClothSimResult holds the built scene, encoded GLB bytes, and simulation statistics.
@@ -261,6 +270,8 @@ type clothMeshData struct {
 	vertToParticle []int
 	particles      [][3]float64
 	particleTris   [][3]int
+	// vertWeights is the pressure vertex group per mesh vertex, nil without one.
+	vertWeights []float64
 }
 
 type clothCollider struct {
@@ -289,7 +300,11 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 
 	var meshData *clothMeshData
 	if norm.inputScene != nil {
-		meshData, err = extractClothInputMesh(norm.inputScene, norm.color)
+		var vgroup *vwChannel
+		if norm.pressure != nil {
+			vgroup = norm.pressure.channel
+		}
+		meshData, err = extractClothInputMesh(norm.inputScene, norm.color, vgroup)
 		if err != nil {
 			return nil, err
 		}
@@ -314,6 +329,21 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	}
 
 	constraints := buildClothConstraints(meshData)
+	internalSprings := 0
+	if norm.internal != nil {
+		internal := buildClothInternalSprings(meshData, constraints, norm.internal)
+		internalSprings = len(internal)
+		constraints = append(constraints, internal...)
+	}
+	if norm.shrinkMin != 0 {
+		for i := range constraints {
+			constraints[i].restLength *= 1 - norm.shrinkMin
+		}
+	}
+	var pressure *clothPressure
+	if norm.pressure != nil {
+		pressure = newClothPressure(norm.pressure, meshData)
+	}
 	invMass := computeClothInvMasses(meshData.particles, meshData.particleTris, pinned)
 
 	pos := make([][3]float64, nParticles)
@@ -392,6 +422,8 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 						k = kStruct
 					case clothConstraintShear:
 						k = kShear
+					case clothConstraintInternal:
+						k = kStruct
 					default:
 						k = kBend
 					}
@@ -406,6 +438,9 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 						pos[c.b][1] -= d[1] * corr * wb
 						pos[c.b][2] -= d[2] * corr * wb
 					}
+				}
+				if pressure != nil {
+					pressure.project(pos, invMass, norm.gravity)
 				}
 			}
 
@@ -615,6 +650,20 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		BoundsMax:        [3]float64{round6(bmax[0]), round6(bmax[1]), round6(bmax[2])},
 		HasTangents:      len(mesh.Tangents) == len(mesh.Positions),
 		DoubleSided:      meshData.material.DoubleSided,
+		ShrinkMin:        round6(norm.shrinkMin),
+		InternalSprings:  internalSprings,
+	}
+	if pressure != nil {
+		stats.Pressure = &ClothPressureStats{
+			Uniform:      round6(norm.pressure.uniform),
+			Scale:        round6(norm.pressure.scale),
+			FluidDensity: round6(norm.pressure.fluidDensity),
+			VGroup:       norm.pressure.vgroup,
+			Closed:       pressure.closed,
+			RestVolume:   round6(pressure.restVol),
+			TargetVolume: round6(pressure.initVol),
+			FinalVolume:  round6(pressure.orient * pressure.volume(finalPos, true)),
+		}
 	}
 	return &ClothSimResult{
 		Scene: sc,
@@ -648,6 +697,9 @@ type normalizedClothSimOptions struct {
 	fps          int
 	animate      bool
 	loop         bool
+	pressure     *clothPressureNorm
+	internal     *clothInternalNorm
+	shrinkMin    float64
 }
 
 func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, error) {
@@ -805,6 +857,18 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 		}
 	}
 
+	pressure, err := normalizeClothPressure(opts.Pressure, opts.InputScene != nil)
+	if err != nil {
+		return normalizedClothSimOptions{}, err
+	}
+	internal, err := normalizeClothInternal(opts.InternalSprings)
+	if err != nil {
+		return normalizedClothSimOptions{}, err
+	}
+	if !(opts.ShrinkMin >= MinClothShrink && opts.ShrinkMin < MaxClothShrink) {
+		return normalizedClothSimOptions{}, fmt.Errorf("clothsim: shrink-min must be in [%g, %g), got %v", MinClothShrink, MaxClothShrink, opts.ShrinkMin)
+	}
+
 	return normalizedClothSimOptions{
 		name:         name,
 		inputScene:   opts.InputScene,
@@ -830,6 +894,9 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 		fps:          fps,
 		animate:      opts.Animate,
 		loop:         opts.Loop,
+		pressure:     pressure,
+		internal:     internal,
+		shrinkMin:    opts.ShrinkMin,
 	}, nil
 }
 
@@ -939,7 +1006,7 @@ func buildClothPresetMesh(preset ClothPreset, w, h float64, resX, resY int, colo
 	}, nil
 }
 
-func extractClothInputMesh(sc *Scene, colorHex string) (*clothMeshData, error) {
+func extractClothInputMesh(sc *Scene, colorHex string, vgroup *vwChannel) (*clothMeshData, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, errors.New("clothsim: input scene is nil")
 	}
@@ -953,6 +1020,8 @@ func extractClothInputMesh(sc *Scene, colorHex string) (*clothMeshData, error) {
 		mat            scenemodel.Material
 		hasMat         bool
 		hasAllUVs      = true
+		vertWeights    []float64
+		vgroupFound    = vgroup == nil || vgroup.kind != vwJoint
 	)
 	weldIndex := make(map[[3]int64]int)
 	internParticle := func(p [3]float64) int {
@@ -1001,6 +1070,26 @@ func extractClothInputMesh(sc *Scene, colorHex string) (*clothMeshData, error) {
 					uvs = append(uvs, math3d.Vec2{})
 				}
 			}
+			if vgroup != nil {
+				vp := &vwPart{d: d, pi: pi}
+				if partSkinned(d, part) && skinLengthsMatch(part) {
+					vp.joint = vwJointIndex(d.Skin)
+					if _, ok := vp.joint[vgroup.name]; ok {
+						vgroupFound = true
+					}
+				}
+				vals, _, err := vp.read(*vgroup, nil, math3d.AABB{})
+				if err != nil {
+					return nil, fmt.Errorf("clothsim: pressure vgroup: %w", err)
+				}
+				for vi := range world {
+					w := 0.0
+					if vi < len(vals) {
+						w = vals[vi]
+					}
+					vertWeights = append(vertWeights, w)
+				}
+			}
 
 			triCount := len(world) / 3
 			indexed := len(part.Mesh.Indices) >= 3
@@ -1029,6 +1118,9 @@ func extractClothInputMesh(sc *Scene, colorHex string) (*clothMeshData, error) {
 	}
 	if len(indices) == 0 {
 		return nil, errors.New("clothsim: input mesh has no visible triangles")
+	}
+	if !vgroupFound {
+		return nil, fmt.Errorf("clothsim: pressure vgroup: no visible skin has a joint named %q", vgroup.name)
 	}
 
 	if !hasAllUVs {
@@ -1086,6 +1178,7 @@ func extractClothInputMesh(sc *Scene, colorHex string) (*clothMeshData, error) {
 		vertToParticle: vertToParticle,
 		particles:      particles,
 		particleTris:   particleTris,
+		vertWeights:    vertWeights,
 	}, nil
 }
 

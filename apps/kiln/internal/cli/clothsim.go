@@ -55,6 +55,17 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 		loop       bool
 		out        string
 		asJSON     bool
+
+		pressure       float64
+		pressureScale  float64
+		pressureFactor float64
+		targetVolume   float64
+		fluidDensity   float64
+		pressureVGroup string
+		internal       bool
+		internalMaxLen float64
+		internalMaxDiv float64
+		shrinkMin      float64
 	)
 
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("built-in cloth sheet `preset`: %s (default %s when no input mesh is given)", strings.Join(scene.ClothPresets(), ", "), scene.DefaultClothPreset))
@@ -77,6 +88,16 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&animate, "animate", false, "bake frames as morph-target keyframe animation with a glTF weights channel")
 	fs.BoolVar(&loop, "loop", false, "smoothly blend the last 25% of frames into frame 0 for a seamless loop (needs -animate)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.Float64Var(&pressure, "pressure", 0, "uniform internal air `pressure` of a closed mesh, positive inflates; any pressure flag turns pressure on, which also holds the rest (or -target-volume) volume")
+	fs.Float64Var(&pressureScale, "pressure-scale", scene.DefaultClothPressureScale, "Blender's Pressure Scale `factor` (>= 0) on the volume term and -pressure")
+	fs.Float64Var(&pressureFactor, "pressure-factor", scene.DefaultClothPressureScale, "Blender's pressure_factor, the same `factor` as -pressure-scale under its Python name")
+	fs.Float64Var(&targetVolume, "target-volume", 0, "`volume` in cubic metres the pressure holds (0 is the rest volume)")
+	fs.Float64Var(&fluidDensity, "fluid-density", 0, "`density` in kg/l of fluid inside (positive, weighing the bottom down) or outside (negative, buoyancy) for a hydrostatic pressure gradient")
+	fs.StringVar(&pressureVGroup, "pressure-vgroup", "", "weight the pressure per vertex of the input mesh by a `channel`: joint:<name> (that joint's skin weights) or color:r|g|b|a (a COLOR_0 channel)")
+	fs.BoolVar(&internal, "internal-springs", false, "tie each vertex to the opposite side of a closed mesh along its inward normal, as Blender's Internal Springs")
+	fs.Float64Var(&internalMaxLen, "internal-spring-max-length", 0, "longest internal spring `length` in metres (0 is unlimited)")
+	fs.Float64Var(&internalMaxDiv, "internal-spring-max-diversion", scene.DefaultClothInternalSpringMaxDiversion, fmt.Sprintf("cone half-angle in `degrees` [0, %g) by which internal spring rays may stray from the inward normal", scene.MaxClothInternalSpringMaxDiversion))
+	fs.Float64Var(&shrinkMin, "shrink-min", 0, fmt.Sprintf("Blender's Shrinking Factor: springs rest at 1 - `factor` of their modelled length, in [%g, %g)", scene.MinClothShrink, scene.MaxClothShrink))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -91,6 +112,48 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		if loop && !animate {
 			return usagef("-loop requires -animate")
+		}
+
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["pressure-scale"] && set["pressure-factor"] {
+			return usagef("-pressure-scale and -pressure-factor are the same setting; give one")
+		}
+		if set["pressure-factor"] {
+			pressureScale = pressureFactor
+		}
+		var pressureOpts *scene.ClothPressure
+		for _, name := range []string{"pressure", "pressure-scale", "pressure-factor", "target-volume", "fluid-density", "pressure-vgroup"} {
+			if set[name] {
+				pressureOpts = &scene.ClothPressure{Uniform: pressure, Scale: &pressureScale, TargetVolume: targetVolume, FluidDensity: fluidDensity, VGroup: pressureVGroup}
+				break
+			}
+		}
+		if pressureOpts != nil && strings.TrimSpace(pressureVGroup) != "" && len(args) == 0 {
+			return usagef("-pressure-vgroup needs an input mesh")
+		}
+		switch {
+		case pressureScale < 0:
+			return usagef("-pressure-scale must be >= 0, got %g", pressureScale)
+		case targetVolume < 0:
+			return usagef("-target-volume must be >= 0 (0 is the rest volume), got %g", targetVolume)
+		case internalMaxLen < 0:
+			return usagef("-internal-spring-max-length must be >= 0 (0 is unlimited), got %g", internalMaxLen)
+		case !(internalMaxDiv >= 0 && internalMaxDiv < scene.MaxClothInternalSpringMaxDiversion):
+			return usagef("-internal-spring-max-diversion must be in [0, %g) degrees, got %g", scene.MaxClothInternalSpringMaxDiversion, internalMaxDiv)
+		case !(shrinkMin >= scene.MinClothShrink && shrinkMin < scene.MaxClothShrink):
+			return usagef("-shrink-min must be in [%g, %g), got %g", scene.MinClothShrink, scene.MaxClothShrink, shrinkMin)
+		}
+		if pressureOpts != nil && pressureOpts.VGroup != "" {
+			if err := scene.ValidateClothPressureVGroup(pressureOpts.VGroup); err != nil {
+				return usagef("-pressure-vgroup: %v", err)
+			}
+		}
+		var internalOpts *scene.ClothInternalSprings
+		if internal {
+			internalOpts = &scene.ClothInternalSprings{MaxLength: internalMaxLen, MaxDiversion: &internalMaxDiv}
+		} else if set["internal-spring-max-length"] || set["internal-spring-max-diversion"] {
+			return usagef("-internal-spring-max-length and -internal-spring-max-diversion need -internal-springs")
 		}
 
 		var inputPath string
@@ -189,6 +252,10 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 			FPS:          fps,
 			Animate:      animate,
 			Loop:         loop,
+
+			Pressure:        pressureOpts,
+			InternalSprings: internalOpts,
+			ShrinkMin:       shrinkMin,
 		})
 		if err != nil {
 			return err
@@ -216,6 +283,16 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			fmt.Fprintf(w, "clothsim: wrote %s (%d bytes, %s, %d verts, %d tris, %d frames, pin=%s)\n",
 				out, len(simRes.GLB), mode, simRes.Stats.Vertices, simRes.Stats.Triangles, simRes.Stats.Frames, simRes.Stats.Pin)
+			if p := simRes.Stats.Pressure; p != nil {
+				open := ""
+				if !p.Closed {
+					open = "; open mesh, volume measured from its centroid is approximate"
+				}
+				fmt.Fprintf(w, "clothsim: pressure volume %g -> %g m^3 (target %g%s)\n", p.RestVolume, p.FinalVolume, p.TargetVolume, open)
+			}
+			if n := simRes.Stats.InternalSprings; n > 0 {
+				fmt.Fprintf(w, "clothsim: %d internal springs\n", n)
+			}
 		})
 	}
 }
