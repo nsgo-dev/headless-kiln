@@ -56,7 +56,7 @@ type RagdollBody struct {
 	Mass        float64
 }
 
-// RagdollJoint joins the bodies of the Parent and Child bones at the world point Anchor. A hinge turns about Axis by up to Swing1Deg either way; a cone-twist swings within the Swing1Deg by Swing2Deg ellipse and twists about Axis within [TwistMinDeg, TwistMaxDeg].
+// RagdollJoint joins the bodies of the Parent and Child bones at the world point Anchor. A hinge turns about Axis within Bend, counted from the rest pose, or by up to Swing1Deg either way without it; a cone-twist swings within the Swing1Deg by Swing2Deg ellipse and twists about Axis within [TwistMinDeg, TwistMaxDeg].
 type RagdollJoint struct {
 	Parent, Child string
 	Type          string
@@ -66,6 +66,12 @@ type RagdollJoint struct {
 	Swing2Deg     float64
 	TwistMinDeg   float64
 	TwistMaxDeg   float64
+	Bend          *RagdollBend
+}
+
+// RagdollBend is a hinge's signed range in degrees about its axis, positive flexing it.
+type RagdollBend struct {
+	MinDeg, MaxDeg float64
 }
 
 // RagdollRig is the bodies, joints and never-colliding body pairs of a ragdoll, as a *.ragdoll.yaml holds them.
@@ -156,6 +162,8 @@ type ragdollSimJoint struct {
 	swing1, swing2 float64
 	twistMin       float64
 	twistMax       float64
+	hingeMin       float64
+	hingeMax       float64
 }
 
 // ragdollTrace is what tests read of every recorded frame.
@@ -693,6 +701,13 @@ func newRagdollJoint(rj RagdollJoint, bodies []*ragdollSimBody, pi, ci int) (*ra
 		src: rj, parent: pi, child: ci,
 		swing1: rj.Swing1Deg * rad, swing2: rj.Swing2Deg * rad, twistMin: rj.TwistMinDeg * rad, twistMax: rj.TwistMaxDeg * rad,
 	}
+	j.hingeMin, j.hingeMax = -j.swing1, j.swing1
+	if rj.Bend != nil {
+		j.hingeMin, j.hingeMax = rj.Bend.MinDeg*rad, rj.Bend.MaxDeg*rad
+		if !finite(rj.Bend.MinDeg, rj.Bend.MaxDeg) || j.hingeMin > j.hingeMax || j.hingeMin < -math.Pi || j.hingeMax > math.Pi {
+			return nil, fmt.Errorf("joint %s has a bend range out of range", name)
+		}
+	}
 	if !finite(rj.Swing1Deg, rj.Swing2Deg, rj.TwistMinDeg, rj.TwistMaxDeg) || j.swing1 < 0 || j.swing1 > math.Pi || j.twistMin > j.twistMax || j.twistMin < -math.Pi || j.twistMax > math.Pi {
 		return nil, fmt.Errorf("joint %s has limits out of range", name)
 	}
@@ -708,7 +723,7 @@ func newRagdollJoint(rj RagdollJoint, bodies []*ragdollSimBody, pi, ci int) (*ra
 		j.hinge = &physics3d.HingeJoint{
 			BodyA: a, BodyB: b, LocalAnchorA: ragdollVec(j.anchorP), LocalAnchorB: ragdollVec(j.anchorC),
 			LocalAxisA: axA, LocalAxisB: axB,
-			EnableLimits: true, MinAngle: float32(-j.swing1), MaxAngle: float32(j.swing1),
+			EnableLimits: true, MinAngle: float32(j.hingeMin), MaxAngle: float32(j.hingeMax),
 		}
 		j.hinge.Angle()
 	case RagdollConeTwist:
@@ -742,7 +757,8 @@ func (j *ragdollSimJoint) measure(pos []v3, rot []quat64) (gap, excessDeg float6
 	gap = v3len(v3sub(ap, ac))
 	var excess float64
 	if j.hinge != nil {
-		excess = max(0, math.Abs(float64(j.hinge.Angle()))-j.swing1)
+		a := float64(j.hinge.Angle())
+		excess = max(0, a-j.hingeMax, j.hingeMin-a)
 	} else {
 		s1, s2 := j.cone.SwingAngles()
 		a, b := float64(s1), float64(s2)

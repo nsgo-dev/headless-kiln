@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/physics3d"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 )
 
@@ -95,6 +96,28 @@ func TestCollisionRagdollHumanoid(t *testing.T) {
 	}
 	if j := jointByChild["Neck"]; j.Type != collision.JointConeTwist || j.Swing1Deg != 45 || j.Swing2Deg != 35 {
 		t.Errorf("Neck joint = %+v, want cone-twist 45/35", j)
+	}
+
+	// Knees flex the shin back and elbows the forearm forward, and straighten no more than a few degrees past straight.
+	vec := func(a [3]float64) cad.Vec3 { return cad.Vec3{X: a[0], Y: a[1], Z: a[2]} }
+	for child, flex := range map[string]cad.Vec3{"LeftLowerLeg": {Z: -1}, "RightLowerLeg": {Z: -1}, "LeftLowerArm": {Z: 1}, "RightLowerArm": {Z: 1}} {
+		j := jointByChild[child]
+		if j.Bend == nil || j.Bend.MinDeg > 0 || j.Bend.MaxDeg < 90 {
+			t.Errorf("%s bend = %+v, want min <= 0 and max >= 90", child, j.Bend)
+			continue
+		}
+		anchor, axis := vec(j.Anchor), vec(j.Axis)
+		vParent, vChild := anchor.Sub(vec(bodyByBone[j.Parent].Center)), vec(bodyByBone[child].Center).Sub(anchor)
+		// A positive turn about the axis moves the child along axis x vChild.
+		if d := axis.Cross(vChild).Dot(flex); d <= 0 {
+			t.Errorf("%s flexes %+g along %v, want toward it (axis %v)", child, d, flex, axis)
+		}
+		// The rest bend about the axis, from the parent's direction to the child's.
+		pp, cc := vParent.Sub(axis.Scale(vParent.Dot(axis))), vChild.Sub(axis.Scale(vChild.Dot(axis)))
+		rest := math.Atan2(pp.Cross(cc).Dot(axis), pp.Dot(cc)) * 180 / math.Pi
+		if past := -(j.Bend.MinDeg + rest); past > 5.1 {
+			t.Errorf("%s straightens %g deg past straight at its minimum (rest bend %g), want at most 5", child, past, rest)
+		}
 	}
 
 	if res.Collision == nil || res.Collision.Coverage < 0.90 {

@@ -90,6 +90,22 @@ type RagdollJoint struct {
 	Swing2Deg    float64    `json:"swing2Deg" yaml:"swing2Deg"`
 	TwistMinDeg  float64    `json:"twistMinDeg" yaml:"twistMinDeg"`
 	TwistMaxDeg  float64    `json:"twistMaxDeg" yaml:"twistMaxDeg"`
+	// Bend is a hinge's signed range about Axis, counted from the rest pose, with positive angles flexing the joint (a knee's shin swinging back, an elbow's forearm forward). Rigs written before it leave it out, and their hinges turn by Swing1Deg either way.
+	Bend *HingeRange `json:"bend,omitempty" yaml:"bend,omitempty"`
+}
+
+// HingeRange is a hinge's signed angular range in degrees.
+type HingeRange struct {
+	MinDeg float64 `json:"minDeg" yaml:"minDeg"`
+	MaxDeg float64 `json:"maxDeg" yaml:"maxDeg"`
+}
+
+// HingeLimitsDeg returns the signed range a hinge turns about Axis from the rest pose: Bend when the rig records it, else Swing1Deg either way.
+func (j RagdollJoint) HingeLimitsDeg() (minDeg, maxDeg float64) {
+	if j.Bend != nil {
+		return j.Bend.MinDeg, j.Bend.MaxDeg
+	}
+	return -j.Swing1Deg, j.Swing1Deg
 }
 
 // Ragdoll is a complete per-bone ragdoll physics rig: fitted colliders, mass distribution, anatomical joint constraints and adjacent self-collision ignore pairs.
@@ -207,45 +223,47 @@ func ragdollMassWeight(role BoneRole) float64 {
 	}
 }
 
+// jointLimitSpec is a joint's anatomical limits. A hinge flexes by up to swing1Deg from straight and straightens by up to extendDeg past it.
 type jointLimitSpec struct {
 	jointType   string
 	swing1Deg   float64
 	swing2Deg   float64
 	twistMinDeg float64
 	twistMaxDeg float64
+	extendDeg   float64
 }
 
 // ragdollJointLimits returns anatomical joint limits for a child bone role.
 func ragdollJointLimits(role BoneRole) jointLimitSpec {
 	switch role {
 	case RoleSpine:
-		return jointLimitSpec{JointConeTwist, 30, 25, -25, 25}
+		return jointLimitSpec{JointConeTwist, 30, 25, -25, 25, 0}
 	case RoleChest:
-		return jointLimitSpec{JointConeTwist, 35, 30, -30, 30}
+		return jointLimitSpec{JointConeTwist, 35, 30, -30, 30, 0}
 	case RoleNeck:
-		return jointLimitSpec{JointConeTwist, 45, 35, -45, 45}
+		return jointLimitSpec{JointConeTwist, 45, 35, -45, 45, 0}
 	case RoleHead:
-		return jointLimitSpec{JointConeTwist, 40, 30, -45, 45}
+		return jointLimitSpec{JointConeTwist, 40, 30, -45, 45, 0}
 	case RoleShoulder:
-		return jointLimitSpec{JointConeTwist, 25, 20, -15, 15}
+		return jointLimitSpec{JointConeTwist, 25, 20, -15, 15, 0}
 	case RoleUpperArm:
-		return jointLimitSpec{JointConeTwist, 85, 60, -60, 75}
+		return jointLimitSpec{JointConeTwist, 85, 60, -60, 75, 0}
 	case RoleLowerArm:
-		return jointLimitSpec{JointHinge, 145, 0, 0, 0}
+		return jointLimitSpec{JointHinge, 145, 0, 0, 0, 5}
 	case RoleHand:
-		return jointLimitSpec{JointConeTwist, 65, 35, -30, 30}
+		return jointLimitSpec{JointConeTwist, 65, 35, -30, 30, 0}
 	case RoleUpperLeg:
-		return jointLimitSpec{JointConeTwist, 90, 50, -35, 35}
+		return jointLimitSpec{JointConeTwist, 90, 50, -35, 35, 0}
 	case RoleLowerLeg:
-		return jointLimitSpec{JointHinge, 135, 0, 0, 0}
+		return jointLimitSpec{JointHinge, 135, 0, 0, 0, 5}
 	case RoleFoot:
-		return jointLimitSpec{JointConeTwist, 45, 25, -15, 15}
+		return jointLimitSpec{JointConeTwist, 45, 25, -15, 15, 0}
 	case RoleToe:
-		return jointLimitSpec{JointHinge, 45, 0, 0, 0}
+		return jointLimitSpec{JointHinge, 45, 0, 0, 0, 45}
 	case RoleTail:
-		return jointLimitSpec{JointConeTwist, 35, 35, -15, 15}
+		return jointLimitSpec{JointConeTwist, 35, 35, -15, 15, 0}
 	default:
-		return jointLimitSpec{JointConeTwist, 30, 30, -15, 15}
+		return jointLimitSpec{JointConeTwist, 30, 30, -15, 15, 0}
 	}
 }
 
@@ -355,6 +373,10 @@ func BuildRagdoll(bones []RagdollBone, opts RagdollOptions) (*Ragdoll, error) {
 		anchor := jointPosOf[child.Bone]
 		spec := ragdollJointLimits(child.Role)
 		axis := inferJointAxis(parent, child, anchor, spec.jointType)
+		var bend *HingeRange
+		if spec.jointType == JointHinge {
+			bend = hingeBendRange(parent, child, anchor, axis, spec)
+		}
 
 		joints = append(joints, RagdollJoint{
 			Parent:       parent.Bone,
@@ -369,6 +391,7 @@ func BuildRagdoll(bones []RagdollBone, opts RagdollOptions) (*Ragdoll, error) {
 			Swing2Deg:    spec.swing2Deg,
 			TwistMinDeg:  spec.twistMinDeg,
 			TwistMaxDeg:  spec.twistMaxDeg,
+			Bend:         bend,
 		})
 		ignorePairs = append(ignorePairs, [2]string{parent.Bone, child.Bone})
 	}
@@ -393,9 +416,9 @@ func worldToLocal(s Shape, p cad.Vec3) cad.Vec3 {
 	}
 }
 
-// inferJointAxis returns the unit world-space primary axis of a joint:
-// for hinge joints, the flexion axis perpendicular to the parent-child limb plane (with anatomical fallbacks for straight T-pose limbs);
-// for cone-twist joints, the twist axis pointing from the joint anchor into the child body.
+// inferJointAxis returns the unit world-space primary axis of a joint.
+// A hinge's is its flexion axis, turned so a positive angle flexes the joint: across a limb bent at rest, the axis that bends it further; across a straight limb, the one that swings the child toward the side its role flexes to (see hingeFlexDir).
+// A cone-twist's is the twist axis pointing from the joint anchor into the child body.
 func inferJointAxis(parent, child RagdollBody, anchor cad.Vec3, jointType string) cad.Vec3 {
 	vChild := child.shape.Center.Sub(anchor)
 	if jointType == JointHinge {
@@ -406,7 +429,14 @@ func inferJointAxis(parent, child RagdollBody, anchor cad.Vec3, jointType string
 				return cross.Norm()
 			}
 		}
-		// Straight limb fallback: elbows along +/-X flex about +Y; knees/toes flex about +X.
+		// Rotating the child about v x d by a positive angle swings it toward d.
+		if vChild.Len() > 1e-6 {
+			for _, d := range hingeFlexDir(child.Role) {
+				if a := vChild.Norm().Cross(d); a.Len() > 0.15 {
+					return a.Norm()
+				}
+			}
+		}
 		if child.Role == RoleLowerArm {
 			return cad.Vec3{Y: 1}
 		}
@@ -417,6 +447,40 @@ func inferJointAxis(parent, child RagdollBody, anchor cad.Vec3, jointType string
 	}
 	return child.shape.Axes[1]
 }
+
+// hingeFlexDir returns the directions, in order of preference, a straight limb's child swings toward as its hinge flexes, for a character facing +Z with Y up: a forearm forward (or up, when it already points forward), a shin back (or up, when it already points back) and a toe down.
+func hingeFlexDir(role BoneRole) []cad.Vec3 {
+	switch role {
+	case RoleLowerArm:
+		return []cad.Vec3{{Z: 1}, {Y: 1}}
+	case RoleLowerLeg:
+		return []cad.Vec3{{Z: -1}, {Y: 1}}
+	default:
+		return []cad.Vec3{{Y: -1}}
+	}
+}
+
+// hingeBendRange returns a hinge's signed range about axis from the rest pose: from extendDeg past straight to swing1Deg of flexion, less the bend the limb already has at rest.
+func hingeBendRange(parent, child RagdollBody, anchor, axis cad.Vec3, spec jointLimitSpec) *HingeRange {
+	rest := signedAngleAbout(anchor.Sub(parent.shape.Center), child.shape.Center.Sub(anchor), axis) * 180 / math.Pi
+	return &HingeRange{
+		MinDeg: roundDeg(min(0, -spec.extendDeg-rest)),
+		MaxDeg: roundDeg(max(0, spec.swing1Deg-rest)),
+	}
+}
+
+// signedAngleAbout returns the angle in radians that turns a onto b about the unit axis, both projected onto the plane normal to it.
+func signedAngleAbout(a, b, axis cad.Vec3) float64 {
+	a = a.Sub(axis.Scale(a.Dot(axis)))
+	b = b.Sub(axis.Scale(b.Dot(axis)))
+	if a.Len() < 1e-9 || b.Len() < 1e-9 {
+		return 0
+	}
+	return math.Atan2(a.Cross(b).Dot(axis), a.Dot(b))
+}
+
+// roundDeg rounds an angle to a tenth of a degree.
+func roundDeg(v float64) float64 { return cleanFloat(math.Round(v*10) / 10) }
 
 func cleanFloat(v float64) float64 {
 	if v == 0 {

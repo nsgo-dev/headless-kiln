@@ -1,9 +1,12 @@
 package collision
 
 import (
+	"bytes"
 	"math"
 	"reflect"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
@@ -262,5 +265,133 @@ func TestBuildRagdollQuadrupedAndErrors(t *testing.T) {
 	}
 	if _, err := BuildRagdoll([]RagdollBone{{Name: "Hips", Points: []cad.Vec3{{}}}}, RagdollOptions{}); err != ErrNoVolume {
 		t.Errorf("degenerate bone: err = %v, want ErrNoVolume", err)
+	}
+}
+
+// rotateAbout turns v about the unit axis by deg degrees (Rodrigues).
+func rotateAbout(v, axis cad.Vec3, deg float64) cad.Vec3 {
+	s, c := math.Sincos(deg * math.Pi / 180)
+	return v.Scale(c).Add(axis.Cross(v).Scale(s)).Add(axis.Scale(axis.Dot(v) * (1 - c)))
+}
+
+// checkHingeFlex checks that flexing joint j swings the child's centre toward flexDir and that its signed range stays within extendDeg of straight on the far side.
+func checkHingeFlex(t *testing.T, rag *Ragdoll, child string, flexDir cad.Vec3, extendDeg float64) {
+	t.Helper()
+	var j RagdollJoint
+	for _, jj := range rag.Joints {
+		if jj.Child == child {
+			j = jj
+		}
+	}
+	if j.Type != JointHinge || j.Bend == nil {
+		t.Fatalf("%s joint = %+v, want hinge with a bend range", child, j)
+	}
+	centers := map[string]cad.Vec3{}
+	for _, b := range rag.Bodies {
+		centers[b.Bone] = cad.Vec3{X: b.Center[0], Y: b.Center[1], Z: b.Center[2]}
+	}
+	anchor := cad.Vec3{X: j.Anchor[0], Y: j.Anchor[1], Z: j.Anchor[2]}
+	axis := cad.Vec3{X: j.Axis[0], Y: j.Axis[1], Z: j.Axis[2]}
+	vParent := anchor.Sub(centers[j.Parent])
+	vChild := centers[j.Child].Sub(anchor)
+
+	if d := rotateAbout(vChild, axis, 20).Sub(vChild).Dot(flexDir); d <= 0 {
+		t.Errorf("%s: flexing by +20 deg moves the child %g along %v, want toward it", child, d, flexDir)
+	}
+	minDeg, maxDeg := j.HingeLimitsDeg()
+	if minDeg > 0 || maxDeg < 90 {
+		t.Errorf("%s: range [%g, %g], want min <= 0 and max >= 90", child, minDeg, maxDeg)
+	}
+	straightest := signedAngleAbout(vParent, rotateAbout(vChild, axis, minDeg), axis) * 180 / math.Pi
+	if straightest < -extendDeg-0.1 {
+		t.Errorf("%s: at its minimum the joint is %g deg past straight, want at most %g", child, -straightest, extendDeg)
+	}
+}
+
+func TestBuildRagdollHingeBendDirection(t *testing.T) {
+	rag, err := BuildRagdoll(sampleHumanoidBones(), RagdollOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, front := cad.Vec3{Z: -1}, cad.Vec3{Z: 1}
+	for _, side := range []string{"Left", "Right"} {
+		checkHingeFlex(t, rag, side+"LowerLeg", back, 5)
+		checkHingeFlex(t, rag, side+"LowerArm", front, 5)
+	}
+
+	// A knee bent at rest keeps the side its shin leans toward, and its range counts from that bend.
+	bones := sampleHumanoidBones()
+	for i := range bones {
+		if bones[i].Name == "LeftLowerLeg" {
+			bones[i].Points = boxPoints(cad.Vec3{X: 0.10, Y: 0.26, Z: -0.10}, cad.Vec3{X: 0.055, Y: 0.20, Z: 0.055})
+		}
+	}
+	bent, err := BuildRagdoll(bones, RagdollOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkHingeFlex(t, bent, "LeftLowerLeg", back, 5)
+	for _, j := range bent.Joints {
+		if j.Child == "LeftLowerLeg" {
+			rest := math.Atan2(0.10, 0.20) * 180 / math.Pi
+			if math.Abs(j.Bend.MaxDeg-(135-rest)) > 0.1 || math.Abs(j.Bend.MinDeg+(5+rest)) > 0.1 {
+				t.Errorf("bent knee range = %+v, want [%.1f, %.1f]", *j.Bend, -5-rest, 135-rest)
+			}
+		}
+	}
+
+	again, err := BuildRagdoll(bones, RagdollOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(bent, again) {
+		t.Error("BuildRagdoll bend ranges are not deterministic")
+	}
+}
+
+func TestRagdollYAMLBendOptional(t *testing.T) {
+	const old = `version: 1
+totalMass: 70
+bodies: []
+joints:
+  - parent: LeftUpperLeg
+    child: LeftLowerLeg
+    role: lowerLeg
+    type: hinge
+    anchor: [0.1, 0.46, 0]
+    parentAnchor: [0, -0.22, 0]
+    childAnchor: [0, 0.2, 0]
+    axis: [1, 0, 0]
+    swing1Deg: 135
+    swing2Deg: 0
+    twistMinDeg: 0
+    twistMaxDeg: 0
+ignorePairs: [[LeftUpperLeg, LeftLowerLeg]]
+`
+	decode := func(data []byte) Ragdoll {
+		t.Helper()
+		dec := yaml.NewDecoder(bytes.NewReader(data))
+		dec.KnownFields(true)
+		var r Ragdoll
+		if err := dec.Decode(&r); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return r
+	}
+	r := decode([]byte(old))
+	if j := r.Joints[0]; j.Bend != nil {
+		t.Errorf("old rig bend = %+v, want nil", *j.Bend)
+	}
+	if lo, hi := r.Joints[0].HingeLimitsDeg(); lo != -135 || hi != 135 {
+		t.Errorf("old rig limits = [%g, %g], want [-135, 135]", lo, hi)
+	}
+
+	r.Joints[0].Bend = &HingeRange{MinDeg: -5, MaxDeg: 135}
+	out, err := yaml.Marshal(&r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lo, hi := decode(out).Joints[0].HingeLimitsDeg(); lo != -5 || hi != 135 {
+		t.Errorf("round-tripped limits = [%g, %g], want [-5, 135]", lo, hi)
 	}
 }
