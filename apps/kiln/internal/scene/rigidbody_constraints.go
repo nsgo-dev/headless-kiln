@@ -462,6 +462,7 @@ func newRigidJoint(r RigidConstraintRule, sa, sb *rigidSim, h float64) (*rigidJo
 	case RigidConstraintPoint:
 		joint = &physics3d.BallJoint{BodyA: a, BodyB: b, LocalAnchorA: anchorA, LocalAnchorB: anchorB, BreakForce: breakForce, BreakTorque: breakForce, CollideConnected: collide}
 	case RigidConstraintHinge:
+		// A struct literal instead of NewHingeJoint, which reuses A's local axis for B; switch back once https://github.com/nsgo-dev/nsgo-game/issues/4031 lands.
 		j := &physics3d.HingeJoint{BodyA: a, BodyB: b, LocalAnchorA: anchorA, LocalAnchorB: anchorB, LocalAxisA: invA.RotateVec(axis), LocalAxisB: invB.RotateVec(axis), BreakForce: breakForce, BreakTorque: breakForce, CollideConnected: collide}
 		if r.Angle != nil {
 			j.EnableLimits, j.MinAngle, j.MaxAngle = true, float32(r.Angle[0]), float32(r.Angle[1])
