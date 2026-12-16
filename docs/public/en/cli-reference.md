@@ -7804,6 +7804,29 @@ kiln vweight [flags] <edit|mix|proximity> <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-seed seed` |  | seed of -falloff random |
 | `-target node` |  | proximity: node to measure distance to; its own meshes are left alone |
 
+## kiln bbone
+
+Split Blender-style bendy bones (B-Bones) into real segment joints with redistributed weights and retargeted clips.
+
+```sh
+kiln bbone [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bones names` |  | comma-separated skin joint names or glob patterns to split (required) |
+| `-ease-in factor` | `1` | head handle length factor; 0 gives a straight start |
+| `-ease-out factor` | `1` | tail handle length factor; 0 gives a straight end |
+| `-fps rate` | `30` | clip sample rate between source keys (0 keeps the source key times) |
+| `-handle mode` | `auto` | handle mode: auto (connected parent and child), absolute (parent and child, connected or not) or tangent (their directions) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb, default out/\<name>-bbone.glb) |
+| `-roll-in degrees` |  | head twist in degrees, added on top of the rest pose |
+| `-roll-out degrees` |  | tail twist in degrees, added on top of the rest pose |
+| `-scale-in scale` | `1` | head thickness scale, added on top of the rest pose |
+| `-scale-out scale` | `1` | tail thickness scale, added on top of the rest pose |
+| `-segments N` | `4` | B-Bone segments N (2-32); each bone gets N+1 joints from head to tail |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
