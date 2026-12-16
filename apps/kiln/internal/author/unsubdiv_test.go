@@ -351,3 +351,34 @@ func TestUnsubdivBuiltKeepsMaterialBorder(t *testing.T) {
 		unsubdivTestCheckWatertight(t, part.Mesh, 8)
 	}
 }
+
+// Unindexed parts, as a reloaded .glb without normals produces, still pin the border they share.
+func TestUnsubdivSharedBordersUnindexedParts(t *testing.T) {
+	grid := makePlanarTestGrid(4, 4, 0, 0, 1, 1)
+	half := func(right bool) render3d.Mesh {
+		var m render3d.Mesh
+		for i := 0; i+2 < len(grid.Indices); i += 3 {
+			var cx float32
+			for k := range 3 {
+				cx += grid.Positions[grid.Indices[i+k]].X
+			}
+			if (cx/3 > 0.5) == right {
+				for k := range 3 {
+					m.Positions = append(m.Positions, grid.Positions[grid.Indices[i+k]])
+				}
+			}
+		}
+		return m
+	}
+	pinned := unsubdivSharedBorders([]scenemodel.Part{{Mesh: half(false)}, {Mesh: half(true)}})
+	var border []float32
+	for _, p := range half(false).Positions {
+		if p.X == 0.5 && pinned[pdecQuantizePos(p)] && !slices.Contains(border, p.Z) {
+			border = append(border, p.Z)
+		}
+	}
+	slices.Sort(border)
+	if !slices.Equal(border, []float32{0, 0.25, 0.5, 0.75, 1}) {
+		t.Fatalf("pinned border %v, want all five shared positions", border)
+	}
+}
