@@ -382,3 +382,84 @@ func TestRagdollErrors(t *testing.T) {
 		})
 	}
 }
+
+// rdBentRig is rdTestRig with hinges as kiln collision -ragdoll fits them: each axis turned so a positive angle flexes the joint (a forearm forward, a shin back) and a signed bend range from 5 degrees past straight.
+func rdBentRig() RagdollRig {
+	rig := rdTestRig()
+	axes := map[string][3]float64{"LeftLowerArm": {0, -1, 0}, "RightLowerArm": {0, 1, 0}, "LeftLowerLeg": {1, 0, 0}, "RightLowerLeg": {1, 0, 0}}
+	for i, j := range rig.Joints {
+		if ax, ok := axes[j.Child]; ok {
+			rig.Joints[i].Axis = ax
+			rig.Joints[i].Bend = &RagdollBend{MinDeg: -5, MaxDeg: j.Swing1Deg}
+		}
+	}
+	return rig
+}
+
+// rdWorstHyperextension returns, over every frame of tr, how far in degrees any knee or elbow turned against its flexion (shin forward, forearm back) from the rest pose.
+func rdWorstHyperextension(rig RagdollRig, tr *ragdollTrace) float64 {
+	flexAxes := map[string][3]float64{"LeftLowerArm": {0, -1, 0}, "RightLowerArm": {0, 1, 0}, "LeftLowerLeg": {1, 0, 0}, "RightLowerLeg": {1, 0, 0}}
+	idx := map[string]int{}
+	for i, b := range rig.Bodies {
+		idx[b.Bone] = i
+	}
+	worst := 0.0
+	for _, j := range rig.Joints {
+		ax, ok := flexAxes[j.Child]
+		if !ok {
+			continue
+		}
+		p, c := idx[j.Parent], idx[j.Child]
+		rest := quatMul64(quatConj64(tr.rot[0][p]), tr.rot[0][c])
+		localAx := rotateV3(quatConj64(tr.rot[0][p]), ax)
+		for f := range tr.rot {
+			// The child's turn relative to the parent since rest, in the parent's frame, and its twist about the flexion axis.
+			d := quatMul64(quatMul64(quatConj64(tr.rot[f][p]), tr.rot[f][c]), quatConj64(rest))
+			ang := 2 * math.Atan2(d.x*localAx[0]+d.y*localAx[1]+d.z*localAx[2], d.w)
+			if ang > math.Pi {
+				ang -= 2 * math.Pi
+			} else if ang < -math.Pi {
+				ang += 2 * math.Pi
+			}
+			worst = max(worst, -ang*180/math.Pi)
+		}
+	}
+	return worst
+}
+
+// TestRagdollHingesBendOneWay drops the ragdoll onto the floor with hits pushing its shins forward and forearms back: with bend ranges no knee or elbow folds backwards past a few degrees, where the symmetric hinges of older rigs do.
+func TestRagdollHingesBendOneWay(t *testing.T) {
+	hits := []RagdollImpulse{
+		{Bone: "LeftLowerLeg", Impulse: [3]float64{0, 0, 6}}, {Bone: "RightLowerLeg", Impulse: [3]float64{0, 0, 6}},
+		{Bone: "LeftLowerArm", Impulse: [3]float64{0, 0, -3}}, {Bone: "RightLowerArm", Impulse: [3]float64{0, 0, -3}},
+	}
+	bake := func(rig RagdollRig) (RagdollBakeReport, *ragdollTrace, []byte) {
+		o := rdOpts(RagdollBakeOptions{Ground: true, GroundY: -0.3, Duration: 2, Seed: 5, Impulses: hits})
+		o.Rig = rig
+		out, rep, tr, err := bakeRagdoll(rdTestGLB(t), o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep, tr, out
+	}
+	old := rdBentRig()
+	for i := range old.Joints {
+		old.Joints[i].Bend = nil
+	}
+	_, oldTr, _ := bake(old)
+	if w := rdWorstHyperextension(old, oldTr); w < 20 {
+		t.Fatalf("symmetric hinges folded back at most %.1f deg, want the hits to fold them past 20", w)
+	}
+
+	rig := rdBentRig()
+	rep, tr, out := bake(rig)
+	if w := rdWorstHyperextension(rig, tr); w > 8 {
+		t.Errorf("a knee or elbow folded back %.1f deg, want at most a few", w)
+	}
+	if rep.MaxLimitExcessDeg > 5 {
+		t.Errorf("max limit excess %g deg", rep.MaxLimitExcessDeg)
+	}
+	if _, _, again := bake(rig); !bytes.Equal(out, again) {
+		t.Error("two bakes with bend ranges differ")
+	}
+}

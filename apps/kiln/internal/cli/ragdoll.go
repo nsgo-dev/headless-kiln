@@ -248,6 +248,9 @@ func ragdollAnimRig(r *collision.Ragdoll) anim.RagdollRig {
 			Parent: j.Parent, Child: j.Child, Type: j.Type, Anchor: j.Anchor, Axis: j.Axis,
 			Swing1Deg: j.Swing1Deg, Swing2Deg: j.Swing2Deg, TwistMinDeg: j.TwistMinDeg, TwistMaxDeg: j.TwistMaxDeg,
 		})
+		if j.Bend != nil {
+			out.Joints[len(out.Joints)-1].Bend = &anim.RagdollBend{MinDeg: j.Bend.MinDeg, MaxDeg: j.Bend.MaxDeg}
+		}
 	}
 	out.IgnorePairs = r.IgnorePairs
 	return out
