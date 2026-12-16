@@ -36,6 +36,21 @@ func Encode3MF(b *scenemodel.Built, opts SolidOptions) ([]byte, int, []SolidIssu
 	if err != nil {
 		return nil, 0, nil, err
 	}
+	// A 3MF mesh object needs at least four triangles, the fewest that close a solid, so smaller objects (a ground quad, a card) are left out and reported instead of failing the whole package.
+	issues := s.issues()
+	kept := s.objects[:0:0]
+	for _, o := range s.objects {
+		if len(o.tris) >= min3MFTriangles {
+			kept = append(kept, o)
+			continue
+		}
+		for i := range issues {
+			if issues[i].Object == o.name {
+				issues[i].Omitted = true
+			}
+		}
+	}
+	s.objects = kept
 
 	m := &go3mf.Model{Units: u, Language: "en-US"}
 	const matsID = 1
@@ -90,8 +105,11 @@ func Encode3MF(b *scenemodel.Built, opts SolidOptions) ([]byte, int, []SolidIssu
 	if err != nil {
 		return nil, 0, nil, fmt.Errorf("scene: 3mf: %w", err)
 	}
-	return out, s.triangles(), s.issues(), nil
+	return out, s.triangles(), issues, nil
 }
+
+// min3MFTriangles is the fewest triangles the 3MF Core specification allows in a mesh object.
+const min3MFTriangles = 4
 
 // zipEpoch is the modification time every 3MF entry gets, the earliest a zip can store.
 var zipEpoch = time.Date(1980, 1, 1, 0, 0, 0, 0, time.UTC)
