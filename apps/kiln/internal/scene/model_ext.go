@@ -2,6 +2,7 @@ package scene
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
@@ -74,7 +75,8 @@ func (s *Scene) checkModelExtensions(o *sceneformat.ObjectDoc) (diag.Diagnostic,
 	if err != nil {
 		return diag.Diagnostic{}, false
 	}
-	exts := UnhandledModelExtensions(doc)
+	// KHR_animation_pointer channels get their own note from collectPointerChannels.
+	exts := slices.DeleteFunc(UnhandledModelExtensions(doc), func(e string) bool { return e == ExtAnimationPointer })
 	if len(exts) == 0 {
 		return diag.Diagnostic{}, false
 	}
