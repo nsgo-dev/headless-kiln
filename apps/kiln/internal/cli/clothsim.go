@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -66,6 +67,9 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 		internalMaxLen float64
 		internalMaxDiv float64
 		shrinkMin      float64
+
+		tearThreshold float64
+		tearMax       int
 	)
 
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("built-in cloth sheet `preset`: %s (default %s when no input mesh is given)", strings.Join(scene.ClothPresets(), ", "), scene.DefaultClothPreset))
@@ -98,6 +102,8 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&internalMaxLen, "internal-spring-max-length", 0, "longest internal spring `length` in metres (0 is unlimited)")
 	fs.Float64Var(&internalMaxDiv, "internal-spring-max-diversion", scene.DefaultClothInternalSpringMaxDiversion, fmt.Sprintf("cone half-angle in `degrees` [0, %g) by which internal spring rays may stray from the inward normal", scene.MaxClothInternalSpringMaxDiversion))
 	fs.Float64Var(&shrinkMin, "shrink-min", 0, fmt.Sprintf("Blender's Shrinking Factor: springs rest at 1 - `factor` of their modelled length, in [%g, %g)", scene.MinClothShrink, scene.MaxClothShrink))
+	fs.Float64Var(&tearThreshold, "tear-threshold", 0, "stretch `ratio` (> 1) past which a spring breaks; the mesh splits along edges whose spring broke (0 is off)")
+	fs.IntVar(&tearMax, "tear-max", 0, "at most `n` springs break per frame, for stable tears (0 is unlimited; needs -tear-threshold)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -112,6 +118,19 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		if loop && !animate {
 			return usagef("-loop requires -animate")
+		}
+		var tearOpts *scene.ClothTear
+		switch {
+		case tearThreshold != 0 && !(tearThreshold > 1 && !math.IsInf(tearThreshold, 0)):
+			return usagef("-tear-threshold must be a stretch ratio > 1 (0 is off), got %g", tearThreshold)
+		case tearMax < 0:
+			return usagef("-tear-max must be >= 0 (0 is unlimited), got %d", tearMax)
+		case tearMax > 0 && tearThreshold == 0:
+			return usagef("-tear-max needs -tear-threshold")
+		case tearThreshold != 0 && loop:
+			return usagef("-tear-threshold cannot be combined with -loop: the loop would close the tears again")
+		case tearThreshold != 0:
+			tearOpts = &scene.ClothTear{Threshold: tearThreshold, MaxPerFrame: tearMax}
 		}
 
 		set := map[string]bool{}
@@ -128,6 +147,9 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 				pressureOpts = &scene.ClothPressure{Uniform: pressure, Scale: &pressureScale, TargetVolume: targetVolume, FluidDensity: fluidDensity, VGroup: pressureVGroup}
 				break
 			}
+		}
+		if pressureOpts != nil && tearOpts != nil {
+			return usagef("-tear-threshold cannot be combined with pressure flags: a torn mesh no longer holds air")
 		}
 		if pressureOpts != nil && strings.TrimSpace(pressureVGroup) != "" && len(args) == 0 {
 			return usagef("-pressure-vgroup needs an input mesh")
@@ -256,6 +278,7 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 			Pressure:        pressureOpts,
 			InternalSprings: internalOpts,
 			ShrinkMin:       shrinkMin,
+			Tear:            tearOpts,
 		})
 		if err != nil {
 			return err
@@ -292,6 +315,9 @@ func defineClothSim(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 			if n := simRes.Stats.InternalSprings; n > 0 {
 				fmt.Fprintf(w, "clothsim: %d internal springs\n", n)
+			}
+			if t := simRes.Stats.Tear; t != nil {
+				fmt.Fprintf(w, "clothsim: tear broke %d springs, tore %d edges, split %d vertices\n", t.BrokenSprings, t.TornEdges, t.SplitVertices)
 			}
 		})
 	}
