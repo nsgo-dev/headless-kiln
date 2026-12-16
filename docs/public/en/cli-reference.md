@@ -7563,6 +7563,20 @@ kiln lattice [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-res u,v,w` | `2,2,2` | control points along x,y,z as u,v,w, each 1-64 |
 | `-strength strength` | `0.5` | preset strength in \[-10, 10\]; for twist, the far end's turn in half turns |
 
+## kiln unsubdiv
+
+Reverse grid-like subdivision by dissolving checkerboard quad-grid vertices (Blender Un-Subdivide Decimate).
+
+```sh
+kiln unsubdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-iterations n` | `1` | subdivision levels n to reverse (1-10); one equals two of Blender's Un-Subdivide iterations |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-unsubdiv.glb) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
