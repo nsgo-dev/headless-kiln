@@ -841,7 +841,7 @@ func (b *mcbkBVH) anyHit(orig, dir [3]float64, tMin, tMax float64) bool {
 		if math.Abs(dir[k]) > 1e-15 {
 			invDir[k] = 1.0 / dir[k]
 		} else {
-			invDir[k] = math.Copysign(1e15, dir[k])
+			invDir[k] = math.Inf(1)
 		}
 	}
 
@@ -876,8 +876,15 @@ func (b *mcbkBVH) anyHit(orig, dir [3]float64, tMin, tMax float64) bool {
 	return false
 }
 
+// mcbkRayIntersectsAABB reports whether the ray orig + t*dir meets the box for some t in [tMin, tMax]. An axis the ray runs parallel to (an infinite invDir) bounds no t when orig lies in its slab, faces included, and misses otherwise: the slab formula there would keep only one side of an origin on a face.
 func mcbkRayIntersectsAABB(orig, invDir, bMin, bMax [3]float64, tMin, tMax float64) bool {
 	for k := range 3 {
+		if math.IsInf(invDir[k], 0) {
+			if orig[k] < bMin[k] || orig[k] > bMax[k] {
+				return false
+			}
+			continue
+		}
 		t0 := (bMin[k] - orig[k]) * invDir[k]
 		t1 := (bMax[k] - orig[k]) * invDir[k]
 		if t0 > t1 {

@@ -996,7 +996,7 @@ func (b *lbBVH) anyHit(orig, dir [3]float64, tMin, tMax float64, ignoreID int32)
 	var invDir [3]float64
 	for a := range 3 {
 		if math.Abs(dir[a]) < 1e-18 {
-			invDir[a] = math.Copysign(1e18, dir[a])
+			invDir[a] = math.Inf(1)
 		} else {
 			invDir[a] = 1.0 / dir[a]
 		}
@@ -1036,8 +1036,15 @@ func (b *lbBVH) anyHit(orig, dir [3]float64, tMin, tMax float64, ignoreID int32)
 	return false
 }
 
+// lbRayAABB reports whether the ray orig + t*dir meets the box for some t in [tMin, tMax]. An axis the ray runs parallel to (an infinite invDir) bounds no t when orig lies in its slab, faces included, and misses otherwise: the slab formula there would keep only one side of an origin on a face.
 func lbRayAABB(orig, invDir, bmin, bmax [3]float64, tMin, tMax float64) bool {
 	for a := range 3 {
+		if math.IsInf(invDir[a], 0) {
+			if orig[a] < bmin[a] || orig[a] > bmax[a] {
+				return false
+			}
+			continue
+		}
 		t0 := (bmin[a] - orig[a]) * invDir[a]
 		t1 := (bmax[a] - orig[a]) * invDir[a]
 		if t0 > t1 {

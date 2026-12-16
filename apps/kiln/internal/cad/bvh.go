@@ -234,33 +234,30 @@ func (b *TriBVH) Raycast(origin, dir Vec3, tMin, tMax float64) RayHit {
 	return best
 }
 
+// safeInv returns 1/x, infinite where the ray runs parallel to an axis, which rayHitsBox tests apart.
 func safeInv(x float64) float64 {
 	if math.Abs(x) < 1e-18 {
-		if x < 0 {
-			return -1e18
-		}
-		return 1e18
+		return math.Inf(1)
 	}
 	return 1.0 / x
 }
 
+// rayHitsBox reports whether the ray orig + t*dir, with invDir from safeInv, meets bb for some t in [tMin, tMax], touching included. An axis the ray runs parallel to (an infinite invDir) bounds no t when orig lies in its slab, faces included, and misses otherwise: the slab formula there would keep only one side of an origin on a face.
 func rayHitsBox(orig, invDir Vec3, bb BBox, tMin, tMax float64) bool {
-	tx1 := (bb.Min.X - orig.X) * invDir.X
-	tx2 := (bb.Max.X - orig.X) * invDir.X
-	tmin := math.Max(tMin, math.Min(tx1, tx2))
-	tmax := math.Min(tMax, math.Max(tx1, tx2))
+	ok := true
+	tMin, tMax, ok = boxSlab(orig.X, invDir.X, bb.Min.X, bb.Max.X, tMin, tMax, ok)
+	tMin, tMax, ok = boxSlab(orig.Y, invDir.Y, bb.Min.Y, bb.Max.Y, tMin, tMax, ok)
+	tMin, tMax, ok = boxSlab(orig.Z, invDir.Z, bb.Min.Z, bb.Max.Z, tMin, tMax, ok)
+	return ok && tMax >= tMin-1e-12
+}
 
-	ty1 := (bb.Min.Y - orig.Y) * invDir.Y
-	ty2 := (bb.Max.Y - orig.Y) * invDir.Y
-	tmin = math.Max(tmin, math.Min(ty1, ty2))
-	tmax = math.Min(tmax, math.Max(ty1, ty2))
-
-	tz1 := (bb.Min.Z - orig.Z) * invDir.Z
-	tz2 := (bb.Max.Z - orig.Z) * invDir.Z
-	tmin = math.Max(tmin, math.Min(tz1, tz2))
-	tmax = math.Min(tmax, math.Max(tz1, tz2))
-
-	return tmax >= tmin-1e-12
+// boxSlab narrows [tMin, tMax] to where the ray, at o with reciprocal direction inv on one axis, lies within [lo, hi] on it; ok turns false when it never does.
+func boxSlab(o, inv, lo, hi, tMin, tMax float64, ok bool) (float64, float64, bool) {
+	if math.IsInf(inv, 0) {
+		return tMin, tMax, ok && o >= lo && o <= hi
+	}
+	t1, t2 := (lo-o)*inv, (hi-o)*inv
+	return math.Max(tMin, math.Min(t1, t2)), math.Min(tMax, math.Max(t1, t2)), ok
 }
 
 // Möller-Trumbore ray-triangle intersection (double-sided).
