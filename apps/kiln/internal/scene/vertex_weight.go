@@ -1051,3 +1051,58 @@ func (dd *vwDistance) of(vp *vwPart) []float64 {
 	}
 	return out
 }
+
+// VertexChannelWeights reads a joint:<name> or color:r|g|b|a channel, as kiln vweight names them, for every visible part of b with vertices: a joint's summed skin weight (0 on vertices and parts it does not influence) or a linear COLOR_0 component (1 on parts without vertex colors). Commands that scale their effect per vertex, such as kiln normaledit -vgroup, read their weights through it.
+func VertexChannelWeights(b *scenemodel.Built, channel string) (map[*scenemodel.Part][]float64, error) {
+	if b == nil {
+		return nil, errors.New("scene is not built")
+	}
+	c, err := parseVWeightChannel(channel)
+	if err != nil {
+		return nil, err
+	}
+	if c.kind == vwGroup {
+		return nil, fmt.Errorf("channel %q must be joint:<name> or color:r|g|b|a", channel)
+	}
+	out := map[*scenemodel.Part][]float64{}
+	joints := map[*scenemodel.Skin]map[string]int{}
+	found := false
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if len(p.Mesh.Positions) == 0 {
+				continue
+			}
+			vp := &vwPart{d: d, pi: pi}
+			if partSkinned(d, p) && skinLengthsMatch(p) {
+				if joints[d.Skin] == nil {
+					joints[d.Skin] = vwJointIndex(d.Skin)
+				}
+				vp.joint = joints[d.Skin]
+			}
+			if _, ok := vp.joint[c.name]; ok || c.kind != vwJoint {
+				found = true
+			}
+			vals, _, err := vp.read(c, nil, math3d.AABB{})
+			if err != nil {
+				return nil, err
+			}
+			out[p] = vals
+		}
+	}
+	if !found && c.kind == vwJoint {
+		return nil, fmt.Errorf("no visible skinned part has a joint named %q", c.name)
+	}
+	return out, nil
+}
+
+// FindNode returns the first node named name in b: a scene object id, else a node of the trees holding b's drawables, depth first in drawable order, as kiln vweight proximity -target resolves it.
+func FindNode(b *scenemodel.Built, name string) *scene3d.Node {
+	if b == nil {
+		return nil
+	}
+	return vwFindNode(b, name)
+}
