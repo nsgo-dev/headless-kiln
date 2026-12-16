@@ -1,0 +1,449 @@
+package scene
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// JoinShapeOptions configures JoinMorphShapes.
+type JoinShapeOptions struct {
+	// Names names the morph target each source becomes, in source order.
+	Names []string
+	// MatchPosition pairs each base vertex with the nearest source vertex, which must lie within Tolerance, instead of requiring the same parts and vertex order.
+	MatchPosition bool
+	Tolerance     float64
+	// Normals also writes NORMAL deltas where both meshes have normals.
+	Normals bool
+}
+
+// JoinedShape is one morph target JoinMorphShapes added.
+type JoinedShape struct {
+	Name     string  `json:"name"`
+	Vertices int     `json:"vertices"`
+	MaxDelta float64 `json:"maxDelta"`
+	// MaxMatchDist is the farthest a base vertex lay from its source vertex under position matching.
+	MaxMatchDist float64 `json:"maxMatchDist,omitempty"`
+}
+
+// JoinShapeReport summarises JoinMorphShapes.
+type JoinShapeReport struct {
+	Match  string        `json:"match"`
+	Shapes []JoinedShape `json:"shapes"`
+}
+
+// joinPart is one visible part with its vertices' rest matrices and world positions.
+type joinPart struct {
+	dp  drawablePart
+	m   []math3d.Mat4
+	pos [][3]float64
+}
+
+func joinParts(b *scenemodel.Built) []joinPart {
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
+	var out []joinPart
+	for _, dp := range visibleDrawableParts(b) {
+		p := &dp.d.Parts[dp.pi]
+		mf := restVertexMatrices(dp.d, p, jms)
+		jp := joinPart{dp: dp, m: make([]math3d.Mat4, len(p.Mesh.Positions)), pos: make([][3]float64, len(p.Mesh.Positions))}
+		for v, pos := range p.Mesh.Positions {
+			jp.m[v] = mf(v)
+			jp.pos[v] = mat4Point64(jp.m[v], pos)
+		}
+		out = append(out, jp)
+	}
+	return out
+}
+
+// JoinMorphShapes is Blender's Join as Shapes: every source, the base deformed, becomes a morph target on b whose delta at weight 1 moves each base vertex to where the source holds it at rest. Deltas are carried into each part's own space, its node's for a rigid part and its skin's bind space for a skinned one. A drawable the source does not move gets no target.
+func JoinMorphShapes(b *scenemodel.Built, sources []*scenemodel.Built, opts JoinShapeOptions) (JoinShapeReport, error) {
+	rep := JoinShapeReport{Match: "index"}
+	if opts.MatchPosition {
+		rep.Match = "position"
+	}
+	if len(sources) == 0 || len(sources) != len(opts.Names) {
+		return rep, errors.New("join needs one name per source")
+	}
+	base := joinParts(b)
+	if len(base) == 0 {
+		return rep, errors.New("the model has no visible vertices")
+	}
+	for si, src := range sources {
+		name := opts.Names[si]
+		shape := JoinedShape{Name: name}
+		sp := joinParts(src)
+		// srcOf returns the source part and vertex that base part i's vertex v takes its position from.
+		var srcOf func(i, v int) (int, int)
+		if opts.MatchPosition {
+			var pos [][3]float64
+			var at [][2]int
+			for k, jp := range sp {
+				for v := range jp.pos {
+					pos = append(pos, jp.pos[v])
+					at = append(at, [2]int{k, v})
+				}
+			}
+			if len(pos) == 0 {
+				return rep, fmt.Errorf("source %q has no visible vertices", name)
+			}
+			grid := newPointGrid(pos, nil)
+			match := make([][][2]int, len(base))
+			unmatched := 0
+			for i, jp := range base {
+				match[i] = make([][2]int, len(jp.pos))
+				for v, q := range jp.pos {
+					k, d := grid.nearest(q, [3]float64{}, false)
+					if d > opts.Tolerance {
+						unmatched++
+					}
+					shape.MaxMatchDist = max(shape.MaxMatchDist, d)
+					match[i][v] = at[k]
+				}
+			}
+			if unmatched > 0 {
+				return rep, fmt.Errorf("source %q: %d of the model's vertices have no source vertex within %g m (nearest up to %.6g m); raise -tolerance or give a source with the model's vertices", name, unmatched, opts.Tolerance, shape.MaxMatchDist)
+			}
+			srcOf = func(i, v int) (int, int) { return match[i][v][0], match[i][v][1] }
+		} else {
+			if len(sp) != len(base) {
+				return rep, fmt.Errorf("source %q has %d visible mesh parts, the model %d; join needs the model deformed with the same meshes in the same order, or -match position", name, len(sp), len(base))
+			}
+			for i := range base {
+				if nb, ns := len(base[i].pos), len(sp[i].pos); nb != ns {
+					return rep, fmt.Errorf("source %q: part %d of %s has %d vertices, the model's part %d of %s %d; join needs the same vertex count and order, or -match position", name, sp[i].dp.pi, drawableLabel(sp[i].dp.d), ns, base[i].dp.pi, drawableLabel(base[i].dp.d), nb)
+				}
+			}
+			srcOf = func(i, v int) (int, int) { return i, v }
+		}
+
+		byDrawable := map[*scenemodel.Drawable][][]scenemodel.MorphTarget{}
+		var order []*scenemodel.Drawable
+		moved := map[*scenemodel.Drawable]bool{}
+		for i, jp := range base {
+			p := &jp.dp.d.Parts[jp.dp.pi]
+			n := len(p.Mesh.Positions)
+			t := scenemodel.MorphTarget{Name: name, Positions: make([]math3d.Vec3, n)}
+			if opts.Normals && len(p.Mesh.Normals) == n {
+				t.Normals = make([]math3d.Vec3, n)
+			}
+			for v := range n {
+				k, sv := srcOf(i, v)
+				q := &sp[k].dp.d.Parts[sp[k].dp.pi]
+				var dl [3]float64
+				if jp.m[v] == sp[k].m[sv] {
+					// The same placement: the delta is the local difference, exact to float32.
+					dl = sub3(sdefVec(q.Mesh.Positions[sv]), sdefVec(p.Mesh.Positions[v]))
+				} else {
+					inv, ok := sdefInverse(sdefMat3(jp.m[v]))
+					if !ok {
+						return rep, fmt.Errorf("part %d of %s: vertex %d has a singular rest matrix", jp.dp.pi, drawableLabel(jp.dp.d), v)
+					}
+					dl = sdefMulVec(inv, sub3(sp[k].pos[sv], jp.pos[v]))
+				}
+				t.Positions[v] = sdefF32(dl)
+				if w := norm3(sub3(sp[k].pos[sv], jp.pos[v])); w > 1e-9 {
+					shape.Vertices++
+					shape.MaxDelta = max(shape.MaxDelta, w)
+				}
+				if t.Normals != nil && len(q.Mesh.Normals) == len(q.Mesh.Positions) {
+					if nw, ok := normalToWorld(sp[k].m[sv], q.Mesh.Normals[sv]); ok {
+						nl := jp.m[v].Mat3().Transpose().MulVec3(nw).Norm()
+						if d := nl.Sub(p.Mesh.Normals[v].Norm()); float64(d.Len()) > 1e-6 {
+							t.Normals[v] = d
+						}
+					}
+				}
+			}
+			d := jp.dp.d
+			if _, ok := byDrawable[d]; !ok {
+				order = append(order, d)
+				byDrawable[d] = make([][]scenemodel.MorphTarget, len(d.Parts))
+			}
+			byDrawable[d][jp.dp.pi] = []scenemodel.MorphTarget{t}
+			if slices.ContainsFunc(t.Positions, func(v math3d.Vec3) bool { return v != (math3d.Vec3{}) }) {
+				moved[d] = true
+			}
+		}
+		if shape.Vertices == 0 {
+			return rep, fmt.Errorf("source %q moves no vertex of the model", name)
+		}
+		for _, d := range order {
+			if !moved[d] {
+				continue
+			}
+			if err := appendMorphTargets(d, byDrawable[d]); err != nil {
+				return rep, err
+			}
+		}
+		shape.MaxDelta = round6(shape.MaxDelta)
+		shape.MaxMatchDist = round6(shape.MaxMatchDist)
+		rep.Shapes = append(rep.Shapes, shape)
+	}
+	return rep, nil
+}
+
+// TransferShapeOptions configures TransferMorphShapes.
+type TransferShapeOptions struct {
+	// Shapes limits the transfer to these source morph targets; empty takes all.
+	Shapes []string
+	// BindMaxDist leaves target vertices farther than it from the source unbound and unmoved; 0 binds every vertex.
+	BindMaxDist float64
+}
+
+// TransferredShape is one morph target TransferMorphShapes wrote, with its largest and mean world displacement over the bound vertices.
+type TransferredShape struct {
+	Name      string  `json:"name"`
+	Vertices  int     `json:"vertices"`
+	MaxDelta  float64 `json:"maxDelta"`
+	MeanDelta float64 `json:"meanDelta"`
+}
+
+// TransferShapeReport summarises TransferMorphShapes.
+type TransferShapeReport struct {
+	Vertices        int                `json:"vertices"`
+	BoundVertices   int                `json:"boundVertices"`
+	UnboundVertices int                `json:"unboundVertices"`
+	SourceTriangles int                `json:"sourceTriangles"`
+	Shapes          []TransferredShape `json:"shapes"`
+}
+
+// TransferMorphShapes is Blender's Transfer Shape Key across topologies: it binds the visible vertices of dst to the surface of src at rest as SurfaceDeform does, evaluates each chosen morph target of src at weight 1, and writes what the bound mesh does then as a same-named morph target on dst, after the targets dst already has.
+func TransferMorphShapes(dst, src *scenemodel.Built, opts TransferShapeOptions) (TransferShapeReport, error) {
+	var rep TransferShapeReport
+	tgt, err := newSDefTarget(src)
+	if err != nil {
+		return rep, fmt.Errorf("source: %w", err)
+	}
+	rep.SourceTriangles = len(tgt.tris)
+	names, deformed := sdefTargetMorphs(tgt)
+	if len(names) == 0 {
+		return rep, errors.New("the source has no morph targets")
+	}
+	if len(opts.Shapes) > 0 {
+		var keepN []string
+		var keepD [][][3]float64
+		for _, want := range opts.Shapes {
+			k := slices.Index(names, want)
+			if k < 0 {
+				return rep, fmt.Errorf("the source has no morph target %q (it has %v)", want, names)
+			}
+			keepN, keepD = append(keepN, names[k]), append(keepD, deformed[k])
+		}
+		names, deformed = keepN, keepD
+	}
+	verts, err := sdefBindMesh(dst, tgt, SurfaceDeformOptions{Falloff: DefaultSurfaceDeformFalloff, BindMaxDist: opts.BindMaxDist})
+	if err != nil {
+		return rep, err
+	}
+	rep.Vertices = len(verts)
+	for i := range verts {
+		if verts[i].binds != nil {
+			rep.BoundVertices++
+		}
+	}
+	rep.UnboundVertices = rep.Vertices - rep.BoundVertices
+	outs := make([][]sdefMorphOut, len(names))
+	for k, def := range deformed {
+		outs[k] = sdefMorphTargets(verts, tgt, def, 1)
+	}
+	stats, _, err := sdefWriteMorphs(dst, verts, names, outs)
+	if err != nil {
+		return rep, err
+	}
+	for k, st := range stats {
+		ts := TransferredShape{Name: st.Name, Vertices: st.Vertices, MaxDelta: st.MaxDisplacement}
+		if rep.BoundVertices > 0 {
+			var sum float64
+			for i := range verts {
+				if verts[i].binds != nil {
+					sum += outs[k][i].world
+				}
+			}
+			ts.MeanDelta = round6(sum / float64(rep.BoundVertices))
+		}
+		rep.Shapes = append(rep.Shapes, ts)
+	}
+	return rep, nil
+}
+
+// ShapePose is a moment of an embedded glTF clip.
+type ShapePose struct {
+	Clip string  `json:"clip"`
+	Time float64 `json:"time"`
+}
+
+// FromPoseReport summarises ShapeFromPose.
+type FromPoseReport struct {
+	Name       string     `json:"name"`
+	Pose       ShapePose  `json:"pose"`
+	RelativeTo *ShapePose `json:"relativeTo,omitempty"`
+	Vertices   int        `json:"vertices"`
+	MaxDelta   float64    `json:"maxDelta"`
+}
+
+// ShapeFromPose is Blender's Apply as Shape Key on an Armature modifier: it adds to b a morph target named name that, at weight 1 with the rig at rest, puts every visible vertex where pose skins it, or, with relativeTo, moves it by how far pose moves it beyond relativeTo, in each part's rest space. NORMAL deltas follow where the mesh has normals. b's pose is left at rest.
+func ShapeFromPose(b *scenemodel.Built, name string, pose ShapePose, relativeTo *ShapePose) (FromPoseReport, error) {
+	rep := FromPoseReport{Name: name, Pose: pose, RelativeTo: relativeTo}
+	for _, ps := range []*ShapePose{&pose, relativeTo} {
+		if ps == nil {
+			continue
+		}
+		dur, ok := GLTFClipDuration(b, ps.Clip)
+		if !ok {
+			return rep, fmt.Errorf("the model has no embedded clip %q", ps.Clip)
+		}
+		if ps.Time < 0 || ps.Time > dur+1e-6 {
+			return rep, fmt.Errorf("time %g s is outside clip %q (0..%g s)", ps.Time, ps.Clip, dur)
+		}
+		ps.Time = min(ps.Time, dur)
+	}
+	rep.Pose = pose
+	rest := joinParts(b)
+	if len(rest) == 0 {
+		return rep, errors.New("the model has no visible vertices")
+	}
+	restore := SnapshotNodeLocals(b)
+	defer restore()
+	// posed returns every rest part's vertices in world space and their unit world normals at ps, or at rest for nil.
+	posed := func(ps *ShapePose) ([][][3]float64, [][]math3d.Vec3, error) {
+		restore()
+		if ps != nil {
+			if _, err := PoseGLTFClip(b, ps.Clip, ps.Time); err != nil {
+				return nil, nil, err
+			}
+		}
+		jms := map[*scenemodel.Skin][]math3d.Mat4{}
+		pos := make([][][3]float64, len(rest))
+		nrm := make([][]math3d.Vec3, len(rest))
+		for i, jp := range rest {
+			p := &jp.dp.d.Parts[jp.dp.pi]
+			mf := posedVertexMatrices(jp.dp.d, jp.dp.pi, jms)
+			if ps == nil {
+				mf = func(v int) math3d.Mat4 { return jp.m[v] }
+			}
+			n := len(p.Mesh.Positions)
+			pos[i] = make([][3]float64, n)
+			if len(p.Mesh.Normals) == n {
+				nrm[i] = make([]math3d.Vec3, n)
+			}
+			for v := range n {
+				m := mf(v)
+				pos[i][v] = mat4Point64(m, p.Mesh.Positions[v])
+				if nrm[i] != nil {
+					if w, ok := normalToWorld(m, p.Mesh.Normals[v]); ok {
+						nrm[i][v] = w
+					}
+				}
+			}
+		}
+		return pos, nrm, nil
+	}
+	pp, pn, err := posed(&pose)
+	if err != nil {
+		return rep, err
+	}
+	rp, rn, err := posed(relativeTo)
+	if err != nil {
+		return rep, err
+	}
+	restore()
+
+	byDrawable := map[*scenemodel.Drawable][][]scenemodel.MorphTarget{}
+	var order []*scenemodel.Drawable
+	moved := map[*scenemodel.Drawable]bool{}
+	for i, jp := range rest {
+		p := &jp.dp.d.Parts[jp.dp.pi]
+		n := len(p.Mesh.Positions)
+		t := scenemodel.MorphTarget{Name: name, Positions: make([]math3d.Vec3, n)}
+		if pn[i] != nil {
+			t.Normals = make([]math3d.Vec3, n)
+		}
+		for v := range n {
+			m := jp.m[v]
+			r3 := sdefMat3(m)
+			inv, ok := sdefInverse(r3)
+			if !ok {
+				return rep, fmt.Errorf("part %d of %s: vertex %d has a singular rest matrix", jp.dp.pi, drawableLabel(jp.dp.d), v)
+			}
+			// toRest takes a world point back through the vertex's rest matrix.
+			tr := [3]float64{float64(m[12]), float64(m[13]), float64(m[14])}
+			toRest := func(w [3]float64) [3]float64 { return sdefMulVec(inv, sub3(w, tr)) }
+			dl := sub3(toRest(pp[i][v]), toRest(rp[i][v]))
+			t.Positions[v] = sdefF32(dl)
+			if w := norm3(sub3(pp[i][v], rp[i][v])); w > 1e-9 {
+				rep.Vertices++
+				rep.MaxDelta = max(rep.MaxDelta, w)
+			}
+			if t.Normals != nil {
+				// A world normal comes back to rest space by the transpose of the rest matrix.
+				back := func(w math3d.Vec3) [3]float64 {
+					u, _ := sdefNormalize(sdefMulVecT(r3, sdefVec(w)))
+					return u
+				}
+				if d := sub3(back(pn[i][v]), back(rn[i][v])); norm3(d) > 1e-6 {
+					t.Normals[v] = sdefF32(d)
+				}
+			}
+		}
+		d := jp.dp.d
+		if _, ok := byDrawable[d]; !ok {
+			order = append(order, d)
+			byDrawable[d] = make([][]scenemodel.MorphTarget, len(d.Parts))
+		}
+		byDrawable[d][jp.dp.pi] = []scenemodel.MorphTarget{t}
+		if slices.ContainsFunc(t.Positions, func(v math3d.Vec3) bool { return v != (math3d.Vec3{}) }) {
+			moved[d] = true
+		}
+	}
+	if rep.Vertices == 0 {
+		return rep, errors.New("the pose moves no vertex")
+	}
+	for _, d := range order {
+		if !moved[d] {
+			continue
+		}
+		if err := appendMorphTargets(d, byDrawable[d]); err != nil {
+			return rep, err
+		}
+	}
+	rep.MaxDelta = round6(rep.MaxDelta)
+	return rep, nil
+}
+
+// PadMorphWeightChannels extends every weights key of anims whose node draws a drawable of b with zeros up to the drawable's morph target count, so clips written before targets were added keep them at 0.
+func PadMorphWeightChannels(b *scenemodel.Built, anims []scenemodel.GLBAnimation) {
+	counts := map[*scene3d.Node]int{}
+	for _, d := range b.Drawables {
+		if d != nil && d.Node != nil {
+			counts[d.Node] = max(counts[d.Node], len(d.MorphWeights()))
+		}
+	}
+	for ai := range anims {
+		for ci := range anims[ai].Channels {
+			ch := &anims[ai].Channels[ci]
+			n, ok := counts[ch.Node]
+			if ch.Path != scenemodel.GLBPathWeights || !ok {
+				continue
+			}
+			for k, w := range ch.Weights {
+				if len(w) < n {
+					ch.Weights[k] = append(slices.Clone(w), make([]float32, n-len(w))...)
+				}
+			}
+		}
+	}
+}
+
+// mat4Point64 transforms p by m in float64.
+func mat4Point64(m math3d.Mat4, p math3d.Vec3) [3]float64 {
+	x, y, z := float64(p.X), float64(p.Y), float64(p.Z)
+	var out [3]float64
+	for i := range 3 {
+		out[i] = float64(m[i])*x + float64(m[4+i])*y + float64(m[8+i])*z + float64(m[12+i])
+	}
+	return out
+}

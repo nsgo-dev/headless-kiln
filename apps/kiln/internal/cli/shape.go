@@ -22,8 +22,8 @@ import (
 
 var shapeCommand = &command{
 	name:    "shape",
-	args:    "list|mix|split|mirror|prune|rename|normalize|corrective <model.glb>",
-	summary: "Inspect, mix, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB",
+	args:    "list|mix|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose <model.glb>",
+	summary: "Inspect, mix, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies and save a pose as a shape",
 	define:  defineShape,
 }
 
@@ -36,6 +36,9 @@ const (
 	shapeOpRename     = "rename"
 	shapeOpNormalize  = "normalize"
 	shapeOpCorrective = "corrective"
+	shapeOpJoin       = "join"
+	shapeOpTransfer   = "transfer"
+	shapeOpFromPose   = "from-pose"
 )
 
 // shapeFlags lists the flags each shape operation accepts besides -json.
@@ -48,6 +51,9 @@ var shapeFlags = map[string][]string{
 	shapeOpRename:     {"map", "o"},
 	shapeOpNormalize:  {"target", "scale", "max-delta", "o"},
 	shapeOpCorrective: {"sculpt", "name", "anim", "frame", "t", "fps", "joint", "o"},
+	shapeOpJoin:       {"from", "names", "match", "tolerance", "normals", "o"},
+	shapeOpTransfer:   {"source", "shapes", "bind-max-dist", "o"},
+	shapeOpFromPose:   {"clip", "time", "name", "relative-to", "o"},
 }
 
 type shapeResult struct {
@@ -64,6 +70,9 @@ type shapeResult struct {
 	Rename     *scene.RenameShapeReport     `json:"rename,omitempty"`
 	Normalize  *scene.NormalizeShapeReport  `json:"normalize,omitempty"`
 	Corrective *scene.CorrectiveShapeReport `json:"corrective,omitempty"`
+	Join       *scene.JoinShapeReport       `json:"join,omitempty"`
+	Transfer   *scene.TransferShapeReport   `json:"transfer,omitempty"`
+	FromPose   *scene.FromPoseReport        `json:"fromPose,omitempty"`
 }
 
 // jointRotationFlag parses repeatable -joint name=rx,ry,rz degree flags.
@@ -124,11 +133,22 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		tSec      float64
 		fps       int
 		joints    jointRotationFlag
+		froms     multiFlag
+		names     string
+		match     string
+		tolerance float64
+		normals   bool
+		source    string
+		shapes    string
+		bindMax   float64
+		clip      string
+		poseTime  float64
+		relTo     string
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-<op>.glb)")
 	fs.StringVar(&weights, "weights", "", "mix: comma-separated `name=weight` pairs to blend (e.g. smile=0.6,browUp=0.4)")
-	fs.StringVar(&name, "name", "", "mix, mirror, corrective: output morph target `name`")
+	fs.StringVar(&name, "name", "", "mix, mirror, corrective, from-pose: output morph target `name` (from-pose default <clip>_<time>)")
 	fs.BoolVar(&bake, "bake", false, "mix: bake blended morph deltas into the base mesh instead of adding a new morph target")
 	fs.StringVar(&target, "target", "", "split, mirror: source morph target `name`; normalize: optional comma-separated target names (empty affects all)")
 	fs.StringVar(&suffixL, "suffix-l", "_L", "split: suffix for the +X (left) morph target `name`")
@@ -146,6 +166,17 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&tSec, "t", 0, "corrective: animation time in `seconds` to pose the rig (excludes -frame)")
 	fs.IntVar(&fps, "fps", 30, "corrective: frames per second `N` for -frame")
 	fs.Var(&joints, "joint", "corrective: extra local Euler XYZ rotation `name=rx,ry,rz` in degrees applied to a joint; repeatable")
+	fs.Var(&froms, "from", "join: deformed copy `file` of the model to join as a shape; repeatable")
+	fs.StringVar(&names, "names", "", "join: comma-separated morph target `names`, one per -from (default each file's name)")
+	fs.StringVar(&match, "match", "index", "join: vertex correspondence `mode`: index (same parts and vertex order) or position (nearest source vertex within -tolerance)")
+	fs.Float64Var(&tolerance, "tolerance", 1e-4, "join -match position: farthest a model vertex may lie from its source vertex, in `metres`")
+	fs.BoolVar(&normals, "normals", false, "join: also write NORMAL deltas")
+	fs.StringVar(&source, "source", "", "transfer: source mesh `file` whose morph targets are carried onto the model across topologies")
+	fs.StringVar(&shapes, "shapes", "", "transfer: comma-separated source morph target `names` (default all)")
+	fs.Float64Var(&bindMax, "bind-max-dist", 0, "transfer: leave model vertices farther than this many `metres` from the source unbound and unmoved (0 binds all)")
+	fs.StringVar(&clip, "clip", "", "from-pose: embedded glTF animation `clip` to pose the rig with")
+	fs.Float64Var(&poseTime, "time", 0, "from-pose: pose time in `seconds` on -clip")
+	fs.StringVar(&relTo, "relative-to", "", "from-pose: `[clip@]seconds` of the pose the shape is relative to (default the rest pose; clip defaults to -clip)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -155,7 +186,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		op := strings.ToLower(strings.TrimSpace(args[0]))
 		allowed, ok := shapeFlags[op]
 		if !ok {
-			return usagef("unknown shape operation %q (want list, mix, split, mirror, prune, rename, normalize or corrective)", op)
+			return usagef("unknown shape operation %q (want list, mix, split, mirror, prune, rename, normalize, corrective, join, transfer or from-pose)", op)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -191,6 +222,9 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			dropNames  []string
 			renames    []scene.ShapeRename
 			normNames  []string
+			joinNames  []string
+			xferNames  []string
+			relPose    *scene.ShapePose
 		)
 		switch op {
 		case shapeOpMix:
@@ -281,6 +315,71 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if fps < 1 {
 				return usagef("-fps must be >= 1, got %d", fps)
+			}
+		case shapeOpJoin:
+			if len(froms) == 0 {
+				return usagef("shape join requires -from <file>")
+			}
+			if set["names"] {
+				var err error
+				if joinNames, err = parseListFlag("-names", names); err != nil {
+					return err
+				}
+			} else {
+				for _, f := range froms {
+					joinNames = append(joinNames, strings.TrimSuffix(filepath.Base(f), filepath.Ext(f)))
+				}
+			}
+			if len(joinNames) != len(froms) {
+				return usagef("-names gives %d distinct names for %d -from files", len(joinNames), len(froms))
+			}
+			for i, n := range joinNames {
+				if slices.Contains(joinNames[:i], n) {
+					return usagef("-from %s and an earlier -from are both named %q; set -names", froms[i], n)
+				}
+			}
+			if match != "index" && match != "position" {
+				return usagef("-match must be index or position, got %q", match)
+			}
+			if set["tolerance"] && match != "position" {
+				return usagef("-tolerance applies only with -match position")
+			}
+			if math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance < 0 {
+				return usagef("-tolerance must be finite and >= 0, got %v", tolerance)
+			}
+		case shapeOpTransfer:
+			if strings.TrimSpace(source) == "" {
+				return usagef("shape transfer requires -source <file>")
+			}
+			if strings.TrimSpace(shapes) != "" {
+				var err error
+				if xferNames, err = parseListFlag("-shapes", shapes); err != nil {
+					return err
+				}
+			}
+			if math.IsNaN(bindMax) || math.IsInf(bindMax, 0) || bindMax < 0 {
+				return usagef("-bind-max-dist must be finite and >= 0, got %v", bindMax)
+			}
+		case shapeOpFromPose:
+			if strings.TrimSpace(clip) == "" {
+				return usagef("shape from-pose requires -clip <name>")
+			}
+			if math.IsNaN(poseTime) || math.IsInf(poseTime, 0) || poseTime < 0 {
+				return usagef("-time must be finite and >= 0, got %v", poseTime)
+			}
+			if strings.TrimSpace(name) == "" {
+				name = fmt.Sprintf("%s_%g", clip, poseTime)
+			}
+			if set["relative-to"] {
+				rc, rt, ok := strings.Cut(relTo, "@")
+				if !ok {
+					rc, rt = clip, relTo
+				}
+				v, err := strconv.ParseFloat(strings.TrimSpace(rt), 64)
+				if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || strings.TrimSpace(rc) == "" {
+					return usagef("-relative-to wants [clip@]seconds with seconds >= 0, got %q", relTo)
+				}
+				relPose = &scene.ShapePose{Clip: strings.TrimSpace(rc), Time: v}
 			}
 		}
 
@@ -451,6 +550,76 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Corrective = &rep
+
+		case shapeOpJoin:
+			var srcs []*scenemodel.Built
+			for _, f := range froms {
+				ssc, sds, err := loadMeshInput(f)
+				if err != nil && ssc == nil {
+					return fmt.Errorf("-from %s: %w", f, err)
+				}
+				doc.Diagnostics = append(doc.Diagnostics, sds...)
+				if diag.HasErrors(sds) || ssc == nil || ssc.Built == nil {
+					return a.finish(asJSON, &doc, &doc.result)
+				}
+				srcs = append(srcs, ssc.Built)
+			}
+			rep, err := scene.JoinMorphShapes(sc.Built, srcs, scene.JoinShapeOptions{
+				Names:         joinNames,
+				MatchPosition: match == "position",
+				Tolerance:     tolerance,
+				Normals:       normals,
+			})
+			if err != nil {
+				return usagef("shape join: %v", err)
+			}
+			doc.Join = &rep
+
+		case shapeOpTransfer:
+			ssc, sds, err := loadMeshInput(source)
+			if err != nil && ssc == nil {
+				return fmt.Errorf("-source %s: %w", source, err)
+			}
+			doc.Diagnostics = append(doc.Diagnostics, sds...)
+			if diag.HasErrors(sds) || ssc == nil || ssc.Built == nil {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if len(xferNames) > 0 {
+				var have []string
+				for _, s := range scene.ListMorphShapes(ssc.Built) {
+					have = append(have, s.Name)
+				}
+				for _, n := range xferNames {
+					if !slices.Contains(have, n) {
+						return usagef("-shapes: the source has no morph target %q (it has %s)", n, strings.Join(have, ", "))
+					}
+				}
+			}
+			rep, err := scene.TransferMorphShapes(sc.Built, ssc.Built, scene.TransferShapeOptions{Shapes: xferNames, BindMaxDist: bindMax})
+			if err != nil {
+				return err
+			}
+			doc.Transfer = &rep
+
+		case shapeOpFromPose:
+			poses := []scene.ShapePose{{Clip: clip, Time: poseTime}}
+			if relPose != nil {
+				poses = append(poses, *relPose)
+			}
+			for _, ps := range poses {
+				dur, ok := scene.GLTFClipDuration(sc.Built, ps.Clip)
+				if !ok {
+					return usagef("the model has no embedded clip %q", ps.Clip)
+				}
+				if ps.Time > dur+1e-6 {
+					return usagef("time %g s is past the end of clip %q (%g s)", ps.Time, ps.Clip, dur)
+				}
+			}
+			rep, err := scene.ShapeFromPose(sc.Built, name, scene.ShapePose{Clip: clip, Time: poseTime}, relPose)
+			if err != nil {
+				return err
+			}
+			doc.FromPose = &rep
 		}
 
 		// Preserve embedded animations when writing the output GLB.
@@ -459,6 +628,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
+		scene.PadMorphWeightChannels(sc.Built, modelAnims)
 		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return err
@@ -496,6 +666,19 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			case shapeOpCorrective:
 				fmt.Fprintf(a.stdout, "%s (corrective %q, %d vertices, max posed %.6g, max bind %.6g, %d bytes)\n",
 					out, doc.Corrective.Name, doc.Corrective.Vertices, doc.Corrective.MaxPosedDelta, doc.Corrective.MaxBindDelta, doc.Bytes)
+			case shapeOpJoin:
+				for _, s := range doc.Join.Shapes {
+					fmt.Fprintf(a.stdout, "joined %q (%d vertices, max delta %.6g)\n", s.Name, s.Vertices, s.MaxDelta)
+				}
+				fmt.Fprintf(a.stdout, "%s (%d shapes, %d bytes)\n", out, len(doc.Join.Shapes), doc.Bytes)
+			case shapeOpTransfer:
+				for _, s := range doc.Transfer.Shapes {
+					fmt.Fprintf(a.stdout, "transferred %q (%d vertices, max delta %.6g, mean %.6g)\n", s.Name, s.Vertices, s.MaxDelta, s.MeanDelta)
+				}
+				fmt.Fprintf(a.stdout, "%s (bound %d/%d, unbound %d, %d bytes)\n", out, doc.Transfer.BoundVertices, doc.Transfer.Vertices, doc.Transfer.UnboundVertices, doc.Bytes)
+			case shapeOpFromPose:
+				fmt.Fprintf(a.stdout, "%s (shape %q from %s at %g s, %d vertices, max delta %.6g, %d bytes)\n",
+					out, doc.FromPose.Name, doc.FromPose.Pose.Clip, doc.FromPose.Pose.Time, doc.FromPose.Vertices, doc.FromPose.MaxDelta, doc.Bytes)
 			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
