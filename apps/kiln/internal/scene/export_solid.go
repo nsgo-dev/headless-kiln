@@ -26,6 +26,8 @@ type SolidOptions struct {
 	MaterialNames map[uint32]string
 	// Surfaces gives the exact curved surfaces under the triangles of some drawables, which EncodeSTEP writes as analytic faces where it can.
 	Surfaces map[*scenemodel.Drawable]DrawableSurfaces
+	// Quads gives, per part, how many leading triangle pairs EncodeOBJ writes as one quad face each: triangle 2k starts with the pair's shared diagonal and 2k+1 runs it backwards, as author.QuadLayout describes.
+	Quads map[*scenemodel.Part]int
 }
 
 // unitScale converts metres to unit u.

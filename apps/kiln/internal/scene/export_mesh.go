@@ -134,38 +134,47 @@ func EncodeOBJ(b *scenemodel.Built, opts SolidOptions) ([]byte, []MeshFile, int,
 			if indexed {
 				triCount = len(m.Indices) / 3
 			}
-			for ti := range triCount {
-				var i0, i1, i2 int
+			corner := func(ti, k int) int {
 				if indexed {
-					i0, i1, i2 = int(m.Indices[ti*3]), int(m.Indices[ti*3+1]), int(m.Indices[ti*3+2])
-				} else {
-					i0, i1, i2 = ti*3, ti*3+1, ti*3+2
+					return int(m.Indices[ti*3+k])
 				}
+				return ti*3 + k
+			}
+			face := func(idx ...int) {
+				if flip {
+					slices.Reverse(idx[1:])
+				}
+				buf.WriteString("f")
+				for _, i := range idx {
+					switch {
+					case hasUV && hasNorm:
+						fmt.Fprintf(&buf, " %d/%d/%d", vBase+i, vtBase+i, vnBase+i)
+					case hasNorm:
+						fmt.Fprintf(&buf, " %d//%d", vBase+i, vnBase+i)
+					case hasUV:
+						fmt.Fprintf(&buf, " %d/%d", vBase+i, vtBase+i)
+					default:
+						fmt.Fprintf(&buf, " %d", vBase+i)
+					}
+				}
+				buf.WriteString("\n")
+			}
+			quads := min(opts.Quads[&d.Parts[pi]], triCount/2)
+			for qi := range quads {
+				t0, t1 := 2*qi, 2*qi+1
+				q := []int{corner(t0, 0), corner(t1, 2), corner(t0, 1), corner(t0, 2)}
+				if slices.ContainsFunc(q, func(i int) bool { return i >= len(m.Positions) }) {
+					continue
+				}
+				face(q...)
+				totalTris += 2
+			}
+			for ti := 2 * quads; ti < triCount; ti++ {
+				i0, i1, i2 := corner(ti, 0), corner(ti, 1), corner(ti, 2)
 				if i0 >= len(m.Positions) || i1 >= len(m.Positions) || i2 >= len(m.Positions) {
 					continue
 				}
-				if flip {
-					i1, i2 = i2, i1
-				}
-				switch {
-				case hasUV && hasNorm:
-					fmt.Fprintf(&buf, "f %d/%d/%d %d/%d/%d %d/%d/%d\n",
-						vBase+i0, vtBase+i0, vnBase+i0,
-						vBase+i1, vtBase+i1, vnBase+i1,
-						vBase+i2, vtBase+i2, vnBase+i2)
-				case hasNorm:
-					fmt.Fprintf(&buf, "f %d//%d %d//%d %d//%d\n",
-						vBase+i0, vnBase+i0,
-						vBase+i1, vnBase+i1,
-						vBase+i2, vnBase+i2)
-				case hasUV:
-					fmt.Fprintf(&buf, "f %d/%d %d/%d %d/%d\n",
-						vBase+i0, vtBase+i0,
-						vBase+i1, vtBase+i1,
-						vBase+i2, vtBase+i2)
-				default:
-					fmt.Fprintf(&buf, "f %d %d %d\n", vBase+i0, vBase+i1, vBase+i2)
-				}
+				face(i0, i1, i2)
 				totalTris++
 			}
 			vBase += len(m.Positions)

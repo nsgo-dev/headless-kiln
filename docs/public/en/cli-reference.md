@@ -7577,6 +7577,26 @@ kiln unsubdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-unsubdiv.glb) |
 
+## kiln quadify
+
+Join adjacent triangles into quads, best-shaped first (Blender Tris to Quads).
+
+```sh
+kiln quadify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-face-angle degrees` | `40` | maximum angle in degrees (0-180) between the normals of two triangles that join; 180 disables the check |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-materials` |  | do not join triangles with different materials |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-quadify.obj); .obj writes quad faces, other formats keep the paired triangles next to each other |
+| `-seams` |  | do not join across seams: edges whose vertices are split, or that cross parts |
+| `-shape-angle degrees` | `40` | maximum deviation in degrees (0-180) of each quad corner from a right angle; 180 disables the check |
+| `-sharp` |  | do not join across sharp edges, where the vertex normals differ |
+| `-uvs` |  | do not join across edges whose UVs differ |
+| `-vcols` |  | do not join across edges whose vertex colours differ |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
