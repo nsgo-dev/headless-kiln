@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
-// SetVertexScalarAttributeGLB writes a FLOAT SCALAR vertex attribute called name into every primitive of glb, taking each vertex's value from value at the vertex's position in the space of the first node that draws its mesh, and returns the new GLB and the number of primitives written. It exists because NSGo Game's scenemodel export only writes the standard glTF attributes, so an application-specific attribute (which glTF requires to start with an underscore) has to be added to the exported file afterwards. A primitive that already has the attribute has it replaced; the old accessor stays in the file unreferenced.
+// SetVertexScalarAttributeGLB writes a FLOAT SCALAR vertex attribute called name into every primitive of glb, taking each vertex's value from value at the vertex's position in the space of the first node that draws its mesh, and returns the new GLB and the number of primitives written. It exists because NSGo Game's scenemodel export only writes the standard glTF attributes, so an application-specific attribute (which glTF requires to start with an underscore) has to be added to the exported file afterwards. Remove it once https://github.com/nsgo-dev/nsgo-game/issues/4030 lands. A primitive that already has the attribute has it replaced; the old accessor stays in the file unreferenced.
 func SetVertexScalarAttributeGLB(glb []byte, name string, value func(pos [3]float64) float32) ([]byte, int, error) {
 	if !strings.HasPrefix(name, "_") || len(name) < 2 {
 		return nil, 0, fmt.Errorf("attribute %q must start with an underscore and name something", name)
