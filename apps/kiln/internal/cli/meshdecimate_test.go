@@ -83,6 +83,24 @@ func TestMeshDecimateCLIOperations(t *testing.T) {
 	}
 }
 
+func TestMeshDecimateCLICollapseOptions(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "sphere.glb")
+	mdcmWriteTestSphereGLB(t, inPath)
+	out := filepath.Join(dir, "out.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshdecimate", inPath, "-ratio", "0.4", "-symmetry", "x", "-vgroup", "color:r", "-vgroup-factor", "3", "-invert-vgroup", "-attr-weight", "1", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc mdcmResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !doc.OK || doc.TrianglesAfter >= doc.TrianglesBefore || doc.LockedVertices == 0 {
+		t.Fatalf("unexpected report: %+v", doc)
+	}
+}
+
 func TestMeshDecimateCLIErrors(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "sphere.glb")
@@ -100,6 +118,15 @@ func TestMeshDecimateCLIErrors(t *testing.T) {
 		{"ratio_too_high", []string{"meshdecimate", inPath, "-ratio", "1.5", "-o", outPath}, ExitUsage},
 		{"negative_target_tris", []string{"meshdecimate", inPath, "-target-tris", "-10", "-o", outPath}, ExitUsage},
 		{"negative_max_error", []string{"meshdecimate", inPath, "-max-error", "-0.5", "-o", outPath}, ExitUsage},
+		{"bad_symmetry", []string{"meshdecimate", inPath, "-symmetry", "w", "-o", outPath}, ExitUsage},
+		{"bad_vgroup", []string{"meshdecimate", inPath, "-vgroup", "bone:spine", "-o", outPath}, ExitUsage},
+		{"bad_vgroup_color", []string{"meshdecimate", inPath, "-vgroup", "color:q", "-o", outPath}, ExitUsage},
+		{"factor_without_vgroup", []string{"meshdecimate", inPath, "-vgroup-factor", "2", "-o", outPath}, ExitUsage},
+		{"invert_without_vgroup", []string{"meshdecimate", inPath, "-invert-vgroup", "-o", outPath}, ExitUsage},
+		{"factor_out_of_range", []string{"meshdecimate", inPath, "-vgroup", "color:r", "-vgroup-factor", "2000", "-o", outPath}, ExitUsage},
+		{"negative_attr_weight", []string{"meshdecimate", inPath, "-attr-weight", "-1", "-o", outPath}, ExitUsage},
+		{"allow_seams_without_attr", []string{"meshdecimate", inPath, "-allow-seams", "-o", outPath}, ExitUsage},
+		{"missing_joint", []string{"meshdecimate", inPath, "-vgroup", "joint:nope", "-o", outPath}, ExitFailed},
 		{"missing_input", []string{"meshdecimate", filepath.Join(dir, "nope.glb"), "-o", outPath}, ExitFailed},
 	}
 

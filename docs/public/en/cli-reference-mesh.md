@@ -964,13 +964,19 @@ kiln meshdecimate [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-allow-seams` |  | with -attr-weight, let collapses cross UV seams and part (material) borders |
+| `-attr-weight w` |  | weight w (>= 0) of UV, normal and vertex colour error in the collapse cost; > 0 also locks UV seams and part borders |
+| `-invert-vgroup` |  | use 1 - w for the -vgroup weights |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-error error` |  | maximum quadric error threshold (>= 0; stops early when exceeded) |
 | `-o file` |  | output GLB file (required) |
 | `-preserve-borders` | `true` | lock open boundary edges so terrain tiles and skirts keep crisp perimeters |
 | `-ratio float` | `0.5` | target fraction of original triangles to retain in \[0.01..1.0\] |
 | `-recompute-normals` | `true` | recompute smooth weighted vertex normals after decimation |
+| `-symmetry axis` |  | collapse each edge with its mirror image across the local axis plane x, y or z so a symmetric mesh stays symmetric |
 | `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
+| `-vgroup channel` |  | per-vertex weight channel whose weighted vertices resist collapse: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
+| `-vgroup-factor f` | `1` | strength f in \[0..1000\] of -vgroup: a weighted edge's cost is scaled by 1 + f\*(w0+w1) |
 
 ## kiln meshcollider
 
