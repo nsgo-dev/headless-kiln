@@ -19,6 +19,8 @@ const (
 	TransferNormals TransferAttr = "normals"
 	TransferUV      TransferAttr = "uv"
 	TransferColors  TransferAttr = "colors"
+	// TransferSkin is the skeleton binding and skin weights, which TransferSkinWeights transfers rather than TransferAttributes.
+	TransferSkin TransferAttr = "skin"
 )
 
 // TransferOptions configures surface-to-surface or bounding-ellipsoid attribute transfer.
@@ -46,27 +48,27 @@ type TransferReport struct {
 }
 
 // ParseTransferAttrs parses a comma-separated list of transfer attribute names
-// (normals, uv, colors), deduplicating while preserving order.
+// (normals, uv, colors, skin), deduplicating while preserving order.
 func ParseTransferAttrs(s string) ([]TransferAttr, error) {
 	if strings.TrimSpace(s) == "" {
-		return nil, errors.New("at least one attribute (normals, uv, colors) is required")
+		return nil, errors.New("at least one attribute (normals, uv, colors, skin) is required")
 	}
-	seen := make(map[TransferAttr]bool, 3)
+	seen := make(map[TransferAttr]bool, 4)
 	var out []TransferAttr
 	for raw := range strings.SplitSeq(s, ",") {
 		name := TransferAttr(strings.ToLower(strings.TrimSpace(raw)))
 		switch name {
-		case TransferNormals, TransferUV, TransferColors:
+		case TransferNormals, TransferUV, TransferColors, TransferSkin:
 			if !seen[name] {
 				seen[name] = true
 				out = append(out, name)
 			}
 		default:
-			return nil, fmt.Errorf("unknown transfer attribute %q (want normals, uv or colors)", strings.TrimSpace(raw))
+			return nil, fmt.Errorf("unknown transfer attribute %q (want normals, uv, colors or skin)", strings.TrimSpace(raw))
 		}
 	}
 	if len(out) == 0 {
-		return nil, errors.New("at least one attribute (normals, uv, colors) is required")
+		return nil, errors.New("at least one attribute (normals, uv, colors, skin) is required")
 	}
 	return out, nil
 }
@@ -105,6 +107,8 @@ func TransferAttributes(target, source *scenemodel.Built, opts TransferOptions) 
 			wantUV = true
 		case TransferColors:
 			wantColors = true
+		case TransferSkin:
+			return TransferReport{}, errors.New("transfer: skin is transferred by TransferSkinWeights")
 		default:
 			return TransferReport{}, fmt.Errorf("transfer: unknown attribute %q", a)
 		}
