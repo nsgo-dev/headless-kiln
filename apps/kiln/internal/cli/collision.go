@@ -280,46 +280,7 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 		return a.finishReport(jsonOut, &rep, &rep.result, nil)
 	}
 
-	groups := scene.BoneVertexGroups(sc.Built)
-	if len(groups) == 0 {
-		return fmt.Errorf("-ragdoll needs a skinned model; rig it with kiln rig or give the sculpt bones")
-	}
-
-	nameByNode := make(map[*scene3d.Node]string, len(groups))
-	for i, g := range groups {
-		name := g.Joint.Name
-		if name == "" {
-			name = fmt.Sprintf("bone%d", i)
-		}
-		nameByNode[g.Joint] = name
-	}
-
-	ragBones := make([]collision.RagdollBone, 0, len(groups))
-	for _, g := range groups {
-		parentName := ""
-		for p := g.Joint.Parent(); p != nil; p = p.Parent() {
-			if n, ok := nameByNode[p]; ok {
-				parentName = n
-				break
-			}
-		}
-		wp := g.Joint.WorldTransform().Pos
-		pts := make([]cad.Vec3, len(g.Points))
-		for k, p := range g.Points {
-			pts[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
-		}
-		ragBones = append(ragBones, collision.RagdollBone{
-			Name:     nameByNode[g.Joint],
-			Parent:   parentName,
-			JointPos: cad.Vec3{X: float64(wp.X), Y: float64(wp.Y), Z: float64(wp.Z)},
-			Points:   pts,
-		})
-	}
-
-	rag, err := collision.BuildRagdoll(ragBones, collision.RagdollOptions{TotalMass: mass})
-	if errors.Is(err, collision.ErrNoVolume) {
-		return fmt.Errorf("-ragdoll: no bone dominates enough vertices to span a volume")
-	}
+	rag, err := fitRagdoll(sc, mass)
 	if err != nil {
 		return err
 	}
@@ -361,6 +322,51 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 			fmt.Fprintf(w, "wrote %s\n", glbOutPath)
 		}
 	})
+}
+
+// fitRagdoll fits a ragdoll of mass kg to the bones of sc's skins: a collider per bone around the rest vertices it dominates, joints at the child bones.
+func fitRagdoll(sc *scene.Scene, mass float64) (*collision.Ragdoll, error) {
+	groups := scene.BoneVertexGroups(sc.Built)
+	if len(groups) == 0 {
+		return nil, fmt.Errorf("a ragdoll needs a skinned model; rig it with kiln rig or give the sculpt bones")
+	}
+
+	nameByNode := make(map[*scene3d.Node]string, len(groups))
+	for i, g := range groups {
+		name := g.Joint.Name
+		if name == "" {
+			name = fmt.Sprintf("bone%d", i)
+		}
+		nameByNode[g.Joint] = name
+	}
+
+	ragBones := make([]collision.RagdollBone, 0, len(groups))
+	for _, g := range groups {
+		parentName := ""
+		for p := g.Joint.Parent(); p != nil; p = p.Parent() {
+			if n, ok := nameByNode[p]; ok {
+				parentName = n
+				break
+			}
+		}
+		wp := g.Joint.WorldTransform().Pos
+		pts := make([]cad.Vec3, len(g.Points))
+		for k, p := range g.Points {
+			pts[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+		}
+		ragBones = append(ragBones, collision.RagdollBone{
+			Name:     nameByNode[g.Joint],
+			Parent:   parentName,
+			JointPos: cad.Vec3{X: float64(wp.X), Y: float64(wp.Y), Z: float64(wp.Z)},
+			Points:   pts,
+		})
+	}
+
+	rag, err := collision.BuildRagdoll(ragBones, collision.RagdollOptions{TotalMass: mass})
+	if errors.Is(err, collision.ErrNoVolume) {
+		return nil, fmt.Errorf("ragdoll: no bone dominates enough vertices to span a volume")
+	}
+	return rag, err
 }
 
 func ragdollCollisionOutput(rag *collision.Ragdoll, tris [][3]cad.Vec3) *collisionOutput {
