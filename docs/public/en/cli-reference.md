@@ -8068,6 +8068,26 @@ kiln buildmod [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-seed seed` |  | random order seed |
 | `-start frame` |  | first frame of the build |
 
+## kiln laplacian
+
+Blender-style Laplacian Deform: pin anchor regions, move handle regions, and let the rest follow while keeping its surface detail (cotangent Laplacian with as-rigid-as-possible rotation iterations).
+
+```sh
+kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anchor region` |  | pinned region: a -groups vertex group name, box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r (repeatable; required) |
+| `-groups file` |  | YAML file whose vertexGroups (the \*.modifiers.yaml format of kiln stack) name regions for -anchor and -handle |
+| `-handle region` |  | moved region, in the same forms as -anchor (repeatable; required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-laplacian.glb) |
+| `-repeat iterations` | `1` | rotation-estimation iterations after the first solve (0-50); more keeps detail better under rotation |
+| `-rotate axis,deg` |  | rotate the handle about its centroid by axis,deg: x, y or z, or ax,ay,az, then degrees |
+| `-scale s` |  | scale the handle about its centroid by s or sx,sy,sz |
+| `-translate x,y,z` |  | move the handle by x,y,z world units |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
