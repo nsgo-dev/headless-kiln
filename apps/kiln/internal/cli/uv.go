@@ -20,36 +20,42 @@ import (
 var uvCommand = &command{
 	name:    "uv",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Project, unwrap, rectify, align, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap)",
+	summary: "Project, unwrap, rectify, align, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap)",
 	define:  defineUV,
 }
 
 type uvResult struct {
 	result
-	Scene          string                         `json:"scene"`
-	Object         string                         `json:"object,omitempty"`
-	File           string                         `json:"file,omitempty"`
-	Format         string                         `json:"format,omitempty"`
-	Bytes          int                            `json:"bytes,omitempty"`
-	Channel        int                            `json:"channel,omitempty"`
-	Project        string                         `json:"project,omitempty"`
-	Seams          string                         `json:"seams,omitempty"`
-	Rectified      bool                           `json:"rectified,omitempty"`
-	AlignedIslands bool                           `json:"alignedIslands,omitempty"`
-	AlignReport    *author.UVAlignReport          `json:"alignReport,omitempty"`
-	FixedOverlaps  bool                           `json:"fixedOverlaps,omitempty"`
-	OverlapFix     *author.UVOverlapFixReport     `json:"overlapFix,omitempty"`
-	MarginAudit    *author.UVMarginAuditReport    `json:"marginAudit,omitempty"`
-	Packed         bool                           `json:"packed,omitempty"`
-	Transformed    bool                           `json:"transformed,omitempty"`
-	GeneratedUV2   bool                           `json:"generatedUV2,omitempty"`
-	ChannelOp      string                         `json:"channelOp,omitempty"`
-	Charts         int                            `json:"charts,omitempty"`
-	UDIMTiles      []int                          `json:"udimTiles,omitempty"`
-	Heatmap        string                         `json:"heatmap,omitempty"`
-	Size           int                            `json:"size,omitempty"`
-	PixelSHA256    string                         `json:"pixelSha256,omitempty"`
-	Objects        map[string]scene.UVObjectStats `json:"objects,omitempty"`
+	Scene            string                         `json:"scene"`
+	Object           string                         `json:"object,omitempty"`
+	File             string                         `json:"file,omitempty"`
+	Format           string                         `json:"format,omitempty"`
+	Bytes            int                            `json:"bytes,omitempty"`
+	Channel          int                            `json:"channel,omitempty"`
+	Project          string                         `json:"project,omitempty"`
+	Seams            string                         `json:"seams,omitempty"`
+	EdgeLengthMode   string                         `json:"edgeLengthMode,omitempty"`
+	Quads            int                            `json:"quads,omitempty"`
+	ABFFallbacks     int                            `json:"abfFallbacks,omitempty"`
+	MinimizeStretch  *scene.UVMinimizeStretchReport `json:"minimizeStretch,omitempty"`
+	DistortionBefore *scene.UVDistortion            `json:"distortionBefore,omitempty"`
+	DistortionAfter  *scene.UVDistortion            `json:"distortionAfter,omitempty"`
+	Rectified        bool                           `json:"rectified,omitempty"`
+	AlignedIslands   bool                           `json:"alignedIslands,omitempty"`
+	AlignReport      *author.UVAlignReport          `json:"alignReport,omitempty"`
+	FixedOverlaps    bool                           `json:"fixedOverlaps,omitempty"`
+	OverlapFix       *author.UVOverlapFixReport     `json:"overlapFix,omitempty"`
+	MarginAudit      *author.UVMarginAuditReport    `json:"marginAudit,omitempty"`
+	Packed           bool                           `json:"packed,omitempty"`
+	Transformed      bool                           `json:"transformed,omitempty"`
+	GeneratedUV2     bool                           `json:"generatedUV2,omitempty"`
+	ChannelOp        string                         `json:"channelOp,omitempty"`
+	Charts           int                            `json:"charts,omitempty"`
+	UDIMTiles        []int                          `json:"udimTiles,omitempty"`
+	Heatmap          string                         `json:"heatmap,omitempty"`
+	Size             int                            `json:"size,omitempty"`
+	PixelSHA256      string                         `json:"pixelSha256,omitempty"`
+	Objects          map[string]scene.UVObjectStats `json:"objects,omitempty"`
 }
 
 func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -61,6 +67,11 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		hideStr        string
 		projectMode    string
 		seamsMode      string
+		edgeLengthMode string
+		minStretch     bool
+		stretchIters   int
+		stretchBlend   float64
+		pinBoundary    bool
 		rectifyFlag    bool
 		alignIslands   bool
 		fixOverlaps    bool
@@ -100,8 +111,13 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&sz, "size", 512, "square output PNG image size in `pixels` (64-4096)")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
-	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere, unfold or lscm")
-	fs.StringVar(&seamsMode, "seams", string(scene.UVSeamAuto), "seam cutting `mode` for -project lscm: auto, sharp or symmetry")
+	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads)")
+	fs.StringVar(&seamsMode, "seams", string(scene.UVSeamAuto), "seam cutting `mode` for -project lscm, abf and the triangles follow-quads leaves out of quads: auto, sharp or symmetry")
+	fs.StringVar(&edgeLengthMode, "edge-length-mode", string(scene.UVEdgeLengthAverage), "grid spacing `mode` for -project follow-quads: even, length or length-average")
+	fs.BoolVar(&minStretch, "minimize-stretch", false, "relax UV islands to lower L2 texture stretch (Blender's Minimize Stretch), keeping each island's area and centre")
+	fs.IntVar(&stretchIters, "iterations", scene.DefaultUVStretchIterations, "relaxation `sweeps` for -minimize-stretch (1-10000)")
+	fs.Float64Var(&stretchBlend, "blend", 0, "`factor` (0-1) blending the original UVs back in after -minimize-stretch")
+	fs.BoolVar(&pinBoundary, "pin-boundary", false, "keep island boundary vertices in place during -minimize-stretch")
 	fs.BoolVar(&rectifyFlag, "rectify", false, "straighten UV island boundaries to axis-aligned rectangles and relax interior UVs")
 	fs.BoolVar(&alignIslands, "align-islands", false, "rotate each UV island around its centroid to align its minimum-area oriented bounding box to U/V axes")
 	fs.BoolVar(&fixOverlaps, "fix-overlaps", false, "detect cross-island UV triangle overlaps and repack colliding islands into non-overlapping [0,1]^2 space with -margin padding")
@@ -178,9 +194,21 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		projectMode = strings.ToLower(strings.TrimSpace(projectMode))
 		switch projectMode {
-		case "", "smart", "box", "cylinder", "sphere", "unfold", "lscm":
+		case "", "smart", "box", "cylinder", "sphere", "unfold", "lscm", "abf", "follow-quads":
 		default:
-			return usagef("-project must be smart, box, cylinder, sphere, unfold or lscm, got %q", projectMode)
+			return usagef("-project must be smart, box, cylinder, sphere, unfold, lscm, abf or follow-quads, got %q", projectMode)
+		}
+		edgeLengthMode = strings.ToLower(strings.TrimSpace(edgeLengthMode))
+		switch scene.UVEdgeLengthMode(edgeLengthMode) {
+		case scene.UVEdgeLengthEven, scene.UVEdgeLengthLength, scene.UVEdgeLengthAverage:
+		default:
+			return usagef("-edge-length-mode must be even, length or length-average, got %q", edgeLengthMode)
+		}
+		if stretchIters < 1 || stretchIters > 10000 {
+			return usagef("-iterations must be between 1 and 10000, got %d", stretchIters)
+		}
+		if math.IsNaN(stretchBlend) || stretchBlend < 0 || stretchBlend > 1 {
+			return usagef("-blend must be between 0 and 1, got %v", stretchBlend)
 		}
 		seamsMode = strings.ToLower(strings.TrimSpace(seamsMode))
 		switch seamsMode {
@@ -196,6 +224,8 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		uvSizeSet := false
 		uv2SizeSet := false
 		texSizeSet := false
+		stretchFlagsSet := ""
+		edgeLengthSet := false
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
 			case "heatmap":
@@ -212,8 +242,18 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				uv2SizeSet = true
 			case "tex-size":
 				texSizeSet = true
+			case "iterations", "blend", "pin-boundary":
+				stretchFlagsSet = f.Name
+			case "edge-length-mode":
+				edgeLengthSet = true
 			}
 		})
+		if stretchFlagsSet != "" && !minStretch {
+			return usagef("-%s requires -minimize-stretch", stretchFlagsSet)
+		}
+		if edgeLengthSet && projectMode != "follow-quads" {
+			return usagef("-edge-length-mode requires -project follow-quads")
+		}
 		if auditUV2 {
 			if channelSet && channel != 1 {
 				return usagef("-audit-uv2 cannot be combined with -channel %d", channel)
@@ -300,7 +340,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		hasTransform := uvScaleSet || uvOffsetSet || uvRotate != 0 || flipU || flipV || normalizeUV
 		hasUDIM := udimTiles > 0 || udimByMaterial
-		modifying := projectMode != "" || rectifyFlag || alignIslands || fixOverlaps || packFlag || hasTransform || hasUDIM || generateUV2 || copyUVStr != "" || swapUV || dropUV2
+		modifying := projectMode != "" || rectifyFlag || minStretch || alignIslands || fixOverlaps || packFlag || hasTransform || hasUDIM || generateUV2 || copyUVStr != "" || swapUV || dropUV2
 		scenePath := args[0]
 		if out == "" {
 			if modifying {
@@ -314,7 +354,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .png or .glb, got %q", out)
 		}
 		if ext == ".glb" && !modifying {
-			return usagef("-o ending in .glb requires -project, -rectify, -align-islands, -fix-overlaps, -pack, -udim, -udim-by-material, -generate-uv2, -copy-uv, -swap-uv, -drop-uv2, or a UV transform flag")
+			return usagef("-o ending in .glb requires -project, -rectify, -minimize-stretch, -align-islands, -fix-overlaps, -pack, -udim, -udim-by-material, -generate-uv2, -copy-uv, -swap-uv, -drop-uv2, or a UV transform flag")
 		}
 
 		sc, ds, err := loadMeshInput(scenePath)
@@ -349,23 +389,41 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			TexelDensity: texelDensity,
 			NoRotate:     noRotate,
 		}
+		// The unwraps Kiln adds from Blender report distortion before and after; the older modes keep their output unchanged.
+		reportDistortion := projectMode == "abf" || projectMode == "follow-quads" || minStretch
+		if reportDistortion {
+			if d, ok := scene.MeasureBuiltUVDistortion(sc.Built, objectID); ok {
+				doc.DistortionBefore = &d
+			}
+		}
 		if projectMode != "" {
-			projRep, err := scene.ProjectBuiltUVs(sc.Built, objectID, scene.UVProjectOptions{
+			projOpts := scene.UVProjectOptions{
 				Mode:       scene.UVProjectMode(projectMode),
 				AngleLimit: angleLimit,
 				Seams:      scene.UVSeamMode(seamsMode),
 				Axis:       axis,
-				Pack:       packFlag && !hasUDIM && !rectifyFlag,
+				Pack:       packFlag && !hasUDIM && !rectifyFlag && !minStretch,
 				PackOpts:   packOpts,
-			})
+			}
+			if projectMode == "follow-quads" {
+				projOpts.EdgeLength = scene.UVEdgeLengthMode(edgeLengthMode)
+				projOpts.PairQuads = author.UVQuadPairs
+			}
+			projRep, err := scene.ProjectBuiltUVs(sc.Built, objectID, projOpts)
 			if err != nil {
 				return err
 			}
 			doc.Project = string(projRep.Mode)
-			if projectMode == "lscm" {
+			switch projectMode {
+			case "lscm", "abf":
 				doc.Seams = seamsMode
+			case "follow-quads":
+				doc.Seams = seamsMode
+				doc.EdgeLengthMode = edgeLengthMode
 			}
-			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold" || projectMode == "lscm"
+			doc.Quads = projRep.Quads
+			doc.ABFFallbacks = projRep.ABFFallbacks
+			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold" || projectMode == "lscm" || projectMode == "abf" || projectMode == "follow-quads"
 			doc.Charts = projRep.Charts
 		}
 		if rectifyFlag {
@@ -373,6 +431,17 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Rectified = true
+		}
+		if minStretch {
+			msRep, err := scene.MinimizeBuiltUVStretch(sc.Built, objectID, scene.UVMinimizeStretchOptions{
+				Iterations:  stretchIters,
+				Blend:       stretchBlend,
+				PinBoundary: pinBoundary,
+			})
+			if err != nil {
+				return err
+			}
+			doc.MinimizeStretch = &msRep
 		}
 		if alignIslands {
 			alignRep, err := author.AlignBuiltUVIslands(sc.Built, objectID, author.UVAlignOptions{
@@ -417,7 +486,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Packed = true
 			doc.Charts = udimRep.Charts
 			doc.UDIMTiles = udimRep.UDIMTiles
-		} else if packFlag && (projectMode == "" || rectifyFlag) {
+		} else if packFlag && (projectMode == "" || rectifyFlag || minStretch) {
 			packRep, err := scene.PackBuiltUVs(sc.Built, objectID, packOpts)
 			if err != nil {
 				return err
@@ -495,6 +564,11 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("%v", err)
 		}
 		doc.Channel = channel
+		if reportDistortion {
+			if d, ok := scene.MeasureBuiltUVDistortion(sc.Built, objectID); ok {
+				doc.DistortionAfter = &d
+			}
+		}
 
 		if ext == ".glb" {
 			var modelAnims []scenemodel.GLBAnimation
@@ -542,6 +616,22 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 						id, st.HasUV, st.Coverage*100, st.OverlapRatio*100, st.OutOfBoundsTriangles, st.ZeroAreaUVTriangles,
 						st.AreaStretch, st.AngleDistortion, st.TexelDensity, udimSuffix)
 				}
+			}
+			if doc.MinimizeStretch != nil {
+				fmt.Fprintf(a.stdout, "minimize-stretch: l2-stretch %.4f -> %.4f (islands=%d, iterations=%d, blend=%.2f)\n",
+					doc.MinimizeStretch.Before, doc.MinimizeStretch.After, doc.MinimizeStretch.Islands, doc.MinimizeStretch.Iterations, doc.MinimizeStretch.Blend)
+			}
+			if doc.DistortionAfter != nil {
+				var b scene.UVDistortion
+				if doc.DistortionBefore != nil {
+					b = *doc.DistortionBefore
+				}
+				af := *doc.DistortionAfter
+				fmt.Fprintf(a.stdout, "distortion: angle-dist %.4f -> %.4f, area-stretch %.4f -> %.4f, l2-stretch %.4f -> %.4f\n",
+					b.AngleDistortion, af.AngleDistortion, b.AreaStretch, af.AreaStretch, b.L2Stretch, af.L2Stretch)
+			}
+			if doc.ABFFallbacks > 0 {
+				fmt.Fprintf(a.stdout, "abf: %d chart(s) fell back to LSCM\n", doc.ABFFallbacks)
 			}
 			if doc.AlignReport != nil {
 				fmt.Fprintf(a.stdout, "align-islands: %d/%d islands aligned\n", doc.AlignReport.AlignedIslands, doc.AlignReport.Islands)

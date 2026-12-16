@@ -2268,7 +2268,7 @@ kiln vrm [flags] <rigged.glb>
 
 ## kiln uv
 
-Project, unwrap, rectify, align, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap).
+Project, unwrap, rectify, align, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap).
 
 ```sh
 kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -2280,9 +2280,11 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart and -project lscm |
 | `-audit-uv2` |  | audit TEXCOORD\_1 (UV2s) lightmap readiness (shorthand for -channel 1) |
 | `-axis axis` | `y` | symmetry axis (x, y or z) for -project cylinder and -project sphere |
+| `-blend factor` |  | factor (0-1) blending the original UVs back in after -minimize-stretch |
 | `-channel 0` |  | UV channel to audit and render (0 = TEXCOORD\_0, \`1\` = TEXCOORD\_1) |
 | `-copy-uv src:dst` |  | copy UV channel src:dst (0:1 or 1:0) |
 | `-drop-uv2` |  | strip TEXCOORD\_1 (UV2s) from meshes to save VRAM |
+| `-edge-length-mode mode` | `length-average` | grid spacing mode for -project follow-quads: even, length or length-average |
 | `-fix-overlaps` |  | detect cross-island UV triangle overlaps and repack colliding islands into non-overlapping \[0,1\]^2 space with -margin padding |
 | `-flip-u` |  | mirror UVs horizontally around u=0.5 (u' = 1 - u) |
 | `-flip-v` |  | mirror UVs vertically around v=0.5 (v' = 1 - v) |
@@ -2290,18 +2292,21 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-heatmap mode` | `coverage` | UV PNG visualization mode: coverage or stretch |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
+| `-iterations sweeps` | `100` | relaxation sweeps for -minimize-stretch (1-10000) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin margin` | `4` | pixel margin between packed UV islands and atlas border (0-256) |
 | `-margin-audit` |  | audit minimum pixel gutter between distinct UV islands and from the \[0,1\]^2 border against -min-gutter-px at -tex-size |
 | `-min-gutter-px pixels` | `4` | minimum required mipmap bleed margin in pixels for -margin-audit |
+| `-minimize-stretch` |  | relax UV islands to lower L2 texture stretch (Blender's Minimize Stretch), keeping each island's area and centre |
 | `-no-rotate` |  | lock UV island orientation during packing |
 | `-normalize-uv` |  | fit all UVs tightly into \[0,1\]^2 preserving aspect ratio (respects -margin and -uv-size) |
 | `-o file` |  | output UV layout PNG or UV-modified GLB file (default out/\<name>-uv.png, or out/\<name>-uv.glb when modifying UVs) |
 | `-object id` |  | optional object id (and descendants) to inspect or modify instead of the whole scene |
 | `-pack` |  | repack UV islands into \[0,1\]^2 with uniform world-scale texel density |
-| `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere, unfold or lscm |
+| `-pin-boundary` |  | keep island boundary vertices in place during -minimize-stretch |
+| `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads) |
 | `-rectify` |  | straighten UV island boundaries to axis-aligned rectangles and relax interior UVs |
-| `-seams mode` | `auto` | seam cutting mode for -project lscm: auto, sharp or symmetry |
+| `-seams mode` | `auto` | seam cutting mode for -project lscm, abf and the triangles follow-quads leaves out of quads: auto, sharp or symmetry |
 | `-size pixels` | `512` | square output PNG image size in pixels (64-4096) |
 | `-stretch` |  | render stretch heatmap PNG (shorthand for -heatmap stretch) |
 | `-swap-uv` |  | swap UV0 (TEXCOORD\_0) and UV1 (TEXCOORD\_1) and regenerate tangents for the new UV0 |
