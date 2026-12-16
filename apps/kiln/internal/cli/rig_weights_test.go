@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -65,11 +66,19 @@ func TestRigWeightToolsOnSkinnedGLB(t *testing.T) {
 	if rr.Weights.Mirrored == 0 || rr.Weights.MirroredBones == 0 {
 		t.Errorf("mirror = %+v, want mirrored > 0 and mirroredBones > 0", rr.Weights)
 	}
+	if w := rr.Weights; w.MirrorExact+w.MirrorNearest == 0 || len(w.NoMirror) != min(w.MirrorNearest+w.MirrorMissing, 32) {
+		t.Errorf("mirror matches = %d exact, %d nearest, %d missing, %d listed", w.MirrorExact, w.MirrorNearest, w.MirrorMissing, len(w.NoMirror))
+	}
 	if rr.Weights.Normalized != srcRep.Vertices {
 		t.Errorf("normalized = %d, want %d", rr.Weights.Normalized, srcRep.Vertices)
 	}
 	if rr.MaxInfluences > 2 || rr.Weights.MaxInfluences > 2 {
 		t.Errorf("maxInfluences = %d (weights=%d), want <= 2", rr.MaxInfluences, rr.Weights.MaxInfluences)
+	}
+
+	code, st, stderr = runCapture(t, "rig", srcGLB, "-mirror-weights", "x", "-o", filepath.Join(dir, "mirrored.glb"))
+	if code != ExitOK || !strings.Contains(st, "bone pairs:") || !strings.Contains(st, " exact, ") {
+		t.Errorf("rig -mirror-weights: exit %d, want a mirror line\n%s\n%s", code, st, stderr)
 	}
 
 	// Verify the exported GLB actually respects the 2-influence limit and unit weight sum.
@@ -107,6 +116,8 @@ func TestRigWeightToolsFlagValidation(t *testing.T) {
 		{"rig", rigHuman, "-smooth-factor", "1.5"},
 		{"rig", rigHuman, "-mirror-weights", "w"},
 		{"rig", rigHuman, "-mirror-dir", "left"},
+		{"rig", rigHuman, "-mirror-weights", "x", "-mirror-tolerance", "0"},
+		{"rig", rigHuman, "-mirror-weights", "x", "-mirror-tolerance", "NaN"},
 		{"rig", rigHuman, "-transfer-weights", "not-a-glb.obj"},
 	}
 	for _, args := range cases {
