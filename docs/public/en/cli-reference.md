@@ -7657,6 +7657,44 @@ kiln dirtyvc [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-size pixels` | `1024` | bake pixels per side (8-8192) |
 
+## kiln ocean
+
+Bake a Blender Ocean-style Tessendorf FFT ocean into tileable, loopable displacement, normal and foam map sequences and a displaced grid .glb.
+
+```sh
+kiln ocean [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-choppiness factor` | `1` | horizontal crest-sharpening factor (>= 0) |
+| `-damping fraction` | `0.5` | fraction in \[0, 1\] removed from waves travelling against the wind |
+| `-depth metres` | `200` | water depth in metres, slowing long waves in shallow water |
+| `-disp-range metres` |  | displacement encoding range in metres (0 = largest offset across the baked frames) |
+| `-displacement mode` | `xyz` | displacement map mode: xyz (RGB = x, height, z) or height (grayscale) |
+| `-fetch km` | `120` | JONSWAP wind fetch in km |
+| `-foam-coverage threshold` | `0.75` | Jacobian threshold below which foam starts (0 = only where waves fold) |
+| `-fps rate` | `24` | map sequence frame rate |
+| `-frames frames` | `1` | number of map frames to bake (1-10000) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | quantize wave frequencies so the sequence repeats seamlessly after -loop-period |
+| `-loop-period seconds` |  | -loop repeat period in seconds (default frames/fps, so frame N equals frame 0) |
+| `-maps maps` | `displacement,normal,foam` | comma-separated maps to bake: displacement, normal, foam |
+| `-mesh .glb` |  | optional displaced grid .glb at -time |
+| `-out-dir directory` |  | output directory for \<map>\_NNNN.png sequences and ocean.json |
+| `-resolution size` | `64` | FFT grid and map size per side, a power of two (8-1024) |
+| `-seed seed` |  | deterministic integer seed |
+| `-sharpen-peak gamma` | `3.3` | JONSWAP peak enhancement gamma in \[1, 7\] |
+| `-size factor` | `1` | horizontal scale factor of the surface, leaving wave height unchanged |
+| `-smallest-wave metres` | `0.01` | wavelength in metres below which waves are suppressed |
+| `-spatial-size metres` | `50` | simulated tile width in metres; sets the longest wave |
+| `-spectrum spectrum` | `phillips` | wave spectrum: phillips, pierson-moskowitz, jonswap |
+| `-time seconds` |  | simulation time of the first frame and of -mesh in seconds |
+| `-wave-alignment exponent` |  | exponent aligning waves to the wind direction (0 = all directions) |
+| `-wave-direction degrees` |  | wind direction in degrees from +x toward +z |
+| `-wave-scale factor` | `1` | wave height factor |
+| `-wind-velocity m/s` | `30` | wind speed in m/s (0 gives flat water) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
