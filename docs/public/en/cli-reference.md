@@ -8440,6 +8440,30 @@ kiln gridfill [flags] <input.glb>
 | `-offset N` |  | rotate the first grid corner by N loop vertices |
 | `-span N` |  | grid columns N; rows are loop vertices/2 - N (0 = fit the loop's corners) |
 
+## kiln warp
+
+Blender-style Warp modifier: move vertices by the transform from a from point or node to a to point or node, with rotation, scale, falloff within a radius, strength and an optional vertex group.
+
+```sh
+kiln warp [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-falloff shape` | `none` | falloff shape from the from origin to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant |
+| `-from x,y,z` |  | from frame: a world point x,y,z or a node name whose world transform is used |
+| `-group group` |  | vertex group weighting the warp: joint:\<name>, color:r\|g\|b\|a or group:\<name> (default every vertex) |
+| `-groups file` |  | modifier stack file (\*.modifiers.yaml) whose vertexGroups group:\<name> reads |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode blend` | `offset` | blend of partly weighted vertices: offset moves them straight toward the warped position, transform interpolates the transform (Blender's Preserve Volume) |
+| `-o .glb` |  | output .glb file (default out/\<name>-warp.glb) |
+| `-object node` |  | warp only the meshes under this node |
+| `-radius distance` |  | falloff distance in world metres beyond which vertices stay put |
+| `-rotate x,y,z` |  | turn the to frame by x,y,z XYZ Euler degrees |
+| `-scale x,y,z` |  | scale the to frame by x,y,z |
+| `-strength factor` | `1` | warp factor; negative warps by the inverse rotation and scale |
+| `-to x,y,z` |  | to frame: a world point x,y,z or a node name whose world transform is used |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
