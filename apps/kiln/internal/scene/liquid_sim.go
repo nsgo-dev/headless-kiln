@@ -139,6 +139,7 @@ type liquidSim struct {
 }
 
 // BakeLiquid simulates sc as a Blender Mantaflow liquid domain with a FLIP solver and bakes the liquid surface of every frame, extracted from a particle level set, into a flipbook GLB.
+// The solver lives here because NSGo Game's fluid3d is gas-only; move to it once https://github.com/nsgo-dev/nsgo-game/issues/4032 lands.
 func BakeLiquid(sc *Scene, opts LiquidSimOptions) (*LiquidSimResult, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, errors.New("liquidsim needs a built scene")
