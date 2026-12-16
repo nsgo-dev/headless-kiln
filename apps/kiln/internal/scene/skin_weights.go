@@ -1181,7 +1181,7 @@ func TransferSkinWeights(src, dst *scenemodel.Built, opts TransferWeightsOptions
 				reach = opts.Cutoff
 			}
 			best, bestTri := math.Inf(1), int32(-1)
-			bvh.walkOnFace(pt, n, -reach, reach, func(ti int32) bool {
+			bvh.walk(pt, n, -reach, reach, func(ti int32) bool {
 				if t, hit := rayTriSlack(pt, n, &bvh.tris[ti], 1e-6); hit && (math.Abs(t) < best || (math.Abs(t) == best && ti < bestTri)) {
 					best, bestTri = math.Abs(t), ti
 				}
