@@ -295,9 +295,9 @@ func TestExportBVHInputErrors(t *testing.T) {
 func TestEulerFromMat(t *testing.T) {
 	for _, order := range []string{"XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"} {
 		for _, in := range []vec{{0.3, -0.7, 2.1}, {-2.5, 1.2, 0.4}, {1, math.Pi / 2, 0.5}, {0.2, -math.Pi / 2, -1}} {
-			r := axisRot(axisIndex[order[0]], in[0]).mul(axisRot(axisIndex[order[1]], in[1])).mul(axisRot(axisIndex[order[2]], in[2]))
+			r := axisRot(bvhAxisIndex[order[0]], in[0]).mul(axisRot(bvhAxisIndex[order[1]], in[1])).mul(axisRot(bvhAxisIndex[order[2]], in[2]))
 			e := eulerFromMat(r, order, vec{}, false)
-			back := axisRot(axisIndex[order[0]], e[0]).mul(axisRot(axisIndex[order[1]], e[1])).mul(axisRot(axisIndex[order[2]], e[2]))
+			back := axisRot(bvhAxisIndex[order[0]], e[0]).mul(axisRot(bvhAxisIndex[order[1]], e[1])).mul(axisRot(bvhAxisIndex[order[2]], e[2]))
 			for i := range 3 {
 				for j := range 3 {
 					if math.Abs(back[i][j]-r[i][j]) > 1e-9 {
