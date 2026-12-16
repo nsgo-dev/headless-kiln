@@ -8424,6 +8424,22 @@ kiln animbreakdown [flags] <input.glb>
 | `-time seconds` |  | edit the key at this time in seconds (excludes -from/-to; required by breakdown) |
 | `-to seconds` |  | last seconds of the key range to edit, inclusive (with -from) |
 
+## kiln gridfill
+
+Fill open boundary loops with quad grids (Blender Grid Fill: span, offset).
+
+```sh
+kiln gridfill [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop index` | `-1` | fill only open boundary loop index in detection order (-1 = every loop) |
+| `-o file` |  | output GLB file (required) |
+| `-offset N` |  | rotate the first grid corner by N loop vertices |
+| `-span N` |  | grid columns N; rows are loop vertices/2 - N (0 = fit the loop's corners) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
