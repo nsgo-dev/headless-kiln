@@ -161,6 +161,7 @@ const (
 	ModVColor         ModifierType = "vcolor"
 	ModLattice        ModifierType = "lattice"
 	ModVWeight        ModifierType = "vweight"
+	ModLaplacian      ModifierType = "laplacian"
 )
 
 // ModifierStep configures one ordered modifier in a ModifierStackSpec.
@@ -231,6 +232,12 @@ type ModifierStep struct {
 
 	// VWeight configures a vertex weight edit, mix or proximity step; its group: channels name the stack's vertexGroups.
 	VWeight *VWeightSpec `yaml:"vweight,omitempty"`
+
+	// Laplacian deform parameters; axis, degrees and scale rotate and scale the handle about its centroid.
+	Anchor    MaskRef     `yaml:"anchor,omitempty"`
+	Handle    MaskRef     `yaml:"handle,omitempty"`
+	Translate *[3]float64 `yaml:"translate,omitempty"`
+	Repeat    *int        `yaml:"repeat,omitempty"`
 
 	// ShrinkwrapTris lets Go callers provide target triangles directly without loading a file.
 	ShrinkwrapTris [][3][3]float64 `yaml:"-"`
@@ -503,7 +510,7 @@ func ValidateModifierStack(spec *ModifierStackSpec) error {
 				return fmt.Errorf("modifiers[%d] (%s): %w", i, t, err)
 			}
 		}
-		if err := validateModifierStep(t, step); err != nil {
+		if err := validateModifierStep(spec, t, step); err != nil {
 			return fmt.Errorf("modifiers[%d] (%s): %w", i, t, err)
 		}
 		if t == ModVWeight {
@@ -535,7 +542,7 @@ func resolveStepMask(spec *ModifierStackSpec, ref MaskRef) (*MaskSpec, error) {
 	return &ms, nil
 }
 
-func validateModifierStep(t ModifierType, s ModifierStep) error {
+func validateModifierStep(spec *ModifierStackSpec, t ModifierType, s ModifierStep) error {
 	switch t {
 	case ModWeld:
 		if !finiteFloat(s.Distance) || s.Distance <= 0 {
@@ -744,6 +751,12 @@ func validateModifierStep(t ModifierType, s ModifierStep) error {
 		if err := ValidateVWeightSpec(*s.VWeight); err != nil {
 			return err
 		}
+	case ModLaplacian:
+		opts, err := laplacianStepOptions(spec, s)
+		if err != nil {
+			return err
+		}
+		return ValidateLaplacianDeformOptions(opts)
 	default:
 		return fmt.Errorf("unknown modifier type %q", s.Type)
 	}
@@ -900,7 +913,7 @@ func ApplyModifierStackCtx(ctx context.Context, b *scenemodel.Built, spec *Modif
 			if err != nil {
 				return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
 			}
-			if err := applyStackStep(ctx, b, modType, step, maskSpec, spec.VertexGroups, baseDir, mm); err != nil {
+			if err := applyStackStep(ctx, b, spec, modType, step, maskSpec, baseDir, mm); err != nil {
 				return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
 			}
 			syncMutator()
@@ -951,7 +964,7 @@ func resolveRelativePath(baseDir, path string) string {
 	return filepath.Join(baseDir, path)
 }
 
-func applyStackStep(ctx context.Context, b *scenemodel.Built, t ModifierType, s ModifierStep, mask *MaskSpec, groups map[string]MaskSpec, baseDir string, mm *meshMutator) error {
+func applyStackStep(ctx context.Context, b *scenemodel.Built, spec *ModifierStackSpec, t ModifierType, s ModifierStep, mask *MaskSpec, baseDir string, mm *meshMutator) error {
 	switch t {
 	case ModWeld:
 		return applyWeldModifier(ctx, b, s.Distance, mm)
@@ -1216,7 +1229,15 @@ func applyStackStep(ctx context.Context, b *scenemodel.Built, t ModifierType, s 
 		return err
 
 	case ModVWeight:
-		_, err := applyVertexWeights(b, *s.VWeight, groups, mm)
+		_, err := applyVertexWeights(b, *s.VWeight, spec.VertexGroups, mm)
+		return err
+
+	case ModLaplacian:
+		opts, err := laplacianStepOptions(spec, s)
+		if err != nil {
+			return err
+		}
+		_, err = applyLaplacianDeform(ctx, b, opts, mm, "laplacian")
 		return err
 
 	default:
@@ -1282,4 +1303,44 @@ func runMaskedWorldMeshStep(ctx context.Context, b *scenemodel.Built, label stri
 		}
 	}
 	return ws.leave(b, mm, label)
+}
+
+// laplacianStepOptions resolves a laplacian step's anchor and handle masks and its handle transform.
+func laplacianStepOptions(spec *ModifierStackSpec, s ModifierStep) (LaplacianDeformOptions, error) {
+	if !s.Anchor.IsSet() {
+		return LaplacianDeformOptions{}, errors.New("laplacian requires anchor")
+	}
+	if !s.Handle.IsSet() {
+		return LaplacianDeformOptions{}, errors.New("laplacian requires handle")
+	}
+	anchor, err := resolveStepMask(spec, s.Anchor)
+	if err != nil {
+		return LaplacianDeformOptions{}, fmt.Errorf("anchor: %w", err)
+	}
+	handle, err := resolveStepMask(spec, s.Handle)
+	if err != nil {
+		return LaplacianDeformOptions{}, fmt.Errorf("handle: %w", err)
+	}
+	opts := LaplacianDeformOptions{Anchor: []MaskSpec{*anchor}, Handle: []MaskSpec{*handle}, Repeat: DefaultLaplacianRepeat}
+	if s.Translate != nil {
+		opts.Translate = *s.Translate
+	}
+	if s.Repeat != nil {
+		opts.Repeat = *s.Repeat
+	}
+	if s.Degrees != 0 {
+		axis, err := normalizeAxis(s.Axis, "y")
+		if err != nil {
+			return LaplacianDeformOptions{}, err
+		}
+		opts.RotateAxis = map[string][3]float64{"x": {1, 0, 0}, "y": {0, 1, 0}, "z": {0, 0, 1}}[axis]
+		opts.RotateDeg = s.Degrees
+	}
+	if s.Scale != 0 {
+		if !finiteFloat(s.Scale) || s.Scale < 0 {
+			return LaplacianDeformOptions{}, fmt.Errorf("scale must be > 0, got %v", s.Scale)
+		}
+		opts.Scale = [3]float64{s.Scale, s.Scale, s.Scale}
+	}
+	return opts, nil
 }
