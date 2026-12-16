@@ -26,7 +26,8 @@ const referenceIntro = "The commands of `kiln`, with their usage lines and flags
 type referencePage struct {
 	file, title, description string
 	order                    int
-	prefix                   string // the name prefix of the commands the page holds; "" for the overview, which holds every command no other page does
+	prefix                   string   // the name prefix of the commands the page holds; "" for the overview, which holds every command no other page does
+	except                   []string // commands that share the prefix but belong to another family, such as text3d beside the tex commands
 	intro                    string
 }
 
@@ -43,7 +44,7 @@ var referencePages = []referencePage{
 		intro:       "Every `kiln mesh…` command, with its usage line and flags: the procedural mesh generators and the tools that edit, inspect and repair meshes. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.",
 	},
 	{
-		file: "cli-reference-texture.md", title: "Texture commands", order: 52, prefix: "tex",
+		file: "cli-reference-texture.md", title: "Texture commands", order: 52, prefix: "tex", except: []string{"text3d"},
 		description: "The kiln tex commands, procedural texture generators and texture tools, with their usage lines and flags, generated from the command table.",
 		intro:       "Every `kiln tex…` command, with its usage line and flags: the procedural texture generators and the tools that filter, pack, bake and audit textures. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.",
 	},
@@ -57,7 +58,7 @@ func (p referencePage) frontMatter() string {
 // referencePageOf returns the index in referencePages of the page that documents the command name.
 func referencePageOf(name string) int {
 	for i, p := range referencePages {
-		if p.prefix != "" && strings.HasPrefix(name, p.prefix) {
+		if p.prefix != "" && strings.HasPrefix(name, p.prefix) && !slices.Contains(p.except, name) {
 			return i
 		}
 	}
@@ -329,6 +330,7 @@ func TestReferencePageOf(t *testing.T) {
 		"meshtree":   "cli-reference-mesh.md",
 		"texture":    "cli-reference-texture.md",
 		"texwood":    "cli-reference-texture.md",
+		"text3d":     "cli-reference.md",
 		"bakemaps":   "cli-reference.md",
 		"vertexpack": "cli-reference.md",
 	}
