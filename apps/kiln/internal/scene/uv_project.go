@@ -25,6 +25,10 @@ const (
 	UVProjectSphere   UVProjectMode = "sphere"
 	UVProjectUnfold   UVProjectMode = "unfold"
 	UVProjectLSCM     UVProjectMode = "lscm"
+	// UVProjectABF unwraps like UVProjectLSCM but lays each chart out from angles solved by ABF++, Blender's default Angle Based method.
+	UVProjectABF UVProjectMode = "abf"
+	// UVProjectFollowQuads lays quad regions out on straight grids, Blender's Follow Active Quads.
+	UVProjectFollowQuads UVProjectMode = "follow-quads"
 )
 
 const (
@@ -40,8 +44,12 @@ type UVProjectOptions struct {
 	AngleLimit float64       // degrees for smart/lscm mode (default 66, must be in (0, 90))
 	Seams      UVSeamMode    // "auto" (default), "sharp", or "symmetry" for lscm mode
 	Axis       string        // "x", "y" (default), or "z" for cylinder/sphere
-	Pack       bool          // pack islands after projection (always applied for smart, box, unfold, lscm; optional for cylinder/sphere)
+	Pack       bool          // pack islands after projection (always applied for smart, box, unfold, lscm, abf, follow-quads; optional for cylinder/sphere)
 	PackOpts   UVPackOptions // Size, Margin, TexelDensity, NoRotate
+	// EdgeLength spaces follow-quads grids (default UVEdgeLengthAverage).
+	EdgeLength UVEdgeLengthMode
+	// PairQuads joins triangles into the quads follow-quads lays out; that mode requires it.
+	PairQuads UVQuadPairer
 }
 
 // UVProjectReport summarizes what ProjectBuiltUVs generated.
@@ -50,6 +58,10 @@ type UVProjectReport struct {
 	Charts       int           `json:"charts"`
 	Coverage     float64       `json:"coverage"`
 	TexelDensity float64       `json:"texelDensity,omitempty"`
+	// ABFFallbacks counts the abf charts laid out with plain LSCM because ABF did not converge.
+	ABFFallbacks int `json:"abfFallbacks,omitempty"`
+	// Quads counts the quads follow-quads laid out on grids.
+	Quads int `json:"quads,omitempty"`
 }
 
 // ProjectBuiltUVs generates UVs for visible drawables in b (or objectID and its descendants when non-empty) using opts.Mode, packs them when required or requested, expands per-vertex data across seams, and regenerates glTF tangents.
@@ -59,9 +71,16 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 	}
 	mode := UVProjectMode(strings.ToLower(strings.TrimSpace(string(opts.Mode))))
 	switch mode {
-	case UVProjectSmart, UVProjectBox, UVProjectCylinder, UVProjectSphere, UVProjectUnfold, UVProjectLSCM:
+	case UVProjectSmart, UVProjectBox, UVProjectCylinder, UVProjectSphere, UVProjectUnfold, UVProjectLSCM, UVProjectABF, UVProjectFollowQuads:
 	default:
-		return UVProjectReport{}, fmt.Errorf("unknown UV projection mode %q (want smart, box, cylinder, sphere, unfold or lscm)", opts.Mode)
+		return UVProjectReport{}, fmt.Errorf("unknown UV projection mode %q (want smart, box, cylinder, sphere, unfold, lscm, abf or follow-quads)", opts.Mode)
+	}
+	edgeLength, err := validEdgeLengthMode(UVEdgeLengthMode(strings.ToLower(strings.TrimSpace(string(opts.EdgeLength)))))
+	if err != nil {
+		return UVProjectReport{}, err
+	}
+	if mode == UVProjectFollowQuads && opts.PairQuads == nil {
+		return UVProjectReport{}, errors.New("uv project: follow-quads needs a quad pairer")
 	}
 	seams := UVSeamMode(strings.ToLower(strings.TrimSpace(string(opts.Seams))))
 	if seams == "" {
@@ -106,7 +125,8 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 		worldPos  [][][3]float64
 	)
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
-	needsExplicitPack := mode == UVProjectSmart || mode == UVProjectBox || mode == UVProjectUnfold || mode == UVProjectLSCM
+	needsExplicitPack := mode == UVProjectSmart || mode == UVProjectBox || mode == UVProjectUnfold || mode == UVProjectLSCM || mode == UVProjectABF || mode == UVProjectFollowQuads
+	var abfFallbacks, nQuads int
 
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -138,8 +158,9 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 			}
 
 			var (
-				cornerUV [][2]float64
-				triChart []int
+				cornerUV    [][2]float64
+				triChart    []int
+				quadRegions int
 			)
 			switch mode {
 			case UVProjectSmart:
@@ -150,6 +171,14 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 				cornerUV, triChart = unfoldProjectCharts(src, srcWM)
 			case UVProjectLSCM:
 				cornerUV, triChart = lscmProjectCharts(src, srcWM, angleLimit, seams)
+			case UVProjectABF:
+				var fb int
+				cornerUV, triChart, fb = unwrapProjectCharts(src, srcWM, angleLimit, seams, true)
+				abfFallbacks += fb
+			case UVProjectFollowQuads:
+				var nq int
+				cornerUV, triChart, quadRegions, nq = followQuadsProjectCharts(src, srcWM, edgeLength, angleLimit, seams, opts.PairQuads)
+				nQuads += nq
 			case UVProjectCylinder:
 				cornerUV = cylinderProjectUV(src, srcWM, axis)
 			case UVProjectSphere:
@@ -176,6 +205,17 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 			meshes = append(meshes, &p.Mesh)
 			if needsExplicitPack {
 				partCharts := buildExplicitCharts(&p.Mesh, vertChart, partIdx)
+				if mode == UVProjectFollowQuads {
+					// Quad grids keep their axis-aligned orientation; only the LSCM charts of leftover triangles turn to their smallest rectangle.
+					for ci := range partCharts {
+						c := &partCharts[ci]
+						if opts.PackOpts.NoRotate || vertChart[c.verts[0]] < quadRegions {
+							c.pts, c.w, c.h = translateToOrigin(c.pts)
+						} else {
+							c.pts, c.w, c.h = orientMinRect(c.pts)
+						}
+					}
+				}
 				allCharts = append(allCharts, partCharts...)
 			} else if opts.Pack {
 				worldPos = append(worldPos, uvPartWorldPos(d, p, wm, jms))
@@ -187,10 +227,10 @@ func ProjectBuiltUVs(b *scenemodel.Built, objectID string, opts UVProjectOptions
 		return UVProjectReport{}, errors.New("uv project: no visible mesh parts to project")
 	}
 
-	rep := UVProjectReport{Mode: mode}
+	rep := UVProjectReport{Mode: mode, ABFFallbacks: abfFallbacks, Quads: nQuads}
 	switch {
 	case needsExplicitPack:
-		packRep, err := packExplicitCharts(meshes, allCharts, opts.PackOpts, true)
+		packRep, err := packExplicitCharts(meshes, allCharts, opts.PackOpts, mode != UVProjectFollowQuads)
 		if err != nil {
 			return UVProjectReport{}, err
 		}

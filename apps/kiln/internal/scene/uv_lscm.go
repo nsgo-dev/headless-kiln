@@ -46,18 +46,34 @@ type lscmChart struct {
 // solves Least Squares Conformal Maps (Levy et al. 2002) per disk chart, and
 // returns per-corner UVs scaled to world metres alongside per-triangle chart IDs.
 func lscmProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64, seamMode UVSeamMode) ([][2]float64, []int) {
+	cornerUV, triChart, _ := unwrapProjectCharts(m, world, angleLimitDeg, seamMode, false)
+	return cornerUV, triChart
+}
+
+// unwrapProjectCharts is lscmProjectCharts that, with abf set, first solves each chart's angles with ABF++ and lays it out from them, falling back to plain LSCM for the charts ABF cannot solve, whose number it returns.
+func unwrapProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64, seamMode UVSeamMode, abf bool) ([][2]float64, []int, int) {
 	pos, tri, normals, areas, edges := extractWeldedMesh(m, world)
 	triCount := len(tri)
 	if triCount == 0 {
-		return nil, nil
+		return nil, nil, 0
 	}
 	wpos := buildWeldedPositions(m, pos, tri)
 	charts := cutMeshAlongSeams(wpos, tri, normals, areas, edges, angleLimitDeg, seamMode)
 
 	cornerUV := make([][2]float64, triCount*3)
 	triChart := make([]int, triCount)
+	fallbacks := 0
 	for ci, ch := range charts {
-		uvs := solveLSCMChart(ch, normals, areas)
+		var uvs [][2]float64
+		if abf {
+			uvs = solveABFLayout(ch, normals, areas)
+			if uvs == nil {
+				fallbacks++
+			}
+		}
+		if uvs == nil {
+			uvs = solveLSCMChart(ch, normals, areas, nil)
+		}
 		for lt, gt := range ch.tris {
 			triChart[gt] = ci
 			for k := range 3 {
@@ -65,7 +81,7 @@ func lscmProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64
 			}
 		}
 	}
-	return cornerUV, triChart
+	return cornerUV, triChart, fallbacks
 }
 
 // buildWeldedPositions builds the per-welded-vertex 3D position slice from pos and tri.
@@ -757,7 +773,7 @@ func chartDualTreeCutEdges(tri [][3]int, ch lscmChart, boundaryLoop []int, seamE
 // solveLSCMChart computes conformal UV coordinates (scaled to world metres) for
 // one disk chart by assembling the sparse SPD normal equations A^T A x = A^T b
 // from Levy et al. (2002) and solving with Jacobi-preconditioned Conjugate Gradient.
-func solveLSCMChart(ch lscmChart, normals [][3]float64, areas []float64) [][2]float64 {
+func solveLSCMChart(ch lscmChart, normals [][3]float64, areas []float64, angles [][3]float64) [][2]float64 {
 	n := len(ch.vertPos)
 	uvs := make([][2]float64, n)
 	if n < 3 || len(ch.tris) == 0 {
@@ -832,21 +848,29 @@ func solveLSCMChart(ch lscmChart, normals [][3]float64, areas []float64) [][2]fl
 	for lt := range len(ch.localTri) {
 		v0, v1, v2 := ch.localTri[lt][0], ch.localTri[lt][1], ch.localTri[lt][2]
 		p0, p1, p2 := ch.vertPos[v0], ch.vertPos[v1], ch.vertPos[v2]
-		e1 := sub3(p1, p0)
-		e2 := sub3(p2, p0)
-		l1 := norm3(e1)
-		if l1 < 1e-15 {
-			continue
+		var l1, x2, y2, area2 float64
+		if angles != nil {
+			var ok bool
+			if l1, x2, y2, area2, ok = abfTriangleShape(p0, p1, angles[lt]); !ok {
+				continue
+			}
+		} else {
+			e1 := sub3(p1, p0)
+			e2 := sub3(p2, p0)
+			l1 = norm3(e1)
+			if l1 < 1e-15 {
+				continue
+			}
+			xAxis := uvScale3(e1, 1.0/l1)
+			nVec := cross3(e1, e2)
+			area2 = norm3(nVec)
+			if area2 < 1e-18 {
+				continue
+			}
+			yAxis := cross3(uvScale3(nVec, 1.0/area2), xAxis)
+			x2 = uvDot3(e2, xAxis)
+			y2 = uvDot3(e2, yAxis)
 		}
-		xAxis := uvScale3(e1, 1.0/l1)
-		nVec := cross3(e1, e2)
-		area2 := norm3(nVec)
-		if area2 < 1e-18 {
-			continue
-		}
-		yAxis := cross3(uvScale3(nVec, 1.0/area2), xAxis)
-		x2 := uvDot3(e2, xAxis)
-		y2 := uvDot3(e2, yAxis)
 
 		// Local triangle coordinates: (0,0), (l1,0), (x2,y2).
 		dx := [3]float64{x2 - l1, -x2, l1}
