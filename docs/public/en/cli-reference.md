@@ -8177,6 +8177,31 @@ kiln splineik [flags] <input.glb>
 | `-xz-scale mode` | `none` | bone X and Z scale mode: none (rest), bone-original (the clip's), inverse or volume-preserve of the Y stretch |
 | `-y-scale mode` | `fit` | bone Y scale mode: fit stretches each bone to its joints, none keeps the rest scale, bone-original the clip's |
 
+## kiln normaledit
+
+Run Blender's Normal Edit modifier: radial (ellipsoid around a center) or directional (toward a target) custom normals, mixed with the existing ones by factor, angle limit and vertex group.
+
+```sh
+kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center x,y,z` |  | world-space x,y,z point used as -target's origin would be |
+| `-invert-vgroup` |  | use 1 - the -vgroup weight |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix mode` | `copy` | how new normals combine with the existing ones: mode copy, add, subtract or multiply |
+| `-mix-factor factor` | `1` | blend factor in \[0, 1\] from the existing normals (0) to the mixed ones (1) |
+| `-mix-limit degrees` | `180` | largest angle in degrees (0-180) a normal may turn; 180 does not limit |
+| `-mode mode` | `radial` | mode: radial (away from a center) or directional (toward -target or -center) |
+| `-no-polynors` |  | lock polygon normals: keep the triangles' winding and flip normals that face away from their faces, instead of flipping triangles |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step or .fbx (default out/\<name>-normaledit.glb) |
+| `-offset x,y,z` |  | x,y,z in each object's space: radial center without -target or -center, and the start of -parallel directions (default 0,0,0) |
+| `-parallel` |  | directional: make every normal the direction from -offset to the target |
+| `-size x,y,z` |  | radial ellipsoid half extents x,y,z in object space (default half the object's bounding box) |
+| `-target node` |  | node whose origin is the radial center or directional target; its own meshes are left alone |
+| `-vgroup channel` |  | channel scaling -mix-factor per vertex: joint:\<name> (skin weight) or color:r\|g\|b\|a (COLOR\_0 channel) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
