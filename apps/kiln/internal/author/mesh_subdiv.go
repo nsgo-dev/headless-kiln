@@ -784,6 +784,36 @@ func subdivCatmullAllLevels(sm *seamMesh, posID []uint32, creases map[[2]uint32]
 // reconstructCoplanarQuads pairs adjacent coplanar triangles that share an interior non-crease edge
 // (and matching attribute endpoints so UV seams are never bridged) into convex quads.
 func reconstructCoplanarQuads(positions []math3d.Vec3, tris [][3]uint32, posID []uint32, creases map[[2]uint32]bool) []subdivPolyFace {
+	pairs, paired := pairTrianglesIntoQuads(positions, tris, posID, creases, subdivQuadCoplanar)
+	faces := make([]subdivPolyFace, 0, len(pairs)+len(tris)-2*len(pairs))
+	for _, c := range pairs {
+		faces = append(faces, subdivPolyFace{
+			verts: []uint32{c.verts[0], c.verts[1], c.verts[2], c.verts[3]},
+			pids:  []uint32{c.pids[0], c.pids[1], c.pids[2], c.pids[3]},
+		})
+	}
+	for ti, t := range tris {
+		if paired[ti] {
+			continue
+		}
+		faces = append(faces, subdivPolyFace{
+			verts: []uint32{t[0], t[1], t[2]},
+			pids:  []uint32{posID[t[0]], posID[t[1]], posID[t[2]]},
+		})
+	}
+	return faces
+}
+
+// triQuadPair is two triangles (t0 < t1) sharing a diagonal, with the quad loop in the triangles' winding.
+type triQuadPair struct {
+	t0, t1 int
+	verts  [4]uint32
+	pids   [4]uint32
+	score  float64
+}
+
+// pairTrianglesIntoQuads greedily pairs adjacent triangles whose normals agree within minCos into convex quads, best-shaped first; paired marks the triangles used.
+func pairTrianglesIntoQuads(positions []math3d.Vec3, tris [][3]uint32, posID []uint32, creases map[[2]uint32]bool, minCos float64) ([]triQuadPair, []bool) {
 	nt := len(tris)
 	faceNorm := make([][3]float64, nt)
 	for ti, t := range tris {
@@ -806,13 +836,7 @@ func reconstructCoplanarQuads(positions []math3d.Vec3, tris [][3]uint32, posID [
 		}
 	}
 
-	type quadCand struct {
-		t0, t1 int
-		verts  [4]uint32
-		pids   [4]uint32
-		score  float64
-	}
-	var cands []quadCand
+	var cands []triQuadPair
 
 	for pe, refs := range edgeRefs {
 		if len(refs) != 2 || creases[pe] {
@@ -822,7 +846,7 @@ func reconstructCoplanarQuads(positions []math3d.Vec3, tris [][3]uint32, posID [
 		if r0.tri == r1.tri {
 			continue
 		}
-		if dot64(faceNorm[r0.tri], faceNorm[r1.tri]) < subdivQuadCoplanar {
+		if dot64(faceNorm[r0.tri], faceNorm[r1.tri]) < minCos {
 			continue
 		}
 		t0, t1 := tris[r0.tri], tris[r1.tri]
@@ -858,7 +882,7 @@ func reconstructCoplanarQuads(positions []math3d.Vec3, tris [][3]uint32, posID [
 		if tMin > tMax {
 			tMin, tMax = tMax, tMin
 		}
-		cands = append(cands, quadCand{
+		cands = append(cands, triQuadPair{
 			t0:    tMin,
 			t1:    tMax,
 			verts: qVerts,
@@ -867,7 +891,7 @@ func reconstructCoplanarQuads(positions []math3d.Vec3, tris [][3]uint32, posID [
 		})
 	}
 
-	slices.SortFunc(cands, func(a, b quadCand) int {
+	slices.SortFunc(cands, func(a, b triQuadPair) int {
 		if math.Abs(a.score-b.score) > 1e-9 {
 			if a.score > b.score {
 				return -1
@@ -881,28 +905,16 @@ func reconstructCoplanarQuads(positions []math3d.Vec3, tris [][3]uint32, posID [
 	})
 
 	paired := make([]bool, nt)
-	var faces []subdivPolyFace
+	var pairs []triQuadPair
 	for _, c := range cands {
 		if paired[c.t0] || paired[c.t1] {
 			continue
 		}
 		paired[c.t0] = true
 		paired[c.t1] = true
-		faces = append(faces, subdivPolyFace{
-			verts: []uint32{c.verts[0], c.verts[1], c.verts[2], c.verts[3]},
-			pids:  []uint32{c.pids[0], c.pids[1], c.pids[2], c.pids[3]},
-		})
+		pairs = append(pairs, c)
 	}
-	for ti, t := range tris {
-		if paired[ti] {
-			continue
-		}
-		faces = append(faces, subdivPolyFace{
-			verts: []uint32{t[0], t[1], t[2]},
-			pids:  []uint32{posID[t[0]], posID[t[1]], posID[t[2]]},
-		})
-	}
-	return faces
+	return pairs, paired
 }
 
 func isConvexQuad(positions []math3d.Vec3, q [4]uint32, normal [3]float64) bool {

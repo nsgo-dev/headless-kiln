@@ -7523,6 +7523,25 @@ kiln animresample [flags] <input.glb>
 | `-keep-step` |  | preserve STEP interpolation channels untouched instead of resampling to LINEAR |
 | `-o file` |  | output file (.glb), required |
 
+## kiln loopcut
+
+Insert evenly spaced edge loops across a quad edge ring picked by a point or a plane (Blender Loop Cut and Slide).
+
+```sh
+kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-at coordinate` |  | world coordinate of the -axis plane |
+| `-axis axis` |  | cut every ring with an edge crossing the plane axis = -at: x, y or z |
+| `-cuts int` | `1` | evenly spaced loops to insert per ring (1-256) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-near x,y,z` |  | cut the ring of the quad edge closest to this world x,y,z point |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-loopcut.glb) |
+| `-slide [-1, 1]` |  | slide the loops along the ring edges in \[-1, 1\]; positive moves toward +axis with -axis, or toward the larger end of the picked edge's dominant axis with -near |
+| `-smoothness factor` |  | bend new vertices off the straight edges along the surface curvature by this factor (0 keeps them on the edges) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
