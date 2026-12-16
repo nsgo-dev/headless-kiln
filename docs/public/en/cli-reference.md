@@ -8382,6 +8382,27 @@ kiln dqs [flags] <rig.glb|.gltf>
 | `-time seconds` |  | pose time in seconds within -clip; excludes -frame |
 | `-vgroup channel` |  | limit the effect per vertex by a channel: joint:\<name> (its skin weight) or color:r\|g\|b\|a |
 
+## kiln animbreakdown
+
+Insert a breakdown key between two poses, or push, relax, blend to neighbour or ease keys against the poses around them (Blender's pose sliding tools).
+
+```sh
+kiln animbreakdown [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels paths` | `all` | comma-separated paths to edit: translation, rotation, scale, weights, or all |
+| `-clip name` |  | animation clip name to edit (required when the GLB has more than one clip) |
+| `-factor value` | `0.5` | slider value: breakdown \[0,1\] from previous to next key; push \[0,1) and relax \[0,1\], where push undoes relax by the same factor; neighbor and ease \[-1,1\], negative leans left or eases out |
+| `-from seconds` |  | first seconds of the key range to edit, inclusive (with -to) |
+| `-joints names` |  | comma-separated node names to edit (all nodes when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `breakdown` | mode: breakdown (insert or replace the key at -time), push, relax, neighbor or ease |
+| `-o file` |  | output file (.glb), required |
+| `-time seconds` |  | edit the key at this time in seconds (excludes -from/-to; required by breakdown) |
+| `-to seconds` |  | last seconds of the key range to edit, inclusive (with -from) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
