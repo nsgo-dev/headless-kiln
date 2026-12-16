@@ -1,0 +1,211 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var meshdeformCommand = &command{
+	name:    "meshdeform",
+	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Deform a model with a closed low-poly cage bound by mean value coordinates (Blender Mesh Deform modifier)",
+	define:  defineMeshDeform,
+}
+
+type meshdeformResult struct {
+	result
+	Input    string   `json:"input"`
+	Cage     string   `json:"cage"`
+	Deformed string   `json:"deformed,omitempty"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.MeshDeformReport
+}
+
+func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshDeformOptions()
+	var (
+		out      string
+		cagePath string
+		defPath  string
+		animate  bool
+		clip     string
+		fps      int
+		opts     = defaults
+		asJSON   bool
+	)
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-meshdeform.glb); -anim writes .glb only")
+	fs.StringVar(&cagePath, "cage", "", "closed cage `file` (model or scene) at rest, the shape the target binds to (required)")
+	fs.StringVar(&defPath, "deformed", "", "deformed cage `file`: the -cage mesh with its vertices moved, same parts, vertex counts and triangles")
+	fs.BoolVar(&animate, "anim", false, "bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed")
+	fs.StringVar(&clip, "clip", "", "cage clip `name` to bake with -anim (default the first)")
+	fs.IntVar(&fps, "fps", author.MeshDeformDefaultFPS, "sample `rate` of the -anim bake in frames per second (1-240)")
+	fs.StringVar(&opts.Bind, "bind", defaults.Bind, "binding `method`: mvc (mean value coordinates)")
+	fs.Float64Var(&opts.Strength, "strength", defaults.Strength, "blend `factor` in [0, 1] between the input and the full deformation")
+	fs.StringVar(&opts.VGroup, "vgroup", "", "limit the deformation by a per-vertex weight `channel`: joint:<name> (that joint's skin weights) or color:r|g|b|a (a COLOR_0 channel)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("meshdeform takes one model or scene file, got %d arguments", len(args))
+		}
+		cagePath, defPath = strings.TrimSpace(cagePath), strings.TrimSpace(defPath)
+		if cagePath == "" {
+			return usagef("meshdeform needs -cage <cage file>")
+		}
+		if animate == (defPath != "") {
+			return usagef("meshdeform needs exactly one of -deformed <file> and -anim")
+		}
+		if !animate && (clip != "" || fps != author.MeshDeformDefaultFPS) {
+			return usagef("-clip and -fps apply only with -anim")
+		}
+		if fps < 1 || fps > 240 {
+			return usagef("-fps must be in [1, 240], got %d", fps)
+		}
+		var err error
+		if opts.Bind, err = author.ParseMeshDeformBind(opts.Bind); err != nil {
+			return usagef("-bind: %v", err)
+		}
+		if math.IsNaN(opts.Strength) || opts.Strength < 0 || opts.Strength > 1 {
+			return usagef("-strength must be in [0, 1], got %v", opts.Strength)
+		}
+		if err := author.ParseMeshDeformVGroup(opts.VGroup); err != nil {
+			return usagef("-vgroup: %v", err)
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-meshdeform.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+		if animate && format != "glb" {
+			return usagef("-anim bakes morph targets, which only .glb carries; -o %q", out)
+		}
+
+		doc := meshdeformResult{
+			result:   result{Version: jsonVersion, Command: "meshdeform"},
+			Input:    inPath,
+			Cage:     cagePath,
+			Deformed: defPath,
+			Format:   format,
+		}
+		load := func(path string) (*scene.Scene, bool, error) {
+			sc, ds, err := loadMeshInput(path)
+			if err != nil && sc == nil {
+				return nil, false, err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			return sc, !diag.HasErrors(ds) && sc != nil && sc.Built != nil, nil
+		}
+		cageSc, ok, err := load(cagePath)
+		if err != nil || !ok {
+			if err != nil {
+				return usagef("-cage: %v", err)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		var cage *author.MeshDeformCage
+		if animate {
+			if cage, err = author.NewMeshDeformCageClip(cageSc.Built, clip, fps); err != nil {
+				return usagef("%v", err)
+			}
+		} else {
+			defSc, ok, err := load(defPath)
+			if err != nil || !ok {
+				if err != nil {
+					return usagef("-deformed: %v", err)
+				}
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if cage, err = author.NewMeshDeformCage(cageSc.Built, defSc.Built); err != nil {
+				return usagef("%v", err)
+			}
+		}
+
+		sc, ok, err := load(inPath)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		rep, err := author.MeshDeformBuilt(sc.Built, cage, opts)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		doc.MeshDeformReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(sc.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			if outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims); err != nil {
+				return err
+			}
+			if outBytes, err = author.MeshDeformClipGLB(outBytes, cage); err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (cage %d verts/%d tris, %d/%d verts moved, %d outside, max %.4g m", out,
+				rep.CageVertices, rep.CageTriangles, rep.VerticesMoved, rep.VerticesProcessed, rep.VerticesOutside, rep.MaxDisplacement)
+			if rep.Animated {
+				fmt.Fprintf(a.stdout, ", clip %s %d frames", rep.Clip, rep.Frames)
+			}
+			fmt.Fprintf(a.stdout, ", %d bytes)\n", doc.Bytes)
+			for _, w := range rep.Warnings {
+				fmt.Fprintf(a.stderr, "warning: %s\n", w)
+			}
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
