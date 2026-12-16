@@ -46,6 +46,18 @@ type MeshDecimateOptions struct {
 	PreserveBorders bool
 	// RecomputeNormals recomputes smooth weighted vertex normals after decimation (default true).
 	RecomputeNormals bool
+	// Symmetry is Blender's Collapse "Symmetry" axis, x, y or z: each collapse and its mirror image across the mesh's local plane run together, so a mirror-symmetric mesh stays symmetric. Empty disables it.
+	Symmetry string
+	// VGroup is a per-vertex weight channel, joint:<name> or color:r|g|b|a; weighted vertices resist collapse, their cost scaled by 1 + VGroupFactor*(w0+w1) as in Blender.
+	VGroup string
+	// VGroupFactor is the strength of VGroup (Blender's vertex group factor, default 1).
+	VGroupFactor float64
+	// InvertVGroup uses 1 - w for the VGroup weights.
+	InvertVGroup bool
+	// AttrWeight > 0 adds UV, normal and vertex colour quadrics (Hoppe 1999) to the cost: an attribute error of 1% of its range costs as much as moving the surface 1% of the mesh's diagonal at weight 1. It also locks UV and colour seams and part (material) borders unless AllowSeams.
+	AttrWeight float64
+	// AllowSeams lets attribute-aware collapses cross UV seams and part borders.
+	AllowSeams bool
 }
 
 // DefaultMeshDecimateOptions returns the default QEM decimation options.
@@ -56,6 +68,7 @@ func DefaultMeshDecimateOptions() MeshDecimateOptions {
 		MaxError:         0,
 		PreserveBorders:  true,
 		RecomputeNormals: true,
+		VGroupFactor:     1,
 	}
 }
 
@@ -71,6 +84,7 @@ type MeshDecimateReport struct {
 	ReductionRatio      float64    `json:"reductionRatio"`
 	EdgesCollapsed      int        `json:"edgesCollapsed"`
 	MaxCollapseError    float64    `json:"maxCollapseError"`
+	LockedVertices      int        `json:"lockedVertices,omitempty"`
 	BoundsMin           [3]float64 `json:"boundsMin"`
 	BoundsMax           [3]float64 `json:"boundsMax"`
 }
@@ -290,10 +304,11 @@ func mdcmNormalizeOptions(o *MeshDecimateOptions) error {
 	if !mdcmIsFiniteFloat(o.MaxError) || o.MaxError < 0 {
 		return fmt.Errorf("meshdecimate: max-error must be finite and >= 0, got %v", o.MaxError)
 	}
-	return nil
+	return mdcmNormalizeCollapseOptions(o)
 }
 
 type mdcmPartRef struct {
+	d        *scenemodel.Drawable
 	part     *scenemodel.Part
 	wm       math3d.Mat4
 	isIdent  bool
@@ -333,6 +348,7 @@ func DecimateMeshBuilt(b *scenemodel.Built, opts MeshDecimateOptions) (MeshDecim
 			}
 			tc := len(mdcmExtractTriangles(&p.Mesh))
 			parts = append(parts, mdcmPartRef{
+				d:        d,
 				part:     p,
 				wm:       wm,
 				isIdent:  isIdent,
@@ -343,6 +359,10 @@ func DecimateMeshBuilt(b *scenemodel.Built, opts MeshDecimateOptions) (MeshDecim
 	}
 
 	partTargets := mdcmComputePartTargets(parts, totalTris, opts)
+	exts, err := mdcmBuildExts(parts, opts)
+	if err != nil {
+		return MeshDecimateReport{}, err
+	}
 
 	var rep MeshDecimateReport
 	var bMin, bMax [3]float64
@@ -350,7 +370,10 @@ func DecimateMeshBuilt(b *scenemodel.Built, opts MeshDecimateOptions) (MeshDecim
 
 	for i, ref := range parts {
 		p := ref.part
-		vBefore, tBefore, vAfter, tAfter, collapsed, maxErr := mdcmDecimateMesh(&p.Mesh, &p.VertexColors, p.Skin, partTargets[i], opts)
+		vBefore, tBefore, vAfter, tAfter, collapsed, maxErr := mdcmDecimateMesh(&p.Mesh, &p.VertexColors, p.Skin, partTargets[i], opts, exts.part(i))
+		if e := exts.part(i); e != nil {
+			rep.LockedVertices += e.locked
+		}
 		rep.PrimitivesProcessed++
 		rep.VerticesBefore += vBefore
 		rep.TrianglesBefore += tBefore
@@ -378,7 +401,7 @@ func DecimateMeshBuilt(b *scenemodel.Built, opts MeshDecimateOptions) (MeshDecim
 			}
 			lodTris := len(mdcmExtractTriangles(&lod.Mesh))
 			lodTarget := mdcmSingleTarget(lodTris, opts)
-			mdcmDecimateMesh(&lod.Mesh, nil, lod.Skin, lodTarget, opts)
+			mdcmDecimateMesh(&lod.Mesh, nil, lod.Skin, lodTarget, opts, exts.lod(i, li))
 		}
 	}
 
@@ -533,7 +556,7 @@ func mdcmComputePartTargets(parts []mdcmPartRef, totalTris int, opts MeshDecimat
 	return targets
 }
 
-func mdcmDecimateMesh(m *render3d.Mesh, partVColors *[]math3d.Vec4, skin *scenemodel.PartSkin, targetTris int, opts MeshDecimateOptions) (vBefore, tBefore, vAfter, tAfter, collapsed int, maxErr float64) {
+func mdcmDecimateMesh(m *render3d.Mesh, partVColors *[]math3d.Vec4, skin *scenemodel.PartSkin, targetTris int, opts MeshDecimateOptions, ext *mdcmExt) (vBefore, tBefore, vAfter, tAfter, collapsed int, maxErr float64) {
 	origN := len(m.Positions)
 	rawTris := mdcmExtractTriangles(m)
 	vBefore = origN
@@ -689,62 +712,60 @@ func mdcmDecimateMesh(m *render3d.Mesh, partVColors *[]math3d.Vec4, skin *scenem
 	}
 	rev := make([]int, sCount)
 
+	// The Blender Collapse options (symmetry, vertex group, attribute-aware cost, seam locks) live in xs; nil keeps the plain geometric path.
+	xs := newMdcmExtState(ext, m, &pool, spatialID, spatialPos, tris, isBoundary, opts.PreserveBorders)
+	eval := func(a, b int) (mdcmCollapse, bool) {
+		if xs == nil {
+			return mdcmEvalCollapse(a, b, rev, spatialPos, quadrics, isBoundary, opts.PreserveBorders, nil)
+		}
+		return xs.eval(a, b, rev, spatialPos, quadrics)
+	}
+
 	// Initialize deterministic min-heap of candidate edge collapses.
 	pq := make(mdcmHeap, 0, len(edges))
 	for _, e := range edges {
-		if c, ok := mdcmEvalCollapse(e.a, e.b, rev, spatialPos, quadrics, isBoundary, opts.PreserveBorders); ok {
+		if c, ok := eval(e.a, e.b); ok {
 			pq = append(pq, c)
 		}
 	}
 	heap.Init(&pq)
 
-	// Main QEM collapse loop.
-	for liveTris > targetTris && pq.Len() > 0 {
-		item := heap.Pop(&pq).(mdcmCollapse)
-		v0, v1 := item.v0, item.v1
-		if !alive[v0] || !alive[v1] || rev[v0] != item.rev0 || rev[v1] != item.rev1 {
-			continue
+	// execute merges v1 into v0 at pos; undo, when non-nil, records the state it changes so a failed mirror collapse can be rolled back.
+	execute := func(v0, v1 int, pos [3]float64, t float64, undo *mdcmUndo) {
+		if undo != nil {
+			undo.capture(v0, v1, tris, vertTris, spatialPos, quadrics, isBoundary, rev, liveTris, xs)
 		}
-		if opts.MaxError > 0 && item.err > opts.MaxError {
-			break
-		}
-		if opts.PreserveBorders && isBoundary[v0] && isBoundary[v1] {
-			continue
-		}
-
-		// Verify edge (v0, v1) still exists and check topology + foldover constraints.
-		if !mdcmCanCollapse(v0, v1, item.pos, tris, vertTris, spatialPos, liveTris) {
-			continue
-		}
-
-		// Execute collapse: merge v1 into v0 at item.pos.
+		p0, p1 := spatialPos[v0], spatialPos[v1]
 		attrRemap := make(map[int]int, 4)
 		blendedDst := make(map[int]bool, 4)
 
 		for _, ti := range vertTris[v0] {
-			t := &tris[ti]
-			if !t.alive {
+			t0 := &tris[ti]
+			if !t0.alive {
 				continue
 			}
-			i0, i1 := mdcmTriCorner(t.v, v0), mdcmTriCorner(t.v, v1)
+			i0, i1 := mdcmTriCorner(t0.v, v0), mdcmTriCorner(t0.v, v1)
 			if i0 >= 0 && i1 >= 0 {
-				a0, a1 := t.a[i0], t.a[i1]
+				a0, a1 := t0.a[i0], t0.a[i1]
 				if a0 != a1 {
 					if _, exists := attrRemap[a1]; !exists {
 						attrRemap[a1] = a0
 						if !blendedDst[a0] {
-							pool.blendInto(a0, a1, item.t)
+							if undo != nil {
+								undo.saveAttr(&pool, a0)
+							}
+							pool.blendInto(a0, a1, t)
 							blendedDst[a0] = true
 						}
 					}
 				}
-				t.alive = false
+				t0.alive = false
 				liveTris--
 			}
 		}
 
 		// Update v0 state and retire v1.
-		spatialPos[v0] = item.pos
+		spatialPos[v0] = pos
 		quadrics[v0].add(quadrics[v1])
 		isBoundary[v0] = isBoundary[v0] || isBoundary[v1]
 		rev[v0]++
@@ -765,22 +786,23 @@ func mdcmDecimateMesh(m *render3d.Mesh, partVColors *[]math3d.Vec4, skin *scenem
 			}
 			nextIncident = append(nextIncident, ti)
 		}
+		fromV1 := len(nextIncident)
 		for _, ti := range vertTris[v1] {
-			t := &tris[ti]
-			if !t.alive || seenTri[ti] {
+			t1 := &tris[ti]
+			if !t1.alive || seenTri[ti] {
 				continue
 			}
 			for c := range 3 {
-				if t.v[c] == v1 {
-					t.v[c] = v0
+				if t1.v[c] == v1 {
+					t1.v[c] = v0
 				}
-				if mapped, ok := attrRemap[t.a[c]]; ok {
-					t.a[c] = mapped
+				if mapped, ok := attrRemap[t1.a[c]]; ok {
+					t1.a[c] = mapped
 				}
 			}
 			// Guard against any degenerate triangle.
-			if t.v[0] == t.v[1] || t.v[1] == t.v[2] || t.v[2] == t.v[0] {
-				t.alive = false
+			if t1.v[0] == t1.v[1] || t1.v[1] == t1.v[2] || t1.v[2] == t1.v[0] {
+				t1.alive = false
 				liveTris--
 				continue
 			}
@@ -789,15 +811,15 @@ func mdcmDecimateMesh(m *render3d.Mesh, partVColors *[]math3d.Vec4, skin *scenem
 		}
 		vertTris[v0] = nextIncident
 		vertTris[v1] = nil
-
-		collapsed++
-		if item.err > maxErr {
-			maxErr = item.err
+		if xs != nil {
+			xs.merged(v0, v1, p0, p1, pos, attrRemap, nextIncident, fromV1, tris, &pool, undo)
 		}
+	}
 
-		// Push updated collapse candidates for all edges incident to v0 in deterministic order.
-		nbSet := make(map[int]struct{}, len(nextIncident)*2)
-		for _, ti := range nextIncident {
+	// Push updated collapse candidates for all edges incident to v0 in deterministic order.
+	pushNeighbors := func(v0 int) {
+		nbSet := make(map[int]struct{}, len(vertTris[v0])*2)
+		for _, ti := range vertTris[v0] {
 			tv := tris[ti].v
 			for c := range 3 {
 				u := tv[c]
@@ -816,9 +838,105 @@ func mdcmDecimateMesh(m *render3d.Mesh, partVColors *[]math3d.Vec4, skin *scenem
 			if a > b {
 				a, b = b, a
 			}
-			if c, ok := mdcmEvalCollapse(a, b, rev, spatialPos, quadrics, isBoundary, opts.PreserveBorders); ok {
+			if c, ok := eval(a, b); ok {
 				heap.Push(&pq, c)
 			}
+		}
+	}
+
+	canCollapse := func(a, b int, pos [3]float64) bool {
+		return mdcmCanCollapse(a, b, pos, tris, vertTris, spatialPos, liveTris) && (xs == nil || xs.keepsFixed(a, b, tris, vertTris))
+	}
+
+	// Main QEM collapse loop.
+	for liveTris > targetTris && pq.Len() > 0 {
+		item := heap.Pop(&pq).(mdcmCollapse)
+		v0, v1 := item.v0, item.v1
+		if !alive[v0] || !alive[v1] || rev[v0] != item.rev0 || rev[v1] != item.rev1 {
+			continue
+		}
+		if opts.MaxError > 0 && item.err > opts.MaxError {
+			break
+		}
+		if opts.PreserveBorders && isBoundary[v0] && isBoundary[v1] {
+			continue
+		}
+		if xs != nil && xs.fixed != nil && xs.fixed[v0] && xs.fixed[v1] {
+			continue
+		}
+
+		if xs == nil || xs.axis < 0 {
+			// Verify edge (v0, v1) still exists and check topology + foldover constraints.
+			if !canCollapse(v0, v1, item.pos) {
+				continue
+			}
+			execute(v0, v1, item.pos, item.t, nil)
+			collapsed++
+			if item.err > maxErr {
+				maxErr = item.err
+			}
+			pushNeighbors(v0)
+			continue
+		}
+
+		// Symmetry: collapse the edge and its mirror image together so the result stays mirror-symmetric.
+		m0, m1 := xs.mirror[v0], xs.mirror[v1]
+		pos, t := item.pos, item.t
+		if m0 < 0 || m1 < 0 {
+			if !canCollapse(v0, v1, pos) {
+				continue
+			}
+			execute(v0, v1, pos, t, nil)
+			xs.unpair(v0, v1, m0, m1)
+			collapsed++
+			maxErr = max(maxErr, item.err)
+			pushNeighbors(v0)
+			continue
+		}
+		self := (m0 == v0 && m1 == v1) || (m0 == v1 && m1 == v0)
+		shares := m0 == v0 || m0 == v1 || m1 == v0 || m1 == v1
+		if shares {
+			// Both halves end at one vertex, which must lie on the mirror plane.
+			if math.Abs(pos[xs.axis]) > mdcmSymTol && (xs.isFixed(v0) || xs.isFixed(v1)) {
+				continue
+			}
+			pos[xs.axis] = 0
+			if m0 == v1 {
+				t = 0.5
+			}
+		}
+		if !canCollapse(v0, v1, pos) {
+			continue
+		}
+		if self {
+			execute(v0, v1, pos, t, nil)
+			xs.mirror[v0] = v0
+			collapsed++
+			maxErr = max(maxErr, item.err)
+			pushNeighbors(v0)
+			continue
+		}
+		var undo mdcmUndo
+		execute(v0, v1, pos, t, &undo)
+		a, b := xs.find(m0), xs.find(m1)
+		t2 := t
+		if a > b {
+			a, b = b, a
+			t2 = 1 - t
+		}
+		pos2 := pos
+		pos2[xs.axis] = -pos2[xs.axis]
+		if a == b || !alive[a] || !alive[b] || !canCollapse(a, b, pos2) {
+			liveTris = undo.restore(tris, vertTris, spatialPos, quadrics, isBoundary, rev, alive, &pool, xs)
+			continue
+		}
+		execute(a, b, pos2, t2, nil)
+		xs.mirror[v0], xs.mirror[a] = a, v0
+		collapsed += 2
+		maxErr = max(maxErr, item.err)
+		pushNeighbors(v0)
+		if a != v0 {
+			pushNeighbors(a)
 		}
 	}
 
@@ -916,7 +1034,8 @@ func mdcmDecimateMesh(m *render3d.Mesh, partVColors *[]math3d.Vec4, skin *scenem
 	return vBefore, tBefore, len(m.Positions), len(m.Indices) / 3, collapsed, maxErr
 }
 
-func mdcmEvalCollapse(v0, v1 int, rev []int, spatialPos [][3]float64, quadrics []mdcmQuadric, isBoundary []bool, preserveBorders bool) (mdcmCollapse, bool) {
+// extra, when non-nil, adds an attribute cost for placing the merged vertex at pos with attributes blended by t.
+func mdcmEvalCollapse(v0, v1 int, rev []int, spatialPos [][3]float64, quadrics []mdcmQuadric, isBoundary []bool, preserveBorders bool, extra func(pos [3]float64, t float64) float64) (mdcmCollapse, bool) {
 	if v0 == v1 {
 		return mdcmCollapse{}, false
 	}
@@ -939,15 +1058,26 @@ func mdcmEvalCollapse(v0, v1 int, rev []int, spatialPos [][3]float64, quadrics [
 		bestPos = p0
 		bestErr = q.eval(p0)
 		bestT = 0.0
+		if extra != nil {
+			bestErr += extra(p0, 0)
+		}
 	} else if preserveBorders && b1 {
 		bestPos = p1
 		bestErr = q.eval(p1)
 		bestT = 1.0
+		if extra != nil {
+			bestErr += extra(p1, 1)
+		}
 	} else {
 		mid := [3]float64{0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]), 0.5 * (p0[2] + p1[2])}
 		errMid := q.eval(mid)
 		err0 := q.eval(p0)
 		err1 := q.eval(p1)
+		if extra != nil {
+			errMid += extra(mid, 0.5)
+			err0 += extra(p0, 0)
+			err1 += extra(p1, 1)
+		}
 
 		bestPos = mid
 		bestErr = errMid
@@ -971,16 +1101,18 @@ func mdcmEvalCollapse(v0, v1 int, rev []int, spatialPos [][3]float64, quadrics [
 			distFromMid := math.Sqrt(mx*mx + my*my + mz*mz)
 			if distFromMid <= 2.0*edgeLen+1e-3 {
 				errOpt := q.eval(pOpt)
+				optT := 0.5
+				if len2 := dx*dx + dy*dy + dz*dz; len2 > mdcmEps {
+					proj := ((pOpt[0]-p0[0])*dx + (pOpt[1]-p0[1])*dy + (pOpt[2]-p0[2])*dz) / len2
+					optT = max(0.0, min(1.0, proj))
+				}
+				if extra != nil {
+					errOpt += extra(pOpt, optT)
+				}
 				if errOpt+1e-15 < bestErr {
 					bestPos = pOpt
 					bestErr = errOpt
-					len2 := dx*dx + dy*dy + dz*dz
-					if len2 > mdcmEps {
-						proj := ((pOpt[0]-p0[0])*dx + (pOpt[1]-p0[1])*dy + (pOpt[2]-p0[2])*dz) / len2
-						bestT = max(0.0, min(1.0, proj))
-					} else {
-						bestT = 0.5
-					}
+					bestT = optT
 				}
 			}
 		}

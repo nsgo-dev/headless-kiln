@@ -29,6 +29,12 @@ func mdcmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxError         float64
 		preserveBorders  bool
 		recomputeNormals bool
+		symmetry         string
+		vgroup           string
+		vgroupFactor     float64
+		invertVGroup     bool
+		attrWeight       float64
+		allowSeams       bool
 		outPath          string
 		asJSON           bool
 	)
@@ -38,6 +44,12 @@ func mdcmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&maxError, "max-error", defaults.MaxError, "maximum quadric `error` threshold (>= 0; stops early when exceeded)")
 	fs.BoolVar(&preserveBorders, "preserve-borders", defaults.PreserveBorders, "lock open boundary edges so terrain tiles and skirts keep crisp perimeters")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth weighted vertex normals after decimation")
+	fs.StringVar(&symmetry, "symmetry", "", "collapse each edge with its mirror image across the local `axis` plane x, y or z so a symmetric mesh stays symmetric")
+	fs.StringVar(&vgroup, "vgroup", "", "per-vertex weight `channel` whose weighted vertices resist collapse: joint:<name> (that joint's skin weights) or color:r|g|b|a (a COLOR_0 channel)")
+	fs.Float64Var(&vgroupFactor, "vgroup-factor", defaults.VGroupFactor, "strength `f` in [0..1000] of -vgroup: a weighted edge's cost is scaled by 1 + f*(w0+w1)")
+	fs.BoolVar(&invertVGroup, "invert-vgroup", false, "use 1 - w for the -vgroup weights")
+	fs.Float64Var(&attrWeight, "attr-weight", defaults.AttrWeight, "weight `w` (>= 0) of UV, normal and vertex colour error in the collapse cost; > 0 also locks UV seams and part borders")
+	fs.BoolVar(&allowSeams, "allow-seams", false, "with -attr-weight, let collapses cross UV seams and part (material) borders")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -58,6 +70,28 @@ func mdcmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(maxError) || math.IsInf(maxError, 0) || maxError < 0 {
 			return usagef("-max-error must be >= 0, got %v", maxError)
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		switch symmetry {
+		case "", "x", "y", "z":
+		default:
+			return usagef("-symmetry must be x, y or z, got %q", symmetry)
+		}
+		if vgroup == "" && (set["vgroup-factor"] || invertVGroup) {
+			return usagef("-vgroup-factor and -invert-vgroup need -vgroup")
+		}
+		if err := author.ParseMeshDeformVGroup(vgroup); err != nil {
+			return usagef("-vgroup %q must be joint:<name> or color:r|g|b|a", vgroup)
+		}
+		if math.IsNaN(vgroupFactor) || math.IsInf(vgroupFactor, 0) || vgroupFactor < 0 || vgroupFactor > 1000 {
+			return usagef("-vgroup-factor must be in [0..1000], got %v", vgroupFactor)
+		}
+		if math.IsNaN(attrWeight) || math.IsInf(attrWeight, 0) || attrWeight < 0 {
+			return usagef("-attr-weight must be >= 0, got %v", attrWeight)
+		}
+		if allowSeams && attrWeight == 0 {
+			return usagef("-allow-seams needs -attr-weight > 0")
+		}
 
 		opts := author.MeshDecimateOptions{
 			Ratio:            ratio,
@@ -65,6 +99,12 @@ func mdcmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			MaxError:         maxError,
 			PreserveBorders:  preserveBorders,
 			RecomputeNormals: recomputeNormals,
+			Symmetry:         symmetry,
+			VGroup:           vgroup,
+			VGroupFactor:     vgroupFactor,
+			InvertVGroup:     invertVGroup,
+			AttrWeight:       attrWeight,
+			AllowSeams:       allowSeams,
 		}
 
 		rep, err := author.DecimateMeshGLB(args[0], outPath, opts)
