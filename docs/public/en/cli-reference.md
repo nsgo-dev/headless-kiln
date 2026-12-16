@@ -2144,19 +2144,29 @@ kiln clothsim [flags] [input]
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
 | `-floor-y Y` |  | optional horizontal floor plane Y coordinate in metres |
+| `-fluid-density density` |  | density in kg/l of fluid inside (positive, weighing the bottom down) or outside (negative, buoyancy) for a hydrostatic pressure gradient |
 | `-fps fps` | `24` | simulation and animation fps (1-120) |
 | `-frames frames` |  | simulation frames (0 uses 60 static or 24 with -animate; max 600) |
 | `-gravity gravity` | `-9.81` | vertical gravity acceleration in m/s^2 |
+| `-internal-spring-max-diversion degrees` | `45` | cone half-angle in degrees \[0, 90) by which internal spring rays may stray from the inward normal |
+| `-internal-spring-max-length length` |  | longest internal spring length in metres (0 is unlimited) |
+| `-internal-springs` |  | tie each vertex to the opposite side of a closed mesh along its inward normal, as Blender's Internal Springs |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | smoothly blend the last 25% of frames into frame 0 for a seamless loop (needs -animate) |
 | `-o .glb` |  | output .glb file (required) |
 | `-pin mode` |  | pinned vertices mode: top, left, right, corners, top-corners, none (empty uses preset default) |
 | `-preset preset` |  | built-in cloth sheet preset: flag, banner, drape, curtain (default flag when no input mesh is given) |
+| `-pressure pressure` |  | uniform internal air pressure of a closed mesh, positive inflates; any pressure flag turns pressure on, which also holds the rest (or -target-volume) volume |
+| `-pressure-factor factor` | `1` | Blender's pressure\_factor, the same factor as -pressure-scale under its Python name |
+| `-pressure-scale factor` | `1` | Blender's Pressure Scale factor (>= 0) on the volume term and -pressure |
+| `-pressure-vgroup channel` |  | weight the pressure per vertex of the input mesh by a channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 | `-res NX,NY` | `24,24` | grid subdivisions NX,NY (2-256 per axis) for built-in presets |
 | `-seed seed` |  | deterministic integer seed for wind Perlin turbulence |
+| `-shrink-min factor` |  | Blender's Shrinking Factor: springs rest at 1 - factor of their modelled length, in \[-1, 1) |
 | `-size W,H` |  | cloth sheet W,H in metres for built-in presets (empty uses preset default) |
 | `-stiffness stiffness` | `0.9` | PBD constraint stiffness in \[0, 1\] |
 | `-substeps substeps` | `4` | PBD solver substeps per frame (1-64) |
+| `-target-volume volume` |  | volume in cubic metres the pressure holds (0 is the rest volume) |
 | `-thickness thickness` | `0.01` | collision surface offset thickness in metres (>= 0) |
 | `-turbulence turbulence` | `0.3` | Perlin wind turbulence intensity (>= 0, relative to wind speed) |
 | `-wind vx,vy,vz` | `0,0,0` | wind velocity vector vx,vy,vz in m/s |
