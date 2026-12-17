@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 var animbakeCommand = &command{
@@ -24,6 +25,8 @@ type animbakeResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	*anim.AnimCompressReport
+	// Quantize reports the outputs -quantize stored as integers, after compression.
+	Quantize *scene.AnimQuantizeReport `json:"quantize,omitempty"`
 }
 
 func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -37,6 +40,7 @@ func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
 		stripStatic bool
 		dropRest    bool
 		clipList    string
+		quantize    bool
 		asJSON      bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb), which may be the input (default <input stem>.baked.glb)")
@@ -48,6 +52,7 @@ func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&stripStatic, "strip-static", true, "collapse constant tracks down to a single 1-frame keyframe")
 	fs.BoolVar(&dropRest, "drop-rest", false, "drop constant tracks whose value matches the node's rest pose within tolerance")
 	fs.StringVar(&clipList, "clip", "", "optional comma-separated clip `names` to compress (default all clips)")
+	fs.BoolVar(&quantize, "quantize", false, "then store rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -117,6 +122,13 @@ func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
+		if quantize {
+			qrep, qerr := scene.AnimQuantizeReport{}, error(nil)
+			if outGLB, qrep, qerr = scene.QuantizeAnimationGLB(outGLB); qerr != nil {
+				return fail(qerr)
+			}
+			doc.Quantize = &qrep
+		}
 		if err := media.WriteFile(out, outGLB); err != nil {
 			return fail(err)
 		}
@@ -133,6 +145,10 @@ func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprintf(a.stdout, "  clip %q: %.3fs keys=%d->%d (%.1f%%) ch=%d->%d pruned=%d maxPos=%.5gm maxRot=%.4gdeg\n",
 					c.Name, c.Duration, c.KeyframesBefore, c.KeyframesAfter, c.ReductionPercent,
 					c.ChannelsBefore, c.ChannelsAfter, c.ChannelsPruned, c.MaxPosError, c.MaxRotErrorDeg)
+			}
+			if q := doc.Quantize; q != nil {
+				fmt.Fprintf(a.stdout, "  quantized: rotations=%d weights=%d float=%d bytes=%d->%d maxRot=%.4gdeg maxWeight=%.3g\n",
+					q.Rotations, q.Weights, q.FloatRotations+q.FloatWeights, q.BytesBefore, q.BytesAfter, q.MaxRotErrorDeg, q.MaxWeightError)
 			}
 			fmt.Fprintf(a.stdout, "wrote %s\n", out)
 		}

@@ -2049,6 +2049,7 @@ kiln export [flags] <scene.yaml>
 | `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16 |
+| `-quantize-anim` |  | store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
 | `-texture-format format` | `keep` | format of the .glb's textures: keep, png, or jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG |
 | `-unit unit` |  | length unit of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx) |
@@ -4113,6 +4114,7 @@ kiln animbake [flags] <model.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), which may be the input (default \<input stem>.baked.glb) |
 | `-pos-tol metres` | `0.001` | maximum translation error in metres for Douglas-Peucker keyframe decimation |
+| `-quantize` |  | then store rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float |
 | `-rot-tol degrees` | `0.25` | maximum rotation error in degrees for SLERP Douglas-Peucker keyframe decimation |
 | `-scale-tol tolerance` | `0.001` | maximum scale error tolerance for Douglas-Peucker keyframe decimation |
 | `-strip-static` | `true` | collapse constant tracks down to a single 1-frame keyframe |
