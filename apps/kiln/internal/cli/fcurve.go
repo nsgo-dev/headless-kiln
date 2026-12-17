@@ -14,7 +14,7 @@ import (
 var fcurveCommand = &command{
 	name:    "fcurve",
 	args:    "<input.glb>",
-	summary: "Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles) on glTF animation channels and bake them",
+	summary: "Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator) on glTF animation channels and bake them",
 	define:  fcurveDefine,
 }
 
@@ -45,7 +45,7 @@ func fcurveDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		out    string
 		asJSON bool
 	)
-	fs.Var(&mods, "mod", "modifier `spec` kind[:key=value,...], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat|offset|mirror (or before=,after= with none),count=0")
+	fs.Var(&mods, "mod", "modifier `spec` kind[:key=value,...], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat|offset|mirror (or before=,after= with none),count=0; generator:c0=0,c1=1,...,c9,additive=false,index (frame-number polynomial; coefficients given replace the default y=frame); every kind also takes influence=1 and a start=,end= frame range with blendin=,blendout=")
 	fs.StringVar(&clip, "clip", "", "animation clip `name` to modify (all clips when omitted)")
 	fs.StringVar(&node, "node", "*", "node name `glob` selecting the channels to modify")
 	fs.StringVar(&paths, "path", "all", "comma-separated channel `paths`: translation, rotation, scale, weights or all")
