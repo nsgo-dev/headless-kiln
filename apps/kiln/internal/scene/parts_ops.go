@@ -966,6 +966,12 @@ func meshLooseIslands(m render3d.Mesh) [][]int {
 
 // extractSubMesh extracts a compact copy of p containing only the triangles in triIndices.
 func extractSubMesh(p scenemodel.Part, triIndices []int) scenemodel.Part {
+	out, _ := extractSubMeshRemap(p, triIndices)
+	return out
+}
+
+// extractSubMeshRemap is extractSubMesh that also returns, for each vertex of the copy, the index of the vertex of p it came from, so per-vertex data the copy does not carry, such as morph target deltas, can follow it.
+func extractSubMeshRemap(p scenemodel.Part, triIndices []int) (scenemodel.Part, []int) {
 	src := p.Mesh
 	nPos := len(src.Positions)
 	indexed := len(src.Indices) >= 3
@@ -980,6 +986,7 @@ func extractSubMesh(p scenemodel.Part, triIndices []int) scenemodel.Part {
 	hasSkin := p.Skin != nil && len(p.Skin.Joints) == nPos && len(p.Skin.Weights) == nPos
 
 	remap := make(map[int]uint32, len(triIndices)*3)
+	var origin []int
 	var dst render3d.Mesh
 	var dstVC []math3d.Vec4
 	var dstSkin *scenemodel.PartSkin
@@ -993,6 +1000,7 @@ func extractSubMesh(p scenemodel.Part, triIndices []int) scenemodel.Part {
 		}
 		newIdx := uint32(len(dst.Positions))
 		remap[oldIdx] = newIdx
+		origin = append(origin, oldIdx)
 		dst.Positions = append(dst.Positions, src.Positions[oldIdx])
 		if hasNormals {
 			dst.Normals = append(dst.Normals, src.Normals[oldIdx])
@@ -1043,7 +1051,7 @@ func extractSubMesh(p scenemodel.Part, triIndices []int) scenemodel.Part {
 	out.VertexColors = dstVC
 	out.Skin = dstSkin
 	out.LODs = nil
-	return out
+	return out, origin
 }
 
 func countBuiltStats(b *scenemodel.Built) (verts, tris int, skinned bool) {

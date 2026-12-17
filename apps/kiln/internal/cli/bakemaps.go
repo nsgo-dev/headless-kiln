@@ -389,7 +389,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if setMode != "" {
-			for _, f := range []string{"tile", "cage", "material-preset", "lods"} {
+			for _, f := range []string{"tile", "cage", "material-preset"} {
 				if set[f] {
 					return usagef("-%s cannot be used with -sets, which bakes one map set per texture set", f)
 				}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -260,6 +261,147 @@ func TestBakeMapsSetsRejectsBadOptions(t *testing.T) {
 	for _, spec := range []string{"body", "body=3", "=64", "body=64,body=128"} {
 		if _, err := ParseBakeSetSizes(spec); err == nil {
 			t.Errorf("ParseBakeSetSizes(%q): expected an error", spec)
+		}
+	}
+}
+
+// udimMorphLODLow is one low-poly part with the body box in tile 1001 and the hair box in 1002, a "blink" morph target whose deltas follow each vertex's position, and a coarser LOD level that keeps half of each box's triangles; and a second part, a box wholly in tile 1003, with the same target and level.
+func udimMorphLODLow(t *testing.T) *scenemodel.Built {
+	t.Helper()
+	white := scenemodel.Material{Name: "skin", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}
+	span := joinMeshes(setsBox(-1, 0, 1), setsBox(1, 1, 1))
+	far := setsBox(3, 2, 1)
+	coarse := func(m render3d.Mesh, boxes int) render3d.Mesh {
+		c := m
+		c.Indices = nil
+		for b := range boxes {
+			c.Indices = append(c.Indices, m.Indices[36*b:36*b+18]...)
+		}
+		return c
+	}
+	parts := []scenemodel.Part{
+		{Mesh: span, MeshID: 1, Material: white, MaterialID: 1},
+		{Mesh: far, MeshID: 2, Material: white, MaterialID: 1},
+	}
+	for pi, boxes := range []int{2, 1} {
+		p := &parts[pi]
+		c := coarse(p.Mesh, boxes)
+		p.LODs = []scenemodel.PartLOD{
+			{Mesh: p.Mesh, MeshID: p.MeshID, MinScreenRatio: 0.25, Triangles: uint32(len(p.Mesh.Indices) / 3), Vertices: uint32(len(p.Mesh.Positions))},
+			{Mesh: c, MeshID: 3 + uint32(pi), MinScreenRatio: 0, Triangles: uint32(len(c.Indices) / 3), Vertices: uint32(len(c.Positions))},
+		}
+	}
+	b := setsBuilt("low", parts...)
+	b.Meshes = 5
+	d := b.Drawables[0]
+	for pi := range d.Parts {
+		pos := d.Parts[pi].Mesh.Positions
+		dp, dn := make([]math3d.Vec3, len(pos)), make([]math3d.Vec3, len(pos))
+		for i, p := range pos {
+			dp[i] = math3d.Vec3{Y: 0.1 * p.X}
+			dn[i] = math3d.Vec3{Z: 0.01 * p.X}
+		}
+		if err := d.SetMorphTargets(pi, []scenemodel.MorphTarget{{Name: "blink", Positions: dp, Normals: dn}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.SetMorphWeights([]float32{0.25}); err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestBakeMapsUDIMSetsCarryMorphsAndLODs splits a morphing part with a coarser LOD level across two UDIM tiles and moves another out of its tile: every piece keeps the morph target on its own vertices and a coarser level cut from the source level in the same tile.
+func TestBakeMapsUDIMSetsCarryMorphsAndLODs(t *testing.T) {
+	low := udimMorphLODLow(t)
+	res, err := BakeMaps(setsHigh(), low, setsOpts(BakeSetsUDIM))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Sets) != 3 || res.Sets[0].Name != "1001" || res.Sets[1].Name != "1002" || res.Sets[2].Name != "1003" {
+		t.Fatalf("sets = %+v, want 1001, 1002 and 1003", res.Sets)
+	}
+	d := low.Drawables[0]
+	if len(d.Parts) != 3 {
+		t.Fatalf("got %d parts, want the split body and hair and the moved box", len(d.Parts))
+	}
+	if names, w := d.MorphTargetNames(), d.MorphWeights(); len(names) != 1 || names[0] != "blink" || len(w) != 1 || w[0] != 0.25 {
+		t.Fatalf("drawable morphs %v weights %v, want blink at 0.25", names, w)
+	}
+	ids := map[uint32]bool{}
+	for pi, p := range d.Parts {
+		targets := d.MorphTargets(pi)
+		if len(targets) != 1 || len(targets[0].Positions) != len(p.Mesh.Positions) || len(targets[0].Normals) != len(p.Mesh.Positions) {
+			t.Fatalf("part %d lost its morph target: %+v", pi, targets)
+		}
+		for i, pos := range p.Mesh.Positions {
+			if want := (math3d.Vec3{Y: 0.1 * pos.X}); targets[0].Positions[i] != want {
+				t.Fatalf("part %d vertex %d morph delta %v, want %v from its own position", pi, i, targets[0].Positions[i], want)
+			}
+			if want := (math3d.Vec3{Z: 0.01 * pos.X}); targets[0].Normals[i] != want {
+				t.Fatalf("part %d vertex %d normal delta %v, want %v", pi, i, targets[0].Normals[i], want)
+			}
+		}
+		if len(p.LODs) != 2 {
+			t.Fatalf("part %d has %d LOD levels, want 2", pi, len(p.LODs))
+		}
+		lv0, lv1 := p.LODs[0], p.LODs[1]
+		if lv0.MeshID != p.MeshID || len(lv0.Mesh.Positions) != len(p.Mesh.Positions) || lv0.MinScreenRatio != 0.25 {
+			t.Errorf("part %d level 0 does not match its part: mesh %d/%d", pi, lv0.MeshID, p.MeshID)
+		}
+		if lv1.Triangles != 6 || len(lv1.Mesh.Indices) != 18 || int(lv1.Vertices) != len(lv1.Mesh.Positions) {
+			t.Errorf("part %d level 1 has %d triangles (%d indices), want half its box", pi, lv1.Triangles, len(lv1.Mesh.Indices))
+		}
+		for _, uv := range lv1.Mesh.UVs {
+			if uv.X < 0 || uv.X > 1 || uv.Y < 0 || uv.Y > 1 {
+				t.Fatalf("part %d level 1 UV %v was not moved into 0..1", pi, uv)
+			}
+		}
+		for _, id := range []uint32{p.MeshID, lv1.MeshID} {
+			if ids[id] {
+				t.Errorf("part %d reuses mesh ID %d", pi, id)
+			}
+			ids[id] = true
+		}
+	}
+	// The pieces of a level lie where the source level drew them: the body piece's level on the left box, the hair's on the right.
+	if x := d.Parts[0].LODs[1].Mesh.Positions[0].X; x > 0 {
+		t.Errorf("tile 1001 level 1 lies at x = %v, want the body box", x)
+	}
+	if x := d.Parts[1].LODs[1].Mesh.Positions[0].X; x < 0 {
+		t.Errorf("tile 1002 level 1 lies at x = %v, want the hair box", x)
+	}
+
+	data, _, err := ExportGLB(low, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prims := 0
+	for _, m := range g.Meshes {
+		for _, prim := range m.Primitives {
+			prims++
+			if len(prim.Targets) != 1 || len(prim.Targets[0].Positions) != len(prim.Positions) {
+				t.Errorf("exported primitive has %d morph targets, want blink on its own vertices", len(prim.Targets))
+			}
+		}
+	}
+	if prims != 3 {
+		t.Errorf("exported %d primitives, want 3", prims)
+	}
+
+	again, err := BakeMaps(setsHigh(), udimMorphLODLow(t), setsOpts(BakeSetsUDIM))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, s := range res.Sets {
+		for m, img := range s.Images {
+			if !bytes.Equal(img.Pix, again.Sets[i].Images[m].Pix) {
+				t.Errorf("set %s map %s is not deterministic", s.Name, m)
+			}
 		}
 	}
 }
