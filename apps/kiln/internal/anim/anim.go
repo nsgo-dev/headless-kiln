@@ -114,6 +114,10 @@ type Clip struct {
 	// pointer plays the KHR_animation_pointer channels of the models' glTF clips, which NSGo Game cannot load (https://github.com/nsgo-dev/nsgo-game/issues/4033), on the tracks in pointerTracks; nil when no clip the cutscene plays has any.
 	pointer       *scene.PointerPlayer
 	pointerTracks []pointerTrack
+
+	// played is the cutscene the player plays, with the generated tracks, and newPlayer binds another player to the scene the way Load bound it, for SampleCameras to play one camera track alone.
+	played    cutscene.Cutscene
+	newPlayer func(cutscene.Cutscene) (*cutscene.TimelinePlayer, error)
 }
 
 // pointerTrack is the glTF clips of one animation track, in the order the timeline player selects among them.
@@ -235,19 +239,24 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 	// Keep generated tracks private to playback so diagnostics and exports retain the authored track indices.
 	c.Tracks = slices.Concat(c.Tracks, states)
 	clip.bindPointers(c.Tracks)
-	p, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{
-		Scene3D:      target,
-		FS:           playerFS,
-		CutscenePath: cutsceneRel,
-		LoadAnimation: func(p string) (*resource.Animation, error) {
-			if a := l.anims[p]; a != nil {
-				return a.Anim, nil
-			}
-			return nil, fmt.Errorf("animation %q was not loaded", p)
-		},
-		// Model states play through the extra animation tracks. Unresolved states were diagnosed during loading.
-		OnActorState: func(string, string) {},
-	})
+	clip.played = c
+	clip.newPlayer = func(cs cutscene.Cutscene) (*cutscene.TimelinePlayer, error) {
+		t := *target
+		return cutscene.NewTimelinePlayer(cs, cutscene.TimelineTarget{
+			Scene3D:      &t,
+			FS:           playerFS,
+			CutscenePath: cutsceneRel,
+			LoadAnimation: func(p string) (*resource.Animation, error) {
+				if a := l.anims[p]; a != nil {
+					return a.Anim, nil
+				}
+				return nil, fmt.Errorf("animation %q was not loaded", p)
+			},
+			// Model states play through the extra animation tracks. Unresolved states were diagnosed during loading.
+			OnActorState: func(string, string) {},
+		})
+	}
+	p, err := clip.newPlayer(c)
 	if err != nil {
 		l.rejected(err)
 		return nil, l.sorted(), nil

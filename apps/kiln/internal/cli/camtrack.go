@@ -3,6 +3,7 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 
@@ -34,6 +35,10 @@ type camTrackResult struct {
 	Radius    float64    `json:"radius"`
 	Loop      bool       `json:"loop,omitempty"`
 	Shake     float64    `json:"shake,omitempty"`
+	// FocalLength is the focal length -focal-mm keyed.
+	FocalLength float64 `json:"focalLength,omitempty"`
+	// Lens is the lens sidecar -focus-target and -fstop wrote.
+	Lens string `json:"lens,omitempty"`
 }
 
 func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -56,6 +61,9 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 		seed       int64
 		loop       bool
 		asJSON     bool
+		focalMM    float64
+		focusOn    string
+		fstop      float64
 	)
 	fs.StringVar(&out, "o", "", "output timeline cutscene `file` (*.cutscene.yaml, required)")
 	fs.StringVar(&preset, "preset", anim.CamPresetOrbit, "camera rig preset `name`: "+strings.Join(anim.AllCamPresets, ", "))
@@ -73,6 +81,9 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&shake, "shake", 0, "Perlin camera shake amplitude in world `units` (0 disables shake except handheld default)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic `seed` for handheld breathing and camera shake Perlin noise")
 	fs.BoolVar(&loop, "loop", false, "make the camera motion repeat seamlessly (t=duration matches t=0)")
+	fs.Float64Var(&focalMM, "focal-mm", 0, "key the lens as a focal length in `mm` on a 36x24 mm sensor instead of -fov (the cutscene's focalLength)")
+	fs.StringVar(&focusOn, "focus-target", "", "object `id` the camera keeps in focus, written to the lens sidecar <stem>.lens.yaml beside -o, since NSGo Game cutscenes have no focus field; export -cameras reads it")
+	fs.Float64Var(&fstop, "fstop", 0, "lens aperture as an f-`number`, written to the lens sidecar beside -o; export -cameras reads it")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -85,14 +96,26 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		elevSet := false
 		angleSet := false
+		fovSet := false
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
 			case "elevation":
 				elevSet = true
 			case "angle-deg":
 				angleSet = true
+			case "fov":
+				fovSet = true
 			}
 		})
+		if fovSet && focalMM != 0 {
+			return usagef("-fov and -focal-mm cannot be used together")
+		}
+		if math.IsNaN(focalMM) || math.IsInf(focalMM, 0) || focalMM < 0 {
+			return usagef("-focal-mm must be positive, got %v", focalMM)
+		}
+		if math.IsNaN(fstop) || math.IsInf(fstop, 0) || fstop < 0 {
+			return usagef("-fstop must be positive, got %v", fstop)
+		}
 
 		opts := anim.CameraTrackOptions{
 			Preset:        preset,
@@ -107,6 +130,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 			ElevationDeg:  elevation,
 			HasElevation:  elevSet,
 			FOV:           fov,
+			FocalMM:       focalMM,
 			Shake:         shake,
 			Seed:          seed,
 			Loop:          loop,
@@ -166,6 +190,9 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 				opts.Scene = relativeSceneRef(out, inPath)
 			}
 
+			if focusOn != "" && sc.LookupNode(focusOn).Node == nil {
+				return usagef("-focus-target %q names no object in %s", focusOn, inPath)
+			}
 			if bounds, ok, err := scene.SubjectBounds(sc.Built, ""); err == nil && ok {
 				b := bounds
 				opts.Bounds = &b
@@ -184,6 +211,16 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if err := writeBytesAtomic(out, built.YAML); err != nil {
 			return err
+		}
+		if focusOn != "" || fstop > 0 {
+			lens, err := anim.EncodeLens(built.Report.Camera, anim.Lens{FocusTarget: focusOn, FStop: fstop})
+			if err != nil {
+				return err
+			}
+			doc.Lens = anim.LensPath(out)
+			if err := writeBytesAtomic(doc.Lens, lens); err != nil {
+				return err
+			}
 		}
 
 		// Validate the generated cutscene against the loaded 3D scene when one was supplied.
@@ -210,6 +247,7 @@ func defineCamTrack(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Radius = built.Report.Radius
 		doc.Loop = built.Report.Loop
 		doc.Shake = built.Report.Shake
+		doc.FocalLength = built.Report.FocalLength
 
 		if asJSON {
 			return a.finish(true, &doc, &doc.result)
