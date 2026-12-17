@@ -1,0 +1,252 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// occluderScene is a 10 x 6 x 8 m building, a 4 m fence 5 cm thick and a 1 m crate.
+const occluderScene = `version: 4
+name: yard
+layers:
+  - name: main
+    objects:
+      - id: house
+        mesh: box
+        x: 2
+        "y": 3
+        rotY: 0.5
+        scaleX: 10
+        scaleY: 6
+        scaleZ: 8
+      - id: fence
+        mesh: box
+        x: 12
+        "y": 1
+        scaleX: 4
+        scaleY: 2
+        scaleZ: 0.05
+      - id: crate
+        mesh: box
+        x: -8
+        "y": 0.5
+`
+
+func runOccluder(t *testing.T, args ...string) occluderResult {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if code := Run(append([]string{"occluder"}, append(args, "-json")...), nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("kiln occluder %v: exit %d, stderr %s, stdout %s", args, code, stderr.String(), stdout.String())
+	}
+	var res occluderResult
+	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+		t.Fatalf("decode %s: %v", stdout.String(), err)
+	}
+	if !res.OK {
+		t.Fatalf("kiln occluder %v: not ok: %s", args, stdout.String())
+	}
+	return res
+}
+
+func occluderObjectByID(t *testing.T, res occluderResult, id string) occluderObject {
+	t.Helper()
+	for _, o := range res.Objects {
+		if o.Object == id {
+			return o
+		}
+	}
+	t.Fatalf("no object %q in %+v", id, res.Objects)
+	return occluderObject{}
+}
+
+func TestOccluderCLIBoxWritesValidScene(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "yard.scene.yaml")
+	if err := os.WriteFile(path, []byte(occluderScene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res := runOccluder(t, path, "-mode", "box", "-write-scene")
+	house := occluderObjectByID(t, res, "house")
+	if house.Skipped != "" || !house.Written || house.VolumeRatio < 0.9 || house.VolumeRatio >= 1 || house.AreaRatio <= 0 {
+		t.Fatalf("house: %+v", house)
+	}
+	for _, id := range []string{"fence", "crate"} {
+		if o := occluderObjectByID(t, res, id); o.Skipped == "" || o.Written {
+			t.Errorf("%s got an occluder: %+v", id, o)
+		}
+	}
+
+	// The written scene parses and builds with NSGo Game, with the house's occluder inside its unit box.
+	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+	if err != nil {
+		t.Fatalf("load written scene: %v %v", err, ds)
+	}
+	if len(sc.Built.Occluders) != 1 {
+		t.Fatalf("built %d occluders, want 1", len(sc.Built.Occluders))
+	}
+	occ := sc.Built.Occluders[0]
+	if occ.Object != "house" || occ.Mode != sceneformat.OccluderBox {
+		t.Fatalf("occluder %s %s", occ.Object, occ.Mode)
+	}
+	b := occ.LocalBounds
+	for _, v := range []float32{b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z} {
+		if v < -0.5 || v > 0.5 {
+			t.Fatalf("occluder bounds %+v leave the unit box", b)
+		}
+	}
+	// 5 cm clearance on the 6 m axis is 0.05/6 in local units.
+	if b.Max.Y > 0.5-0.05/6+1e-5 || b.Max.Y < 0.45 {
+		t.Errorf("occluder top %v, want 5 cm under the roof", b.Max.Y)
+	}
+
+	// A second run keeps the occluder it wrote.
+	before, _ := os.ReadFile(path)
+	again := runOccluder(t, path, "-mode", "box", "-write-scene")
+	if o := occluderObjectByID(t, again, "house"); o.Skipped == "" || o.Written {
+		t.Errorf("second run replaced the occluder: %+v", o)
+	}
+	after, _ := os.ReadFile(path)
+	if !bytes.Equal(before, after) {
+		t.Errorf("second run changed the scene:\n%s", after)
+	}
+}
+
+func TestOccluderCLIVoxelWritesModelOccluders(t *testing.T) {
+	for _, mode := range []string{"voxel", "inner-hull"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "yard.scene.yaml")
+			if err := os.WriteFile(path, []byte(occluderScene), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := filepath.Join(dir, "occluders")
+			res := runOccluder(t, path, "-mode", mode, "-write-scene", "-o", out)
+			house := occluderObjectByID(t, res, "house")
+			if house.Model != filepath.Join(out, "house.occluder.glb") || !house.Written {
+				t.Fatalf("house: %+v", house)
+			}
+			raw, _ := os.ReadFile(path)
+			if !strings.Contains(string(raw), "house_occluder") || !strings.Contains(string(raw), "occluders/house.occluder.glb") {
+				t.Fatalf("scene lacks the occluder child:\n%s", raw)
+			}
+			sc, ds, err := scene.Load(path, scene.LoadOptions{})
+			if err != nil {
+				t.Fatalf("load written scene: %v %v", err, ds)
+			}
+			if len(sc.Built.Occluders) == 0 {
+				t.Fatal("no occluders built")
+			}
+			for _, occ := range sc.Built.Occluders {
+				if occ.Object != "house_occluder" || occ.Mode != sceneformat.OccluderModel {
+					t.Fatalf("occluder %s %s", occ.Object, occ.Mode)
+				}
+				// The child inherits the house's transform, so its mesh sits in the house's unit box.
+				b := occ.LocalBounds
+				for _, v := range []float32{b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z} {
+					if v < -0.5 || v > 0.5 {
+						t.Fatalf("occluder bounds %+v leave the unit box", b)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestOccluderCLIModelEmbedsNode(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := filepath.Join(dir, "yard.scene.yaml")
+	if err := os.WriteFile(scenePath, []byte(occluderScene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	glb := filepath.Join(dir, "yard.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"export", scenePath, "-o", glb}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("export: %d %s", code, stderr.String())
+	}
+	out := filepath.Join(dir, "yard_occ.glb")
+	res := runOccluder(t, glb, "-mode", "inner-hull", "-o", out)
+	if res.Output != out || res.Node != "occluder" {
+		t.Fatalf("result %+v", res)
+	}
+
+	// A scene draws the model and marks its occluder node as a model occluder.
+	use := `version: 4
+name: use
+layers:
+  - name: main
+    objects:
+      - id: yard
+        model: yard_occ.glb
+        children:
+          - id: yard_occ
+            model: yard_occ.glb
+            modelNode: occluder
+            occluder:
+              mode: model
+`
+	usePath := filepath.Join(dir, "use.scene.yaml")
+	if err := os.WriteFile(usePath, []byte(use), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sc, ds, err := scene.Load(usePath, scene.LoadOptions{})
+	if err != nil {
+		t.Fatalf("load: %v %v", err, ds)
+	}
+	if len(sc.Built.Occluders) != 1 || sc.Built.Occluders[0].Object != "yard_occ" {
+		t.Fatalf("occluders %+v", sc.Built.Occluders)
+	}
+
+	// The occluder node is in the model's space: running again on the written model refuses to stack a second one.
+	again := runOccluder(t, out, "-mode", "inner-hull")
+	if o := occluderObjectByID(t, again, "yard_occ"); o.Skipped == "" {
+		t.Errorf("second run fitted another occluder: %+v", o)
+	}
+}
+
+func TestOccluderCLIDeterministic(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "yard.scene.yaml")
+	if err := os.WriteFile(path, []byte(occluderScene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var first []byte
+	for i := range 2 {
+		out := filepath.Join(dir, "occ", string(rune('a'+i)))
+		runOccluder(t, path, "-mode", "voxel", "-o", out)
+		data, err := os.ReadFile(filepath.Join(out, "house.occluder.glb"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			first = data
+		} else if !bytes.Equal(first, data) {
+			t.Error("two runs wrote different occluder models")
+		}
+	}
+}
+
+func TestOccluderCLIUsageErrors(t *testing.T) {
+	cases := [][]string{
+		{"occluder"},
+		{"occluder", "a.glb", "-mode", "sphere"},
+		{"occluder", "a.glb", "-shrink", "-1"},
+		{"occluder", "a.glb", "-write-scene"},
+		{"occluder", "a.glb", "-o", "a.obj"},
+		{"occluder", "a.scene.yaml", "-o", "dir"},
+		{"occluder", "a.scene.yaml", "-mode", "voxel", "-write-scene"},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Errorf("Run(%v) = %d, want ExitUsage; stderr=%s", args, code, stderr.String())
+		}
+	}
+}

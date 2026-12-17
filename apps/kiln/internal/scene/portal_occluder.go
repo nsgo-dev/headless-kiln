@@ -189,32 +189,7 @@ func BuildPortalGraphTriangles(inputTris [][3][3]float64, opts PortalOptions) (*
 		return out, nil
 	}
 
-	// Filter degenerate triangles and compute unit normals + world bounds.
-	validTris := make([][3][3]float64, 0, len(inputTris))
-	triNormals := make([][3]float64, 0, len(inputTris))
-	bMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-	bMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, t := range inputTris {
-		e1 := sub3(t[1], t[0])
-		e2 := sub3(t[2], t[0])
-		cr := cross3(e1, e2)
-		nLen := math.Sqrt(dot3(cr, cr))
-		if nLen <= 1e-10 {
-			continue
-		}
-		validTris = append(validTris, t)
-		triNormals = append(triNormals, [3]float64{cr[0] / nLen, cr[1] / nLen, cr[2] / nLen})
-		for _, v := range t {
-			for a := range 3 {
-				if v[a] < bMin[a] {
-					bMin[a] = v[a]
-				}
-				if v[a] > bMax[a] {
-					bMax[a] = v[a]
-				}
-			}
-		}
-	}
+	validTris, triNormals, bMin, bMax := solidTriangles(inputTris)
 	if len(validTris) == 0 {
 		return out, nil
 	}
@@ -231,92 +206,17 @@ func BuildPortalGraphTriangles(inputTris [][3][3]float64, opts PortalOptions) (*
 	out.OccluderStats.GridDims = [3]int{nx, ny, nz}
 
 	bvh := newSurfaceBVH(validTris)
-	nTotal := nx * ny * nz
-	idx3 := func(x, y, z int) int {
-		return (y*nz+z)*nx + x
-	}
 
 	// 1. Voxelize solid interior (for conservative occluder) and surface-blocked cells (for room/air flood-fill).
-	occluderSolid := make([]bool, nTotal)
-	wallBlocked := make([]bool, nTotal)
-
-	// Mark voxels whose slightly inset interior intersects any triangle.
-	halfInset := cs*0.5 - cs*1e-3
-	if halfInset <= 0 {
-		halfInset = cs * 0.49
-	}
-	halfVec := [3]float64{halfInset, halfInset, halfInset}
-	for _, t := range validTris {
-		tMin := [3]float64{
-			min(t[0][0], min(t[1][0], t[2][0])),
-			min(t[0][1], min(t[1][1], t[2][1])),
-			min(t[0][2], min(t[1][2], t[2][2])),
-		}
-		tMax := [3]float64{
-			max(t[0][0], max(t[1][0], t[2][0])),
-			max(t[0][1], max(t[1][1], t[2][1])),
-			max(t[0][2], max(t[1][2], t[2][2])),
-		}
-		x0 := clampInt(int(math.Floor((tMin[0]-bMin[0])/cs)), 0, nx-1)
-		x1 := clampInt(int(math.Floor((tMax[0]-bMin[0])/cs)), 0, nx-1)
-		y0 := clampInt(int(math.Floor((tMin[1]-bMin[1])/cs)), 0, ny-1)
-		y1 := clampInt(int(math.Floor((tMax[1]-bMin[1])/cs)), 0, ny-1)
-		z0 := clampInt(int(math.Floor((tMin[2]-bMin[2])/cs)), 0, nz-1)
-		z1 := clampInt(int(math.Floor((tMax[2]-bMin[2])/cs)), 0, nz-1)
-		for iy := y0; iy <= y1; iy++ {
-			cy := bMin[1] + (float64(iy)+0.5)*cs
-			for iz := z0; iz <= z1; iz++ {
-				cz := bMin[2] + (float64(iz)+0.5)*cs
-				for ix := x0; ix <= x1; ix++ {
-					id := idx3(ix, iy, iz)
-					if wallBlocked[id] {
-						continue
-					}
-					cx := bMin[0] + (float64(ix)+0.5)*cs
-					if triIntersectsAABB(t, [3]float64{cx, cy, cz}, halfVec) {
-						wallBlocked[id] = true
-					}
-				}
-			}
+	vox := classifySolidVoxels(validTris, triNormals, bvh, bMin, [3]int{nx, ny, nz}, cs, cfg.Shrink)
+	wallBlocked := vox.surface
+	for id, in := range vox.inside {
+		if in {
+			wallBlocked[id] = true
 		}
 	}
-
-	// Classify interior solid voxels via signed ray-crossing majority vote.
-	// A voxel is conservatively marked occluderSolid only if its center and all 8
-	// shrink-inset corners lie strictly inside the solid volume, guaranteeing zero
-	// protrusion outside visual walls.
-	cornerMargin := cfg.Shrink
-	if cornerMargin < cs*0.02 {
-		cornerMargin = cs * 0.02
-	}
-	if cornerMargin > cs*0.45 {
-		cornerMargin = cs * 0.45
-	}
-	solidCount := 0
-	for iy := range ny {
-		y0 := bMin[1] + float64(iy)*cs
-		y1 := y0 + cs
-		cy := 0.5 * (y0 + y1)
-		for iz := range nz {
-			z0 := bMin[2] + float64(iz)*cs
-			z1 := z0 + cs
-			cz := 0.5 * (z0 + z1)
-			for ix := range nx {
-				x0 := bMin[0] + float64(ix)*cs
-				x1 := x0 + cs
-				cx := 0.5 * (x0 + x1)
-				if !isPointInsideSolid(bvh, triNormals, [3]float64{cx, cy, cz}) {
-					continue
-				}
-				id := idx3(ix, iy, iz)
-				wallBlocked[id] = true
-				if allCornersInsideSolid(bvh, triNormals, x0+cornerMargin, x1-cornerMargin, y0+cornerMargin, y1-cornerMargin, z0+cornerMargin, z1-cornerMargin) {
-					occluderSolid[id] = true
-					solidCount++
-				}
-			}
-		}
-	}
+	occluderSolid := vox.solid
+	solidCount := vox.solidCount
 
 	// 2. Build greedy-meshed conservative occluder proxy mesh eroded inward by cfg.Shrink.
 	occMesh, occQuads := greedyMeshOccluder(occluderSolid, nx, ny, nz, bMin, cs, cfg.Shrink)
@@ -351,6 +251,124 @@ func BuildPortalGraphTriangles(inputTris [][3][3]float64, opts PortalOptions) (*
 	out.Portals = portals
 	out.PVS = pvs
 	return out, nil
+}
+
+// solidTriangles drops degenerate triangles from tris and returns the rest with their unit normals and bounds.
+func solidTriangles(tris [][3][3]float64) (valid [][3][3]float64, normals [][3]float64, lo, hi [3]float64) {
+	valid = make([][3][3]float64, 0, len(tris))
+	normals = make([][3]float64, 0, len(tris))
+	lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, t := range tris {
+		cr := cross3(sub3(t[1], t[0]), sub3(t[2], t[0]))
+		nLen := math.Sqrt(dot3(cr, cr))
+		if nLen <= 1e-10 {
+			continue
+		}
+		valid = append(valid, t)
+		normals = append(normals, [3]float64{cr[0] / nLen, cr[1] / nLen, cr[2] / nLen})
+		for _, v := range t {
+			for a := range 3 {
+				lo[a] = math.Min(lo[a], v[a])
+				hi[a] = math.Max(hi[a], v[a])
+			}
+		}
+	}
+	return valid, normals, lo, hi
+}
+
+// solidVoxels classifies the cells of a grid indexed (y*nz+z)*nx+x: surface cells meet a triangle, inside cells have their center inside the solid, and solid cells also have every corner, inset by the shrink margin, inside it.
+type solidVoxels struct {
+	surface, inside, solid []bool
+	solidCount             int
+}
+
+// classifySolidVoxels voxelizes the closed surface tris over a grid of dims cells of edge cs from origin.
+func classifySolidVoxels(tris [][3][3]float64, triNormals [][3]float64, bvh *surfaceBVH, origin [3]float64, dims [3]int, cs, shrink float64) solidVoxels {
+	nx, ny, nz := dims[0], dims[1], dims[2]
+	nTotal := nx * ny * nz
+	idx3 := func(x, y, z int) int {
+		return (y*nz+z)*nx + x
+	}
+	v := solidVoxels{surface: make([]bool, nTotal), inside: make([]bool, nTotal), solid: make([]bool, nTotal)}
+
+	// Mark voxels whose slightly inset interior intersects any triangle.
+	halfInset := cs*0.5 - cs*1e-3
+	if halfInset <= 0 {
+		halfInset = cs * 0.49
+	}
+	halfVec := [3]float64{halfInset, halfInset, halfInset}
+	for _, t := range tris {
+		tMin := [3]float64{
+			min(t[0][0], min(t[1][0], t[2][0])),
+			min(t[0][1], min(t[1][1], t[2][1])),
+			min(t[0][2], min(t[1][2], t[2][2])),
+		}
+		tMax := [3]float64{
+			max(t[0][0], max(t[1][0], t[2][0])),
+			max(t[0][1], max(t[1][1], t[2][1])),
+			max(t[0][2], max(t[1][2], t[2][2])),
+		}
+		x0 := clampInt(int(math.Floor((tMin[0]-origin[0])/cs)), 0, nx-1)
+		x1 := clampInt(int(math.Floor((tMax[0]-origin[0])/cs)), 0, nx-1)
+		y0 := clampInt(int(math.Floor((tMin[1]-origin[1])/cs)), 0, ny-1)
+		y1 := clampInt(int(math.Floor((tMax[1]-origin[1])/cs)), 0, ny-1)
+		z0 := clampInt(int(math.Floor((tMin[2]-origin[2])/cs)), 0, nz-1)
+		z1 := clampInt(int(math.Floor((tMax[2]-origin[2])/cs)), 0, nz-1)
+		for iy := y0; iy <= y1; iy++ {
+			cy := origin[1] + (float64(iy)+0.5)*cs
+			for iz := z0; iz <= z1; iz++ {
+				cz := origin[2] + (float64(iz)+0.5)*cs
+				for ix := x0; ix <= x1; ix++ {
+					id := idx3(ix, iy, iz)
+					if v.surface[id] {
+						continue
+					}
+					cx := origin[0] + (float64(ix)+0.5)*cs
+					if triIntersectsAABB(t, [3]float64{cx, cy, cz}, halfVec) {
+						v.surface[id] = true
+					}
+				}
+			}
+		}
+	}
+
+	// Classify interior solid voxels via signed ray-crossing majority vote.
+	// A voxel is conservatively marked solid only if its center and all 8
+	// shrink-inset corners lie strictly inside the solid volume, guaranteeing zero
+	// protrusion outside visual walls.
+	cornerMargin := shrink
+	if cornerMargin < cs*0.02 {
+		cornerMargin = cs * 0.02
+	}
+	if cornerMargin > cs*0.45 {
+		cornerMargin = cs * 0.45
+	}
+	for iy := range ny {
+		y0 := origin[1] + float64(iy)*cs
+		y1 := y0 + cs
+		cy := 0.5 * (y0 + y1)
+		for iz := range nz {
+			z0 := origin[2] + float64(iz)*cs
+			z1 := z0 + cs
+			cz := 0.5 * (z0 + z1)
+			for ix := range nx {
+				x0 := origin[0] + float64(ix)*cs
+				x1 := x0 + cs
+				cx := 0.5 * (x0 + x1)
+				if !isPointInsideSolid(bvh, triNormals, [3]float64{cx, cy, cz}) {
+					continue
+				}
+				id := idx3(ix, iy, iz)
+				v.inside[id] = true
+				if allCornersInsideSolid(bvh, triNormals, x0+cornerMargin, x1-cornerMargin, y0+cornerMargin, y1-cornerMargin, z0+cornerMargin, z1-cornerMargin) {
+					v.solid[id] = true
+					v.solidCount++
+				}
+			}
+		}
+	}
+	return v
 }
 
 // Three deterministic non-axis-aligned unit ray directions to avoid edge/vertex grazing artifacts.
