@@ -247,7 +247,7 @@ func (s *Sim) Step() {
 	s.Steps++
 }
 
-// emit sets each active emitter's density, heat, fuel and reaction to at least its value times its coverage, as Blender's flow does, and blends the velocity of the faces around it toward its own plus turbulence.
+// emit sets each active emitter's density, heat, fuel and reaction to at least its value times its coverage, as Blender's flow does, and blends the velocity of the faces around it toward its own plus turbulence. It writes the grids itself because fluid3d sources add at a rate; move to it once https://github.com/nsgo-dev/nsgo-game/issues/4036 lands.
 func (s *Sim) emit() {
 	dens, heat := s.D.Density(), s.D.Temperature()
 	smoke := s.o.Flow != FlowFire
@@ -321,7 +321,7 @@ func (s *Sim) emit() {
 	}
 }
 
-// burn is Mantaflow's processBurn: fuel burns at the reaction speed, the reaction coordinate falls with it, the flame is its square root, burning fuel gives off smoke and a flame heats its cell between the ignition and maximum temperature.
+// burn is Mantaflow's processBurn: fuel burns at the reaction speed, the reaction coordinate falls with it, the flame is its square root, burning fuel gives off smoke and a flame heats its cell between the ignition and maximum temperature. It lives here because fluid3d has no fuel or flame fields; move to it once https://github.com/nsgo-dev/nsgo-game/issues/4035 lands.
 func (s *Sim) burn(dt float64) {
 	rate := s.o.Burn * dt
 	if rate <= 0 {
