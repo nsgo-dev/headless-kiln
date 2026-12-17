@@ -1509,7 +1509,7 @@ kiln skinmesh [flags] [spec.skin.yaml]
 
 ## kiln haircard
 
-Generate real-time game hair-card strips or concentric fur-shell layers.
+Generate real-time game hair-card strips from style presets or guide curves, or concentric fur-shell layers.
 
 ```sh
 kiln haircard [flags] [input.glb]
@@ -1519,16 +1519,25 @@ kiln haircard [flags] [input.glb]
 | --- | --- | --- |
 | `-atlas png` |  | hair-card atlas png (from texhaircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards) |
 | `-atlas-tiles N` |  | map each strand's U onto one of N equal atlas tiles, matching texhaircard -tiles (0-16, -mode cards) |
+| `-child-mode mode` | `interpolated` | child mode: interpolated (blend the nearest guides on the surface) or simple (scatter around each guide) (-children) |
+| `-child-radius metres` |  | root scatter radius in metres for simple children or a single guide (0 scales with head size, -children) |
+| `-children N` |  | child strands N grown from the guides (0-1024; 0 puts one card on each guide, -guides) |
+| `-clump factor` |  | clump factor in \[-1, 1\]: pull child tips toward their nearest guide, or spread them when negative (-children) |
 | `-color #rrggbb` |  | material base sRGB #rrggbb color (defaults to #3b2618 for cards; preserves source material for fur-shells) |
 | `-curl factor` |  | helical wave curl amplitude factor (>= 0; omit for style default, -mode cards) |
 | `-gravity factor` |  | gravity droop strength factor (omit for style default, -mode cards) |
 | `-gravity-droop metres` |  | downward Y droop in metres at the outermost fur shell, scaling with h^2 (-mode fur-shells) |
+| `-guides file` |  | guide curves YAML file (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards) |
 | `-head file` |  | custom head mesh file (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-kink metres` |  | kink curl radius in metres around each child's axis (-children) |
+| `-kink-freq turns` |  | kink curl turns along a child (0 uses 2, -kink) |
 | `-layers N` | `8` | concentric shell layer count N (2-64, -mode fur-shells) |
 | `-length metres` |  | strand length in metres for -mode cards (0 uses style default), or outer fur offset in \`metres\` for -mode fur-shells (0 uses 0.04) |
+| `-length-random fraction` |  | random child shortening fraction in \[0, 1\] (-children) |
 | `-mode mode` | `cards` | generation mode: cards or fur-shells |
 | `-o .glb` |  | output .glb file (required), with the shader masks in the \_HAIR\_MASK VEC3 attribute instead of COLOR\_0 |
+| `-roughness metres` |  | seeded per-child waviness at the tip in metres (-children) |
 | `-seed seed` | `42` | deterministic RNG seed (-mode cards) |
 | `-segments N` | `8` | lengthwise subdivisions N per hair-card strand (2-64, -mode cards) |
 | `-strands N` | `32` | number of hair-card strands N (1-1024, -mode cards) |
