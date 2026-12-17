@@ -3,6 +3,7 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"image"
 	"path/filepath"
 	"strings"
 
@@ -23,6 +24,8 @@ type atlasOutputFiles struct {
 	BaseColor string `json:"baseColor"`
 	Normal    string `json:"normal,omitempty"`
 	ORM       string `json:"orm,omitempty"`
+	Emissive  string `json:"emissive,omitempty"`
+	Opacity   string `json:"opacity,omitempty"`
 }
 
 type atlasResult struct {
@@ -41,13 +44,19 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		marginPx  int
 		atlasDir  string
 		joinParts bool
+		keepSkins bool
+		modeFlag  string
+		mapsFlag  string
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (defaults to out/<model>-atlas.glb)")
 	fs.IntVar(&sizePx, "size", scene.DefaultMaterialAtlasSize, fmt.Sprintf("square atlas resolution in `pixels` (16-%d)", scene.MaxMaterialAtlasSize))
 	fs.IntVar(&marginPx, "margin", scene.DefaultMaterialAtlasMargin, "edge-padding dilation gutter in `pixels` around each packed tile (>= 0)")
-	fs.StringVar(&atlasDir, "atlas-dir", "", "optional `directory` to also write standalone basecolor.png, normal.png and orm.png atlas images")
+	fs.StringVar(&atlasDir, "atlas-dir", "", "optional `directory` to also write standalone basecolor.png, normal.png and orm.png atlas images (and emissive.png, opacity.png with -maps)")
 	fs.BoolVar(&joinParts, "join-parts", true, "merge compatible static un-animated rigid parts into a single draw call")
+	fs.BoolVar(&keepSkins, "keep-skins", false, "with -join-parts, also merge skinned parts that share a skeleton, keeping their joints, weights and skin")
+	fs.StringVar(&modeFlag, "mode", "remap", "`mode`: remap copies one unit square of each material into its own tile; rebake unwraps a fresh UV0 over every part and bakes each texel through the original UVs and sampler, so tiling materials repeat instead of smearing (power-of-two -size from 64)")
+	fs.StringVar(&mapsFlag, "maps", "", "extra atlas `maps` beyond basecolor, normal and orm: +emissive,opacity (the leading + is optional)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -62,6 +71,21 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if marginPx*2 >= sizePx {
 			return usagef("-margin %d is too large for %dpx atlas", marginPx, sizePx)
+		}
+
+		mode, err := scene.ParseMaterialAtlasMode(modeFlag)
+		if err != nil {
+			return usagef("-mode: %v", err)
+		}
+		if mode == scene.MaterialAtlasRebake && !scene.IsValidBakeSize(sizePx) {
+			return usagef("-mode rebake needs a power-of-two -size between 64 and %d, got %d", scene.MaxTextureSize, sizePx)
+		}
+		if mode == scene.MaterialAtlasRebake && marginPx > 64 {
+			return usagef("-mode rebake needs -margin of at most 64, got %d", marginPx)
+		}
+		withEmissive, withOpacity, err := parseAtlasMaps(mapsFlag)
+		if err != nil {
+			return usagef("-maps: %v", err)
 		}
 
 		modelPath := args[0]
@@ -88,10 +112,15 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 			Size:      sizePx,
 			Margin:    marginPx,
 			JoinParts: joinParts,
+			KeepSkins: keepSkins,
+			Mode:      mode,
+			Emissive:  withEmissive,
+			Opacity:   withOpacity,
 		})
 		if err != nil {
 			return err
 		}
+		doc.Diagnostics = append(doc.Diagnostics, atlasRes.Diagnostics...)
 
 		if strings.TrimSpace(atlasDir) != "" {
 			files := &atlasOutputFiles{
@@ -109,6 +138,19 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 			if atlasRes.ORM != nil {
 				files.ORM = filepath.Join(atlasDir, "orm.png")
 				if err := writePNGFile(files.ORM, atlasRes.ORM); err != nil {
+					return err
+				}
+			}
+			for _, extra := range []struct {
+				img  *image.NRGBA
+				name string
+				dst  *string
+			}{{atlasRes.Emissive, "emissive.png", &files.Emissive}, {atlasRes.Opacity, "opacity.png", &files.Opacity}} {
+				if extra.img == nil {
+					continue
+				}
+				*extra.dst = filepath.Join(atlasDir, extra.name)
+				if err := writePNGFile(*extra.dst, extra.img); err != nil {
 					return err
 				}
 			}
@@ -139,4 +181,21 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// parseAtlasMaps parses -maps: a comma-separated list of the extra atlas maps emissive and opacity, optionally led by +.
+func parseAtlasMaps(spec string) (emissive, opacity bool, err error) {
+	spec = strings.TrimPrefix(strings.TrimSpace(spec), "+")
+	for raw := range strings.SplitSeq(spec, ",") {
+		switch strings.ToLower(strings.TrimSpace(raw)) {
+		case "":
+		case "emissive", "emission":
+			emissive = true
+		case "opacity", "alpha":
+			opacity = true
+		default:
+			return false, false, fmt.Errorf("unknown atlas map %q (valid: emissive, opacity)", raw)
+		}
+	}
+	return emissive, opacity, nil
 }

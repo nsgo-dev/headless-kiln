@@ -211,3 +211,140 @@ func TestAtlasCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// writeSkinnedAtlasFixtureGLB writes two quads on separate nodes, skinned to one two-joint skeleton with a wave clip, the second one tiling a 2x2 checker four times along its UVs and glowing.
+func writeSkinnedAtlasFixtureGLB(t *testing.T, dir string) string {
+	t.Helper()
+	root := scene3d.NewNode("root")
+	j0 := scene3d.NewNode("hip")
+	_ = root.AddChild(j0)
+	j1 := scene3d.NewNode("chest")
+	j1.SetPosition(math3d.Vec3{Y: 1})
+	_ = j0.AddChild(j1)
+	skin := &scenemodel.Skin{Name: "rig", Joints: []*scene3d.Node{j0, j1}, InverseBind: []math3d.Mat4{
+		math3d.Mat4Identity(),
+		math3d.Mat4FromCols(math3d.Vec4{X: 1}, math3d.Vec4{Y: 1}, math3d.Vec4{Z: 1}, math3d.Vec4{Y: -1, W: 1}),
+	}}
+	checker := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	for y := range 16 {
+		for x := range 16 {
+			v := uint8(0)
+			if (x/8+y/8)%2 == 1 {
+				v = 255
+			}
+			checker.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
+		}
+	}
+	repeat := render3d.SamplerOptions{MinFilter: gpu.FilterNearest, MagFilter: gpu.FilterNearest, AddressU: gpu.AddressRepeat, AddressV: gpu.AddressRepeat}
+	mats := []scenemodel.Material{
+		{Name: "Cloth", BaseColor: math3d.Vec4{X: 0.2, Y: 0.4, Z: 0.8, W: 1}, Roughness: 0.8},
+		{Name: "Plate", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.3, Metallic: 1, Emissive: math3d.Vec3{X: 1, Y: 0.5}, BaseColorTexture: &scenemodel.Texture{Name: "checker.png", Image: checker, Sampler: repeat}},
+	}
+	var ds []*scenemodel.Drawable
+	objects := map[string]*scene3d.Node{"hip": j0, "chest": j1}
+	for i, name := range []string{"Body", "Plate"} {
+		n := scene3d.NewNode(name)
+		_ = root.AddChild(n)
+		objects[name] = n
+		x := float32(2 * i)
+		m := render3d.Mesh{
+			Positions: []math3d.Vec3{{X: x}, {X: x + 1}, {X: x + 1, Y: 1}, {X: x, Y: 1}},
+			Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}, {Z: 1}},
+			UVs:       []math3d.Vec2{{X: 0, Y: 4}, {X: 4, Y: 4}, {X: 4, Y: 0}, {X: 0, Y: 0}},
+			Indices:   []uint32{0, 1, 2, 0, 2, 3},
+		}
+		ps := &scenemodel.PartSkin{
+			Joints:  [][4]uint16{{0}, {0}, {1}, {1}},
+			Weights: []math3d.Vec4{{X: 1}, {X: 1}, {X: 1}, {X: 1}},
+		}
+		ds = append(ds, &scenemodel.Drawable{Node: n, Object: name, Skin: skin, Parts: []scenemodel.Part{{Mesh: m, MeshID: uint32(i + 1), MaterialID: uint32(i + 1), Material: mats[i], Skin: ps}}})
+	}
+	b := &scenemodel.Built{Drawables: ds, Meshes: 2, Materials: 2, Objects: objects}
+	anim := scenemodel.GLBAnimation{
+		Name:  "wave",
+		Times: []float32{0, 1},
+		Channels: []scenemodel.GLBChannel{{
+			Node:      j1,
+			NodeName:  "chest",
+			Path:      scenemodel.GLBPathRotation,
+			Rotations: []math3d.Quat{math3d.QuatIdentity(), math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, 0.5)},
+		}},
+	}
+	data, err := scene.EncodeGLBFull(b, []scenemodel.GLBAnimation{anim})
+	if err != nil {
+		t.Fatalf("EncodeGLBFull: %v", err)
+	}
+	path := filepath.Join(dir, "rigged.glb")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestAtlasCLIRebakeKeepSkins(t *testing.T) {
+	dir := t.TempDir()
+	in := writeSkinnedAtlasFixtureGLB(t, dir)
+	out := filepath.Join(dir, "rigged-atlas.glb")
+	maps := filepath.Join(dir, "maps")
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"atlas", in, "-o", out, "-size", "128", "-margin", "2", "-mode", "rebake", "-maps", "+emissive,opacity", "-keep-skins", "-atlas-dir", maps, "-json"}, strings.NewReader(""), &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc atlasResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal: %v\n%s", err, stdout.String())
+	}
+	if doc.Mode != "rebake" || doc.MaterialsBefore != 2 || doc.MaterialsAfter != 1 || doc.DrawCallsAfter != 1 || !doc.HasEmissive || !doc.HasOpacity {
+		t.Fatalf("report = %+v", doc.MaterialAtlasReport)
+	}
+	if doc.AtlasFiles == nil || doc.AtlasFiles.Emissive == "" || doc.AtlasFiles.Opacity == "" {
+		t.Fatalf("atlas files = %+v, want emissive and opacity", doc.AtlasFiles)
+	}
+	for _, p := range []string{doc.AtlasFiles.BaseColor, doc.AtlasFiles.Emissive, doc.AtlasFiles.Opacity} {
+		if _, err := os.Stat(p); err != nil {
+			t.Error(err)
+		}
+	}
+
+	sc, ds, err := loadMeshInput(out)
+	if err != nil || sc == nil || sc.Built == nil {
+		t.Fatalf("reload: err=%v ds=%+v", err, ds)
+	}
+	var skinned []*scenemodel.Drawable
+	for _, d := range sc.Built.Drawables {
+		if d.Skin != nil {
+			skinned = append(skinned, d)
+		}
+	}
+	if len(skinned) != 1 || len(skinned[0].Parts) != 1 {
+		t.Fatalf("reloaded %d skinned drawables, want one joined skinned part", len(skinned))
+	}
+	d := skinned[0]
+	p := d.Parts[0]
+	if len(d.Skin.Joints) != 2 || p.Skin == nil || len(p.Skin.Joints) != len(p.Mesh.Positions) {
+		t.Fatalf("reloaded skin: %d joints, part skin %v", len(d.Skin.Joints), p.Skin != nil)
+	}
+	if p.Material.EmissiveTexture == nil || p.Material.BaseColorTexture == nil {
+		t.Error("reloaded material lost the basecolor or emissive atlas")
+	}
+	clips, _ := scene.ModelClips(sc.Built, 30)
+	if len(clips) != 1 || clips[0].Animation.Name != "wave" {
+		t.Fatalf("reloaded clips = %d, want the wave clip", len(clips))
+	}
+}
+
+func TestAtlasCLIRebakeUsageErrors(t *testing.T) {
+	cases := [][]string{
+		{"atlas", "a.glb", "-mode", "bake"},
+		{"atlas", "a.glb", "-mode", "rebake", "-size", "100"},
+		{"atlas", "a.glb", "-mode", "rebake", "-size", "32"},
+		{"atlas", "a.glb", "-maps", "+height"},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+			t.Errorf("args %v: exit = %d, want ExitUsage (%d)", args, code, ExitUsage)
+		}
+	}
+}

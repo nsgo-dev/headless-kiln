@@ -723,10 +723,13 @@ kiln atlas [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-atlas-dir directory` |  | optional directory to also write standalone basecolor.png, normal.png and orm.png atlas images |
+| `-atlas-dir directory` |  | optional directory to also write standalone basecolor.png, normal.png and orm.png atlas images (and emissive.png, opacity.png with -maps) |
 | `-join-parts` | `true` | merge compatible static un-animated rigid parts into a single draw call |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-skins` |  | with -join-parts, also merge skinned parts that share a skeleton, keeping their joints, weights and skin |
+| `-maps maps` |  | extra atlas maps beyond basecolor, normal and orm: +emissive,opacity (the leading + is optional) |
 | `-margin pixels` | `4` | edge-padding dilation gutter in pixels around each packed tile (>= 0) |
+| `-mode mode` | `remap` | mode: remap copies one unit square of each material into its own tile; rebake unwraps a fresh UV0 over every part and bakes each texel through the original UVs and sampler, so tiling materials repeat instead of smearing (power-of-two -size from 64) |
 | `-o file` |  | output GLB file (defaults to out/\<model>-atlas.glb) |
 | `-size pixels` | `1024` | square atlas resolution in pixels (16-8192) |
 
