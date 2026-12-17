@@ -100,13 +100,17 @@ type LODGenLevelReport struct {
 	ScreenSize float64 `json:"screenSize"`
 	// Billboard names the card layout (cross, tri or quad) of a far level drawn as a billboard card in place of geometry (LODGenChain.AppendCard).
 	Billboard string `json:"billboard,omitempty"`
-	File      string `json:"file,omitempty"`
+	// Joints counts the joints the level's skins bind and DroppedJoints names those it drops, once ApplyBoneLOD has run.
+	Joints        int      `json:"joints,omitempty"`
+	DroppedJoints []string `json:"droppedJoints,omitempty"`
+	File          string   `json:"file,omitempty"`
 }
 
-// LODGenLevel pairs one LOD level's report with its captured drawable parts.
+// LODGenLevel pairs one LOD level's report with its captured drawable parts and, for drawables whose skin the level binds fewer joints of (ApplyBoneLOD), the skin it draws them with.
 type LODGenLevel struct {
 	Report LODGenLevelReport
 	Parts  LODParts
+	Skins  map[*scenemodel.Drawable]*scenemodel.Skin
 }
 
 // LODGenChain holds the complete calibrated LOD chain produced by BuildLODChain.
@@ -280,6 +284,7 @@ func ExportLODLevelGLB(b *scenemodel.Built, level LODGenLevel, anims []scenemode
 	defer restore()
 
 	RestoreLODParts(level.Parts)
+	defer swapLODSkins(level.Skins)()
 	data, _, err := ExportGLB(b, anims)
 	if err != nil {
 		return nil, err
@@ -342,6 +347,13 @@ func ExportCombinedLODGLB(b *scenemodel.Built, chain *LODGenChain, anims []scene
 		var removeSiblings func()
 		sib, removeSiblings = AddLODSiblings(b, coarse, false)
 		defer removeSiblings()
+		for d, levels := range sib.Drawables {
+			for k, nd := range levels {
+				if s := chain.Levels[k+1].Skins[d]; nd != nil && s != nil {
+					nd.Skin = s
+				}
+			}
+		}
 	}
 	if chain.Card != nil {
 		removeCard, err := addLODCard(b, chain.Card.Drawable, len(chain.Levels))
@@ -356,6 +368,19 @@ func ExportCombinedLODGLB(b *scenemodel.Built, chain *LODGenChain, anims []scene
 		return nil, sib, err
 	}
 	return data, sib, nil
+}
+
+// swapLODSkins gives each drawable of skins its skin there and returns the function that gives the drawables their own skins back.
+func swapLODSkins(skins map[*scenemodel.Drawable]*scenemodel.Skin) func() {
+	saved := make(map[*scenemodel.Drawable]*scenemodel.Skin, len(skins))
+	for d, s := range skins {
+		saved[d], d.Skin = d.Skin, s
+	}
+	return func() {
+		for d, s := range saved {
+			d.Skin = s
+		}
+	}
 }
 
 // addLODCard adds card, a drawable in world space, to b as level of the first visible drawable whose node ExportCombinedLODGLB named <base>_LOD0: a sibling node named <base>_LOD<level>, the only node at that level, so engines that group a file's <name>_LOD<n> nodes by level, as Unity and Unreal do, draw the card alone there. The card keeps its own material, under a MaterialID and MeshID of its own. The returned function removes it again.

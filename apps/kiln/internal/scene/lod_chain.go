@@ -56,6 +56,8 @@ type LODSiblings struct {
 	// Nodes are the names of the finest-level nodes that gained _LOD<n> siblings, in drawable order.
 	Nodes   []string
 	Skipped []LODSkip
+	// Drawables holds the drawable of each coarser level by the finest level's drawable, nil where the level's node could not be added.
+	Drawables map[*scenemodel.Drawable][]*scenemodel.Drawable
 }
 
 // AddLODSiblings gives every visible drawable of b a sibling node per coarser level, named <name>_LOD<n> and drawing that level's parts, which is how NSGo Game's scenemodel pairs the levels of one glTF file (gltf.ParseLODNodeName). Exported in one GLB, the levels share its materials and textures. flat says the export flattens every node to a root, so a name must be unique across the file rather than among its siblings. Coarser parts whose geometry changed get MeshIDs of their own, so the exporter never shares their accessors with another level; parts a level keeps as they are, such as face decals (CaptureFaceDecalParts), keep theirs, and the levels share one mesh. The returned function removes the siblings again.
@@ -169,8 +171,10 @@ func AddLODSiblings(b *scenemodel.Built, levels []LODParts, flat bool) (LODSibli
 	nDrawables := len(b.Drawables)
 	var added []*scene3d.Node
 	var addedObjects []string
+	rep.Drawables = map[*scenemodel.Drawable][]*scenemodel.Drawable{}
 	for _, c := range cands {
 		d := c.d
+		rep.Drawables[d] = make([]*scenemodel.Drawable, len(levels))
 		for k, lv := range levels {
 			sib := scene3d.NewNode(lodName(c.base, k+1))
 			sib.SetLocal(d.Node.Local)
@@ -191,6 +195,7 @@ func AddLODSiblings(b *scenemodel.Built, levels []LODParts, flat bool) (LODSibli
 			nd.Node = sib
 			nd.Parts = parts
 			b.Drawables = append(b.Drawables, &nd)
+			rep.Drawables[d][k] = &nd
 			if id, ok := objectOf[d.Node]; ok {
 				key := uniqueKey(b.Objects, lodName(id, k+1))
 				b.Objects[key] = sib

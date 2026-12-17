@@ -3,6 +3,7 @@ package scene
 import (
 	"context"
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -173,7 +174,7 @@ func TestLODGenSphereErrorScreenSizeAndDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildLODChain second run: %v", err)
 	}
-	if !slices.Equal(chain1.Reports, chain2.Reports) {
+	if !reflect.DeepEqual(chain1.Reports, chain2.Reports) {
 		t.Fatalf("non-deterministic reports:\nrun1=%+v\nrun2=%+v", chain1.Reports, chain2.Reports)
 	}
 }
