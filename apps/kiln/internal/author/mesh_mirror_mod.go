@@ -226,9 +226,9 @@ func MirrorMeshBuilt(b *scenemodel.Built, opts MeshMirrorOptions) (MeshMirrorRep
 		rep.RemappedVertices += remapped
 
 		for li := range p.LODs {
-			lodPart := scenemodel.Part{Mesh: p.LODs[li].Mesh}
-			mmirModMirrorPart(&lodPart, axisIndices, opts, nil, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
-			p.LODs[li].Mesh = lodPart.Mesh
+			lodPart := mirrorLODPart(p, &p.LODs[li])
+			mmirModMirrorPart(&lodPart, axisIndices, opts, pr.jointMap, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
+			setMirroredLOD(&p.LODs[li], &lodPart)
 		}
 
 		rep.VerticesAfter += len(p.Mesh.Positions)
