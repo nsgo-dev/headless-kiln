@@ -1948,6 +1948,8 @@ Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a
 - `.obj`, `.stl`, `.3mf`, `.step`, `.usda` and `.usdz` outputs of `kiln mesh -lods`, which the engine does not load as levels, are one file per level, with `lods.json` naming each relative to itself.
 - `kiln sprite` gives an untrimmed sheet `image.slice` for its rendered cells and `image.pivot` with each one's ground anchor; `-pixel-art` also sets `image.filter: nearest`.
 - `kiln assets get` credits every file it downloads ([Licences](assets.md#licences)).
+- `kiln texsettings` sets each texture of a `.glb` up by the material slots that sample it: base color and emissive import as sRGB color, normal maps as linear normal maps, every other map as linear data, and a texture a blended or masked material samples keeps its alpha (`-targets desktop=bc1` becomes `bc3` for it). Embedded textures are unpacked to `<model>_textures` first, as `kiln glbtex` does. A texture sampled in two roles is reported as a conflict and set up as color when one role is color, as NSGo Game's model packer encodes it.
+- `-engine nsgo` writes the image section of the sidecar, with each target's formats under `image.targets` for its platforms. `-engine unity`, `unreal` and `godot` write `<tex>.meta` (keeping the guid of one already there), `<model>_texsettings.py` for the editor's Python console, and `<tex>.import`. Unity and Godot take BC5 or RGTC for normal maps; NSGo Game has no such format. Unreal and Godot cannot vary the size per platform, and the notes in the output say what each engine leaves out. `-preview` encodes every texture in every target format with NSGo Game's KTX2 encoder and reports the PSNR of the result.
 
 ### Pivot Painter textures
 
