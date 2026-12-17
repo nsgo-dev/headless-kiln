@@ -165,6 +165,14 @@ func TestDestructCLIUsageErrors(t *testing.T) {
 		{"destruct", "a.glb", "-explode-preview", "-1"},
 		{"destruct", "a.glb", "-inner-roughness", "1.5"},
 		{"destruct", "a.glb", "-impact", "1,2"},
+		{"destruct", "a.glb", "-levels", "9"},
+		{"destruct", "a.glb", "-levels", "2", "-level-pieces", "8"},
+		{"destruct", "a.glb", "-level-pieces", "8,x"},
+		{"destruct", "a.glb", "-level-pieces", "8,0"},
+		{"destruct", "a.glb", "-anchor", "roof"},
+		{"destruct", "a.glb", "-bond-strength", "-5"},
+		{"destruct", "a.glb", "-levels", "2", "-damage-thresholds", "500"},
+		{"destruct", "a.glb", "-export", "cryengine"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -172,5 +180,76 @@ func TestDestructCLIUsageErrors(t *testing.T) {
 		if code != ExitUsage {
 			t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
+	}
+}
+
+// TestDestructCLILevelsAndExports runs the hierarchy flags end to end: level counts in the JSON result and every engine's files written beside the kit.
+func TestDestructCLILevelsAndExports(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "wall.glb")
+	outDir := filepath.Join(dir, "wall-kit")
+	slab, err := cad.Box(2, 2, 0.2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slab.Translate(cad.Vec3{Y: 1})
+	writeCADPolyGLB(t, inPath, "wall", slab)
+
+	code, stdout, stderr := runCapture(t, "destruct", inPath,
+		"-material", "concrete",
+		"-levels", "2", "-level-pieces", "6,3",
+		"-anchor", "y<0.05",
+		"-connectivity",
+		"-bond-strength", "25000",
+		"-damage-thresholds", "500,50",
+		"-export", "unreal,unity,godot,nsgo",
+		"-out-dir", outDir, "-json")
+	if code != ExitOK {
+		t.Fatalf("destruct exit=%d\n%s\n%s", code, stdout, stderr)
+	}
+	var res destructResult
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatal(err)
+	}
+	m := res.Manifest
+	if m.Levels != 2 || m.LevelChunkCounts[0] != 6 || m.LevelChunkCounts[1] != 18 || m.Anchor != "y<0.05" || m.BondStrengthFixed != 25000 {
+		t.Fatalf("manifest levels %d counts %v anchor %q fixed %v", m.Levels, m.LevelChunkCounts, m.Anchor, m.BondStrengthFixed)
+	}
+	for _, c := range m.Chunks {
+		for _, nb := range c.Neighbours {
+			if nb.BondStrength != 25000 {
+				t.Fatalf("%s -> %s strength %v, want 25000", c.Name, nb.ID, nb.BondStrength)
+			}
+		}
+	}
+	want := []string{"wall.fbx", "wall.unreal.json", "wall_unreal_import.py", "wall.glb", "wall.unity.json", "wall.godot.json", "wall.scene.yaml"}
+	if len(res.ExportFiles) != len(want) {
+		t.Fatalf("export files %v, want %v", res.ExportFiles, want)
+	}
+	for i, name := range want {
+		if filepath.Base(res.ExportFiles[i]) != name {
+			t.Errorf("export %d is %s, want %s", i, res.ExportFiles[i], name)
+		}
+		if st, err := os.Stat(filepath.Join(outDir, name)); err != nil || st.Size() == 0 {
+			t.Errorf("%s not written: %v", name, err)
+		}
+	}
+
+	// node= anchors the chunks overlapping a node of the input; the slab's only node overlaps them all.
+	code, stdout, stderr = runCapture(t, "destruct", inPath, "-anchor", "node=wall", "-chunks", "4", "-out-dir", filepath.Join(dir, "node-kit"), "-json")
+	if code != ExitOK {
+		t.Fatalf("destruct -anchor node=wall exit=%d\n%s\n%s", code, stdout, stderr)
+	}
+	res = destructResult{}
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range res.Manifest.Chunks {
+		if c.Anchored == nil || !*c.Anchored {
+			t.Errorf("%s not anchored by node=wall", c.Name)
+		}
+	}
+	if code, _, _ := runCapture(t, "destruct", inPath, "-anchor", "node=missing", "-out-dir", filepath.Join(dir, "missing-kit")); code == ExitOK {
+		t.Error("an anchor node the input lacks was accepted")
 	}
 }
