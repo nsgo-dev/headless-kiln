@@ -21,8 +21,8 @@ import (
 
 var bakemapsCommand = &command{
 	name:    "bakemaps",
-	args:    "<high-poly-file>",
-	summary: "Bake high-poly geometry and materials onto a low-poly mesh as tangent-space/object/world/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive, opacity, combined, diffuse-light and shadow PBR maps embedded in .glb",
+	args:    "[high-poly-file]",
+	summary: "Bake high-poly geometry and materials (or a -low mesh's own surface, with bevelled edges) onto a low-poly mesh as tangent-space/object/world/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive, opacity, combined, diffuse-light and shadow PBR maps embedded in .glb",
 	define:  defineBakemaps,
 }
 
@@ -47,6 +47,7 @@ type bakemapsResult struct {
 	CustomCage     bool                  `json:"customCage,omitempty"`
 	BakeToVColor   string                `json:"bakeToVColor,omitempty"`
 	MeanAO         float64               `json:"meanAO,omitempty"`
+	BevelRadius    float64               `json:"bevelRadius,omitempty"`
 	Margin         int                   `json:"margin,omitempty"`
 	MarginType     string                `json:"marginType,omitempty"`
 	BitDepth       int                   `json:"bitDepth,omitempty"`
@@ -144,6 +145,9 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		fast          bool
 		tileSpec      string
 		tileBounds    string
+		bevelRadius   float64
+		bevelSamples  int
+		bevelSharp    float64
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb, or out/<name>-baked-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
@@ -181,13 +185,16 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.StringVar(&tileSpec, "tile", "", "bake a tileable texture wrapping texture `axes` x (U), y (V) or xy: the high-poly geometry repeats across the wrapped edges onto a flat plane, -low or one facing +Y over -tile-bounds")
 	fs.StringVar(&tileBounds, "tile-bounds", "", "with -tile and no -low, the tile rectangle `minX,minZ,maxX,maxZ` in metres (default the high-poly X/Z bounds); the plane sits halfway up the high-poly")
+	fs.Float64Var(&bevelRadius, "bevel-radius", 0, "round the hard edges of the baked surface in the normal maps within this many `metres`, like Blender's Bevel shader node (0 off); with -low and no high-poly input, the low-poly mesh bakes against itself")
+	fs.IntVar(&bevelSamples, "bevel-samples", 64, "fixed-pattern bevel rays per texel `N` (8..256; needs -bevel-radius)")
+	fs.Float64Var(&bevelSharp, "bevel-sharp-angle", 0, "bevel only edges whose faces meet at more than this many `degrees` (0 rounds every edge; needs -bevel-radius)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if len(args) != 1 {
-			return usagef("bakemaps takes one high-poly input file, got %d arguments", len(args))
+		if len(args) > 1 || (len(args) == 0 && lowPath == "") {
+			return usagef("bakemaps takes one high-poly input file, or none with -low to bake the low-poly mesh against itself, got %d arguments", len(args))
 		}
 		var procOpts *scene.ProcTexOptions
 		if matPreset != "" {
@@ -261,6 +268,24 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if cagePath != "" && lowPath == "" {
 			return usagef("-cage requires an explicit -low mesh with matching topology")
+		}
+		if math.IsNaN(bevelRadius) || math.IsInf(bevelRadius, 0) || bevelRadius < 0 {
+			return usagef("-bevel-radius must be non-negative, got %v", bevelRadius)
+		}
+		if bevelRadius == 0 {
+			for _, f := range []string{"bevel-samples", "bevel-sharp-angle"} {
+				if set[f] {
+					return usagef("-%s needs -bevel-radius", f)
+				}
+			}
+		} else if !mapSet.Normal && !mapSet.ObjectNormal && !mapSet.WorldNormal && matPreset == "" {
+			return usagef("-bevel-radius needs normal, object-normal or world-normal in -maps")
+		}
+		if bevelSamples < 8 || bevelSamples > 256 {
+			return usagef("-bevel-samples must be between 8 and 256, got %d", bevelSamples)
+		}
+		if math.IsNaN(bevelSharp) || bevelSharp < 0 || bevelSharp >= 180 {
+			return usagef("-bevel-sharp-angle must be in [0, 180), got %v", bevelSharp)
 		}
 		if aa != 1 && aa != 2 && aa != 4 {
 			return usagef("-aa must be 1, 2 or 4, got %d", aa)
@@ -352,11 +377,16 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-lod-layout needs -lods")
 		}
 
-		inPath := args[0]
+		// Without a high-poly input the -low mesh is both the surface the bake samples and the target it bakes onto.
+		inPath := lowPath
+		if len(args) == 1 {
+			inPath = args[0]
+		}
 		highSc, ds, stem, err := loadBakeInput(inPath)
 		if err != nil && highSc == nil {
 			return err
 		}
+		selfBake := len(args) == 0
 
 		doc := bakemapsResult{
 			result:    result{Version: jsonVersion, Command: "bakemaps", Diagnostics: ds},
@@ -408,6 +438,17 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			y := 0.5 * float64(hb.Min.Y+hb.Max.Y)
 			if lowSc, err = scene.BuildBakeTilePlane(sanitizeFilePart(stem), tileRect[0], tileRect[1], tileRect[2], tileRect[3], y); err != nil {
 				return usagef("-tile: %v", err)
+			}
+		} else if selfBake {
+			lowSc = highSc
+			if unwrapUV {
+				if _, err := scene.ApplyMeshModifiers(lowSc.Built, scene.MeshProcessOptions{
+					UnwrapUV:        true,
+					UnwrapAtlasSize: texSize,
+					UnwrapAtlasMax:  max(texSize, 2048),
+				}); err != nil {
+					return err
+				}
 			}
 		} else if lowPath != "" {
 			var lowDS []diag.Diagnostic
@@ -498,6 +539,9 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			IDMode:            idMode,
 			Name:              sanitizeFilePart(stem),
 			Tiling:            tiling,
+			BevelRadius:       bevelRadius,
+			BevelSamples:      bevelSamples,
+			BevelSharpAngle:   bevelSharp,
 		})
 		if err != nil {
 			return err
@@ -602,6 +646,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.CustomCage = bakeRes.CustomCage
 		doc.BakeToVColor = bakeRes.BakeToVColor
 		doc.MeanAO = bakeRes.MeanAO
+		doc.BevelRadius = bakeRes.BevelRadius
 		doc.Margin = bakeRes.Margin
 		doc.MarginType = string(bakeRes.MarginType)
 		doc.BitDepth = bakeRes.BitDepth

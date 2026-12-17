@@ -768,10 +768,10 @@ kiln bake [flags] <scene.yaml>
 
 ## kiln bakemaps
 
-Bake high-poly geometry and materials onto a low-poly mesh as tangent-space/object/world/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive, opacity, combined, diffuse-light and shadow PBR maps embedded in .glb.
+Bake high-poly geometry and materials (or a -low mesh's own surface, with bevelled edges) onto a low-poly mesh as tangent-space/object/world/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive, opacity, combined, diffuse-light and shadow PBR maps embedded in .glb.
 
 ```sh
-kiln bakemaps [flags] <high-poly-file>
+kiln bakemaps [flags] [high-poly-file]
 ```
 
 | Flag | Default | Description |
@@ -780,6 +780,9 @@ kiln bakemaps [flags] <high-poly-file>
 | `-ao-distance metres` |  | maximum ambient occlusion ray length in metres (0 auto-computes 15% of diagonal) |
 | `-ao-samples N` | `32` | deterministic hemisphere ray samples per texel N for ambient occlusion (1..256) |
 | `-bake-to-vcolor map` |  | optional baked map (ao, curvature, thickness, or combined) to sample onto the low-poly mesh's COLOR\_0 vertex colors |
+| `-bevel-radius metres` |  | round the hard edges of the baked surface in the normal maps within this many metres, like Blender's Bevel shader node (0 off); with -low and no high-poly input, the low-poly mesh bakes against itself |
+| `-bevel-samples N` | `64` | fixed-pattern bevel rays per texel N (8..256; needs -bevel-radius) |
+| `-bevel-sharp-angle degrees` |  | bevel only edges whose faces meet at more than this many degrees (0 rounds every edge; needs -bevel-radius) |
 | `-bit-depth N` | `8` | standalone map PNG bit depth N (8 or 16; 16 writes 16-bit PNGs to -maps-dir) |
 | `-cage file` |  | optional custom cage mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) with matching -low topology for skew-free ray projection |
 | `-cage-offset metres` |  | outward ray origin offset along smoothed low-poly normals in metres (0 auto-computes 2% of high-poly bounding-box diagonal) |
