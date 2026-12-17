@@ -85,8 +85,13 @@ func (f meshAxisFlags) set(opts scene.SolidOptions) scene.SolidOptions {
 // isUSD reports whether format is one of the Universal Scene Description outputs.
 func isUSD(format string) bool { return format == "usda" || format == "usdz" }
 
-// keepsMaterials reports whether an output of format keeps several named PBR materials, as .glb does: .obj through its .mtl, and USD.
-func keepsMaterials(format string) bool { return format == "obj" || isUSD(format) }
+// meshDropFix is the fix of the export-attribute-dropped warnings for what scene.MeshFormatDrops says a format output leaves out.
+func meshDropFix(format string) string {
+	if scene.FormatKeepsSkins(format) {
+		return "write .glb to keep every PBR map"
+	}
+	return "write .glb to keep skins, vertex colours and every PBR map"
+}
 
 // encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx and a .usda, named after out; a .usdz packs its maps. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
 func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.SolidOptions) ([]byte, int, []scene.MeshFile, []diag.Diagnostic, error) {

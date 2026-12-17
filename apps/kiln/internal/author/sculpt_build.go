@@ -34,7 +34,7 @@ type SculptOptions struct {
 	AOStrength   float64
 	Pose         string
 	PreviewShape string
-	// Format is the output's format; only a .glb carries materials, baked maps and morph targets.
+	// Format is the output's format; only a .glb carries baked maps and morph targets, and .glb, .fbx and USD keep the sculpt's materials.
 	Format string
 	// UVAtlas is the texture size the UV charts are packed for when UnwrapUV is set and no map bakes; 0 leaves it to the unwrapper.
 	UVAtlas int
@@ -373,8 +373,8 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		return nil, err
 	}
 	b.Process = rep
-	// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Only .glb carries materials; the other formats stay one welded mesh so the file is watertight by index.
-	paint, err := scene.PaintSculptCtx(ctx, sc, field, rep.Transform, format == "glb")
+	// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Formats that keep several materials split the mesh into one part per material, as .glb does; .obj, kept for printing and other tools that need a mesh watertight by index, stays one welded mesh like the formats that keep no materials.
+	paint, err := scene.PaintSculptCtx(ctx, sc, field, rep.Transform, scene.FormatKeepsMaterials(format) && format != "obj")
 	if err != nil {
 		return nil, err
 	}

@@ -427,7 +427,7 @@ func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string,
 	for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
 		add(dr.Object, dr.What)
 	}
-	if len(paint.Materials) > 1 && (!keepsMaterials(format) || sculptMaterialNames(sc, paint) == nil) {
+	if len(paint.Materials) > 1 && (!scene.FormatKeepsMaterials(format) || sculptMaterialNames(sc, paint) == nil) {
 		names := make([]string, len(paint.Materials))
 		for i, m := range paint.Materials {
 			names[i] = m.Name
