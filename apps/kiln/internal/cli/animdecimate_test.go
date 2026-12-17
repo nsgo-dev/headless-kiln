@@ -236,3 +236,29 @@ func TestAnimDecimateCLIUsageErrors(t *testing.T) {
 		t.Fatalf("unexpected failure json:\n%s", stdout)
 	}
 }
+
+func TestAnimDecimateCLIObjectReport(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "run.glb")
+	outPath := filepath.Join(dir, "out.glb")
+	adecWriteTestGLB(t, inPath)
+
+	code, stdout, stderr := runCapture(t, "animdecimate", inPath, "-error-space", "object", "-tol", "0.001", "-bone-tol", "root=0.002", "-report", "-o", outPath)
+	if code != ExitOK {
+		t.Fatalf("object exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+	}
+	if !strings.Contains(stdout, "report run: keys=62->") || !strings.Contains(stdout, "bone=Root") {
+		t.Fatalf("unexpected report output:\n%s", stdout)
+	}
+
+	for _, args := range [][]string{
+		{"-tol", "0.001"},
+		{"-bone-tol", "Head=0.001"},
+		{"-error-space", "world"},
+		{"-error-space", "object", "-bone-tol", "Head"},
+	} {
+		if code, _, _ := runCapture(t, append([]string{"animdecimate", inPath, "-o", outPath}, args...)...); code != ExitUsage {
+			t.Fatalf("%v: expected ExitUsage (%d), got %d", args, ExitUsage, code)
+		}
+	}
+}
