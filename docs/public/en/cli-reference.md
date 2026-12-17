@@ -1442,6 +1442,9 @@ kiln curve [flags] [curve.yaml]
 | `-deform-offset offset` |  | starting arc-length offset in metres along the curve (with -deform) |
 | `-double-sided` |  | mark the material double-sided (defaults to true for -profile ribbon) |
 | `-endpoint` |  | clamp an open NURBS curve to reach its first and last control points (with -spline nurbs) |
+| `-from-mesh model` |  | sweep the profile along chains of edges of a .glb, .gltf, .obj or .stl model or scene instead of -points; each chain splits at junctions and becomes its own open or closed curve, polyline unless -spline is given |
+| `-from-mesh-angle degrees` | `30` | crease angle in degrees for -from-mesh-edges sharp |
+| `-from-mesh-edges mode` | `boundary` | edges to chain with -from-mesh, by mode: boundary (open rims) or sharp (rims plus creases of at least -from-mesh-angle) |
 | `-height metres` | `0.1` | cross-section height in metres for -profile rect |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
@@ -1452,6 +1455,7 @@ kiln curve [flags] [curve.yaml]
 | `-radius metres` | `0.05` | tube radius in metres for -profile circle |
 | `-rigid-instances` |  | place rigid unbent instances oriented along the curve tangent instead of bending vertices (with -deform) |
 | `-sag metres` |  | catenary gravity droop in metres along -Y between control points |
+| `-save-curves dir` |  | also write each chained path as a curve YAML into dir (with -from-mesh) |
 | `-segments N` | `16` | subdivisions N per control-point span |
 | `-spline type` | `catmull-rom` | spline interpolation type: catmull-rom, bezier, polyline or nurbs |
 | `-stretch-to-fit` |  | stretch the deformed mesh or tiled array to span the full curve arc length (with -deform) |
