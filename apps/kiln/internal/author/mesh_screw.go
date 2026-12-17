@@ -684,6 +684,9 @@ func mscrMapNormal(axis string, nr, ny, theta float64) [3]float64 {
 }
 
 func mscrComputeTangents(m *render3d.Mesh) {
+	if n := len(m.Positions); n > 0 && len(m.Normals) == n && len(m.UVs) == n && generateGLTFAwareTangents(m) == nil {
+		return
+	}
 	n := len(m.Positions)
 	if n == 0 || len(m.Normals) != n || len(m.UVs) != n {
 		return

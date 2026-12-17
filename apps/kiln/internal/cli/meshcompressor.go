@@ -1256,6 +1256,9 @@ func mcprBuildTwinStack(bs *mcprBuilderSet, opts mcprOptions, rng *rand.Rand) {
 }
 
 func mcprComputeTangents(mesh *render3d.Mesh) {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+		return
+	}
 	n := len(mesh.Positions)
 	if n == 0 || len(mesh.Normals) != n || len(mesh.UVs) != n {
 		return

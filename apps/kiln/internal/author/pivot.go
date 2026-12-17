@@ -996,7 +996,7 @@ func pivNormalizeNormalsAndTangents(b *scenemodel.Built, needTangents map[*scene
 				if !hadNormals {
 					pivRecomputeNormals(m)
 				}
-				if err := m.GenerateTangents(); err == nil && len(m.Tangents) == n {
+				if err := generateGLTFAwareTangents(m); err == nil && len(m.Tangents) == n {
 					// Clean tangents generated.
 				}
 				if !hadNormals {

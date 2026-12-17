@@ -784,6 +784,9 @@ func mlntSetBoundsY(bs *mlntBuilderSet) (float64, float64) {
 }
 
 func mlntComputeTangents(m *render3d.Mesh) {
+	if n := len(m.Positions); n > 0 && len(m.Normals) == n && len(m.UVs) == n && generateGLTFAwareTangents(m) == nil {
+		return
+	}
 	n := len(m.Positions)
 	if n == 0 || len(m.UVs) != n || len(m.Normals) != n {
 		return

@@ -748,7 +748,7 @@ func (b *mashMeshBuilder) addBoatHull(stations []mashHullStation, uvScale float6
 }
 
 func mashComputeTangents(m *render3d.Mesh) {
-	if err := m.GenerateTangents(); err == nil && len(m.Tangents) == len(m.Positions) {
+	if err := generateGLTFAwareTangents(m); err == nil && len(m.Tangents) == len(m.Positions) {
 		return
 	}
 	m.Tangents = make([]math3d.Vec4, len(m.Positions))

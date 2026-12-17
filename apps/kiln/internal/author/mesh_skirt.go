@@ -666,7 +666,7 @@ func mskrSkirtMeshInPlace(
 
 	m.Indices = outIndices
 	if hasTangents && hasUVs {
-		_ = m.GenerateTangents()
+		_ = generateGLTFAwareTangents(m)
 	}
 
 	stats.trisAfter = len(outIndices) / 3

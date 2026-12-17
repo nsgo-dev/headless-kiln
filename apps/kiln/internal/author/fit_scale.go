@@ -844,7 +844,7 @@ func fscaNormalizeNormalsAndTangents(b *scenemodel.Built, needTangents map[*scen
 				if !hadNormals {
 					fscaRecomputeNormals(m)
 				}
-				_ = m.GenerateTangents()
+				_ = generateGLTFAwareTangents(m)
 				if !hadNormals {
 					m.Normals = nil
 				}

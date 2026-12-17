@@ -386,7 +386,7 @@ func nxferApplyPart(p *scenemodel.Part, wm math3d.Mat4, src *nxferSource, center
 func nxferRefreshTangents(m *render3d.Mesh) {
 	n := len(m.Positions)
 	if len(m.UVs) == n && len(m.Normals) == n {
-		if err := m.GenerateTangents(); err == nil && len(m.Tangents) == n {
+		if err := generateGLTFAwareTangents(m); err == nil && len(m.Tangents) == n {
 			return
 		}
 	}

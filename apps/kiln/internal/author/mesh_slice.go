@@ -700,7 +700,7 @@ func mslcSliceMeshInPlace(
 		mslcRecomputeNormals(m)
 	}
 	if hadTangents && len(m.Normals) == len(m.Positions) && len(m.UVs) == len(m.Positions) {
-		m.GenerateTangents()
+		generateGLTFAwareTangents(m)
 	}
 
 	return stats

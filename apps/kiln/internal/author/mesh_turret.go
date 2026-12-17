@@ -320,7 +320,7 @@ func BuildMeshTurret(opts MeshTurretOptions) (*scenemodel.Built, MeshTurretRepor
 			UVs:       sl.builder.uvs,
 			Indices:   sl.builder.indices,
 		}
-		_ = mesh.GenerateTangents()
+		_ = generateGLTFAwareTangents(&mesh)
 
 		for _, p := range mesh.Positions {
 			bMin[0] = min(bMin[0], float64(p.X))

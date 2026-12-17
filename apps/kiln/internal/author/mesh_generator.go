@@ -647,6 +647,9 @@ func mgnrSetBoundsY(bs *mgnrBuilderSet) (float64, float64) {
 }
 
 func mgnrComputeTangents(mesh *render3d.Mesh) {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && generateGLTFAwareTangents(mesh) == nil {
+		return
+	}
 	n := len(mesh.Positions)
 	tan1 := make([]math3d.Vec3, n)
 	tan2 := make([]math3d.Vec3, n)

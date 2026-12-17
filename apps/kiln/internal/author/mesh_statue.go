@@ -656,7 +656,7 @@ func (b *msttMeshBuilder) uniformScaleGround(scale, minY float64) {
 }
 
 func msttComputeTangents(m *render3d.Mesh) {
-	if err := m.GenerateTangents(); err == nil && len(m.Tangents) == len(m.Positions) {
+	if err := generateGLTFAwareTangents(m); err == nil && len(m.Tangents) == len(m.Positions) {
 		return
 	}
 	// Fallback deterministic orthogonal tangents if a triangle has degenerate UV gradient.

@@ -1101,7 +1101,7 @@ func mgndRecalcSmoothNormals(m *render3d.Mesh) {
 func mgndRefreshTangents(m *render3d.Mesh) {
 	n := len(m.Positions)
 	if len(m.UVs) == n && len(m.Normals) == n {
-		_ = m.GenerateTangents()
+		_ = generateGLTFAwareTangents(m)
 	}
 }
 

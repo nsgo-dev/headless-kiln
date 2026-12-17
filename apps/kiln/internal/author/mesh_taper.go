@@ -642,7 +642,7 @@ func mtprRecalcSmoothNormals(m *render3d.Mesh) {
 func mtprRefreshTangents(m *render3d.Mesh) {
 	n := len(m.Positions)
 	if len(m.UVs) == n && len(m.Normals) == n {
-		if err := m.GenerateTangents(); err == nil && len(m.Tangents) == n {
+		if err := generateGLTFAwareTangents(m); err == nil && len(m.Tangents) == n {
 			return
 		}
 	}

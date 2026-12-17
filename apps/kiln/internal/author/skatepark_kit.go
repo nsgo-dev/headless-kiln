@@ -763,6 +763,9 @@ func sktpAppendSet(dst, src *sktpBuilderSet, offset [3]float64, rx, ry, rz, scal
 // sktpComputeTangents computes unit-length glTF-convention tangents (xyz + handedness w)
 // on mesh from its positions, normals, UVs, and triangle indices.
 func sktpComputeTangents(m *render3d.Mesh) {
+	if n := len(m.Positions); n > 0 && len(m.Normals) == n && len(m.UVs) == n && generateGLTFAwareTangents(m) == nil {
+		return
+	}
 	n := len(m.Positions)
 	if n == 0 || len(m.Normals) != n || len(m.UVs) != n {
 		return

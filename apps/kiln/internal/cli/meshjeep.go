@@ -1935,6 +1935,9 @@ func mjeepTransformAndGround(specs []mjeepMatSpec, opts mjeepOptions) scene.Box 
 }
 
 func mjeepComputeTangents(mesh *render3d.Mesh) {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+		return
+	}
 	nVerts := len(mesh.Positions)
 	if nVerts == 0 || len(mesh.Normals) != nVerts || len(mesh.UVs) != nVerts {
 		return

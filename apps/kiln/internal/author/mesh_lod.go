@@ -1287,7 +1287,7 @@ func mlodBuildMesh(
 	}
 
 	if hadTangents && hasUV && len(out.Positions) > 0 && len(out.Normals) == len(out.Positions) {
-		_ = out.GenerateTangents()
+		_ = generateGLTFAwareTangents(&out)
 	}
 
 	return out

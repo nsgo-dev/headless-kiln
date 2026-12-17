@@ -669,7 +669,7 @@ func mwldWeldPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts Weld
 		mwldRecomputeNormals(m)
 	}
 	if opts.RecalcTangents && len(m.Positions) > 0 && len(m.Indices) >= 3 && len(m.UVs) == len(m.Positions) {
-		_ = m.GenerateTangents()
+		_ = generateGLTFAwareTangents(m)
 	}
 
 	return vBefore, vAfter, tBefore, tAfter, degen

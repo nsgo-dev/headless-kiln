@@ -542,7 +542,7 @@ func PackBuiltUDIMLayout(b *scenemodel.Built, opts UDIMPackOptions) (UDIMPackRep
 
 	for m := range modifiedMeshes {
 		if len(m.Tangents) == len(m.Positions) && len(m.Positions) > 0 {
-			_ = m.GenerateTangents()
+			_ = generateGLTFAwareTangents(m)
 		}
 	}
 

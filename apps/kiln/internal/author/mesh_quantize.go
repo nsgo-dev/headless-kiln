@@ -358,7 +358,7 @@ func mqntQuantizeMesh(m *render3d.Mesh, opts MeshQuantizeOptions, rep *MeshQuant
 	if opts.RecomputeNormals && triAfter > 0 {
 		mqntRecalcSmoothNormals(m)
 		if len(m.Tangents) == n && len(m.UVs) == n {
-			_ = m.GenerateTangents()
+			_ = generateGLTFAwareTangents(m)
 		}
 	}
 }

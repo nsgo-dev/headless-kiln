@@ -736,7 +736,7 @@ func mwldmWeldMeshAndSkin(
 		mwldmRecalcSmoothNormals(m)
 		if hasTangents {
 			if hasUVs {
-				if err := m.GenerateTangents(); err != nil || len(m.Tangents) != len(m.Positions) {
+				if err := generateGLTFAwareTangents(m); err != nil || len(m.Tangents) != len(m.Positions) {
 					mwldmReorthoTangents(m)
 				}
 			} else {
