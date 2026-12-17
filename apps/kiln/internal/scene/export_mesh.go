@@ -432,9 +432,6 @@ func FormatKeepsMorphs(format string) bool { return FormatKeepsSkins(format) }
 // FormatKeepsUVs reports whether a format output keeps texture coordinates: .glb, .obj, .fbx and USD.
 func FormatKeepsUVs(format string) bool { return format == "obj" || FormatKeepsSkins(format) }
 
-// FormatKeepsMorphs reports whether a format output keeps morph targets: .glb, .fbx as a BlendShape deformer and USD as UsdSkel blend shapes.
-func FormatKeepsMorphs(format string) bool { return FormatKeepsSkins(format) }
-
 // FormatKeepsNormalMaps reports whether a format output keeps a material's decoded base colour and normal maps beside its UVs: .glb, .fbx and USD. An .obj's .mtl keeps only the base colour map.
 func FormatKeepsNormalMaps(format string) bool { return FormatKeepsSkins(format) }
 
