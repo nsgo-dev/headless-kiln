@@ -75,7 +75,7 @@ type PoseApplyOptions struct {
 	// modifying node rest transforms. Mutually exclusive with BakeRest.
 	AsClip string
 	// BakeRest bakes the posed skeleton into the model's rest pose, deforming skinned
-	// meshes and recomputing inverse bind matrices. Mutually exclusive with AsClip.
+	// meshes and recomputing inverse bind matrices, and keeps every clip playing as before. Mutually exclusive with AsClip.
 	BakeRest bool
 }
 
@@ -89,6 +89,10 @@ type PoseApplyReport struct {
 	SkippedBones  []string `json:"skippedBones,omitempty"`
 	Clip          string   `json:"clip,omitempty"`
 	Replaced      []string `json:"replaced,omitempty"`
+	// KeptClips are the clips -bake-rest carried over; HeldChannels are the keys it added so bones a clip left unkeyed still hold their old rest, and DroppedChannels target nodes the rebuilt file no longer names uniquely.
+	KeptClips       []string `json:"keptClips,omitempty"`
+	HeldChannels    int      `json:"heldChannels,omitempty"`
+	DroppedChannels int      `json:"droppedChannels,omitempty"`
 }
 
 // BoneRenameOptions configures RenameBones.
@@ -459,6 +463,11 @@ func ApplyPose(glb []byte, pose *PoseAsset, opts PoseApplyOptions) ([]byte, Pose
 		if err != nil {
 			return nil, rep, fmt.Errorf("pose apply: %w", err)
 		}
+		out, carry, err := carryBakeRestClips(out, doc, applied, restLocal, finalLocal)
+		if err != nil {
+			return nil, rep, fmt.Errorf("pose apply: %w", err)
+		}
+		rep.KeptClips, rep.HeldChannels, rep.DroppedChannels = carry.kept, carry.held, carry.dropped
 		return out, rep, nil
 
 	default:
@@ -1448,6 +1457,99 @@ func bakeRestPoseGLB(glb []byte, doc *gltf.Document, skinJoints []int, applied [
 	}
 
 	return EncodeGLBFull(sc.Built, nil)
+}
+
+type bakeRestCarry struct {
+	kept          []string
+	held, dropped int
+}
+
+// carryBakeRestClips copies src's clips into the rebuilt file out by node name, since glTF keys are absolute local transforms and so play the same joint matrices over the new rest. A bone the pose moved that a clip leaves unkeyed on some path gets one key holding its old rest value, so the clip does not start showing the new rest there.
+func carryBakeRestClips(out []byte, src *gltf.Document, applied []bool, restLocal, finalLocal []math3d.Transform) ([]byte, bakeRestCarry, error) {
+	var c bakeRestCarry
+	if len(src.Animations) == 0 {
+		return out, c, nil
+	}
+	dst, err := gltf.Load(out, nil)
+	if err != nil {
+		return nil, c, fmt.Errorf("bake rest: reload: %w", err)
+	}
+	byName := map[string]int{}
+	for i, n := range dst.Nodes {
+		if n.Name == "" {
+			continue
+		}
+		if _, dup := byName[n.Name]; dup {
+			byName[n.Name] = -1
+			continue
+		}
+		byName[n.Name] = i
+	}
+	dstNode := func(srcNode int) int {
+		if srcNode < 0 || srcNode >= len(src.Nodes) {
+			return -1
+		}
+		if j, ok := byName[src.Nodes[srcNode].Name]; ok {
+			return j
+		}
+		return -1
+	}
+	var anims []GLBNodeAnimation
+	for _, a := range src.Animations {
+		an := GLBNodeAnimation{Name: a.Name}
+		if len(a.Extras) > 0 {
+			var ex struct {
+				Events []GLBClipEvent `json:"events"`
+			}
+			if json.Unmarshal(a.Extras, &ex) == nil {
+				an.Events = ex.Events
+			}
+		}
+		keyed := map[[2]any]bool{}
+		for _, ch := range a.Channels {
+			j := dstNode(ch.TargetNode)
+			if j < 0 || len(ch.Times) == 0 || ch.Path == gltf.PathWeights && dst.Nodes[j].Mesh < 0 {
+				c.dropped++
+				continue
+			}
+			keyed[[2]any{ch.TargetNode, ch.Path}] = true
+			an.Channels = append(an.Channels, GLBNodeChannel{Node: j, Path: string(ch.Path), Values: slices.Clone(ch.Values), Times: slices.Clone(ch.Times), Interpolation: string(ch.Interpolation)})
+		}
+		if len(an.Channels) == 0 {
+			continue
+		}
+		an.Times = an.Channels[0].Times
+		for i := range src.Nodes {
+			if i >= len(applied) || !applied[i] {
+				continue
+			}
+			j := dstNode(i)
+			if j < 0 {
+				continue
+			}
+			old, now := restLocal[i], finalLocal[i]
+			hold := func(path gltf.TargetPath, changed bool, vals ...float32) {
+				if changed && !keyed[[2]any{i, path}] {
+					an.Channels = append(an.Channels, GLBNodeChannel{Node: j, Path: string(path), Values: vals, Times: []float32{0}, Interpolation: "STEP"})
+					c.held++
+				}
+			}
+			hold(gltf.PathTranslation, !old.Pos.ApproxEqual(now.Pos, 1e-7), old.Pos.X, old.Pos.Y, old.Pos.Z)
+			q := canonicalQuat(old.Rot)
+			hold(gltf.PathRotation, math.Abs(float64(old.Rot.Dot(now.Rot))) < 1-1e-7, q.X, q.Y, q.Z, q.W)
+			hold(gltf.PathScale, !old.Scale.ApproxEqual(now.Scale, 1e-7), old.Scale.X, old.Scale.Y, old.Scale.Z)
+		}
+		anims = append(anims, an)
+		c.kept = append(c.kept, a.Name)
+	}
+	if len(anims) == 0 {
+		return out, c, nil
+	}
+	out, _, err = AppendGLBAnimations(out, anims)
+	if err != nil {
+		return nil, c, fmt.Errorf("bake rest: %w", err)
+	}
+	return out, c, nil
 }
 
 func unpackGLB(glb []byte) (map[string]json.RawMessage, []byte, error) {
