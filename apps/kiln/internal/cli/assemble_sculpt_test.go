@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// TestAssembleSculptBuildKeepsShapes checks that a sculpt part builds with its build settings as kiln sculpt builds the file with the same flags, decimated and baked, and that the assembled .glb keeps the sculpt's shapes as named morph targets on every primitive; an .obj output warns that it leaves them out.
+// TestAssembleSculptBuildKeepsShapes checks that a sculpt part builds with its build settings as kiln sculpt builds the file with the same flags, decimated and baked, and that the assembled .glb keeps the sculpt's shapes as named morph targets on every primitive, as an .fbx and a .usda do; an .obj output warns that it leaves them out.
 func TestAssembleSculptBuildKeepsShapes(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "face.sculpt.yaml"), shapesSculpt)
@@ -114,6 +114,36 @@ parts:
 	}
 	if dropped != 1 {
 		t.Errorf("an .obj assembly reports %d %s warnings for the face, want 1", dropped, diag.CodeSculptShapeDropped)
+	}
+
+	// An .fbx keeps the shapes as BlendShapeChannels and USD as UsdSkel BlendShape prims, so neither warns.
+	for _, c := range []struct {
+		ext  string
+		want func(name string) string
+	}{
+		{"fbx", func(n string) string { return n + "\x00\x01SubDeformer" }},
+		{"usda", func(n string) string { return `def BlendShape "` + n + `"` }},
+	} {
+		path := filepath.Join(dir, "face_rig."+c.ext)
+		code, stdout, stderr = runCapture(t, "assemble", asm, "-o", path, "-json")
+		if code != ExitOK {
+			t.Fatalf("kiln assemble -o .%s: exit %d, stdout=%s stderr=%s", c.ext, code, stdout, stderr)
+		}
+		decodeOne(t, stdout, &ar)
+		for _, d := range ar.Diagnostics {
+			if d.Code == diag.CodeSculptShapeDropped {
+				t.Errorf("an .%s assembly reports %s", c.ext, d.String())
+			}
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range names {
+			if !strings.Contains(string(data), c.want(n)) {
+				t.Errorf("the .%s output has no blend shape %q", c.ext, n)
+			}
+		}
 	}
 }
 
