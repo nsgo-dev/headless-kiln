@@ -42,6 +42,9 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 		cuts       int
 		slide      float64
 		smoothness float64
+		offset     float64
+		sharpAngle float64
+		seams      bool
 		asJSON     bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-loopcut.glb)")
@@ -51,20 +54,35 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&cuts, "cuts", author.DefaultLoopCutCuts, fmt.Sprintf("evenly spaced loops to insert per ring (1-%d)", author.MaxLoopCutCuts))
 	fs.Float64Var(&slide, "slide", 0, "slide the loops along the ring edges in `[-1, 1]`; positive moves toward +axis with -axis, or toward the larger end of the picked edge's dominant axis with -near")
 	fs.Float64Var(&smoothness, "smoothness", 0, "bend new vertices off the straight edges along the surface curvature by this `factor` (0 keeps them on the edges)")
+	fs.Float64Var(&offset, "offset-sharp", 0, "instead of picking a ring, insert holding loops this `distance` in world units from every sharp quad edge, on both sides, so subdiv keeps the edges crisp (Blender Offset Edge Loops)")
+	fs.Float64Var(&sharpAngle, "sharp-angle", author.DefaultLoopCutSharpAngleDeg, "with -offset-sharp, dihedral angle in `degrees` (above 0, up to 180) past which an edge is sharp")
+	fs.BoolVar(&seams, "seams", false, "with -offset-sharp, also hold UV seams and open boundaries, where materials meet")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("loopcut takes one model or scene file, got %d arguments", len(args))
 		}
-		atSet := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "at" {
-				atSet = true
-			}
-		})
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		atSet := set["at"]
 		opts := author.LoopCutOptions{Cuts: cuts, Slide: slide, Smoothness: smoothness}
 		switch {
+		case set["offset-sharp"]:
+			for _, name := range []string{"near", "axis", "at", "cuts", "slide"} {
+				if set[name] {
+					return usagef("-%s does not apply to -offset-sharp, which picks the rings itself", name)
+				}
+			}
+			if math.IsNaN(offset) || math.IsInf(offset, 0) || offset <= 0 {
+				return usagef("-offset-sharp must be a positive distance, got %v", offset)
+			}
+			if math.IsNaN(sharpAngle) || sharpAngle <= 0 || sharpAngle > 180 {
+				return usagef("-sharp-angle must be in (0, 180], got %v", sharpAngle)
+			}
+			opts.Offset, opts.SharpAngleDeg, opts.Seams = offset, sharpAngle, seams
+		case set["sharp-angle"] || set["seams"]:
+			return usagef("-sharp-angle and -seams need -offset-sharp")
 		case nearStr != "" && axis != "":
 			return usagef("-near and -axis are exclusive; pick the ring one way")
 		case nearStr != "":
@@ -85,7 +103,7 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.Axis, opts.At = axis, at
 		default:
-			return usagef("loopcut needs -near x,y,z or -axis x|y|z -at value to pick the edge ring")
+			return usagef("loopcut needs -near x,y,z or -axis x|y|z -at value to pick the edge ring, or -offset-sharp distance")
 		}
 		if cuts < 1 || cuts > author.MaxLoopCutCuts {
 			return usagef("-cuts must be in [1, %d], got %d", author.MaxLoopCutCuts, cuts)
