@@ -110,7 +110,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		switch farLOD {
 		case "", billboardModeCross, billboardModeTri, billboardModeQuad:
 		case billboardModeOctahedral:
-			return usagef("-far-lod octahedral is not supported: an octahedral impostor needs a runtime impostor shader; use kiln billboard -mode octahedral")
+			return usagef("-far-lod octahedral is not supported: an octahedral impostor needs its runtime shader; use kiln billboard -mode octahedral -shader")
 		default:
 			return usagef("-far-lod must be cross, tri or quad, got %q", farLOD)
 		}

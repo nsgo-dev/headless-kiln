@@ -65,6 +65,7 @@ img, stats, err := sess.Render(cam)
 3. [Free 3D assets](assets.md): search and download library assets with their licences.
 4. [Generated assets](generate.md): concept images, turnarounds and 3D models from generative providers.
 5. [Vertex animation textures](vat.md): skinned, morph and rigid-body animation baked for game shaders.
-6. [Command reference](cli-reference.md): every command and flag.
+6. [Octahedral impostors](impostors.md): models baked into impostor atlases and the shaders that draw them.
+7. [Command reference](cli-reference.md): every command and flag.
 
 The examples [`pelican`](../../../apps/kiln/examples/pelican/README.md) and [`hop`](../../../apps/kiln/examples/hop/README.md), a small 2D scene, walk through complete scenes. Kiln is open source under the [Apache-2.0 License](../../../LICENSE).

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/impostorshader"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -45,6 +47,7 @@ type billboardResult struct {
 	Normal      string                    `json:"normal,omitempty"`
 	Depth       string                    `json:"depth,omitempty"`
 	Manifest    string                    `json:"manifest,omitempty"`
+	Shaders     []string                  `json:"shaders,omitempty"`
 	Mesh        string                    `json:"mesh,omitempty"`
 	Grid        int                       `json:"grid,omitempty"`
 	Hemisphere  bool                      `json:"hemisphere,omitempty"`
@@ -87,6 +90,8 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 		assetRoot    string
 		vars         modelVars
 		asJSON       bool
+		shaderList   string
+		shaderOut    string
 	)
 
 	fs.StringVar(&mode, "mode", billboardModeOctahedral, "far-LOD bake `mode`: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris) or quad (1 card = 2 tris)")
@@ -97,6 +102,8 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&atlasSize, "atlas-size", media.ImpostorDefaultAtlasSize, fmt.Sprintf("target atlas width in `pixels` (%d-%d)", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize))
 	fs.BoolVar(&normals, "normals", true, "bake a pixel-aligned normal atlas (normal.png in octahedral mode, or <stem>_normal.png + embedded NormalTexture in cross-card modes)")
 	fs.StringVar(&normalSpace, "normal-space", media.ImpostorNormalSpaceTangent, "normal atlas coordinate `space` for -mode octahedral: tangent (camera/tangent space) or world (world space)")
+	fs.StringVar(&shaderList, "shader", "", "comma-separated runtime impostor shader `targets` to write for -mode octahedral, with the bake's constants filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader)")
+	fs.StringVar(&shaderOut, "shader-out", "", "output `directory` for -shader files (default <-o>/shaders)")
 	fs.BoolVar(&depth, "depth", true, "bake a pixel-aligned linear normalized depth atlas (depth.png) in -mode octahedral")
 	fs.Float64Var(&alphaCutoff, "alpha-cutoff", scene.DefaultBillboardAlphaCutoff, "alpha mask `cutoff` in [0, 1] for generated billboard/impostor GLB materials")
 	fs.BoolVar(&unlit, "unlit", false, "mark generated billboard/impostor GLB materials as unlit")
@@ -154,6 +161,17 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 		hideIDs, err := parseListFlag("-hide", hideStr)
 		if err != nil {
 			return err
+		}
+
+		shaderTargets, err := parseShaderTargets(shaderList)
+		if err != nil {
+			return err
+		}
+		if shaderOut != "" && len(shaderTargets) == 0 {
+			return usagef("-shader-out needs -shader")
+		}
+		if len(shaderTargets) > 0 && mode != billboardModeOctahedral {
+			return usagef("-shader is only used with -mode octahedral")
 		}
 
 		inputPath := args[0]
@@ -237,7 +255,10 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 			if out == "" {
 				out = filepath.Join("out", stem+"-impostor")
 			}
-			err = a.runOctahedralImpostor(in.sc.Built, target, bounds, stem, out, meshOut, grid, hemi, atlasSize, normals, normalSpace, depth, alphaCutoff, unlit, c, &doc)
+			if len(shaderTargets) > 0 && shaderOut == "" {
+				shaderOut = filepath.Join(out, "shaders")
+			}
+			err = a.runOctahedralImpostor(in.sc.Built, target, bounds, stem, out, meshOut, grid, hemi, atlasSize, normals, normalSpace, depth, alphaCutoff, unlit, shaderTargets, shaderOut, c, &doc)
 		} else {
 			if out == "" {
 				out = filepath.Join("out", stem+"-billboard.glb")
@@ -270,6 +291,8 @@ func (a *app) runOctahedralImpostor(
 	wantDepth bool,
 	alphaCutoff float64,
 	unlit bool,
+	shaderTargets []string,
+	shaderOut string,
 	c *common,
 	doc *billboardResult,
 ) error {
@@ -463,6 +486,11 @@ func (a *app) runOctahedralImpostor(
 	if err := media.WriteImpostorManifest(manifestPath, manifest); err != nil {
 		return err
 	}
+	if len(shaderTargets) > 0 {
+		if doc.Shaders, err = writeImpostorShaders(shaderOut, shaderTargets, impostorshader.ParamsFromManifest(manifest, alphaCutoff)); err != nil {
+			return err
+		}
+	}
 
 	doc.OutDir = outDir
 	doc.Albedo = albedoPath
@@ -493,8 +521,53 @@ func (a *app) runOctahedralImpostor(
 		if meshOut != "" {
 			fmt.Fprintln(a.stdout, meshOut)
 		}
+		for _, p := range doc.Shaders {
+			fmt.Fprintln(a.stdout, p)
+		}
 	}
 	return nil
+}
+
+// parseShaderTargets parses -shader into its distinct targets in impostorshader.Targets order.
+func parseShaderTargets(s string) ([]string, error) {
+	names, err := parseListFlag("-shader", strings.ToLower(s))
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range names {
+		if !slices.Contains(impostorshader.Targets, n) {
+			return nil, usagef("-shader must be %s, got %q", strings.Join(impostorshader.Targets, ", "), n)
+		}
+	}
+	var out []string
+	for _, t := range impostorshader.Targets {
+		if slices.Contains(names, t) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// writeImpostorShaders writes the shader files of each target for an impostor baked with p into dir and returns their paths.
+func writeImpostorShaders(dir string, targets []string, p impostorshader.Params) ([]string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, t := range targets {
+		files, err := impostorshader.Generate(t, p)
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			path := filepath.Join(dir, f.Name)
+			if err := media.WriteFile(path, f.Data); err != nil {
+				return nil, err
+			}
+			paths = append(paths, path)
+		}
+	}
+	return paths, nil
 }
 
 // crossCard is a cross-card far-LOD billboard baked from a model: one albedo view per card, and optionally one normal view, packed into a horizontal strip whose UVRects BuildBillboardMesh maps onto the cards, and the card's size and center in world space.
