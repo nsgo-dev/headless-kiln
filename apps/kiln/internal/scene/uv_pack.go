@@ -27,6 +27,12 @@ type UVPackOptions struct {
 	Margin int
 	// TexelDensity is an optional target texel density in pixels per metre; 0 maximizes atlas fill while keeping uniform world-scale texel density across all islands.
 	TexelDensity float64
+	// Tile is the UDIM tile (1001-1100) the packed islands land in; 0 means 1001.
+	Tile int
+	// PinMaterials and PinObjects name the materials and objects (with their descendants) whose UV islands PackBuiltUVs keeps where they are, packing the rest around those that sit in Tile.
+	PinMaterials, PinObjects []string
+	// pinned marks the meshes whose islands stay in place; PackBuiltUVs fills it from PinMaterials and PinObjects.
+	pinned []bool
 	// NoRotate locks each island's UV orientation instead of rotating to its minimum-area bounding box or quarter-turning during skyline packing.
 	NoRotate bool
 	// DensityScale optionally multiplies individual meshes' relative texel density (indexed by mesh).
@@ -61,6 +67,8 @@ type UVPackReport struct {
 	TexelDensity float64 `json:"texelDensity,omitempty"`
 	// MergedIslands is how many islands MergeOverlapping packed together with an island they overlap.
 	MergedIslands int `json:"mergedIslands,omitempty"`
+	// PinnedIslands is how many islands stayed in place for PinMaterials and PinObjects; Charts does not count them.
+	PinnedIslands int `json:"pinnedIslands,omitempty"`
 }
 
 // repackUVCharts packs the UV islands of meshes, positioned in world space by pos (one world position per vertex of each mesh), into one size x size texture, rewriting the meshes' UVs (and UV2s when present) in place, so islands of separate parts share one atlas without overlapping. An island is the triangles linked through a shared vertex or an identical UV: what an unwrap that splits vertices along chart seams writes. Each island keeps its shape but is scaled to one texel density shared by every island, so parts that were packed into textures of their own get texels by world area, times density[mesh] for a mesh that should get more (or fewer) texels per metre than the rest when density is not nil, such as a character's face; it is turned to its smallest-area bounding rectangle (rotating calipers over its convex hull) and packed by a bottom-left skyline that may turn a rectangle by a quarter turn, at the largest density that fits, with uvPackPadding texels between rectangles. Vertex counts never change, so skins, morph targets and colours stay valid. It runs in a fixed order, so the UVs depend only on the inputs.
@@ -109,8 +117,16 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 	if opts.TexelDensity < 0 || math.IsNaN(opts.TexelDensity) || math.IsInf(opts.TexelDensity, 0) {
 		return UVPackReport{}, fmt.Errorf("uv pack: invalid texel density %v", opts.TexelDensity)
 	}
+	tileU, tileV, err := uvPackTileOffset(opts.Tile)
+	if err != nil {
+		return UVPackReport{}, err
+	}
 	if len(charts) == 0 {
 		return UVPackReport{}, errors.New("uv pack: the meshes have no UV triangles")
+	}
+	charts, obstacles, pinnedN := splitPinnedCharts(meshes, charts, opts.pinned, targetChannel, size, margin, tileU, tileV)
+	if len(charts) == 0 {
+		return UVPackReport{}, errors.New("uv pack: every UV island is pinned")
 	}
 
 	if orient {
@@ -146,6 +162,12 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 	}
 
 	allowRotate := !opts.NoRotate
+	pack := func(d float64) ([]uvPlacement, bool) {
+		if len(obstacles) > 0 {
+			return maxRectsPackOpts(charts, d, size, margin, allowRotate, obstacles)
+		}
+		return skylinePackOpts(charts, d, size, margin, allowRotate)
+	}
 	var (
 		density float64
 		best    []uvPlacement
@@ -156,7 +178,7 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 		lo := hi / 64
 		var fit []uvPlacement
 		for range 64 {
-			if pl, ok := skylinePackOpts(charts, lo, size, margin, allowRotate); ok {
+			if pl, ok := pack(lo); ok {
 				fit = pl
 				break
 			}
@@ -167,7 +189,7 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 		}
 		for range 24 {
 			mid := (lo + hi) / 2
-			if pl, ok := skylinePackOpts(charts, mid, size, margin, allowRotate); ok {
+			if pl, ok := pack(mid); ok {
 				lo, fit = mid, pl
 			} else {
 				hi = mid
@@ -177,7 +199,7 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 	}
 
 	if opts.TexelDensity > 0 {
-		if pl, ok := skylinePackOpts(charts, opts.TexelDensity, size, margin, allowRotate); ok {
+		if pl, ok := pack(opts.TexelDensity); ok {
 			density, best = opts.TexelDensity, pl
 		} else {
 			maxD, _, ok := maxFitDensity()
@@ -189,6 +211,9 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 	} else {
 		var ok bool
 		density, best, ok = maxFitDensity()
+		if !ok && len(obstacles) > 0 {
+			return UVPackReport{}, errors.New("uv pack: the UV islands do not fit beside the pinned islands even at a minimal density")
+		}
 		if !ok {
 			return UVPackReport{}, errors.New("uv pack: the UV islands do not fit the texture even at a minimal density")
 		}
@@ -204,7 +229,7 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 			if pl.turned {
 				x, y = c.h*density-y, x
 			}
-			uv := math3d.Vec2{X: float32((pl.x + x) / fs), Y: float32((pl.y + y) / fs)}
+			uv := math3d.Vec2{X: float32((pl.x+x)/fs + tileU), Y: float32((pl.y+y)/fs + tileV)}
 			if targetChannel == 1 {
 				m.UV2s[v] = uv
 			} else {
@@ -217,9 +242,10 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 		covered += c.area * density * density
 	}
 	return UVPackReport{
-		Charts:       len(charts),
-		Coverage:     round4Topo(covered / (fs * fs)),
-		TexelDensity: round4Topo(density),
+		Charts:        len(charts),
+		PinnedIslands: pinnedN,
+		Coverage:      round4Topo(covered / (fs * fs)),
+		TexelDensity:  round4Topo(density),
 	}, nil
 }
 
@@ -235,6 +261,11 @@ func PackBuiltUVs(b *scenemodel.Built, objectID string, opts UVPackOptions) (UVP
 			return UVPackReport{}, fmt.Errorf("unknown object id %q", objectID)
 		}
 	}
+	pin, err := newUVPinMatcher(b, opts.PinMaterials, opts.PinObjects)
+	if err != nil {
+		return UVPackReport{}, err
+	}
+	opts.pinned = nil
 	type partRef struct {
 		d  *scenemodel.Drawable
 		pi int
@@ -260,6 +291,7 @@ func PackBuiltUVs(b *scenemodel.Built, objectID string, opts UVPackOptions) (UVP
 			}
 			wpos := uvPartWorldPos(d, p, wm, jms)
 			refs = append(refs, partRef{d: d, pi: pi})
+			opts.pinned = append(opts.pinned, pin.match(d, p))
 			meshes = append(meshes, &p.Mesh)
 			pos = append(pos, wpos)
 		}
@@ -267,11 +299,17 @@ func PackBuiltUVs(b *scenemodel.Built, objectID string, opts UVPackOptions) (UVP
 	if len(meshes) == 0 {
 		return UVPackReport{}, errors.New("uv pack: no visible mesh parts to pack")
 	}
+	if err := pin.unmatched(); err != nil {
+		return UVPackReport{}, err
+	}
 	rep, err := PackUVCharts(meshes, pos, opts)
 	if err != nil {
 		return UVPackReport{}, err
 	}
-	for _, ref := range refs {
+	for i, ref := range refs {
+		if opts.pinned[i] {
+			continue
+		}
 		if err := regeneratePartTangents(&ref.d.Parts[ref.pi].Mesh); err != nil {
 			return UVPackReport{}, fmt.Errorf("%s part %d tangents: %w", ref.d.Object, ref.pi, err)
 		}

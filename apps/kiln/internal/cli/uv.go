@@ -57,6 +57,7 @@ type uvResult struct {
 	Charts           int                            `json:"charts,omitempty"`
 	MergedIslands    int                            `json:"mergedIslands,omitempty"`
 	UDIMTiles        []int                          `json:"udimTiles,omitempty"`
+	PinnedIslands    int                            `json:"pinnedIslands,omitempty"`
 	Heatmap          string                         `json:"heatmap,omitempty"`
 	Size             int                            `json:"size,omitempty"`
 	PixelSHA256      string                         `json:"pixelSha256,omitempty"`
@@ -95,6 +96,9 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		margin         int
 		uvSize         int
 		texelDensity   float64
+		udimTile       int
+		pinMaterials   string
+		pinObjects     string
 		noRotate       bool
 		mergeOverlap   bool
 		uvScaleStr     string
@@ -148,6 +152,9 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&margin, "margin", scene.DefaultUVPackMargin, "pixel `margin` between packed UV islands and atlas border (0-256)")
 	fs.IntVar(&uvSize, "uv-size", scene.DefaultUVSize, "target atlas size in `pixels` (64-4096) for packing and texel density calculation")
 	fs.Float64Var(&texelDensity, "texel-density", 0, "target texel density in `px/m` for packing (0 maximizes atlas fill)")
+	fs.IntVar(&udimTile, "udim-tile", 0, "with -pack, pack into UDIM `tile` 1001-1100 instead of 1001")
+	fs.StringVar(&pinMaterials, "pin-material", "", "with -pack, keep the UV islands of these comma-separated `materials` in place and pack the rest around them")
+	fs.StringVar(&pinObjects, "pin-object", "", "with -pack, keep the UV islands of these comma-separated object `ids` (and descendants) in place and pack the rest around them")
 	fs.BoolVar(&noRotate, "no-rotate", false, "lock UV island orientation during packing")
 	fs.BoolVar(&mergeOverlap, "merge-overlapping", false, "with -pack, keep UV islands that overlap stacked by packing them as one (Blender's Merge Overlapping), for mirrored or repeated parts sharing texels")
 	fs.StringVar(&uvScaleStr, "uv-scale", "", "scale UVs around (0.5, 0.5) by `sx[,sy]`")
@@ -396,6 +403,23 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		hasTransform := uvScaleSet || uvOffsetSet || uvRotate != 0 || flipU || flipV || normalizeUV
 		hasUDIM := udimTiles > 0 || udimByMaterial
 		modifying := projectMode != "" || stitch || weldSet || alignUV != "" || snapSet || rectifyFlag || minStretch || alignIslands || fixOverlaps || packFlag || hasTransform || hasUDIM || generateUV2 || copyUVStr != "" || swapUV || dropUV2
+		pinMatList, err := parseListFlag("-pin-material", pinMaterials)
+		if err != nil {
+			return err
+		}
+		pinObjList, err := parseListFlag("-pin-object", pinObjects)
+		if err != nil {
+			return err
+		}
+		if udimTile != 0 && (udimTile < 1001 || udimTile > 1100) {
+			return usagef("-udim-tile must be between 1001 and 1100, got %d", udimTile)
+		}
+		if udimTile != 0 && (!packFlag || hasUDIM || fixOverlaps) {
+			return usagef("-udim-tile requires -pack without -udim, -udim-by-material or -fix-overlaps")
+		}
+		if len(pinMatList)+len(pinObjList) > 0 && (!packFlag || projectMode != "" || hasUDIM || fixOverlaps || stitch || weldSet || alignUV != "" || snapSet || rectifyFlag || minStretch || alignIslands || hasTransform) {
+			return usagef("-pin-material and -pin-object require -pack without -project, -udim, -udim-by-material or a flag that edits UVs before or after packing")
+		}
 		scenePath := args[0]
 		if out == "" {
 			if modifying {
@@ -444,6 +468,10 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			TexelDensity:     texelDensity,
 			NoRotate:         noRotate,
 			MergeOverlapping: mergeOverlap,
+		}
+		packOpts.Tile, packOpts.PinMaterials, packOpts.PinObjects = udimTile, pinMatList, pinObjList
+		if udimTile != 0 {
+			doc.UDIMTiles = []int{udimTile}
 		}
 		// The unwraps Kiln adds from Blender report distortion before and after; the older modes keep their output unchanged.
 		reportDistortion := projectMode == "abf" || projectMode == "follow-quads" || minStretch
@@ -568,6 +596,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
+			doc.PinnedIslands = packRep.PinnedIslands
 			doc.Packed = true
 			doc.Charts = packRep.Charts
 			doc.MergedIslands = packRep.MergedIslands
