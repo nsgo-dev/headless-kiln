@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -20,7 +22,7 @@ import (
 var probesCommand = &command{
 	name:    "probes",
 	args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
-	summary: "Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb)",
+	summary: "Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb); with -reflection, also place and bake reflection probes into scene data",
 	define:  defineProbes,
 }
 
@@ -37,6 +39,20 @@ type probesResult struct {
 	Bounces   int                  `json:"bounces"`
 	Stats     scene.ProbeGridStats `json:"stats"`
 	ProbeGrid *scene.ProbeGridData `json:"probeGrid,omitempty"`
+	// Reflection is the -reflection placement that ran: rooms or cells.
+	Reflection       string                 `json:"reflection,omitempty"`
+	ReflectionProbes []bakedReflectionProbe `json:"reflectionProbes,omitempty"`
+	// LightProbeData is the baked light probe YAML written for the scene's lightProbeGrid.
+	LightProbeData string `json:"lightProbeData,omitempty"`
+	// Scene is the scene file -write-scene rewrote.
+	Scene string `json:"scene,omitempty"`
+}
+
+type bakedReflectionProbe struct {
+	scene.ReflectionProbePlacement
+	// File is the baked cubemap written for the probe.
+	File string `json:"file"`
+	Size int    `json:"size"`
 }
 
 func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -55,8 +71,15 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 		probeRadius float64
 		assetRoot   string
 		jsonOut     bool
+		reflection  string
+		roomsFrom   string
+		cell        float64
+		boxProj     bool
+		cubeSize    int
+		cubeFormat  string
+		writeScene  bool
 	)
-	fs.StringVar(&outPath, "o", "", "output engine-ready probe grid JSON `file`")
+	fs.StringVar(&outPath, "o", "", "output engine-ready probe grid JSON `file`; with -reflection, the directory of the baked cubemaps and light probe data")
 	fs.StringVar(&debugGLB, "debug-glb", "", "export a visual debug `.glb` placing SH9-tinted spheres at every probe location")
 	fs.Float64Var(&spacing, "spacing", scene.DefaultProbeSpacing, "3D probe grid spacing in `metres`")
 	fs.StringVar(&gridRaw, "grid", "", "explicit probe grid counts `nx,ny,nz` (overrides -spacing)")
@@ -70,10 +93,59 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&probeRadius, "probe-radius", 0, "debug sphere radius in `metres` for -debug-glb (0 auto-scales from spacing)")
 	fs.StringVar(&assetRoot, "asset-root", "", assetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&reflection, "reflection", "", "also place and bake reflection probes: `placement` rooms (one per kiln portal room), cells (a -cell grid over the level, skipping cells without geometry) or auto (rooms with -rooms-from, else cells)")
+	fs.StringVar(&roomsFrom, "rooms-from", "", "kiln portal -o graph `file` whose rooms place the reflection probes (rooms without it builds the graph with kiln portal's defaults)")
+	fs.Float64Var(&cell, "cell", scene.DefaultReflectionCell, "reflection probe cell edge in `metres` for cells placement")
+	fs.BoolVar(&boxProj, "box-projection", false, "parallax-correct cells placement reflections against their cell box (rooms placement always does)")
+	fs.IntVar(&cubeSize, "size", 128, "reflection cubemap face edge in `texels`, 1 to 1024")
+	fs.StringVar(&cubeFormat, "format", "hdr", "reflection cubemap `format`: hdr (Radiance 6x1 strip the scene's reflectionProbe names; NSGo Game prefilters it on load) or ktx2 (RGBA16F cube of the prefiltered mips)")
+	fs.BoolVar(&writeScene, "write-scene", false, "add a reflectionProbe object per baked probe and the light probe grid as lightProbeGrid data to the scene file, replacing the objects an earlier run added")
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("expected one level or model path, got %d", len(args))
+		}
+		if reflection == "" {
+			var needs []string
+			fs.Visit(func(f *flag.Flag) {
+				switch f.Name {
+				case "rooms-from", "cell", "box-projection", "size", "format", "write-scene":
+					needs = append(needs, "-"+f.Name)
+				}
+			})
+			if len(needs) > 0 {
+				return usagef("%s needs -reflection", strings.Join(needs, ", "))
+			}
+		} else {
+			switch reflection {
+			case "auto", "rooms", "cells":
+			default:
+				return usagef("-reflection must be auto, rooms or cells, got %q", reflection)
+			}
+			if outPath == "" {
+				return usagef("-reflection needs -o, the directory of the baked cubemaps")
+			}
+			if cubeSize < 1 || cubeSize > sceneformat.MaxReflectionProbeResolution {
+				return usagef("-size must be between 1 and %d, got %d", sceneformat.MaxReflectionProbeResolution, cubeSize)
+			}
+			if cubeFormat != "hdr" && cubeFormat != "ktx2" {
+				return usagef("-format must be hdr or ktx2, got %q", cubeFormat)
+			}
+			if math.IsNaN(cell) || math.IsInf(cell, 0) || cell <= 0 {
+				return usagef("-cell must be > 0, got %v", cell)
+			}
+			if roomsFrom != "" && reflection == "cells" {
+				return usagef("-rooms-from places rooms; drop it or use -reflection rooms or auto")
+			}
+			if floorOffset > 0 {
+				return usagef("-floor-offset moves probes off the lattice a scene's lightProbeGrid needs; drop it with -reflection")
+			}
+			if writeScene && cubeFormat != "hdr" {
+				return usagef("-write-scene needs -format hdr: a scene's reflectionProbe cubemap is a Radiance .hdr strip")
+			}
+			if writeScene && isModelFile(args[0]) {
+				return usagef("-write-scene needs a scene, not a model")
+			}
 		}
 		if math.IsNaN(spacing) || math.IsInf(spacing, 0) || spacing <= 0 {
 			return usagef("-spacing must be > 0, got %v", spacing)
@@ -191,7 +263,7 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		if outPath != "" {
+		if outPath != "" && reflection == "" {
 			var buf bytes.Buffer
 			enc := json.NewEncoder(&buf)
 			enc.SetIndent("", "  ")
@@ -222,15 +294,34 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 		rep.Stats = pg.Stats
 		rep.ProbeGrid = pg
 
+		if reflection != "" {
+			if err := a.bakeReflectionProbes(&rep, sc, pg, inPath, assetRoot, reflectionRun{
+				mode: reflection, roomsFrom: roomsFrom, cell: cell, boxProjection: boxProj,
+				size: cubeSize, format: cubeFormat, dir: outPath, writeScene: writeScene,
+			}); err != nil {
+				return err
+			}
+		}
+
 		return a.finishReport(jsonOut, &rep, &rep.result, func(w io.Writer) {
 			fmt.Fprintf(w, "probes: %d baked (%d candidates, %d pruned inside, grid %dx%dx%d, spacing %.2fm, %d samples, %d bounce(s))\n",
 				len(pg.Probes), pg.Stats.Candidates, pg.Stats.PrunedInside,
 				pg.Grid[0], pg.Grid[1], pg.Grid[2], pg.Spacing, pg.Samples, pg.Bounces)
-			if outPath != "" {
+			if outPath != "" && reflection == "" {
 				fmt.Fprintf(w, "wrote %s\n", outPath)
 			}
 			if debugGLB != "" {
 				fmt.Fprintf(w, "wrote %s\n", debugGLB)
+			}
+			if reflection != "" {
+				fmt.Fprintf(w, "reflection probes: %d placed by %s, %dpx %s\n", len(rep.ReflectionProbes), rep.Reflection, cubeSize, cubeFormat)
+				for _, p := range rep.ReflectionProbes {
+					fmt.Fprintf(w, "wrote %s (%s)\n", p.File, p.Source)
+				}
+				fmt.Fprintf(w, "wrote %s\n", rep.LightProbeData)
+				if rep.Scene != "" {
+					fmt.Fprintf(w, "wrote %s\n", rep.Scene)
+				}
 			}
 		})
 	}

@@ -609,7 +609,7 @@ kiln ibl [flags] [env.hdr|.exr]
 
 ## kiln probes
 
-Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb).
+Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb); with -reflection, also place and bake reflection probes into scene data.
 
 ```sh
 kiln probes [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
@@ -619,18 +619,25 @@ kiln probes [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-bounces int` | `1` | indirect diffuse GI bounce count (0=sky+emissive, 1=direct lit albedo bounce, >=2=multi-bounce radiosity) |
+| `-box-projection` |  | parallax-correct cells placement reflections against their cell box (rooms placement always does) |
+| `-cell metres` | `8` | reflection probe cell edge in metres for cells placement |
 | `-debug-glb .glb` |  | export a visual debug .glb placing SH9-tinted spheres at every probe location |
 | `-floor-offset metres` |  | snap probes to this height in metres above walkable floors (0 disables floor snapping) |
+| `-format format` | `hdr` | reflection cubemap format: hdr (Radiance 6x1 strip the scene's reflectionProbe names; NSGo Game prefilters it on load) or ktx2 (RGBA16F cube of the prefiltered mips) |
 | `-grid nx,ny,nz` |  | explicit probe grid counts nx,ny,nz (overrides -spacing) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max x,y,z` |  | explicit maximum world-space volume corner x,y,z (defaults to scene bounds) |
 | `-min x,y,z` |  | explicit minimum world-space volume corner x,y,z (defaults to scene bounds) |
-| `-o file` |  | output engine-ready probe grid JSON file |
+| `-o file` |  | output engine-ready probe grid JSON file; with -reflection, the directory of the baked cubemaps and light probe data |
 | `-probe-radius metres` |  | debug sphere radius in metres for -debug-glb (0 auto-scales from spacing) |
 | `-prune-inside` | `true` | prune probes buried inside solid walls or beneath terrain |
+| `-reflection placement` |  | also place and bake reflection probes: placement rooms (one per kiln portal room), cells (a -cell grid over the level, skipping cells without geometry) or auto (rooms with -rooms-from, else cells) |
+| `-rooms-from file` |  | kiln portal -o graph file whose rooms place the reflection probes (rooms without it builds the graph with kiln portal's defaults) |
 | `-samples int` | `64` | deterministic Fibonacci-sphere rays traced per probe |
+| `-size texels` | `128` | reflection cubemap face edge in texels, 1 to 1024 |
 | `-sky-preset preset` |  | Nishita physical sky preset (noon, golden-hour, sunset, overcast or twilight) for sky rays and sun bounce |
 | `-spacing metres` | `2` | 3D probe grid spacing in metres |
+| `-write-scene` |  | add a reflectionProbe object per baked probe and the light probe grid as lightProbeGrid data to the scene file, replacing the objects an earlier run added |
 
 ## kiln material
 
