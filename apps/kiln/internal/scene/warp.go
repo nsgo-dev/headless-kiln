@@ -279,6 +279,9 @@ type WarpOptions struct {
 	Groups map[string]MaskSpec
 	// Object limits the warp to the drawables under this node.
 	Object string
+	// Clip names an embedded glTF clip that moves the from or to node; it is resampled at FPS and the warp of every frame is baked into one morph target the clip plays. Empty warps the mesh once.
+	Clip string
+	FPS  int
 }
 
 // WarpReport summarises a warp.
@@ -287,12 +290,14 @@ type WarpReport struct {
 	Weighted        int      `json:"weighted"`
 	Moved           int      `json:"moved"`
 	MaxDisplacement float64  `json:"maxDisplacement"`
+	Frames          int      `json:"frames,omitempty"`
+	Morphs          int      `json:"morphs,omitempty"`
 	Warnings        []string `json:"warnings,omitempty"`
-	// Animations are the model's clips to export.
+	// Animations are the model's clips to export, with a clip the baked one carrying the frame morph weights.
 	Animations []scenemodel.GLBAnimation `json:"-"`
 }
 
-// Warp is Blender's Warp modifier on b's visible meshes in place: every vertex moves in world space by the transform from the from frame to the to frame, scaled by its group weight, the strength and the falloff from the from origin. The meshes of the from and to nodes are left alone. Moved parts get their normals recomputed; UVs, materials and skins are kept.
+// Warp is Blender's Warp modifier on b's visible meshes in place: every vertex moves in world space by the transform from the from frame to the to frame, scaled by its group weight, the strength and the falloff from the from origin. The meshes of the from and to nodes are left alone. With a clip, the frames and the falloff origin follow the from and to nodes through it and every frame's warp becomes a morph target the clip plays. Moved parts get their normals recomputed; UVs, materials and skins are kept.
 func Warp(b *scenemodel.Built, opts WarpOptions) (WarpReport, error) {
 	var rep WarpReport
 	if b == nil {
@@ -301,6 +306,9 @@ func Warp(b *scenemodel.Built, opts WarpOptions) (WarpReport, error) {
 	x, err := resolveWarp(b, opts.Warp)
 	if err != nil {
 		return rep, err
+	}
+	if opts.Clip != "" && strings.TrimSpace(opts.Warp.FromNode) == "" && strings.TrimSpace(opts.Warp.ToNode) == "" {
+		return rep, errors.New("a clip needs a from or to node to move the warp")
 	}
 	// Each frame node becomes a weightless hook so hkParts leaves its meshes out and reads the group once per node.
 	h := &hkHook{spec: HookSpec{Node: "warp", Group: strings.TrimSpace(opts.Group)}}
@@ -335,27 +343,30 @@ func Warp(b *scenemodel.Built, opts WarpOptions) (WarpReport, error) {
 		return rep, err
 	}
 	rep.Vertices = hrep.Vertices
+	hit := map[*hkPart][]bool{}
 	for _, p := range parts {
-		def := slices.Clone(p.co)
-		for v, co := range p.co {
-			g := p.weights[0][v]
-			if g <= 0 {
-				continue
+		hit[p] = make([]bool, len(p.co))
+	}
+	if opts.Clip != "" {
+		bake, err := bakeClipMorphs(b, parts, opts.Clip, opts.FPS, "warp", func() (clipFrameDeform, error) {
+			x, err := resolveWarp(b, opts.Warp)
+			if err != nil {
+				return nil, err
 			}
-			r, rInv := p.restAt(v)
-			w := r.apply(co)
-			f := g * x.weight(w)
-			if f == 0 {
-				continue
-			}
-			rep.Weighted++
-			def[v] = rInv.apply(x.apply(w, f))
-		}
-		hkApplyStatic(p, def, &hrep)
+			return func(p *hkPart, cur hkAffine) [][3]float64 { return warpPart(p, x, &cur, hit[p]) }, nil
+		})
+		rep.Frames, rep.Morphs, rep.Moved, rep.MaxDisplacement = bake.frames, bake.morphs, bake.moved, sdefRound(bake.maxDisplacement)
+		rep.Weighted = warpHits(hit)
+		rep.Warnings = append(rep.Warnings, bake.warnings...)
+		rep.Animations = bake.animations
+		return rep, err
+	}
+	for _, p := range parts {
+		hkApplyStatic(p, warpPart(p, x, nil, hit[p]), &hrep)
 	}
 	rep.Moved = hrep.Moved
 	rep.MaxDisplacement = sdefRound(hrep.MaxDisplacement)
-	if rep.Weighted == 0 {
+	if rep.Weighted = warpHits(hit); rep.Weighted == 0 {
 		rep.Warnings = append(rep.Warnings, "the warp moves no vertex: its group, strength and radius weight nothing")
 	}
 	if err := sdefRebaseMorphs(b); err != nil {
@@ -366,6 +377,46 @@ func Warp(b *scenemodel.Built, opts WarpOptions) (WarpReport, error) {
 		rep.Animations = append(rep.Animations, mc.Animation)
 	}
 	return rep, nil
+}
+
+// warpPart returns p's vertices after warp x in the part's own space, marking in hit the vertices it weights. cur is the part's current world matrix for a rigid part; nil keeps it at rest.
+func warpPart(p *hkPart, x warpXf, cur *hkAffine, hit []bool) [][3]float64 {
+	def := slices.Clone(p.co)
+	var curInv hkAffine
+	moved := cur != nil && !p.skinned
+	if moved {
+		curInv, _ = cur.inverse()
+	}
+	for v, co := range p.co {
+		g := p.weights[0][v]
+		if g <= 0 {
+			continue
+		}
+		r, rInv := p.restAt(v)
+		if moved {
+			r, rInv = *cur, curInv
+		}
+		w := r.apply(co)
+		f := g * x.weight(w)
+		if f == 0 {
+			continue
+		}
+		hit[v] = true
+		def[v] = rInv.apply(x.apply(w, f))
+	}
+	return def
+}
+
+func warpHits(hit map[*hkPart][]bool) int {
+	n := 0
+	for _, h := range hit {
+		for _, ok := range h {
+			if ok {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 // warpMesh warps the world-space mesh m, weighting each vertex by weights (nil weights every vertex 1), and recomputes its normals per smoothing group.

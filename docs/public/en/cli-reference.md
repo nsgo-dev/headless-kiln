@@ -8443,7 +8443,7 @@ kiln gridfill [flags] <input.glb>
 
 ## kiln warp
 
-Blender-style Warp modifier: move vertices by the transform from a from point or node to a to point or node, with rotation, scale, falloff within a radius, strength and an optional vertex group.
+Blender-style Warp modifier: move vertices by the transform from a from point or node to a to point or node, with rotation, scale, falloff within a radius, strength and an optional vertex group, as a deformed mesh or per-frame morph targets for a clip.
 
 ```sh
 kiln warp [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -8451,7 +8451,9 @@ kiln warp [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-clip clip` |  | embedded glTF clip moving the from or to node: bake one morph target per frame into it |
 | `-falloff shape` | `none` | falloff shape from the from origin to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant |
+| `-fps rate` | `30` | -clip sampling rate in frames per second, added to the clip's key times |
 | `-from x,y,z` |  | from frame: a world point x,y,z or a node name whose world transform is used |
 | `-group group` |  | vertex group weighting the warp: joint:\<name>, color:r\|g\|b\|a or group:\<name> (default every vertex) |
 | `-groups file` |  | modifier stack file (\*.modifiers.yaml) whose vertexGroups group:\<name> reads |

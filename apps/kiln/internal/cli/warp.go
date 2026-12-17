@@ -15,13 +15,14 @@ import (
 var warpCommand = &command{
 	name:    "warp",
 	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Blender-style Warp modifier: move vertices by the transform from a from point or node to a to point or node, with rotation, scale, falloff within a radius, strength and an optional vertex group",
+	summary: "Blender-style Warp modifier: move vertices by the transform from a from point or node to a to point or node, with rotation, scale, falloff within a radius, strength and an optional vertex group, as a deformed mesh or per-frame morph targets for a clip",
 	define:  defineWarp,
 }
 
 type warpResult struct {
 	result
 	Input string `json:"input"`
+	Clip  string `json:"clip,omitempty"`
 	File  string `json:"file,omitempty"`
 	Bytes int    `json:"bytes,omitempty"`
 	scene.WarpReport
@@ -39,6 +40,8 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 		group      string
 		groupsPath string
 		object     string
+		clip       string
+		fps        int
 		out        string
 		asJSON     bool
 	)
@@ -53,6 +56,8 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&group, "group", "", "vertex `group` weighting the warp: joint:<name>, color:r|g|b|a or group:<name> (default every vertex)")
 	fs.StringVar(&groupsPath, "groups", "", "modifier stack `file` (*.modifiers.yaml) whose vertexGroups group:<name> reads")
 	fs.StringVar(&object, "object", "", "warp only the meshes under this `node`")
+	fs.StringVar(&clip, "clip", "", "embedded glTF `clip` moving the from or to node: bake one morph target per frame into it")
+	fs.IntVar(&fps, "fps", 30, "-clip sampling `rate` in frames per second, added to the clip's key times")
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-warp.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -96,6 +101,18 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := scene.ValidateWarpSpec(spec); err != nil {
 			return usagef("%v", err)
 		}
+		fpsSet := false
+		fs.Visit(func(f *flag.Flag) { fpsSet = fpsSet || f.Name == "fps" })
+		if clip != "" {
+			if spec.FromNode == "" && spec.ToNode == "" {
+				return usagef("-clip needs -from or -to to name a node the clip moves")
+			}
+			if fps <= 0 {
+				return usagef("-fps must be positive, got %d", fps)
+			}
+		} else if fpsSet {
+			return usagef("-fps applies only to -clip")
+		}
 		var groups map[string]scene.MaskSpec
 		if groupsPath != "" {
 			st, err := scene.LoadModifierStackFile(groupsPath)
@@ -130,7 +147,7 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		doc := warpResult{result: result{Version: jsonVersion, Command: "warp"}, Input: inPath}
+		doc := warpResult{result: result{Version: jsonVersion, Command: "warp"}, Input: inPath, Clip: clip}
 		sc, ds, err := loadMeshInput(inPath)
 		if err != nil && sc == nil {
 			return err
@@ -140,7 +157,7 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := scene.Warp(sc.Built, scene.WarpOptions{Warp: spec, Group: group, Groups: groups, Object: object})
+		rep, err := scene.Warp(sc.Built, scene.WarpOptions{Warp: spec, Group: group, Groups: groups, Object: object, Clip: clip, FPS: fps})
 		doc.WarpReport = rep
 		if err != nil {
 			doc.Error = err.Error()
@@ -160,7 +177,11 @@ func defineWarp(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.File = out
 		doc.Bytes = len(data)
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "%s (%d/%d vertices moved, max %.4g m, %d bytes)\n", out, rep.Moved, rep.Vertices, rep.MaxDisplacement, doc.Bytes)
+			fmt.Fprintf(a.stdout, "%s (%d/%d vertices moved, max %.4g m", out, rep.Moved, rep.Vertices, rep.MaxDisplacement)
+			if clip != "" {
+				fmt.Fprintf(a.stdout, ", %d frames, %d morph targets", rep.Frames, rep.Morphs)
+			}
+			fmt.Fprintf(a.stdout, ", %d bytes)\n", doc.Bytes)
 			for _, w := range rep.Warnings {
 				fmt.Fprintf(a.stdout, "warning: %s\n", w)
 			}
