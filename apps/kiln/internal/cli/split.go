@@ -3,6 +3,7 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 
@@ -13,7 +14,7 @@ import (
 var splitCommand = &command{
 	name:    "split",
 	args:    "<input.glb>",
-	summary: "Separate a GLB mesh into individual GLB parts by loose shells, material slots, or primitives",
+	summary: "Separate a GLB mesh into individual GLB parts by loose shells, material slots, primitives, or face sets grown from normals",
 	define:  defineSplit,
 }
 
@@ -30,13 +31,15 @@ func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 		byStr    string
 		recenter bool
 		minTris  int
+		angleDeg float64
 		prefix   string
 		asJSON   bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for split GLB files and manifest.json (default out/<name>-split)")
-	fs.StringVar(&byStr, "by", string(author.MeshSplitLoose), "separation `mode`: loose, material, or primitive")
+	fs.StringVar(&byStr, "by", string(author.MeshSplitLoose), "separation `mode`: loose, material, primitive, or normals (face sets bounded by creases sharper than -angle)")
 	fs.BoolVar(&recenter, "recenter", false, "shift each part pivot to its own bottom-center (X/Z=0, minY=0) and record originalOffset")
 	fs.IntVar(&minTris, "min-tris", author.DefaultMeshSplitMinTris, "minimum triangle `count` to keep a split part")
+	fs.Float64Var(&angleDeg, "angle", author.DefaultMeshSplitAngleDeg, "largest dihedral angle in `degrees` (0-180) between faces of one face set, for -by normals")
 	fs.StringVar(&prefix, "prefix", "", "filename `prefix` for emitted GLB parts (default input basename)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -50,6 +53,12 @@ func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if minTris < 1 {
 			return usagef("-min-tris must be >= 1, got %d", minTris)
+		}
+		if math.IsNaN(angleDeg) || angleDeg < 0 || angleDeg > 180 {
+			return usagef("-angle must be in [0, 180], got %v", angleDeg)
+		}
+		if mode != author.MeshSplitNormals && flagSet(fs, "angle") {
+			return usagef("-angle applies only to -by normals")
 		}
 
 		inPath := args[0]
@@ -82,6 +91,7 @@ func defineSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 			Mode:     mode,
 			Recenter: recenter,
 			MinTris:  minTris,
+			AngleDeg: angleDeg,
 			Prefix:   prefix,
 			Input:    inPath,
 		})

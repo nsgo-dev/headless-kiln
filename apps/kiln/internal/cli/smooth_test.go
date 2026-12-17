@@ -100,6 +100,7 @@ func TestSmoothCLIAllModes(t *testing.T) {
 		{"taubin", "taubin", []string{"-mode", "taubin", "-iterations", "8", "-factor", "0.5"}},
 		{"laplacian", "laplacian", []string{"-mode", "laplacian", "-iterations", "8", "-factor", "0.5", "-preserve-volume"}},
 		{"hc", "hc", []string{"-mode", "hc", "-iterations", "8", "-factor", "0.5", "-alpha", "0.1", "-beta", "0.5"}},
+		{"sharpen", "sharpen", []string{"-mode", "sharpen", "-iterations", "8", "-factor", "0.5"}},
 	}
 
 	for _, tc := range cases {

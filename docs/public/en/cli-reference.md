@@ -4758,7 +4758,7 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln smooth
 
-Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters without shrinking silhouettes or cracking UV seams.
+Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters, or sharpen their detail, without shrinking silhouettes or cracking UV seams.
 
 ```sh
 kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -4773,7 +4773,7 @@ kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
 | `-iterations iterations` | `5` | smoothing iterations (1-200) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode algorithm` | `taubin` | smoothing algorithm: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), or hc (Vollmer-Mencl-Muller corrective smooth) |
+| `-mode algorithm` | `taubin` | smoothing algorithm: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-smooth.glb) |
 | `-pin-boundaries` | `true` | lock open mesh boundary vertices so tile borders and hems stay exact |
 | `-preserve-volume` |  | apply global post-pass volume restoration scaling around centroid for closed shells |
@@ -5080,7 +5080,7 @@ kiln swamp [flags]
 
 ## kiln split
 
-Separate a GLB mesh into individual GLB parts by loose shells, material slots, or primitives.
+Separate a GLB mesh into individual GLB parts by loose shells, material slots, primitives, or face sets grown from normals.
 
 ```sh
 kiln split [flags] <input.glb>
@@ -5088,7 +5088,8 @@ kiln split [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-by mode` | `loose` | separation mode: loose, material, or primitive |
+| `-angle degrees` | `30` | largest dihedral angle in degrees (0-180) between faces of one face set, for -by normals |
+| `-by mode` | `loose` | separation mode: loose, material, primitive, or normals (face sets bounded by creases sharper than -angle) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-min-tris count` | `1` | minimum triangle count to keep a split part |
 | `-out-dir directory` |  | output directory for split GLB files and manifest.json (default out/\<name>-split) |
