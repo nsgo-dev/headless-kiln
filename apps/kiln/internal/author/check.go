@@ -49,6 +49,9 @@ type CheckOptions struct {
 	Budget            scene.BudgetOptions
 	// Palette is a .hex palette file every colour a CAD, sculpt or assembly file writes must be from, in place of the file's own palette key.
 	Palette string
+	// LightmapRes, when > 0, holds a model's meshes, or a scene's lightmap-static objects, in TEXCOORD_1 to a lightmap of that many texels per side (LightmapUVFindings), with MinGutterPx texels between charts.
+	LightmapRes int
+	MinGutterPx int
 }
 
 // CheckResult holds the sorted diagnostics and tracked dependencies from Check or CheckFS.
@@ -59,6 +62,12 @@ type CheckResult struct {
 }
 
 func validateCheckOptions(opts *CheckOptions) error {
+	if opts.LightmapRes != 0 && (opts.LightmapRes < lmuvMinResolution || opts.LightmapRes > MaxLightmapCheckResolution) {
+		return usageErrf("-lightmap-res must be between %d and %d, got %d", lmuvMinResolution, MaxLightmapCheckResolution, opts.LightmapRes)
+	}
+	if opts.MinGutterPx < 0 {
+		return usageErrf("-min-gutter-px must be >= 0, got %d", opts.MinGutterPx)
+	}
 	if opts.Width < 0 || opts.Height < 0 || opts.Width > 8192 || opts.Height > 8192 {
 		return fmt.Errorf("kiln: viewport size %dx%d out of range", opts.Width, opts.Height)
 	}
@@ -267,6 +276,9 @@ func checkSceneWithEnv(env *sourceEnv, entryPath string, opts CheckOptions) (*Ch
 				MinWall:      opts.MinWall,
 			})...)
 		}
+		if opts.LightmapRes > 0 {
+			ds = append(ds, LightmapUVFindings(entryPath, sc.Built, opts.LightmapRes, opts.MinGutterPx, LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })...)
+		}
 		cds, cr := ColliderFindings(entryPath, sc, opts.ColliderTolerance)
 		ds = append(ds, cds...)
 		res.Collision = cr
@@ -436,6 +448,9 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 					ds = append(ds, d)
 				}
 			}
+		}
+		if opts.LightmapRes > 0 {
+			ds = append(ds, LightmapUVFindings(entryPath, sc.Built, opts.LightmapRes, opts.MinGutterPx, nil, nil)...)
 		}
 		cds, cr := ColliderFindings(entryPath, sc, opts.ColliderTolerance)
 		ds = append(ds, cds...)

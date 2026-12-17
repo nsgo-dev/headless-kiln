@@ -379,25 +379,18 @@ func translateToOrigin(pts [][2]float64) ([][2]float64, float64, float64) {
 	return out, max(x1-x0, 0), max(y1-y0, 0)
 }
 
-// uvIslands splits mesh m of part into its UV islands, with each island's vertices placed on its plane in metres: its UVs scaled by the square root of its world area over its UV area.
-func uvIslands(m *render3d.Mesh, pos [][3]float64, part int) ([]uvPackChart, error) {
-	return uvIslandsOpts(m, pos, part, true)
-}
-
-func uvIslandsOpts(m *render3d.Mesh, pos [][3]float64, part int, allowRotate bool) ([]uvPackChart, error) {
-	n := len(m.Positions)
-	if len(m.UVs) != n || len(pos) != n {
-		return nil, errors.New("uv pack: a mesh has no UV per vertex")
-	}
+// UVIslands labels each vertex of a triangle list with its UV island, numbered from 0 in the order of each island's lowest vertex, or -1 for a vertex no triangle uses: an island is the triangles linked through a shared vertex or an identical UV, what an unwrap that splits vertices along chart seams writes. indices may be nil for an unindexed list.
+func UVIslands(uvs []math3d.Vec2, indices []uint32) ([]int, int) {
+	n := len(uvs)
 	tri := func(t, k int) int {
-		if len(m.Indices) > 0 {
-			return int(m.Indices[3*t+k])
+		if len(indices) > 0 {
+			return int(indices[3*t+k])
 		}
 		return 3*t + k
 	}
 	nt := n / 3
-	if len(m.Indices) > 0 {
-		nt = len(m.Indices) / 3
+	if len(indices) > 0 {
+		nt = len(indices) / 3
 	}
 	parent := make([]int32, n)
 	for i := range parent {
@@ -429,33 +422,65 @@ func uvIslandsOpts(m *render3d.Mesh, pos [][3]float64, part int, allowRotate boo
 		union(int32(a), int32(c))
 		for _, v := range [3]int{a, b, c} {
 			used[v] = true
-			if o, ok := byUV[m.UVs[v]]; ok {
+			if o, ok := byUV[uvs[v]]; ok {
 				union(o, int32(v))
 			} else {
-				byUV[m.UVs[v]] = int32(v)
+				byUV[uvs[v]] = int32(v)
 			}
 		}
 	}
+	island := make([]int, n)
 	index := map[int32]int{}
-	var charts []uvPackChart
-	uvArea, worldArea := []float64{}, []float64{}
 	for v := range n {
+		island[v] = -1
 		if !used[v] {
 			continue
 		}
 		r := find(int32(v))
 		ci, ok := index[r]
 		if !ok {
-			ci = len(charts)
+			ci = len(index)
 			index[r] = ci
-			charts = append(charts, uvPackChart{part: part})
-			uvArea, worldArea = append(uvArea, 0), append(worldArea, 0)
 		}
+		island[v] = ci
+	}
+	return island, len(index)
+}
+
+// uvIslands splits mesh m of part into its UV islands, with each island's vertices placed on its plane in metres: its UVs scaled by the square root of its world area over its UV area.
+func uvIslands(m *render3d.Mesh, pos [][3]float64, part int) ([]uvPackChart, error) {
+	return uvIslandsOpts(m, pos, part, true)
+}
+
+func uvIslandsOpts(m *render3d.Mesh, pos [][3]float64, part int, allowRotate bool) ([]uvPackChart, error) {
+	n := len(m.Positions)
+	if len(m.UVs) != n || len(pos) != n {
+		return nil, errors.New("uv pack: a mesh has no UV per vertex")
+	}
+	tri := func(t, k int) int {
+		if len(m.Indices) > 0 {
+			return int(m.Indices[3*t+k])
+		}
+		return 3*t + k
+	}
+	nt := n / 3
+	if len(m.Indices) > 0 {
+		nt = len(m.Indices) / 3
+	}
+	island, count := UVIslands(m.UVs, m.Indices)
+	charts := make([]uvPackChart, count)
+	uvArea, worldArea := make([]float64, count), make([]float64, count)
+	for v := range n {
+		if island[v] < 0 {
+			continue
+		}
+		ci := island[v]
+		charts[ci].part = part
 		charts[ci].verts = append(charts[ci].verts, v)
 	}
 	for t := range nt {
 		a, b, c := tri(t, 0), tri(t, 1), tri(t, 2)
-		ci := index[find(int32(a))]
+		ci := island[a]
 		ua, ub, uc := m.UVs[a], m.UVs[b], m.UVs[c]
 		uvArea[ci] += 0.5 * math.Abs(float64((ub.X-ua.X)*(uc.Y-ua.Y)-(ub.Y-ua.Y)*(uc.X-ua.X)))
 		worldArea[ci] += 0.5 * norm3(cross3(sub3(pos[b], pos[a]), sub3(pos[c], pos[a])))

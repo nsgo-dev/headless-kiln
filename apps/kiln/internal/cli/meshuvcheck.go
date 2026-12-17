@@ -32,6 +32,10 @@ func muvcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		noFlipped      bool
 		noDegenerate   bool
 		minCoverage    float64
+		lightmapRes    int
+		minGutterPx    int
+		minChartPx     int
+		texelSnap      bool
 		asJSON         bool
 	)
 
@@ -43,6 +47,10 @@ func muvcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&noFlipped, "no-flipped", false, "fail if any UV triangles have negative signed area")
 	fs.BoolVar(&noDegenerate, "no-degenerate", false, "fail if any UV triangles have near-zero area")
 	fs.Float64Var(&minCoverage, "min-coverage", 0, "fail if UV coverage ratio is below this `fraction` in [0, 1] (0 disables)")
+	fs.IntVar(&lightmapRes, "lightmap-res", 0, "measure each mesh's UVs as a lightmap of `N` texels per side (8-4096): gutters, overlaps, small charts, charts outside [0,1] and the smallest resolution that keeps -min-gutter-px; -uv-channel defaults to 1 (0 disables)")
+	fs.IntVar(&minGutterPx, "min-gutter-px", author.DefaultLightmapMinGutterPx, "with -lightmap-res, fail if fewer than `texels` that no chart samples bilinearly separate two charts")
+	fs.IntVar(&minChartPx, "min-chart-px", author.DefaultLightmapMinChartPx, "with -lightmap-res, fail if a chart's bounding box is narrower than `texels`")
+	fs.BoolVar(&texelSnap, "require-texel-snap", false, "with -lightmap-res, fail if a chart's bounds are off Unreal Engine's lightmap texel grid (spacing 1/(N-2), one padding texel per side)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -54,6 +62,18 @@ func muvcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if texSize < 16 {
 			return usagef("-tex-size must be >= 16, got %d", texSize)
+		}
+		if lightmapRes != 0 && (lightmapRes < 8 || lightmapRes > author.MaxLightmapCheckResolution) {
+			return usagef("-lightmap-res must be between 8 and %d, got %d", author.MaxLightmapCheckResolution, lightmapRes)
+		}
+		if minGutterPx < 0 || minChartPx < 0 {
+			return usagef("-min-gutter-px and -min-chart-px must be >= 0, got %d and %d", minGutterPx, minChartPx)
+		}
+		if lightmapRes == 0 && (flagSet(fs, "min-gutter-px") || flagSet(fs, "min-chart-px") || texelSnap) {
+			return usagef("-min-gutter-px, -min-chart-px and -require-texel-snap need -lightmap-res")
+		}
+		if lightmapRes > 0 && !flagSet(fs, "uv-channel") {
+			uvChannel = 1
 		}
 		if math.IsNaN(minCoverage) || math.IsInf(minCoverage, 0) || minCoverage < 0 || minCoverage > 1 {
 			return usagef("-min-coverage must be finite and in [0, 1], got %v", minCoverage)
@@ -68,6 +88,10 @@ func muvcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts.NoFlipped = noFlipped
 		opts.NoDegenerate = noDegenerate
 		opts.MinCoverage = minCoverage
+		opts.LightmapRes = lightmapRes
+		opts.MinGutterPx = minGutterPx
+		opts.MinChartPx = minChartPx
+		opts.RequireTexelSnap = texelSnap
 
 		rep, err := author.CheckMeshUVGLB(args[0], opts)
 		if err != nil {
@@ -106,6 +130,25 @@ func muvcPrintReport(a *app, rep author.MeshUVCheckReport) {
 		rep.TotalUVArea, rep.Coverage)
 	fmt.Fprintf(tw, "  Texel density (%dpx):\tmin=%.2f\tmax=%.2f\tavg=%.2f\tratio=%.3f\n",
 		rep.TextureSize, rep.TexelDensityMin, rep.TexelDensityMax, rep.TexelDensityAvg, rep.TexelDensityRatio)
+	if rep.LightmapRes > 0 {
+		fmt.Fprintf(tw, "  Lightmap (%dpx, min gutter %dpx):\n", rep.LightmapRes, rep.MinGutterPx)
+		for _, m := range rep.Lightmap {
+			if !m.HasUVs {
+				fmt.Fprintf(tw, "    %s:\tno uv%d\n", m.Mesh, rep.UVChannel)
+				continue
+			}
+			gutter := "-"
+			if m.WorstGutterPx != nil {
+				gutter = fmt.Sprintf("%dpx", *m.WorstGutterPx)
+			}
+			minRes := "none"
+			if m.MinResolution > 0 {
+				minRes = fmt.Sprintf("%dpx", m.MinResolution)
+			}
+			fmt.Fprintf(tw, "    %s:\tcharts=%d\tworstGutter=%s\toverlaps=%d\tsmall=%d\toutside=%d\tunsnapped=%d\tminRes=%s\n",
+				m.Mesh, m.Charts, gutter, m.OverlappingChartPairs, m.SmallCharts, m.ChartsOutsideUnitBox, m.UnsnappedCharts, minRes)
+		}
+	}
 	_ = tw.Flush()
 
 	if len(rep.Violations) > 0 {

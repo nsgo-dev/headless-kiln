@@ -141,6 +141,12 @@ const (
 	CodeTexelDensitySpread = "texel-density-spread"
 	CodePBRAlbedoRange     = "pbr-albedo-range"
 	CodePBRMetallicRange   = "pbr-metallic-range"
+	// lightmap UV checks at a target lightmap resolution, through kiln check -lightmap-res
+	CodeLightmapUVMissing    = "lightmap-uv-missing"
+	CodeLightmapUVGutter     = "lightmap-uv-gutter"
+	CodeLightmapUVOverlap    = "lightmap-uv-overlap"
+	CodeLightmapUVOutside    = "lightmap-uv-outside"
+	CodeLightmapUVSmallChart = "lightmap-uv-small-chart"
 	// style lock: a colour the file writes that its palette does not hold
 	CodePaletteColor = "palette-color"
 	// geometric checks on the built model, opt-in through kiln check flags
