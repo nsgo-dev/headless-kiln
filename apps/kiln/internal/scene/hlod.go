@@ -127,7 +127,7 @@ type hlodCellObject struct {
 
 // BuildHLOD clusters the static, visible top-level objects of sc by the XZ cell of their world bounds centre, as kiln partition assigns cells, builds one proxy per cell and, with Levels 2, one per 2x2 block of level 1 proxies, and works out the visibility ranges that hand each object over to its proxy. sc is left as it was.
 //
-// NSGo Game measures each part's camera distance from the centre of its own bounds, and fade "dependencies" fades like "self" with no link between a proxy and what it replaces, so the hand-over is in distances alone: a proxy draws beyond D, where its bounding sphere covers Screen of the screen height, fading in over a tenth of D, and each object it replaces fades out over that band pushed out by R, the farthest any of their parts' centres lies from the proxy's. Wherever the proxy has not begun to draw, every part it replaces is still fully drawn.
+// NSGo Game measures each part's camera distance from the centre of its own bounds, and fade "dependencies" fades like "self" with no link between a proxy and what it replaces (https://github.com/nsgo-dev/nsgo-game/issues/4086), so the hand-over is in distances alone: a proxy draws beyond D, where its bounding sphere covers Screen of the screen height, fading in over a tenth of D, and each object it replaces fades out over that band pushed out by R, the farthest any of their parts' centres lies from the proxy's. Wherever the proxy has not begun to draw, every part it replaces is still fully drawn.
 func BuildHLOD(sc *Scene, opts HLODOptions) (*HLODResult, error) {
 	if sc == nil || sc.Built == nil || sc.Doc == nil {
 		return nil, errors.New("hlod: needs a 3D scene")
