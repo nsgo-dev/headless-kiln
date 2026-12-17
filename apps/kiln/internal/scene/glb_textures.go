@@ -417,7 +417,7 @@ func multipleOf4(n, maxSize int) int {
 	return max(4, m)
 }
 
-// encodeBasisKTX2 writes img as an uncompressed UASTC KTX2 container for KHR_texture_basisu, whose loaders accept no supercompression but none, BasisLZ and Zstandard. NSGo Game's encoder marks every DFD with BT.709 primaries, so a linear image's are cleared to the unspecified primaries the extension requires of non-color data.
+// encodeBasisKTX2 writes img as an uncompressed UASTC KTX2 container for KHR_texture_basisu, whose loaders accept no supercompression but none, BasisLZ and Zstandard. NSGo Game's encoder marks every DFD with BT.709 primaries, so a linear image's are cleared to the unspecified primaries the extension requires of non-color data. See https://github.com/nsgo-dev/nsgo-game/issues/4046.
 func encodeBasisKTX2(img image.Image, srgb, mipmaps bool) ([]byte, error) {
 	data, err := ktx2.Encode(img, ktx2.Options{Format: ktx2.FormatUASTC, Mipmaps: mipmaps, SRGB: srgb})
 	if err != nil {
