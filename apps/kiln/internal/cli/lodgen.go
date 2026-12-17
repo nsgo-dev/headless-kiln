@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -56,6 +57,9 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxError   float64
 		cacheSize  int
 		pixelError float64
+		farLOD     string
+		farScreen  float64
+		farSize    int
 		asJSON     bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for per-level <stem>_LOD<n>.glb files and lods.json manifest (default out/<stem>-lods when -o is unset)")
@@ -65,6 +69,9 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&maxError, "max-error", 0, "optional QEM simplification error `bound` (0 disables)")
 	fs.IntVar(&cacheSize, "cache-size", scene.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scene.MaxOptimizeCacheSize))
 	fs.Float64Var(&pixelError, "pixel-error", scene.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
+	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material")
+	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize")
+	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -79,6 +86,32 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(pixelError) || math.IsInf(pixelError, 0) || pixelError <= 0 {
 			return usagef("-pixel-error must be > 0, got %v", pixelError)
+		}
+
+		farLOD = strings.ToLower(strings.TrimSpace(farLOD))
+		switch farLOD {
+		case "", billboardModeCross, billboardModeTri, billboardModeQuad:
+		case billboardModeOctahedral:
+			return usagef("-far-lod octahedral is not supported: an octahedral impostor needs a runtime impostor shader; use kiln billboard -mode octahedral")
+		default:
+			return usagef("-far-lod must be cross, tri or quad, got %q", farLOD)
+		}
+		if farLOD == "" {
+			var stray []string
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name == "far-screen" || f.Name == "far-size" {
+					stray = append(stray, "-"+f.Name)
+				}
+			})
+			if len(stray) > 0 {
+				return usagef("%s needs -far-lod", strings.Join(stray, " and "))
+			}
+		}
+		if math.IsNaN(farScreen) || farScreen <= 0 || farScreen >= 1 {
+			return usagef("-far-screen must be between 0 and 1, got %v", farScreen)
+		}
+		if farSize < media.ImpostorMinAtlasSize || farSize > media.ImpostorMaxAtlasSize {
+			return usagef("-far-size must be between %d and %d, got %d", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize, farSize)
 		}
 
 		var ratios []float64
@@ -132,6 +165,16 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
+		var card *scene.Scene
+		if farLOD != "" {
+			if card, err = a.lodgenFarCard(sc.Built, stem, farLOD, farSize, asJSON); err != nil {
+				return err
+			}
+			if err := chain.AppendCard(card.Built.Drawables[0], farLOD, farScreen); err != nil {
+				return usagef("-far-screen: %v", err)
+			}
+		}
+
 		var modelAnims []scenemodel.GLBAnimation
 		clips, _ := scene.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
@@ -162,6 +205,21 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Levels[i].File = levelPath
 				manifestLevels[i] = doc.Levels[i]
 				manifestLevels[i].File = filepath.ToSlash(baseName)
+			}
+			if card != nil {
+				n := len(chain.Levels)
+				glbBytes, _, err := scene.ExportGLB(card.Built, nil)
+				if err != nil {
+					return fmt.Errorf("export LOD%d: %w", n, err)
+				}
+				baseName := fmt.Sprintf("%s_LOD%d.glb", stem, n)
+				levelPath := filepath.Join(outDir, baseName)
+				if err := media.WriteFile(levelPath, glbBytes); err != nil {
+					return err
+				}
+				doc.Levels[n].File = levelPath
+				manifestLevels = append(manifestLevels, doc.Levels[n])
+				manifestLevels[n].File = filepath.ToSlash(baseName)
 			}
 
 			manifest := lodgenManifest{
@@ -207,6 +265,10 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if !asJSON {
 			for _, lv := range doc.Levels {
+				if lv.Billboard != "" {
+					fmt.Fprintf(a.stdout, "LOD%d (%s billboard): %d tris, %d verts, screenSize %.4f\n", lv.Level, lv.Billboard, lv.Triangles, lv.Vertices, lv.ScreenSize)
+					continue
+				}
 				fmt.Fprintf(a.stdout, "LOD%d (ratio %.2f): %d tris, %d verts, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f\n",
 					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize)
 			}
@@ -219,6 +281,28 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// lodgenFarCard bakes the far card of kiln lodgen -far-lod from b at rest with kiln billboard's cross-card bake, on the CPU so the same input gives the same bytes on every machine of a GOARCH, lit as kiln billboard lights a model without lights of its own. b is left as it was.
+func (a *app) lodgenFarCard(b *scenemodel.Built, stem, mode string, atlasSize int, asJSON bool) (*scene.Scene, error) {
+	if len(b.Lights) == 0 {
+		defer scene.ApplyStudioLighting(b)()
+	}
+	bounds, ok, err := scene.TargetBounds(b, "")
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("lodgen: model has no visible geometry for the far card")
+	}
+	c := &common{size: size{W: 64, H: 64}, ss: 1, msaa: 4, fxaa: "off", fxaaMode: render.FXAAOff, device: render.DeviceCPU, json: asJSON, renders: true}
+	k, err := a.bakeCrossCard(b, "", bounds, mode, atlasSize, true, c)
+	if err != nil {
+		return nil, err
+	}
+	name := stem + "_billboard"
+	sc, _, err := scene.BuildBillboardMesh(k.spec(name, name+"_albedo.png", name+"_normal.png", scene.DefaultBillboardAlphaCutoff, false))
+	return sc, err
 }
 
 func parseLODGenRatios(s string) ([]float64, error) {

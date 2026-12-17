@@ -1059,6 +1059,9 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cache-size N` | `16` | FIFO post-transform vertex cache size N for ACMR/ATVR reporting (1-128) |
+| `-far-lod layout` |  | append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: layout cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material |
+| `-far-screen fraction` | `0.02` | screen-height fraction below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize |
+| `-far-size pixels` | `512` | -far-lod card atlas width in pixels (16-4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-error bound` |  | optional QEM simplification error bound (0 disables) |
 | `-o file` |  | combined multi-LOD output file ending in .glb containing \<name>\_LOD0, \<name>\_LOD1, ... |

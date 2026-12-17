@@ -497,21 +497,52 @@ func (a *app) runOctahedralImpostor(
 	return nil
 }
 
-func (a *app) runCrossCardBillboard(
+// crossCard is a cross-card far-LOD billboard baked from a model: one albedo view per card, and optionally one normal view, packed into a horizontal strip whose UVRects BuildBillboardMesh maps onto the cards, and the card's size and center in world space.
+type crossCard struct {
+	Mode          string
+	Albedo        *image.RGBA
+	Normal        *image.RGBA
+	UVRects       [][4]float64
+	Center        math3d.Vec3
+	Width, Height float64
+	CellW, CellH  int
+	Views         int
+}
+
+// spec is the BillboardSpec of k's card mesh, named name, with the albedo and normal textures named albedoName and normalName.
+func (k *crossCard) spec(name, albedoName, normalName string, alphaCutoff float64, unlit bool) scene.BillboardSpec {
+	s := scene.BillboardSpec{
+		Mode:        k.Mode,
+		Name:        name,
+		Center:      k.Center,
+		Width:       k.Width,
+		Height:      k.Height,
+		UVRects:     k.UVRects,
+		Albedo:      k.Albedo,
+		AlbedoName:  albedoName,
+		AlphaCutoff: alphaCutoff,
+		Unlit:       unlit,
+	}
+	if k.Normal != nil {
+		s.Normal = k.Normal
+		s.NormalName = normalName
+	}
+	return s
+}
+
+// bakeCrossCard renders built, or its object target, from each card angle of mode (scene.BillboardAngles) into views atlasSize wide in all, on the device c pins, for kiln billboard and kiln lodgen -far-lod.
+func (a *app) bakeCrossCard(
 	built *scenemodel.Built,
 	target string,
 	bounds math3d.AABB,
-	stem, mode, outGLB string,
+	mode string,
 	atlasSize int,
 	wantNormals bool,
-	alphaCutoff float64,
-	unlit bool,
 	c *common,
-	doc *billboardResult,
-) error {
+) (*crossCard, error) {
 	angles, err := scene.BillboardAngles(mode)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	center := bounds.Center()
 	size := bounds.Size()
@@ -547,7 +578,7 @@ func (a *app) runCrossCardBillboard(
 		cellW = max(8, int(math.Round(float64(cellH)*aspect)))
 	}
 	if cellW*c.ss > maxEdge || cellH*c.ss > maxEdge {
-		return usagef("billboard view size %dx%d with -ss %d exceeds %d", cellW, cellH, c.ss, maxEdge)
+		return nil, usagef("billboard view size %dx%d with -ss %d exceeds %d", cellW, cellH, c.ss, maxEdge)
 	}
 
 	opts := c.renderOptions()
@@ -558,7 +589,7 @@ func (a *app) runCrossCardBillboard(
 
 	sess, err := render.NewSession(built, opts)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer sess.Close()
 	wasUnpinned := c.pinned == nil
@@ -584,7 +615,7 @@ func (a *app) runCrossCardBillboard(
 
 		albedo, _, ferr := sess.Frame(cam)
 		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
-			return fmt.Errorf("billboard %s view %d: %w", mode, i, ferr)
+			return nil, fmt.Errorf("billboard %s view %d: %w", mode, i, ferr)
 		}
 		if albedo == nil {
 			albedo = image.NewRGBA(image.Rect(0, 0, cellW, cellH))
@@ -597,15 +628,33 @@ func (a *app) runCrossCardBillboard(
 		}
 	}
 
-	albedoAtlas, uvRects, err := media.PackBillboardStrip(albedoViews)
+	k := &crossCard{Mode: mode, Center: center, Width: cardW, Height: cardH, CellW: cellW, CellH: cellH, Views: nViews}
+	if k.Albedo, k.UVRects, err = media.PackBillboardStrip(albedoViews); err != nil {
+		return nil, err
+	}
+	if wantNormals {
+		if k.Normal, _, err = media.PackBillboardStrip(normalViews); err != nil {
+			return nil, err
+		}
+	}
+	return k, nil
+}
+
+func (a *app) runCrossCardBillboard(
+	built *scenemodel.Built,
+	target string,
+	bounds math3d.AABB,
+	stem, mode, outGLB string,
+	atlasSize int,
+	wantNormals bool,
+	alphaCutoff float64,
+	unlit bool,
+	c *common,
+	doc *billboardResult,
+) error {
+	card, err := a.bakeCrossCard(built, target, bounds, mode, atlasSize, wantNormals, c)
 	if err != nil {
 		return err
-	}
-	var normalAtlas *image.RGBA
-	if wantNormals {
-		if normalAtlas, _, err = media.PackBillboardStrip(normalViews); err != nil {
-			return err
-		}
 	}
 
 	outDir := filepath.Dir(outGLB)
@@ -614,34 +663,18 @@ func (a *app) runCrossCardBillboard(
 	}
 	baseStem := strings.TrimSuffix(outGLB, filepath.Ext(outGLB))
 	albedoPath := baseStem + "_albedo.png"
-	if err := media.WritePNG(albedoPath, albedoAtlas); err != nil {
+	if err := media.WritePNG(albedoPath, card.Albedo); err != nil {
 		return err
 	}
 	var normalPath string
-	if normalAtlas != nil {
+	if card.Normal != nil {
 		normalPath = baseStem + "_normal.png"
-		if err := media.WritePNG(normalPath, normalAtlas); err != nil {
+		if err := media.WritePNG(normalPath, card.Normal); err != nil {
 			return err
 		}
 	}
 
-	meshSpec := scene.BillboardSpec{
-		Mode:        mode,
-		Name:        stem + "_billboard",
-		Center:      center,
-		Width:       cardW,
-		Height:      cardH,
-		UVRects:     uvRects,
-		Albedo:      albedoAtlas,
-		AlbedoName:  filepath.Base(albedoPath),
-		AlphaCutoff: alphaCutoff,
-		Unlit:       unlit,
-	}
-	if normalAtlas != nil {
-		meshSpec.Normal = normalAtlas
-		meshSpec.NormalName = filepath.Base(normalPath)
-	}
-	cardScene, stats, err := scene.BuildBillboardMesh(meshSpec)
+	cardScene, stats, err := scene.BuildBillboardMesh(card.spec(stem+"_billboard", filepath.Base(albedoPath), filepath.Base(normalPath), alphaCutoff, unlit))
 	if err != nil {
 		return err
 	}
@@ -661,12 +694,12 @@ func (a *app) runCrossCardBillboard(
 	doc.Mesh = outGLB
 	doc.MeshStats = &stats
 	doc.Bytes = len(glbBytes)
-	doc.AtlasWidth = albedoAtlas.Bounds().Dx()
-	doc.AtlasHeight = albedoAtlas.Bounds().Dy()
-	doc.CellWidth = cellW
-	doc.CellHeight = cellH
-	doc.Views = nViews
-	doc.PixelSHA256 = render.PixelHash(albedoAtlas)
+	doc.AtlasWidth = card.Albedo.Bounds().Dx()
+	doc.AtlasHeight = card.Albedo.Bounds().Dy()
+	doc.CellWidth = card.CellW
+	doc.CellHeight = card.CellH
+	doc.Views = card.Views
+	doc.PixelSHA256 = render.PixelHash(card.Albedo)
 
 	if !c.json {
 		fmt.Fprintf(a.stdout, "%s (%d tris, %d bytes)\n%s\n", outGLB, stats.Triangles, len(glbBytes), albedoPath)
