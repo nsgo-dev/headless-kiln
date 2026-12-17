@@ -1521,7 +1521,7 @@ kiln haircard [flags] [input.glb]
 | `-layers N` | `8` | concentric shell layer count N (2-64, -mode fur-shells) |
 | `-length metres` |  | strand length in metres for -mode cards (0 uses style default), or outer fur offset in \`metres\` for -mode fur-shells (0 uses 0.04) |
 | `-mode mode` | `cards` | generation mode: cards or fur-shells |
-| `-o .glb` |  | output .glb file (required) |
+| `-o .glb` |  | output .glb file (required), with the shader masks in the \_HAIR\_MASK VEC3 attribute instead of COLOR\_0 |
 | `-seed seed` | `42` | deterministic RNG seed (-mode cards) |
 | `-segments N` | `8` | lengthwise subdivisions N per hair-card strand (2-64, -mode cards) |
 | `-strands N` | `32` | number of hair-card strands N (1-1024, -mode cards) |
