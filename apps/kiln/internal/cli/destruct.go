@@ -7,6 +7,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
@@ -39,6 +41,7 @@ type destructResult struct {
 	RecommendedSwapImpulse float64                       `json:"recommendedSwapImpulse"`
 	Watertight             bool                          `json:"watertight"`
 	Manifest               author.DestructManifest       `json:"manifest"`
+	ExportFiles            []string                      `json:"exportFiles,omitempty"`
 }
 
 func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -53,6 +56,13 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 		seed           int64
 		outDir         string
 		asJSON         bool
+		levels         int
+		levelPieces    string
+		anchor         string
+		connectivity   bool
+		bondStrength   string
+		damage         string
+		export         string
 	)
 	fs.IntVar(&chunks, "chunks", author.DefaultDestructChunks, "number of Voronoi fracture chunks `N` (>= 1)")
 	fs.StringVar(&material, "material", "wood", "material physics `preset`: "+strings.Join(author.DestructMaterialNames, ", "))
@@ -64,6 +74,13 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", author.DefaultDestructSeed, "deterministic RNG `seed` for Voronoi chunk placement")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for intact.glb, fractured.glb and destruct.json (default out/<name>-destruct)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.IntVar(&levels, "levels", 0, fmt.Sprintf("fracture hierarchy depth `N` in [1, %d]: each level fractures every chunk of the level above, recording level and parent per chunk", author.MaxDestructLevels))
+	fs.StringVar(&levelPieces, "level-pieces", "", fmt.Sprintf("Voronoi pieces per level `n1,n2,...` (default -chunks for level 1, %d below it)", author.DefaultDestructLevelPieces))
+	fs.StringVar(&anchor, "anchor", "", "static chunks, passed down to their children: `ground` (touching the plane under the prop), y<h (reaching below height h) or node=<name> (overlapping a node of the input)")
+	fs.BoolVar(&connectivity, "connectivity", false, "record each chunk's neighbours at its level by shared cut-face area, with the bond's area, centroid and strength")
+	fs.StringVar(&bondStrength, "bond-strength", "auto", "bond break force: `auto` (the preset's breakThreshold x 10 kPa per square metre of shared face) or a fixed force in newtons")
+	fs.StringVar(&damage, "damage-thresholds", "", "damage threshold per level `d1,d2,...` for Unreal's Geometry Collection")
+	fs.StringVar(&export, "export", "", "write engine import files: `engine` "+strings.Join(author.DestructExportEngines, ", ")+" (comma-separated)")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -118,23 +135,81 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 			impactPt = &v
 		}
 
+		opts := author.DestructKitOptions{Levels: levels, Connectivity: connectivity}
+		if levels < 0 || levels > author.MaxDestructLevels {
+			return usagef("-levels must be in [1, %d], got %d", author.MaxDestructLevels, levels)
+		}
+		if strings.TrimSpace(levelPieces) != "" {
+			ns, err := parseDestructList("-level-pieces", levelPieces)
+			if err != nil {
+				return err
+			}
+			for _, n := range ns {
+				if n < 1 || n != math.Trunc(n) {
+					return usagef("-level-pieces wants whole counts >= 1, got %v", n)
+				}
+				opts.LevelPieces = append(opts.LevelPieces, int(n))
+			}
+			if levels > 0 && len(opts.LevelPieces) != levels {
+				return usagef("-level-pieces has %d counts for -levels %d", len(opts.LevelPieces), levels)
+			}
+		}
+		if strings.TrimSpace(anchor) != "" {
+			a, err := author.ParseDestructAnchor(anchor)
+			if err != nil {
+				return usagef("-anchor: %v", err)
+			}
+			opts.Anchor = a
+		}
+		if b := strings.TrimSpace(bondStrength); b != "auto" {
+			v, err := strconv.ParseFloat(b, 64)
+			if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+				return usagef("-bond-strength wants auto or a force > 0 in newtons, got %q", bondStrength)
+			}
+			opts.BondStrength = v
+		}
+		if strings.TrimSpace(damage) != "" {
+			ds, err := parseDestructList("-damage-thresholds", damage)
+			if err != nil {
+				return err
+			}
+			for _, d := range ds {
+				if d < 0 {
+					return usagef("-damage-thresholds must be >= 0, got %v", d)
+				}
+			}
+			opts.DamageThresholds = ds
+		}
+		for e := range strings.SplitSeq(export, ",") {
+			if e = strings.TrimSpace(e); e == "" {
+				continue
+			}
+			if !slices.Contains(author.DestructExportEngines, e) {
+				return usagef("-export %q: want one of %s", e, strings.Join(author.DestructExportEngines, ", "))
+			}
+			opts.Exports = append(opts.Exports, e)
+		}
+		depth := max(levels, len(opts.LevelPieces), 1)
+		if len(opts.DamageThresholds) > 0 && len(opts.DamageThresholds) != depth {
+			return usagef("-damage-thresholds has %d values for %d levels", len(opts.DamageThresholds), depth)
+		}
+
 		stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
 		if outDir == "" {
 			outDir = filepath.Join("out", stem+"-destruct")
 		}
 
-		kit, err := author.BuildDestructibleKitFromFile(inPath, author.DestructKitOptions{
-			Name:           stem,
-			Chunks:         chunks,
-			Material:       material,
-			Impact:         impactPt,
-			RadialBias:     radialBias,
-			ExplodePreview: explodePreview,
-			InnerColor:     innerColor,
-			InnerRoughness: innerRoughPtr,
-			Seed:           seed,
-			Repair:         true,
-		})
+		opts.Name = stem
+		opts.Chunks = chunks
+		opts.Material = material
+		opts.Impact = impactPt
+		opts.RadialBias = radialBias
+		opts.ExplodePreview = explodePreview
+		opts.InnerColor = innerColor
+		opts.InnerRoughness = innerRoughPtr
+		opts.Seed = seed
+		opts.Repair = true
+		kit, err := author.BuildDestructibleKitFromFile(inPath, opts)
 		if err != nil {
 			return err
 		}
@@ -154,6 +229,14 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if err := media.WriteFile(manifestPath, kit.ManifestJSON); err != nil {
 			return err
+		}
+		var exportFiles []string
+		for _, f := range kit.Exports {
+			p := filepath.Join(outDir, f.Name)
+			if err := media.WriteFile(p, f.Data); err != nil {
+				return err
+			}
+			exportFiles = append(exportFiles, p)
 		}
 
 		doc := destructResult{
@@ -177,6 +260,7 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 			RecommendedSwapImpulse: kit.Manifest.RecommendedSwapImpulse,
 			Watertight:             kit.Manifest.Watertight,
 			Manifest:               kit.Manifest,
+			ExportFiles:            exportFiles,
 		}
 
 		if !asJSON {
@@ -185,4 +269,17 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// parseDestructList parses a comma-separated list of numbers.
+func parseDestructList(flagName, s string) ([]float64, error) {
+	var out []float64
+	for part := range strings.SplitSeq(s, ",") {
+		v, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return nil, usagef("%s wants comma-separated numbers, got %q", flagName, s)
+		}
+		out = append(out, v)
+	}
+	return out, nil
 }

@@ -172,6 +172,21 @@ type DestructKitOptions struct {
 	Seed int64
 	// Repair automatically repairs non-watertight input meshes when loading from file.
 	Repair bool
+
+	// Levels is the depth of the fracture hierarchy: level 1 fractures the prop, each further level fractures every chunk of the level above. 0 keeps the single-level kit and its manifest unchanged; any of the options below also switches to the hierarchy, with Levels at least 1.
+	Levels int
+	// LevelPieces is the Voronoi piece count per level; empty uses Chunks for level 1 and DefaultDestructLevelPieces below it.
+	LevelPieces []int
+	// Anchor selects the chunks that stay static; nil anchors none.
+	Anchor *DestructAnchor
+	// Connectivity records each chunk's neighbours at its level and the bonds between them. Exports turn it on.
+	Connectivity bool
+	// BondStrength is a fixed break force in newtons for every bond; 0 scales it with the bond's area (DestructBondStressPa).
+	BondStrength float64
+	// DamageThresholds holds one damage threshold per level for the engines that read them (Unreal's Geometry Collection).
+	DamageThresholds []float64
+	// Exports lists the engines to write import files for: unreal, unity, godot or nsgo.
+	Exports []string
 }
 
 // DestructChunkRecord holds per-chunk rigid-body physics, bounds and VFX anchor metadata.
@@ -189,6 +204,11 @@ type DestructChunkRecord struct {
 	Triangles       int        `json:"triangles"`
 	Vertices        int        `json:"vertices"`
 	Watertight      bool       `json:"watertight"`
+
+	Level      int                 `json:"level,omitempty"`
+	Parent     string              `json:"parent,omitempty"`
+	Anchored   *bool               `json:"anchored,omitempty"`
+	Neighbours []DestructNeighbour `json:"neighbours,omitempty"`
 }
 
 // DestructManifest is the complete engine-ready JSON manifest written to destruct.json.
@@ -213,6 +233,14 @@ type DestructManifest struct {
 	IntactCenterOfMass     [3]float64             `json:"intactCenterOfMass"`
 	Watertight             bool                   `json:"watertight"`
 	Chunks                 []DestructChunkRecord  `json:"chunks"`
+
+	Levels            int       `json:"levels,omitempty"`
+	LevelChunkCounts  []int     `json:"levelChunkCounts,omitempty"`
+	Anchor            string    `json:"anchor,omitempty"`
+	BondStressPa      float64   `json:"bondStressPa,omitempty"`
+	BondStrengthFixed float64   `json:"bondStrengthFixed,omitempty"`
+	DamageThresholds  []float64 `json:"damageThresholds,omitempty"`
+	ExportFiles       []string  `json:"exportFiles,omitempty"`
 }
 
 // DestructKitResult holds the generated intact GLB, fractured GLB and destruct.json manifest.
@@ -221,6 +249,8 @@ type DestructKitResult struct {
 	FracturedGLB []byte
 	ManifestJSON []byte
 	Manifest     DestructManifest
+	// Exports holds the engine import files Exports asked for, named relative to the kit's directory.
+	Exports []DestructExportFile
 }
 
 // BuildDestructibleKitFromFile loads a prop mesh file (.glb, .gltf, .obj, .stl),
@@ -236,6 +266,13 @@ func BuildDestructibleKitFromFile(inPath string, opts DestructKitOptions) (*Dest
 	}
 	if opts.OuterMaterial == nil && strings.EqualFold(filepath.Ext(inPath), ".glb") {
 		opts.OuterMaterial = extractPrimaryGLBMaterial(inPath)
+	}
+	if opts.Anchor != nil && opts.Anchor.Node != "" && opts.Anchor.NodeBounds == nil {
+		bb, err := destructNodeBounds(inPath, opts.Anchor.Node)
+		if err != nil {
+			return nil, err
+		}
+		opts.Anchor.NodeBounds = &bb
 	}
 	return BuildDestructibleKit(mesh, opts)
 }
@@ -341,6 +378,17 @@ func BuildDestructibleKit(m *cad.PolyMesh, opts DestructKitOptions) (*DestructKi
 	name := strings.TrimSpace(opts.Name)
 	if name == "" {
 		name = "prop"
+	}
+
+	if opts.hierarchical() {
+		return buildDestructHierarchy(m, opts, destructLooks{
+			name:           name,
+			preset:         preset,
+			outerMat:       outerMat,
+			innerMat:       innerMat,
+			innerColor:     innerColor,
+			innerRoughness: innerRoughness,
+		})
 	}
 
 	// Fracture with Explode=0 so each shard's Position starts at its rest-pose CenterOfMass;
