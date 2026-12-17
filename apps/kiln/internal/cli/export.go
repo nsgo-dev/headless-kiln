@@ -48,6 +48,8 @@ type exportResult struct {
 	Quantize *scene.QuantizeReport `json:"quantize,omitempty"`
 	// QuantizeAnim reports the animation outputs -quantize-anim rewrote.
 	QuantizeAnim *scene.AnimQuantizeReport `json:"quantizeAnim,omitempty"`
+	// Meshopt reports the buffer views -meshopt or -meshopt-khr compressed.
+	Meshopt *scene.MeshoptReport `json:"meshopt,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -127,6 +129,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		keepBones  string
 		quantize   bool
 		quantAnim  bool
+		meshoptEXT bool
+		meshoptKHR bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
@@ -142,6 +146,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16")
 	fs.BoolVar(&quantAnim, "quantize-anim", false, "store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float")
+	fs.BoolVar(&meshoptEXT, "meshopt", false, "compress a .glb's geometry, skin and animation buffers with EXT_meshopt_compression after every other pass, which the file then lists as required: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter")
+	fs.BoolVar(&meshoptKHR, "meshopt-khr", false, "as -meshopt with KHR_meshopt_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -208,6 +214,12 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if quantAnim && format != "glb" {
 			return usagef("-quantize-anim needs .glb output, not .%s", format)
+		}
+		if meshoptEXT && meshoptKHR {
+			return usagef("-meshopt and -meshopt-khr cannot be used together")
+		}
+		if (meshoptEXT || meshoptKHR) && format != "glb" {
+			return usagef("-meshopt and -meshopt-khr need .glb output, not .%s", format)
 		}
 		if !scene.FormatKeepsSkins(format) && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb, .fbx, .usda and .usdz export, not .%s", format)
@@ -443,6 +455,13 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					return fmt.Errorf("export -quantize-anim: %w", err)
 				}
 				doc.QuantizeAnim = &qrep
+			}
+			if meshoptEXT || meshoptKHR {
+				var mrep scene.MeshoptReport
+				if outBytes, mrep, err = scene.MeshoptCompressGLB(outBytes, meshoptKHR); err != nil {
+					return fmt.Errorf("export: %w", err)
+				}
+				doc.Meshopt = &mrep
 			}
 			for _, a := range anims {
 				doc.AnimationNames = append(doc.AnimationNames, a.Name)
