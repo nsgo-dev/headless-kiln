@@ -1065,6 +1065,41 @@ func (b *bakeBVH) intersectRay(orig, dir [3]float64, tMin, tMax float64, frontOn
 	return best, found
 }
 
+// eachHit calls fn for every triangle ray orig + t*dir crosses in [tMin, tMax], in a fixed traversal order so sums over the hits stay deterministic.
+func (b *bakeBVH) eachHit(orig, dir [3]float64, tMin, tMax float64, fn func(ti int, t float64)) {
+	if len(b.nodes) == 0 {
+		return
+	}
+	invDir := safeInvDir(dir)
+	var stack [64]int
+	sp := 0
+	if _, ok := rayAABB(orig, invDir, b.nodes[0].minB, b.nodes[0].maxB, tMin, tMax); ok {
+		stack[sp] = 0
+		sp++
+	}
+	for sp > 0 {
+		sp--
+		node := &b.nodes[stack[sp]]
+		if node.count > 0 {
+			for i := node.left; i < node.left+node.count; i++ {
+				ti := b.triIndices[i]
+				if t, _, _, ok := rayTriIntersect(orig, dir, &b.tris[ti], tMin, tMax); ok {
+					fn(ti, t)
+				}
+			}
+			continue
+		}
+		if _, ok := rayAABB(orig, invDir, b.nodes[node.right].minB, b.nodes[node.right].maxB, tMin, tMax); ok {
+			stack[sp] = node.right
+			sp++
+		}
+		if _, ok := rayAABB(orig, invDir, b.nodes[node.left].minB, b.nodes[node.left].maxB, tMin, tMax); ok {
+			stack[sp] = node.left
+			sp++
+		}
+	}
+}
+
 // anyHit reports whether any triangle intersects ray orig + t*dir in [tMin, tMax].
 func (b *bakeBVH) anyHit(orig, dir [3]float64, tMin, tMax float64) bool {
 	if len(b.nodes) == 0 {

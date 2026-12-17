@@ -238,6 +238,12 @@ type BakeMapsOptions struct {
 	BakeToVColor string
 	// Name is the base texture name prefix (default "baked").
 	Name string
+	// BevelRadius, when positive, rounds every hard edge of the surface the bake samples within this many metres in the normal maps, like Cycles' Bevel shader node: the bevelled normal bends the sampled one.
+	BevelRadius float64
+	// BevelSamples is the number of fixed-pattern rays per texel the bevel casts, 8..256 (0 selects 64).
+	BevelSamples int
+	// BevelSharpAngle limits the bevel to edges whose faces meet at more than this many degrees (0 rounds every edge).
+	BevelSharpAngle float64
 	// Tiling, when set, bakes a tileable texture onto a flat low-poly plane (BakeTilePlane): the high-poly geometry repeats by the tiling's periods, and a zero CageOffset or MaxRayDist reaches the highest and lowest high-poly detail off the plane.
 	Tiling *BakeTiling
 }
@@ -257,6 +263,7 @@ type BakeMapsResult struct {
 	CustomCage    bool                      `json:"customCage,omitempty"`
 	BakeToVColor  string                    `json:"bakeToVColor,omitempty"`
 	MeanAO        float64                   `json:"meanAO,omitempty"`
+	BevelRadius   float64                   `json:"bevelRadius,omitempty"`
 	Margin        int                       `json:"margin,omitempty"`
 	MarginType    BakeMarginType            `json:"marginType,omitempty"`
 	BitDepth      int                       `json:"bitDepth,omitempty"`
@@ -565,6 +572,19 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if err != nil {
 		return BakeMapsResult{}, fmt.Errorf("bakemaps: %w", err)
 	}
+	if opts.BevelRadius < 0 || math.IsNaN(opts.BevelRadius) || math.IsInf(opts.BevelRadius, 0) {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: bevel radius must be a non-negative number, got %v", opts.BevelRadius)
+	}
+	if opts.BevelSamples == 0 {
+		opts.BevelSamples = 64
+	}
+	if opts.BevelSamples < 8 || opts.BevelSamples > 256 {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: bevel samples must be between 8 and 256, got %d", opts.BevelSamples)
+	}
+	if opts.BevelSharpAngle < 0 || opts.BevelSharpAngle >= 180 || math.IsNaN(opts.BevelSharpAngle) {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: bevel sharp angle must be in [0, 180) degrees, got %v", opts.BevelSharpAngle)
+	}
+	bevel := newBakeBevel(opts.BevelRadius, opts.BevelSamples, opts.BevelSharpAngle)
 
 	bvh := buildHighPolyBVH(high, idMode)
 	if len(bvh.tris) == 0 {
@@ -935,6 +955,11 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				var hs bakeHitSample
 				if needShade {
 					hs = activeBVH.shade(tri, w0, hit.u, hit.v, nh)
+					if bevel != nil {
+						if bn, bent := bevel.normal(activeBVH, hit.pos, tri.fn); bent {
+							hs.normal = rotateBetween(tri.fn, bn, hs.normal)
+						}
+					}
 				}
 				var tt, bt [3]float64
 				if needTangents {
@@ -1386,6 +1411,7 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		MaxRayDist:    math.Round(maxRayDist*1e6) / 1e6,
 		CustomCage:    cageData != nil,
 		BakeToVColor:  bakeVColor,
+		BevelRadius:   opts.BevelRadius,
 		Margin:        margin,
 		BitDepth:      bitDepth,
 		Images:        images,

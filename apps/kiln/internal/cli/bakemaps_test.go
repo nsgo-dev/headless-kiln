@@ -357,6 +357,12 @@ func TestBakemapsUsageErrors(t *testing.T) {
 		{"bakemaps", "-maps", "nope", "foo.glb", "-json"},
 		{"bakemaps", "-aa", "3", "foo.glb", "-json"},
 		{"bakemaps", "-low", "low.glb", "-target-tris", "100", "high.glb", "-json"},
+		{"bakemaps", "-bevel-radius", "0.1", "-json"},
+		{"bakemaps", "-bevel-radius", "-1", "foo.glb", "-json"},
+		{"bakemaps", "-bevel-samples", "32", "foo.glb", "-json"},
+		{"bakemaps", "-bevel-radius", "0.1", "-bevel-samples", "4", "foo.glb", "-json"},
+		{"bakemaps", "-bevel-radius", "0.1", "-bevel-sharp-angle", "180", "foo.glb", "-json"},
+		{"bakemaps", "-bevel-radius", "0.1", "-maps", "ao", "foo.glb", "-json"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
