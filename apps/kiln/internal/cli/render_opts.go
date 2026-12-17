@@ -111,6 +111,8 @@ type outputFlags struct {
 	sunElevationSet      bool
 	sunAzimuth           float64
 	sunAzimuthSet        bool
+	sunAt                sunAtFlags
+	sunPos               *scene.SolarPosition
 	skySun               bool
 	bloom                float64
 	bloomThreshold       float64
@@ -259,6 +261,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.skyPreset, "sky-preset", "", "Nishita physical sky `preset`: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita)")
 	fs.Float64Var(&o.sunElevation, "sun-elevation", render.DefaultNishitaOptions().SunElevationDeg, "sun elevation angle in `degrees` (-5..90, default 25; needs -sky nishita or -sky-preset)")
 	fs.Float64Var(&o.sunAzimuth, "sun-azimuth", render.DefaultNishitaOptions().SunAzimuthDeg, "sun azimuth angle in `degrees` (0..360, default 135; needs -sky nishita or -sky-preset)")
+	o.sunAt.define(fs)
 	fs.BoolVar(&o.skySun, "sky-sun", true, "add a matching directional sun light for -sky nishita (default true; needs -sky nishita or -sky-preset)")
 	fs.Float64Var(&o.bloom, "bloom", 0, "fog-glow bloom `intensity` on bright highlights (non-negative; 0 disables)")
 	fs.Float64Var(&o.bloomThreshold, "bloom-threshold", render.DefaultBloomThreshold, "linear luminance `threshold` for -bloom (non-negative, default 0.8; needs -bloom)")
@@ -673,7 +676,17 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	}
 	o.sunElevationSet = set["sun-elevation"]
 	o.sunAzimuthSet = set["sun-azimuth"]
+	pos, placed, err := o.sunAt.position(set)
+	if err != nil {
+		return err
+	}
+	if placed {
+		o.sunPos = &pos
+	}
 	if !o.skyActive() {
+		if o.sunAt.active() {
+			return usagef("-sun-at needs -sky nishita or -sky-preset")
+		}
 		if o.sunElevationSet {
 			return usagef("-sun-elevation needs -sky nishita or -sky-preset")
 		}
@@ -966,6 +979,11 @@ func (o *outputFlags) nishitaOptions() (render.NishitaOptions, error) {
 	}
 	if o.sunAzimuthSet {
 		opts.SunAzimuthDeg = o.sunAzimuth
+	}
+	if o.sunPos != nil {
+		if err := applySunAt(&opts, *o.sunPos); err != nil {
+			return render.NishitaOptions{}, err
+		}
 	}
 	return opts, nil
 }
