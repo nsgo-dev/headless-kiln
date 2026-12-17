@@ -4407,7 +4407,7 @@ kiln daylight [flags]
 
 ## kiln rootmotion
 
-Extract root motion, convert clips to in-place loops, or bake per-frame XZ velocity and yaw-rate curves from an animated .glb.
+Extract root motion, convert clips to in-place loops, bake a velocity and yaw rate back onto an in-place clip, or write per-frame XZ velocity and yaw-rate curves from an animated .glb.
 
 ```sh
 kiln rootmotion [flags] <model.glb>
@@ -4422,10 +4422,12 @@ kiln rootmotion [flags] <model.glb>
 | `-lock-xz` | `true` | strip or extract horizontal XZ travel |
 | `-lock-y` |  | strip or extract vertical Y travel (default false preserves natural walk bounce) |
 | `-lock-yaw` |  | strip or extract Y-axis yaw heading rotation |
-| `-mode mode` | `inplace` | processing mode: inplace (strip travel), extract (transfer to Root bone), or curve (read-only analysis) |
-| `-o file` |  | output file (.glb) for inplace and extract modes (default \<stem>.inplace.glb or \<stem>.rootmotion.glb) |
+| `-mode mode` | `inplace` | processing mode: inplace (strip travel), extract (transfer to Root bone), bake (add -velocity and -yaw-rate travel back), or curve (read-only analysis) |
+| `-o file` |  | output file (.glb) for inplace, extract and bake modes (default \<stem>.inplace.glb, \<stem>.rootmotion.glb or \<stem>.baked.glb) |
 | `-root-bone name` |  | source hips or root bone name (default auto-detected via rig bone map) |
-| `-target-root name` | `Root` | ground-level root bone name created or reused in -mode extract |
+| `-target-root name` | `Root` | ground-level root bone name created or reused in -mode extract; -mode bake moves it when it is an ancestor of the hips, otherwise the hips |
+| `-velocity x,y,z` |  | bake: world travel x,y,z in m/s added to the clip, turning with -yaw-rate |
+| `-yaw-rate degrees` |  | bake: heading turn in degrees per second added around the hips' starting ground point |
 
 ## kiln scaffold
 

@@ -16,7 +16,7 @@ import (
 var rootmotionCommand = &command{
 	name:    "rootmotion",
 	args:    "<model.glb>",
-	summary: "Extract root motion, convert clips to in-place loops, or bake per-frame XZ velocity and yaw-rate curves from an animated .glb",
+	summary: "Extract root motion, convert clips to in-place loops, bake a velocity and yaw rate back onto an in-place clip, or write per-frame XZ velocity and yaw-rate curves from an animated .glb",
 	define:  defineRootMotion,
 }
 
@@ -39,18 +39,22 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 		lockY      bool
 		lockYaw    bool
 		fps        float64
+		velocity   string
+		yawRate    float64
 		curveOut   string
 		asJSON     bool
 	)
-	fs.StringVar(&out, "o", "", "output `file` (.glb) for inplace and extract modes (default <stem>.inplace.glb or <stem>.rootmotion.glb)")
-	fs.StringVar(&mode, "mode", anim.RootMotionExtInPlace, "processing `mode`: inplace (strip travel), extract (transfer to Root bone), or curve (read-only analysis)")
+	fs.StringVar(&out, "o", "", "output `file` (.glb) for inplace, extract and bake modes (default <stem>.inplace.glb, <stem>.rootmotion.glb or <stem>.baked.glb)")
+	fs.StringVar(&mode, "mode", anim.RootMotionExtInPlace, "processing `mode`: inplace (strip travel), extract (transfer to Root bone), bake (add -velocity and -yaw-rate travel back), or curve (read-only analysis)")
 	fs.StringVar(&clipName, "clip", "", "animation clip `name` to process (default the first clip in the model)")
 	fs.StringVar(&rootBone, "root-bone", "", "source hips or root bone `name` (default auto-detected via rig bone map)")
-	fs.StringVar(&targetRoot, "target-root", "Root", "ground-level root bone `name` created or reused in -mode extract")
+	fs.StringVar(&targetRoot, "target-root", "Root", "ground-level root bone `name` created or reused in -mode extract; -mode bake moves it when it is an ancestor of the hips, otherwise the hips")
 	fs.BoolVar(&lockXZ, "lock-xz", true, "strip or extract horizontal XZ travel")
 	fs.BoolVar(&lockY, "lock-y", false, "strip or extract vertical Y travel (default false preserves natural walk bounce)")
 	fs.BoolVar(&lockYaw, "lock-yaw", false, "strip or extract Y-axis yaw heading rotation")
 	fs.Float64Var(&fps, "fps", 0, fmt.Sprintf("optional uniform sample rate in `Hz` (0 keeps original keyframes, max %d)", anim.MaxFPS))
+	fs.StringVar(&velocity, "velocity", "", "bake: world travel `x,y,z` in m/s added to the clip, turning with -yaw-rate")
+	fs.Float64Var(&yawRate, "yaw-rate", 0, "bake: heading turn in `degrees` per second added around the hips' starting ground point")
 	fs.StringVar(&curveOut, "curve", "", "optional output `file` (.json) for the per-frame velocity and yaw-rate curve manifest")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -71,8 +75,35 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 			normMode = anim.RootMotionExtExtract
 		case anim.RootMotionExtCurve:
 			normMode = anim.RootMotionExtCurve
+		case anim.RootMotionExtBake:
+			normMode = anim.RootMotionExtBake
 		default:
-			return usagef("-mode must be inplace, extract, or curve, got %q", mode)
+			return usagef("-mode must be inplace, extract, bake, or curve, got %q", mode)
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		var bakeVel [3]float64
+		if normMode == anim.RootMotionExtBake {
+			for _, n := range []string{"lock-xz", "lock-y", "lock-yaw"} {
+				if set[n] {
+					return usagef("-%s cannot be used with -mode bake", n)
+				}
+			}
+			if set["velocity"] {
+				v, err := parseVec3CSV(velocity)
+				if err != nil {
+					return usagef("-velocity: %v", err)
+				}
+				bakeVel = v
+			}
+			if math.IsNaN(yawRate) || math.IsInf(yawRate, 0) {
+				return usagef("-yaw-rate must be finite, got %v", yawRate)
+			}
+			if bakeVel == ([3]float64{}) && yawRate == 0 {
+				return usagef("-mode bake needs a nonzero -velocity or -yaw-rate")
+			}
+		} else if set["velocity"] || set["yaw-rate"] {
+			return usagef("-velocity and -yaw-rate need -mode bake")
 		}
 
 		if normMode == anim.RootMotionExtCurve {
@@ -82,8 +113,11 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else {
 			if out == "" {
 				suffix := ".inplace.glb"
-				if normMode == anim.RootMotionExtExtract {
+				switch normMode {
+				case anim.RootMotionExtExtract:
 					suffix = ".rootmotion.glb"
+				case anim.RootMotionExtBake:
+					suffix = ".baked.glb"
 				}
 				out = strings.TrimSuffix(in, filepath.Ext(in)) + suffix
 			} else if !strings.EqualFold(filepath.Ext(out), ".glb") {
@@ -121,6 +155,9 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 			LockY:          lockY,
 			LockYaw:        lockYaw,
 			FPS:            fps,
+
+			BakeVelocity:         bakeVel,
+			BakeYawRateDegPerSec: yawRate,
 		})
 		if err != nil {
 			return fail(err)
@@ -151,6 +188,10 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 			fmt.Fprintf(a.stdout, "rootmotion: clip=%q mode=%s bone=%s frames=%d dur=%.3fs distXZ=%.4gm avg=%.3gm/s peak=%.3gm/s yaw=%.2fdeg cyclic=%t\n",
 				manifest.Clip, manifest.Mode, manifest.RootBone, manifest.Frames, manifest.Duration,
 				manifest.TotalDistanceXZ, manifest.AvgSpeedXZ, manifest.PeakSpeedXZ, manifest.TotalYawDeg, manifest.IsCyclicLoop)
+			if manifest.BakedDisplacement != nil {
+				d := *manifest.BakedDisplacement
+				fmt.Fprintf(a.stdout, "baked onto %s: displacement (%.4g, %.4g, %.4g) m, yaw %.4g deg\n", manifest.BakedBone, d[0], d[1], d[2], yawRate*manifest.Duration)
+			}
 			if doc.Output != "" {
 				fmt.Fprintf(a.stdout, "wrote %s\n", doc.Output)
 			}

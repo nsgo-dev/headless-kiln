@@ -16,13 +16,14 @@ const (
 	RootMotionExtInPlace = "inplace"
 	RootMotionExtExtract = "extract"
 	RootMotionExtCurve   = "curve"
+	RootMotionExtBake    = "bake"
 )
 
 // RootMotionExtOptions configures ProcessGLBRootMotion.
 type RootMotionExtOptions struct {
 	// Clip names the animation clip in the GLB; empty selects the first animation.
 	Clip string
-	// Mode is "inplace" (default), "extract", or "curve".
+	// Mode is "inplace" (default), "extract", "curve", or "bake".
 	Mode string
 	// RootBone optionally names the source hips/root bone; empty auto-detects via DetectRigBoneMap with fallbacks.
 	RootBone string
@@ -34,6 +35,10 @@ type RootMotionExtOptions struct {
 	LockY bool
 	// LockYaw strips or extracts Y-axis yaw heading rotation.
 	LockYaw bool
+	// BakeVelocity is the world-space travel in m/s that "bake" mode adds to an in-place clip, turned along by BakeYawRateDegPerSec.
+	BakeVelocity [3]float64
+	// BakeYawRateDegPerSec is the constant heading turn in degrees per second that "bake" mode adds around the hips' starting ground point.
+	BakeYawRateDegPerSec float64
 	// FPS optionally resamples the clip uniformly in Hz; 0 preserves original keyframe timestamps.
 	FPS float64
 }
@@ -80,12 +85,19 @@ type RootMotionCurveManifest struct {
 	TotalYawDeg     float64            `json:"totalYawDeg"`
 	IsCyclicLoop    bool               `json:"isCyclicLoop"`
 	Samples         []RootMotionSample `json:"samples"`
+
+	// The Bake fields describe the travel "bake" mode added; the fields above describe the input clip.
+	BakeVelocity         *[3]float64 `json:"bakeVelocity,omitempty"`
+	BakeYawRateDegPerSec float64     `json:"bakeYawRateDegPerSec,omitempty"`
+	BakedBone            string      `json:"bakedBone,omitempty"`
+	BakedDisplacement    *[3]float64 `json:"bakedDisplacement,omitempty"`
 }
 
 // ProcessGLBRootMotion analyzes root motion in a binary glTF (.glb) clip, computes per-frame
 // XZ velocity and yaw-rate curves, and optionally converts the clip in-place ("inplace") or
 // transfers ground-projected travel onto a dedicated Root bone ("extract").
 // In "curve" mode it is read-only and returns nil GLB bytes alongside the curve manifest.
+// "bake" mode is the inverse of "inplace": it adds a constant velocity and yaw rate back onto the target root bone when it is an ancestor of the hips, otherwise onto the hips.
 func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMotionCurveManifest, error) {
 	mode := strings.ToLower(strings.TrimSpace(opts.Mode))
 	switch mode {
@@ -95,8 +107,17 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		mode = RootMotionExtExtract
 	case RootMotionExtCurve:
 		mode = RootMotionExtCurve
+	case RootMotionExtBake:
+		mode = RootMotionExtBake
 	default:
-		return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: unknown mode %q (want inplace, extract, or curve)", opts.Mode)
+		return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: unknown mode %q (want inplace, extract, curve, or bake)", opts.Mode)
+	}
+	if mode == RootMotionExtBake {
+		for _, v := range append(opts.BakeVelocity[:], opts.BakeYawRateDegPerSec) {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return nil, RootMotionCurveManifest{}, errors.New("rootmotion: bake velocity and yaw rate must be finite")
+			}
+		}
 	}
 	if opts.FPS < 0 || math.IsNaN(opts.FPS) || math.IsInf(opts.FPS, 0) || opts.FPS > float64(MaxFPS) {
 		return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: fps must be in [0, %d], got %v", MaxFPS, opts.FPS)
@@ -143,6 +164,15 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		resolvedTargetRoot = doc.Nodes[rootNode].Name
 		if resolvedTargetRoot == "" {
 			resolvedTargetRoot = targetRootName
+		}
+	}
+	carrier := hipsNode
+	if mode == RootMotionExtBake {
+		for p := doc.Nodes[hipsNode].Parent; p >= 0 && p < len(doc.Nodes); p = doc.Nodes[p].Parent {
+			if strings.EqualFold(doc.Nodes[p].Name, targetRootName) {
+				carrier, rootNode = p, p
+				break
+			}
 		}
 	}
 
@@ -293,7 +323,29 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 	p0 := globals[0][hipsNode].Pos
 	p0xz := math3d.Vec3{X: p0.X, Y: 0, Z: p0.Z}
 
+	if mode == RootMotionExtBake {
+		omega := opts.BakeYawRateDegPerSec * math.Pi / 180
+		var end math3d.Vec3
+		for k := range n {
+			d, th := bakeTravel(opts.BakeVelocity, omega, float64(times[k])-float64(times[0]))
+			q := rotY(th)
+			m := math3d.Transform{Pos: p0xz.Add(d).Sub(q.RotateVec3(p0xz)), Rot: q, Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}}
+			parentG := tree.parentG(globals[k], carrier)
+			local[k][carrier] = parentG.Inverse().Mul(m.Mul(globals[k][carrier]))
+			local[k][carrier].Rot = local[k][carrier].Rot.Norm()
+			end = d
+		}
+		vel := opts.BakeVelocity
+		manifest.BakeVelocity = &vel
+		manifest.BakeYawRateDegPerSec = opts.BakeYawRateDegPerSec
+		manifest.BakedBone = doc.Nodes[carrier].Name
+		manifest.BakedDisplacement = &[3]float64{r6(float64(end.X)), r6(float64(end.Y)), r6(float64(end.Z))}
+	}
+
 	for k := range n {
+		if mode == RootMotionExtBake {
+			break
+		}
 		pk := globals[k][hipsNode].Pos
 		qYaw := math3d.QuatIdentity()
 		if opts.LockYaw {
@@ -349,14 +401,20 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		if path != gltf.PathTranslation && path != gltf.PathRotation {
 			return false
 		}
+		if mode == RootMotionExtBake {
+			return node == carrier
+		}
 		if node == hipsNode {
 			return true
 		}
 		return mode == RootMotionExtExtract && node == rootNode
 	}
 
-	var hipsHadRot, rootHadRot bool
+	var hipsHadRot, rootHadRot, carrierHadPos bool
 	for _, ch := range animClip.Channels {
+		if ch.TargetNode == carrier && ch.Path == gltf.PathTranslation {
+			carrierHadPos = true
+		}
 		if ch.TargetNode == hipsNode && ch.Path == gltf.PathRotation {
 			hipsHadRot = true
 		}
@@ -412,15 +470,28 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		})
 	}
 
-	if mode == RootMotionExtExtract {
+	if mode == RootMotionExtBake {
+		hadRot := hipsHadRot
+		if carrier != hipsNode {
+			hadRot = rootHadRot
+		}
+		if carrierHadPos || opts.BakeVelocity != [3]float64{} || opts.BakeYawRateDegPerSec != 0 {
+			appendNodePosChannel(carrier)
+		}
+		if hadRot || opts.BakeYawRateDegPerSec != 0 {
+			appendNodeRotChannel(carrier)
+		}
+	} else if mode == RootMotionExtExtract {
 		appendNodePosChannel(rootNode)
 		if opts.LockYaw || rootHadRot {
 			appendNodeRotChannel(rootNode)
 		}
 	}
-	appendNodePosChannel(hipsNode)
-	if hipsHadRot || opts.LockYaw {
-		appendNodeRotChannel(hipsNode)
+	if mode != RootMotionExtBake {
+		appendNodePosChannel(hipsNode)
+		if hipsHadRot || opts.LockYaw {
+			appendNodeRotChannel(hipsNode)
+		}
 	}
 
 	outGLB, err := repackGLBAnimations(workGLB, map[int]compressedAnimation{
@@ -434,6 +505,18 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		return nil, manifest, fmt.Errorf("rootmotion: repack glb: %w", err)
 	}
 	return outGLB, manifest, nil
+}
+
+// bakeTravel integrates a velocity that turns at a constant yaw rate omega (rad/s) for t seconds, returning the displacement and the heading reached.
+func bakeTravel(v [3]float64, omega, t float64) (math3d.Vec3, float64) {
+	th := omega * t
+	dx, dz := v[0]*t, v[2]*t
+	if math.Abs(th) > 1e-9 {
+		s, c := math.Sin(th)/omega, (1-math.Cos(th))/omega
+		dx = v[0]*s + v[2]*c
+		dz = -v[0]*c + v[2]*s
+	}
+	return math3d.Vec3{X: float32(dx), Y: float32(v[1] * t), Z: float32(dz)}, th
 }
 
 // gltfNodeTree holds topological parent-child structure and rest transforms for every node in a gltf.Document.

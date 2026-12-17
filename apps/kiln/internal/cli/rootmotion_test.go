@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -74,6 +75,33 @@ func TestRootMotionCLIModesAndCurveManifest(t *testing.T) {
 	decodeOne(t, stdout, &afterInplace)
 	if afterInplace.TotalDistanceXZ > 1e-3 {
 		t.Errorf("in-place GLB should have ~0 XZ travel, got totalDistanceXZ=%g", afterInplace.TotalDistanceXZ)
+	}
+	if bytes.Contains([]byte(stdout), []byte(`"bake`)) || inplaceRes.BakedDisplacement != nil {
+		t.Errorf("non-bake modes must not report bake fields: %s", stdout)
+	}
+
+	// Bake the source clip's average travel back onto the in-place clip: the hips end where the source ended.
+	dur := curveRes.Duration
+	vel := fmt.Sprintf("%g,0,%g", curveRes.NetDisplacement[0]/dur, curveRes.NetDisplacement[2]/dur)
+	code, stdout, stderr = runCapture(t, "rootmotion", inplacePath, "-mode", "bake", "-velocity", vel, "-json")
+	if code != ExitOK {
+		t.Fatalf("rootmotion bake failed (exit %d): stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	var bakeRes rootmotionResult
+	decodeOne(t, stdout, &bakeRes)
+	if bakeRes.Output != filepath.Join(dir, "walk.inplace.baked.glb") || bakeRes.BakedDisplacement == nil {
+		t.Fatalf("unexpected bake result: %+v", bakeRes)
+	}
+	code, stdout, stderr = runCapture(t, "rootmotion", bakeRes.Output, "-mode", "curve", "-json")
+	if code != ExitOK {
+		t.Fatalf("re-analyze baked failed (exit %d): %s", code, stderr)
+	}
+	var afterBake rootmotionResult
+	decodeOne(t, stdout, &afterBake)
+	for _, i := range []int{0, 2} {
+		if d := afterBake.NetDisplacement[i] - curveRes.NetDisplacement[i]; math.Abs(d) > 1e-4 {
+			t.Errorf("baked net displacement[%d]=%g, want %g", i, afterBake.NetDisplacement[i], curveRes.NetDisplacement[i])
+		}
 	}
 
 	// 3. Extract mode: moves XZ travel onto ground-level Root bone (y=0).
@@ -150,6 +178,11 @@ func TestRootMotionCLIUsageErrors(t *testing.T) {
 		{"bad -o ext", []string{"rootmotion", glb, "-o", filepath.Join(dir, "out.obj")}},
 		{"bad -curve ext", []string{"rootmotion", glb, "-curve", filepath.Join(dir, "out.txt")}},
 		{"negative fps", []string{"rootmotion", glb, "-fps", "-1"}},
+		{"bake without travel", []string{"rootmotion", glb, "-mode", "bake"}},
+		{"bake bad velocity", []string{"rootmotion", glb, "-mode", "bake", "-velocity", "1,2"}},
+		{"bake with lock", []string{"rootmotion", glb, "-mode", "bake", "-velocity", "1,0,0", "-lock-yaw"}},
+		{"velocity without bake", []string{"rootmotion", glb, "-velocity", "1,0,0"}},
+		{"yaw-rate without bake", []string{"rootmotion", glb, "-mode", "extract", "-yaw-rate", "30"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
