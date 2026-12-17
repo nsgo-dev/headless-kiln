@@ -2351,6 +2351,8 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-object id` |  | optional object id (and descendants) to inspect or modify instead of the whole scene |
 | `-pack` |  | repack UV islands into \[0,1\]^2 with uniform world-scale texel density |
 | `-pin-boundary` |  | keep island boundary vertices in place during -minimize-stretch |
+| `-pin-material materials` |  | with -pack, keep the UV islands of these comma-separated materials in place and pack the rest around them |
+| `-pin-object ids` |  | with -pack, keep the UV islands of these comma-separated object ids (and descendants) in place and pack the rest around them |
 | `-pixel-round mode` | `center` | where -snap-pixels lands UVs: mode center or corner |
 | `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere, unfold, lscm, abf (Blender's Angle Based unwrap) or follow-quads (Follow Active Quads) |
 | `-rectify` |  | straighten UV island boundaries to axis-aligned rectangles and relax interior UVs |
@@ -2364,6 +2366,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-texel-density px/m` |  | target texel density in px/m for packing (0 maximizes atlas fill) |
 | `-udim N` |  | pack UV islands across N UDIM tiles (1001, 1002, ...) balanced by island area |
 | `-udim-by-material` |  | pack UV islands into one UDIM tile per material (1001, 1002, ...) |
+| `-udim-tile tile` |  | with -pack, pack into UDIM tile 1001-1100 instead of 1001 |
 | `-uv-offset du,dv` |  | translate UVs by du,dv |
 | `-uv-rotate degrees` |  | rotate UVs counter-clockwise around (0.5, 0.5) by degrees |
 | `-uv-scale sx[,sy]` |  | scale UVs around (0.5, 0.5) by sx\[,sy\] |
