@@ -167,6 +167,7 @@ func TestBevelCLIUsageErrors(t *testing.T) {
 		{"offset out of range", []string{"bevel", "a.glb", "-solidify", "0.1", "-offset", "2"}},
 		{"no active operation", []string{"bevel", "a.glb", "-width", "0", "-solidify", "0", "-weighted-normals=false"}},
 		{"bad output ext", []string{"bevel", "a.glb", "-o", "out.png"}},
+		{"unknown affect", []string{"bevel", "a.glb", "-affect", "faces"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -176,5 +177,45 @@ func TestBevelCLIUsageErrors(t *testing.T) {
 				t.Fatalf("args=%v: exit=%d, want %d (stderr=%s)", tc.args, code, ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+func TestBevelCLIAffectVertices(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "panel.glb")
+	writeTransformedTestGLB(t, inPath, "panel", makeCLIFlatQuad(), math3d.TransformIdentity())
+
+	run := func(args ...string) []byte {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"bevel", inPath}, args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("kiln bevel %v exit=%d stderr=%s", args, code, stderr.String())
+		}
+		return stdout.Bytes()
+	}
+
+	var doc bevelResult
+	out := run("-affect", "vertices", "-width", "0.1", "-segments", "3", "-o", filepath.Join(dir, "round.glb"), "-json")
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, out)
+	}
+	// Four rounded corners of four arc points each, fanned into 14 triangles.
+	if !doc.OK || doc.BeveledVertices != 4 || doc.BeveledEdges != 0 || doc.After.Triangles != 14 {
+		t.Fatalf("unexpected vertex bevel report: %+v", doc.BevelReport)
+	}
+	if text := run("-affect", "vertices", "-width", "0.1", "-o", filepath.Join(dir, "oct.glb")); !strings.Contains(string(text), "beveled-vertices 4") {
+		t.Fatalf("text summary missing beveled-vertices 4:\n%s", text)
+	}
+
+	// The default stays an edge bevel: same file as -affect edges, and no vertex count in its JSON.
+	def := run("-o", filepath.Join(dir, "default.glb"), "-json")
+	if strings.Contains(string(def), "beveledVertices") {
+		t.Fatalf("default JSON reports beveledVertices:\n%s", def)
+	}
+	run("-affect", "edges", "-o", filepath.Join(dir, "edges.glb"))
+	a, _ := os.ReadFile(filepath.Join(dir, "default.glb"))
+	b, _ := os.ReadFile(filepath.Join(dir, "edges.glb"))
+	if len(a) == 0 || !bytes.Equal(a, b) {
+		t.Fatalf("default and -affect edges outputs differ (%d vs %d bytes)", len(a), len(b))
 	}
 }
