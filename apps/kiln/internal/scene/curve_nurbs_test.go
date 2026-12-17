@@ -16,7 +16,7 @@ func nurbsTestPoints() []CurveControlPoint {
 	}
 }
 
-func near3(a, b [3]float64, eps float64) bool {
+func nearAxes3(a, b [3]float64, eps float64) bool {
 	return math.Abs(a[0]-b[0]) <= eps && math.Abs(a[1]-b[1]) <= eps && math.Abs(a[2]-b[2]) <= eps
 }
 
@@ -33,7 +33,7 @@ func TestCurveNURBSEndpointOrderAndWeights(t *testing.T) {
 
 	// Endpoint clamps the curve onto its first and last control points; the uniform knot vector does not.
 	clamped := sample(CurveMeshSpec{Spline: CurveSplineNURBS, Endpoint: true, Segments: 8, Points: pts})
-	if !near3(clamped[0].Pos, pts[0].Pos, 1e-9) || !near3(clamped[len(clamped)-1].Pos, pts[4].Pos, 1e-9) {
+	if !nearAxes3(clamped[0].Pos, pts[0].Pos, 1e-9) || !nearAxes3(clamped[len(clamped)-1].Pos, pts[4].Pos, 1e-9) {
 		t.Fatalf("endpoint curve misses its end points: %v .. %v", clamped[0].Pos, clamped[len(clamped)-1].Pos)
 	}
 	// Order 4 over 5 points has 2 knot spans of 8 segments each.
@@ -41,19 +41,19 @@ func TestCurveNURBSEndpointOrderAndWeights(t *testing.T) {
 		t.Fatalf("endpoint order-4 samples = %d, want 17", len(clamped))
 	}
 	uniform := sample(CurveMeshSpec{Spline: CurveSplineNURBS, Segments: 8, Points: pts})
-	if near3(uniform[0].Pos, pts[0].Pos, 1e-3) {
+	if nearAxes3(uniform[0].Pos, pts[0].Pos, 1e-3) {
 		t.Fatalf("uniform NURBS should start inside the hull, got %v", uniform[0].Pos)
 	}
 	// A uniform cubic B-spline starts at (P0 + 4 P1 + P2) / 6.
 	want := [3]float64{(0 + 4 + 3) / 6.0, (0 + 8 + 2) / 6.0, (0 + 0 + 1) / 6.0}
-	if !near3(uniform[0].Pos, want, 1e-9) {
+	if !nearAxes3(uniform[0].Pos, want, 1e-9) {
 		t.Fatalf("uniform cubic start = %v, want %v", uniform[0].Pos, want)
 	}
 
 	// Order 2 is the control polygon itself.
 	linear := sample(CurveMeshSpec{Spline: CurveSplineNURBS, Order: 2, Segments: 4, Points: pts})
 	for i, p := range pts {
-		if !near3(linear[i*4].Pos, p.Pos, 1e-9) {
+		if !nearAxes3(linear[i*4].Pos, p.Pos, 1e-9) {
 			t.Fatalf("order-2 sample %d = %v, want control point %v", i*4, linear[i*4].Pos, p.Pos)
 		}
 	}
