@@ -96,7 +96,8 @@ func EncodeGodotImport(existing []byte, s ImportSettings, script string) ([]byte
 			out = append(out, l)
 		}
 	}
-	for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+	// Trailing blank lines go, but the one Godot writes after the section header stays.
+	for len(out) > 1 && strings.TrimSpace(out[len(out)-1]) == "" {
 		out = out[:len(out)-1]
 	}
 	if script != "" && !scriptSet {

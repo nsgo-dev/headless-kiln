@@ -38,6 +38,8 @@ type ClipRootMotion struct {
 	NetDisplacement [3]float64 `json:"netDisplacement"`
 	TotalYawDeg     float64    `json:"totalYawDeg"`
 	AvgSpeedXZ      float64    `json:"avgSpeedXZ"`
+	// OnRootBone is whether the clip keys the ground root bone above the hips, which then carries its travel, rather than leaving the travel on the hips.
+	OnRootBone bool `json:"onRootBone,omitempty"`
 }
 
 // Moves is whether an engine has root motion to extract from the clip.
@@ -131,18 +133,37 @@ func AnalyzeImportSettings(glb []byte, model string) (ImportSettings, error) {
 	}
 	s.Clips = clips
 
+	// The ground root is found above the hips rootmotion follows, by the name rootmotion -mode extract gives it.
+	root := -1
+	for _, c := range clips {
+		if c.Import.RootMotion == nil {
+			continue
+		}
+		if hips := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == c.Import.RootMotion.Bone }); hips >= 0 {
+			for p := doc.Nodes[hips].Parent; p >= 0; p = doc.Nodes[p].Parent {
+				if strings.EqualFold(doc.Nodes[p].Name, DefaultRootMotionExtOptions().TargetRootBone) {
+					root = p
+					break
+				}
+			}
+		}
+		break
+	}
+	if root >= 0 {
+		s.RootBone = doc.Nodes[root].Name
+		for i, c := range clips {
+			if r := c.Import.RootMotion; r != nil {
+				r.OnRootBone = slices.ContainsFunc(doc.Animations[i].Channels, func(ch gltf.AnimationChannel) bool {
+					return ch.TargetNode == root && (ch.Path == gltf.PathTranslation || ch.Path == gltf.PathRotation)
+				})
+			}
+		}
+	}
+
 	if bm, err := DetectRigBoneMap(doc); err == nil && !slices.ContainsFunc(unityRequiredHuman, func(slot string) bool { return bm.Bones[slot] == "" }) {
 		for _, slot := range AllHumanoidSlots {
 			if b := bm.Bones[slot]; b != "" {
 				s.Humanoid = append(s.Humanoid, HumanBone{Human: unityHumanName(slot), Bone: b})
-			}
-		}
-		if hips := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == bm.Bones["hips"] }); hips >= 0 {
-			for p := doc.Nodes[hips].Parent; p >= 0; p = doc.Nodes[p].Parent {
-				if strings.EqualFold(doc.Nodes[p].Name, DefaultRootMotionExtOptions().TargetRootBone) {
-					s.RootBone = doc.Nodes[p].Name
-					break
-				}
 			}
 		}
 		s.Skeleton = unitySkeleton(doc, model)
@@ -208,9 +229,11 @@ type ImportSettingsOptions struct {
 	GodotScript string
 }
 
-// GodotRootMotionScript is the EditorScenePostImport script that points every imported AnimationPlayer's root_motion_track at the model's root bone, nil when s has no ground root bone or no clip that moves.
+// GodotRootMotionScript is the EditorScenePostImport script that points every imported AnimationPlayer's root_motion_track at the model's root bone, nil when s has no ground root bone or no clip that travels on it.
 func GodotRootMotionScript(s ImportSettings) []byte {
-	if s.RootBone == "" || !slices.ContainsFunc(s.Clips, func(c EngineClip) bool { return c.Import != nil && c.Import.RootMotion.Moves() }) {
+	if s.RootBone == "" || !slices.ContainsFunc(s.Clips, func(c EngineClip) bool {
+		return c.Import != nil && c.Import.RootMotion.Moves() && c.Import.RootMotion.OnRootBone
+	}) {
 		return nil
 	}
 	return []byte(strings.ReplaceAll(godotRootMotionScript, "__ROOT_BONE__", godotStr(s.RootBone)))
@@ -326,9 +349,9 @@ func unityYAMLStr(s string) string {
 	return unityStr(s)
 }
 
-// unrealRootMotion is how the Unreal script sets a sequence's root motion (https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/AnimSequence): Unreal moves the capsule by the skeleton's root bone, so root motion is enabled only for a clip that travels on a ground root bone, locked at its first frame (RootMotionRootLock.ANIM_FIRST_FRAME); an in-place clip on such a root has it forced still (force_root_lock). With the hips as root, extracting would carry their bounce into the capsule, so both stay off.
+// unrealRootMotion is how the Unreal script sets a sequence's root motion (https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/AnimSequence): Unreal moves the capsule by the skeleton's root bone, so root motion is enabled only for a clip that keys a ground root bone and travels, locked at its first frame (RootMotionRootLock.ANIM_FIRST_FRAME); an in-place clip on such a root has it forced still (force_root_lock). With the hips as root, or a clip that leaves its travel on the hips, extracting would carry their bounce into the capsule or find nothing, so both stay off.
 func unrealRootMotion(ci *ClipImport, rootBone string) (enable, force bool) {
-	if ci == nil || ci.RootMotion == nil || rootBone == "" {
+	if ci == nil || ci.RootMotion == nil || rootBone == "" || !ci.RootMotion.OnRootBone {
 		return false, false
 	}
 	moves := ci.RootMotion.Moves()
