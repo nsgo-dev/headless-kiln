@@ -43,48 +43,12 @@ const (
 // Positions stay float where a node transform cannot carry the dequantization: skinned meshes, whose node transform glTF ignores, meshes with morph targets, whose deltas would need the same scale, and meshes drawn by a node that has children, is animated, is a joint, or holds a camera or extension. Texture coordinates outside [-1, 1] stay float too. Joints, weights and morph target deltas are left as they are. When nothing is rewritten glb is returned unchanged; KHR_mesh_quantization is added to extensionsUsed and extensionsRequired only when a written type needs it.
 func QuantizeGLB(glb []byte) ([]byte, QuantizeReport, error) {
 	rep := QuantizeReport{BytesBefore: len(glb), BytesAfter: len(glb)}
-	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
-		return nil, rep, errors.New("quantize glb: not a binary glTF with a JSON chunk")
+	q, err := qzOpen(glb)
+	if err != nil {
+		return nil, rep, err
 	}
-	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
-	if 20+jLen > len(glb) {
-		return nil, rep, errors.New("quantize glb: truncated JSON chunk")
-	}
-	var bin []byte
-	if rest := glb[20+jLen:]; len(rest) >= 8 {
-		bLen := int(binary.LittleEndian.Uint32(rest[0:4]))
-		if 8+bLen > len(rest) || binary.LittleEndian.Uint32(rest[4:8]) != 0x004E4942 {
-			return nil, rep, errors.New("quantize glb: malformed BIN chunk")
-		}
-		bin = rest[8 : 8+bLen]
-	}
-	dec := json.NewDecoder(bytes.NewReader(glb[20 : 20+jLen]))
-	dec.UseNumber()
-	var doc map[string]any
-	if err := dec.Decode(&doc); err != nil {
-		return nil, rep, fmt.Errorf("quantize glb: %w", err)
-	}
-	for _, e := range qzStrings(doc["extensionsUsed"]) {
-		if e == "KHR_draco_mesh_compression" || e == "EXT_meshopt_compression" || e == "KHR_meshopt_compression" {
-			return nil, rep, fmt.Errorf("quantize glb: the model already uses %s", e)
-		}
-	}
-	buffers := qzObjects(doc["buffers"])
-	if len(buffers) == 0 {
+	if q == nil {
 		return glb, rep, nil
-	}
-	if len(buffers) != 1 || buffers[0]["uri"] != nil {
-		return nil, rep, errors.New("quantize glb: needs one buffer, the binary chunk")
-	}
-
-	q := &quantizer{
-		doc:       doc,
-		bin:       bin,
-		nodes:     qzObjects(doc["nodes"]),
-		meshes:    qzObjects(doc["meshes"]),
-		accessors: qzObjects(doc["accessors"]),
-		views:     qzObjects(doc["bufferViews"]),
-		newData:   map[int][]byte{},
 	}
 	q.collectUses()
 	q.quantizeAttributes(&rep)
@@ -92,32 +56,88 @@ func QuantizeGLB(glb []byte) ([]byte, QuantizeReport, error) {
 	if len(q.newData) == 0 {
 		return glb, rep, nil
 	}
-	newBin, err := q.compact()
-	if err != nil {
-		return nil, rep, err
-	}
-	buffers[0]["byteLength"] = len(newBin)
 	if q.needExt {
 		for _, key := range []string{"extensionsUsed", "extensionsRequired"} {
-			list := qzStrings(doc[key])
+			list := qzStrings(q.doc[key])
 			if !slices.Contains(list, extMeshQuantization) {
 				list = append(list, extMeshQuantization)
 			}
-			doc[key] = list
+			q.doc[key] = list
 		}
 	}
-	js, err := json.Marshal(doc)
+	out, err := q.pack()
 	if err != nil {
-		return nil, rep, fmt.Errorf("quantize glb: %w", err)
+		return nil, rep, err
 	}
-	out := packGLB(js, newBin)
 	rep.BytesAfter = len(out)
 	return out, rep, nil
+}
+
+// qzOpen parses glb for quantizing, or returns a nil quantizer when the model has no binary data.
+func qzOpen(glb []byte) (*quantizer, error) {
+	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
+		return nil, errors.New("quantize glb: not a binary glTF with a JSON chunk")
+	}
+	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
+	if 20+jLen > len(glb) {
+		return nil, errors.New("quantize glb: truncated JSON chunk")
+	}
+	var bin []byte
+	if rest := glb[20+jLen:]; len(rest) >= 8 {
+		bLen := int(binary.LittleEndian.Uint32(rest[0:4]))
+		if 8+bLen > len(rest) || binary.LittleEndian.Uint32(rest[4:8]) != 0x004E4942 {
+			return nil, errors.New("quantize glb: malformed BIN chunk")
+		}
+		bin = rest[8 : 8+bLen]
+	}
+	dec := json.NewDecoder(bytes.NewReader(glb[20 : 20+jLen]))
+	dec.UseNumber()
+	var doc map[string]any
+	if err := dec.Decode(&doc); err != nil {
+		return nil, fmt.Errorf("quantize glb: %w", err)
+	}
+	for _, e := range qzStrings(doc["extensionsUsed"]) {
+		if e == "KHR_draco_mesh_compression" || e == "EXT_meshopt_compression" || e == "KHR_meshopt_compression" {
+			return nil, fmt.Errorf("quantize glb: the model already uses %s", e)
+		}
+	}
+	buffers := qzObjects(doc["buffers"])
+	if len(buffers) == 0 {
+		return nil, nil
+	}
+	if len(buffers) != 1 || buffers[0]["uri"] != nil {
+		return nil, errors.New("quantize glb: needs one buffer, the binary chunk")
+	}
+	return &quantizer{
+		doc:       doc,
+		bin:       bin,
+		buffer:    buffers[0],
+		nodes:     qzObjects(doc["nodes"]),
+		meshes:    qzObjects(doc["meshes"]),
+		accessors: qzObjects(doc["accessors"]),
+		views:     qzObjects(doc["bufferViews"]),
+		newData:   map[int][]byte{},
+	}, nil
+}
+
+// pack compacts the binary chunk and writes the document back as a .glb.
+func (q *quantizer) pack() ([]byte, error) {
+	newBin, err := q.compact()
+	if err != nil {
+		return nil, err
+	}
+	q.buffer["byteLength"] = len(newBin)
+	js, err := json.Marshal(q.doc)
+	if err != nil {
+		return nil, fmt.Errorf("quantize glb: %w", err)
+	}
+	return packGLB(js, newBin), nil
 }
 
 type quantizer struct {
 	doc       map[string]any
 	bin       []byte
+	buffer    map[string]any
 	nodes     []map[string]any
 	meshes    []map[string]any
 	accessors []map[string]any
@@ -189,7 +209,7 @@ func (q *quantizer) floats(ai int) (vals []float64, comps int, ok bool) {
 	if ct, _ := qzInt(a["componentType"]); ct != qzFloat || a["sparse"] != nil || a["normalized"] == true {
 		return nil, 0, false
 	}
-	comps = map[string]int{"VEC2": 2, "VEC3": 3, "VEC4": 4}[fmt.Sprint(a["type"])]
+	comps = map[string]int{"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[fmt.Sprint(a["type"])]
 	vi, okv := qzInt(a["bufferView"])
 	count, okc := qzInt(a["count"])
 	if comps == 0 || !okv || !okc || vi < 0 || vi >= len(q.views) {
@@ -240,7 +260,7 @@ func (q *quantizer) replace(ai int, data []byte, componentType, stride int) {
 }
 
 func (q *quantizer) elementSize(ai, componentType int) int {
-	comps := map[string]int{"VEC2": 2, "VEC3": 3, "VEC4": 4}[fmt.Sprint(q.accessors[ai]["type"])]
+	comps := map[string]int{"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[fmt.Sprint(q.accessors[ai]["type"])]
 	if componentType == qzByte {
 		return comps
 	}

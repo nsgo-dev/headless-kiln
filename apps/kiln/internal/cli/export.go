@@ -46,6 +46,8 @@ type exportResult struct {
 	DeformOnly *anim.DeformOnlyReport `json:"deformOnly,omitempty"`
 	// Quantize reports the accessors -quantize rewrote.
 	Quantize *scene.QuantizeReport `json:"quantize,omitempty"`
+	// QuantizeAnim reports the animation outputs -quantize-anim rewrote.
+	QuantizeAnim *scene.AnimQuantizeReport `json:"quantizeAnim,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -124,6 +126,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		deformOnly bool
 		keepBones  string
 		quantize   bool
+		quantAnim  bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
@@ -138,6 +141,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16")
+	fs.BoolVar(&quantAnim, "quantize-anim", false, "store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -201,6 +205,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if quantize && format != "glb" {
 			return usagef("-quantize needs .glb output, not .%s", format)
+		}
+		if quantAnim && format != "glb" {
+			return usagef("-quantize-anim needs .glb output, not .%s", format)
 		}
 		if !scene.FormatKeepsSkins(format) && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb, .fbx, .usda and .usdz export, not .%s", format)
@@ -429,6 +436,13 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					return fmt.Errorf("export -quantize: %w", err)
 				}
 				doc.Quantize = &qrep
+			}
+			if quantAnim {
+				var qrep scene.AnimQuantizeReport
+				if outBytes, qrep, err = scene.QuantizeAnimationGLB(outBytes); err != nil {
+					return fmt.Errorf("export -quantize-anim: %w", err)
+				}
+				doc.QuantizeAnim = &qrep
 			}
 			for _, a := range anims {
 				doc.AnimationNames = append(doc.AnimationNames, a.Name)
