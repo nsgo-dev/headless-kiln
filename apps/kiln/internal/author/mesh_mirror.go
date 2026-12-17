@@ -215,6 +215,14 @@ func MirrorBuilt(b *scenemodel.Built, opts MirrorOptions) (MirrorReport, error) 
 			sm := newSeamMesh(p.Mesh, p.VertexColors, p.Skin)
 			rep := mirrorSeamMesh(&sm, opts, jointMap)
 			p.Mesh, p.VertexColors, p.Skin = sm.toMesh()
+			// Each detail level is mirrored like the base part, so coarser levels do not keep the unmirrored half.
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				lsm := newSeamMesh(lod.Mesh, lod.VertexColors, lod.Skin)
+				mirrorSeamMesh(&lsm, opts, jointMap)
+				m, colors, skin := lsm.toMesh()
+				setLODLevel(lod, m, colors, skin)
+			}
 
 			total.Parts++
 			total.Before.Vertices += rep.Before.Vertices
