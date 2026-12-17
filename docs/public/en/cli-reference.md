@@ -1232,19 +1232,22 @@ kiln sculpt [flags] <file.sculpt.yaml>
 
 ## kiln shape
 
-Inspect, mix, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies and save a pose as a shape.
+Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies and save a pose as a shape.
 
 ```sh
-kiln shape [flags] list|mix|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose <model.glb>
+kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose <model.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-add` |  | blend: add -factor times -blend-from's offset to -target instead of interpolating toward it |
 | `-anim name` |  | corrective: embedded glTF animation clip name or animation YAML \`file\` to pose the rig |
 | `-bake` |  | mix: bake blended morph deltas into the base mesh instead of adding a new morph target |
 | `-bind-max-dist metres` |  | transfer: leave model vertices farther than this many metres from the source unbound and unmoved (0 binds all) |
+| `-blend-from name` |  | blend: morph target name blended into -target (Blender's Blend from Shape) |
 | `-clip clip` |  | from-pose: embedded glTF animation clip to pose the rig with |
 | `-drop names` |  | prune: comma-separated morph target names to remove |
+| `-factor factor` | `1` | blend: blend factor; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away) |
 | `-falloff metres` |  | split: half-width in metres of the smooth midline falloff band around X=0 (0 for a hard cut) |
 | `-fps N` | `30` | corrective: frames per second N for -frame |
 | `-frame frame` |  | corrective: 1-based animation frame at -fps to pose the rig (excludes -t) |
@@ -1262,12 +1265,13 @@ kiln shape [flags] list|mix|split|mirror|prune|rename|normalize|corrective|join|
 | `-relative-to [clip@]seconds` |  | from-pose: \[clip@\]seconds of the pose the shape is relative to (default the rest pose; clip defaults to -clip) |
 | `-scale factor` | `1` | normalize: multiply morph target deltas by factor |
 | `-sculpt file` |  | corrective: sculpted target mesh file (.glb, .gltf, .obj or .stl) in posed world space |
+| `-set set` | `arkit` | check: shape set the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme\_ shapes) |
 | `-shapes names` |  | transfer: comma-separated source morph target names (default all) |
 | `-source file` |  | transfer: source mesh file whose morph targets are carried onto the model across topologies |
 | `-suffix-l name` | `_L` | split: suffix for the +X (left) morph target name |
 | `-suffix-r name` | `_R` | split: suffix for the -X (right) morph target name |
 | `-t seconds` |  | corrective: animation time in seconds to pose the rig (excludes -frame) |
-| `-target name` |  | split, mirror: source morph target name; normalize: optional comma-separated target names (empty affects all) |
+| `-target name` |  | split, mirror: source morph target name; blend: morph target to change; normalize: optional comma-separated target names (empty affects all) |
 | `-threshold metres` |  | prune: remove morph targets whose max vertex delta is \<= metres |
 | `-time seconds` |  | from-pose: pose time in seconds on -clip |
 | `-tolerance metres` | `0.0001` | join -match position: farthest a model vertex may lie from its source vertex, in metres |
