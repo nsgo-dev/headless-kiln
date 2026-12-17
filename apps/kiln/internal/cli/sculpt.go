@@ -24,7 +24,7 @@ import (
 var sculptCommand = &command{
 	name:    "sculpt",
 	args:    "<file.sculpt.yaml>",
-	summary: "Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf, .step or .fbx",
+	summary: "Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD",
 	define:  defineSculpt,
 }
 
