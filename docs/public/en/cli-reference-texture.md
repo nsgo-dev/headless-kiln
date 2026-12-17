@@ -63,7 +63,7 @@ kiln texpack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-a source` |  | alpha channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 (defaults to 1.0) |
-| `-albedo file` |  | albedo image file for -preset albedo-alpha |
+| `-albedo file` |  | albedo image file for -preset albedo-alpha or hdrp-detail |
 | `-alpha source` |  | alpha/opacity source for -preset albedo-alpha (defaults to 1.0) |
 | `-ao source` |  | ambient occlusion source for -preset (defaults to 1.0) |
 | `-b source` |  | blue channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
@@ -74,11 +74,11 @@ kiln texpack [flags]
 | `-in file` |  | input image file for standalone -dilate, -size or -pot processing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic source` |  | metallic source for -preset (defaults to 0.0) |
-| `-normal file` |  | input normal map file to convert (excludes channel packing flags and -preset) |
+| `-normal file` |  | input normal map file to convert (excludes channel packing flags and -preset), or the detail normal map of -preset hdrp-detail |
 | `-normal-strength factor` | `1` | scale normal XY tangent slope by factor (>= 0) and re-normalize; 0 flattens to (0,0,1) |
 | `-o file` |  | output PNG file (required) |
 | `-pot` |  | round output width and height up to the next power of two |
-| `-preset preset` |  | PBR channel packing preset: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), unity-mask (R=Metallic, G=AO, B=Detail, A=~Roughness) or albedo-alpha (RGB=Albedo, A=Alpha) |
+| `-preset preset` |  | PBR channel packing preset: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), unity-mask (R=Metallic, G=AO, B=Detail, A=~Roughness), albedo-alpha (RGB=Albedo, A=Alpha) or hdrp-detail (R=desaturated -albedo, G=-normal Y, B=~-roughness, A=-normal X) |
 | `-r source` |  | red channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
 | `-renormalize` |  | re-normalize every normal pixel to unit length 1.0 |
 | `-roughness source` |  | roughness source for -preset (defaults to 1.0) |
@@ -124,6 +124,21 @@ kiln texaudit [flags] <dir|image.png|image.jpg|model.glb>
 | `-pow2` |  | snap non-power-of-2 dimensions to the nearest power of two \<= -max-size when -fix is set |
 | `-strict` |  | fail if any texture has non-power-of-2 dimensions or exceeds -max-size |
 | `-strip-alpha` |  | strip fully opaque alpha channels to 24-bit RGB PNG when -fix is set |
+
+## kiln texsettings
+
+Write per-engine texture import settings (color space, compression, mipmaps, per-platform formats) from each texture's material role.
+
+```sh
+kiln texsettings [flags] <model.glb|dir>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-engine engine` | `nsgo` | engine to write settings for: nsgo (\<tex>.import.yaml), unity (\<tex>.meta), unreal (\<model>\_texsettings.py) or godot (\<tex>.import) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-preview` |  | encode each texture in each target format with NSGo Game's KTX2 encoder and report the PSNR |
+| `-targets formats` | `desktop=bc7,mobile=astc4x4` | per-platform formats as name=format\[:maxSize\] pairs, names desktop and mobile, formats rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc |
 
 ## kiln texatlas
 
