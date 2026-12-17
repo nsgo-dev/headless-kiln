@@ -242,9 +242,9 @@ func SymmetrizeMeshBuilt(b *scenemodel.Built, opts MeshSymmetryOptions) (MeshSym
 		rep.RemappedVertices += stats.remapped
 
 		for li := range p.LODs {
-			lodPart := scenemodel.Part{Mesh: p.LODs[li].Mesh}
-			msymSymmetrizePart(&lodPart, axis, keepSign, opts, nil, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
-			p.LODs[li].Mesh = lodPart.Mesh
+			lodPart := mirrorLODPart(p, &p.LODs[li])
+			msymSymmetrizePart(&lodPart, axis, keepSign, opts, pr.jointMap, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
+			setMirroredLOD(&p.LODs[li], &lodPart)
 		}
 
 		for _, pos := range p.Mesh.Positions {
