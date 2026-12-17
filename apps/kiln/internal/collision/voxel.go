@@ -232,3 +232,22 @@ func distanceTransform(src []bool, n [3]int) []float64 {
 	}
 	return d
 }
+
+// Close is the morphological closing of src, a grid of n voxels indexed i + n[0]*(j + n[1]*k), by a ball of radius voxels: it fills every gap and concavity the ball cannot enter, so two solid regions less than 2*radius apart are joined, and leaves the rest of src as it is. Voxels outside the grid count as empty, so pad the grid by more than radius to close regions at its edge.
+func Close(src []bool, n [3]int, radius float64) []bool {
+	near := distanceTransform(src, n)
+	dilated := make([]bool, len(src))
+	for i, d := range near {
+		dilated[i] = d <= radius
+	}
+	outside := make([]bool, len(src))
+	for i, d := range dilated {
+		outside[i] = !d
+	}
+	far := distanceTransform(outside, n)
+	out := make([]bool, len(src))
+	for i, d := range far {
+		out[i] = src[i] || d > radius
+	}
+	return out
+}
