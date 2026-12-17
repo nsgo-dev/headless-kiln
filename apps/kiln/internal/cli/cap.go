@@ -44,6 +44,7 @@ func defineCap(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&maxEdges, "max-edges", 0, "fill only boundary loops with at most `N` edges (0 = unlimited)")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", false, "regenerate glTF tangents on parts after capping")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-capped.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -111,7 +112,7 @@ func defineCap(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

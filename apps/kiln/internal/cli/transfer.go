@@ -62,6 +62,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mapping, "mapping", string(scene.SkinMapNearestFace), "skin vertex `mapping`: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal)")
 	fs.IntVar(&smooth, "smooth", 0, "skin weight smoothing `passes` over the target's topology")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-transferred.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -240,7 +241,7 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeClipMeshFile(targetScene.Built, anims, 30, format, targetPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeClipMeshFile(targetScene.Built, anims, 30, format, targetPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

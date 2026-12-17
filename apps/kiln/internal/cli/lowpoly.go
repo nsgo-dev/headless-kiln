@@ -60,6 +60,7 @@ func defineLowPoly(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&gradientBottom, "gradient-bottom", "", "optional `#RRGGBB` vertical gradient color at the bottom of the model")
 	fs.Int64Var(&seed, "seed", author.DefaultLowPolySeed, "deterministic RNG `seed` for facet jitter and per-face color variation")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-lowpoly.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -169,7 +170,7 @@ func defineLowPoly(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

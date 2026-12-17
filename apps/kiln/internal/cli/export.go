@@ -133,6 +133,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		meshoptKHR bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
@@ -415,7 +416,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					doc.AnimationNames = append(doc.AnimationNames, a.Name)
 				}
 				doc.Animations = len(anims)
-				opts := axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))})
+				opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))})
 				if outBytes, sidecars, doc.Triangles, err = scene.EncodeFBX(built, anims, opts); err != nil {
 					return fmt.Errorf("export: %w", err)
 				}
@@ -470,7 +471,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, glbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scene.WithinObjects(sc.Built, id, onlyIDs) })...)
 			diag.Sort(doc.Diagnostics)
 		default:
-			opts := axes.set(scene.SolidOptions{Name: sceneBase(scenePath)})
+			opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath)})
 			if isUSD(format) && !posed {
 				anims, err := sampleClips()
 				if err != nil {

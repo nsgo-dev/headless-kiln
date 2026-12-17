@@ -43,6 +43,7 @@ func defineSubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-subdiv.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&schemeStr, "scheme", string(author.SubdivLoop), "subdivision `scheme`: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split)")
 	fs.IntVar(&levels, "levels", author.DefaultSubdivLevels, fmt.Sprintf("subdivision `levels` (1-%d)", author.MaxSubdivLevels))
 	fs.Float64Var(&creaseAngle, "crease-angle", author.DefaultSubdivCreaseAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which edges are marked as sharp creases; 180 smooths all edges")
@@ -121,7 +122,7 @@ func defineSubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

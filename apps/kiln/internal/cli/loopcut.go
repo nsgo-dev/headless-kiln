@@ -48,6 +48,7 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-loopcut.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&nearStr, "near", "", "cut the ring of the quad edge closest to this world `x,y,z` point")
 	fs.StringVar(&axis, "axis", "", "cut every ring with an edge crossing the plane `axis` = -at: x, y or z")
 	fs.Float64Var(&at, "at", 0, "world `coordinate` of the -axis plane")
@@ -164,7 +165,7 @@ func defineLoopCut(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

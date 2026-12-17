@@ -45,6 +45,7 @@ func defineTriplanar(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-triplanar.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&tileSize, "tile-size", author.DefaultTriplanarTileSize, "world-space `metres` per 0..1 UV tile (must be > 0)")
 	fs.Float64Var(&rotateDeg, "rotate", 0, "UV rotation in `degrees`")
 	fs.StringVar(&offsetStr, "offset", "0,0", "UV offset as `u,v`")
@@ -127,7 +128,7 @@ func defineTriplanar(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

@@ -34,6 +34,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-edge-split degrees` | `-1` | split vertices along sharp edges whose dihedral angle exceeds degrees in \[0, 180\] and recompute per-group normals |
 | `-face-blush` | `true` | with -face-parts, paint the concept's blush on the face's skin |
 | `-face-parts image` |  | replace the face of a rigged character facing +Z with the parts design's, from the concept's front view image: a head template fitted to the model's head, under its hair, with eyes, lashes, brows and a mouth redrawn from the concept as meshes of their own on a crisp atlas, jaw and eye joints under the Head joint, and the -add-shapes sets moving those parts alone (vrm also adds neutral); needs -add-shapes and a .glb output |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-free-seams` |  | decimate across UV seams and give each new triangle the UVs of the source chart under it, so a model cut into many small charts, as image-to-3D generators unwrap theirs, reaches small budgets with its own textures; the texture stretches a little along seams where decimation moved the surface |
 | `-ground` |  | shift world-space geometry vertically so minY == 0 |
 | `-hair-from views` | `views` | with -hair-parts, what the clumps are built from: views, the front and back views' outline, or mesh, the model's own hair, rebuilt as clean clumps that follow its locks |
@@ -18564,6 +18565,7 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-cage file` |  | closed cage file (model or scene) at rest, the shape the target binds to (required) |
 | `-clip name` |  | cage clip name to bake with -anim (default the first) |
 | `-deformed file` |  | deformed cage file: the -cage mesh with its vertices moved, same parts, vertex counts and triangles |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fps rate` | `30` | sample rate of the -anim bake in frames per second (1-240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-meshdeform.glb); -anim writes .glb, .fbx, .usda or .usdz |

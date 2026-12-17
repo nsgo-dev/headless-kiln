@@ -42,6 +42,7 @@ func defineCage(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 	fs.StringVar(&out, "o", "", "output cage mesh `file` ending in "+meshFormatExts+" (default out/<name>-cage.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&offset, "offset", 0, "base outward extrusion distance along averaged smooth normals in `metres` (0 defaults to 2% of diagonal without -high, or local auto-fit with -high)")
 	fs.StringVar(&highIn, "high", "", "optional high-poly mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml) to auto-fit the cage envelope around")
 	fs.Float64Var(&padding, "padding", scene.DefaultBakeCagePadding, "extra outward safety margin in `metres` added when auto-fitting to -high")
@@ -131,7 +132,7 @@ func defineCage(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(lowSc.Built, format, inPath, out, scene.SolidOptions{Name: stem + "_cage"})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(lowSc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem + "_cage"})
 			if err != nil {
 				return err
 			}

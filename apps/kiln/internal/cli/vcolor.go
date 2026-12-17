@@ -62,6 +62,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&invert, "invert", false, "invert RGB channels (1 - c) after baking and smoothing")
 	fs.StringVar(&levelsStr, "levels", "", "remap contrast range as `min,max` (for example 0.2,0.8)")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-vcolor.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -198,7 +199,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

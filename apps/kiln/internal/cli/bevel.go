@@ -48,6 +48,7 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON          bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-beveled.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&width, "width", author.DefaultBevelWidth, "bevel offset width in `metres` (0 disables edge beveling)")
 	fs.IntVar(&segments, "segments", author.DefaultBevelSegments, fmt.Sprintf("bevel profile segments `N` (1-%d: 1 flat chamfer, 2-%d rounded circular arc)", author.MaxBevelSegments, author.MaxBevelSegments))
 	fs.Float64Var(&angleDeg, "angle", author.DefaultBevelAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which sharp manifold edges are beveled")
@@ -145,7 +146,7 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

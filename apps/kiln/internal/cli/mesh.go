@@ -215,6 +215,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON             bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb, or out/<name>-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to process from a scene file")
 	fs.BoolVar(&repair, "repair", false, "before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts")
 	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (1-%d)", render3d.MaxSubdivideLevels))
@@ -700,7 +701,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
 					warnDropped(dr.Object, dr.What, meshDropFix(format))
 				}
-				b, _, files, eds, err := encodeMeshFile(sc.Built, format, inPath, encodePath, axes.set(scene.SolidOptions{Name: stem, MaterialNames: scene.MaterialNames(sc)}))
+				b, _, files, eds, err := encodeMeshFile(sc.Built, format, inPath, encodePath, axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, MaterialNames: scene.MaterialNames(sc)}))
 				doc.Diagnostics = append(doc.Diagnostics, eds...)
 				encodedFiles = files
 				return b, err

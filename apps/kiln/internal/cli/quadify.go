@@ -40,6 +40,7 @@ func defineQuadify(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-quadify.obj); .obj writes quad faces, other formats keep the paired triangles next to each other")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&opts.FaceAngleDeg, "face-angle", opts.FaceAngleDeg, "maximum angle in `degrees` (0-180) between the normals of two triangles that join; 180 disables the check")
 	fs.Float64Var(&opts.ShapeAngleDeg, "shape-angle", opts.ShapeAngleDeg, "maximum deviation in `degrees` (0-180) of each quad corner from a right angle; 180 disables the check")
 	fs.BoolVar(&opts.CompareUVs, "uvs", false, "do not join across edges whose UVs differ")
@@ -109,7 +110,7 @@ func defineQuadify(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem, Quads: layout})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, Quads: layout})
 			if err != nil {
 				return err
 			}

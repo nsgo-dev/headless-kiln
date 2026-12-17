@@ -119,6 +119,7 @@ func defineKnife(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&through, "through", false, "cut every face under the outlines, not only the faces turned toward -axis (Blender Cut Through)")
 	fs.StringVar(&keep, "keep", string(author.KnifeKeepAll), "faces to keep: all (just cut), outside (punch holes) or inside (keep the cut piece)")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-knife.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -203,7 +204,7 @@ func defineKnife(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

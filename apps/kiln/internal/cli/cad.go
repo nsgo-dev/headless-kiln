@@ -88,6 +88,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
@@ -259,7 +260,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			if format == "stl" || format == "obj" {
 				unit = ""
 			}
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Unit: unit, Name: parsed.Name, MaterialNames: matNames, Surfaces: surfaces})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Unit: unit, Name: parsed.Name, MaterialNames: matNames, Surfaces: surfaces})
 			if err != nil {
 				return err
 			}

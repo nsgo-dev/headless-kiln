@@ -86,6 +86,7 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&density, "density", 1000, "material density in `kg/m^3` used to compute each shard's mass (> 0)")
 	fs.BoolVar(&repair, "repair", true, "automatically weld, orient and close non-watertight input meshes before fracturing")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-fracture.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -182,6 +183,7 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			var eds []diag.Diagnostic
 			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{
+				FBXSmoothing:  *fbxSmoothing,
 				Name:          stem,
 				MaterialNames: sc.MaterialNames,
 			})

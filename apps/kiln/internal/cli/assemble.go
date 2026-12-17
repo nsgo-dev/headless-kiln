@@ -79,6 +79,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&vars.params, "param", paramUsage)
 	fs.Var(&vars.seed, "seed", seedUsage)
 	fs.StringVar(&out, "o", "", "output combined mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&sceneOut, "scene", "", "optional standard NSGo Game *.scene.yaml `file` referencing the exported .glb (needs a .glb -o)")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file`")
 	fs.StringVar(&excludeParts, "exclude", "", "comma-separated part `ids` to omit from exported drawables while keeping them as fit/skin references")
@@ -300,7 +301,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else {
 			doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(mergedSc.Built, format, inPath)...)
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, out, scene.SolidOptions{Name: asmDoc.Name, Surfaces: surfaces})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: asmDoc.Name, Surfaces: surfaces})
 			if err != nil {
 				return err
 			}

@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// EncodeFBX serializes b to binary FBX 7.4 for Unity and Unreal, laid out as Blender's FBX exporter (io_scene_fbx) writes it: Y up, in opts.Unit (metres by default, declared as UnitScaleFactor 100, centimetres per unit, as Blender's default "FBX Units Scale" does). Every scene node that carries a visible mesh, a joint or an animated track becomes a Model under its parent with its local transform, rigid meshes in their node's space with quads where opts.Quads pairs triangles, normals, UVs, vertex colours and one material per part; skinned parts become a Mesh at the root in their bind space with a Skin deformer, one Cluster per joint that weighs on them, LimbNode joints and a BindPose; morph targets become a BlendShape with one channel and Shape per target. Each clip of anims is an AnimationStack whose curves key the T, R (Euler XYZ degrees, kept continuous) and S of its nodes and the DeformPercent of morph channels; tracks on nodes the file has no Model for are left out.
+// EncodeFBX serializes b to binary FBX 7.4 for Unity and Unreal, laid out as Blender's FBX exporter (io_scene_fbx) writes it: Y up, in opts.Unit (metres by default, declared as UnitScaleFactor 100, centimetres per unit, as Blender's default "FBX Units Scale" does). Every scene node that carries a visible mesh, a joint or an animated track becomes a Model under its parent with its local transform, rigid meshes in their node's space with quads where opts.Quads pairs triangles, normals, the smoothing opts.FBXSmoothing derives from them, UVs, vertex colours and one material per part; skinned parts become a Mesh at the root in their bind space with a Skin deformer, one Cluster per joint that weighs on them, LimbNode joints and a BindPose; morph targets become a BlendShape with one channel and Shape per target. Each clip of anims is an AnimationStack whose curves key the T, R (Euler XYZ degrees, kept continuous) and S of its nodes and the DeformPercent of morph channels; tracks on nodes the file has no Model for are left out.
 // Materials carry the Phong properties Blender writes from a principled material, and with opts.MapPrefix set their base colour, normal, emissive and roughness maps are written as the PNG files <MapPrefix>_<material>_<map>.png, which the FBX names by relative path and which are returned as the files to write beside it; without it the PNGs are embedded in the FBX. The metallic-roughness, occlusion and transmission maps are left out (MeshFormatDrops).
 // Returns the FBX bytes, those files and the exported triangle count.
 func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts SolidOptions) ([]byte, []MeshFile, int, error) {
@@ -33,6 +33,12 @@ func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts SolidO
 	}
 	if opts.Up != "" && opts.Up != "y" {
 		return nil, nil, 0, fmt.Errorf("scene: an FBX file is written Y-up, not %s-up", opts.Up)
+	}
+	if opts.FBXSmoothing == "" {
+		opts.FBXSmoothing = FBXSmoothingFace
+	}
+	if _, err := ParseFBXSmoothing(string(opts.FBXSmoothing)); err != nil {
+		return nil, nil, 0, fmt.Errorf("scene: %w", err)
 	}
 	w := &fbxWriter{
 		scale:   perMetre,
@@ -337,6 +343,8 @@ func (w *fbxWriter) writeGroup(g fbxGroup) error {
 		pos, normals, uvs, colors []float64
 		pvi, uvIdx, matIdx        []int32
 		partBase                  []int
+		// rawPos and rawNormals are the mesh-space positions of the control points and the normals of the polygon vertices, from which smoothing is derived.
+		rawPos, rawNormals []math3d.Vec3
 	)
 	hasNormals, hasUVs, hasColors := true, false, false
 	for _, pi := range g.parts {
@@ -355,6 +363,7 @@ func (w *fbxWriter) writeGroup(g fbxGroup) error {
 			c := w.point(v)
 			pos = append(pos, c[:]...)
 		}
+		rawPos = append(rawPos, m.Positions...)
 		if hasUVs {
 			for v := range m.Positions {
 				var uv math3d.Vec2
@@ -395,6 +404,7 @@ func (w *fbxWriter) writeGroup(g fbxGroup) error {
 				if hasNormals {
 					n := m.Normals[v]
 					normals = append(normals, float64(n.X), float64(n.Y), float64(n.Z))
+					rawNormals = append(rawNormals, n)
 				}
 			}
 			matIdx = append(matIdx, int32(mi))
@@ -407,6 +417,20 @@ func (w *fbxWriter) writeGroup(g fbxGroup) error {
 	geo.add("GeometryVersion", int32(124))
 	geo.add("Vertices", pos)
 	geo.add("PolygonVertexIndex", pvi)
+	// Smoothing needs the normals it is derived from; without them the importer computes its own.
+	var smoothing []int32
+	smoothMapping := "ByPolygon"
+	if hasNormals && w.opts.FBXSmoothing != FBXSmoothingOff {
+		topo := newFBXTopology(rawPos, pvi, rawNormals)
+		if w.opts.FBXSmoothing == FBXSmoothingEdge {
+			var edges []int32
+			edges, smoothing = topo.edgeSmoothing()
+			geo.add("Edges", edges)
+			smoothMapping = "ByEdge"
+		} else {
+			smoothing = topo.faceSmoothing()
+		}
+	}
 	layer := &fbxNode{name: "Layer", props: []any{int32(0)}}
 	layer.add("Version", int32(100))
 	element := func(kind, name string, version int32, mapping, reference string) *fbxNode {
@@ -422,6 +446,9 @@ func (w *fbxWriter) writeGroup(g fbxGroup) error {
 	}
 	if hasNormals {
 		element("LayerElementNormal", "", 101, "ByPolygonVertex", "Direct").add("Normals", normals)
+	}
+	if smoothing != nil {
+		element("LayerElementSmoothing", "", 102, smoothMapping, "Direct").add("Smoothing", smoothing)
 	}
 	if hasColors {
 		e := element("LayerElementColor", "Color", 101, "ByPolygonVertex", "IndexToDirect")

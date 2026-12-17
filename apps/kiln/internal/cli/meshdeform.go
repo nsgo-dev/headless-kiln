@@ -48,6 +48,7 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-meshdeform.glb); -anim writes .glb, .fbx, .usda or .usdz")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&cagePath, "cage", "", "closed cage `file` (model or scene) at rest, the shape the target binds to (required)")
 	fs.StringVar(&defPath, "deformed", "", "deformed cage `file`: the -cage mesh with its vertices moved, same parts, vertex counts and triangles")
 	fs.BoolVar(&animate, "anim", false, "bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed")
@@ -183,7 +184,7 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeClipMeshFile(sc.Built, anims, fps, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeClipMeshFile(sc.Built, anims, fps, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

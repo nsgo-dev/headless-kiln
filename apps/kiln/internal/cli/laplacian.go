@@ -62,6 +62,7 @@ func defineLaplacian(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&scaleStr, "scale", "", "scale the handle about its centroid by `s` or sx,sy,sz")
 	fs.IntVar(&repeat, "repeat", scene.DefaultLaplacianRepeat, fmt.Sprintf("rotation-estimation `iterations` after the first solve (0-%d); more keeps detail better under rotation", scene.MaxLaplacianRepeat))
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-laplacian.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -170,7 +171,7 @@ func defineLaplacian(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

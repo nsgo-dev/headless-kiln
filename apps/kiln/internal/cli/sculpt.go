@@ -117,6 +117,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&vars.params, "param", paramUsage)
 	fs.Var(&vars.seed, "seed", seedUsage)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.StringVar(&previewBy, "preview-by", "", "colour the -preview by the `owner` of each vertex, primitive, group, material or bone, from a fixed palette, and write a legend next to it, its name ending .legend.json in place of .png, naming each colour with its source line, vertex share and place in the image")
@@ -221,7 +222,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: b.Name, MaterialNames: sculptMaterialNames(sc, paint)})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: b.Name, MaterialNames: sculptMaterialNames(sc, paint)})
 			if err != nil {
 				return err
 			}

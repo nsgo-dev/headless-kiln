@@ -39,6 +39,7 @@ func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&text, "text", "", "UTF-8 `text` to build, with \\n for a line break and \\\\ for a backslash (required)")
 	fs.StringVar(&fontArg, "font", "regular", "TrueType or OpenType font `file`, or an embedded Go font: "+strings.Join(cad.TextFontNames(), ", "))
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/text3d.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&o.Size, "size", o.Size, "em `size` in metres")
 	fs.Float64Var(&o.Extrude, "extrude", o.Extrude, "`depth` in metres the text extends each way along Z, so it is twice this thick")
 	fs.Float64Var(&o.BevelDepth, "bevel-depth", o.BevelDepth, "`metres` the bevel rounds the edges out and the caps forward")
@@ -100,7 +101,7 @@ func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else {
 			var eds []diag.Diagnostic
 			stem := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-			outBytes, _, sidecars, eds, err = encodeMeshFile(built, format, out, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(built, format, out, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

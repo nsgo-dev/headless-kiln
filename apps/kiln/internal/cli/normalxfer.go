@@ -55,6 +55,7 @@ func defineNormalXfer(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&upBias, "up-bias", author.DefaultNormalTransferUpBias, "upward +Y `bias` for hemisphere foliage shading mode")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents so normal maps align with the new custom normals")
 	fs.StringVar(&out, "o", "", "required output mesh `file` ending in "+meshFormatExts)
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -170,7 +171,7 @@ func defineNormalXfer(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(tgtSc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(tgtSc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

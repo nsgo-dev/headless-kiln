@@ -43,6 +43,7 @@ func defineBeautify(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&opts.AngleDeg, "angle", opts.AngleDeg, "largest angle in `degrees` (0-180) between the two triangles of a pair, before and after the flip, that may flip")
 	fs.BoolVar(&shortest, "shortest-diagonal", false, "prefer the shorter diagonal instead of the larger minimum angle (Blender Rotate Edge, Shortest Diagonal)")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-beautify.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -105,7 +106,7 @@ func defineBeautify(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}
