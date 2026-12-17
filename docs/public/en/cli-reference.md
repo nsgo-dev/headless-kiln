@@ -1327,7 +1327,7 @@ kiln cad [flags] <file.cad.yaml>
 
 ## kiln assemble
 
-Compile and combine organic \*.sculpt.yaml parts (with skins), hard-surface \*.cad.yaml parts and procedural PBR materials into a standard .glb and/or \*.scene.yaml, or into .obj, .stl, .3mf, .step or .fbx.
+Compile and combine organic \*.sculpt.yaml parts (with skins), hard-surface \*.cad.yaml parts and procedural PBR materials into a standard .glb and/or \*.scene.yaml, or into .obj, .stl, .3mf, .step, .fbx or USD.
 
 ```sh
 kiln assemble [flags] <file.assembly.yaml>

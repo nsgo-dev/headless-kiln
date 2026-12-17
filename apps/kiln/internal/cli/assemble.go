@@ -25,7 +25,7 @@ import (
 var assembleCommand = &command{
 	name:    "assemble",
 	args:    "<file.assembly.yaml>",
-	summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml, or into .obj, .stl, .3mf, .step or .fbx",
+	summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml, or into .obj, .stl, .3mf, .step, .fbx or USD",
 	define:  defineAssemble,
 }
 
@@ -206,7 +206,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				locateFields(inPath, raw, pdiags)
 				if b != nil {
 					sc, skinned = b.Scene, b.Field.HasBones()
-					if b.Morphs != nil && format != "glb" {
+					if b.Morphs != nil && !scene.FormatKeepsMorphs(format) {
 						pdiags = append(pdiags, diag.Diagnostic{
 							Severity: diag.Warning,
 							Code:     diag.CodeSculptShapeDropped,
@@ -214,7 +214,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 							File:     srcPath,
 							Object:   part.ID,
 							Message:  fmt.Sprintf("part %q: an .%s carries no morph targets, so the output leaves out the sculpt's %d shapes", part.ID, format, len(b.Morphs.Shapes)),
-							Fix:      "write a .glb to keep them",
+							Fix:      "write a .glb, .fbx or USD file to keep them",
 						})
 					}
 				}
