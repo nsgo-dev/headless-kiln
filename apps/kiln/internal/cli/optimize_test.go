@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"path/filepath"
 	"testing"
 
@@ -166,11 +167,92 @@ func TestOptimizeCLIDedupAndUsageErrors(t *testing.T) {
 		{"optimize", inPath, "-cache-size", "0"},
 		{"optimize", inPath, "-cache-size", "999"},
 		{"optimize", inPath, "-o", filepath.Join(dir, "bad.txt")},
+		{"optimize", inPath, "-overdraw", "0.5"},
+		{"optimize", inPath, "-overdraw", "4"},
 	} {
 		stdout.Reset()
 		stderr.Reset()
 		if got := Run(args, nil, &stdout, &stderr); got != ExitUsage {
 			t.Fatalf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args, got, ExitUsage, stderr.String())
 		}
+	}
+}
+
+// makeCLISphereRow returns a row of outward-facing UV spheres along x that occlude each other from the x views.
+func makeCLISphereRow(count, segs, rings int) render3d.Mesh {
+	var m render3d.Mesh
+	for s := range count {
+		base := uint32(len(m.Positions))
+		for r := 0; r <= rings; r++ {
+			phi := math.Pi * float64(r) / float64(rings)
+			for g := 0; g <= segs; g++ {
+				theta := 2 * math.Pi * float64(g) / float64(segs)
+				n := math3d.Vec3{X: float32(math.Sin(phi) * math.Cos(theta)), Y: float32(math.Cos(phi)), Z: float32(math.Sin(phi) * math.Sin(theta))}
+				m.Positions = append(m.Positions, math3d.Vec3{X: n.X + float32(s)*1.5, Y: n.Y, Z: n.Z})
+				m.Normals = append(m.Normals, n)
+				m.UVs = append(m.UVs, math3d.Vec2{X: float32(g) / float32(segs), Y: float32(r) / float32(rings)})
+			}
+		}
+		row := uint32(segs + 1)
+		for r := range uint32(rings) {
+			for g := range uint32(segs) {
+				a, b := base+r*row+g, base+r*row+g+1
+				m.Indices = append(m.Indices, a, b, b+row, a, b+row, a+row)
+			}
+		}
+	}
+	return m
+}
+
+func TestOptimizeCLIOverdraw(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "spheres.glb")
+	writeTransformedTestGLB(t, inPath, "spheres", makeCLISphereRow(4, 24, 12), math3d.TransformIdentity())
+
+	run := func(out string, extra ...string) optimizeResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		args := append([]string{"optimize", inPath, "-o", out, "-json"}, extra...)
+		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("kiln %v exit=%d stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+		}
+		var doc optimizeResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+	cacheOnly := run(filepath.Join(dir, "cache.glb"))
+	if cacheOnly.Overdraw != nil {
+		t.Fatalf("overdraw reported without -overdraw: %+v", cacheOnly.Overdraw)
+	}
+	outPath := filepath.Join(dir, "overdraw.glb")
+	doc := run(outPath, "-overdraw", "1.05")
+	od := doc.Overdraw
+	if od == nil || od.Threshold != 1.05 || od.After.Covered != od.Before.Covered {
+		t.Fatalf("overdraw report = %+v", od)
+	}
+
+	reloaded, _, err := loadMeshInput(outPath)
+	if err != nil || reloaded == nil {
+		t.Fatalf("reload optimized GLB: %v", err)
+	}
+	mesh := reloaded.Built.Drawables[0].Parts[0].Mesh
+	if got := scene.MeasureOverdraw(mesh); got != od.After {
+		t.Fatalf("reloaded overdraw %+v, report %+v", got, od.After)
+	}
+	cached, _, err := loadMeshInput(filepath.Join(dir, "cache.glb"))
+	if err != nil || cached == nil {
+		t.Fatalf("reload cache-only GLB: %v", err)
+	}
+	cacheOverdraw := scene.MeasureOverdraw(cached.Built.Drawables[0].Parts[0].Mesh)
+	if od.After.Overdraw >= cacheOverdraw.Overdraw-0.05 {
+		t.Fatalf("overdraw %.4f, cache-only order %.4f: want a reduction of at least 0.05", od.After.Overdraw, cacheOverdraw.Overdraw)
+	}
+	if doc.After.ACMR > cacheOnly.After.ACMR*1.05*1.05 {
+		t.Fatalf("acmr %.4f grew past the threshold over the cache-only %.4f", doc.After.ACMR, cacheOnly.After.ACMR)
+	}
+	if doc.After.Triangles != cacheOnly.After.Triangles || doc.After.Vertices != cacheOnly.After.Vertices {
+		t.Fatalf("overdraw ordering changed counts: %+v vs %+v", doc.After, cacheOnly.After)
 	}
 }
