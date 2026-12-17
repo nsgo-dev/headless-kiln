@@ -2064,6 +2064,8 @@ kiln export [flags] <scene.yaml>
 | `-keep-bones names` |  | comma-separated bone names -deform-only keeps although nothing is weighted to them, such as sockets |
 | `-ktx2-mips` | `true` | with -texture-format ktx2, write a full mip chain into each image |
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
+| `-meshopt` |  | compress a .glb's geometry, skin and animation buffers with EXT\_meshopt\_compression after every other pass, which the file then lists as required: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter |
+| `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support |
 | `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out |
 | `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
@@ -4231,6 +4233,8 @@ kiln glbopt [flags] <input.glb>
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
 | `-max-verts n` | `65535` | split each primitive with more than n vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole) |
 | `-merge-by-material` | `true` | deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call |
+| `-meshopt` |  | compress the output's geometry, skin and animation buffers with EXT\_meshopt\_compression after every other pass, exactly for float data, which the file then lists as required, so its readers must decode it |
+| `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more but which fewer readers support |
 | `-o file` |  | output GLB file (default out/\<name>-optimized.glb) |
 | `-pos-eps metres` | `1e-05` | spatial position epsilon in metres for -dedup-verts |
 | `-strip-colors` |  | strip vertex color attributes (COLOR\_0) |

@@ -31,6 +31,8 @@ type glboptResult struct {
 	ImportSidecar string `json:"importSidecar,omitempty"`
 	author.GLBOptReport
 	Textures *textureReport `json:"textures,omitempty"`
+	// Meshopt reports the buffer views -meshopt or -meshopt-khr compressed.
+	Meshopt *scene.MeshoptReport `json:"meshopt,omitempty"`
 }
 
 func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -48,6 +50,8 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxDrawCalls    int
 		maxKB           float64
 		maxJoints       int
+		meshoptEXT      bool
+		meshoptKHR      bool
 		asJSON          bool
 		textures        textureFlags
 	)
@@ -64,6 +68,8 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "fail if optimized draw calls exceed `n` (0 disables)")
 	fs.Float64Var(&maxKB, "max-kb", 0, "fail if optimized GLB size exceeds `f` KB (0 disables)")
 	fs.IntVar(&maxJoints, "max-joints", 0, "split skinned meshes so each skin, and so each draw's joint palette, has at most `n` joints, one node per palette on the shared skeleton (0 disables)")
+	fs.BoolVar(&meshoptEXT, "meshopt", false, "compress the output's geometry, skin and animation buffers with EXT_meshopt_compression after every other pass, exactly for float data, which the file then lists as required, so its readers must decode it")
+	fs.BoolVar(&meshoptKHR, "meshopt-khr", false, "as -meshopt with KHR_meshopt_compression, its ratified successor, whose newer attribute codec compresses more but which fewer readers support")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	textures.define(fs)
 
@@ -85,6 +91,9 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(maxKB) || math.IsInf(maxKB, 0) || maxKB < 0 {
 			return usagef("-max-kb must be >= 0, got %v", maxKB)
+		}
+		if meshoptEXT && meshoptKHR {
+			return usagef("-meshopt and -meshopt-khr cannot be used together")
 		}
 
 		texOpts, err := textures.options("glb")
@@ -170,6 +179,13 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if outBytes, err = applyTextureOptions(outBytes, texOpts, &doc.Textures); err != nil {
 			return fmt.Errorf("glbopt: %w", err)
+		}
+		if meshoptEXT || meshoptKHR {
+			var mrep scene.MeshoptReport
+			if outBytes, mrep, err = scene.MeshoptCompressGLB(outBytes, meshoptKHR); err != nil {
+				return fmt.Errorf("glbopt: %w", err)
+			}
+			doc.Meshopt = &mrep
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
