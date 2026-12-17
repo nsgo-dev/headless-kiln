@@ -11,7 +11,7 @@ import (
 var meshtangentCommand = &command{
 	name:    "meshtangent",
 	args:    "<input.glb>",
-	summary: "Compute Gram-Schmidt orthogonalized vertex tangents with bitangent handedness for normal-mapped GLB assets",
+	summary: "Compute MikkTSpace vertex tangents with bitangent handedness for normal-mapped GLB assets",
 	define:  mtanModDefine,
 }
 
@@ -31,7 +31,7 @@ func mtanModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON           bool
 	)
 
-	fs.StringVar(&weightMode, "weight", defaults.WeightMode, "triangle tangent weighting `mode`: angle, area, or uniform")
+	fs.StringVar(&weightMode, "weight", defaults.WeightMode, "triangle tangent weighting `mode`: angle (MikkTSpace), area, or uniform")
 	fs.BoolVar(&flipHandedness, "flip-handedness", defaults.FlipHandedness, "negate tangent handedness w (+1 <-> -1) for opposite bitangent sign conventions")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth angle-weighted vertex normals before tangent generation")
 	fs.IntVar(&uvChannel, "uv-channel", defaults.UVChannel, "UV attribute `channel` to derive tangents from (0 or 1)")

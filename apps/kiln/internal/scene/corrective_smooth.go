@@ -960,7 +960,7 @@ func freezeSkinCorrection(b *scenemodel.Built, pose CorrectivePose, meshes []ski
 			}
 			if len(p.Mesh.Tangents) > 0 {
 				if len(p.Mesh.UVs) == len(pos) && len(p.Mesh.Normals) == len(pos) {
-					if err := p.Mesh.GenerateTangents(); err != nil {
+					if err := gltfTangents(&p.Mesh); err != nil {
 						return clipName, clipTime, err
 					}
 				} else {

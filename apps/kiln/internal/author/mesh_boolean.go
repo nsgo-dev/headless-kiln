@@ -936,17 +936,9 @@ func triplanarUV(p, n cad.Vec3, uvScale float64) math3d.Vec2 {
 	return math3d.Vec2{X: float32(u * uvScale), Y: float32(v * uvScale)}
 }
 
-// generateGLTFAwareTangents computes glTF-convention tangents (negating W after GenerateTangents
-// to match glTF's top-down V coordinate and NSGo Game's normal-map shading).
+// generateGLTFAwareTangents computes MikkTSpace tangents in glTF's convention, the one NSGo Game shades normal maps with.
 func generateGLTFAwareTangents(m *render3d.Mesh) error {
-	m.Tangents = nil
-	if err := m.GenerateTangents(); err != nil {
-		return err
-	}
-	for i := range m.Tangents {
-		m.Tangents[i].W = -m.Tangents[i].W
-	}
-	return nil
+	return scene.MikkTSpaceTangents(m)
 }
 
 func polyFaceNormalArea(m *cad.PolyMesh, verts []int) cad.Vec3 {

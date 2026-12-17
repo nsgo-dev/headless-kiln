@@ -11,7 +11,7 @@ import (
 var meshtangentsCommand = &command{
 	name:    "meshtangents",
 	args:    "<input.glb>",
-	summary: "Compute orthogonalized glTF 2.0 per-vertex TANGENT Vec4 attributes with handedness for normal-mapped GLB meshes",
+	summary: "Compute MikkTSpace glTF 2.0 per-vertex TANGENT Vec4 attributes with handedness for normal-mapped GLB meshes",
 	define:  mtanDefine,
 }
 
@@ -30,7 +30,7 @@ func mtanDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON           bool
 	)
 
-	fs.BoolVar(&angleWeight, "angle-weight", true, "weight per-triangle tangent contributions by vertex corner angle (false uses triangle area)")
+	fs.BoolVar(&angleWeight, "angle-weight", true, "compute MikkTSpace tangents (false weights Gram-Schmidt tangents by triangle area)")
 	fs.BoolVar(&flipHandedness, "flip-handedness", false, "invert tangent handedness w (+1 <-> -1) for DirectX vs OpenGL normal-map conventions")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "regenerate smooth angle-weighted vertex normals before computing tangents")
 	fs.BoolVar(&overwrite, "overwrite", true, "recompute TANGENT on primitives that already have per-vertex tangents")

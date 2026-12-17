@@ -225,7 +225,7 @@ kiln meshrot [flags] <input.glb>
 
 ## kiln meshtangents
 
-Compute orthogonalized glTF 2.0 per-vertex TANGENT Vec4 attributes with handedness for normal-mapped GLB meshes.
+Compute MikkTSpace glTF 2.0 per-vertex TANGENT Vec4 attributes with handedness for normal-mapped GLB meshes.
 
 ```sh
 kiln meshtangents [flags] <input.glb>
@@ -233,7 +233,7 @@ kiln meshtangents [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-angle-weight` | `true` | weight per-triangle tangent contributions by vertex corner angle (false uses triangle area) |
+| `-angle-weight` | `true` | compute MikkTSpace tangents (false weights Gram-Schmidt tangents by triangle area) |
 | `-flip-handedness` |  | invert tangent handedness w (+1 \<-> -1) for DirectX vs OpenGL normal-map conventions |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
@@ -1085,7 +1085,7 @@ kiln meshslice [flags] <input.glb>
 
 ## kiln meshtangent
 
-Compute Gram-Schmidt orthogonalized vertex tangents with bitangent handedness for normal-mapped GLB assets.
+Compute MikkTSpace vertex tangents with bitangent handedness for normal-mapped GLB assets.
 
 ```sh
 kiln meshtangent [flags] <input.glb>
@@ -1098,7 +1098,7 @@ kiln meshtangent [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-recompute-normals` |  | recompute smooth angle-weighted vertex normals before tangent generation |
 | `-uv-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
-| `-weight mode` | `angle` | triangle tangent weighting mode: angle, area, or uniform |
+| `-weight mode` | `angle` | triangle tangent weighting mode: angle (MikkTSpace), area, or uniform |
 
 ## kiln meshlod
 

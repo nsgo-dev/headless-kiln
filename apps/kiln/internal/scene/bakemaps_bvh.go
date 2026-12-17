@@ -381,11 +381,11 @@ func buildHighPolyBVH(high *scenemodel.Built, idMode BakeIDMode) *bakeBVH {
 			normalMapped := bm.normalTex != nil && !bm.triplanar && hasUV
 			triplanar := bm.triplanar
 
-			// A normal map read through UVs needs the renderer's tangents: Build gives normal-mapped parts with UVs one per vertex, and a part without them gets them generated as Build would.
+			// A normal map read through UVs needs the renderer's tangents: Build gives normal-mapped parts with UVs one per vertex, and a part without them gets MikkTSpace's, the tangents such a map is baked against.
 			tangents := m.Tangents
 			if normalMapped && len(tangents) != nVerts {
 				gen := render3d.Mesh{Positions: m.Positions, Normals: m.Normals, UVs: m.UVs, Indices: m.Indices}
-				if err := gen.GenerateTangents(); err == nil && len(gen.Tangents) == nVerts {
+				if err := gltfTangents(&gen); err == nil && len(gen.Tangents) == nVerts {
 					tangents = gen.Tangents
 				} else {
 					normalMapped = false
