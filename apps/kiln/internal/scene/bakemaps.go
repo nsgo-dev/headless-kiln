@@ -225,6 +225,8 @@ type BakeMapsOptions struct {
 	Margin int
 	// MarginSet distinguishes an explicit Margin of 0 (no dilation) from the default.
 	MarginSet bool
+	// MarginType chooses how the margin is filled (empty selects BakeMarginExtend).
+	MarginType BakeMarginType
 	// BitDepth selects output bit depth: 8 (default, or 0) or 16 (populates Images16 with NRGBA64).
 	BitDepth int
 	// Cage is an optional custom cage scene whose visible parts have matching vertex count/order per part as the low-poly mesh.
@@ -254,6 +256,7 @@ type BakeMapsResult struct {
 	BakeToVColor  string                    `json:"bakeToVColor,omitempty"`
 	MeanAO        float64                   `json:"meanAO,omitempty"`
 	Margin        int                       `json:"margin,omitempty"`
+	MarginType    BakeMarginType            `json:"marginType,omitempty"`
 	BitDepth      int                       `json:"bitDepth,omitempty"`
 	Images        map[string]*image.NRGBA   `json:"-"`
 	Images16      map[string]*image.NRGBA64 `json:"-"`
@@ -540,6 +543,10 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	}
 	if margin < 0 || margin > 64 {
 		return BakeMapsResult{}, fmt.Errorf("bakemaps: margin must be between 0 and 64, got %d", margin)
+	}
+	marginType, err := ParseBakeMarginType(string(opts.MarginType))
+	if err != nil {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: %w", err)
 	}
 	bitDepth := opts.BitDepth
 	if bitDepth == 0 {
@@ -1156,6 +1163,15 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		}
 	}
 
+	if marginType == BakeMarginAdjacent && margin > 0 {
+		plan := planAdjacentMargin(size, lowMeshes, owner, tris, margin)
+		for _, buf := range [][]float32{normalBuf, objNormalBuf, worldNormalBuf, bentNormalBuf, aoBuf, cavityBuf, curvBuf, thicknessBuf, heightBuf, posBuf, baseBuf, ormBuf, emissiveBuf, opacityBuf, combinedBuf, diffLightBuf, shadowBuf} {
+			plan.apply(buf, false)
+		}
+		plan.apply(matIDBuf, true)
+		owner = plan.owner
+	}
+
 	if needNormal {
 		img, img16 := finishNormalAtlasPair(size, normalBuf, owner, margin, want16)
 		store("normal", img, img16)
@@ -1351,6 +1367,9 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		Images:        images,
 		Images16:      images16,
 		Diagnostics:   diags,
+	}
+	if marginType != BakeMarginExtend {
+		res.MarginType = marginType
 	}
 	if (opts.Maps.AO || opts.Maps.ORM) && covered > 0 {
 		res.MeanAO = math.Round((sumAO/float64(covered))*1e4) / 1e4
