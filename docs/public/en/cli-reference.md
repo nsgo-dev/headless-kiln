@@ -3935,7 +3935,7 @@ kiln camp [flags]
 
 ## kiln lip
 
-Bake procedural lip-sync viseme morph-target animation from dialogue text or timed cues into a GLB.
+Bake procedural lip-sync viseme morph-target animation from dialogue text, timed cues or a voice-over recording into a GLB.
 
 ```sh
 kiln lip [flags] <model.glb>
@@ -3943,16 +3943,20 @@ kiln lip [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-audio wav` |  | voice-over wav (16-bit PCM) to time the visemes from: heuristic analysis of level, zero crossings and band energies that opens and closes the mouth with the voice and rests it in silence; add -text for the viseme order |
 | `-auto-morph` |  | generate facial morph targets (kiln morph -pack facial) if the mesh has none |
 | `-blink-interval blinks` | `3.2` | seconds between natural periodic eye blinks |
 | `-clip-name name` | `lipsync` | glTF animation clip name |
-| `-cues cues` |  | explicit timed viseme cues (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL) |
+| `-cues cues` |  | explicit timed viseme cues (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL), or a .json file of them as -export-cues or -timeline writes |
+| `-export-cues file` |  | also write the timed viseme cues to a JSON file that -cues reads back |
 | `-fps N` | `30` | animation sample rate N in frames per second (1-240) |
 | `-intensity multiplier` | `1` | viseme morph weight scale multiplier (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-no-blinks` |  | disable periodic eye blink keyframes |
 | `-o file` |  | output animated GLB file (default out/\<name>-lip.glb) |
-| `-text text` |  | English dialogue text converted to timed visemes (mutually exclusive with -cues) |
+| `-set set` | `auto` | morph target set to drive: auto (any known naming), visemes (the Oculus viseme\_ shapes) or arkit (ARKit blend shapes) |
+| `-smooth seconds` | `0.05` | with -audio, co-articulation window in seconds: the shortest a viseme holds and how long each change blends |
+| `-text text` |  | English dialogue text converted to timed visemes (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it |
 | `-timeline file` |  | optional output JSON file with viseme cues and per-target weight curves |
 | `-wpm minute` | `150` | speaking rate in words per minute for -text |
 

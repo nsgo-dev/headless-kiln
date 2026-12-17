@@ -9,9 +9,11 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/game/pkg/sound"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -22,7 +24,7 @@ import (
 var lipCommand = &command{
 	name:    "lip",
 	args:    "<model.glb>",
-	summary: "Bake procedural lip-sync viseme morph-target animation from dialogue text or timed cues into a GLB",
+	summary: "Bake procedural lip-sync viseme morph-target animation from dialogue text, timed cues or a voice-over recording into a GLB",
 	define:  defineLip,
 }
 
@@ -43,6 +45,10 @@ type lipResult struct {
 	MappedTargets []string `json:"mappedTargets,omitempty"`
 	AnimatedNodes []int    `json:"animatedNodes,omitempty"`
 	Replaced      []string `json:"replaced,omitempty"`
+	Audio         string   `json:"audio,omitempty"`
+	// AudioReport describes the -audio analysis.
+	AudioReport *author.LipAudioReport `json:"audioReport,omitempty"`
+	CuesFile    string                 `json:"cuesFile,omitempty"`
 }
 
 func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -58,11 +64,19 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		autoMorph     bool
 		out           string
 		timelinePath  string
+		audioPath     string
+		set           string
+		exportCues    string
+		smooth        float64
 		asJSON        bool
 	)
-	fs.StringVar(&text, "text", "", "English dialogue `text` converted to timed visemes (mutually exclusive with -cues)")
+	fs.StringVar(&text, "text", "", "English dialogue `text` converted to timed visemes (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it")
 	fs.Float64Var(&wpm, "wpm", author.DefaultLipSyncWPM, "speaking rate in words per `minute` for -text")
-	fs.StringVar(&cuesSpec, "cues", "", "explicit timed viseme `cues` (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL)")
+	fs.StringVar(&cuesSpec, "cues", "", "explicit timed viseme `cues` (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL), or a .json file of them as -export-cues or -timeline writes")
+	fs.StringVar(&audioPath, "audio", "", "voice-over `wav` (16-bit PCM) to time the visemes from: heuristic analysis of level, zero crossings and band energies that opens and closes the mouth with the voice and rests it in silence; add -text for the viseme order")
+	fs.Float64Var(&smooth, "smooth", author.DefaultLipAudioSmooth, "with -audio, co-articulation window in `seconds`: the shortest a viseme holds and how long each change blends")
+	fs.StringVar(&set, "set", "auto", "morph target `set` to drive: auto (any known naming), visemes (the Oculus viseme_ shapes) or arkit (ARKit blend shapes)")
+	fs.StringVar(&exportCues, "export-cues", "", "also write the timed viseme cues to a JSON `file` that -cues reads back")
 	fs.IntVar(&fps, "fps", author.DefaultLipSyncFPS, fmt.Sprintf("animation sample rate `N` in frames per second (1-%d)", author.MaxLipSyncFPS))
 	fs.Float64Var(&intensity, "intensity", author.DefaultLipSyncIntensity, "viseme morph weight scale `multiplier` (> 0)")
 	fs.StringVar(&clipName, "clip-name", author.DefaultLipSyncClipName, "glTF animation clip `name`")
@@ -81,11 +95,23 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		hasText := strings.TrimSpace(text) != ""
 		hasCues := strings.TrimSpace(cuesSpec) != ""
-		if hasText && hasCues {
-			return usagef("-text and -cues are mutually exclusive")
+		hasAudio := audioPath != ""
+		if hasCues && (hasText || hasAudio) {
+			return usagef("-cues is mutually exclusive with -text and -audio")
 		}
-		if !hasText && !hasCues {
-			return usagef("specify -text or -cues")
+		if !hasText && !hasCues && !hasAudio {
+			return usagef("specify -text, -cues or -audio")
+		}
+		if math.IsNaN(smooth) || math.IsInf(smooth, 0) || smooth < 0 {
+			return usagef("-smooth must be finite and >= 0, got %v", smooth)
+		}
+		if set == "auto" {
+			set = ""
+		} else if !slices.Contains(author.LipSyncSets, set) {
+			return usagef("-set %q: want auto, %s", set, strings.Join(author.LipSyncSets, " or "))
+		}
+		if exportCues != "" && strings.ToLower(filepath.Ext(exportCues)) != ".json" {
+			return usagef("-export-cues %q must end with .json", exportCues)
 		}
 		if hasText && (math.IsNaN(wpm) || math.IsInf(wpm, 0) || wpm <= 0) {
 			return usagef("-wpm must be finite and > 0, got %v", wpm)
@@ -104,7 +130,15 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var parsedCues []author.VisemeCue
-		if hasCues {
+		if hasCues && strings.EqualFold(filepath.Ext(strings.TrimSpace(cuesSpec)), ".json") {
+			data, err := os.ReadFile(strings.TrimSpace(cuesSpec))
+			if err != nil {
+				return err
+			}
+			if parsedCues, err = author.ParseVisemeCuesJSON(data); err != nil {
+				return usagef("-cues %s: %v", cuesSpec, err)
+			}
+		} else if hasCues {
 			var err error
 			parsedCues, err = author.ParseVisemeCues(cuesSpec)
 			if err != nil {
@@ -128,8 +162,30 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			Input:  inputPath,
 		}
 
+		if hasAudio {
+			data, err := os.ReadFile(audioPath)
+			if err != nil {
+				return err
+			}
+			pcm, err := sound.DecodePCM(data)
+			if err != nil {
+				return fmt.Errorf("-audio %s: %w", audioPath, err)
+			}
+			cues, rep, err := author.LipAudioCues(pcm, author.LipAudioOptions{Text: text, Smooth: smooth})
+			if err != nil {
+				return fmt.Errorf("-audio %s: %w", audioPath, err)
+			}
+			parsedCues = cues
+			doc.Audio = audioPath
+			doc.AudioReport = &rep
+		}
+
+		bakeText := text
+		if hasAudio {
+			bakeText = ""
+		}
 		opts := author.LipSyncOptions{
-			Text:          text,
+			Text:          bakeText,
 			WPM:           wpm,
 			Cues:          parsedCues,
 			FPS:           fps,
@@ -137,6 +193,7 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			ClipName:      strings.TrimSpace(clipName),
 			BlinkInterval: blinkInterval,
 			NoBlinks:      noBlinks,
+			Set:           set,
 		}
 
 		var (
@@ -206,6 +263,10 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		if hasAudio {
+			res.Timeline.Text = strings.TrimSpace(text)
+		}
+
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
@@ -228,6 +289,23 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.TimelineFile = timelinePath
+		}
+
+		if exportCues != "" {
+			var buf bytes.Buffer
+			enc := json.NewEncoder(&buf)
+			enc.SetIndent("", "  ")
+			enc.SetEscapeHTML(false)
+			if err := enc.Encode(res.Timeline.Cues); err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(exportCues), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(exportCues, buf.Bytes()); err != nil {
+				return err
+			}
+			doc.CuesFile = exportCues
 		}
 
 		doc.File = out
@@ -255,6 +333,12 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if timelinePath != "" {
 				fmt.Fprintf(a.stdout, "timeline: %s\n", timelinePath)
+			}
+			if r := doc.AudioReport; r != nil {
+				fmt.Fprintf(a.stdout, "audio: %s (%.2fs, %d of %d frames voiced, aligned to text: %t)\n", doc.Audio, r.AudioSeconds, r.SpeechFrames, r.Frames, r.Aligned)
+			}
+			if exportCues != "" {
+				fmt.Fprintf(a.stdout, "cues: %s\n", exportCues)
 			}
 		}
 

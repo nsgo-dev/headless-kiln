@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,12 +15,19 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/game/pkg/sound"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func writeVRMTestHeadGLB(t *testing.T, path string) {
+	t.Helper()
+	writeShapeTestHeadGLB(t, path, []string{"aa", "ih", "ou", "ee", "oh", "blink"})
+}
+
+// writeShapeTestHeadGLB writes a sphere head carrying one small morph target per name.
+func writeShapeTestHeadGLB(t *testing.T, path string, names []string) {
 	t.Helper()
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode("head")
@@ -66,9 +74,8 @@ func writeVRMTestHeadGLB(t *testing.T, path string) {
 			MaterialID: 1,
 		}},
 	}
-	vrmNames := []string{"aa", "ih", "ou", "ee", "oh", "blink"}
-	targets := make([]scenemodel.MorphTarget, len(vrmNames))
-	for i, name := range vrmNames {
+	targets := make([]scenemodel.MorphTarget, len(names))
+	for i, name := range names {
 		deltas := make([]math3d.Vec3, len(pos))
 		deltas[0] = math3d.Vec3{Y: -0.02 * float32(i+1)}
 		targets[i] = scenemodel.MorphTarget{Name: name, Positions: deltas}
@@ -226,5 +233,104 @@ func TestLipCLICuesVRMNoBlinksAndDeterminism(t *testing.T) {
 	}
 	if code, _, _ := runCapture(t, "lip", "-text", "Hi", "-o", filepath.Join(dir, "bad.obj"), src); code != ExitUsage {
 		t.Fatalf("expected ExitUsage for non-.glb -o, got %d", code)
+	}
+}
+
+// writeVoiceTestWAV writes 0.3 s of silence, an "ah"-like 120 Hz harmonic tone until 0.6 s and silence until 0.9 s.
+func writeVoiceTestWAV(t *testing.T, path string) {
+	t.Helper()
+	const rate = 16000
+	samples := make([]float64, int(0.9*rate))
+	for i := int(0.3 * rate); i < int(0.6*rate); i++ {
+		tt := float64(i) / rate
+		var v float64
+		for h := 1; h*120 < 4000; h++ {
+			f := float64(h * 120)
+			a := 1/(1+math.Pow((f-750)/70, 2)) + 0.6/(1+math.Pow((f-1200)/70, 2)) + 0.01
+			v += a * math.Sin(2*math.Pi*f*tt)
+		}
+		samples[i] = 0.2 * v
+	}
+	data, err := sound.EncodeWAV(samples, rate, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLipCLIAudioExportCuesRoundTripAndSet(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "face.glb")
+	wav := filepath.Join(dir, "line.wav")
+	cuesPath := filepath.Join(dir, "cues.json")
+	fromAudio := filepath.Join(dir, "audio.glb")
+	fromCues := filepath.Join(dir, "cues.glb")
+	writeShapeTestHeadGLB(t, src, append(slices.Clone(scene.VisemeShapeNames), scene.ARKitShapeNames...))
+	writeVoiceTestWAV(t, wav)
+
+	code, stdout, stderr := runCapture(t, "lip", "-audio", wav, "-text", "Ah.", "-export-cues", cuesPath, "-o", fromAudio, "-json", src)
+	if code != ExitOK {
+		t.Fatalf("lip -audio failed (%d): %s", code, stderr)
+	}
+	var res lipResult
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatalf("unmarshal: %v\n%s", err, stdout)
+	}
+	if res.Audio != wav || res.AudioReport == nil || !res.AudioReport.Aligned || res.CuesFile != cuesPath || res.Scheme != "visemes" {
+		t.Fatalf("unexpected result: %+v", res)
+	}
+	raw, err := os.ReadFile(cuesPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cues, err := author.ParseVisemeCuesJSON(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []author.Viseme
+	for _, c := range cues {
+		if len(order) == 0 || order[len(order)-1] != c.Viseme {
+			order = append(order, c.Viseme)
+		}
+	}
+	if want := []author.Viseme{author.VisemeSIL, author.VisemeAA, author.VisemeSIL}; !slices.Equal(order, want) {
+		t.Fatalf("cue order %v, want %v", order, want)
+	}
+
+	if code, _, stderr := runCapture(t, "lip", "-cues", cuesPath, "-o", fromCues, src); code != ExitOK {
+		t.Fatalf("lip -cues %s failed (%d): %s", cuesPath, code, stderr)
+	}
+	a, err := os.ReadFile(fromAudio)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(fromCues)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a, b) {
+		t.Fatal("-export-cues read back through -cues bakes a different GLB")
+	}
+
+	code, stdout, stderr = runCapture(t, "lip", "-audio", wav, "-set", "arkit", "-o", filepath.Join(dir, "arkit.glb"), "-json", src)
+	if code != ExitOK {
+		t.Fatalf("lip -set arkit failed (%d): %s", code, stderr)
+	}
+	res = lipResult{}
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil || res.Scheme != "arkit" || res.AudioReport.Aligned {
+		t.Fatalf("lip -set arkit: %+v, %v", res, err)
+	}
+
+	for _, args := range [][]string{
+		{"-audio", wav, "-cues", cuesPath},
+		{"-audio", wav, "-smooth", "-1"},
+		{"-audio", wav, "-set", "vrm"},
+		{"-audio", wav, "-export-cues", filepath.Join(dir, "cues.txt")},
+	} {
+		if code, _, _ := runCapture(t, append(append([]string{"lip"}, args...), "-o", filepath.Join(dir, "bad.glb"), src)...); code != ExitUsage {
+			t.Errorf("lip %v: exit %d, want usage error", args, code)
+		}
 	}
 }

@@ -364,7 +364,7 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 		}
 	}
 
-	mono := soundMono(pcm)
+	mono := SoundMono(pcm)
 	env := make([][]float64, bands)
 	for b := range bands {
 		env[b] = soundEnvelopeKeys(mono, pcm.SampleRate, edges[b], edges[b+1], o, keys)
@@ -502,8 +502,8 @@ func soundBandEdges(lo, hi float64, bands int) []float64 {
 	return edges
 }
 
-// soundMono averages the channels of pcm.
-func soundMono(pcm sound.PCM) []float64 {
+// SoundMono averages the channels of pcm.
+func SoundMono(pcm sound.PCM) []float64 {
 	n, c := pcm.Frames(), pcm.Channels
 	out := make([]float64, n)
 	for i := range n {
