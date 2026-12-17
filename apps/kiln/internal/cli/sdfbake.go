@@ -1,0 +1,264 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"image"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var sdfbakeCommand = &command{
+	name:    "sdfbake",
+	args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Bake a mesh into a 3D signed distance field volume texture for VFX collision, distance-field AO and raymarching",
+	define:  defineSDFBake,
+}
+
+// sdfbakeFormats are the volume encodings -format takes, in the order the help lists them.
+var sdfbakeFormats = []string{"slices-png", "raw16", "raw-float"}
+
+// sdfMeta is sdf.json, everything an importer needs to rebuild the volume from its file.
+type sdfMeta struct {
+	Version int    `json:"version"`
+	File    string `json:"file"`
+	Format  string `json:"format"`
+	// Resolution is the voxel count on X, Y and Z.
+	Resolution [3]int  `json:"resolution"`
+	VoxelSize  float64 `json:"voxelSize"`
+	// Bounds is the volume box; voxel centres sit half a voxel inside it.
+	Bounds     scene.Box `json:"bounds"`
+	MeshBounds scene.Box `json:"meshBounds"`
+	Padding    int       `json:"padding"`
+	NarrowBand float64   `json:"narrowBand"`
+	// AxisOrder lists the axes from fastest to slowest varying in the raw arrays.
+	AxisOrder []string    `json:"axisOrder"`
+	Sign      string      `json:"sign"`
+	Inside    string      `json:"inside"`
+	Encoding  sdfEncoding `json:"encoding"`
+	Atlas     *sdfAtlas   `json:"atlas,omitempty"`
+}
+
+// sdfEncoding turns a stored value back into metres: distance = value*scale + offset.
+type sdfEncoding struct {
+	Type       string  `json:"type"`
+	Endian     string  `json:"endian,omitempty"`
+	Scale      float64 `json:"scale"`
+	Offset     float64 `json:"offset"`
+	UnormScale float64 `json:"unormScale,omitempty"`
+}
+
+// sdfAtlas places Z slice k at tile (k mod columns, k / columns), counted from the top-left tile; inside a tile X runs right and Y runs up.
+type sdfAtlas struct {
+	Columns    int `json:"columns"`
+	Rows       int `json:"rows"`
+	TileWidth  int `json:"tileWidth"`
+	TileHeight int `json:"tileHeight"`
+}
+
+type sdfbakeResult struct {
+	result
+	Input        string    `json:"input"`
+	Dir          string    `json:"dir,omitempty"`
+	File         string    `json:"file,omitempty"`
+	Meta         string    `json:"meta,omitempty"`
+	Format       string    `json:"format"`
+	Bytes        int       `json:"bytes,omitempty"`
+	Triangles    int       `json:"triangles,omitempty"`
+	Resolution   [3]int    `json:"resolution"`
+	VoxelSize    float64   `json:"voxelSize,omitempty"`
+	InsideVoxels int       `json:"insideVoxels"`
+	MinDistance  float64   `json:"minDistance"`
+	MaxDistance  float64   `json:"maxDistance"`
+	Bounds       scene.Box `json:"bounds"`
+}
+
+func defineSDFBake(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		resolution int
+		padding    int
+		narrowBand float64
+		format     string
+		out        string
+		asJSON     bool
+	)
+	fs.IntVar(&resolution, "resolution", scene.SDFBakeDefaultResolution, fmt.Sprintf("voxel count `N` along the longest axis, padding included (%d-%d); voxels are cubes", scene.SDFBakeMinResolution, scene.SDFBakeMaxResolution))
+	fs.IntVar(&padding, "padding", scene.SDFBakeDefaultPadding, "margin in `voxels` between the mesh bounds and each face of the volume")
+	fs.Float64Var(&narrowBand, "narrow-band", 0, "clamp distances to ±`metres` around the surface and spend the 16-bit range on that band (0 keeps the full distance)")
+	fs.StringVar(&format, "format", "slices-png", "volume `encoding`: "+strings.Join(sdfbakeFormats, ", ")+"; slices-png is one 16-bit grayscale atlas of the Z slices")
+	fs.StringVar(&out, "o", "", "output `directory` for the volume and sdf.json (default out/<name>-sdf)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("sdfbake takes one input mesh or scene file, got %d arguments", len(args))
+		}
+		inputPath := args[0]
+		if resolution < scene.SDFBakeMinResolution || resolution > scene.SDFBakeMaxResolution {
+			return usagef("-resolution must be between %d and %d, got %d", scene.SDFBakeMinResolution, scene.SDFBakeMaxResolution, resolution)
+		}
+		if padding < 0 || 2*padding >= resolution {
+			return usagef("-padding must be between 0 and %d for -resolution %d, got %d", (resolution-1)/2, resolution, padding)
+		}
+		if math.IsNaN(narrowBand) || math.IsInf(narrowBand, 0) || narrowBand < 0 {
+			return usagef("-narrow-band must be non-negative, got %v", narrowBand)
+		}
+		var ext string
+		switch format {
+		case "slices-png":
+			ext = ".png"
+		case "raw16", "raw-float":
+			ext = ".raw"
+		default:
+			return usagef("-format must be one of %s, got %q", strings.Join(sdfbakeFormats, ", "), format)
+		}
+
+		stem := strings.TrimSuffix(filepath.Base(inputPath), filepath.Ext(inputPath))
+		if !isMeshModel(inputPath) {
+			stem = sceneBase(inputPath)
+		}
+		stem = sanitizeFilePart(stem)
+		if out == "" {
+			out = filepath.Join("out", stem+"-sdf")
+		}
+
+		doc := sdfbakeResult{
+			result: result{Version: jsonVersion, Command: "sdfbake"},
+			Input:  inputPath,
+			Format: format,
+		}
+		srcScene, ds, err := loadMeshInput(inputPath)
+		if err != nil && srcScene == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || srcScene == nil || srcScene.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		vol, err := scene.BakeSDFVolume(srcScene.Built, scene.SDFBakeOptions{
+			Resolution: resolution,
+			Padding:    padding,
+			NarrowBand: narrowBand,
+			FillAtlas:  format == "slices-png",
+		})
+		if err != nil {
+			return err
+		}
+		data, meta, err := encodeSDFVolume(vol, format, narrowBand)
+		if err != nil {
+			return err
+		}
+		meta.File = "sdf" + ext
+		meta.Padding = padding
+
+		if err := os.MkdirAll(out, 0o755); err != nil {
+			return err
+		}
+		file := filepath.Join(out, meta.File)
+		if err := media.WriteFile(file, data); err != nil {
+			return err
+		}
+		metaBytes, err := json.MarshalIndent(meta, "", "  ")
+		if err != nil {
+			return err
+		}
+		metaPath := filepath.Join(out, "sdf.json")
+		if err := media.WriteFile(metaPath, append(metaBytes, '\n')); err != nil {
+			return err
+		}
+
+		doc.Dir = out
+		doc.File = file
+		doc.Meta = metaPath
+		doc.Bytes = len(data)
+		doc.Triangles = vol.Triangles
+		doc.Resolution = vol.Dims
+		doc.VoxelSize = sig6(vol.Voxel)
+		doc.InsideVoxels = vol.Inside
+		doc.MinDistance = sig6(vol.MinDistance)
+		doc.MaxDistance = sig6(vol.MaxDistance)
+		doc.Bounds = meta.Bounds
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%dx%dx%d voxels of %.4g m, %d inside, %d bytes)\n",
+				file, vol.Dims[0], vol.Dims[1], vol.Dims[2], vol.Voxel, vol.Inside, len(data))
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+// encodeSDFVolume encodes vol in format and describes it in an sdf.json without its file name and padding. The 16-bit encodings spend their range on ±band, or on ±the volume diagonal, which bounds every distance, without a band; zero maps exactly to 32768.
+func encodeSDFVolume(vol *scene.SDFVolume, format string, band float64) ([]byte, sdfMeta, error) {
+	nx, ny, nz := vol.Dims[0], vol.Dims[1], vol.Dims[2]
+	meta := sdfMeta{
+		Version:    1,
+		Format:     format,
+		Resolution: vol.Dims,
+		VoxelSize:  vol.Voxel,
+		Bounds:     scene.Box{Min: scene.Vec(vol.Min), Max: scene.Vec(vol.Max)},
+		MeshBounds: scene.Box{Min: scene.Vec(vol.MeshMin), Max: scene.Vec(vol.MeshMax)},
+		NarrowBand: band,
+		AxisOrder:  []string{"x", "y", "z"},
+		Sign:       "generalized-winding-number",
+		Inside:     "negative",
+	}
+	if format == "raw-float" {
+		meta.Encoding = sdfEncoding{Type: "float32", Endian: "little", Scale: 1}
+		data := make([]byte, 4*len(vol.Distances))
+		for i, d := range vol.Distances {
+			binary.LittleEndian.PutUint32(data[4*i:], math.Float32bits(d))
+		}
+		return data, meta, nil
+	}
+
+	limit := band
+	if limit == 0 {
+		var diagSq float64
+		for a := range 3 {
+			diagSq += (vol.Max[a] - vol.Min[a]) * (vol.Max[a] - vol.Min[a])
+		}
+		limit = math.Sqrt(diagSq)
+	}
+	scale := limit / 32767
+	offset := -32768 * scale
+	meta.Encoding = sdfEncoding{Type: "uint16", Scale: scale, Offset: offset, UnormScale: scale * 65535}
+	quant := func(d float32) uint16 {
+		return uint16(max(0, min(65535, math.Round((float64(d)-offset)/scale))))
+	}
+
+	if format == "raw16" {
+		meta.Encoding.Endian = "little"
+		data := make([]byte, 2*len(vol.Distances))
+		for i, d := range vol.Distances {
+			binary.LittleEndian.PutUint16(data[2*i:], quant(d))
+		}
+		return data, meta, nil
+	}
+
+	meta.Atlas = &sdfAtlas{Columns: vol.Columns, Rows: vol.Rows, TileWidth: nx, TileHeight: ny}
+	img := image.NewGray16(image.Rect(0, 0, vol.Columns*nx, vol.Rows*ny))
+	for k := range nz {
+		tx, ty := (k%vol.Columns)*nx, (k/vol.Columns)*ny
+		for j := range ny {
+			// Image rows run down while Y runs up, so a slice reads as the model seen from +Z.
+			row := (ty+ny-1-j)*img.Stride + 2*tx
+			for i := range nx {
+				binary.BigEndian.PutUint16(img.Pix[row+2*i:], quant(vol.Distances[(k*ny+j)*nx+i]))
+			}
+		}
+	}
+	var buf bytes.Buffer
+	if err := media.EncodePNG(&buf, img); err != nil {
+		return nil, meta, err
+	}
+	return buf.Bytes(), meta, nil
+}
