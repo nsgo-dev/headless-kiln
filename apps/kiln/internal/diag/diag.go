@@ -196,6 +196,10 @@ const (
 	CodeSculptShapeSelfIntersect  = "sculpt-shape-self-intersect"
 	CodeSculptShapeDropped        = "sculpt-shape-dropped"
 
+	// shape key sets
+	CodeShapeSetMissing  = "shape-set-missing"
+	CodeShapeSetMisnamed = "shape-set-misnamed"
+
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"
 	CodeReferenceMask    = "reference-mask"

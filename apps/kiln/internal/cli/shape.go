@@ -22,14 +22,16 @@ import (
 
 var shapeCommand = &command{
 	name:    "shape",
-	args:    "list|mix|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose <model.glb>",
-	summary: "Inspect, mix, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies and save a pose as a shape",
+	args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose <model.glb>",
+	summary: "Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies and save a pose as a shape",
 	define:  defineShape,
 }
 
 const (
 	shapeOpList       = "list"
+	shapeOpCheck      = "check"
 	shapeOpMix        = "mix"
+	shapeOpBlend      = "blend"
 	shapeOpSplit      = "split"
 	shapeOpMirror     = "mirror"
 	shapeOpPrune      = "prune"
@@ -44,7 +46,9 @@ const (
 // shapeFlags lists the flags each shape operation accepts besides -json.
 var shapeFlags = map[string][]string{
 	shapeOpList:       {},
+	shapeOpCheck:      {"set"},
 	shapeOpMix:        {"weights", "name", "bake", "o"},
+	shapeOpBlend:      {"target", "blend-from", "factor", "add", "o"},
 	shapeOpSplit:      {"target", "suffix-l", "suffix-r", "falloff", "mode", "o"},
 	shapeOpMirror:     {"target", "name", "o"},
 	shapeOpPrune:      {"drop", "threshold", "o"},
@@ -63,7 +67,9 @@ type shapeResult struct {
 	File       string                       `json:"file,omitempty"`
 	Bytes      int                          `json:"bytes,omitempty"`
 	Shapes     []scene.MorphShapeInfo       `json:"shapes,omitempty"`
+	Check      *scene.ShapeSetReport        `json:"check,omitempty"`
 	Mix        *scene.MixShapeReport        `json:"mix,omitempty"`
+	Blend      *scene.BlendShapeReport      `json:"blend,omitempty"`
 	Split      *scene.SplitShapeReport      `json:"split,omitempty"`
 	Mirror     *scene.MirrorShapeReport     `json:"mirror,omitempty"`
 	Prune      *scene.PruneShapeReport      `json:"prune,omitempty"`
@@ -144,13 +150,21 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		clip      string
 		poseTime  float64
 		relTo     string
+		shapeSet  string
+		blendFrom string
+		factor    float64
+		add       bool
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-<op>.glb)")
 	fs.StringVar(&weights, "weights", "", "mix: comma-separated `name=weight` pairs to blend (e.g. smile=0.6,browUp=0.4)")
 	fs.StringVar(&name, "name", "", "mix, mirror, corrective, from-pose: output morph target `name` (from-pose default <clip>_<time>)")
 	fs.BoolVar(&bake, "bake", false, "mix: bake blended morph deltas into the base mesh instead of adding a new morph target")
-	fs.StringVar(&target, "target", "", "split, mirror: source morph target `name`; normalize: optional comma-separated target names (empty affects all)")
+	fs.StringVar(&target, "target", "", "split, mirror: source morph target `name`; blend: morph target to change; normalize: optional comma-separated target names (empty affects all)")
+	fs.StringVar(&shapeSet, "set", "arkit", "check: shape `set` the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme_ shapes)")
+	fs.StringVar(&blendFrom, "blend-from", "", "blend: morph target `name` blended into -target (Blender's Blend from Shape)")
+	fs.Float64Var(&factor, "factor", 1, "blend: blend `factor`; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away)")
+	fs.BoolVar(&add, "add", false, "blend: add -factor times -blend-from's offset to -target instead of interpolating toward it")
 	fs.StringVar(&suffixL, "suffix-l", "_L", "split: suffix for the +X (left) morph target `name`")
 	fs.StringVar(&suffixR, "suffix-r", "_R", "split: suffix for the -X (right) morph target `name`")
 	fs.Float64Var(&falloff, "falloff", 0, "split: half-width in `metres` of the smooth midline falloff band around X=0 (0 for a hard cut)")
@@ -186,7 +200,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		op := strings.ToLower(strings.TrimSpace(args[0]))
 		allowed, ok := shapeFlags[op]
 		if !ok {
-			return usagef("unknown shape operation %q (want list, mix, split, mirror, prune, rename, normalize, corrective, join, transfer or from-pose)", op)
+			return usagef("unknown shape operation %q (want list, check, mix, blend, split, mirror, prune, rename, normalize, corrective, join, transfer or from-pose)", op)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -206,7 +220,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			Input:  inputPath,
 		}
 
-		if op != shapeOpList {
+		if op != shapeOpList && op != shapeOpCheck {
 			if out == "" {
 				stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(inputPath), filepath.Ext(inputPath)))
 				out = filepath.Join("out", stem+"-"+op+".glb")
@@ -238,6 +252,20 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if !bake && name == "" {
 				return usagef("shape mix requires -name <new> or -bake")
+			}
+		case shapeOpCheck:
+			if _, ok := scene.ShapeSetNames(shapeSet); !ok {
+				return usagef("-set must be arkit or visemes, got %q", shapeSet)
+			}
+		case shapeOpBlend:
+			if strings.TrimSpace(target) == "" || strings.TrimSpace(blendFrom) == "" {
+				return usagef("shape blend requires -target <name> and -blend-from <name>")
+			}
+			if target == blendFrom {
+				return usagef("-blend-from %q is -target itself", blendFrom)
+			}
+			if math.IsNaN(factor) || math.IsInf(factor, 0) {
+				return usagef("-factor must be finite, got %v", factor)
 			}
 		case shapeOpSplit:
 			if strings.TrimSpace(target) == "" {
@@ -412,6 +440,25 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			return a.finish(asJSON, &doc, &doc.result)
+
+		case shapeOpCheck:
+			rep, err := scene.CheckShapeSet(sc.Built, shapeSet)
+			if err != nil {
+				return err
+			}
+			doc.Check = &rep
+			doc.Diagnostics = append(doc.Diagnostics, shapeSetDiagnostics(inputPath, rep)...)
+			if !asJSON {
+				fmt.Fprintf(a.stdout, "%s: %d/%d present, %d misnamed, %d missing, %d extra\n", rep.Set, len(rep.Present), rep.Expected, len(rep.Misnamed), len(rep.Missing), len(rep.Extra))
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+
+		case shapeOpBlend:
+			rep, err := scene.BlendFromShape(sc.Built, target, scene.BlendShapeOptions{From: blendFrom, Factor: factor, Add: add})
+			if err != nil {
+				return usagef("shape blend: %v", err)
+			}
+			doc.Blend = &rep
 
 		case shapeOpMix:
 			rep, err := scene.MixMorphShapes(sc.Built, mixWeights, scene.MixShapeOptions{
@@ -650,6 +697,9 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				} else {
 					fmt.Fprintf(a.stdout, "%s (mixed %q, %d vertices, max delta %.6g, %d bytes)\n", out, doc.Mix.Name, doc.Mix.Vertices, doc.Mix.MaxDelta, doc.Bytes)
 				}
+			case shapeOpBlend:
+				fmt.Fprintf(a.stdout, "%s (blended %q into %q at %g, %d vertices, max delta %.6g, %d bytes)\n",
+					out, doc.Blend.From, doc.Blend.Target, doc.Blend.Factor, doc.Blend.Vertices, doc.Blend.MaxDelta, doc.Bytes)
 			case shapeOpSplit:
 				fmt.Fprintf(a.stdout, "%s (split %q -> %q [%d verts], %q [%d verts], %d bytes)\n",
 					out, doc.Split.Source, doc.Split.Left, doc.Split.LeftVertices, doc.Split.Right, doc.Split.RightVertices, doc.Bytes)
@@ -724,4 +774,24 @@ func parseShapeRenames(s string) ([]scene.ShapeRename, error) {
 		out = append(out, scene.ShapeRename{Old: oldName, New: newName})
 	}
 	return out, nil
+}
+
+// shapeSetDiagnostics reports as errors the set names a checked model lacks or spells differently, so a gate on kiln shape check fails until the face binds by name.
+func shapeSetDiagnostics(file string, rep scene.ShapeSetReport) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	if len(rep.Misnamed) > 0 {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Error, Code: diag.CodeShapeSetMisnamed, Stage: diag.StageInspect, File: file,
+			Message: fmt.Sprintf("%d morph targets are named differently from the %s set", len(rep.Misnamed), rep.Set),
+			Fix:     fmt.Sprintf("kiln shape rename -map '%s' %s", rep.Map, file),
+		})
+	}
+	if len(rep.Missing) > 0 {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Error, Code: diag.CodeShapeSetMissing, Stage: diag.StageInspect, File: file,
+			Message: fmt.Sprintf("%d of the %d %s shapes are missing: %s", len(rep.Missing), rep.Expected, rep.Set, strings.Join(rep.Missing, ", ")),
+			Fix:     "author them, carry them from another face with kiln shape transfer, or start from kiln mesh -add-shapes " + rep.Set,
+		})
+	}
+	return ds
 }

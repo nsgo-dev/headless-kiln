@@ -1,0 +1,221 @@
+package cli
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// loadFaceTargets returns the morph targets of the single drawable of the model at path, by name.
+func loadFaceTargets(t *testing.T, path string) map[string]scenemodel.MorphTarget {
+	t.Helper()
+	sc, _, err := loadMeshInput(path)
+	if err != nil || sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 {
+		t.Fatalf("load %s: %v", path, err)
+	}
+	d := sc.Built.Drawables[0]
+	out := map[string]scenemodel.MorphTarget{}
+	for i, n := range d.MorphTargetNames() {
+		out[n] = d.MorphTargets(0)[i]
+	}
+	return out
+}
+
+// TestShapeBlendFromShape checks Blender's Blend from Shape: interpolating moves -factor of the way from the target to the source, -add adds -factor of the source's offset, and the other targets are untouched.
+func TestShapeBlendFromShape(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "face.glb")
+	writeShapeTestGLB(t, src)
+	before := loadFaceTargets(t, src)
+	smile, brow := before["smile"], before["browUp"]
+
+	near := func(a, b math3d.Vec3) bool {
+		return math.Abs(float64(a.X-b.X)) < 1e-6 && math.Abs(float64(a.Y-b.Y)) < 1e-6 && math.Abs(float64(a.Z-b.Z)) < 1e-6
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+		want func(s, b math3d.Vec3) math3d.Vec3
+	}{
+		{"interpolate", []string{"-factor", "0.25"}, func(s, b math3d.Vec3) math3d.Vec3 { return s.Add(b.Sub(s).Scale(0.25)) }},
+		{"add", []string{"-factor", "0.5", "-add"}, func(s, b math3d.Vec3) math3d.Vec3 { return s.Add(b.Scale(0.5)) }},
+		{"subtract", []string{"-factor", "-1", "-add"}, func(s, b math3d.Vec3) math3d.Vec3 { return s.Sub(b) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := filepath.Join(dir, tc.name+".glb")
+			res := runShape(t, append([]string{"blend", "-target", "smile", "-blend-from", "browUp", "-o", out}, append(tc.args, src)...)...)
+			if res.Blend == nil || res.Blend.Target != "smile" || res.Blend.From != "browUp" || res.Blend.Vertices == 0 {
+				t.Fatalf("blend report %+v", res.Blend)
+			}
+			after := loadFaceTargets(t, out)
+			for v := range smile.Positions {
+				if got, want := after["smile"].Positions[v], tc.want(smile.Positions[v], brow.Positions[v]); !near(got, want) {
+					t.Errorf("smile vertex %d = %v, want %v", v, got, want)
+				}
+			}
+			if !slices.Equal(after["browUp"].Positions, brow.Positions) || !slices.Equal(after["tiny"].Positions, before["tiny"].Positions) {
+				t.Error("blend changed a target other than -target")
+			}
+			if after["smile"].Normals == nil {
+				t.Error("blend dropped smile's normal deltas")
+			}
+		})
+	}
+
+	// factor 1 without -add makes the target a copy of the source.
+	full := filepath.Join(dir, "full.glb")
+	runShape(t, "blend", "-target", "smile", "-blend-from", "browUp", "-o", full, src)
+	for v, p := range loadFaceTargets(t, full)["smile"].Positions {
+		if !near(p, brow.Positions[v]) {
+			t.Errorf("full blend vertex %d = %v, want %v", v, p, brow.Positions[v])
+		}
+	}
+
+	for _, args := range [][]string{
+		{"shape", "blend", "-target", "smile", src},
+		{"shape", "blend", "-target", "smile", "-blend-from", "smile", src},
+		{"shape", "blend", "-target", "smile", "-blend-from", "nope", "-o", filepath.Join(dir, "x.glb"), src},
+		{"shape", "blend", "-target", "smile", "-blend-from", "browUp", "-factor", "NaN", src},
+		{"shape", "blend", "-target", "smile", "-blend-from", "browUp", "-weights", "a=1", src},
+	} {
+		if code, _, stderr := runCapture(t, args...); code != ExitUsage {
+			t.Errorf("kiln %s: exit %d, want usage; stderr %s", strings.Join(args, " "), code, stderr)
+		}
+	}
+}
+
+// writeNamedShapesGLB writes a one-triangle model with a small morph target for each of names.
+func writeNamedShapesGLB(t *testing.T, path string, names []string) {
+	t.Helper()
+	root := scene3d.NewNode("main")
+	n := scene3d.NewNode("head")
+	_ = root.AddChild(n)
+	d := &scenemodel.Drawable{Node: n, Object: "head", Parts: []scenemodel.Part{{
+		Mesh: render3d.Mesh{
+			Positions: []math3d.Vec3{{X: -0.1}, {X: 0.1}, {Y: 0.1}},
+			Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}},
+			Indices:   []uint32{0, 1, 2},
+		},
+		MeshID: 1, Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.5}, MaterialID: 1,
+	}}}
+	targets := make([]scenemodel.MorphTarget, len(names))
+	for i, name := range names {
+		targets[i] = scenemodel.MorphTarget{Name: name, Positions: []math3d.Vec3{{Z: 0.01}, {}, {}}}
+	}
+	if err := d.SetMorphTargets(0, targets); err != nil {
+		t.Fatal(err)
+	}
+	b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{"head": n}, Drawables: []*scenemodel.Drawable{d}, Meshes: 1, Materials: 1}
+	data, _, err := scene.ExportGLB(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestShapeCheckARKit checks a face exported with Maya namespaces and _L/_R sides against ARKit's 52: it fails, names each misnamed shape's rename and the missing ones, and once renamed with the suggested -map it passes.
+func TestShapeCheckARKit(t *testing.T) {
+	dir := t.TempDir()
+	var names []string
+	for _, n := range scene.ARKitShapeNames {
+		switch n {
+		case "tongueOut":
+			continue // missing
+		case "eyeBlinkLeft":
+			n = "blendShape1.eyeBlink_L"
+		case "eyeBlinkRight":
+			n = "EyeBlink.R"
+		case "jawOpen":
+			n = "JawOpen"
+		case "mouthSmileLeft":
+			n = "mouth_smile_left"
+		}
+		names = append(names, n)
+	}
+	names = append(names, "custom_corrective")
+	face := filepath.Join(dir, "face.glb")
+	writeNamedShapesGLB(t, face, names)
+
+	code, stdout, stderr := runCapture(t, "shape", "check", "-json", face)
+	if code == ExitOK {
+		t.Fatalf("check passed a face missing tongueOut: %s", stdout)
+	}
+	var res shapeResult
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatalf("unmarshal: %v\n%s\n%s", err, stdout, stderr)
+	}
+	c := res.Check
+	if c == nil || c.Set != "arkit" || c.Expected != 52 || len(c.Present) != 47 {
+		t.Fatalf("check report %+v", c)
+	}
+	wantMis := []scene.ShapeRename{
+		{Old: "blendShape1.eyeBlink_L", New: "eyeBlinkLeft"},
+		{Old: "EyeBlink.R", New: "eyeBlinkRight"},
+		{Old: "JawOpen", New: "jawOpen"},
+		{Old: "mouth_smile_left", New: "mouthSmileLeft"},
+	}
+	if !slices.Equal(c.Misnamed, wantMis) || !slices.Equal(c.Missing, []string{"tongueOut"}) || !slices.Equal(c.Extra, []string{"custom_corrective"}) {
+		t.Fatalf("misnamed %v missing %v extra %v", c.Misnamed, c.Missing, c.Extra)
+	}
+	var codes []string
+	for _, d := range res.Diagnostics {
+		codes = append(codes, d.Code)
+	}
+	if !slices.Contains(codes, diag.CodeShapeSetMisnamed) || !slices.Contains(codes, diag.CodeShapeSetMissing) {
+		t.Fatalf("diagnostics %v", codes)
+	}
+
+	renamed := filepath.Join(dir, "renamed.glb")
+	runShape(t, "rename", "-map", c.Map, "-o", renamed, face)
+	code, stdout, _ = runCapture(t, "shape", "check", "-json", renamed)
+	var after shapeResult
+	if err := json.Unmarshal([]byte(stdout), &after); err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Check.Misnamed) != 0 || len(after.Check.Present) != 51 || code == ExitOK {
+		t.Fatalf("after rename: exit %d, %+v", code, after.Check)
+	}
+
+	full := filepath.Join(dir, "full.glb")
+	writeNamedShapesGLB(t, full, scene.ARKitShapeNames)
+	if code, stdout, stderr := runCapture(t, "shape", "check", full); code != ExitOK || !strings.Contains(stdout, "52/52 present") {
+		t.Fatalf("complete face: exit %d stdout %s stderr %s", code, stdout, stderr)
+	}
+}
+
+// TestShapeCheckVisemes checks the viseme set accepts names without the viseme_ prefix as misnamed and rejects an unknown set.
+func TestShapeCheckVisemes(t *testing.T) {
+	dir := t.TempDir()
+	face := filepath.Join(dir, "v.glb")
+	writeNamedShapesGLB(t, face, append(slices.Clone(scene.VisemeShapeNames[1:]), "sil"))
+	code, stdout, _ := runCapture(t, "shape", "check", "-set", "visemes", "-json", face)
+	var res shapeResult
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatal(err)
+	}
+	if code == ExitOK || !slices.Equal(res.Check.Misnamed, []scene.ShapeRename{{Old: "sil", New: "viseme_sil"}}) || len(res.Check.Missing) != 0 {
+		t.Fatalf("exit %d, %+v", code, res.Check)
+	}
+	for _, args := range [][]string{
+		{"shape", "check", "-set", "vrm", face},
+		{"shape", "check", "-o", filepath.Join(dir, "x.glb"), face},
+	} {
+		if code, _, stderr := runCapture(t, args...); code != ExitUsage {
+			t.Errorf("kiln %s: exit %d, want usage; stderr %s", strings.Join(args, " "), code, stderr)
+		}
+	}
+}
