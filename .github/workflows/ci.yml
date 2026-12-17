@@ -58,17 +58,32 @@ jobs:
         os: ${{ fromJSON(needs.scope.outputs.os) }}
     # NSGO_TEST_RUNNER=cirun-linux and NSGO_WINDOWS_RUNNER=cirun-windows move the Linux and Windows legs to GCP Spot VMs defined in nsgo-dev/.cirun, outside the organization's 20 shared runners; the run ID suffix ties each VM to its job, and fork pull requests get no repository variables and keep the hosted runners.
     runs-on: ${{ matrix.os == 'ubuntu-latest' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
-    # A hung macOS leg would hold one of the organization's 5 shared macOS runners, and on main the run everything else queues behind, for the default 6 hours. 90 minutes covers a cold Go cache (about 75 minutes) against about 11 with a warm one; the other legs keep the default.
+    # A hung macOS leg would hold one of the organization's 5 shared macOS runners, and on main the run everything else queues behind, for the default 6 hours. With the build cache of a recent main run the leg takes about 11 minutes; the other legs keep the default.
     timeout-minutes: ${{ matrix.os == 'macos-latest' && 90 || 360 }}
     defaults:
       run:
         working-directory: apps/kiln
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # setup-go's own cache is keyed on go.sum alone and is never saved again once that key exists, so the build cache froze at the last go.sum change while the code kept growing, and the macOS leg went from about 11 minutes to nearly 4 hours. This cache takes a new key on every push to main and restores the newest one.
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/kiln/go.mod
-          cache-dependency-path: apps/kiln/go.sum
+          cache: false
+      - id: go-env
+        shell: bash
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-env.outputs.build }}
+            ${{ steps.go-env.outputs.mod }}
+          key: go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-
+            go-${{ runner.os }}-
       - name: Format
         if: runner.os == 'Linux'
         working-directory: apps
@@ -77,3 +92,11 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test -timeout 30m ./...
+      # Only main saves, after vet and tests whatever their outcome, so pull requests restore main's cache without filling the repository's 10 GB with their own.
+      - if: github.event_name == 'push' && !cancelled()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-env.outputs.build }}
+            ${{ steps.go-env.outputs.mod }}
+          key: go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-${{ github.sha }}
