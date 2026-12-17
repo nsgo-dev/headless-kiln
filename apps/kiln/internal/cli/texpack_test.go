@@ -242,3 +242,41 @@ func TestTexPackUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestTexPackHDRPDetail(t *testing.T) {
+	dir := t.TempDir()
+	albedo := filepath.Join(dir, "albedo.png")
+	normal := filepath.Join(dir, "normal.png")
+	rough := filepath.Join(dir, "rough.png")
+	out := filepath.Join(dir, "detail.png")
+	writeTestNRGBA(t, albedo, solidNRGBA(4, 4, color.NRGBA{R: 200, G: 100, B: 50, A: 255}))
+	writeTestNRGBA(t, normal, solidNRGBA(4, 4, color.NRGBA{R: 60, G: 190, B: 230, A: 255}))
+	writeTestNRGBA(t, rough, solidNRGBA(4, 4, color.NRGBA{R: 51, G: 51, B: 51, A: 255}))
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texpack", "-preset", "hdrp-detail", "-albedo", albedo, "-normal", normal, "-roughness", rough, "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc texpackResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Mode != "pack" || doc.Preset != "hdrp-detail" {
+		t.Fatalf("doc = %+v", doc)
+	}
+	// R is the albedo's luminance (0.2126, 0.7152, 0.0722), G the normal's Y, B the smoothness (1 - roughness), A the normal's X.
+	luma := (0.2126*200 + 0.7152*100 + 0.0722*50)
+	p := readTestNRGBA(t, out).NRGBAAt(1, 1)
+	if math.Abs(float64(p.R)-luma) > 1 || p.G != 190 || p.B != 204 || p.A != 60 {
+		t.Fatalf("pixel = %+v, want R~%.1f G 190 B 204 A 60", p, luma)
+	}
+
+	// Without sources every channel is the neutral 0.5.
+	stdout.Reset()
+	if code := Run([]string{"texpack", "-preset", "hdrp-detail", "-size", "2x2", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+	}
+	if p := readTestNRGBA(t, out).NRGBAAt(0, 0); p.R < 127 || p.R > 128 || p.G != p.R || p.B != p.R || p.A != p.R {
+		t.Fatalf("neutral pixel = %+v", p)
+	}
+}

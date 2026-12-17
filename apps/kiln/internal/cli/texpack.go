@@ -63,14 +63,14 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&gSpec, "g", "", "green channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1")
 	fs.StringVar(&bSpec, "b", "", "blue channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1")
 	fs.StringVar(&aSpec, "a", "", "alpha channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1 (defaults to 1.0)")
-	fs.StringVar(&preset, "preset", "", "PBR channel packing `preset`: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), unity-mask (R=Metallic, G=AO, B=Detail, A=~Roughness) or albedo-alpha (RGB=Albedo, A=Alpha)")
+	fs.StringVar(&preset, "preset", "", "PBR channel packing `preset`: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), unity-mask (R=Metallic, G=AO, B=Detail, A=~Roughness), albedo-alpha (RGB=Albedo, A=Alpha) or hdrp-detail (R=desaturated -albedo, G=-normal Y, B=~-roughness, A=-normal X)")
 	fs.StringVar(&aoSpec, "ao", "", "ambient occlusion `source` for -preset (defaults to 1.0)")
 	fs.StringVar(&roughnessSpec, "roughness", "", "roughness `source` for -preset (defaults to 1.0)")
 	fs.StringVar(&metallicSpec, "metallic", "", "metallic `source` for -preset (defaults to 0.0)")
 	fs.StringVar(&detailSpec, "detail", "", "detail mask `source` for -preset unity-mask (defaults to 1.0)")
-	fs.StringVar(&albedoSpec, "albedo", "", "albedo image `file` for -preset albedo-alpha")
+	fs.StringVar(&albedoSpec, "albedo", "", "albedo image `file` for -preset albedo-alpha or hdrp-detail")
 	fs.StringVar(&alphaSpec, "alpha", "", "alpha/opacity `source` for -preset albedo-alpha (defaults to 1.0)")
-	fs.StringVar(&normalPath, "normal", "", "input normal map `file` to convert (excludes channel packing flags and -preset)")
+	fs.StringVar(&normalPath, "normal", "", "input normal map `file` to convert (excludes channel packing flags and -preset), or the detail normal map of -preset hdrp-detail")
 	fs.BoolVar(&flipY, "flip-y", false, "invert green channel to convert between DirectX (-Y) and OpenGL/glTF (+Y) normal maps")
 	fs.Float64Var(&normalStrength, "normal-strength", 1.0, "scale normal XY tangent slope by `factor` (>= 0) and re-normalize; 0 flattens to (0,0,1)")
 	fs.BoolVar(&renormalize, "renormalize", false, "re-normalize every normal pixel to unit length 1.0")
@@ -107,7 +107,8 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		hasPackFlags := preset != "" || rSpec != "" || gSpec != "" || bSpec != "" || aSpec != "" ||
 			aoSpec != "" || roughnessSpec != "" || metallicSpec != "" || detailSpec != "" || albedoSpec != "" || alphaSpec != ""
-		hasNormal := normalPath != ""
+		detail := strings.EqualFold(strings.TrimSpace(preset), media.TexPackPresetHDRPDetail)
+		hasNormal := normalPath != "" && !detail
 		hasIn := inPath != ""
 
 		modeCount := 0
@@ -198,7 +199,7 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			rRaw, gRaw, bRaw, aRaw, presetName, perr := resolveTexpackChannels(
 				preset, rSpec, gSpec, bSpec, aSpec,
-				aoSpec, roughnessSpec, metallicSpec, detailSpec, albedoSpec, alphaSpec,
+				aoSpec, roughnessSpec, metallicSpec, detailSpec, albedoSpec, alphaSpec, normalPath,
 			)
 			if perr != nil {
 				return perr
@@ -260,7 +261,7 @@ func defineTexpack(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnessSpec, metallicSpec, detailSpec, albedoSpec, alphaSpec string) (r, g, b, a, presetName string, err error) {
+func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnessSpec, metallicSpec, detailSpec, albedoSpec, alphaSpec, normalPath string) (r, g, b, a, presetName string, err error) {
 	p := strings.ToLower(strings.TrimSpace(preset))
 	switch p {
 	case "":
@@ -307,8 +308,26 @@ func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnes
 		b = firstChannelSpec(bSpec, bDef)
 		a = firstChannelSpec(aSpec, alphaSpec, "1.0")
 		return r, g, b, a, p, nil
+	case media.TexPackPresetHDRPDetail:
+		albedo, normal := strings.TrimSpace(albedoSpec), strings.TrimSpace(normalPath)
+		rDef, gDef, aDef := "0.5", "0.5", "0.5"
+		if albedo != "" {
+			rDef = albedo + ":luma"
+		}
+		if normal != "" {
+			gDef, aDef = normal+":g", normal+":r"
+		}
+		smooth := "0.5"
+		if roughnessSpec != "" {
+			smooth = invertSpecString(roughnessSpec)
+		}
+		r = firstChannelSpec(rSpec, rDef)
+		g = firstChannelSpec(gSpec, gDef)
+		b = firstChannelSpec(bSpec, smooth)
+		a = firstChannelSpec(aSpec, aDef)
+		return r, g, b, a, p, nil
 	default:
-		return "", "", "", "", "", usagef("-preset must be orm, rma, unity-mask or albedo-alpha, got %q", preset)
+		return "", "", "", "", "", usagef("-preset must be orm, rma, unity-mask, albedo-alpha or hdrp-detail, got %q", preset)
 	}
 }
 
