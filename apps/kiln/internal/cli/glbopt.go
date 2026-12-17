@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -162,18 +163,22 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			MaxJoints:         maxJoints,
 		}
 
-		rep, err := author.OptimizeBuiltGLBLevels(sc.Built, opts, func(d *scenemodel.Drawable) bool {
-			return d.Node != nil && lods.Member(d.Node.Name)
-		})
+		rep, chains, err := author.OptimizeBuiltGLBLevels(sc.Built, opts, scene.LODChainDrawables(sc.Built))
 		if err != nil {
 			return err
+		}
+		// Joint palettes split off a chain are chains of their own, under names of their own.
+		for _, c := range chains {
+			if name := c[0].Node.Name; !slices.Contains(lods.Bases, name) {
+				lods.Bases = append(lods.Bases, name)
+			}
 		}
 
 		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return err
 		}
-		outBytes, chains, err := scene.RepackGLBLODs(outBytes, lods)
+		outBytes, written, err := scene.RepackGLBLODs(outBytes, lods)
 		if err != nil {
 			return err
 		}
@@ -194,7 +199,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		if doc.ImportSidecar, err = writeGLBOptLODSidecar(inPath, out, lods, chains.FirstChain()); err != nil {
+		if doc.ImportSidecar, err = writeGLBOptLODSidecar(inPath, out, lods, written.FirstChain()); err != nil {
 			return err
 		}
 		author.EvaluateGLBOptBudget(&rep, bytesBefore, len(outBytes), opts)

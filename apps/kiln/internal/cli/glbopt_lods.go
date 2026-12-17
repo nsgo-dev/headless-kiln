@@ -12,27 +12,31 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// loadGLBOptInput is loadMeshInput for kiln glbopt, which keeps a .glb's LOD chain: the chain's coarser levels, MSFT_lod alternates or <node>_LOD<n> nodes, load as drawables of their own (scene.UnpackGLBLODs), with every level's material, skin and morph targets, for author.OptimizeBuiltGLBLevels to optimize and scene.RepackGLBLODs to write back. The import sidecar beside the file loads without its lods, which name the levels by the names they load without. Any other input, or a .glb without a chain, loads as loadMeshInput loads it.
+// loadGLBOptInput is loadMeshInput for kiln glbopt, which keeps every LOD chain of its input. A .glb's chain, MSFT_lod alternates or <node>_LOD<n> nodes, loads with each coarser level a drawable of its own (scene.UnpackGLBLODs), with every level's material, skin and morph targets; the import sidecar beside the file loads without its lods, which name the levels by the names they load without. Any other input, or a .glb without a chain, loads as loadMeshInput loads it, and the levels NSGo Game loaded as Part.LODs, such as a .gltf's <node>_LOD<n> nodes, become drawables of their own the same way (scene.UnpackPartLODs). author.OptimizeBuiltGLBLevels optimizes the levels and scene.RepackGLBLODs writes them back.
 func loadGLBOptInput(path string) (*scene.Scene, []diag.Diagnostic, scene.GLBLODChains, error) {
-	var none scene.GLBLODChains
-	if !strings.EqualFold(filepath.Ext(path), ".glb") {
+	plain := func() (*scene.Scene, []diag.Diagnostic, scene.GLBLODChains, error) {
+		var chains scene.GLBLODChains
 		sc, ds, err := loadMeshInput(path)
-		return sc, ds, none, err
+		if sc != nil && sc.Built != nil {
+			chains = scene.UnpackPartLODs(sc.Built)
+		}
+		return sc, ds, chains, err
+	}
+	if !strings.EqualFold(filepath.Ext(path), ".glb") {
+		return plain()
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		sc, ds, err := loadMeshInput(path)
-		return sc, ds, none, err
+		return plain()
 	}
 	unpacked, chains, err := scene.UnpackGLBLODs(data)
 	if err != nil || len(chains.Bases) == 0 {
 		// A file kiln cannot read as a binary glTF is left to the loader to report.
-		sc, ds, err := loadMeshInput(path)
-		return sc, ds, none, err
+		return plain()
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return nil, nil, none, err
+		return nil, nil, scene.GLBLODChains{}, err
 	}
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
 	files := map[string][]byte{name: unpacked}

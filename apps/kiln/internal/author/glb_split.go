@@ -18,7 +18,7 @@ const DefaultGLBOptMaxVerts = math.MaxUint16
 
 // splitGLBParts replaces every part of b with more than maxVerts vertices by consecutive parts of the same drawable, each within maxVerts, and returns how many parts it split. The pieces are spatially coherent patches (splitGLBTriangles) that together draw the part's triangles with the same material, vertex attributes, skin and morph targets, and a piece holds only the vertices its triangles use, in first-use order. Parts within the limit are left untouched.
 //
-// A split part loses its coarser LOD levels, since a level belongs to one part and its triangles do not divide along the pieces; glbopt writes the finest level only, so the written file is the same either way.
+// A split part loses its Part.LODs, since a level belongs to one part and its triangles do not divide along the pieces. kiln glbopt never hands it any: it loads every level as a drawable of its own (scene.UnpackGLBLODs, scene.UnpackPartLODs), which this splits within its own node like any other.
 func splitGLBParts(b *scenemodel.Built, maxVerts int) (int, error) {
 	if maxVerts <= 0 {
 		return 0, nil
