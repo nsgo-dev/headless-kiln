@@ -348,59 +348,27 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 	return packGLB(jb, nb), changes, skips, nil
 }
 
-// glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other. KHR_materials_clearcoat's normal map counts as a normal map, so a glb whose writer kept clearcoat is resized correctly.
+// glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other. KHR_materials_clearcoat's normal map counts as a normal map, so a glb whose writer kept clearcoat is resized correctly; other extension maps do not count.
 func glbImageRoles(doc map[string]json.RawMessage, n int) []string {
+	slotRoles := map[string]string{
+		"baseColorTexture":         "baseColor",
+		"metallicRoughnessTexture": "metallicRoughness",
+		"normalTexture":            "normal",
+		"occlusionTexture":         "occlusion",
+		"emissiveTexture":          "emissive",
+		"clearcoatNormalTexture":   "normal",
+	}
 	roles := make([]string, n)
-	var textures []struct {
-		Source *int `json:"source"`
-	}
-	_ = json.Unmarshal(doc["textures"], &textures)
-	type ref struct {
-		Index *int `json:"index"`
-	}
-	var materials []struct {
-		PBR *struct {
-			BaseColor         *ref `json:"baseColorTexture"`
-			MetallicRoughness *ref `json:"metallicRoughnessTexture"`
-		} `json:"pbrMetallicRoughness"`
-		Normal     *ref `json:"normalTexture"`
-		Occlusion  *ref `json:"occlusionTexture"`
-		Emissive   *ref `json:"emissiveTexture"`
-		Extensions struct {
-			Clearcoat *struct {
-				Normal *ref `json:"clearcoatNormalTexture"`
-			} `json:"KHR_materials_clearcoat"`
-		} `json:"extensions"`
-	}
-	_ = json.Unmarshal(doc["materials"], &materials)
-	mark := func(r *ref, role string) {
-		if r == nil || r.Index == nil || *r.Index < 0 || *r.Index >= len(textures) {
-			return
+	for i, use := range GLBImageUses(doc, n) {
+		for _, slot := range use.Slots {
+			switch r := slotRoles[slot]; {
+			case r == "":
+			case roles[i] == "", roles[i] == r:
+				roles[i] = r
+			default:
+				roles[i] = "other"
+			}
 		}
-		src := textures[*r.Index].Source
-		if src == nil || *src < 0 || *src >= n {
-			return
-		}
-		switch roles[*src] {
-		case "", role:
-			roles[*src] = role
-		default:
-			roles[*src] = "other"
-		}
-	}
-	for _, m := range materials {
-		if m.PBR != nil {
-			mark(m.PBR.BaseColor, "baseColor")
-			mark(m.PBR.MetallicRoughness, "metallicRoughness")
-		}
-		mark(m.Normal, "normal")
-		mark(m.Occlusion, "occlusion")
-		mark(m.Emissive, "emissive")
-		if m.Extensions.Clearcoat != nil {
-			mark(m.Extensions.Clearcoat.Normal, "normal")
-		}
-	}
-	for i := range roles {
 		if roles[i] == "" {
 			roles[i] = "other"
 		}
@@ -474,6 +442,36 @@ func selectBasisImages(doc map[string]json.RawMessage, images map[int]bool) erro
 
 // GLBImageSRGB reports for each image whether it holds color, and so is encoded with the sRGB transfer function: an image a color slot samples (base color, emissive, and the *ColorTexture maps of material extensions such as sheen and specular), or one no data slot samples, as NSGo Game's model packer decides.
 func GLBImageSRGB(doc map[string]json.RawMessage, n int) []bool {
+	out := make([]bool, n)
+	for i, use := range GLBImageUses(doc, n) {
+		color, data := false, false
+		for _, slot := range use.Slots {
+			if GLBColorSlot(slot) {
+				color = true
+			} else {
+				data = true
+			}
+		}
+		out[i] = color || !data
+	}
+	return out
+}
+
+// GLBColorSlot reports whether a material slot named as in GLBImageUse.Slots samples color: base color, emissive, or an extension's *ColorTexture map.
+func GLBColorSlot(slot string) bool {
+	return slot == "baseColorTexture" || slot == "emissiveTexture" || strings.HasSuffix(slot, "ColorTexture")
+}
+
+// GLBImageUse records how the materials of a glTF document sample one image.
+type GLBImageUse struct {
+	// Slots are the material slots that sample the image, sorted and without repeats, named by their glTF keys: baseColorTexture, metallicRoughnessTexture, normalTexture, occlusionTexture, emissiveTexture, or a material extension's *Texture key such as clearcoatNormalTexture.
+	Slots []string `json:"slots,omitempty"`
+	// Alpha reports that a material blending or masking by alpha (alphaMode BLEND or MASK) samples the image as its base color.
+	Alpha bool `json:"alpha,omitempty"`
+}
+
+// GLBImageUses reports for each of the n images of the glTF document doc which material slots sample it through its textures.
+func GLBImageUses(doc map[string]json.RawMessage, n int) []GLBImageUse {
 	var textures []struct {
 		Source *int `json:"source"`
 	}
@@ -489,47 +487,48 @@ func GLBImageSRGB(doc map[string]json.RawMessage, n int) []bool {
 		Normal     *ref                                  `json:"normalTexture"`
 		Occlusion  *ref                                  `json:"occlusionTexture"`
 		Emissive   *ref                                  `json:"emissiveTexture"`
+		AlphaMode  string                                `json:"alphaMode"`
 		Extensions map[string]map[string]json.RawMessage `json:"extensions"`
 	}
 	_ = json.Unmarshal(doc["materials"], &materials)
-	color, data := make([]bool, n), make([]bool, n)
-	mark := func(r *ref, isColor bool) {
+	uses := make([]GLBImageUse, n)
+	mark := func(r *ref, slot string) int {
 		if r == nil || r.Index == nil || *r.Index < 0 || *r.Index >= len(textures) {
-			return
+			return -1
 		}
 		src := textures[*r.Index].Source
 		if src == nil || *src < 0 || *src >= n {
-			return
+			return -1
 		}
-		if isColor {
-			color[*src] = true
-		} else {
-			data[*src] = true
+		if !slices.Contains(uses[*src].Slots, slot) {
+			uses[*src].Slots = append(uses[*src].Slots, slot)
 		}
+		return *src
 	}
 	for _, m := range materials {
 		if m.PBR != nil {
-			mark(m.PBR.BaseColor, true)
-			mark(m.PBR.MetallicRoughness, false)
+			if i := mark(m.PBR.BaseColor, "baseColorTexture"); i >= 0 && (m.AlphaMode == "BLEND" || m.AlphaMode == "MASK") {
+				uses[i].Alpha = true
+			}
+			mark(m.PBR.MetallicRoughness, "metallicRoughnessTexture")
 		}
-		mark(m.Normal, false)
-		mark(m.Occlusion, false)
-		mark(m.Emissive, true)
+		mark(m.Normal, "normalTexture")
+		mark(m.Occlusion, "occlusionTexture")
+		mark(m.Emissive, "emissiveTexture")
 		for _, ext := range m.Extensions {
 			for key, raw := range ext {
 				var r ref
 				if !strings.HasSuffix(key, "Texture") || json.Unmarshal(raw, &r) != nil {
 					continue
 				}
-				mark(&r, strings.HasSuffix(key, "ColorTexture"))
+				mark(&r, key)
 			}
 		}
 	}
-	out := make([]bool, n)
-	for i := range out {
-		out[i] = color[i] || !data[i]
+	for i := range uses {
+		slices.Sort(uses[i].Slots)
 	}
-	return out
+	return uses
 }
 
 // renormalizeNormalMap rescales each texel of a tangent-space normal map to a unit vector, which averaging neighbours in a resize shortens.
