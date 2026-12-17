@@ -178,7 +178,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		// The exporter writes no KHR_materials_variants, so the input's are written back by material name.
+		// The exporter writes no KHR_materials_variants (https://github.com/nsgo-dev/nsgo-game/issues/4077), so the input's are written back by material name.
 		if outBytes, err = carryVariants(inPath, outBytes, &doc.Diagnostics); err != nil {
 			return fmt.Errorf("glbopt: %w", err)
 		}

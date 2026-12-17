@@ -522,7 +522,7 @@ func uniqueName(name string, taken map[string]bool) string {
 	}
 }
 
-// GLBVariantCarry holds a model's KHR_materials_variants keyed by material name, so they can be written again into a GLB re-exported from it, whose material and texture tables are new.
+// GLBVariantCarry holds a model's KHR_materials_variants keyed by material name, so they can be written again into a GLB re-exported from it, whose material and texture tables are new. NSGo Game's exporter does not write variants (https://github.com/nsgo-dev/nsgo-game/issues/4077); once it does, this carry can go.
 type GLBVariantCarry struct {
 	variants []json.RawMessage
 	// table[v] maps a base material's name to the input index of the material variant v switches it to; nil for a variant that cannot be carried.
