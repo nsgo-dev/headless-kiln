@@ -3,9 +3,11 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -86,8 +88,8 @@ func TestDriverCLIErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
-		{"driver", in, "-o", out},
 		{"driver", in, "-driver", "Head/loc_x = 1"},
+		{"driver", in, "-o", out, "-bake=false", "-driver", "Head/loc_x = 1"},
 		{"driver", in, "-o", out, "-driver", "Head/morph:blink = 1 - x; w = single_prop:Head/morph:smile"},
 		{"driver", in, "-o", out, "-driver", "Head/morph:blink = (1 - w; w = single_prop:Head/morph:smile"},
 		{"driver", in, "-o", out, "-driver", "Head/morph:blink = w; w = sideways:Head/loc_x"},
@@ -98,9 +100,64 @@ func TestDriverCLIErrors(t *testing.T) {
 			t.Errorf("%v = %d, want ExitUsage; stderr=%s", args, code, stderr)
 		}
 	}
-	code, stdout, _ := runCapture(t, "driver", in, "-o", out, "-json", "-driver", "Head/loc_x = d; d = distance:Head,Tail")
-	var doc result
-	if code != ExitFailed || json.Unmarshal([]byte(stdout), &doc) != nil || doc.OK || doc.Error == "" {
-		t.Errorf("unknown node: %d %s", code, stdout)
+	for _, args := range [][]string{
+		{"driver", in, "-o", out, "-json", "-driver", "Head/loc_x = d; d = distance:Head,Tail"},
+		{"driver", in, "-o", out, "-json"},
+	} {
+		code, stdout, _ := runCapture(t, args...)
+		var doc result
+		if code != ExitFailed || json.Unmarshal([]byte(stdout), &doc) != nil || doc.OK || doc.Error == "" {
+			t.Errorf("%v: %d %s", args, code, stdout)
+		}
+	}
+}
+
+func TestDriverCLIExport(t *testing.T) {
+	dir := t.TempDir()
+	in := driverTestGLB(t, dir)
+	rule := "Head/morph:blink = 1 - w; w = single_prop:Head/morph:smile"
+	stored, side := filepath.Join(dir, "stored.glb"), filepath.Join(dir, "drivers.json")
+	if code, _, stderr := runCapture(t, "driver", in, "-driver", rule, "-bake=false", "-export-json", side, "-o", stored); code != ExitOK {
+		t.Fatalf("export: %d %s", code, stderr)
+	}
+	var exp struct {
+		Version int `json:"version"`
+		Drivers []struct {
+			Channel string  `json:"channel"`
+			Program []any   `json:"program"`
+			Rest    float64 `json:"rest"`
+		} `json:"drivers"`
+	}
+	data, err := os.ReadFile(side)
+	if err != nil || json.Unmarshal(data, &exp) != nil || exp.Version != 1 || len(exp.Drivers) != 1 || exp.Drivers[0].Channel != "morph:blink" || fmt.Sprint(exp.Drivers[0].Program) != "[1 $w -]" || exp.Drivers[0].Rest != 1 {
+		t.Fatalf("sidecar %s (%v)", data, err)
+	}
+	inBytes, _ := os.ReadFile(in)
+	storedDoc, err := gltf.Load(mustRead(t, stored), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inDoc, _ := gltf.Load(inBytes, nil)
+	if len(storedDoc.Animations[0].Channels) != len(inDoc.Animations[0].Channels) {
+		t.Error("-bake=false changed the clip")
+	}
+
+	// Baking with no driver flags uses the stored drivers and matches baking the rule; without -export the output stores none.
+	fromStored, fromRule := filepath.Join(dir, "a.glb"), filepath.Join(dir, "b.glb")
+	if code, _, stderr := runCapture(t, "driver", stored, "-clip", "talk", "-o", fromStored); code != ExitOK {
+		t.Fatalf("stored bake: %d %s", code, stderr)
+	}
+	if code, _, stderr := runCapture(t, "driver", in, "-driver", rule, "-clip", "talk", "-o", fromRule); code != ExitOK {
+		t.Fatalf("rule bake: %d %s", code, stderr)
+	}
+	a, _ := gltf.Load(mustRead(t, fromStored), nil)
+	b, _ := gltf.Load(mustRead(t, fromRule), nil)
+	for i := range b.Animations[0].Channels {
+		if !slices.Equal(a.Animations[0].Channels[i].Values, b.Animations[0].Channels[i].Values) {
+			t.Errorf("channel %d differs between the stored and the rule bake", i)
+		}
+	}
+	if bytes.Contains(mustRead(t, fromRule), []byte("kiln_drivers")) || !bytes.Contains(mustRead(t, fromStored), []byte("kiln_drivers")) {
+		t.Error("kiln_drivers written without -export, or lost by a bake")
 	}
 }

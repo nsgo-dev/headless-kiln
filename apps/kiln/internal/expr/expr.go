@@ -17,7 +17,7 @@ type Func func(name string, args []float64) (v float64, ok bool, err error)
 // Supported constants: pi, tau, e.
 // Supported functions: Funcs.
 func Eval(src string, vars map[string]float64, funcs Func) (float64, error) {
-	return eval(src, vars, funcs, false)
+	return eval(src, vars, funcs, false, nil)
 }
 
 // Check reports the errors Eval would give src over variables named names whatever their values: syntax, unknown names and functions, and argument counts. Errors that depend on the values, such as division by zero or a non-finite result, are left to Eval.
@@ -26,11 +26,24 @@ func Check(src string, names []string, funcs Func) error {
 	for _, n := range names {
 		vars[n] = 1
 	}
-	_, err := eval(src, vars, funcs, true)
+	_, err := eval(src, vars, funcs, true, nil)
 	return err
 }
 
-func eval(src string, vars map[string]float64, funcs Func, check bool) (float64, error) {
+// Compile checks src as Check does and returns it as a postfix program a stack machine evaluates left to right: a number pushes itself, "$name" pushes the variable name, "+", "-", "*", "/", "%" (math.Mod) and "^" pop b then a and push a op b, "neg" negates the top, and "name/n" pops n arguments, the last popped being the first, and pushes the function's value. Constants compile to their values unless a variable shadows them.
+func Compile(src string, names []string, funcs Func) ([]any, error) {
+	vars := make(map[string]float64, len(names))
+	for _, n := range names {
+		vars[n] = 1
+	}
+	prog := []any{}
+	if _, err := eval(src, vars, funcs, true, &prog); err != nil {
+		return nil, err
+	}
+	return prog, nil
+}
+
+func eval(src string, vars map[string]float64, funcs Func, check bool, prog *[]any) (float64, error) {
 	s := strings.TrimSpace(src)
 	if s == "" {
 		return 0, fmt.Errorf("empty expression")
@@ -40,6 +53,7 @@ func eval(src string, vars map[string]float64, funcs Func, check bool) (float64,
 		vars:  vars,
 		funcs: funcs,
 		check: check,
+		prog:  prog,
 	}
 	v, err := p.parseAddSub(0)
 	if err != nil {
@@ -86,6 +100,14 @@ type exprParser struct {
 	funcs Func
 	// check skips the errors that depend on the values (see Check).
 	check bool
+	// prog, when set, collects the postfix program Compile returns.
+	prog *[]any
+}
+
+func (p *exprParser) emit(tok any) {
+	if p.prog != nil {
+		*p.prog = append(*p.prog, tok)
+	}
 }
 
 func (p *exprParser) skipWS() {
@@ -116,6 +138,7 @@ func (p *exprParser) parseAddSub(depth int) (float64, error) {
 		if err != nil {
 			return 0, err
 		}
+		p.emit(string(op))
 		if op == '+' {
 			left += right
 		} else {
@@ -143,6 +166,7 @@ func (p *exprParser) parseMulDiv(depth int) (float64, error) {
 		if err != nil {
 			return 0, err
 		}
+		p.emit(string(op))
 		switch op {
 		case '*':
 			left *= right
@@ -172,6 +196,7 @@ func (p *exprParser) parsePower(depth int) (float64, error) {
 		if err != nil {
 			return 0, err
 		}
+		p.emit("^")
 		return math.Pow(base, exp), nil
 	}
 	return base, nil
@@ -192,6 +217,7 @@ func (p *exprParser) parseUnary(depth int) (float64, error) {
 	case '-':
 		p.pos++
 		v, err := p.parseUnary(depth + 1)
+		p.emit("neg")
 		return -v, err
 	}
 	return p.parsePrimary(depth + 1)
@@ -227,15 +253,19 @@ func (p *exprParser) parsePrimary(depth int) (float64, error) {
 		}
 		if p.vars != nil {
 			if v, ok := p.vars[ident]; ok {
+				p.emit("$" + ident)
 				return v, nil
 			}
 		}
 		switch ident {
 		case "pi", "PI":
+			p.emit(math.Pi)
 			return math.Pi, nil
 		case "tau", "TAU":
+			p.emit(2 * math.Pi)
 			return 2 * math.Pi, nil
 		case "e", "E":
+			p.emit(math.E)
 			return math.E, nil
 		}
 		return 0, fmt.Errorf("unknown parameter %q", ident)
@@ -272,6 +302,7 @@ func (p *exprParser) parseNumber() (float64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("invalid number %q", tok)
 	}
+	p.emit(v)
 	return v, nil
 }
 
@@ -318,6 +349,7 @@ func (p *exprParser) parseFuncCall(name string, depth int) (float64, error) {
 			p.pos++
 		}
 	}
+	p.emit(name + "/" + strconv.Itoa(len(args)))
 
 	need := func(n int) error {
 		if len(args) != n {

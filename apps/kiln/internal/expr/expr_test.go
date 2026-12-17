@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"fmt"
 	"math"
 	"testing"
 )
@@ -56,5 +57,27 @@ func TestCheck(t *testing.T) {
 		if err := Check(src, names, nil); err == nil {
 			t.Errorf("%s: no error", src)
 		}
+	}
+}
+
+func TestCompile(t *testing.T) {
+	for _, tc := range []struct {
+		src  string
+		want string
+	}{
+		{"clamp(bend / rad(90), 0, 1)", "[$bend 90 rad/1 / 0 1 clamp/3]"},
+		{"-a ^ 2 ^ b % 3 + +pi", "[$a neg 2 $b ^ ^ 3 % 3.141592653589793 +]"},
+		{"e * max(a, b, 2) - 1", "[$e $a $b 2 max/3 * 1 -]"},
+	} {
+		prog, err := Compile(tc.src, []string{"a", "b", "bend", "e"}, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.src, err)
+		}
+		if got := fmt.Sprint(prog); got != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.src, got, tc.want)
+		}
+	}
+	if _, err := Compile("a + c", []string{"a"}, nil); err == nil {
+		t.Error("an unknown variable compiles")
 	}
 }

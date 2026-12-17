@@ -1561,6 +1561,37 @@ kiln mesh visor.glb -add-shape open=out/visor-open.glb -lods 1,0.5 -o out/visor
 - `-json` lists under `shapes` each target's `vertices` moved and `maxMove`. A copy with other vertices, one that moves nothing or a name the model already has is a usage error, as is an output other than `.glb`.
 - Deform the model before any shapes are added: a deformer is refused on a part with targets.
 
+#### Corrective drivers in engines
+
+`kiln driver` bakes a driver, such as the elbow angle that dials in a corrective from `kiln shape corrective`, into one clip. `-export` also stores the driver in the target node's `extras.kiln_drivers`, so an engine drives the shape on poses no clip holds: IK, ragdolls, blends and procedural motion. `-bake=false` only stores it and needs no clip, and `-export-json` writes the same document beside the model. Run with neither `-drivers` nor `-driver`, `kiln driver` bakes the drivers the model stores; a stored driver is replaced by a new one that writes the same property, and Kiln's other commands keep node extras.
+
+```sh
+kiln shape corrective arm.glb -sculpt elbow-fix.glb -anim bend -t 1 -name elbow_fix -o arm-fix.glb
+kiln driver arm-fix.glb -bake=false -export-json drivers.json -o arm-rig.glb \
+  -driver 'Body/morph:elbow_fix = clamp((bend - radians(20)) / radians(70), 0, 1); bend = rotation_diff:UpperArm,Forearm'
+```
+
+```json
+{"version": 1, "drivers": [{
+  "order": 0, "node": {"index": 3, "name": "Body"}, "channel": "morph:elbow_fix", "path": "weights", "index": 0,
+  "type": "scripted", "expression": "clamp((bend - radians(20)) / radians(70), 0, 1)",
+  "program": ["$bend", 20, "radians/1", "-", 70, "radians/1", "/", 0, 1, "clamp/3"],
+  "variables": [{"name": "bend", "type": "rotation_diff", "nodes": [{"index": 1, "name": "UpperArm"}, {"index": 2, "name": "Forearm"}], "rest": 0}],
+  "rest": 0}]}
+```
+
+A node ref's `index` holds while the node at that index still has its `name`; otherwise find the node by name. `rest` is the value at the rest pose, a check for an implementation. Every frame, after the animation has posed the local translations, rotations, scales and morph weights and before skinning, evaluate all drivers of the scene in ascending `order`, each writing its target before the next one reads:
+
+- `single_prop` reads the node's local `translation` or `scale` component `index` (0..2 for x..z), its morph weight `index` (`path` `weights`), or for `rotation` Euler angle `index` of its local rotation in order `xyz`.
+- `transform` reads the same in `space` `local` or `world`, the world transform being the parent chain's TRS product split into translation, rotation and per-axis scale (columns normalised, all three scales negated when the determinant is negative). Rotation is read by `rotationMode`: an Euler order; `quaternion`, component `index` of (x, y, z, w), the local rotation as stored and the world one with w ≥ 0; or `swing_twist_<a>`: with q negated when w < 0, the twist about axis a is `2·atan2(q_a, w)`, and another axis b reads `2·asin(clamp(s_b, −1, 1))` of the swing s = q·t⁻¹, t being (q_a, w) normalised as a rotation about a.
+- `rotation_diff` is the angle between the two nodes' world rotations, `2·atan2(|d.xyz|, |d.w|)` for d = q₁⁻¹·q₂, in [0, π].
+- `distance` is the length between the two nodes' translations, local or world by `space`.
+- Euler angles of order "ijk" compose as q = q_k(e_k)·q_j(e_j)·q_i(e_i), so i applies first. From the rotation matrix m (row, column), with s = 1 when j follows i in x, y, z, x and −1 otherwise: e_j = atan2(−s·m[k][i], hypot(m[i][i], m[j][i])), and while that hypot exceeds 1e−9, e_i = atan2(s·m[k][j], m[k][k]) and e_k = atan2(s·m[j][i], m[i][i]), else e_i = atan2(−s·m[j][k], m[j][j]) and e_k = 0.
+
+`average`, `sum`, `min` and `max` combine the variables. A `scripted` driver runs `program` on a stack: a number pushes itself, `$name` pushes the variable, `+ - * / ^` and `%` (C `fmod`) pop b, then a, and push a op b, `neg` negates the top, and `f/n` pops n arguments, the first popped being the last, and pushes f. The functions are `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sqrt`, `abs`, `floor`, `ceil`, `round` (half away from zero), `pow`, `hypot`, `min`, `max`, `clamp(x, lo, hi)`, `radians` and `deg`, both degrees to radians, and `degrees` and `rad`, both radians to degrees. `expression` is the same formula in Kiln's syntax, where unary minus binds tighter than `^`. Kiln stops at a division or modulo by zero, a square root of a negative, an `asin` or `acos` outside [−1, 1] or a non-finite value; keep the previous value there.
+
+The value is written unclamped: to morph weight `index` for `weights`, to component `index` for `translation` and `scale`, and for `rotation` to Euler angle `index` in `rotationMode` of the node's local rotation, decomposed as above and composed back, of the two decompositions (e and its mirror e_i + π, π − e_j, e_k + π) taking the one whose angles, shifted by whole turns, lie nearest the previous frame's, and e itself on the first frame.
+
 ### Rigging a sculpt
 
 With `bones`, `kiln sculpt` writes a skinned `.glb`: a joint node per bone, named by the bone, under the mesh's root, and a glTF skin binding every vertex to at most four bones.
