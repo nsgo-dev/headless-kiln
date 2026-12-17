@@ -44,6 +44,9 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		segments        int
 		profileSegments int
 		taper           float64
+		taperCurve      string
+		order           int
+		endpoint        bool
 		twist           float64
 		sag             float64
 		closed          bool
@@ -65,13 +68,16 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated `x,y,z` control points (e.g. \"0,0,0;1,0.5,0;2,0,0\")")
 	fs.StringVar(&profile, "profile", scene.CurveProfileCircle, "bevel cross-section `profile`: circle, rect, ribbon or custom")
-	fs.StringVar(&spline, "spline", scene.CurveSplineCatmullRom, "spline interpolation `type`: catmull-rom, bezier or polyline")
+	fs.StringVar(&spline, "spline", scene.CurveSplineCatmullRom, "spline interpolation `type`: catmull-rom, bezier, polyline or nurbs")
 	fs.Float64Var(&radius, "radius", scene.DefaultCurveRadius, "tube radius in `metres` for -profile circle")
 	fs.Float64Var(&width, "width", scene.DefaultCurveWidth, "cross-section width in `metres` for -profile rect or ribbon")
 	fs.Float64Var(&height, "height", scene.DefaultCurveHeight, "cross-section height in `metres` for -profile rect")
 	fs.IntVar(&segments, "segments", scene.DefaultCurveSegments, "subdivisions `N` per control-point span")
 	fs.IntVar(&profileSegments, "profile-segments", scene.DefaultCurveProfileSegments, "radial segments `N` for -profile circle")
 	fs.Float64Var(&taper, "taper", 1, "end profile scale `factor` linearly interpolated from 1 at start to factor at end")
+	fs.StringVar(&taperCurve, "taper-curve", "", "semicolon-separated `t,scale` keys of a smooth taper curve over normalized arc length, multiplying -taper and point radius (e.g. \"0,0.2;0.3,1;1,0\")")
+	fs.IntVar(&order, "order", scene.DefaultCurveNURBSOrder, "NURBS `order` 2-6, one more than the degree (with -spline nurbs)")
+	fs.BoolVar(&endpoint, "endpoint", false, "clamp an open NURBS curve to reach its first and last control points (with -spline nurbs)")
 	fs.Float64Var(&twist, "twist", 0, "total axial twist in `degrees` from start to end of the curve")
 	fs.Float64Var(&sag, "sag", 0, "catenary gravity droop in `metres` along -Y between control points")
 	fs.BoolVar(&closed, "closed", false, "close the curve into a seamless loop")
@@ -156,6 +162,19 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		if set["taper"] {
 			v := taper
 			spec.Taper = &v
+		}
+		if set["taper-curve"] {
+			keys, err := scene.ParseCurveTaperFlag(taperCurve)
+			if err != nil {
+				return usagef("-taper-curve: %v", err)
+			}
+			spec.TaperCurve = keys
+		}
+		if set["order"] {
+			spec.Order = order
+		}
+		if set["endpoint"] {
+			spec.Endpoint = endpoint
 		}
 		if set["twist"] {
 			spec.TwistDeg = twist
