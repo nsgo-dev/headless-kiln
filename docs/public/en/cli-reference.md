@@ -8978,6 +8978,8 @@ kiln animsplit [flags] <input.glb>
 | `-frames name:start-end` |  | comma-separated name:start-end frame ranges converted using -fps (e.g. idle:0-36,walk:36-60); excludes -ranges |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-source` |  | keep the original monolithic clip alongside the newly split clips |
+| `-marker-names names` |  | comma-separated marker names (start) or clip names (pairs) -markers cuts at, each required; other events move with their clip (default every marker) |
+| `-markers convention` |  | split at the source clip's markers (its clip events) by convention: start (each marker starts a clip named after it, running to the next marker or the end) or pairs (\<name>\_start and \<name>\_end bound clip \<name>, gaps skipped); excludes -ranges and -frames |
 | `-o file` |  | output file (.glb), required |
 | `-ranges name:start-end` |  | comma-separated name:start-end clip ranges in seconds (e.g. idle:0-1.2,walk:1.2-2.0,attack:2.0-2.8); excludes -frames |
 | `-zero-start` | `true` | shift each split clip's timestamps to start at 0.0 seconds |
