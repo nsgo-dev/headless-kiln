@@ -179,7 +179,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := axes.check(format); err != nil {
 			return err
 		}
-		if format != "glb" && format != "fbx" && !isUSD(format) && len(animList.items) > 1 {
+		if !scene.FormatKeepsSkins(format) && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb, .fbx, .usda and .usdz export, not .%s", format)
 		}
 		if set["clip"] && !isUSD(format) {
@@ -440,10 +440,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 
 // meshDropDiagnostics is an export-attribute-dropped warning for each thing scene.MeshFormatDrops says a format output of b leaves out.
 func meshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagnostic {
-	fix := "write .glb to keep skins, vertex colours and every PBR map"
-	if format == "fbx" {
-		fix = "write .glb to keep every PBR map"
-	}
+	fix := meshDropFix(format)
 	var ds []diag.Diagnostic
 	for _, dr := range scene.MeshFormatDrops(b, format) {
 		ds = append(ds, diag.Diagnostic{

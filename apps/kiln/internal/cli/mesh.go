@@ -695,7 +695,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return out, nil
 			default:
 				for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
-					warnDropped(dr.Object, dr.What, "write .glb to keep skins, vertex colours and every PBR map")
+					warnDropped(dr.Object, dr.What, meshDropFix(format))
 				}
 				b, _, files, eds, err := encodeMeshFile(sc.Built, format, inPath, encodePath, axes.set(scene.SolidOptions{Name: stem, MaterialNames: scene.MaterialNames(sc)}))
 				doc.Diagnostics = append(doc.Diagnostics, eds...)

@@ -403,6 +403,32 @@ func skinnedRestMesh(d *scenemodel.Drawable, p *scenemodel.Part, jms map[*scenem
 	return m, true
 }
 
+// The Format* reports are the one record of what each mesh output format (glb, obj, stl, 3mf, step, fbx, usda or usdz) carries, read by MeshFormatDrops and by the commands that warn about or prepare for what a format leaves out.
+
+// FormatKeepsMaterials reports whether a format output keeps several named PBR materials, one per part, as .glb does: .obj through its .mtl, .fbx and USD. 3MF and STEP keep only base colours, and STL none.
+func FormatKeepsMaterials(format string) bool {
+	switch format {
+	case "glb", "obj", "fbx", "usda", "usdz":
+		return true
+	}
+	return false
+}
+
+// FormatKeepsVertexColours reports whether a format output keeps per-vertex colours: .glb, .fbx and USD.
+func FormatKeepsVertexColours(format string) bool { return FormatKeepsSkins(format) }
+
+// FormatKeepsSkins reports whether a format output keeps skins and animation clips: .glb, .fbx and USD; the others are written at the rest pose.
+func FormatKeepsSkins(format string) bool {
+	switch format {
+	case "glb", "fbx", "usda", "usdz":
+		return true
+	}
+	return false
+}
+
+// FormatKeepsUVs reports whether a format output keeps texture coordinates: .glb, .obj, .fbx and USD.
+func FormatKeepsUVs(format string) bool { return format == "obj" || FormatKeepsSkins(format) }
+
 // MeshDrop names data of one object that the OBJ and STL encoders cannot write.
 type MeshDrop struct {
 	Object string
@@ -446,8 +472,8 @@ func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 				addMap("transmission", m.TransmissionTexture)
 				continue
 			}
-			skin = skin || partSkinned(d, p)
-			colours = colours || len(p.VertexColors) > 0 || len(p.Mesh.Colors) > 0
+			skin = skin || (!FormatKeepsSkins(format) && partSkinned(d, p))
+			colours = colours || (!FormatKeepsVertexColours(format) && (len(p.VertexColors) > 0 || len(p.Mesh.Colors) > 0))
 			if t := m.BaseColorTexture; format != "obj" || t == nil || t.Image == nil {
 				addMap("base colour", t)
 			}

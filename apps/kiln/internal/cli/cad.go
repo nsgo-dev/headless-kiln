@@ -95,7 +95,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&aoTriangles, "ao-triangles", 0, "refine vertex occlusion up to `N` total GLB triangles without smoothing the shape (0 off)")
 	fs.Float64Var(&vertexAO, "vertex-ao", 0, "bake ambient occlusion into linear COLOR_0 on a palette atlas, with `strength` from 0 (off) to 1")
 	fs.BoolVar(&paletteAtlas, "palette-atlas", false, "pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface")
-	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb and .obj output always has them")
+	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb, .obj, .fbx, .usda and .usdz output always has them")
 	fs.IntVar(&uvSize, "uv-size", defaultUVSize, "scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv")
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
@@ -171,7 +171,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-collision needs a .glb output, which alone carries collision nodes")
 		}
 		// Formats that carry UVs always get them, so a CAD model takes a texture or a material remap without another step.
-		unwrapUV = unwrapUV || format == "glb" || format == "obj" || isUSD(format)
+		unwrapUV = unwrapUV || scene.FormatKeepsUVs(format)
 		if err := checkUVSize(fs, uvSize, unwrapUV); err != nil {
 			return err
 		}
@@ -239,7 +239,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		default:
-			if len(asm.Materials) > 1 && !keepsMaterials(format) {
+			if len(asm.Materials) > 1 && !scene.FormatKeepsMaterials(format) {
 				what := "PBR materials"
 				if format == "3mf" || format == "step" {
 					what = "the roughness and metallic of its materials, keeping their base colours"

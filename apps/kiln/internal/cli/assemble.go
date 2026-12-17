@@ -298,17 +298,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 		} else {
-			for _, dr := range scene.MeshFormatDrops(mergedSc.Built, format) {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning,
-					Code:     diag.CodeExportAttributeDropped,
-					Stage:    diag.StageExport,
-					File:     inPath,
-					Object:   dr.Object,
-					Message:  fmt.Sprintf("%s: the %s output drops %s", dr.Object, format, dr.What),
-					Fix:      "write .glb to keep skins, vertex colours and every PBR map",
-				})
-			}
+			doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(mergedSc.Built, format, inPath)...)
 			var eds []diag.Diagnostic
 			outBytes, _, sidecars, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, out, scene.SolidOptions{Name: asmDoc.Name, Surfaces: surfaces})
 			if err != nil {
