@@ -1251,7 +1251,7 @@ func (b *mshpMeshBuilder) uniformScaleGround(scale, cx, minY, cz float64) {
 }
 
 func mshpComputeTangents(m *render3d.Mesh) {
-	if err := m.GenerateTangents(); err == nil && len(m.Tangents) == len(m.Positions) {
+	if err := generateGLTFAwareTangents(m); err == nil && len(m.Tangents) == len(m.Positions) {
 		return
 	}
 	m.Tangents = make([]math3d.Vec4, len(m.Positions))

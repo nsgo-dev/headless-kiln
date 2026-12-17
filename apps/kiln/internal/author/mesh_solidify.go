@@ -556,7 +556,7 @@ func msldSolidifyMeshInPlace(
 	if hasTangents {
 		m.Tangents = outTangents
 		if hasUVs {
-			_ = m.GenerateTangents()
+			_ = generateGLTFAwareTangents(m)
 		}
 	}
 	if hasPartVColors {

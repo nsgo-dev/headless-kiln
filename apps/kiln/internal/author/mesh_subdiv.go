@@ -277,7 +277,7 @@ func subdivSeamMesh(sm *seamMesh, opts SubdivOptions) SubdivReport {
 	computeWeightedNormals(sm, opts.CreaseAngleDeg, weightMode, 1.0)
 	if len(sm.uvs) == len(sm.positions) && len(sm.normals) == len(sm.positions) {
 		tmp, _, _ := sm.toMesh()
-		if err := tmp.GenerateTangents(); err == nil && len(tmp.Tangents) == len(sm.positions) {
+		if err := generateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(sm.positions) {
 			sm.tangents = tmp.Tangents
 		} else {
 			sm.tangents = nil

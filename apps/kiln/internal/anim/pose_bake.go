@@ -10,6 +10,9 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // PoseBakeOptions configures BakePoseGLB, which evaluates a rigged or animated
@@ -646,99 +649,13 @@ func pbakComputeSmoothNormals(pos []math3d.Vec3, indices []uint32) []math3d.Vec3
 	return out
 }
 
+// pbakeComputeTangents regenerates MikkTSpace tangents on the baked triangles, returning nil when they do not form a valid mesh.
 func pbakeComputeTangents(pos, norm []math3d.Vec3, uv []math3d.Vec2, indices []uint32) []math3d.Vec4 {
-	n := len(pos)
-	tan1 := make([][3]float64, n)
-	tan2 := make([][3]float64, n)
-
-	triCount := len(pos) / 3
-	indexed := len(indices) > 0
-	if indexed {
-		triCount = len(indices) / 3
+	m := render3d.Mesh{Positions: pos, Normals: norm, UVs: uv, Indices: indices}
+	if err := scene.MikkTSpaceTangents(&m); err != nil {
+		return nil
 	}
-
-	for t := 0; t < triCount; t++ {
-		var i0, i1, i2 int
-		if indexed {
-			i0 = int(indices[t*3])
-			i1 = int(indices[t*3+1])
-			i2 = int(indices[t*3+2])
-		} else {
-			i0, i1, i2 = t*3, t*3+1, t*3+2
-		}
-		if i0 < 0 || i1 < 0 || i2 < 0 || i0 >= n || i1 >= n || i2 >= n {
-			continue
-		}
-		p0, p1, p2 := pos[i0], pos[i1], pos[i2]
-		w0, w1, w2 := uv[i0], uv[i1], uv[i2]
-
-		x1 := float64(p1.X - p0.X)
-		y1 := float64(p1.Y - p0.Y)
-		z1 := float64(p1.Z - p0.Z)
-		x2 := float64(p2.X - p0.X)
-		y2 := float64(p2.Y - p0.Y)
-		z2 := float64(p2.Z - p0.Z)
-
-		s1 := float64(w1.X - w0.X)
-		t1 := float64(w1.Y - w0.Y)
-		s2 := float64(w2.X - w0.X)
-		t2 := float64(w2.Y - w0.Y)
-
-		det := s1*t2 - s2*t1
-		if math.Abs(det) < 1e-12 {
-			continue
-		}
-		r := 1.0 / det
-		sx, sy, sz := (t2*x1-t1*x2)*r, (t2*y1-t1*y2)*r, (t2*z1-t1*z2)*r
-		tx, ty, tz := (s1*x2-s2*x1)*r, (s1*y2-s2*y1)*r, (s1*z2-s2*z1)*r
-
-		for _, idx := range [3]int{i0, i1, i2} {
-			tan1[idx][0] += sx
-			tan1[idx][1] += sy
-			tan1[idx][2] += sz
-			tan2[idx][0] += tx
-			tan2[idx][1] += ty
-			tan2[idx][2] += tz
-		}
-	}
-
-	out := make([]math3d.Vec4, n)
-	for i := 0; i < n; i++ {
-		nx, ny, nz := float64(norm[i].X), float64(norm[i].Y), float64(norm[i].Z)
-		tx, ty, tz := tan1[i][0], tan1[i][1], tan1[i][2]
-
-		// Gram-Schmidt orthogonalize T against N.
-		dotNT := nx*tx + ny*ty + nz*tz
-		ox, oy, oz := tx-nx*dotNT, ty-ny*dotNT, tz-nz*dotNT
-		ol := math.Sqrt(ox*ox + oy*oy + oz*oz)
-		if ol <= 1e-12 {
-			// Fallback orthogonal tangent for degenerate UVs.
-			if math.Abs(nx) < 0.9 {
-				ox, oy, oz = 1-nx*nx, -nx*ny, -nx*nz
-			} else {
-				ox, oy, oz = -ny*nx, 1-ny*ny, -ny*nz
-			}
-			ol = math.Sqrt(ox*ox + oy*oy + oz*oz)
-			if ol <= 1e-12 {
-				out[i] = math3d.Vec4{X: 1, Y: 0, Z: 0, W: 1}
-				continue
-			}
-		}
-		ox /= ol
-		oy /= ol
-		oz /= ol
-
-		// Handedness: sign(dot(cross(N, T), B)).
-		cx := ny*tz - nz*ty
-		cy := nz*tx - nx*tz
-		cz := nx*ty - ny*tx
-		hand := float32(1)
-		if cx*tan2[i][0]+cy*tan2[i][1]+cz*tan2[i][2] < 0 {
-			hand = -1
-		}
-		out[i] = math3d.Vec4{X: float32(ox), Y: float32(oy), Z: float32(oz), W: hand}
-	}
-	return out
+	return m.Tangents
 }
 
 func pbakeCountTriangles(mode gltf.PrimitiveMode, nVerts, nIndices int) int {

@@ -1364,6 +1364,9 @@ func mflbtGroundAndFit(bs *mflbtBuilderSet, targetW, targetD, targetH float64) {
 }
 
 func mflbtComputeTangents(mesh *render3d.Mesh) {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && scene.MikkTSpaceTangents(mesh) == nil {
+		return
+	}
 	n := len(mesh.Positions)
 	if n == 0 || len(mesh.Normals) != n || len(mesh.UVs) != n {
 		return

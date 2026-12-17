@@ -1556,7 +1556,7 @@ func bisectRefreshTangents(sm *seamMesh) {
 		return
 	}
 	tmp, _, _ := sm.toMesh()
-	if err := tmp.GenerateTangents(); err == nil && len(tmp.Tangents) == len(sm.positions) {
+	if err := generateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(sm.positions) {
 		sm.tangents = tmp.Tangents
 	}
 }

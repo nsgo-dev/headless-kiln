@@ -447,7 +447,7 @@ func buildWireframeMesh(m render3d.Mesh, opts WireframeOptions) (render3d.Mesh, 
 	}
 
 	out := wb.toMesh()
-	if err := out.GenerateTangents(); err != nil {
+	if err := generateGLTFAwareTangents(&out); err != nil {
 		out.Tangents = nil
 	}
 	rep.After = measureWireframeMesh(out)

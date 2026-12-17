@@ -543,7 +543,7 @@ func mcapCapMeshInPlace(
 	}
 	if hasTangents {
 		m.Tangents = outTangents
-		_ = m.GenerateTangents()
+		_ = generateGLTFAwareTangents(m)
 	}
 	if hasPartVColors {
 		*partVColors = outPartVColors

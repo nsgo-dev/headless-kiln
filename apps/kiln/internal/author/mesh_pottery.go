@@ -1150,6 +1150,9 @@ func mpotGroundAndMeasure(builders []*mpotMeshBuilder) ([3]float64, [3]float64) 
 }
 
 func mpotComputeTangents(m *render3d.Mesh) {
+	if n := len(m.Positions); n > 0 && len(m.Normals) == n && len(m.UVs) == n && generateGLTFAwareTangents(m) == nil {
+		return
+	}
 	n := len(m.Positions)
 	if n == 0 || len(m.Normals) != n || len(m.UVs) != n {
 		return

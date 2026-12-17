@@ -1144,6 +1144,9 @@ func mpyrGroundBuilders(builders []*mpyrMeshBuilder) {
 }
 
 func mpyrComputeTangents(mesh *render3d.Mesh) {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && generateGLTFAwareTangents(mesh) == nil {
+		return
+	}
 	nVerts := len(mesh.Positions)
 	if nVerts == 0 {
 		return

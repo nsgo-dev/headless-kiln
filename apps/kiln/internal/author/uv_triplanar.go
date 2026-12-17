@@ -453,7 +453,7 @@ func tripuvRecalcTangents(m *render3d.Mesh) error {
 	}
 	hadNormals := len(m.Normals) == n
 	m.Tangents = nil
-	if err := m.GenerateTangents(); err != nil {
+	if err := generateGLTFAwareTangents(m); err != nil {
 		return err
 	}
 	for i := range m.Tangents {

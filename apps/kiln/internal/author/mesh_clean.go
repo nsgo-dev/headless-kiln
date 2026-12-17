@@ -685,7 +685,7 @@ func mcleanRecomputeNormalsAndTangents(m *render3d.Mesh) {
 	}
 	m.Normals = norms
 	if len(m.UVs) == n && len(m.Indices) >= 3 {
-		_ = m.GenerateTangents()
+		_ = generateGLTFAwareTangents(m)
 	}
 }
 

@@ -757,6 +757,9 @@ func vkngSetBoundsY(bs *vkngBuilderSet) (float64, float64) {
 
 // vkngComputeTangents populates unit-length glTF-convention tangents on m.
 func vkngComputeTangents(m *render3d.Mesh) {
+	if n := len(m.Positions); n > 0 && len(m.Normals) == n && len(m.UVs) == n && generateGLTFAwareTangents(m) == nil {
+		return
+	}
 	n := len(m.Positions)
 	if n == 0 || len(m.UVs) != n || len(m.Normals) != n {
 		return

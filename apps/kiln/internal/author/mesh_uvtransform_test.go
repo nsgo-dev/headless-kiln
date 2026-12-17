@@ -47,7 +47,7 @@ func muvtMakeTestQuadBuilt(withUV2, withTangents bool) *scenemodel.Built {
 		}
 	}
 	if withTangents {
-		_ = m.GenerateTangents()
+		_ = generateGLTFAwareTangents(&m)
 	}
 
 	root := scene3d.NewNode("root")

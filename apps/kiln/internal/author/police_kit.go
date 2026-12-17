@@ -738,7 +738,7 @@ func BuildPoliceKit(opts PoliceOptions) (*scenemodel.Built, PoliceReport, error)
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}
-		if err := mesh.GenerateTangents(); err != nil {
+		if err := generateGLTFAwareTangents(&mesh); err != nil {
 			return nil, PoliceReport{}, fmt.Errorf("author: police %s %s tangents: %w", norm.kind, sl.name, err)
 		}
 		if len(mesh.Tangents) != len(mesh.Positions) {

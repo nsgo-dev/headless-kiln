@@ -404,7 +404,7 @@ func msmoothRunWork(work []msmoothPartWork, opts SmoothOptions, axisMask [3]bool
 			computeWeightedNormals(&w.sm, opts.HardAngleDeg, SeamWeightArea, 1.0)
 			if len(w.sm.uvs) == len(w.sm.positions) && len(w.sm.normals) == len(w.sm.positions) {
 				tmp, _, _ := w.sm.toMesh()
-				if err := tmp.GenerateTangents(); err == nil && len(tmp.Tangents) == len(w.sm.positions) {
+				if err := generateGLTFAwareTangents(&tmp); err == nil && len(tmp.Tangents) == len(w.sm.positions) {
 					w.sm.tangents = tmp.Tangents
 				}
 			}

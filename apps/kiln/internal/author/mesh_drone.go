@@ -398,7 +398,7 @@ func BuildMeshDrone(opts DroneOptions) (*scenemodel.Built, DroneReport, error) {
 		if len(mesh.UVs) != len(mesh.Positions) {
 			hasUVs = false
 		}
-		if err := mesh.GenerateTangents(); err != nil || len(mesh.Tangents) != len(mesh.Positions) {
+		if err := generateGLTFAwareTangents(&mesh); err != nil || len(mesh.Tangents) != len(mesh.Positions) {
 			mesh.Tangents = nil
 			hasTangents = false
 		}

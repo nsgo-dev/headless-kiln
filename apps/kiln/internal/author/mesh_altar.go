@@ -698,6 +698,9 @@ func maltSetBoundsY(bs *maltBuilderSet) (float64, float64) {
 
 // maltComputeTangents computes orthogonalized per-vertex Vec4 tangents.
 func maltComputeTangents(mesh *render3d.Mesh) {
+	if n := len(mesh.Positions); n > 0 && len(mesh.Normals) == n && len(mesh.UVs) == n && generateGLTFAwareTangents(mesh) == nil {
+		return
+	}
 	n := len(mesh.Positions)
 	tan1 := make([][3]float64, n)
 	tan2 := make([][3]float64, n)

@@ -318,7 +318,7 @@ func BuildMeshChair(opts MeshChairOptions) (*scenemodel.Built, MeshChairReport, 
 			UVs:       sl.builder.uvs,
 			Indices:   sl.builder.indices,
 		}
-		_ = mesh.GenerateTangents()
+		_ = generateGLTFAwareTangents(&mesh)
 
 		for _, p := range mesh.Positions {
 			bMin[0] = min(bMin[0], float64(p.X))

@@ -613,7 +613,7 @@ func mtwsRecalcSmoothNormals(m *render3d.Mesh) {
 func mtwsRefreshTangents(m *render3d.Mesh, ref *mtwsPartRef, axisIdx, uIdx, vIdx int, thetas []float64) {
 	n := len(m.Positions)
 	if len(m.UVs) == n && len(m.Normals) == n {
-		if err := m.GenerateTangents(); err == nil && len(m.Tangents) == n {
+		if err := generateGLTFAwareTangents(m); err == nil && len(m.Tangents) == n {
 			return
 		}
 	}
