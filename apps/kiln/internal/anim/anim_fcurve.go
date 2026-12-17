@@ -47,10 +47,20 @@ type FCurveModifier struct {
 	Before string `json:"before,omitempty"`
 	After  string `json:"after,omitempty"`
 	Count  int    `json:"count,omitempty"`
+	// Generator: Coefficients c0, c1, ... of a polynomial in the frame number; Index picks one component (or local rotation axis), nil all.
+	Coefficients []float64 `json:"coefficients,omitempty"`
+	Additive     bool      `json:"additive,omitempty"`
+	Index        *int      `json:"index,omitempty"`
+	// Every kind: Influence in [0, 1] (nil is 1) and an optional Start-End frame range ramped over BlendIn and BlendOut frames.
+	Influence *float64 `json:"influence,omitempty"`
+	Start     *float64 `json:"start,omitempty"`
+	End       *float64 `json:"end,omitempty"`
+	BlendIn   float64  `json:"blendIn,omitempty"`
+	BlendOut  float64  `json:"blendOut,omitempty"`
 }
 
 // ParseFCurveModifier parses "kind[:key=value,...]", e.g. "stepped:step=2", "noise:strength=0.02,scale=4"
-// or "cycles:mode=offset". Omitted parameters take Blender's defaults.
+// "cycles:mode=offset" or "generator:c0=0,c1=0.1,additive=true". Omitted parameters take Blender's defaults.
 func ParseFCurveModifier(spec string) (FCurveModifier, error) {
 	kind, rest, _ := strings.Cut(strings.TrimSpace(spec), ":")
 	m := FCurveModifier{Kind: strings.ToLower(strings.TrimSpace(kind))}
@@ -61,10 +71,14 @@ func ParseFCurveModifier(spec string) (FCurveModifier, error) {
 		m.Scale, m.Strength, m.Phase = 1, 1, 1
 	case FCurveCycles:
 		m.Before, m.After = "repeat", "repeat"
+	case FCurveGenerator:
 	default:
-		return m, fmt.Errorf("unknown modifier %q in %q (want stepped, noise or cycles)", kind, spec)
+		return m, fmt.Errorf("unknown modifier %q in %q (want stepped, noise, cycles or generator)", kind, spec)
 	}
 	if strings.TrimSpace(rest) == "" {
+		if m.Kind == FCurveGenerator {
+			m.Coefficients = []float64{0, 1}
+		}
 		return m, nil
 	}
 	for _, kv := range strings.Split(rest, ",") {
@@ -77,10 +91,16 @@ func ParseFCurveModifier(spec string) (FCurveModifier, error) {
 			return m, fmt.Errorf("modifier %q: %w", spec, err)
 		}
 	}
+	if m.Kind == FCurveGenerator && m.Coefficients == nil {
+		m.Coefficients = []float64{0, 1}
+	}
 	return m, m.validate()
 }
 
 func afcvSetParam(m *FCurveModifier, key, val string) error {
+	if ok, err := afcvSetSharedParam(m, key, val); ok {
+		return err
+	}
 	num := func(dst *float64) error {
 		f, err := strconv.ParseFloat(val, 64)
 		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
@@ -154,10 +174,11 @@ func (m FCurveModifier) validate() error {
 		if m.Count < 0 {
 			return fmt.Errorf("cycles count must be >= 0, got %d", m.Count)
 		}
+	case FCurveGenerator:
 	default:
 		return fmt.Errorf("unknown modifier %q", m.Kind)
 	}
-	return nil
+	return m.validateShared()
 }
 
 // FCurveStackOptions configures ApplyFCurveStackGLB.
@@ -293,6 +314,9 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 			}
 			rep.KeyframesBefore += len(ch.Times)
 			if matches(ch) {
+				if err := afcvCheckIndex(ch, opts.Modifiers, doc.Nodes[ch.TargetNode].Name); err != nil {
+					return rep, fmt.Errorf("fcurve: %w", err)
+				}
 				extracted.Channels[ci] = afcvBakeChannel(ch, opts, fps, times)
 				clip.Channels++
 				clip.Keys += len(times)
@@ -414,16 +438,23 @@ func afcvBakeChannel(ch gltf.AnimationChannel, opts FCurveStackOptions, fps floa
 		interp = "STEP"
 	}
 	for mi, m := range opts.Modifiers {
+		before := curve
 		switch m.Kind {
 		case FCurveStepped:
-			curve = afcvStepped(curve, m, fps)
-			interp = "STEP"
+			curve = afcvSteppedWeighted(curve, m, fps)
+			if !m.afcvWeighted() {
+				interp = "STEP"
+			}
+			continue // influence already applied to time
 		case FCurveNoise:
 			seed := afcvMix(afcvMix(afcvMix(uint64(opts.Seed), uint64(ch.TargetNode)), afcvHashString(p)), uint64(mi))
 			curve = afcvNoise(curve, m, fps, p == "rotation", seed)
 		case FCurveCycles:
 			curve = afcvCycles(curve, m, first, last, p == "rotation")
+		case FCurveGenerator:
+			curve = afcvGenerator(curve, m, fps, p == "rotation")
 		}
+		curve = afcvBlend(before, curve, m, fps, p == "rotation")
 	}
 
 	vals := make([]float32, 0, len(times)*ch.Stride)
