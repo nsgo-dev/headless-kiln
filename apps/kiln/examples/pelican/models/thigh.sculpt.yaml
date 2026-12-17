@@ -1,0 +1,18 @@
+version: 1
+name: pelican-thigh
+resolution: 128
+triangles: 4000
+smoothness: 0.02
+colorBlend: 0.01
+color: '#bf7748'
+roughness: 0.5
+materials:
+  - {name: plumage, color: '#4f453d', roughness: 0.86, sheen: {color: '#f4ece0', strength: 0.12, roughness: 0.6}}
+  - {name: skin, color: '#bf7748', roughness: 0.5}
+primitives:
+  # The drumstick hangs down and back from the hip, inside the body, to the heel at (-0.12, -0.33): a bird's backward-bending joint is its ankle. Feathers cover it almost to the heel, as on a real pelican, so only the tarsus below shows bare.
+  - {name: drumstick, shape: capsule, material: plumage, a: [0.01, 0.0, 0], b: [-0.09, -0.27, 0], radius: 0.075, radiusB: 0.034}
+  - {name: flank, shape: ellipsoid, material: plumage, pos: [-0.01, -0.06, 0], radii: [0.075, 0.1, 0.06], rot: [0, 0, 0.35], k: 0.04}
+  - {name: feather_tips, shape: ellipsoid, material: plumage, color: '#5d5148', pos: [-0.088, -0.262, 0.012], radii: [0.022, 0.04, 0.02], rot: [0, 0, 0.35], k: 0.015, repeat: {count: 3, offset: [0.0, 0.0, -0.024]}}
+  - {name: crus, shape: capsule, material: skin, a: [-0.095, -0.27, 0], b: [-0.12, -0.33, 0], radius: 0.026, radiusB: 0.028, k: 0.015}
+  - {name: heel, shape: sphere, material: skin, pos: [-0.12, -0.33, 0], radius: 0.031, k: 0.012}

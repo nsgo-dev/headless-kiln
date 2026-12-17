@@ -4,9 +4,9 @@ name: Ride
 length: 1
 loop: true
 tracks:
-  # The rider bobs 15 mm above the seat height of y 0.9.
+  # The rider bobs 15 mm above the seat height of y 0.715.
   - property: "y"
-    keys: [{time: 0, value: 0.9, interp: sine_in_out}, {time: 0.5, value: 0.915, interp: sine_in_out}, {time: 1, value: 0.9}]
+    keys: [{time: 0, value: 0.715, interp: sine_in_out}, {time: 0.5, value: 0.73, interp: sine_in_out}, {time: 1, value: 0.715}]
   # The head sways ±4 degrees (0.0698 radians) about its pivot.
   - target: head
     property: rotZ

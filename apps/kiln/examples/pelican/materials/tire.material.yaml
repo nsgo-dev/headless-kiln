@@ -1,5 +1,5 @@
 type: material
 version: 1
 name: Tire
-baseColor: '#1f1f24'
-roughness: 0.85
+baseColor: '#262423'
+roughness: 0.9

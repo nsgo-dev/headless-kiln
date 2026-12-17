@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Sidewall
+baseColor: '#b8976a'
+roughness: 0.8
