@@ -1,0 +1,33 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// defineTerrainNoiseFlags registers the noise basis, warp, terrace and falloff overrides shared by terrain and terraintile. The returned function reads them after parsing; flags left unset keep the preset's own choice.
+func defineTerrainNoiseFlags(fs *flag.FlagSet) func() scene.TerrainNoiseControls {
+	var c scene.TerrainNoiseControls
+	var basis, falloff string
+	fs.StringVar(&basis, "noise", "", fmt.Sprintf("noise `basis` replacing the preset's primary noise: %s", strings.Join(scene.TerrainNoiseBases(), ", ")))
+	fs.Float64Var(&c.Warp, "warp", 0, fmt.Sprintf("domain warp `amount` (0-%g) replacing the preset's (mountains 0.32, hills 0.2, others 0)", scene.MaxTerrainWarp))
+	fs.IntVar(&c.Terraces, "terraces", 0, fmt.Sprintf("strata step count `N` (0-%d) replacing the preset's (canyon 6, others 0)", scene.MaxTerrainTerraces))
+	fs.StringVar(&falloff, "falloff", "", fmt.Sprintf("edge falloff `shape` to base height replacing the preset's (island has a radial coast): %s", strings.Join(scene.TerrainFalloffs(), ", ")))
+	fs.Float64Var(&c.FalloffWidth, "falloff-width", scene.DefaultTerrainFalloffWidth, "-falloff ramp width as a `fraction` (0-1] of the half-extent")
+	return func() scene.TerrainNoiseControls {
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "warp":
+				c.WarpSet = true
+			case "terraces":
+				c.TerracesSet = true
+			}
+		})
+		c.Basis = scene.TerrainNoiseBasis(basis)
+		c.Falloff = scene.TerrainFalloff(falloff)
+		return c
+	}
+}

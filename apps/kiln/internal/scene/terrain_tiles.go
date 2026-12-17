@@ -35,6 +35,8 @@ const (
 // TerrainTileOptions configures streaming multi-tile terrain generation,
 // cross-tile boundary normal stitching, downward LOD skirts and LOD chains.
 type TerrainTileOptions struct {
+	Noise TerrainNoiseControls // noise basis, warp, terrace and falloff overrides (zero value keeps the preset)
+
 	Name          string        // world name prefix (default "terrain")
 	Preset        TerrainPreset // procedural preset when Heightmap is nil (default mountains)
 	Heightmap     image.Image   // optional external 8/16-bit grayscale heightmap PNG
@@ -325,6 +327,14 @@ func normalizeTerrainTileOptions(opts TerrainTileOptions) (TerrainTileOptions, e
 	if !isFinitePositive(opts.Scale) {
 		return opts, fmt.Errorf("terraintile: scale must be positive and finite, got %v", opts.Scale)
 	}
+	if opts.Heightmap != nil && opts.Noise.active() {
+		return opts, errors.New("terraintile: noise basis, warp, terraces and falloff need a procedural preset, not a heightmap")
+	}
+	noise, err := opts.Noise.normalize("terraintile")
+	if err != nil {
+		return opts, err
+	}
+	opts.Noise = noise
 	if !opts.RoughnessSet && opts.Roughness == 0 {
 		opts.Roughness = DefaultTerrainTileRoughness
 	}
@@ -352,6 +362,8 @@ func generateTiledProceduralHeightfield(opts TerrainTileOptions, resX, resZ int,
 	maxSide := math.Max(opts.SizeX, opts.SizeZ)
 	aspectX := opts.SizeX / maxSide
 	aspectZ := opts.SizeZ / maxSide
+	ctl := opts.Noise
+	steps := ctl.terracesOr(terrainPresetTerraces(opts.Preset))
 
 	for iz := range resZ {
 		vz := float64(iz) / float64(resZ-1)
@@ -361,60 +373,87 @@ func generateTiledProceduralHeightfield(opts TerrainTileOptions, resX, resZ int,
 			cx := (ux*2.0 - 1.0) * aspectX
 			sx := cx * opts.Scale
 			sz := cz * opts.Scale
+			// sx and sz stay single-assignment: rebinding them changes how the compiler fuses the mountains and hills warp, and with it their default output bits.
+			wsx, wsz := ctl.extraWarp(opts.Preset, sx, sz, seed)
+			wcx, wcz := cx, cz
+			if wsx != sx || wsz != sz {
+				wcx, wcz = wsx/opts.Scale, wsz/opts.Scale
+			}
 
 			var h float64
 			switch opts.Preset {
 			case TerrainPresetMountains:
-				wx := 0.32 * terrainPerlin2Signed(sx*1.4, sz*1.4, seed^0x1111)
-				wz := 0.32 * terrainPerlin2Signed(sx*1.4+5.2, sz*1.4+1.3, seed^0x2222)
-				ridge := terrainRidged2((sx+wx)*2.1, (sz+wz)*2.1, oct, 2.05, gain, seed^0x3333)
+				// Each branch keeps its expression whole so the default floating-point results stay bit-identical.
+				var rx, rz float64
+				if ctl.WarpSet {
+					wx := ctl.Warp * terrainPerlin2Signed(sx*1.4, sz*1.4, seed^0x1111)
+					wz := ctl.Warp * terrainPerlin2Signed(sx*1.4+5.2, sz*1.4+1.3, seed^0x2222)
+					rx, rz = (sx+wx)*2.1, (sz+wz)*2.1
+				} else {
+					wx := 0.32 * terrainPerlin2Signed(sx*1.4, sz*1.4, seed^0x1111)
+					wz := 0.32 * terrainPerlin2Signed(sx*1.4+5.2, sz*1.4+1.3, seed^0x2222)
+					rx, rz = (sx+wx)*2.1, (sz+wz)*2.1
+				}
+				ridge := terrainBasis2(ctl.basisOr(TerrainNoiseRidged), rx, rz, oct, 2.05, gain, seed^0x3333)
 				base := terrainFBM2(sx*1.5, sz*1.5, max(2, oct-1), 2.0, gain, seed^0x4444)
 				h = math.Pow(clampF64(0.68*ridge+0.32*base, 0, 1), 1.30)
 
 			case TerrainPresetHills:
-				wx := 0.20 * terrainPerlin2Signed(sx*1.1, sz*1.1, seed^0x1515)
-				wz := 0.20 * terrainPerlin2Signed(sx*1.1+3.7, sz*1.1+2.1, seed^0x2626)
-				base := terrainFBM2((sx+wx)*1.8, (sz+wz)*1.8, oct, 2.0, gain, seed^0x3737)
+				var bx, bz float64
+				if ctl.WarpSet {
+					wx := ctl.Warp * terrainPerlin2Signed(sx*1.1, sz*1.1, seed^0x1515)
+					wz := ctl.Warp * terrainPerlin2Signed(sx*1.1+3.7, sz*1.1+2.1, seed^0x2626)
+					bx, bz = (sx+wx)*1.8, (sz+wz)*1.8
+				} else {
+					wx := 0.20 * terrainPerlin2Signed(sx*1.1, sz*1.1, seed^0x1515)
+					wz := 0.20 * terrainPerlin2Signed(sx*1.1+3.7, sz*1.1+2.1, seed^0x2626)
+					bx, bz = (sx+wx)*1.8, (sz+wz)*1.8
+				}
+				base := terrainBasis2(ctl.basisOr(TerrainNoiseFBM), bx, bz, oct, 2.0, gain, seed^0x3737)
 				h = smoothstep(0.15, 0.88, base)
 
 			case TerrainPresetCanyon:
-				meander := 0.28*terrainPerlin2Signed(sz*1.3, 0.5, seed^0x4141) +
-					0.10*terrainPerlin2Signed(sz*3.1, 1.7, seed^0x4242)
-				riverDist := math.Abs(cx - meander)
+				meander := 0.28*terrainPerlin2Signed(wsz*1.3, 0.5, seed^0x4141) +
+					0.10*terrainPerlin2Signed(wsz*3.1, 1.7, seed^0x4242)
+				riverDist := math.Abs(wcx - meander)
 				gorge := smoothstep(0.08, 0.34, riverDist)
-				mesaNoise := terrainFBM2(sx*2.0, sz*2.0, oct, 2.0, gain, seed^0x4343)
+				mesaNoise := terrainBasis2(ctl.basisOr(TerrainNoiseFBM), wsx*2.0, wsz*2.0, oct, 2.0, gain, seed^0x4343)
 				raw := clampF64(0.12+0.78*gorge*(0.72+0.28*mesaNoise)+0.10*mesaNoise, 0, 1)
-				steps := 6.0
-				sVal := raw * steps
-				fl := math.Floor(sVal)
-				frac := sVal - fl
-				terraced := (fl + smoothstep(0.15, 0.85, frac)) / steps
-				h = lerpF64(raw, terraced, 0.60)
+				h = terrace(raw, steps, 0.60)
 
 			case TerrainPresetIsland:
-				dist := math.Sqrt(cx*cx + cz*cz)
-				coastWarp := 0.16 * terrainPerlin2Signed(sx*1.8, sz*1.8, seed^0x5151)
+				dist := math.Sqrt(wcx*wcx + wcz*wcz)
+				coastWarp := 0.16 * terrainPerlin2Signed(wsx*1.8, wsz*1.8, seed^0x5151)
 				mask := 1.0 - smoothstep(0.22, 0.90, dist+coastWarp)
-				ridge := terrainRidged2(sx*2.2, sz*2.2, oct, 2.0, gain, seed^0x5252)
-				hills := terrainFBM2(sx*1.6, sz*1.6, max(2, oct-1), 2.0, gain, seed^0x5353)
-				core := 0.55*ridge + 0.45*hills
+				if ctl.Falloff != "" {
+					mask = 1 // the -falloff mask replaces the coastline below
+				}
+				var core float64
+				if ctl.Basis != "" {
+					core = terrainBasis2(ctl.Basis, wsx*2.2, wsz*2.2, oct, 2.0, gain, seed^0x5252)
+				} else {
+					ridge := terrainRidged2(wsx*2.2, wsz*2.2, oct, 2.0, gain, seed^0x5252)
+					hills := terrainFBM2(wsx*1.6, wsz*1.6, max(2, oct-1), 2.0, gain, seed^0x5353)
+					core = 0.55*ridge + 0.45*hills
+				}
 				h = clampF64(mask*(0.22+0.78*core), 0, 1)
 
 			case TerrainPresetDunes:
-				warp := 0.45 * terrainFBM2(sx*1.2, sz*1.2, max(2, oct-2), 2.0, gain, seed^0x6161)
-				phase := (sx*0.85+sz*0.52)*4.2 + warp*2.4
+				warp := 0.45 * terrainFBM2(wsx*1.2, wsz*1.2, max(2, oct-2), 2.0, gain, seed^0x6161)
+				phase := (wsx*0.85+wsz*0.52)*4.2 + warp*2.4
 				wave := 1.0 - math.Abs(math.Sin(phase*math.Pi))
 				wave = math.Pow(clampF64(wave, 0, 1), 1.35)
-				macro := terrainFBM2(sx*1.1, sz*1.1, max(2, oct-2), 2.0, gain, seed^0x6262)
-				ripple := 0.5 + 0.5*math.Sin(((sx*0.4-sz*0.9)*14.0+warp*4.0)*math.Pi)
+				macro := terrainBasis2(ctl.basisOr(TerrainNoiseFBM), wsx*1.1, wsz*1.1, max(2, oct-2), 2.0, gain, seed^0x6262)
+				ripple := 0.5 + 0.5*math.Sin(((wsx*0.4-wsz*0.9)*14.0+warp*4.0)*math.Pi)
 				h = clampF64(0.60*wave+0.34*macro+0.06*ripple, 0, 1)
 
 			case TerrainPresetPlateau:
-				base := terrainFBM2(sx*1.6, sz*1.6, oct, 2.0, gain, seed^0x7171)
+				base := terrainBasis2(ctl.basisOr(TerrainNoiseFBM), wsx*1.6, wsz*1.6, oct, 2.0, gain, seed^0x7171)
 				escarpment := smoothstep(0.34, 0.54, base)
-				detail := terrainFBM2(sx*4.5, sz*4.5, max(2, oct-2), 2.0, gain, seed^0x7272)
+				detail := terrainFBM2(wsx*4.5, wsz*4.5, max(2, oct-2), 2.0, gain, seed^0x7272)
 				h = clampF64(0.08+0.78*escarpment+0.14*(detail-0.5)*0.7+0.06*base, 0, 1)
 			}
+			h = ctl.postShape(opts.Preset, h, ux*2-1, vz*2-1)
 			hf[iz*resX+ix] = clampF64(h, 0, 1)
 		}
 	}

@@ -79,6 +79,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&heightOut, "height-out", "", "optional output 16-bit grayscale heightmap `.png`")
 	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	noiseControls := defineTerrainNoiseFlags(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -112,6 +113,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		opts := scene.TerrainOptions{
+			Noise:         noiseControls(),
 			Name:          strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
 			Preset:        scene.TerrainPreset(preset),
 			ResX:          resX,

@@ -72,6 +72,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&outDir, "out-dir", "out/terrain-tiles", "output `directory` for tile_*.glb files and tiles.json")
 	fs.StringVar(&sceneOut, "scene", "", "optional output NSGo Game version-4 `.scene.yaml` assembling all LOD0 tiles in world space")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	noiseControls := defineTerrainNoiseFlags(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -98,6 +99,7 @@ func defineTerrainTile(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 
 		opts := scene.TerrainTileOptions{
+			Noise:        noiseControls(),
 			Name:         "terrain",
 			Preset:       scene.TerrainPreset(preset),
 			TilesX:       tilesX,
