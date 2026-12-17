@@ -34,6 +34,8 @@ type atlasResult struct {
 	File       string            `json:"file,omitempty"`
 	Bytes      int               `json:"bytes,omitempty"`
 	AtlasFiles *atlasOutputFiles `json:"atlasFiles,omitempty"`
+	// ImportSidecar is the import sidecar written beside File with the thresholds of the LOD chain the input holds.
+	ImportSidecar string `json:"importSidecar,omitempty"`
 	scene.MaterialAtlasReport
 }
 
@@ -157,6 +159,9 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.AtlasFiles = files
 		}
 
+		// Coarser detail levels, which carry the atlas UVs too, are written as kiln glbopt writes a chain: each level a <node>_LOD<n> sibling, with its thresholds in the import sidecar.
+		lods := scene.UnpackPartLODs(sc.Built)
+
 		var modelAnims []scenemodel.GLBAnimation
 		modelClips, _ := scene.ModelClips(sc.Built, 30)
 		for _, mc := range modelClips {
@@ -166,8 +171,19 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fmt.Errorf("atlas export: %w", err)
 		}
+		var written scene.GLBLODReport
+		if len(lods.Bases) > 0 {
+			if glbBytes, written, err = scene.RepackGLBLODs(glbBytes, lods); err != nil {
+				return fmt.Errorf("atlas export: %w", err)
+			}
+		}
 		if err := writeBytesAtomic(out, glbBytes); err != nil {
 			return err
+		}
+		if len(lods.Bases) > 0 {
+			if doc.ImportSidecar, err = writeGLBOptLODSidecar(modelPath, out, lods, written.FirstChain()); err != nil {
+				return err
+			}
 		}
 
 		doc.File = out
