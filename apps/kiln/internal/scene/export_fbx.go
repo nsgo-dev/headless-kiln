@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// EncodeFBX serializes b to binary FBX 7.4 for Unity and Unreal, laid out as Blender's FBX exporter (io_scene_fbx) writes it: Y up, in opts.Unit (metres by default, declared as UnitScaleFactor 100, centimetres per unit, as Blender's default "FBX Units Scale" does). Every scene node that carries a visible mesh, a joint or an animated track becomes a Model under its parent with its local transform, rigid meshes in their node's space with quads where opts.Quads pairs triangles, normals, the smoothing opts.FBXSmoothing derives from them, UVs, vertex colours and one material per part; skinned parts become a Mesh at the root in their bind space with a Skin deformer, one Cluster per joint that weighs on them, LimbNode joints and a BindPose; morph targets become a BlendShape with one channel and Shape per target. Each clip of anims is an AnimationStack whose curves key the T, R (Euler XYZ degrees, kept continuous) and S of its nodes and the DeformPercent of morph channels; tracks on nodes the file has no Model for are left out.
+// EncodeFBX serializes b to binary FBX 7.4 for Unity and Unreal, laid out as Blender's FBX exporter (io_scene_fbx) writes it: Y up, in opts.Unit (metres by default, declared as UnitScaleFactor 100, centimetres per unit, as Blender's default "FBX Units Scale" does). Every scene node that carries a visible mesh, a joint or an animated track becomes a Model under its parent with its local transform, rigid meshes in their node's space with quads where opts.Quads pairs triangles, normals, the smoothing opts.FBXSmoothing derives from them, UVs, vertex colours and one material per part; skinned parts become a Mesh at the root in their bind space with a Skin deformer, one Cluster per joint that weighs on them, LimbNode joints and a BindPose; morph targets become a BlendShape with one channel and Shape per target. Each clip of anims is an AnimationStack whose curves key the T, R (Euler XYZ degrees, kept continuous) and S of its nodes and the DeformPercent of morph channels; tracks on nodes the file has no Model for are left out. opts.Cameras become camera Models at the root (writeCameras), keyed in the stack of their clip.
 // Materials carry the Phong properties Blender writes from a principled material, and with opts.MapPrefix set their base colour, normal, emissive and roughness maps are written as the PNG files <MapPrefix>_<material>_<map>.png, which the FBX names by relative path and which are returned as the files to write beside it; without it the PNGs are embedded in the FBX. The metallic-roughness, occlusion and transmission maps are left out (MeshFormatDrops).
 // Returns the FBX bytes, those files and the exported triangle count.
 func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts SolidOptions) ([]byte, []MeshFile, int, error) {
@@ -67,6 +67,7 @@ func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts SolidO
 			return nil, nil, 0, err
 		}
 	}
+	w.writeCameras(opts.Cameras)
 	fps := fbxFrameRate(anims)
 	anims = slices.Clone(anims)
 	for i := range anims {
@@ -183,6 +184,9 @@ type fbxWriter struct {
 	shapes map[*scene3d.Node][][]int64
 	names  map[string]bool
 	files  []MeshFile
+	// cams are the cameras of opts.Cameras, and cameras the Model and attribute written for each name.
+	cams    []ExportCamera
+	cameras map[string]fbxCamera
 }
 
 func (w *fbxWriter) id() int64 {
@@ -805,7 +809,7 @@ func fbxTime(t float32, fps float64) int64 {
 	return int64(math.Round(float64(t) * fbxKTime))
 }
 
-// writeAnimation writes clip a as an AnimationStack with one AnimationLayer holding a curve node per TRS track of a node with a Model and per morph channel of a weights track.
+// writeAnimation writes clip a as an AnimationStack with one AnimationLayer holding a curve node per TRS track of a node with a Model and per morph channel of a weights track, and the curves of the cameras keyed in a.
 func (w *fbxWriter) writeAnimation(a scenemodel.GLBAnimation, fps float64) {
 	if len(a.Times) == 0 {
 		return
@@ -825,7 +829,7 @@ func (w *fbxWriter) writeAnimation(a scenemodel.GLBAnimation, fps float64) {
 	lid := w.id()
 	w.object("AnimationLayer", lid, fbxName("BaseLayer", "AnimLayer"), "")
 	w.oo(lid, sid)
-	curveNode := func(name string, target int64, prop string, axes []string, values [][]float64) {
+	curveNode := func(name string, keys []int64, target int64, prop string, axes []string, values [][]float64) {
 		cn := w.id()
 		node := w.object("AnimationCurveNode", cn, fbxName(name, "AnimCurveNode"), "")
 		p := newProps70(node)
@@ -871,7 +875,7 @@ func (w *fbxWriter) writeAnimation(a scenemodel.GLBAnimation, fps float64) {
 				c := w.point(t)
 				vals[0][i], vals[1][i], vals[2][i] = c[0], c[1], c[2]
 			}
-			curveNode("T", model, "Lcl Translation", xyz, vals)
+			curveNode("T", keys, model, "Lcl Translation", xyz, vals)
 		case scenemodel.GLBPathRotation:
 			if len(ch.Rotations) != n {
 				continue
@@ -885,7 +889,7 @@ func (w *fbxWriter) writeAnimation(a scenemodel.GLBAnimation, fps float64) {
 				prev = e
 				vals[0][i], vals[1][i], vals[2][i] = e[0], e[1], e[2]
 			}
-			curveNode("R", model, "Lcl Rotation", xyz, vals)
+			curveNode("R", keys, model, "Lcl Rotation", xyz, vals)
 		case scenemodel.GLBPathScale:
 			if len(ch.Scales) != n {
 				continue
@@ -893,7 +897,7 @@ func (w *fbxWriter) writeAnimation(a scenemodel.GLBAnimation, fps float64) {
 			for i, s := range ch.Scales {
 				vals[0][i], vals[1][i], vals[2][i] = float64(s.X), float64(s.Y), float64(s.Z)
 			}
-			curveNode("S", model, "Lcl Scaling", xyz, vals)
+			curveNode("S", keys, model, "Lcl Scaling", xyz, vals)
 		case scenemodel.GLBPathWeights:
 			if len(ch.Weights) != n {
 				continue
@@ -906,11 +910,12 @@ func (w *fbxWriter) writeAnimation(a scenemodel.GLBAnimation, fps float64) {
 							pct[i] = float64(ws[ti]) * 100
 						}
 					}
-					curveNode("DeformPercent", cid, "DeformPercent", []string{"DeformPercent"}, [][]float64{pct})
+					curveNode("DeformPercent", keys, cid, "DeformPercent", []string{"DeformPercent"}, [][]float64{pct})
 				}
 			}
 		}
 	}
+	w.cameraCurves(a.Name, fps, curveNode)
 }
 
 // fbxEuler returns q as FBX's default XYZ Euler angles in degrees, the rotation Rz·Ry·Rx that turns about X first.

@@ -435,8 +435,11 @@ kiln camtrack [flags] [scene.yaml | model]
 | `-duration seconds` | `4` | cutscene duration in seconds |
 | `-ease curve` | `quad-in-out` | Blender easing curve (e.g. linear, sine-in-out, quad-in-out, cubic-out, expo-in-out, back-out) |
 | `-elevation degrees` | `18` | camera elevation angle in degrees (-85 to 85) |
+| `-focal-mm mm` |  | key the lens as a focal length in mm on a 36x24 mm sensor instead of -fov (the cutscene's focalLength) |
+| `-focus-target id` |  | object id the camera keeps in focus, written to the lens sidecar \<stem>.lens.yaml beside -o, since NSGo Game cutscenes have no focus field; export -cameras reads it |
 | `-fov degrees` | `45` | vertical field of view in degrees (1 to 179) |
 | `-fps frames` | `24` | keyframe sampling rate in frames per second (1-240) |
+| `-fstop number` |  | lens aperture as an f-number, written to the lens sidecar beside -o; export -cameras reads it |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | make the camera motion repeat seamlessly (t=duration matches t=0) |
 | `-o file` |  | output timeline cutscene file (\*.cutscene.yaml, required) |
@@ -2168,11 +2171,13 @@ kiln export [flags] <scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame |
+| `-cameras` |  | write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (\<stem>.lens.yaml, written by camtrack) or the point the camera looks at |
 | `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples (default the first) |
 | `-deform-only` |  | strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion |
 | `-events-curves files` |  | -events-sidecar: comma-separated rootmotion -curve files whose velocity, speed and yaw-rate curves go with their clips as float curves |
 | `-events-sidecar unity` |  | also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -export does: unity (\<stem>.events.unity.yaml), unreal (\<stem>.events.unreal.json and .py) or godot (\<stem>.events.tres) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-focus-target id` |  | -cameras: object id every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point |
 | `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
 | `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |

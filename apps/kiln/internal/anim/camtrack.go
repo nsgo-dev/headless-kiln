@@ -83,6 +83,8 @@ type CameraTrackOptions struct {
 	StartAngleDeg float64
 	// FOV is the base vertical field of view in degrees (1..179; <= 0 defaults to 45).
 	FOV float64
+	// FocalMM, when positive, keys the lens as a focal length in millimetres on NSGo Game's default 36 × 24 mm sensor instead of FOV, which it replaces (a zoom-reveal scales it with the field of view it would key).
+	FocalMM float64
 	// Points are custom 3D Catmull-Rom control points for the flythrough preset.
 	Points [][3]float64
 	// Shake is the Perlin camera shake amplitude in world units (0 = none; handheld defaults to 0.04*radius).
@@ -113,6 +115,8 @@ type CameraTrackReport struct {
 	Radius    float64    `json:"radius"`
 	Loop      bool       `json:"loop,omitempty"`
 	Shake     float64    `json:"shake,omitempty"`
+	// FocalLength is the base focal length in millimetres the track keys instead of a field of view.
+	FocalLength float64 `json:"focalLength,omitempty"`
 }
 
 // CameraTrackResult holds the validated cutscene, its canonical YAML bytes, sampled keyframes, and report.
@@ -167,6 +171,13 @@ func BuildCameraTrack(opts CameraTrackOptions) (*CameraTrackResult, error) {
 	fov := opts.FOV
 	if fov == 0 {
 		fov = DefaultCamFOV
+	}
+	if opts.FocalMM != 0 {
+		if math.IsNaN(opts.FocalMM) || math.IsInf(opts.FocalMM, 0) || opts.FocalMM < 0 {
+			return nil, fmt.Errorf("camtrack: focal length must be positive, got %g", opts.FocalMM)
+		}
+		// The vertical field of view the lens gives at the 16:9 frame kiln renders cutscenes at, which frames the subject.
+		fov = 2 * math.Atan(36/(2*opts.FocalMM*16/9)) * 180 / math.Pi
 	}
 	if math.IsNaN(fov) || math.IsInf(fov, 0) || fov <= 1 || fov >= 179 {
 		return nil, fmt.Errorf("camtrack: fov must be in (1, 179), got %g", fov)
@@ -375,6 +386,15 @@ func BuildCameraTrack(opts CameraTrackOptions) (*CameraTrackResult, error) {
 		keyframes[len(keyframes)-1].FOV = keyframes[0].FOV
 	}
 
+	// focalAt is the focal length keying a keyframe of field of view kfFOV: FocalMM at the base field of view, longer as a zoom narrows it.
+	baseFOV := camRound6(clampFloat(fov, 2.0, 178.0))
+	focalAt := func(kfFOV float64) float64 {
+		if kfFOV == baseFOV {
+			return opts.FocalMM
+		}
+		return camRound6(opts.FocalMM * math.Tan(baseFOV*math.Pi/360) / math.Tan(kfFOV*math.Pi/360))
+	}
+
 	// Build consecutive ActionMove clips covering [0, totalDur].
 	clips := make([]cutscene.Clip, 0, steps)
 	for i := 0; i < steps; i++ {
@@ -391,7 +411,7 @@ func BuildCameraTrack(opts CameraTrackOptions) (*CameraTrackResult, error) {
 		fromFOV := float32(a.FOV)
 		toFOV := float32(b.FOV)
 
-		clips = append(clips, cutscene.Clip{
+		cl := cutscene.Clip{
 			Start:      cutscene.Duration(times[i]),
 			Duration:   cutscene.Duration(clipDur),
 			Easing:     cutscene.EaseLinear,
@@ -402,7 +422,13 @@ func BuildCameraTrack(opts CameraTrackOptions) (*CameraTrackResult, error) {
 			ToLookAt:   &toLook,
 			FromFOV:    &fromFOV,
 			FOV:        &toFOV,
-		})
+		}
+		if opts.FocalMM > 0 {
+			fromF, toF := float32(focalAt(a.FOV)), float32(focalAt(b.FOV))
+			cl.FromFOV, cl.FOV = nil, nil
+			cl.FromFocalLength, cl.FocalLength = &fromF, &toF
+		}
+		clips = append(clips, cl)
 	}
 
 	cs := cutscene.Cutscene{
@@ -425,16 +451,17 @@ func BuildCameraTrack(opts CameraTrackOptions) (*CameraTrackResult, error) {
 	}
 
 	report := CameraTrackReport{
-		Preset:    preset,
-		Camera:    cameraID,
-		Duration:  camRound6(dur),
-		FPS:       fps,
-		Ease:      easeSpec,
-		Keyframes: len(keyframes),
-		Target:    roundVec3(target),
-		Radius:    camRound6(radius),
-		Loop:      opts.Loop,
-		Shake:     camRound6(effectiveShake),
+		Preset:      preset,
+		Camera:      cameraID,
+		Duration:    camRound6(dur),
+		FPS:         fps,
+		Ease:        easeSpec,
+		Keyframes:   len(keyframes),
+		Target:      roundVec3(target),
+		Radius:      camRound6(radius),
+		Loop:        opts.Loop,
+		Shake:       camRound6(effectiveShake),
+		FocalLength: opts.FocalMM,
 	}
 
 	return &CameraTrackResult{

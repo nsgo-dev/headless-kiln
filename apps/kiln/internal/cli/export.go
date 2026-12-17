@@ -50,6 +50,8 @@ type exportResult struct {
 	QuantizeAnim *scene.AnimQuantizeReport `json:"quantizeAnim,omitempty"`
 	// Meshopt reports the buffer views -meshopt or -meshopt-khr compressed.
 	Meshopt *scene.MeshoptReport `json:"meshopt,omitempty"`
+	// Cameras names the cutscene cameras -cameras wrote.
+	Cameras []string `json:"cameras,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -133,6 +135,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		meshoptKHR bool
 		eventsFor  string
 		eventsRM   string
+		cameras    bool
+		focusOn    string
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
@@ -153,6 +157,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&meshoptKHR, "meshopt-khr", false, "as -meshopt with KHR_meshopt_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support")
 	fs.StringVar(&eventsFor, "events-sidecar", "", "also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -export does: `unity` (<stem>.events.unity.yaml), unreal (<stem>.events.unreal.json and .py) or godot (<stem>.events.tres)")
 	fs.StringVar(&eventsRM, "events-curves", "", "-events-sidecar: comma-separated rootmotion -curve `files` whose velocity, speed and yaw-rate curves go with their clips as float curves")
+	fs.BoolVar(&cameras, "cameras", false, "write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (<stem>.lens.yaml, written by camtrack) or the point the camera looks at")
+	fs.StringVar(&focusOn, "focus-target", "", "-cameras: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -178,6 +184,15 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if len(animList.items) > 1 && (set["t"] || set["frame"]) {
 			return usagef("multiple -anim clips cannot be combined with static pose flags -t or -frame")
+		}
+		if cameras && !hasAnim {
+			return usagef("-cameras needs -anim, the cutscene whose cameras it writes")
+		}
+		if cameras && (set["t"] || set["frame"]) {
+			return usagef("-cameras writes animated cameras and cannot be combined with static pose flags -t or -frame")
+		}
+		if set["focus-target"] && !cameras {
+			return usagef("-focus-target needs -cameras")
 		}
 		if fps < cutscene.MinGLTFExportFPS || fps > cutscene.MaxGLTFExportFPS {
 			return usagef("-fps must be between %d and %d, got %d", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS, fps)
@@ -228,6 +243,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !scene.FormatKeepsSkins(format) && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb, .fbx, .usda and .usdz export, not .%s", format)
+		}
+		if cameras && format != "fbx" && !isUSD(format) {
+			return usagef("-cameras needs a .fbx, .usda or .usdz output, not .%s", format)
 		}
 		if set["clip"] && !isUSD(format) {
 			return usagef("-clip applies only to .usda and .usdz outputs, got a .%s output", format)
@@ -311,6 +329,37 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			usedNames[clipName] = true
 			clips = append(clips, loadedClip{name: clipName, file: spec.file, clip: clip})
 		}
+		// exportCams are the cutscene cameras -cameras writes, each keyed in its clip.
+		var exportCams []scene.ExportCamera
+		if cameras {
+			for _, lc := range clips {
+				lens, err := anim.ReadLens(lc.file)
+				if err != nil {
+					return usagef("-cameras: %v", err)
+				}
+				cams, dropped, err := lc.clip.SampleCameras(fps, anim.CameraOptions{Clip: lc.name, FocusTarget: focusOn, Lens: lens})
+				if err != nil {
+					return usagef("-cameras: %v", err)
+				}
+				for _, name := range dropped {
+					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+						Severity: diag.Warning,
+						Code:     diag.CodeExportAttributeDropped,
+						Stage:    diag.StageExport,
+						File:     lc.file,
+						Object:   name,
+						Message:  fmt.Sprintf("%s: the .%s output drops the orthographic camera; -cameras writes perspective cameras", name, format),
+						Fix:      "give the camera track a field of view or focal length",
+					})
+				}
+				for _, c := range cams {
+					exportCams = append(exportCams, c)
+					if !slices.Contains(doc.Cameras, c.Name) {
+						doc.Cameras = append(doc.Cameras, c.Name)
+					}
+				}
+			}
+		}
 
 		poseAt := func() error {
 			if len(clips) == 0 {
@@ -351,7 +400,14 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 					// Report the tracks the sampler skipped as export-anim-dropped here and clear them, so ExportGLB does not copy them into its report and repeat them as export-attribute-dropped.
 					for _, sk := range gltfAnim.Skipped {
-						doc.Diagnostics = append(doc.Diagnostics, animDropped(lc.file, sk.Target, gltfAnim.Name, sk.Detail))
+						if cameras && sk.Target == cutscene.CutsceneCameraNodeName {
+							continue // -cameras writes the camera's lens.
+						}
+						d := animDropped(lc.file, sk.Target, gltfAnim.Name, sk.Detail)
+						if sk.Target == cutscene.CutsceneCameraNodeName && format != "glb" {
+							d.Fix = camerasFix
+						}
+						doc.Diagnostics = append(doc.Diagnostics, d)
 					}
 					gltfAnim.Skipped = nil
 					anims = append(anims, gltfAnim)
@@ -429,15 +485,19 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(built, format, scenePath)...)
 				for _, a := range anims {
 					for _, ch := range a.Channels {
-						if ch.Node == nil {
-							doc.Diagnostics = append(doc.Diagnostics, animDropped(scenePath, ch.NodeName, a.Name, fmt.Sprintf("the %s track of %s, which the .fbx has no node for", ch.Path, ch.NodeName)))
+						if ch.Node == nil && !(cameras && ch.NodeName == cutscene.CutsceneCameraNodeName) {
+							d := animDropped(scenePath, ch.NodeName, a.Name, fmt.Sprintf("the %s track of %s, which the .fbx has no node for", ch.Path, ch.NodeName))
+							if ch.NodeName == cutscene.CutsceneCameraNodeName {
+								d.Fix = camerasFix
+							}
+							doc.Diagnostics = append(doc.Diagnostics, d)
 						}
 					}
 					doc.AnimationNames = append(doc.AnimationNames, a.Name)
 				}
 				doc.Animations = len(anims)
 				written = anims
-				opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))})
+				opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), Cameras: exportCams})
 				if outBytes, sidecars, doc.Triangles, err = scene.EncodeFBX(built, anims, opts); err != nil {
 					return fmt.Errorf("export: %w", err)
 				}
@@ -493,7 +553,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, glbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scene.WithinObjects(sc.Built, id, onlyIDs) })...)
 			diag.Sort(doc.Diagnostics)
 		default:
-			opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath)})
+			opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), Cameras: exportCams})
 			if isUSD(format) && !posed {
 				anims, err := sampleClips()
 				if err != nil {
@@ -620,6 +680,9 @@ func meshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagno
 	}
 	return ds
 }
+
+// camerasFix is the fix for the cutscene camera an .fbx or USD export drops without -cameras.
+const camerasFix = "pass -cameras to write the cutscene's cameras as animated camera nodes with their lens"
 
 // animDropped is the export-anim-dropped warning for what of clip a .glb leaves out.
 func animDropped(file, object, clip, what string) diag.Diagnostic {

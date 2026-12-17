@@ -37,6 +37,8 @@ type SolidOptions struct {
 	// Animation is the clip EncodeUSDA and EncodeUSDZ write as time samples at FPS time codes per second (30 when FPS is 0); nil writes the scene as it stands.
 	Animation *scenemodel.GLBAnimation
 	FPS       int
+	// Cameras are the cutscene cameras EncodeFBX writes as camera Models keyed in their clip's AnimationStack, and EncodeUSDA and EncodeUSDZ as Camera prims sampled with Animation when it is their clip.
+	Cameras []ExportCamera
 }
 
 // unitScale converts metres to unit u.

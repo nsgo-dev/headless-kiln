@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// EncodeUSDA serializes every visible drawable in b to a Universal Scene Description text layer the way Blender's USD export writes one for real-time pipelines: metres with Y up, an Xform per node leading to geometry with each rigid drawable's parts merged into one Mesh in its node's frame (opts.Quads pairs written as four-vertex faces), a GeomSubset per material, UsdPreviewSurface materials and, for skinned parts, a SkelRoot per skin holding its Skeleton and meshes with their blend shapes. opts.Animation, when set, is written as time samples at opts.FPS: a SkelAnimation per skin it moves and translate, orient and scale ops on the rigid nodes it moves. The material maps are returned as PNG files to write beside the layer, named opts.Sidecar+"_"+material+"_"+map+".png".
+// EncodeUSDA serializes every visible drawable in b to a Universal Scene Description text layer the way Blender's USD export writes one for real-time pipelines: metres with Y up, an Xform per node leading to geometry with each rigid drawable's parts merged into one Mesh in its node's frame (opts.Quads pairs written as four-vertex faces), a GeomSubset per material, UsdPreviewSurface materials and, for skinned parts, a SkelRoot per skin holding its Skeleton and meshes with their blend shapes. opts.Animation, when set, is written as time samples at opts.FPS: a SkelAnimation per skin it moves and translate, orient and scale ops on the rigid nodes it moves. opts.Cameras of that clip become Camera prims (writeCameras). The material maps are returned as PNG files to write beside the layer, named opts.Sidecar+"_"+material+"_"+map+".png".
 // Returns the layer bytes, those files and the total exported triangle count.
 func EncodeUSDA(b *scenemodel.Built, opts SolidOptions) ([]byte, []MeshFile, int, error) {
 	prefix := opts.Sidecar
@@ -208,6 +208,7 @@ func encodeUSD(b *scenemodel.Built, opts SolidOptions, texDir string) ([]byte, [
 	for _, sk := range skels {
 		s.writeSkel(sk, "/"+s.root, uniqueName(used, usdIdent(sk.skin.Name), "Skin"))
 	}
+	s.writeCameras(used)
 	if len(s.mats) > 0 {
 		s.writeMaterials()
 	}
