@@ -365,7 +365,6 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				for _, mc := range modelClips {
 					a := mc.Animation
-					a.Events = mc.Events
 					if usedNames[a.Name] {
 						a.Name = mc.Object + "/" + a.Name
 					}
@@ -400,9 +399,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			var left []scenemodel.GLBAnimation
 			modelClips, _ := scene.ModelClips(rsc.Built, fps)
 			for _, mc := range modelClips {
-				a := mc.Animation
-				a.Events = mc.Events
-				left = append(left, a)
+				left = append(left, mc.Animation)
 			}
 			return rsc.Built, left, nil
 		}

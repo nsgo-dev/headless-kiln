@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -180,6 +181,7 @@ type simBonesSamples struct {
 	clip        string
 	duration    float64
 	times       []float64
+	events      []anim3d.ClipEvent // the clip's events, which the skinned clip keeps
 	targets     []vatPartTarget
 	rest, norms [][3]float64
 	frames      [][][3]float64
@@ -197,7 +199,7 @@ func sampleSimBonesClip(b *scenemodel.Built, clipName string, fps, frames int, o
 	if err != nil {
 		return nil, errors.New("simbones: " + strings.TrimPrefix(err.Error(), "vat bake: "))
 	}
-	s := &simBonesSamples{clip: name, duration: vatClipDuration(anim)}
+	s := &simBonesSamples{clip: name, duration: vatClipDuration(anim), events: modelClipEvents(anim.Extras)}
 	s.times = vatSampleTimes(s.duration, fps, frames)
 	// Key the clip's end too, so the skinned clip keeps the source's length and loop point.
 	if last := s.times[len(s.times)-1]; s.duration > last+1e-6 {
@@ -886,7 +888,7 @@ func buildSimBonesGLB(s *simBonesSamples, fit *simBonesResultFit) ([]byte, error
 	for f, t := range s.times {
 		times[f] = float32(t)
 	}
-	anim := scenemodel.GLBAnimation{Name: s.clip, Times: times}
+	anim := scenemodel.GLBAnimation{Name: s.clip, Times: times, Events: s.events}
 	for j := range nB {
 		tr := make([]math3d.Vec3, nF)
 		rot := make([]math3d.Quat, nF)

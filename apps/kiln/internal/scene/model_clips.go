@@ -13,12 +13,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// ModelClip is one glTF animation a scene's model carries, resampled for scenemodel.ExportGLB.
+// ModelClip is one glTF animation a scene's model carries, resampled for scenemodel.ExportGLB, with the clip events its extras carry in Animation.Events so every command that writes the clip back keeps them.
 type ModelClip struct {
 	Object    string // the model object's ID
 	Animation scenemodel.GLBAnimation
-	// Events are the clip events the animation's extras carry, for a caller that writes them on with Animation.
-	Events []anim3d.ClipEvent
 }
 
 // ClipDrop is one part of an animation a glTF export cannot carry.
@@ -59,7 +57,8 @@ func ModelClips(b *scenemodel.Built, fps int) ([]ModelClip, []ClipDrop) {
 			anim, ds := sampleModelClip(m, a, name, id, fps)
 			drops = append(drops, ds...)
 			if len(anim.Channels) > 0 {
-				clips = append(clips, ModelClip{Object: id, Animation: anim, Events: modelClipEvents(a.Extras)})
+				anim.Events = modelClipEvents(a.Extras)
+				clips = append(clips, ModelClip{Object: id, Animation: anim})
 			}
 		}
 	}
