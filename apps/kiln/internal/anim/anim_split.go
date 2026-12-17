@@ -192,11 +192,20 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 		if opts.KeepSource {
 			entries = append(entries, asliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 		}
+		starts := make([]float64, len(opts.Ranges))
+		for i, r := range opts.Ranges {
+			starts[i] = r.Start
+		}
 		for _, r := range opts.Ranges {
 			name := strings.TrimSpace(r.Name)
 			sliced := asplSliceAnimation(srcAnim, name, r.Start, r.End, opts.ZeroStart)
 			c := sliced
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
+			offset := 0.0
+			if opts.ZeroStart {
+				offset = r.Start
+			}
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c,
+				Events: []asliceEventSource{{Anim: ai, Map: cevxSplitWindow(starts, r.Start, r.End, offset)}}})
 			clipInfos = append(clipInfos, AnimSplitClipInfo{
 				Name:      name,
 				Start:     r6(r.Start),

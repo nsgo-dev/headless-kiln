@@ -168,7 +168,12 @@ func CropAnimGLBBytes(glb []byte, opts AnimCropOptions) ([]byte, AnimCropReport,
 		}
 
 		c := cropped
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+		offset := 0.0
+		if opts.RebaseZero {
+			offset = winStart
+		}
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c,
+			Events: []asliceEventSource{{Anim: ai, Map: cevxWindow(winStart, winEnd, offset)}}})
 
 		outName := cropped.Name
 		if outName == "" {

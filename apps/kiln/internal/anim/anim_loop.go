@@ -141,7 +141,7 @@ func CloseAnimLoop(glb []byte, opts AnimLoopOptions) ([]byte, AnimLoopReport, er
 			continue
 		}
 		c := closed
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: aloopCycleEvents(ai, durBefore, cycles)})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)
@@ -192,6 +192,18 @@ func aloopMeasureSeam(clip *asliceClip, duration float64) (maxPosErr, maxRotDeg 
 		}
 	}
 	return maxPosErr, maxRotDeg
+}
+
+// aloopCycleEvents repeats the clip's events in every cycle when the loop is unrolled into several; a marker on the seam fires once between two cycles. A single cycle keeps the events as they are, since closing the seam moves no keys in time.
+func aloopCycleEvents(ai int, duration float64, cycles int) []asliceEventSource {
+	if cycles <= 1 || duration <= 0 {
+		return nil
+	}
+	out := make([]asliceEventSource, cycles)
+	for c := range cycles {
+		out[c] = asliceEventSource{Anim: ai, Map: cevxWindow(0, duration, -float64(c)*duration)}
+	}
+	return out
 }
 
 func aloopCloseClip(src gltf.Animation, extracted asliceClip, duration, blendPct, fps float64, cycles int) asliceClip {

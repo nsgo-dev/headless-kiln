@@ -199,7 +199,7 @@ func OffsetAnimGLB(inPath, outPath string, opts AnimOffsetOptions) (AnimOffsetRe
 			frames = nFrames
 			chCount = len(shifted.Channels)
 			c := shifted
-			entry := asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c}
+			entry := asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: cevxPhaseEvents(ai, shiftSec, dur)}
 			if opts.Append {
 				appended = append(appended, entry)
 			} else {
