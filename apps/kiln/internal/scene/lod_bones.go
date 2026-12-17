@@ -2,6 +2,8 @@ package scene
 
 import (
 	"cmp"
+	"encoding/json"
+	"fmt"
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -17,22 +19,16 @@ type BoneLODOptions struct {
 	MinWeight float32
 }
 
-// ApplyBoneLOD gives the coarser levels of c, built from b, skins that bind fewer joints, so a distant character costs less to skin. A dropped joint's influences fold into its nearest kept ancestor joint and each vertex's weights are renormalised; the level's skin is the kept subset of its finest level's joints, in the same order and with the same inverse bind matrices, which is what NSGo Game needs to pose a coarser level with the finest level's skeleton (scenemodel matchLODSkins). A level drops every joint a finer level dropped, and never a joint without a kept ancestor, such as the skeleton's root. A level that drops nothing keeps the finest level's skin. Envelope skins (ObjectDoc.Skin), which pose world-space vertices of their own drawable, are left whole and their objects returned. Every level's report then counts the joints its skins bind.
-func ApplyBoneLOD(b *scenemodel.Built, c *LODGenChain, opts BoneLODOptions) (envelope []string) {
+// ApplyBoneLOD gives the coarser levels of c, built from b, skins that bind fewer joints, so a distant character costs less to skin. A dropped joint's influences fold into its nearest kept ancestor joint and each vertex's weights are renormalised; the level's skin is the kept subset of its finest level's joints, in the same order and with the same inverse bind matrices, which is what NSGo Game needs to pose a coarser level with the finest level's skeleton (scenemodel matchLODSkins). A level drops every joint a finer level dropped, and never a joint without a kept ancestor, such as the skeleton's root. A level that drops nothing keeps the finest level's skin. An envelope skin (ObjectDoc.Skin) is reduced the same way: the export writes it as a glTF skin of its joint objects with the weights its envelopes gave each vertex, so a level gets the same kind of subset glTF skin a .glb model's level gets, still posing world-space vertices. Every level's report then counts the joints its skins bind.
+func ApplyBoneLOD(b *scenemodel.Built, c *LODGenChain, opts BoneLODOptions) {
 	if b == nil || c == nil || len(c.Levels) == 0 {
-		return nil
+		return
 	}
 	base := c.Levels[0].Parts
 	var skins []*scenemodel.Skin
 	users := map[*scenemodel.Skin][]*scenemodel.Drawable{}
 	for _, d := range b.Drawables {
 		if _, ok := base[d]; !ok || d.Skin == nil || len(d.Skin.Joints) == 0 {
-			continue
-		}
-		if d.Skin.WorldSpace {
-			if !slices.Contains(envelope, d.Object) {
-				envelope = append(envelope, d.Object)
-			}
 			continue
 		}
 		if _, ok := users[d.Skin]; !ok {
@@ -89,7 +85,15 @@ func ApplyBoneLOD(b *scenemodel.Built, c *LODGenChain, opts BoneLODOptions) (env
 				continue
 			}
 
-			sub := &scenemodel.Skin{Name: src.Name, Object: src.Object, Doc: src.Doc, Radius: src.Radius}
+			sub := &scenemodel.Skin{Name: src.Name, Object: src.Object, Node: src.Node, Drawable: src.Drawable, Doc: src.Doc.Clone(), Radius: src.Radius, WorldSpace: src.WorldSpace}
+			if sub.Doc != nil && len(src.Doc.Joints) == len(src.Joints) {
+				sub.Doc.Joints = sub.Doc.Joints[:0]
+				for j, id := range src.Doc.Joints {
+					if !removed[j] {
+						sub.Doc.Joints = append(sub.Doc.Joints, id)
+					}
+				}
+			}
 			if sub.Name != "" {
 				sub.Name = lodName(sub.Name, i)
 			}
@@ -164,7 +168,6 @@ func ApplyBoneLOD(b *scenemodel.Built, c *LODGenChain, opts BoneLODOptions) (env
 		lv.Report.Joints, lv.Report.DroppedJoints = joints, dropped[i]
 		c.Reports[i].Joints, c.Reports[i].DroppedJoints = joints, dropped[i]
 	}
-	return envelope
 }
 
 // boneLODSkin is a skin ApplyBoneLOD drops joints from: its joints' indices by node and in an order that visits every joint after its ancestors.
@@ -241,4 +244,145 @@ func skinInverseBind(s *scenemodel.Skin, j int) math3d.Mat4 {
 		return s.InverseBind[j]
 	}
 	return math3d.Mat4Identity()
+}
+
+// levelSkinCut is a reduced level skin ExportLODLevelGLB writes: exported with the joints the level drops appended after its own, so the exporter keeps the whole skeleton, then cut back to its first keep joints (cutLevelSkins).
+type levelSkinCut struct {
+	name   string
+	joints []string
+	keep   int
+}
+
+// levelExportSkins returns the skins a level file exports its drawables with in place of skins, each drawable's reduced skin followed by the joints of the drawable's own skin it drops, and the cuts that bring the written skins back to the reduced ones.
+func levelExportSkins(skins map[*scenemodel.Drawable]*scenemodel.Skin) (map[*scenemodel.Drawable]*scenemodel.Skin, []levelSkinCut) {
+	if len(skins) == 0 {
+		return nil, nil
+	}
+	out := make(map[*scenemodel.Drawable]*scenemodel.Skin, len(skins))
+	made := map[*scenemodel.Skin]*scenemodel.Skin{}
+	var cuts []levelSkinCut
+	for d, sub := range skins {
+		src := d.Skin
+		if sub == nil || src == nil || len(sub.Joints) == len(src.Joints) {
+			out[d] = sub
+			continue
+		}
+		if whole, ok := made[sub]; ok {
+			out[d] = whole
+			continue
+		}
+		whole := &scenemodel.Skin{Name: sub.Name, Object: sub.Object, Node: sub.Node, Drawable: sub.Drawable, Doc: src.Doc, Radius: sub.Radius, WorldSpace: sub.WorldSpace,
+			Joints: slices.Clone(sub.Joints), InverseBind: slices.Clone(sub.InverseBind), JointNodes: slices.Clone(sub.JointNodes)}
+		nodes := len(whole.JointNodes) == len(whole.Joints) && len(src.JointNodes) == len(src.Joints)
+		if !nodes {
+			whole.JointNodes = nil
+		}
+		for j, n := range src.Joints {
+			if slices.Contains(sub.Joints, n) {
+				continue
+			}
+			whole.Joints = append(whole.Joints, n)
+			whole.InverseBind = append(whole.InverseBind, skinInverseBind(src, j))
+			if nodes {
+				whole.JointNodes = append(whole.JointNodes, src.JointNodes[j])
+			}
+		}
+		cut := levelSkinCut{name: whole.Name, keep: len(sub.Joints)}
+		for _, n := range whole.Joints {
+			cut.joints = append(cut.joints, n.Name)
+		}
+		made[sub] = whole
+		cuts = append(cuts, cut)
+		out[d] = whole
+	}
+	return out, cuts
+}
+
+// cutLevelSkins cuts each skin of the binary glTF data that cuts names back to its first keep joints and their inverse bind matrices, removing the dropped matrices from the buffer. The joint nodes stay in the file.
+func cutLevelSkins(data []byte, cuts []levelSkinCut) ([]byte, error) {
+	ed, err := newGLBEditor(data)
+	if err != nil {
+		return nil, fmt.Errorf("lodgen: read level GLB: %w", err)
+	}
+	used := make([]bool, len(cuts))
+	for si := range ed.skins {
+		var name string
+		if raw, ok := ed.skins[si]["name"]; ok {
+			_ = json.Unmarshal(raw, &name)
+		}
+		joints := ed.skinJoints(si)
+		c := slices.IndexFunc(cuts, func(c levelSkinCut) bool {
+			if c.name != name || len(c.joints) != len(joints) {
+				return false
+			}
+			for k, j := range joints {
+				if ed.nodeName(j) != c.joints[k] {
+					return false
+				}
+			}
+			return true
+		})
+		if c < 0 || used[c] {
+			continue
+		}
+		used[c] = true
+		keep := cuts[c].keep
+		ed.setSkinJoints(si, joints[:keep])
+		var acc int
+		if err := json.Unmarshal(ed.skins[si]["inverseBindMatrices"], &acc); err != nil || acc < 0 || acc >= len(ed.accessors) {
+			return nil, fmt.Errorf("lodgen: skin %q has no inverse bind matrices", name)
+		}
+		if err := ed.cutMat4Accessor(acc, keep); err != nil {
+			return nil, fmt.Errorf("lodgen: skin %q: %w", name, err)
+		}
+	}
+	if i := slices.Index(used, false); i >= 0 {
+		return nil, fmt.Errorf("lodgen: the level GLB has no skin %q to cut", cuts[i].name)
+	}
+	return ed.pack()
+}
+
+// cutMat4Accessor keeps the first keep matrices of the MAT4 float accessor acc, which alone reads its buffer view from its start, and removes the rest from the binary chunk, moving the buffer views after them.
+func (e *glbEditor) cutMat4Accessor(acc, keep int) error {
+	var a struct {
+		BufferView *int `json:"bufferView"`
+		ByteOffset int  `json:"byteOffset"`
+		Count      int  `json:"count"`
+	}
+	if err := remarshal(e.accessors[acc], &a); err != nil {
+		return err
+	}
+	if a.BufferView == nil || *a.BufferView < 0 || *a.BufferView >= len(e.bufferViews) || a.ByteOffset != 0 || keep > a.Count {
+		return fmt.Errorf("accessor %d is not a whole buffer view of %d matrices", acc, a.Count)
+	}
+	bv := *a.BufferView
+	var v struct {
+		ByteOffset int `json:"byteOffset"`
+		ByteLength int `json:"byteLength"`
+	}
+	if err := remarshal(e.bufferViews[bv], &v); err != nil {
+		return err
+	}
+	from, to := v.ByteOffset+keep*64, v.ByteOffset+a.Count*64
+	if to > v.ByteOffset+v.ByteLength || to > len(e.bin) {
+		return fmt.Errorf("accessor %d runs past its buffer view", acc)
+	}
+	e.bin = slices.Delete(e.bin, from, to)
+	for i := range e.bufferViews {
+		if i == bv {
+			continue
+		}
+		var o struct {
+			ByteOffset int `json:"byteOffset"`
+		}
+		if err := remarshal(e.bufferViews[i], &o); err != nil {
+			return err
+		}
+		if o.ByteOffset >= to {
+			e.bufferViews[i]["byteOffset"], _ = json.Marshal(o.ByteOffset - (to - from))
+		}
+	}
+	e.bufferViews[bv]["byteLength"], _ = json.Marshal(keep * 64)
+	e.accessors[acc]["count"], _ = json.Marshal(keep)
+	return nil
 }

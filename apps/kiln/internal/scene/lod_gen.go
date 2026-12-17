@@ -274,8 +274,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts LODGenOptions)
 	}, nil
 }
 
-// ExportLODLevelGLB exports a single LOD level from chain as a standalone binary glTF (.glb),
-// restoring b to its original geometry before returning.
+// ExportLODLevelGLB exports a single LOD level from chain as a standalone binary glTF (.glb), restoring b to its original geometry before returning. A level whose skins bind fewer joints (ApplyBoneLOD) still carries its finest level's whole skeleton and every animation channel, so every level file of a character shares one skeleton; only its skins' joints are the subset.
 func ExportLODLevelGLB(b *scenemodel.Built, level LODGenLevel, anims []scenemodel.GLBAnimation) ([]byte, error) {
 	if b == nil {
 		return nil, fmt.Errorf("lodgen: built scene is nil")
@@ -284,10 +283,14 @@ func ExportLODLevelGLB(b *scenemodel.Built, level LODGenLevel, anims []scenemode
 	defer restore()
 
 	RestoreLODParts(level.Parts)
-	defer swapLODSkins(level.Skins)()
+	skins, cuts := levelExportSkins(level.Skins)
+	defer swapLODSkins(skins)()
 	data, _, err := ExportGLB(b, anims)
 	if err != nil {
 		return nil, err
+	}
+	if len(cuts) > 0 {
+		return cutLevelSkins(data, cuts)
 	}
 	return data, nil
 }
