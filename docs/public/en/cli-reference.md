@@ -4202,6 +4202,7 @@ kiln glbopt [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-draw-calls n` |  | fail if optimized draw calls exceed n (0 disables) |
 | `-max-kb f` |  | fail if optimized GLB size exceeds f KB (0 disables) |
+| `-max-verts n` | `65535` | split each primitive with more than n vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole) |
 | `-merge-by-material` | `true` | deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call |
 | `-o file` |  | output GLB file (default out/\<name>-optimized.glb) |
 | `-pos-eps metres` | `1e-05` | spatial position epsilon in metres for -dedup-verts |

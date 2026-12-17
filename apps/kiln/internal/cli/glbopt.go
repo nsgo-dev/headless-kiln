@@ -41,6 +41,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		stripColors     bool
 		stripTangents   bool
 		cacheOpt        bool
+		maxVerts        int
 		maxDrawCalls    int
 		maxKB           float64
 		asJSON          bool
@@ -54,6 +55,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&stripColors, "strip-colors", false, "strip vertex color attributes (COLOR_0)")
 	fs.BoolVar(&stripTangents, "strip-tangents", false, "strip vertex tangent attributes (TANGENT)")
 	fs.BoolVar(&cacheOpt, "cache-opt", true, "reorder triangle indices (Forsyth LRU) and compact vertices in first-use order for GPU vertex cache locality")
+	fs.IntVar(&maxVerts, "max-verts", author.DefaultGLBOptMaxVerts, "split each primitive with more than `n` vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole)")
 	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "fail if optimized draw calls exceed `n` (0 disables)")
 	fs.Float64Var(&maxKB, "max-kb", 0, "fail if optimized GLB size exceeds `f` KB (0 disables)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -64,6 +66,9 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(posEps) || math.IsInf(posEps, 0) || posEps < 0 {
 			return usagef("-pos-eps must be >= 0, got %v", posEps)
+		}
+		if maxVerts < 0 || (maxVerts > 0 && maxVerts < 3) {
+			return usagef("-max-verts must be 0 or at least 3, got %d", maxVerts)
 		}
 		if maxDrawCalls < 0 {
 			return usagef("-max-draw-calls must be >= 0, got %d", maxDrawCalls)
@@ -127,6 +132,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			StripTangents:     stripTangents,
 			CacheOpt:          cacheOpt,
 			CacheSize:         scene.DefaultOptimizeCacheSize,
+			MaxVerts:          maxVerts,
 			MaxDrawCalls:      maxDrawCalls,
 			MaxKB:             maxKB,
 		}
