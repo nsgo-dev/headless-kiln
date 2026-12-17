@@ -27,6 +27,8 @@ type glboptResult struct {
 	result
 	Input string `json:"input"`
 	File  string `json:"file,omitempty"`
+	// ImportSidecar is the import sidecar written beside File with the thresholds of the LOD chain the input holds.
+	ImportSidecar string `json:"importSidecar,omitempty"`
 	author.GLBOptReport
 }
 
@@ -94,7 +96,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			Input:  inPath,
 		}
 
-		sc, ds, err := loadMeshInput(inPath)
+		sc, ds, lods, err := loadGLBOptInput(inPath)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -137,12 +139,18 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			MaxKB:             maxKB,
 		}
 
-		rep, err := author.OptimizeBuiltGLB(sc.Built, opts)
+		rep, err := author.OptimizeBuiltGLBLevels(sc.Built, opts, func(d *scenemodel.Drawable) bool {
+			return d.Node != nil && lods.Member(d.Node.Name)
+		})
 		if err != nil {
 			return err
 		}
 
 		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		if err != nil {
+			return err
+		}
+		outBytes, chains, err := scene.RepackGLBLODs(outBytes, lods)
 		if err != nil {
 			return err
 		}
@@ -153,6 +161,9 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
+		if doc.ImportSidecar, err = writeGLBOptLODSidecar(inPath, out, lods, chains.FirstChain()); err != nil {
+			return err
+		}
 		author.EvaluateGLBOptBudget(&rep, bytesBefore, len(outBytes), opts)
 		doc.File = out
 		doc.GLBOptReport = rep
