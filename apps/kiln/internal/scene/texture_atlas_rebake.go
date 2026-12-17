@@ -37,7 +37,11 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materi
 		refMetal   float32
 		ds         []diag.Diagnostic
 	)
-	for _, d := range b.Drawables {
+	scan := b
+	if opts.RebakeSource != nil {
+		scan = opts.RebakeSource
+	}
+	for _, d := range scan.Drawables {
 		if d == nil {
 			continue
 		}
@@ -68,7 +72,7 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materi
 		return res, errors.New("atlas: model has no visible mesh parts to combine")
 	}
 
-	src := rebakeSource(b)
+	src := rebakeSource(scan)
 
 	// Every visible part draws with one placeholder material until the bake binds the atlas onto it; its old UVs and tangents go, as the unwrap replaces them. A part keeps its detail levels through the joins, which leave such a part whole, and its finest mesh with the UVs the source was read through is kept for carrying the new UVs onto its coarser levels.
 	placeholder := scenemodel.Material{Name: "atlas_material", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: refRough, Metallic: refMetal}
@@ -141,13 +145,17 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materi
 
 	// The source and target are the same surface, so a short cage reaches it without crossing a neighbouring part, and AO rays shorter than their own offset leave the material's occlusion alone.
 	diagLen := rebakeDiagonal(src)
+	cage, reach := 1e-3*diagLen, 2e-3*diagLen
+	if opts.RebakeSource != nil && opts.RebakeReach > 0 {
+		cage, reach = opts.RebakeReach, opts.RebakeReach
+	}
 	bake, err := BakeMaps(src, b, BakeMapsOptions{
 		Size:       size,
 		Maps:       BakeMapSet{BaseColor: true, Normal: hasNormal, ORM: hasORM, Emissive: opts.Emissive, Opacity: opts.Opacity},
 		Margin:     opts.Margin,
 		MarginSet:  true,
-		CageOffset: 1e-3 * diagLen,
-		MaxRayDist: 2e-3 * diagLen,
+		CageOffset: cage,
+		MaxRayDist: reach,
 		AOSamples:  1,
 		AODistance: 1e-12,
 		Name:       "atlas",
