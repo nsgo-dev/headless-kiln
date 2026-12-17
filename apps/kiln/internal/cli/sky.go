@@ -57,12 +57,14 @@ func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
 		exposureEV   float64
 		tonemap      = "aces"
 		asJSON       bool
+		sunAt        sunAtFlags
 	)
 	fs.StringVar(&out, "o", "", "output equirectangular skybox `file` (.hdr, .exr or .png; required)")
 	fs.Var(&sz, "size", "output skybox size `WxH` (default 512x256)")
 	fs.StringVar(&preset, "preset", "", "sky atmosphere `preset`: noon, golden-hour, sunset, overcast or twilight (explicit sun/atmosphere flags override)")
 	fs.Float64Var(&sunElevation, "sun-elevation", def.SunElevationDeg, "sun elevation angle above the horizon in `degrees` (-5..90)")
 	fs.Float64Var(&sunAzimuth, "sun-azimuth", def.SunAzimuthDeg, "sun azimuth angle in `degrees` (0..360; 0=+X, 90=+Z)")
+	sunAt.define(fs)
 	fs.BoolVar(&sunDisc, "sun-disc", def.SunDisc, "render the visible solar disc with limb darkening")
 	fs.Float64Var(&sunSize, "sun-size", def.SunSizeDeg, "angular diameter of the solar disc in `degrees` (default 0.545)")
 	fs.Float64Var(&sunIntensity, "sun-intensity", def.SunIntensity, "direct solar disc and sun intensity `scale` (non-negative)")
@@ -117,6 +119,15 @@ func defineSky(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if set["sun-azimuth"] {
 			opts.SunAzimuthDeg = sunAzimuth
+		}
+		pos, placed, err := sunAt.position(set)
+		if err != nil {
+			return err
+		}
+		if placed {
+			if err := applySunAt(&opts, pos); err != nil {
+				return usagef("%v", err)
+			}
 		}
 		if set["sun-disc"] {
 			opts.SunDisc = sunDisc
