@@ -38,6 +38,7 @@ type GLBOptOptions struct {
 	StripTangents     bool
 	CacheOpt          bool
 	CacheSize         int
+	MaxVerts          int
 	MaxDrawCalls      int
 	MaxKB             float64
 }
@@ -53,6 +54,7 @@ func DefaultGLBOptOptions() GLBOptOptions {
 		AreaEps:           DefaultGLBOptAreaEps,
 		CacheOpt:          true,
 		CacheSize:         scene.DefaultOptimizeCacheSize,
+		MaxVerts:          DefaultGLBOptMaxVerts,
 	}
 }
 
@@ -71,6 +73,8 @@ type GLBOptReport struct {
 	ByteSavingsPercent float64  `json:"byteSavingsPercent"`
 	ACMRBefore         float64  `json:"acmrBefore"`
 	ACMRAfter          float64  `json:"acmrAfter"`
+	SplitPrimitives    int      `json:"splitPrimitives,omitempty"`
+	MaxPrimitiveVerts  int      `json:"maxPrimitiveVertices"`
 	Passed             bool     `json:"passed"`
 	FailureReasons     []string `json:"failureReasons,omitempty"`
 }
@@ -90,6 +94,9 @@ func (o *GLBOptOptions) normalize() error {
 	}
 	if o.CacheSize > scene.MaxOptimizeCacheSize {
 		o.CacheSize = scene.MaxOptimizeCacheSize
+	}
+	if o.MaxVerts < 0 || (o.MaxVerts > 0 && o.MaxVerts < 3) {
+		return fmt.Errorf("glbopt: max-verts must be 0 or at least 3, got %d", o.MaxVerts)
 	}
 	if o.MaxDrawCalls < 0 {
 		return fmt.Errorf("glbopt: max-draw-calls must be >= 0, got %d", o.MaxDrawCalls)
@@ -180,7 +187,14 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 		}
 	}
 
-	// 4. Prune parts that became empty and detach unused leaf nodes.
+	// 4. Split primitives over the vertex limit so every primitive takes 16-bit indices.
+	split, err := splitGLBParts(b, opts.MaxVerts)
+	if err != nil {
+		return GLBOptReport{}, err
+	}
+	rep.SplitPrimitives = split
+
+	// 5. Prune parts that became empty and detach unused leaf nodes.
 	pruneEmptyGLBDrawables(b)
 
 	// Reassign sequential mesh IDs and refresh scene counts.
@@ -200,6 +214,14 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 	b.Materials = len(finalMats)
 
 	rep.DrawCallsAfter, rep.MaterialsAfter, rep.VerticesAfter, rep.TrianglesAfter, rep.ACMRAfter = measureGLBOptScene(b, opts.CacheSize)
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			rep.MaxPrimitiveVerts = max(rep.MaxPrimitiveVerts, len(d.Parts[pi].Mesh.Positions))
+		}
+	}
 	return rep, nil
 }
 
