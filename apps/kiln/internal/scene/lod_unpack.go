@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level loses its own morph targets and material on export, so UnpackGLBLODs keeps every level a drawable of its own, as AddLODSiblings made it.
+// lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level loses its own morph targets and material on export, so UnpackGLBLODs keeps every level a drawable of its own, as AddLODSiblings made it. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/4044.
 const lodLevelMark = "~kiln-level"
 
 // GLBLODChains are the LOD chains of a binary glTF that UnpackGLBLODs read back, for RepackGLBLODs to write in the same layout.
@@ -30,7 +30,7 @@ func (c GLBLODChains) Member(name string) bool {
 	return strings.Contains(name, lodLevelMark) || slices.Contains(c.Bases, name)
 }
 
-// UnpackGLBLODs returns glb with every LOD chain laid out as AddLODSiblings lays one out before it is written, each coarser level a node of its own beside its finest one, and the chains it found. MSFT_lod alternates, with any face decals WriteGLBMSFTLOD moved under the levels of the body they lie on, go back beside their finest node; an empty alternate, which stands for a level the node draws nothing at, is left out. Coarser levels get names NSGo Game does not pair, so it loads each as a drawable of its own; RepackGLBLODs gives them their names back. A file without chains comes back unchanged.
+// UnpackGLBLODs returns glb with every LOD chain laid out as AddLODSiblings lays one out before it is written, each coarser level a node of its own beside its finest one, and the chains it found. MSFT_lod alternates, with any face decals WriteGLBMSFTLOD moved under the levels of the body they lie on, go back beside their finest node; an empty alternate, which stands for a level the node draws nothing at, is left out. Coarser levels get names NSGo Game does not pair, so it loads each as a drawable of its own; RepackGLBLODs gives them their names back. A file without chains comes back unchanged. The pinned NSGo Game predates its MSFT_lod reader (https://github.com/nsgo-dev/nsgo-game/issues/3918), so the alternates are moved here.
 func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 	var c GLBLODChains
 	doc, bin, err := glbParts(glb)
