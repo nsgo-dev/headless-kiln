@@ -2015,6 +2015,7 @@ kiln export [flags] <scene.yaml>
 | `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out |
 | `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
+| `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16 |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
 | `-texture-format format` | `keep` | format of the .glb's textures: keep, png, or jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG |
 | `-unit unit` |  | length unit of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx) |
