@@ -50,6 +50,7 @@ func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&opts.Thickness, "thickness", author.DefaultMaskExtractThickness, "shell thickness in `metres`; 0 keeps the region as an open surface")
 	fs.Float64Var(&opts.Offset, "offset", author.DefaultMaskExtractOffset, "shell placement `f` in [-1, 1]: +1 over the source surface, -1 under it, 0 centred")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-maskextract.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -148,7 +149,7 @@ func defineMaskExtract(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return fail(err)
 			}

@@ -43,6 +43,7 @@ func defineEdgeSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-edgesplit.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&angleDeg, "angle", author.DefaultEdgeSplitAngleDeg, "dihedral crease angle threshold in `degrees` (0-180); edges sharper than this are split")
 	fs.BoolVar(&splitUVSeams, "split-uv-seams", false, "also split edges where UV coordinates are discontinuous across adjacent triangles")
 	fs.BoolVar(&reweld, "reweld", true, "group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle")
@@ -114,7 +115,7 @@ func defineEdgeSplit(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

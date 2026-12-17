@@ -60,6 +60,7 @@ func defineBoolean(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultBooleanHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
 	fs.BoolVar(&repair, "repair", true, "automatically weld, orient and close non-watertight input meshes before boolean")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<base>-<op>.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -170,7 +171,7 @@ func defineBoolean(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(resSc.Built, format, basePath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(resSc.Built, format, basePath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

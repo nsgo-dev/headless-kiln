@@ -63,6 +63,7 @@ func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&bevelAngle, "bevel-angle", 30, "minimum dihedral angle in `degrees` for sharp-edge bevel selection")
 	fs.BoolVar(&repair, "repair", true, "automatically weld, orient and close non-watertight input meshes before CSG")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-<op>.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -170,7 +171,7 @@ func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, basePath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, basePath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

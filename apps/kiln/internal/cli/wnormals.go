@@ -46,6 +46,7 @@ func defineWNormals(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-wnormals.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&modeStr, "mode", string(author.WeightedNormalsFaceArea), "weighting `mode`: face-area, corner-angle, or area-angle")
 	fs.IntVar(&weight, "weight", author.DefaultWeightedNormalsWeight, fmt.Sprintf("face-area dominance `weight` (%d-%d: 50 strong bias, 100 near-exclusive dominant face)", author.MinWeightedNormalsWeight, author.MaxWeightedNormalsWeight))
 	fs.BoolVar(&keepSharp, "keep-sharp", true, "split smooth normal fans across sharp edges exceeding -sharp-angle")
@@ -137,7 +138,7 @@ func defineWNormals(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

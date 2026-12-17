@@ -823,6 +823,7 @@ kiln cage [flags] <low-poly-file>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-high file` |  | optional high-poly mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) to auto-fit the cage envelope around |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output cage mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-cage.glb) |
@@ -996,6 +997,7 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-remeshed.glb) |
 | `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
@@ -1018,6 +1020,7 @@ kiln optimize [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-cache-size N` | `16` | FIFO post-transform vertex cache size N for ACMR/ATVR reporting (1-128) |
 | `-dedup` |  | merge vertices whose position, normal, tangent, UV, color, skin and morph deltas match exactly before reordering |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-optimized.glb) |
 | `-overdraw factor` |  | after cache ordering, draw triangle clusters outside-in to cut pixel overdraw, letting ACMR grow by up to factor (1-3, typically 1.05; 0 disables) |
@@ -1103,6 +1106,7 @@ kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-stacked.glb) |
 | `-stack file` |  | modifier stack YAML file (\*.modifiers.yaml) defining vertexGroups and ordered modifiers |
@@ -1119,6 +1123,7 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-apply-transforms` |  | bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled, except that a skinned or animated .glb written as .glb keeps its nodes, bones and clips) |
 | `-cursor x,y,z` |  | world-space point x,y,z moved to (0, 0, 0) when -origin cursor is set |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fit-height metres` |  | scale uniformly so total Y height equals target metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-pivot.glb) |
@@ -1141,6 +1146,7 @@ kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-attrs attributes` | `normals` | comma-separated attributes to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-from file` |  | source mesh or scene file (.glb, .gltf, .obj, .stl or \*.scene.yaml) to sample attributes from |
 | `-from-bounds` |  | alias for -from-sphere |
 | `-from-sphere` |  | transfer smooth radial normals from the target mesh's own bounding ellipsoid instead of a source file |
@@ -1166,6 +1172,7 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-b field` |  | field to pack into the blue channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-bake field` |  | single field to bake into RGB (ao, curvature, dirty, height, slope, position, normal, random, solid or solid:#rrggbb\[aa\]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a |
 | `-color #rrggbb` |  | uniform #rrggbb or \`#rrggbbaa\` hex colour for solid mode (default #ffffff) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-g field` |  | field to pack into the green channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-invert` |  | invert RGB channels (1 - c) after baking and smoothing |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1189,6 +1196,7 @@ kiln csg [flags] <base.glb|.gltf|.obj|.stl>
 | `-bevel-angle degrees` | `30` | minimum dihedral angle in degrees for sharp-edge bevel selection |
 | `-bevel-segments N` | `1` | bevel profile segments N (1 = flat chamfer, >= 2 = circular fillet) |
 | `-bevel-width metres` |  | edge bevel offset width in metres (required for -op bevel; optional post-boolean bevel) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-\<op>.glb) |
 | `-op operation` |  | CSG operation: union, subtract, intersect or bevel |
@@ -1207,6 +1215,7 @@ kiln fracture [flags] <input.glb|.gltf|.obj|.stl>
 | --- | --- | --- |
 | `-density kg/m^3` | `1000` | material density in kg/m^3 used to compute each shard's mass (> 0) |
 | `-explode metres` |  | outward visual preview offset in metres (>= 0) from the mesh center |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-impact x,y,z` |  | optional impact point x,y,z in metres to cluster smaller shards around |
 | `-impact-bias float` | `0.7` | clustering strength in \[0, 1\] around -impact (used when -impact is set) |
 | `-inner-color #rrggbb` | `#c4b9a8` | sRGB hex #rrggbb color for newly created interior cut faces (material fracture\_inner) |
@@ -1234,6 +1243,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-color-texture size` | `auto` | bake the blended colours into a base-colour texture of size texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 4096 (forces -unwrap-uv; bakes only when the colours differ) |
 | `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1), instead of the file's triangles (excludes -target-tris) |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb, .fbx or USD sculpt with a normal detail layer), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
@@ -1336,6 +1346,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-collision shape` |  | add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: shape hull (one convex hull), box (an oriented box), capsule, decompose\[:N\] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones\[:capsule\|box\] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named \<bone>-capsulecolonly or \<bone>-boxcolonly); every hull keeps at most 256 corners |
 | `-critique` |  | emit craftsmanship warnings for intersecting parts, near-gaps and thin walls |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-ground` |  | shift assembly vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>.glb) |
@@ -1359,6 +1370,7 @@ kiln assemble [flags] <file.assembly.yaml>
 | --- | --- | --- |
 | `-exclude ids` |  | comma-separated part ids to omit from exported drawables while keeping them as fit/skin references |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output combined mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>.glb) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
@@ -2061,6 +2073,7 @@ kiln export [flags] <scene.yaml>
 | `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame |
 | `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples (default the first) |
 | `-deform-only` |  | strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
 | `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -2788,6 +2801,7 @@ kiln seam [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-all` |  | run full game-mesh cleanup: weld, clean, fill-holes, recalc-normals and weighted-normals |
 | `-clean` |  | remove zero-area/sliver triangles, duplicate faces and unreferenced loose vertices |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill-holes` |  | detect open boundary edge loops up to -max-hole-edges and cap them via ear-clipping or centroid fan |
 | `-hard-angle degrees` | `45` | dihedral angle threshold in degrees (0-180) above which -weighted-normals splits sharp edges |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -2880,6 +2894,7 @@ kiln foliage [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-bake-pivot` |  | encode each connected leaf island's pivot position into TEXCOORD\_1 |
 | `-bend-power p` | `1` | radial trunk-to-tip branch bend exponent p for COLOR\_0.G (G = r^p) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-blend factor` | `0.75` | blend weight factor (0-1) for -spherical-normals |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-foliage.glb) |
@@ -3879,6 +3894,7 @@ kiln deform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-axis axis` | `y` | primary deformation axis: x, y or z |
 | `-crease-angle degrees` | `45` | dihedral angle threshold in degrees (0-180) for recomputing smooth/creased vertex normals |
 | `-factor factor` |  | strength factor for taper (default 0.5; >0 narrows top, \<0 flares), inflate (default 0.1) and spherify (default 1.0 in \[0, 1\]) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-frequency frequency` | `1` | spatial frequency in cycles per metre for wave and noise |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-grounded` |  | re-seat the deformed mesh's minimum Y back to its original floor height |
@@ -3902,6 +3918,7 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-audit` |  | audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol |
 | `-axis axis` | `x` | symmetry plane normal axis: x, y or z |
 | `-bisect` |  | clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-flip-u` |  | flip mirrored UV.u coordinate as 1 - u |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
@@ -4003,6 +4020,7 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-axis axis` | `y` | primary rotation/helix axis (x, y or z) for radial and spiral modes |
 | `-count N` | `3` | number of copies N (>= 1) for linear, radial and spiral modes |
 | `-end-cap file` |  | linear mode: mesh or scene file placed one step after the last copy, in its own coordinates |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fit-length metres` |  | linear mode: make as many copies as fit metres from the first copy's origin to the last, replacing -count (Blender Fit Length) |
 | `-grid nx,ny,nz` | `2,1,2` | 2D/3D lattice counts nx,ny,nz for grid mode |
 | `-height metres` | `1` | total axial displacement in metres for spiral mode |
@@ -4061,6 +4079,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-affect target` | `edges` | bevel target: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1) |
 | `-angle degrees` | `30` | dihedral angle threshold in degrees (0-180) above which sharp manifold edges are beveled |
 | `-clamp-overlap` | `true` | clamp bevel width per part so beveled edges never self-intersect on short edges |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill-rim` | `true` | with -solidify, stitch open boundary loops with UV-mapped rim quads |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-beveled.glb) |
@@ -4081,6 +4100,7 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-crease-angle degrees` | `180` | dihedral angle threshold in degrees (0-180) above which edges are marked as sharp creases; 180 smooths all edges |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels levels` | `1` | subdivision levels (1-4) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-subdiv.glb) |
@@ -4160,6 +4180,7 @@ kiln boolean [flags] <base.glb> <cutter.glb>
 | `-auto-uv` | `true` | generate world-scale triplanar UVs on cut faces (and faces without UVs) |
 | `-cut-color #RRGGBB` |  | sRGB hex color #RRGGBB for the cut-face material |
 | `-cut-material name` |  | material slot name assigned to faces originating from the cutter surface |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `45` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<base>-\<op>.glb) |
@@ -4257,6 +4278,7 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color-var strength` | `0.08` | per-face lightness and warmth variation strength in \[0, 1\] baked into COLOR\_0 |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-flat-shade` | `true` | split shared vertices per triangle and assign exact geometric face normals |
 | `-gradient-bottom #RRGGBB` |  | optional #RRGGBB vertical gradient color at the bottom of the model |
 | `-gradient-top #RRGGBB` |  | optional #RRGGBB vertical gradient color at the top of the model |
@@ -4358,6 +4380,7 @@ kiln shrinkwrap [flags] <source.glb> <target.glb>
 | `-axis direction` | `normal` | raycast direction for -mode project: +x, -x, +y, -y, +z, -z or normal |
 | `-blend factor` | `1` | blend factor in \[0, 1\] between original and wrapped positions (1 = full conform) |
 | `-both-sides` |  | in -mode project, cast rays in both +axis and -axis directions and keep the nearest hit |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `45` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-dist metres` |  | maximum snap or projection distance in metres (0 = unlimited) |
@@ -4379,6 +4402,7 @@ kiln wire [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-color #RRGGBB` | `#b8c4d0` | wireframe material sRGB hex colour #RRGGBB |
 | `-emissive f` |  | wireframe emissive intensity multiplier f (>= 0) scaled by -color for glowing hologram wireframes |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-joints` | `true` | place spherical joint hubs at every vertex where struts meet so angled junctions have no gaps |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic f` | `0.6` | wireframe material PBR metallic factor f in \[0, 1\] |
@@ -4803,6 +4827,7 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-even` | `true` | Blender Even Thickness mode: scale corner displacement by 1/max(cos(theta), 0.25) to preserve uniform wall thickness |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-flip-normals` |  | invert output triangle winding and recomputed outward normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `simple` | Blender Solidify mode: simple offsets each vertex along its averaged normal; complex splits vertices where three or more faces meet, solving each wedge's offset planes so every face keeps the thickness and the shell stays closed (implies -even) |
@@ -4826,6 +4851,7 @@ kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-axes xyz` | `xyz` | subset of xyz axes to allow vertex movement along (e.g. y for terrain height smoothing) |
 | `-beta weight` | `0.5` | volume push-back weight in \[0, 1\] for -mode hc |
 | `-factor factor` | `0.5` | smoothing strength factor in \[0, 1\] |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
 | `-iterations iterations` | `5` | smoothing iterations (1-200) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -4846,6 +4872,7 @@ kiln displace [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-direction direction` | `normal` | displacement direction: normal, x, y, z or radial |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-midlevel value` | `0.5` | neutral height value in \[0, 1\] producing zero displacement (\< carves inward, > pushes outward) |
@@ -4959,6 +4986,7 @@ kiln planar [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-angle degrees` | `5` | maximum dihedral angle in degrees (0-180) between coplanar triangles |
 | `-collinear-angle degrees` | `1` | maximum boundary turning angle in degrees (0-180) for dissolving collinear boundary vertices |
 | `-delimit-uv` | `true` | preserve UV seams and non-linear UV boundaries across planar regions |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-planar.glb) |
 | `-recalc-normals` |  | recompute area-weighted vertex normals after planar decimation |
@@ -5019,6 +5047,7 @@ kiln normalxfer [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-blend factor` | `1` | spherical blend factor in \[0, 1\] between original and transferred normals (1 = full transfer) |
 | `-center x,y,z` |  | optional x,y,z center override for radial or hemisphere mode (defaults to bounding-box center, or bottom-center for hemisphere) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-dist metres` |  | maximum distance in metres from the source proxy beyond which vertices keep their original normals (0 = unlimited) |
 | `-mode mode` |  | normal transfer mode: nearest-surface, nearest-vertex, radial or hemisphere (default nearest-surface with -source, else radial) |
@@ -5223,6 +5252,7 @@ kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-coplanar-angle degrees` | `1` | angle threshold in degrees (0-90) for grouping coplanar triangles into logical planar faces |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-sharp` | `true` | split smooth normal fans across sharp edges exceeding -sharp-angle |
 | `-mode mode` | `face-area` | weighting mode: face-area, corner-angle, or area-angle |
@@ -5246,6 +5276,7 @@ kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-axis axis` | `y` | cylinder axis for -shape cylinder: x, y, or z |
 | `-center x,y,z` |  | optional x,y,z cast center override in metres (default mesh bounding-box center) |
 | `-factor factor` | `0.5` | blend factor toward target shape (supports negative and >1 overshoot values) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-limit-radius metres` |  | maximum distance from center in metres for vertices to be affected (0 = unlimited) |
@@ -5291,6 +5322,7 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-dir direction` | `+x` | travel direction for linear and gerstner modes (+x, -x, z, -z, xz or x,y,z) |
 | `-dir-angle angle` |  | travel angle in degrees within the plane perpendicular to -axis (overrides -dir) |
 | `-falloff-radius radius` |  | smoothstep cutoff radius in metres (>= 0, 0 = unlimited) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `radial` | wave propagation mode: radial, linear or gerstner |
@@ -5313,6 +5345,7 @@ kiln triplanar [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normalize` |  | remap projected UVs into \[0, 1\] while preserving aspect ratio |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-triplanar.glb) |
@@ -5395,6 +5428,7 @@ kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-angle degrees` | `30` | dihedral crease angle threshold in degrees (0-180); edges sharper than this are split |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-edgesplit.glb) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after splitting and smooth-group normal calculation |
@@ -5453,6 +5487,7 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-angle angle` | `45` | total bend or twist angle in degrees (used by bend and twist) |
 | `-axis axis` | `y` | primary deformation axis: y, x or z |
 | `-factor factor` | `0.5` | deformation factor (used by taper and stretch) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -axis to clamp deformation |
@@ -7683,6 +7718,7 @@ kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-at coordinate` |  | world coordinate of the -axis plane |
 | `-axis axis` |  | cut every ring with an edge crossing the plane axis = -at: x, y or z |
 | `-cuts int` | `1` | evenly spaced loops to insert per ring (1-256) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-near x,y,z` |  | cut the ring of the quad edge closest to this world x,y,z point |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-loopcut.glb) |
@@ -7703,6 +7739,7 @@ kiln lattice [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-axis axis` | `y` | preset long axis: x, y or z |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-group substrings` |  | deform only objects whose object or node name contains one of these comma-separated substrings; the lattice fits them alone |
 | `-interp interpolation` | `bspline` | interpolation between control points: linear, cardinal, catmull-rom or bspline |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7723,6 +7760,7 @@ kiln unsubdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-iterations n` | `1` | subdivision levels n to reverse (1-10); one equals two of Blender's Un-Subdivide iterations |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-unsubdiv.glb) |
@@ -7738,6 +7776,7 @@ kiln quadify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-face-angle degrees` | `40` | maximum angle in degrees (0-180) between the normals of two triangles that join; 180 disables the check |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-materials` |  | do not join triangles with different materials |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-quadify.obj); .obj writes quad faces, other formats keep the paired triangles next to each other |
@@ -8049,6 +8088,7 @@ kiln quadremesh [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-edge-length length` |  | target quad edge length in world units, instead of -faces |
 | `-faces count` | `5000` | target count of output faces over all parts (6-1000000) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-quadremesh.obj); .obj writes quad faces, other formats keep each quad's two triangles next to each other |
 | `-preserve-boundary` | `true` | align the quads to open boundaries and keep vertices on them |
@@ -8120,6 +8160,7 @@ kiln text3d [flags]
 | `-char-spacing factor` | `1` | advance factor of every character |
 | `-color #rrggbb` | `#e8e8e8` | sRGB #rrggbb of the front and back faces |
 | `-extrude depth` | `0.1` | depth in metres the text extends each way along Z, so it is twice this thick |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill string` | `both` | which caps to close: both, front, back, none |
 | `-font file` | `regular` | TrueType or OpenType font file, or an embedded Go font: regular, bold, italic, bolditalic, mono, monobold |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8247,6 +8288,7 @@ kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anchor region` |  | pinned region: a -groups vertex group name, box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r (repeatable; required) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-groups file` |  | YAML file whose vertexGroups (the \*.modifiers.yaml format of kiln stack) name regions for -anchor and -handle |
 | `-handle region` |  | moved region, in the same forms as -anchor (repeatable; required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8349,6 +8391,7 @@ kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-center x,y,z` |  | world-space x,y,z point used as -target's origin would be |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-invert-vgroup` |  | use 1 - the -vgroup weight |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mix mode` | `copy` | how new normals combine with the existing ones: mode copy, add, subtract or multiply |
@@ -8639,6 +8682,7 @@ kiln beautify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-angle degrees` | `5` | largest angle in degrees (0-180) between the two triangles of a pair, before and after the flip, that may flip |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-beautify.glb) |
 | `-shortest-diagonal` |  | prefer the shorter diagonal instead of the larger minimum angle (Blender Rotate Edge, Shortest Diagonal) |
@@ -8687,6 +8731,7 @@ kiln maskextract [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-invert` |  | extract the unmasked region instead (1 - w) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mask channel` |  | mask channel: joint:\<name> (that joint's skin weights), color:r\|g\|b\|a (a COLOR\_0 channel, such as one kiln vcolor baked from curvature or AO), box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r in world units (required) |
@@ -8741,6 +8786,7 @@ kiln knife [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-axis string` | `+z` | side the outlines are seen from: +x, -x, +y, -y, +z or -z |
 | `-circle u,v,radius[,segments]` |  | circular outline u,v,radius\[,segments\] (16 segments by default); repeatable |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep string` | `all` | faces to keep: all (just cut), outside (punch holes) or inside (keep the cut piece) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-knife.glb) |
@@ -9125,6 +9171,7 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
 | `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -9207,6 +9254,7 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
 | `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
@@ -10225,6 +10273,7 @@ kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels count` | `1` | subdivision level count (1-4, used by subdivide) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-topo.glb) |
@@ -10284,6 +10333,7 @@ kiln unwrap [flags] <input.glb>
 | --- | --- | --- |
 | `-axis axis` | `y` | projection axis: y, x, or z |
 | `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (required) |

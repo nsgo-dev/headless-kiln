@@ -39,6 +39,7 @@ func defineUnsubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-unsubdiv.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.IntVar(&iterations, "iterations", author.DefaultUnsubdivIterations, fmt.Sprintf("subdivision levels `n` to reverse (1-%d); one equals two of Blender's Un-Subdivide iterations", author.MaxUnsubdivIterations))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +100,7 @@ func defineUnsubdiv(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

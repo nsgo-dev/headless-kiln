@@ -48,6 +48,7 @@ func defineLattice(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-lattice.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&resStr, "res", "2,2,2", "control points along x,y,z as `u,v,w`, each 1-64")
 	fs.StringVar(&interp, "interp", defaults.Interp, "`interpolation` between control points: linear, cardinal, catmull-rom or bspline")
 	fs.StringVar(&preset, "preset", defaults.Preset, "procedural control-point `displacement`: none, bulge, pinch, taper or twist")
@@ -137,7 +138,7 @@ func defineLattice(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

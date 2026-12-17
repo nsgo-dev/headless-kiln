@@ -89,6 +89,7 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&startCapPath, "start-cap", "", "linear mode: mesh or scene `file` placed one step before the first copy, in its own coordinates")
 	fs.StringVar(&endCapPath, "end-cap", "", "linear mode: mesh or scene `file` placed one step after the last copy, in its own coordinates")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-array.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -295,7 +296,7 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

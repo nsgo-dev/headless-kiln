@@ -51,6 +51,7 @@ func defineDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-<op>.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&opStr, "op", "", "deformation `operation`: bend, taper, twist, inflate, spherify, wave or noise (required)")
 	fs.StringVar(&axisStr, "axis", string(author.DeformAxisY), "primary deformation `axis`: x, y or z")
 	fs.Float64Var(&angle, "angle", 0, "angle in `degrees` for bend (default 45) and twist (default 90)")
@@ -173,7 +174,7 @@ func defineDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

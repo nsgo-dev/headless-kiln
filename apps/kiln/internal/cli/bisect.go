@@ -57,6 +57,7 @@ func defineBisect(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&fill, "fill", true, "cap newly created cross-section boundary loops on the cutting plane")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after slicing and capping")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-bisected.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -156,7 +157,7 @@ func defineBisect(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

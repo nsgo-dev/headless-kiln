@@ -22,6 +22,8 @@ type SolidOptions struct {
 	MTL string
 	// MapPrefix names the material map PNGs EncodeFBX writes beside its file, <MapPrefix>_<material>_<map>.png; empty embeds them in the FBX.
 	MapPrefix string
+	// FBXSmoothing is the smoothing EncodeFBX writes; empty is FBXSmoothingFace.
+	FBXSmoothing FBXSmoothing
 	// Name names the STEP file in its header.
 	Name string
 	// MaterialNames names materials by Part.MaterialID; a material without a name is called after its sRGB colour.

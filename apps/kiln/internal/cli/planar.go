@@ -43,6 +43,7 @@ func definePlanar(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON            bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-planar.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&angleDeg, "angle", author.DefaultPlanarAngleDeg, "maximum dihedral angle in `degrees` (0-180) between coplanar triangles")
 	fs.Float64Var(&collinearAngleDeg, "collinear-angle", author.DefaultPlanarCollinearAngleDeg, "maximum boundary turning angle in `degrees` (0-180) for dissolving collinear boundary vertices")
 	fs.BoolVar(&delimitUV, "delimit-uv", true, "preserve UV seams and non-linear UV boundaries across planar regions")
@@ -114,7 +115,7 @@ func definePlanar(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

@@ -49,6 +49,7 @@ func defineSmooth(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-smooth.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.StringVar(&modeStr, "mode", string(author.SmoothTaubin), "smoothing `algorithm`: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor)")
 	fs.IntVar(&iterations, "iterations", author.DefaultSmoothIterations, fmt.Sprintf("smoothing `iterations` (1-%d)", author.MaxSmoothIterations))
 	fs.Float64Var(&factor, "factor", author.DefaultSmoothFactor, "smoothing strength `factor` in [0, 1]")
@@ -152,7 +153,7 @@ func defineSmooth(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

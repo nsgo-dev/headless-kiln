@@ -58,6 +58,7 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&sphericalNormals, "spherical-normals", false, "blend vertex normals toward outward radial normals from the canopy center")
 	fs.Float64Var(&normalBlend, "normal-blend", author.DefaultFoliageNormalBlend, "blend weight `factor` (0-1) for -spherical-normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-foliage.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -169,7 +170,7 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(inScene.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

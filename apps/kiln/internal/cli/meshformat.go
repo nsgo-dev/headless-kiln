@@ -84,6 +84,32 @@ func (f meshAxisFlags) set(opts scene.SolidOptions) scene.SolidOptions {
 	return opts
 }
 
+// fbxSmoothingValue is the -fbx-smoothing flag, checked as it is parsed.
+type fbxSmoothingValue struct{ v *scene.FBXSmoothing }
+
+func (f fbxSmoothingValue) String() string {
+	if f.v == nil {
+		return ""
+	}
+	return string(*f.v)
+}
+
+func (f fbxSmoothingValue) Set(s string) error {
+	m, err := scene.ParseFBXSmoothing(s)
+	if err != nil {
+		return err
+	}
+	*f.v = m
+	return nil
+}
+
+// defineFBXSmoothing defines -fbx-smoothing on a command whose -o can name an .fbx and returns the mode to pass as scene.SolidOptions.FBXSmoothing.
+func defineFBXSmoothing(fs *flag.FlagSet) *scene.FBXSmoothing {
+	m := scene.FBXSmoothingFace
+	fs.Var(fbxSmoothingValue{&m}, "fbx-smoothing", "smoothing `mode` of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off")
+	return &m
+}
+
 // isUSD reports whether format is one of the Universal Scene Description outputs.
 func isUSD(format string) bool { return format == "usda" || format == "usdz" }
 

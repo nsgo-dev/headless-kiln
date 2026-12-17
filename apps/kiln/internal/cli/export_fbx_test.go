@@ -30,7 +30,7 @@ func TestExportFBXCLI(t *testing.T) {
 	if !bytes.HasPrefix(data, []byte("Kaydara FBX Binary  \x00")) || len(data) != res.Bytes {
 		t.Errorf("file of %d bytes (JSON says %d) does not start with the binary FBX magic", len(data), res.Bytes)
 	}
-	for _, want := range []string{"LimbNode", "Cluster", "BindPose", "AnimStack", "pose"} {
+	for _, want := range []string{"LimbNode", "Cluster", "BindPose", "AnimStack", "pose", "LayerElementSmoothing", "ByPolygon"} {
 		if !bytes.Contains(data, []byte(want)) {
 			t.Errorf("file has no %s", want)
 		}
@@ -44,7 +44,20 @@ func TestExportFBXCLI(t *testing.T) {
 	if code, stdout, stderr := runCapture(t, "export", scenePath, "-unit", "cm", "-o", filepath.Join(dir, "cm.fbx"), "-json"); code != ExitOK {
 		t.Errorf("-unit cm: exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	for _, args := range [][]string{{"-up", "z"}, {"-max-texture", "64"}} {
+	for mode, want := range map[string]string{"edge": "ByEdge", "off": ""} {
+		path := filepath.Join(dir, mode+".fbx")
+		if code, stdout, stderr := runCapture(t, "export", scenePath, "-fbx-smoothing", mode, "-o", path, "-json"); code != ExitOK {
+			t.Fatalf("-fbx-smoothing %s: exit %d\n%s\n%s", mode, code, stdout, stderr)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if has := bytes.Contains(data, []byte("LayerElementSmoothing")); has != (want != "") || want != "" && !bytes.Contains(data, []byte(want)) {
+			t.Errorf("-fbx-smoothing %s: smoothing written %v, want %q", mode, has, want)
+		}
+	}
+	for _, args := range [][]string{{"-up", "z"}, {"-max-texture", "64"}, {"-fbx-smoothing", "groups"}} {
 		full := append([]string{"export", scenePath, "-o", filepath.Join(dir, "bad.fbx")}, args...)
 		if code, _, _ := runCapture(t, full...); code != ExitUsage {
 			t.Errorf("%v: exit %d, want usage error", args, code)

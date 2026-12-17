@@ -49,6 +49,7 @@ func defineWire(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-wire.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&thickness, "thickness", author.DefaultWireThickness, "strut cross-section radius in `metres` (> 0)")
 	fs.IntVar(&sides, "sides", author.DefaultWireSides, fmt.Sprintf("cross-section side count `N` (%d-%d: 4 square beams, 6 hexagonal struts, 8 smooth pipes)", author.MinWireSides, author.MaxWireSides))
 	fs.BoolVar(&skipDiagonals, "skip-diagonals", true, "reconstruct coplanar quads and skip internal coplanar quad diagonals")
@@ -147,7 +148,7 @@ func defineWire(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

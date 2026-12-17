@@ -50,6 +50,7 @@ func defineSeam(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON          bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-repaired.glb)")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.BoolVar(&all, "all", false, "run full game-mesh cleanup: weld, clean, fill-holes, recalc-normals and weighted-normals")
 	fs.Float64Var(&weldEps, "weld", -1, "weld vertices within `eps` (metres) using spatial hashing (0 welds exact duplicates; negative disables unless -all is set)")
 	fs.BoolVar(&keepUVSeams, "keep-uv-seams", false, "with -weld, preserve UV seam boundaries by only merging vertices whose UVs also match")
@@ -165,7 +166,7 @@ func defineSeam(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}

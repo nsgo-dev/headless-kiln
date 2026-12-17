@@ -41,6 +41,7 @@ func defineQuadRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-quadremesh.obj); .obj writes quad faces, other formats keep each quad's two triangles next to each other")
+	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.IntVar(&opts.Faces, "faces", opts.Faces, fmt.Sprintf("target `count` of output faces over all parts (%d-%d)", author.MinQuadRemeshFaces, author.MaxQuadRemeshFaces))
 	fs.Float64Var(&opts.EdgeLength, "edge-length", 0, "target quad edge `length` in world units, instead of -faces")
 	fs.BoolVar(&opts.PreserveSharp, "preserve-sharp", false, "align the quads to sharp edges and keep vertices on them")
@@ -125,7 +126,7 @@ func defineQuadRemesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem, Quads: layout})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, Quads: layout})
 			if err != nil {
 				return err
 			}
