@@ -1540,12 +1540,15 @@ kiln terrain [flags]
 | --- | --- | --- |
 | `-erode N` |  | deterministic hydraulic erosion water droplets N (0-1000000) |
 | `-erode-radius cells` | `3` | Gaussian hydraulic erosion brush radius in cells (1-16) |
+| `-falloff shape` |  | edge falloff shape to base height replacing the preset's (island has a radial coast): none, radial, square |
+| `-falloff-width fraction` | `0.35` | -falloff ramp width as a fraction (0-1\] of the half-extent |
 | `-flatten x,z,radius[,height]` |  | level gameplay pads x,z,radius\[,height\] in metres, separated by ';' (no height = mean elevation inside the pad) |
 | `-flatten-blend metres` | `4` | smoothstep blend ring width in metres (>= 0) around each -flatten pad |
 | `-height metres` | `16` | maximum terrain elevation in metres (> 0) |
 | `-height-out .png` |  | optional output 16-bit grayscale heightmap .png |
 | `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides -preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-noise basis` |  | noise basis replacing the preset's primary noise: fbm, ridged, hybrid, hetero, voronoi |
 | `-o .glb` |  | output .glb terrain file (required) |
 | `-octaves N` | `6` | noise octave count N (1-12) |
 | `-preset preset` | `mountains` | procedural terrain preset: mountains, hills, canyon, island, dunes, plateau |
@@ -1556,8 +1559,10 @@ kiln terrain [flags]
 | `-skirt metres` |  | vertical border skirt wall depth in metres (>= 0) to hide chunk seams |
 | `-splatmap .png` |  | optional output RGBA splatmap .png (R=grass, G=rock, B=sand, A=snow) |
 | `-talus degrees` | `35` | steepest stable slope in degrees for -thermal (5-85) |
+| `-terraces N` |  | strata step count N (0-64) replacing the preset's (canyon 6, others 0) |
 | `-thermal N` |  | thermal erosion passes N (0-500) that slump slopes steeper than -talus into scree |
 | `-uv-scale factor` | `1` | UV0 scale factor across the terrain (> 0; 1 maps \[0,1\] 1:1 to splatmap) |
+| `-warp amount` |  | domain warp amount (0-4) replacing the preset's (mountains 0.32, hills 0.2, others 0) |
 
 ## kiln splat
 
@@ -3352,10 +3357,13 @@ kiln terraintile [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-falloff shape` |  | edge falloff shape to base height replacing the preset's (island has a radial coast): none, radial, square |
+| `-falloff-width fraction` | `0.35` | -falloff ramp width as a fraction (0-1\] of the half-extent |
 | `-height metres` | `24` | maximum terrain elevation in metres (> 0) |
 | `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides procedural generation) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lods N` | `3` | halving-resolution LOD count per tile N (1-6) |
+| `-noise basis` |  | noise basis replacing the preset's primary noise: fbm, ridged, hybrid, hetero, voronoi |
 | `-octaves N` | `6` | procedural noise octave count N (1-12) |
 | `-out-dir directory` | `out/terrain-tiles` | output directory for tile\_\*.glb files and tiles.json |
 | `-preset preset` | `mountains` | procedural terrain preset: mountains, hills, canyon, island, dunes, plateau |
@@ -3365,8 +3373,10 @@ kiln terraintile [flags]
 | `-seed seed` |  | deterministic integer seed for procedural terrain |
 | `-size W` | `128` | world footprint W or \`WxD\` in metres (e.g. 128 or 256x128) |
 | `-skirt metres` | `1.5` | downward boundary skirt depth in metres (>= 0; 0 disables skirts) |
+| `-terraces N` |  | strata step count N (0-64) replacing the preset's (canyon 6, others 0) |
 | `-tile-res N` | `32` | grid cells per tile per axis at LOD0 N (2-256) |
 | `-tiles N` | `2x2` | tile grid dimensions N or \`NxM\` (1-32 per axis) |
+| `-warp amount` |  | domain warp amount (0-4) replacing the preset's (mountains 0.32, hills 0.2, others 0) |
 
 ## kiln vfxtrail
 
