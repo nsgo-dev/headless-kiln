@@ -69,40 +69,47 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materi
 
 	src := rebakeSource(b)
 
-	// Every visible part draws with one placeholder material until the bake binds the atlas onto it; its old UVs and tangents go, as the unwrap replaces them.
+	// Every visible part draws with one placeholder material until the bake binds the atlas onto it; its old UVs and tangents go, as the unwrap replaces them. A part keeps its detail levels through the joins, which leave such a part whole, and its finest mesh with the UVs the source was read through is kept for carrying the new UVs onto its coarser levels.
 	placeholder := scenemodel.Material{Name: "atlas_material", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: refRough, Metallic: refMetal}
 	matID := maxMatID + 1
-	droppedLODs := false
+	srcFine := map[*scenemodel.PartLOD]render3d.Mesh{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
+			if len(p.LODs) > 0 {
+				srcFine[&p.LODs[0]] = p.Mesh
+			}
 			p.Material = placeholder
 			p.MaterialID = matID
 			p.Mesh.UVs = nil
 			p.Mesh.Tangents = nil
-			if len(p.LODs) > 0 {
-				p.LODs = nil
-				droppedLODs = true
-			}
 		}
-	}
-	if droppedLODs {
-		ds = append(ds, diag.Diagnostic{
-			Severity: diag.Warning,
-			Code:     diag.CodeBakeInputIgnored,
-			Stage:    diag.StageBake,
-			Message:  "the rebaked parts keep only their finest detail level, as their coarser levels' UVs do not follow the new atlas",
-			Fix:      "generate LODs from the atlased model with kiln lod",
-		})
 	}
 
 	if opts.JoinParts {
 		joinPartsByMaterial(b)
 		if opts.KeepSkins {
 			joinSkinnedParts(b)
+		}
+	}
+
+	// The unwrap gives a part new geometry without its levels, which come back once the atlas is baked.
+	var lodParts []rebakeLODPart
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if len(p.LODs) == 0 {
+				continue
+			}
+			if src, ok := srcFine[&p.LODs[0]]; ok {
+				lodParts = append(lodParts, rebakeLODPart{d: d, pi: pi, src: src, levels: p.LODs})
+			}
 		}
 	}
 
@@ -130,6 +137,11 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materi
 		return res, fmt.Errorf("atlas: %w", err)
 	}
 	ds = append(ds, bake.Diagnostics...)
+	for _, lp := range lodParts {
+		if err := lp.restore(); err != nil {
+			return res, fmt.Errorf("atlas: %w", err)
+		}
+	}
 
 	materialsAfter, drawCallsAfter := renumberAtlasParts(b)
 	res = MaterialAtlasResult{
