@@ -64,6 +64,7 @@ img, stats, err := sess.Render(cam)
 2. [Authoring scenes](authoring.md): the files kiln reads, their conventions, animation, determinism and every diagnostic code.
 3. [Free 3D assets](assets.md): search and download library assets with their licences.
 4. [Generated assets](generate.md): concept images, turnarounds and 3D models from generative providers.
-5. [Command reference](cli-reference.md): every command and flag.
+5. [Vertex animation textures](vat.md): skinned, morph and rigid-body animation baked for game shaders.
+6. [Command reference](cli-reference.md): every command and flag.
 
 The examples [`pelican`](../../../apps/kiln/examples/pelican/README.md) and [`hop`](../../../apps/kiln/examples/hop/README.md), a small 2D scene, walk through complete scenes. Kiln is open source under the [Apache-2.0 License](../../../LICENSE).

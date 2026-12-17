@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,36 +18,44 @@ import (
 var vatCommand = &command{
 	name:    "vat",
 	args:    "<rig.glb|.gltf|scene.yaml>",
-	summary: "Bake a skinned or morph-animated clip into a Vertex Animation Texture (VAT) bundle (position/normal PNGs, static rest-pose GLB with UV2 lookup coordinates, and shader metadata JSON)",
+	summary: "Bake skinned, morph or rigid-body clips into a Vertex Animation Texture (VAT) bundle (per-vertex or per-piece PNG/EXR textures, a static rest-pose GLB with lookup UVs, and shader metadata JSON with the decoding math)",
 	define:  defineVAT,
 }
 
 type vatResult struct {
 	result
-	Input        string     `json:"input"`
-	OutDir       string     `json:"outDir"`
-	MetadataFile string     `json:"metadataFile"`
-	Clip         string     `json:"clip"`
-	VertexCount  int        `json:"vertexCount"`
-	FrameCount   int        `json:"frameCount"`
-	FPS          int        `json:"fps"`
-	Duration     float64    `json:"duration"`
-	TexWidth     int        `json:"texWidth"`
-	TexHeight    int        `json:"texHeight"`
-	RowsPerFrame int        `json:"rowsPerFrame"`
-	DeltaMode    bool       `json:"deltaMode"`
-	BitDepth     int        `json:"bitDepth"`
-	BoundsMin    [3]float64 `json:"boundsMin"`
-	BoundsMax    [3]float64 `json:"boundsMax"`
-	PosTexture   string     `json:"posTexture"`
-	NormTexture  string     `json:"normTexture"`
-	MeshFile     string     `json:"meshFile"`
+	Input        string          `json:"input"`
+	OutDir       string          `json:"outDir"`
+	MetadataFile string          `json:"metadataFile"`
+	Mode         string          `json:"mode"`
+	Format       string          `json:"format"`
+	Clip         string          `json:"clip"`
+	Clips        []scene.VATClip `json:"clips"`
+	VertexCount  int             `json:"vertexCount"`
+	PieceCount   int             `json:"pieceCount,omitempty"`
+	FrameCount   int             `json:"frameCount"`
+	FPS          int             `json:"fps"`
+	Duration     float64         `json:"duration"`
+	TexWidth     int             `json:"texWidth"`
+	TexHeight    int             `json:"texHeight"`
+	RowsPerFrame int             `json:"rowsPerFrame"`
+	DeltaMode    bool            `json:"deltaMode"`
+	BitDepth     int             `json:"bitDepth"`
+	BoundsMin    [3]float64      `json:"boundsMin"`
+	BoundsMax    [3]float64      `json:"boundsMax"`
+	PosTexture   string          `json:"posTexture"`
+	NormTexture  string          `json:"normTexture,omitempty"`
+	RotTexture   string          `json:"rotTexture,omitempty"`
+	MeshFile     string          `json:"meshFile"`
 }
 
 func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
+		mode     string
 		clipName string
+		clipList string
+		format   string
 		fps      int
 		frames   int
 		maxWidth int
@@ -55,8 +64,11 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 		objectID string
 		asJSON   bool
 	)
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for pos.png, norm.png, mesh.glb and vat.json (default out/<name>-vat)")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the textures, mesh.glb and vat.json (default out/<name>-vat)")
+	fs.StringVar(&mode, "mode", scene.VATModeSoft, "bake `mode`: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody, fracture or destruct output and node animation")
 	fs.StringVar(&clipName, "clip", "", "embedded glTF animation clip `name` to bake (defaults to the first embedded clip)")
+	fs.StringVar(&clipList, "clips", "", "comma-separated embedded clip `names` to stack by rows into one texture, listed in vat.json's clip table (excludes -clip)")
+	fs.StringVar(&format, "format", "", "texture `format`: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8)")
 	fs.IntVar(&fps, "fps", scene.DefaultVATFPS, "sampling frame rate in `fps` (1-240)")
 	fs.IntVar(&frames, "frames", 0, "explicit sampled frame count `N` spanning the clip duration (0 derives N from duration * fps)")
 	fs.IntVar(&maxWidth, "max-width", scene.DefaultVATMaxWidth, "maximum VAT texture width in `pixels` before wrapping vertices onto multiple rows per frame (1-16384)")
@@ -81,6 +93,37 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 		if bitDepth != 8 && bitDepth != 16 {
 			return usagef("-bit-depth must be 8 or 16, got %d", bitDepth)
 		}
+		if mode != scene.VATModeSoft && mode != scene.VATModeRigid {
+			return usagef("-mode must be soft or rigid, got %q", mode)
+		}
+		if delta && mode == scene.VATModeRigid {
+			return usagef("-delta applies to -mode soft only")
+		}
+		var clips []string
+		if strings.TrimSpace(clipList) != "" {
+			if strings.TrimSpace(clipName) != "" {
+				return usagef("-clip and -clips are mutually exclusive")
+			}
+			for _, c := range strings.Split(clipList, ",") {
+				c = strings.TrimSpace(c)
+				if c == "" {
+					return usagef("-clips has an empty clip name: %q", clipList)
+				}
+				clips = append(clips, c)
+			}
+		}
+		bitDepthSet := false
+		fs.Visit(func(f *flag.Flag) { bitDepthSet = bitDepthSet || f.Name == "bit-depth" })
+		switch format {
+		case "":
+		case scene.VATFormatPNG8, scene.VATFormatPNG16, scene.VATFormatEXRHalf, scene.VATFormatEXRFloat:
+			if bitDepthSet {
+				return usagef("-bit-depth and -format are mutually exclusive; png8 and png16 name the bit depth")
+			}
+			bitDepth = 0
+		default:
+			return usagef("-format must be png8, png16, exr-half or exr-float, got %q", format)
+		}
 
 		inPath := args[0]
 		sc, ds, stem, err := loadBakeInput(inPath)
@@ -96,7 +139,10 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		res, err := scene.BakeVAT(sc.Built, scene.VATBakeOptions{
+			Mode:     mode,
 			Clip:     strings.TrimSpace(clipName),
+			Clips:    clips,
+			Format:   format,
 			FPS:      fps,
 			Frames:   frames,
 			MaxWidth: maxWidth,
@@ -119,16 +165,31 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fmt.Errorf("create output directory %s: %w", outDir, err)
 		}
 
-		posPath := filepath.Join(outDir, res.Metadata.PosTexture)
-		normPath := filepath.Join(outDir, res.Metadata.NormTexture)
 		meshPath := filepath.Join(outDir, res.Metadata.MeshFile)
 		metaPath := filepath.Join(outDir, "vat.json")
 
-		if err := media.WritePNG(posPath, res.PositionImage); err != nil {
-			return err
-		}
-		if err := media.WritePNG(normPath, res.NormalImage); err != nil {
-			return err
+		float := res.Metadata.Format == scene.VATFormatEXRFloat
+		for _, tex := range []struct {
+			name string
+			png  image.Image
+			exr  *media.LinearImage
+		}{
+			{res.Metadata.PosTexture, res.PositionImage, res.PositionEXR},
+			{res.Metadata.NormTexture, res.NormalImage, res.NormalEXR},
+			{res.Metadata.RotTexture, res.RotationImage, res.RotationEXR},
+		} {
+			var err error
+			switch {
+			case tex.name == "":
+				continue
+			case tex.exr != nil:
+				err = media.WriteLinearEXR(filepath.Join(outDir, tex.name), tex.exr, float)
+			default:
+				err = media.WritePNG(filepath.Join(outDir, tex.name), tex.png)
+			}
+			if err != nil {
+				return err
+			}
 		}
 		if err := media.WriteFile(meshPath, res.StaticMeshGLB); err != nil {
 			return err
@@ -152,8 +213,12 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 				Input:        inPath,
 				OutDir:       outDir,
 				MetadataFile: metaPath,
+				Mode:         m.Mode,
+				Format:       m.Format,
 				Clip:         m.Clip,
+				Clips:        m.Clips,
 				VertexCount:  m.VertexCount,
+				PieceCount:   m.PieceCount,
 				FrameCount:   m.FrameCount,
 				FPS:          m.FPS,
 				Duration:     m.Duration,
@@ -166,16 +231,27 @@ func defineVAT(a *app, fs *flag.FlagSet) func(args []string) error {
 				BoundsMax:    m.BoundsMax,
 				PosTexture:   m.PosTexture,
 				NormTexture:  m.NormTexture,
+				RotTexture:   m.RotTexture,
 				MeshFile:     m.MeshFile,
 			})
 		}
 
-		mode := "absolute"
-		if m.DeltaMode {
-			mode = "delta"
+		if m.Mode == scene.VATModeRigid {
+			fmt.Fprintf(a.stdout, "wrote rigid VAT bundle to %s (clip=%q, %d pieces, %d verts, %d frames @ %d fps, %dx%d %s, rows/frame=%d)\n",
+				outDir, m.Clip, m.PieceCount, m.VertexCount, m.FrameCount, m.FPS, m.TexWidth, m.TexHeight, m.Format, m.RowsPerFrame)
+			return nil
 		}
-		fmt.Fprintf(a.stdout, "wrote VAT bundle to %s (clip=%q, %d verts, %d frames @ %d fps, %dx%d %d-bit %s, rows/frame=%d)\n",
-			outDir, m.Clip, m.VertexCount, m.FrameCount, m.FPS, m.TexWidth, m.TexHeight, m.BitDepth, mode, m.RowsPerFrame)
+		encoding := "absolute"
+		if m.DeltaMode {
+			encoding = "delta"
+		}
+		if m.Format == scene.VATFormatPNG8 || m.Format == scene.VATFormatPNG16 {
+			fmt.Fprintf(a.stdout, "wrote VAT bundle to %s (clip=%q, %d verts, %d frames @ %d fps, %dx%d %d-bit %s, rows/frame=%d)\n",
+				outDir, m.Clip, m.VertexCount, m.FrameCount, m.FPS, m.TexWidth, m.TexHeight, m.BitDepth, encoding, m.RowsPerFrame)
+			return nil
+		}
+		fmt.Fprintf(a.stdout, "wrote VAT bundle to %s (clip=%q, %d verts, %d frames @ %d fps, %dx%d %s %s, rows/frame=%d)\n",
+			outDir, m.Clip, m.VertexCount, m.FrameCount, m.FPS, m.TexWidth, m.TexHeight, m.Format, encoding, m.RowsPerFrame)
 		return nil
 	}
 }

@@ -836,7 +836,7 @@ kiln cage [flags] <low-poly-file>
 
 ## kiln vat
 
-Bake a skinned or morph-animated clip into a Vertex Animation Texture (VAT) bundle (position/normal PNGs, static rest-pose GLB with UV2 lookup coordinates, and shader metadata JSON).
+Bake skinned, morph or rigid-body clips into a Vertex Animation Texture (VAT) bundle (per-vertex or per-piece PNG/EXR textures, a static rest-pose GLB with lookup UVs, and shader metadata JSON with the decoding math).
 
 ```sh
 kiln vat [flags] <rig.glb|.gltf|scene.yaml>
@@ -846,13 +846,16 @@ kiln vat [flags] <rig.glb|.gltf|scene.yaml>
 | --- | --- | --- |
 | `-bit-depth N` | `16` | VAT PNG channel bit depth N (16 for NRGBA64 or 8 for NRGBA) |
 | `-clip name` |  | embedded glTF animation clip name to bake (defaults to the first embedded clip) |
+| `-clips names` |  | comma-separated embedded clip names to stack by rows into one texture, listed in vat.json's clip table (excludes -clip) |
 | `-delta` |  | encode per-vertex position deltas (posed - rest) instead of absolute posed positions |
+| `-format format` |  | texture format: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8) |
 | `-fps fps` | `30` | sampling frame rate in fps (1-240) |
 | `-frames N` |  | explicit sampled frame count N spanning the clip duration (0 derives N from duration \* fps) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-width pixels` | `4096` | maximum VAT texture width in pixels before wrapping vertices onto multiple rows per frame (1-16384) |
+| `-mode mode` | `soft` | bake mode: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody, fracture or destruct output and node animation |
 | `-object id` |  | optional object id (and descendants) to bake instead of the whole scene |
-| `-out-dir directory` |  | output directory for pos.png, norm.png, mesh.glb and vat.json (default out/\<name>-vat) |
+| `-out-dir directory` |  | output directory for the textures, mesh.glb and vat.json (default out/\<name>-vat) |
 
 ## kiln project
 

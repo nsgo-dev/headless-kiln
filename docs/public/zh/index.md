@@ -64,6 +64,7 @@ img, stats, err := sess.Render(cam)
 2. [编写场景](authoring.md)：kiln 读取的文件、约定、动画、确定性和全部诊断代码。
 3. [免费 3D 素材](assets.md)：搜索和下载素材库中的素材，以及它们的许可证。
 4. [生成式资产](generate.md)：由生成式服务产出的概念图、多视图和 3D 模型。
-5. [命令参考](cli-reference.md)：全部命令和参数。
+5. [顶点动画贴图](vat.md)：为游戏着色器烘焙的蒙皮、形变和刚体动画。
+6. [命令参考](cli-reference.md)：全部命令和参数。
 
 示例 [`pelican`](../../../apps/kiln/examples/pelican/README.md) 和 [`hop`](../../../apps/kiln/examples/hop/README.md)（一个小型 2D 场景）完整演示了场景的写法。Kiln 以 [Apache-2.0 许可证](../../../LICENSE)开源。
