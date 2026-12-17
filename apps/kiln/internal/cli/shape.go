@@ -459,6 +459,13 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("shape blend: %v", err)
 			}
 			doc.Blend = &rep
+			if len(rep.Skipped) > 0 {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning, Code: diag.CodeShapeBlendSkipped, Stage: diag.StageMesh, File: inputPath,
+					Message: fmt.Sprintf("left %q unchanged on %s, which have no %q", target, strings.Join(rep.Skipped, ", "), blendFrom),
+					Fix:     fmt.Sprintf("add %q to those meshes, for example with kiln shape transfer, to blend them too", blendFrom),
+				})
+			}
 
 		case shapeOpMix:
 			rep, err := scene.MixMorphShapes(sc.Built, mixWeights, scene.MixShapeOptions{

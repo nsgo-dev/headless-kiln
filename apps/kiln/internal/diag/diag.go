@@ -197,8 +197,9 @@ const (
 	CodeSculptShapeDropped        = "sculpt-shape-dropped"
 
 	// shape key sets
-	CodeShapeSetMissing  = "shape-set-missing"
-	CodeShapeSetMisnamed = "shape-set-misnamed"
+	CodeShapeSetMissing   = "shape-set-missing"
+	CodeShapeSetMisnamed  = "shape-set-misnamed"
+	CodeShapeBlendSkipped = "shape-blend-skipped"
 
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"
