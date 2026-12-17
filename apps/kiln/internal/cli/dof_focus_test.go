@@ -60,7 +60,7 @@ func crateBlur(t *testing.T, img, sharp *image.RGBA) (crate, rest float64) {
 	for y := sharp.Rect.Min.Y; y < sharp.Rect.Max.Y; y++ {
 		for x := sharp.Rect.Min.X; x < sharp.Rect.Max.X; x++ {
 			a, b := img.RGBAAt(x, y), sharp.RGBAAt(x, y)
-			d := (absDiff(a.R, b.R) + absDiff(a.G, b.G) + absDiff(a.B, b.B)) / 3
+			d := (absxDiff(a.R, b.R) + absxDiff(a.G, b.G) + absxDiff(a.B, b.B)) / 3
 			switch {
 			case red(x, y) && red(x-1, y) && red(x+1, y) && red(x, y-1) && red(x, y+1):
 				cs, cn = cs+d, cn+1
@@ -75,7 +75,7 @@ func crateBlur(t *testing.T, img, sharp *image.RGBA) (crate, rest float64) {
 	return cs / float64(cn), rs / float64(rn)
 }
 
-func absDiff(a, b uint8) float64 {
+func absxDiff(a, b uint8) float64 {
 	if a > b {
 		return float64(a - b)
 	}
