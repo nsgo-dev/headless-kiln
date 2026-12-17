@@ -30,6 +30,8 @@ type RetargetOptions struct {
 	BoneMap *RetargetBoneMap
 	// NoRootScale moves the root as far as the source's does instead of scaling its travel by the ratio of rest root heights.
 	NoRootScale bool
+	// IK runs the contact pass on every written clip; a direct bone map's rigs are matched to humanoid roles for it by inference.
+	IK RetargetIK
 }
 
 // RetargetBone is one humanoid role both rigs map, or with no Role one pair of a direct bone map.
@@ -46,6 +48,9 @@ type RetargetClip struct {
 	Frames       int     `json:"frames"`
 	Events       int     `json:"events,omitempty"`
 	MorphTargets int     `json:"morphTargets,omitempty"`
+	// FeetIK and HandsIK are what the contact pass did, present when it ran.
+	FeetIK  *RetargetFeetIK  `json:"feetIK,omitempty"`
+	HandsIK *RetargetHandsIK `json:"handsIK,omitempty"`
 }
 
 // RetargetDropped is a source bone whose motion Retarget could not carry over: Role is empty when the bone maps to no humanoid role, and otherwise names a role the target does not map.
@@ -237,7 +242,11 @@ func retarget(src retargetSource, dst *gltf.Document, o RetargetOptions) ([]scen
 	if h, ok := tMap.Bones["Hips"]; ok {
 		hips, _ = tr.BoneIndex(h)
 	}
-	anims, moved, err := retargetClips(src, dst, tr, sMap, tMap, o, &rep, func(*retargetSourceClip) int { return hips })
+	ik, err := retargetIKFor(o.IK, sr, tr, sMap, tMap)
+	if err != nil {
+		return nil, rep, err
+	}
+	anims, moved, err := retargetClips(src, dst, tr, sMap, tMap, o, ik, &rep, func(*retargetSourceClip) int { return hips })
 	if err != nil {
 		return nil, rep, err
 	}
@@ -259,7 +268,21 @@ func retargetDirect(src retargetSource, dst *gltf.Document, tr *anim3d.Rig, o Re
 		srcRoot, _ = sr.BoneIndex(sMap.Bones[sMap.Roles[0].Name])
 		dstRoot, _ = tr.BoneIndex(tMap.Bones[sMap.Roles[0].Name])
 	}
-	anims, moved, err := retargetClips(src, dst, tr, sMap, tMap, o, &rep, func(sc *retargetSourceClip) int {
+	var ik *retargetIKRigs
+	if o.IK.Feet || o.IK.Hands {
+		sHum, err := boneMap(src.doc, sr, nil, "source")
+		if err != nil {
+			return nil, rep, err
+		}
+		tHum, err := boneMap(dst, tr, nil, "target")
+		if err != nil {
+			return nil, rep, err
+		}
+		if ik, err = retargetIKFor(o.IK, sr, tr, sHum, tHum); err != nil {
+			return nil, rep, err
+		}
+	}
+	anims, moved, err := retargetClips(src, dst, tr, sMap, tMap, o, ik, &rep, func(sc *retargetSourceClip) int {
 		if srcRoot < 0 {
 			return -1
 		}
@@ -290,8 +313,16 @@ func retargetDirect(src retargetSource, dst *gltf.Document, tr *anim3d.Rig, o Re
 	return anims, rep, nil
 }
 
-// retargetClips retargets every wanted source clip through sMap and tMap, adding them to rep; rootOf names the target joint whose translation a clip writes when it carries root motion, or -1. It also returns the source joints any written clip moves.
-func retargetClips(src retargetSource, dst *gltf.Document, tr *anim3d.Rig, sMap, tMap *anim3d.BoneMap, o RetargetOptions, rep *RetargetReport, rootOf func(*retargetSourceClip) int) ([]scene.GLBNodeAnimation, []bool, error) {
+// retargetIKFor resolves the contact pass's joints, or returns nil when o turns it off.
+func retargetIKFor(o RetargetIK, sr, tr *anim3d.Rig, sMap, tMap *anim3d.BoneMap) (*retargetIKRigs, error) {
+	if !o.Feet && !o.Hands {
+		return nil, nil
+	}
+	return newRetargetIK(o, sr, tr, sMap, tMap)
+}
+
+// retargetClips retargets every wanted source clip through sMap and tMap, adding them to rep, and runs ik's contact pass on each when ik is set; rootOf names the target joint whose translation a clip writes when it carries root motion, or -1. It also returns the source joints any written clip moves.
+func retargetClips(src retargetSource, dst *gltf.Document, tr *anim3d.Rig, sMap, tMap *anim3d.BoneMap, o RetargetOptions, ik *retargetIKRigs, rep *RetargetReport, rootOf func(*retargetSourceClip) int) ([]scene.GLBNodeAnimation, []bool, error) {
 	sr := src.rig
 	wantClip := map[string]bool{}
 	for _, c := range o.Clips {
@@ -339,8 +370,13 @@ func retargetClips(src retargetSource, dst *gltf.Document, tr *anim3d.Rig, sMap,
 				return nil, nil, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
 			}
 		}
+		var feet *RetargetFeetIK
+		var hands *RetargetHandsIK
+		if ik != nil {
+			feet, hands = ik.apply(&an, sc.sampleLocal, rep.HipScale)
+		}
 		anims = append(anims, an)
-		rep.Clips = append(rep.Clips, RetargetClip{Name: sc.name, Duration: sc.clip.Duration.Seconds(), Frames: len(an.Times), Events: len(an.Events), MorphTargets: morphs})
+		rep.Clips = append(rep.Clips, RetargetClip{Name: sc.name, Duration: sc.clip.Duration.Seconds(), Frames: len(an.Times), Events: len(an.Events), MorphTargets: morphs, FeetIK: feet, HandsIK: hands})
 	}
 	var missing []string
 	for c := range wantClip {
@@ -360,6 +396,30 @@ func retargetClips(src retargetSource, dst *gltf.Document, tr *anim3d.Rig, sMap,
 		return nil, nil, errors.New("retarget: the source has no named animation")
 	}
 	return anims, moved, nil
+}
+
+// sampleLocal poses the source clip at t over local, which holds the rest pose: through its sampler when it has one, else from the clip's tracks, keeping the rest value of each part a track does not key.
+func (sc *retargetSourceClip) sampleLocal(t time.Duration, local []math3d.Transform) {
+	if sc.sampler != nil {
+		sc.sampler.SampleLocal(t, local)
+		return
+	}
+	for _, track := range sc.clip.Tracks {
+		j := track.JointIndex
+		if j < 0 || j >= len(local) {
+			continue
+		}
+		v := sc.clip.SampleJoint(j, t)
+		if len(track.Translations) > 0 {
+			local[j].Pos = v.Pos
+		}
+		if len(track.Rotations) > 0 {
+			local[j].Rot = v.Rot
+		}
+		if len(track.Scales) > 0 {
+			local[j].Scale = v.Scale
+		}
+	}
 }
 
 // markMoved sets moved[j] for every source joint a key of clip turns, moves or scales away from its rest transform. A track that only holds the rest pose, as exporters write for every bone, loses nothing when it is not carried over.

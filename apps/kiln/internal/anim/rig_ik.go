@@ -441,47 +441,48 @@ func hermiteSmoothstep(u float64) float64 {
 }
 
 func applyFootLockPass(rp *rigPose, frames [][]math3d.Transform, hips int, leg rigIKLeg, windows []FootLockWindow, blendFrames int) {
-	n := len(frames)
-	for k := range n {
-		bestW := 0.0
-		var bestAnchor math3d.Vec3
-		for wi, w := range windows {
-			var weight float64
-			switch {
-			case k >= w.StartFrame && k <= w.EndFrame:
-				weight = 1.0
-			case blendFrames > 0 && k < w.StartFrame && w.StartFrame-k <= blendFrames:
-				// Do not blend past the midpoint with the previous window.
-				if wi > 0 && k <= (windows[wi-1].EndFrame+w.StartFrame)/2 {
-					continue
-				}
-				u := 1.0 - float64(w.StartFrame-k)/float64(blendFrames+1)
-				weight = hermiteSmoothstep(u)
-			case blendFrames > 0 && k > w.EndFrame && k-w.EndFrame <= blendFrames:
-				// Do not blend past the midpoint with the next window.
-				if wi+1 < len(windows) && k > (w.EndFrame+windows[wi+1].StartFrame)/2 {
-					continue
-				}
-				u := 1.0 - float64(k-w.EndFrame)/float64(blendFrames+1)
-				weight = hermiteSmoothstep(u)
-			}
-			if weight > bestW {
-				bestW = weight
-				bestAnchor = math3d.Vec3{
-					X: float32(w.Anchor[0]),
-					Y: float32(w.Anchor[1]),
-					Z: float32(w.Anchor[2]),
-				}
-			}
-		}
+	for k := range frames {
+		bestW, wi := footLockWeight(k, windows, blendFrames)
 		if bestW <= 0 {
 			continue
 		}
+		w := windows[wi]
+		bestAnchor := math3d.Vec3{X: float32(w.Anchor[0]), Y: float32(w.Anchor[1]), Z: float32(w.Anchor[2])}
 		gl := rp.globals(frames[k])
 		curPos := gl[leg.foot].Pos
 		target := curPos.Lerp(bestAnchor, float32(bestW))
 		solveLegTwoBoneIK(rp, frames[k], hips, leg, target)
 	}
+}
+
+// footLockWeight returns how strongly frame k is pinned by windows, 1 inside a window and a Hermite ease over blendFrames frames around it, and the index of the window that pins it hardest; the weight is 0 when none does.
+func footLockWeight(k int, windows []FootLockWindow, blendFrames int) (float64, int) {
+	bestW, best := 0.0, -1
+	for wi, w := range windows {
+		var weight float64
+		switch {
+		case k >= w.StartFrame && k <= w.EndFrame:
+			weight = 1.0
+		case blendFrames > 0 && k < w.StartFrame && w.StartFrame-k <= blendFrames:
+			// Do not blend past the midpoint with the previous window.
+			if wi > 0 && k <= (windows[wi-1].EndFrame+w.StartFrame)/2 {
+				continue
+			}
+			u := 1.0 - float64(w.StartFrame-k)/float64(blendFrames+1)
+			weight = hermiteSmoothstep(u)
+		case blendFrames > 0 && k > w.EndFrame && k-w.EndFrame <= blendFrames:
+			// Do not blend past the midpoint with the next window.
+			if wi+1 < len(windows) && k > (w.EndFrame+windows[wi+1].StartFrame)/2 {
+				continue
+			}
+			u := 1.0 - float64(k-w.EndFrame)/float64(blendFrames+1)
+			weight = hermiteSmoothstep(u)
+		}
+		if weight > bestW {
+			bestW, best = weight, wi
+		}
+	}
+	return bestW, best
 }
 
 func clampFootToFloor(rp *rigPose, local []math3d.Transform, hips int, leg rigIKLeg, floorY float64) bool {
@@ -504,9 +505,6 @@ func clampFootToFloor(rp *rigPose, local []math3d.Transform, hips int, leg rigIK
 
 func solveLegTwoBoneIK(rp *rigPose, local []math3d.Transform, hips int, leg rigIKLeg, target math3d.Vec3) {
 	gl := rp.globals(local)
-	origFootWorldRot := gl[leg.foot].Rot.Norm()
-	u, k, f := gl[leg.upper].Pos, gl[leg.lower].Pos, gl[leg.foot].Pos
-
 	// Compute anatomical forward knee pole vector from hips (or +Z fallback).
 	fwd := math3d.Vec3{Z: 1}
 	if hips >= 0 {
@@ -518,17 +516,23 @@ func solveLegTwoBoneIK(rp *rigPose, local []math3d.Transform, hips int, leg rigI
 	} else {
 		fwd = fwd.Norm()
 	}
-	pole := k.Add(fwd.Scale(leg.length))
+	pole := gl[leg.lower].Pos.Add(fwd.Scale(leg.length))
+	solveTwoBoneChain(rp, local, leg, target, pole, gl[leg.foot].Rot.Norm())
+}
 
+// solveTwoBoneChain turns chain's upper and lower joints so its end reaches target, bending towards pole, and gives the end the model-space rotation endRot.
+func solveTwoBoneChain(rp *rigPose, local []math3d.Transform, chain rigIKLeg, target, pole math3d.Vec3, endRot math3d.Quat) {
+	gl := rp.globals(local)
+	u, k, f := gl[chain.upper].Pos, gl[chain.lower].Pos, gl[chain.foot].Pos
 	_, _, rootRot, midRot := anim3d.SolveTwoBoneIK(u, k, f, target, pole)
-	upperWorld := rootRot.Mul(gl[leg.upper].Rot).Norm()
-	lowerWorld := midRot.Mul(rootRot).Mul(gl[leg.lower].Rot).Norm()
+	upperWorld := rootRot.Mul(gl[chain.upper].Rot).Norm()
+	lowerWorld := midRot.Mul(rootRot).Mul(gl[chain.lower].Rot).Norm()
 
-	local[leg.upper].Rot = rp.parentG(gl, leg.upper).Rot.Inverse().Mul(upperWorld).Norm()
+	local[chain.upper].Rot = rp.parentG(gl, chain.upper).Rot.Inverse().Mul(upperWorld).Norm()
 	gl = rp.globals(local)
-	local[leg.lower].Rot = rp.parentG(gl, leg.lower).Rot.Inverse().Mul(lowerWorld).Norm()
+	local[chain.lower].Rot = rp.parentG(gl, chain.lower).Rot.Inverse().Mul(lowerWorld).Norm()
 	gl = rp.globals(local)
-	local[leg.foot].Rot = rp.parentG(gl, leg.foot).Rot.Inverse().Mul(origFootWorldRot).Norm()
+	local[chain.foot].Rot = rp.parentG(gl, chain.foot).Rot.Inverse().Mul(endRot).Norm()
 }
 
 func applyLookAtAimIK(rp *rigPose, local []math3d.Transform, chain []rigIKAimBone, target math3d.Vec3, weight float64) {

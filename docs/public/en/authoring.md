@@ -463,6 +463,16 @@ kiln retarget -from capture.bvh -clip walk -to rig.glb -o rig.glb
 
 Its skeleton rests unturned at its offsets, usually a T-pose, with its lowest joint or end site on Y = 0, so the hip height ratio also converts the capture's units; rotation channels compose in their listed order and position channels set a joint's translation, as Blender reads them.
 
+Rotations carry over but contacts do not: a target with longer legs at the same hip height takes longer strides than its hips travel, and longer forearms pull a two-handed grip apart. `-ik feet,hands` repairs both with `kiln rigik`'s two-bone solver:
+
+```sh
+kiln retarget -from walk.glb -to giant.glb -o giant-walk.glb -ik feet -keep-contacts -json
+```
+
+Feet find the source's contacts as `kiln clip events -auto-footsteps` does and stay, easing in and out over three frames, where the source foot stands scaled by the hip scale; on a clip walked in place the contact moves with the treadmill. `-keep-contacts` writes each contact's onset as a `footstep_l` or `footstep_r` event. Hands keep the left hand where the source holds it in the right hand's space, or with `-hand-target prop=<joint>`, a joint both models have, each hand not carrying the prop where the source holds it on the prop. Each clip's report gives `feetIK`, with the largest slide over one contact before and after, and `handsIK`, with the largest distance from a moved hand to its goal before and after.
+
+For Unreal, `kiln retargetmap rig.glb -to unreal -add-ik-bones` also adds the mannequin's IK bones, `ik_foot_root` with `ik_foot_l` and `ik_foot_r`, and `ik_hand_root` with `ik_hand_gun` and its `ik_hand_l` and `ik_hand_r`, as unweighted joints under the skeleton root, which it inserts as `root` above the pelvis when there is none, and bakes tracks into every clip that keep them on the feet and hands, `ik_hand_gun` on the right hand, so Unreal's IK and weapon setups find them.
+
 ### Generating and editing clips
 
 `kiln clip` writes a walk, run, idle, attack or jump into a humanoid rig as a named glTF animation, or edits one of its clips, so walks and mocap need no hand keying:

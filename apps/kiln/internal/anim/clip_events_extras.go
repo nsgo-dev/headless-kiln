@@ -374,9 +374,15 @@ func DetectFootContacts(doc *gltf.Document, ai int, feet []string, fps, heightTo
 
 // cevxContactSpans returns the [first, last] frame index of each planted stretch of one foot.
 func cevxContactSpans(pos [][3]float64, times []float64, heightTol, speedTol float64) [][2]int {
+	spans, _ := cevxContactSpansGround(pos, times, heightTol, speedTol)
+	return spans
+}
+
+// cevxContactSpansGround is cevxContactSpans that also returns the ground's horizontal velocity (x, z) the planted foot moves with, zero for a clip that travels and the treadmill speed for one walked in place.
+func cevxContactSpansGround(pos [][3]float64, times []float64, heightTol, speedTol float64) ([][2]int, [2]float64) {
 	n := len(pos)
 	if n < 3 {
-		return nil
+		return nil, [2]float64{}
 	}
 	minY, maxY := pos[0][1], pos[0][1]
 	for _, p := range pos[1:] {
@@ -385,7 +391,7 @@ func cevxContactSpans(pos [][3]float64, times []float64, heightTol, speedTol flo
 	travel := maxY - minY
 	// A foot that never lifts, as in an idle, takes no steps.
 	if travel < 1e-3 {
-		return nil
+		return nil, [2]float64{}
 	}
 	if heightTol == 0 {
 		heightTol = 0.1 * travel
@@ -420,7 +426,7 @@ func cevxContactSpans(pos [][3]float64, times []float64, heightTol, speedTol flo
 		}
 		spans = append(spans, [2]int{s, k - 1})
 	}
-	return spans
+	return spans, [2]float64{groundX, groundZ}
 }
 
 func cevxMedian(v []float64) float64 {
