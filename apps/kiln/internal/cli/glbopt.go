@@ -30,6 +30,7 @@ type glboptResult struct {
 	// ImportSidecar is the import sidecar written beside File with the thresholds of the LOD chain the input holds.
 	ImportSidecar string `json:"importSidecar,omitempty"`
 	author.GLBOptReport
+	Textures *textureReport `json:"textures,omitempty"`
 }
 
 func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -48,6 +49,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxKB           float64
 		maxJoints       int
 		asJSON          bool
+		textures        textureFlags
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-optimized.glb)")
 	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call")
@@ -63,6 +65,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&maxKB, "max-kb", 0, "fail if optimized GLB size exceeds `f` KB (0 disables)")
 	fs.IntVar(&maxJoints, "max-joints", 0, "split skinned meshes so each skin, and so each draw's joint palette, has at most `n` joints, one node per palette on the shared skeleton (0 disables)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	textures.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -82,6 +85,11 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(maxKB) || math.IsInf(maxKB, 0) || maxKB < 0 {
 			return usagef("-max-kb must be >= 0, got %v", maxKB)
+		}
+
+		texOpts, err := textures.options("glb")
+		if err != nil {
+			return err
 		}
 
 		inPath := args[0]
@@ -160,6 +168,9 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		if outBytes, err = applyTextureOptions(outBytes, texOpts, &doc.Textures); err != nil {
+			return fmt.Errorf("glbopt: %w", err)
+		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
@@ -191,6 +202,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				rep.TrianglesBefore, rep.TrianglesAfter,
 				rep.ACMRBefore, rep.ACMRAfter,
 				rep.BytesBefore, rep.BytesAfter, rep.ByteSavingsPercent)
+			doc.Textures.summary(a.stdout)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}

@@ -4,6 +4,7 @@ package texsample
 import (
 	"image"
 	"math"
+	"sync"
 
 	"github.com/nsgo-dev/game/pkg/ktx2"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -44,13 +45,29 @@ func New(tex *scenemodel.Texture) (*Sampler, error) {
 	}
 	img := tex.Image
 	if img == nil && tex.KTX2 != nil {
-		dec, err := ktx2.DecodeRGBA(tex.KTX2.Bytes, 0)
+		dec, err := DecodeKTX2(tex.KTX2.Bytes, 0)
 		if err != nil {
 			return nil, err
 		}
 		img = dec
 	}
 	return FromImage(img, tex.Sampler.AddressU, tex.Sampler.AddressV, tex.Sampler.MagFilter == gpu.FilterNearest), nil
+}
+
+var uastcTables sync.Once
+
+// DecodeKTX2 decodes level of a KTX2 container with ktx2.DecodeRGBA. NSGo Game's UASTC decoder reads its mode table without building it, which only its block transcoders do, so a UASTC image decoded before any transcode comes out as noise; transcoding one 4x4 UASTC block first builds the table.
+func DecodeKTX2(data []byte, level int) (*image.NRGBA, error) {
+	uastcTables.Do(func() {
+		block, err := ktx2.Encode(image.NewNRGBA(image.Rect(0, 0, 4, 4)), ktx2.Options{Format: ktx2.FormatUASTC})
+		if err != nil {
+			return
+		}
+		if tex, err := ktx2.Decode(block); err == nil {
+			_, _ = tex.Transcode(ktx2.FormatBC7)
+		}
+	})
+	return ktx2.DecodeRGBA(data, level)
 }
 
 // FromImage prepares an already decoded image for concurrent texture lookups.
