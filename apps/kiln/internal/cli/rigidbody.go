@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -82,13 +83,14 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 		connectPat   string
 		connectTol   float64
 		fields       forceFieldFlags
+		collStr      string
 	)
-	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: <globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions}")
+	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation, collections}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: <globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions}")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the input with the baked clip added (default out/<name>-rigidbody.glb)")
 	fs.StringVar(&clipName, "clip", "rigidbody", "`name` of the baked clip")
 	fs.StringVar(&sourceClip, "source-clip", "", "input clip `name` that animated passive bodies follow (default the first)")
 	fs.StringVar(&bodyType, "type", scene.RigidBodyActive, "default body `type`: active (simulated and keyed), passive (a collider, static or animated) or none (left out)")
-	fs.StringVar(&shape, "shape", scene.RigidShapeConvex, "default collision `shape` fitted in each node's frame: box, sphere, capsule, convex or mesh (passive only)")
+	fs.StringVar(&shape, "shape", scene.RigidShapeConvex, "default collision `shape` fitted in each node's frame: box, sphere, capsule, convex, compound (one convex hull per drawing child, as Blender's Compound Parent) or mesh (passive only)")
 	fs.Float64Var(&mass, "mass", scene.DefaultRigidMass, "default mass in `kg` (> 0)")
 	fs.Float64Var(&friction, "friction", scene.DefaultRigidFriction, "default Coulomb friction `coefficient` (>= 0); a contact uses the geometric mean of both bodies'")
 	fs.Float64Var(&bounciness, "bounciness", 0, "default restitution `e` in [0, 1]; a contact uses the larger of both bodies'")
@@ -103,6 +105,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&iterations, "solver-iterations", scene.DefaultRigidIterations, "constraint solver iterations `N` per substep")
 	fs.BoolVar(&ground, "ground", false, "add an invisible static ground plane at -ground-y")
 	fs.Float64Var(&groundY, "ground-y", 0, "height of the -ground plane in `metres`")
+	fs.StringVar(&collStr, "collections", "1", "default collision `collections`, comma-separated numbers from 1 to 20: two bodies collide only when they share one, as Blender's Collision Collections; the -ground plane collides with all")
 	fs.BoolVar(&deactivation, "deactivation", true, "let resting bodies fall asleep (Blender's Enable Deactivation)")
 	fs.StringVar(&explodeStr, "explode", "", "explosion centre `x,y,z` in metres: each active body gets -force away from it at frame 0")
 	fs.Float64Var(&force, "force", 0, "explosion impulse in `N*s`, divided by the squared distance beyond 1 m (needs -explode)")
@@ -169,6 +172,10 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		gravity, err := parseRigidVec("-gravity", gravityStr)
+		if err != nil {
+			return err
+		}
+		collections, err := parseRigidCollections(collStr)
 		if err != nil {
 			return err
 		}
@@ -262,6 +269,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 				Velocity:        vel,
 				AngularVelocity: angVel,
 				Deactivation:    deactivation,
+				Collections:     collections,
 			},
 			Rules:       spec.Bodies,
 			Constraints: spec.Constraints,
@@ -363,6 +371,21 @@ func decimateRigidClip(glb []byte, out, clip string, posTol, rotTolDeg float64) 
 	})
 	rep.Input = ""
 	return rep, err
+}
+
+func parseRigidCollections(s string) ([]int, error) {
+	var out []int
+	for f := range strings.SplitSeq(s, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(f))
+		if err != nil {
+			return nil, usagef("-collections expects comma-separated numbers, got %q", s)
+		}
+		out = append(out, n)
+	}
+	if err := scene.ValidateRigidCollections(out); err != nil {
+		return nil, usagef("-collections: %v", err)
+	}
+	return out, nil
 }
 
 func parseRigidVec(name, s string) ([3]float64, error) {
