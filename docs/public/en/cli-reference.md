@@ -2064,7 +2064,7 @@ kiln export [flags] <scene.yaml>
 
 ## kiln retarget
 
-Transfer humanoid motion, clip events and named morph targets from glTF or motion from BVH onto another humanoid rig.
+Transfer motion, clip events and named morph targets from glTF or motion from BVH onto another rig, by humanoid role or a direct bone map.
 
 ```sh
 kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
@@ -2072,12 +2072,14 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-bone-map map` |  | direct source-to-target bone map for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -map file |
 | `-clip names` |  | comma-separated source clip names (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
 | `-from file` |  | source model file (.glb or .gltf) whose animations to carry over, or a .bvh motion capture |
 | `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map file` | `auto` | target bone map: auto, or a boneMap YAML file mapping humanoid roles to the target's bones |
+| `-no-root-scale` |  | move the root as far as the source's does instead of scaling its travel by the ratio of rest root heights |
 | `-o file` |  | output file (.glb): the target with the retargeted clips added (default \<target stem>.retargeted.glb) |
 | `-to file` |  | target rigged model file (.glb) |
 
