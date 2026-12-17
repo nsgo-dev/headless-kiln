@@ -1,0 +1,107 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var enginenamesCommand = &command{
+	name:    "enginenames",
+	args:    "<model.glb>",
+	summary: "Rename a GLB's collision meshes and sockets to a game engine's import naming convention: Unreal's UCX_, UBX_, USP_ and UCP_ collision meshes and SOCKET_ sockets, or the -convcolonly, -boxcolonly, -spherecolonly and -capsulecolonly suffixes Godot and NSGo Game read",
+	define:  defineEngineNames,
+}
+
+type enginenamesResult struct {
+	result
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	Bytes  int    `json:"bytes,omitempty"`
+	author.EngineNamesReport
+}
+
+func defineEngineNames(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		engine string
+		asset  string
+		out    string
+		asJSON bool
+	)
+	fs.StringVar(&engine, "engine", "", "target naming `convention`: "+strings.Join(author.EngineNamingEngines, " or ")+" (required)")
+	fs.StringVar(&asset, "asset", "", "unreal: render mesh `name` every collision mesh is named after (UCX_<name>_NN), the static mesh's name when Unreal combines the file's meshes into one (default each collider's own base name)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-<engine>.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("enginenames takes one .glb file, got %d arguments", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return usagef("enginenames takes a .glb file, got %q", in)
+		}
+		engine = strings.ToLower(strings.TrimSpace(engine))
+		if engine == "" {
+			return usagef("-engine is required: %s", strings.Join(author.EngineNamingEngines, " or "))
+		}
+		if engine != "unreal" && engine != "godot" {
+			return usagef("-engine must be %s, got %q", strings.Join(author.EngineNamingEngines, " or "), engine)
+		}
+		if asset != "" && engine != "unreal" {
+			return usagef("-asset applies to -engine unreal only")
+		}
+		if out == "" {
+			stem := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
+			out = filepath.Join("out", stem+"-"+engine+".glb")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+		glb, err := os.ReadFile(in)
+		if err != nil {
+			return err
+		}
+		outGLB, rep, err := author.EngineNamesGLB(glb, author.EngineNamesOptions{Engine: engine, Asset: asset})
+		if err != nil {
+			return fmt.Errorf("enginenames: %w", err)
+		}
+		doc := enginenamesResult{
+			result:            result{Version: jsonVersion, Command: "enginenames"},
+			Input:             in,
+			EngineNamesReport: rep,
+		}
+		for _, l := range rep.Losses {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning,
+				Code:     diag.CodeExportAttributeDropped,
+				Stage:    diag.StageExport,
+				File:     in,
+				Message:  l.Message,
+			})
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outGLB); err != nil {
+			return err
+		}
+		doc.Output = out
+		doc.Bytes = len(outGLB)
+		if !asJSON {
+			for _, r := range rep.Renamed {
+				fmt.Fprintf(a.stdout, "  %s %q -> %q\n", r.Role, r.From, r.To)
+			}
+			for _, r := range rep.Added {
+				fmt.Fprintf(a.stdout, "  + %s %q (mesh of %q)\n", r.Role, r.To, r.From)
+			}
+			fmt.Fprintf(a.stdout, "%s (%s: %d colliders, %d sockets, %d renamed, %d added, %d bytes)\n", out, engine, rep.Colliders, rep.Sockets, len(rep.Renamed), len(rep.Added), doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
