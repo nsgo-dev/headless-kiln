@@ -3,10 +3,12 @@ package cli
 import (
 	"errors"
 	"flag"
+	"fmt"
 	"maps"
 	"math"
 	"path/filepath"
 	"strings"
+	"testing/fstest"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -150,6 +152,54 @@ func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.So
 		return data, tris, nil, nil, err
 	}
 	return nil, 0, nil, nil, errors.New("unsupported mesh format " + format)
+}
+
+// encodeClipMeshFile is encodeMeshFile for an output that also carries anims, clips on b's nodes, at fps: an .fbx writes every clip, a .usda or .usdz the first, reporting the others as export-anim-dropped, and the other formats none.
+func encodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fps int, format, file, out string, opts scene.SolidOptions) ([]byte, int, []scene.MeshFile, []diag.Diagnostic, error) {
+	var ds []diag.Diagnostic
+	switch {
+	case format == "fbx":
+		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		data, files, tris, err := scene.EncodeFBX(b, anims, opts)
+		return data, tris, files, nil, err
+	case isUSD(format) && len(anims) > 0:
+		opts.Animation, opts.FPS = &anims[0], fps
+		var left []string
+		for _, a := range anims[1:] {
+			left = append(left, a.Name)
+		}
+		if len(left) > 0 {
+			ds = append(ds, diag.Diagnostic{
+				Severity: diag.Info,
+				Code:     diag.CodeExportAnimDropped,
+				Stage:    diag.StageExport,
+				File:     file,
+				Message:  fmt.Sprintf("the .%s output writes the clip %q and leaves out %s", format, anims[0].Name, strings.Join(left, ", ")),
+				Fix:      "write .glb or .fbx to keep every clip",
+			})
+		}
+	}
+	data, tris, files, eds, err := encodeMeshFile(b, format, file, out, opts)
+	return data, tris, files, append(ds, eds...), err
+}
+
+// loadGLBBytes loads glb, a .glb a command made on the way to another mesh format, as a scene holding it as the model object name, whose clips scene.ModelClips reads back.
+func loadGLBBytes(glb []byte, name string) (*scene.Scene, error) {
+	name = sanitizeFilePart(name)
+	file := name + ".glb"
+	sc, ds, err := scene.LoadBytes(name+".scene.yaml", scene.WrapModelYAML(name, name, file), scene.LoadOptions{FS: fstest.MapFS{file: {Data: glb}}, SkipAutoLightmaps: true})
+	if err == nil && diag.HasErrors(ds) {
+		for _, d := range ds {
+			if d.Severity == diag.Error {
+				err = errors.New(d.Message)
+				break
+			}
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading back the .glb: %w", err)
+	}
+	return sc, nil
 }
 
 // writeMeshFiles writes files beside the mesh file out and returns their paths.

@@ -47,7 +47,7 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts     = defaults
 		asJSON   bool
 	)
-	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-meshdeform.glb); -anim writes .glb only")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-meshdeform.glb); -anim writes .glb, .fbx, .usda or .usdz")
 	fs.StringVar(&cagePath, "cage", "", "closed cage `file` (model or scene) at rest, the shape the target binds to (required)")
 	fs.StringVar(&defPath, "deformed", "", "deformed cage `file`: the -cage mesh with its vertices moved, same parts, vertex counts and triangles")
 	fs.BoolVar(&animate, "anim", false, "bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed")
@@ -98,8 +98,8 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
-		if animate && format != "glb" {
-			return usagef("-anim bakes morph targets, which only .glb carries; -o %q", out)
+		if animate && !scene.FormatKeepsMorphs(format) {
+			return usagef("-anim bakes morph targets, which a .%s output does not keep; -o %q must end with .glb, .fbx, .usda or .usdz", format, out)
 		}
 
 		doc := meshdeformResult{
@@ -171,8 +171,19 @@ func defineMeshDeform(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 		default:
+			// The baked clip leads, so that a .usda or .usdz, which writes one clip, writes it.
+			var anims []scenemodel.GLBAnimation
+			if bake, ok, err := author.MeshDeformClip(sc.Built, cage); err != nil {
+				return err
+			} else if ok {
+				anims = append(anims, bake)
+				clips, _ := scene.ModelClips(sc.Built, 30)
+				for _, mc := range clips {
+					anims = append(anims, mc.Animation)
+				}
+			}
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeClipMeshFile(sc.Built, anims, fps, format, inPath, out, scene.SolidOptions{Name: stem})
 			if err != nil {
 				return err
 			}

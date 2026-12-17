@@ -998,6 +998,37 @@ func MeshDeformBuilt(b *scenemodel.Built, cage *MeshDeformCage, opts MeshDeformO
 	return rep, nil
 }
 
+// MeshDeformClip is the weights animation MeshDeformClipGLB appends, on b's nodes for the encoders that take clips on a built scene: one baked morph target per frame on every drawable carrying them after MeshDeformBuilt baked cage's clip. ok is false when cage holds no clip.
+func MeshDeformClip(b *scenemodel.Built, cage *MeshDeformCage) (a scenemodel.GLBAnimation, ok bool, err error) {
+	if cage == nil || cage.Times == nil || b == nil {
+		return a, false, nil
+	}
+	nf := len(cage.Frames)
+	a.Name = cage.Clip
+	if a.Name == "" {
+		a.Name = "meshdeform"
+	}
+	a.Times = make([]float32, nf)
+	weights := make([][]float32, nf)
+	for f := range nf {
+		a.Times[f] = float32(cage.Times[f])
+		weights[f] = make([]float32, nf)
+		weights[f][f] = 1
+	}
+	seen := map[*scene3d.Node]bool{}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || seen[d.Node] || len(d.MorphWeights()) != nf {
+			continue
+		}
+		seen[d.Node] = true
+		a.Channels = append(a.Channels, scenemodel.GLBChannel{Node: d.Node, NodeName: d.Node.Name, Path: scenemodel.GLBPathWeights, Weights: weights})
+	}
+	if len(a.Channels) == 0 {
+		return a, false, errors.New("meshdeform: no drawable carries the baked morph targets")
+	}
+	return a, true, nil
+}
+
 // MeshDeformClipGLB appends to glb, a GLB exported after MeshDeformBuilt baked cage's clip, the weights animation that plays one baked morph target per frame on every node whose mesh carries them.
 func MeshDeformClipGLB(glb []byte, cage *MeshDeformCage) ([]byte, error) {
 	if cage == nil || cage.Times == nil {

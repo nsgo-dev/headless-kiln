@@ -128,8 +128,8 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
-		if wantSkin && format != "glb" {
-			return usagef("-attrs skin writes a skinned glTF; -o %q must end with .glb", out)
+		if wantSkin && !scene.FormatKeepsSkins(format) {
+			return usagef("-attrs skin writes a skin and its clips, which a .%s output does not keep; -o %q must end with .glb, .fbx, .usda or .usdz", format, out)
 		}
 
 		mode := "surface"
@@ -227,8 +227,20 @@ func defineTransfer(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 		default:
+			// The skin's clips go into the formats that keep skins, as into a .glb.
+			var anims []scenemodel.GLBAnimation
+			if wantSkin {
+				clips, _ := scene.ModelClips(targetScene.Built, 30)
+				for _, mc := range clips {
+					anims = append(anims, mc.Animation)
+				}
+				doc.Clips = len(anims)
+				if isUSD(format) {
+					doc.Clips = min(len(anims), 1)
+				}
+			}
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(targetScene.Built, format, targetPath, out, scene.SolidOptions{Name: stem})
+			outBytes, _, sidecars, eds, err = encodeClipMeshFile(targetScene.Built, anims, 30, format, targetPath, out, scene.SolidOptions{Name: stem})
 			if err != nil {
 				return err
 			}

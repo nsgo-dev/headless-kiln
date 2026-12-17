@@ -263,8 +263,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&minIsland, "min-island", scene.DefaultMinIsland, "with -cleanup islands, the `share` of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island")
 	fs.StringVar(&reportPath, "report", "", "with -decimate, -target-tris or -lods, also write a PNG `file` comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres")
 	textures.define(fs)
-	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb output")
-	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb output")
+	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .usda or .usdz output")
+	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .usda or .usdz output")
 	fs.StringVar(&facePartsPath, "face-parts", "", "replace the face of a rigged character facing +Z with the parts design's, from the concept's front view `image`: a head template fitted to the model's head, under its hair, with eyes, lashes, brows and a mouth redrawn from the concept as meshes of their own on a crisp atlas, jaw and eye joints under the Head joint, and the -add-shapes sets moving those parts alone (vrm also adds neutral); needs -add-shapes and a .glb output")
 	fs.BoolVar(&faceBlush, "face-blush", true, "with -face-parts, paint the concept's blush on the face's skin")
 	fs.StringVar(&hairPartsPath, "hair-parts", "", "with -face-parts, replace the model's hair with the parts design's, from the concept's front view and this back view `image`: anime clumps swept over the face's head template, one per tip along the views' hair, over a darker cap, with a cel hair material, the hairpin the front view wears, and a spring chain Hair<n>_0 to _2 down each clump with colliders fitted to the head, neck and shoulders, written as the VRMC_springBone setup; needs a rig without hair chains (kiln rig -chains skirt)")
@@ -487,11 +487,14 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-report %q must end with .png", reportPath)
 			}
 		}
-		if len(addShapes) > 0 && format != "glb" {
-			return usagef("-add-shape needs a .glb output, which alone carries morph targets")
+		if len(addShapes) > 0 && !scene.FormatKeepsMorphs(format) {
+			return usagef("-add-shape needs a .glb, .fbx, .usda or .usdz output, which keep morph targets, not .%s", format)
 		}
-		if len(presets) > 0 && format != "glb" {
-			return usagef("-add-shapes needs a .glb output, which alone carries morph targets")
+		if len(presets) > 0 && !scene.FormatKeepsMorphs(format) {
+			return usagef("-add-shapes needs a .glb, .fbx, .usda or .usdz output, which keep morph targets, not .%s", format)
+		}
+		if facePartsPath != "" && format != "glb" {
+			return usagef("-face-parts needs a .glb output")
 		}
 		var concept, backView image.Image
 		var hairLooks map[uint32]scene.ToonLook

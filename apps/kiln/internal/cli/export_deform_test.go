@@ -298,7 +298,7 @@ func TestExportDeformOnlyNoOpAndUsage(t *testing.T) {
 		want string
 	}{
 		{[]string{"-keep-bones", "tip", "-o", game}, "-keep-bones needs -deform-only"},
-		{[]string{"-deform-only", "-o", filepath.Join(dir, "game.fbx")}, "-deform-only needs .glb"},
+		{[]string{"-deform-only", "-o", filepath.Join(dir, "game.stl")}, "not .stl"},
 		{[]string{"-deform-only", "-keep-bones", "no_such_bone", "-o", game}, "no_such_bone"},
 	} {
 		code, _, stderr := runCapture(t, append([]string{"export", scenePath}, tc.args...)...)

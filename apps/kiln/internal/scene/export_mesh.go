@@ -426,6 +426,9 @@ func FormatKeepsSkins(format string) bool {
 	return false
 }
 
+// FormatKeepsMorphs reports whether a format output keeps morph targets and the weights clips that play them: .glb, .fbx (a BlendShape deformer) and USD (BlendShape prims).
+func FormatKeepsMorphs(format string) bool { return FormatKeepsSkins(format) }
+
 // FormatKeepsUVs reports whether a format output keeps texture coordinates: .glb, .obj, .fbx and USD.
 func FormatKeepsUVs(format string) bool { return format == "obj" || FormatKeepsSkins(format) }
 
