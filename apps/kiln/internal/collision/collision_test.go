@@ -216,3 +216,32 @@ func TestParseMode(t *testing.T) {
 		}
 	}
 }
+
+// TestClose joins two slabs a ball of radius 2 cannot pass between and leaves a wider gap open.
+func TestClose(t *testing.T) {
+	for _, c := range []struct {
+		empty  int
+		closed bool
+	}{{1, true}, {3, true}, {5, false}} {
+		n := [3]int{20 + c.empty, 12, 1}
+		src := make([]bool, n[0]*n[1])
+		for j := 2; j < 10; j++ {
+			for i := 2; i < 10; i++ {
+				src[i+n[0]*j] = true
+				src[i+8+c.empty+n[0]*j] = true
+			}
+		}
+		out := Close(src, n, 2)
+		if mid := 10 + c.empty/2 + n[0]*6; out[mid] != c.closed {
+			t.Errorf("%d empty cells: middle closed %v, want %v", c.empty, out[mid], c.closed)
+		}
+		for i, s := range src {
+			if s && !out[i] {
+				t.Fatalf("%d empty cells: closing cleared voxel %d", c.empty, i)
+			}
+		}
+		if out[1+n[0]] {
+			t.Errorf("%d empty cells: closing grew round a convex corner", c.empty)
+		}
+	}
+}

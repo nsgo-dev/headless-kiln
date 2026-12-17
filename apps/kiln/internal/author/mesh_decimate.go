@@ -58,6 +58,8 @@ type MeshDecimateOptions struct {
 	AttrWeight float64
 	// AllowSeams lets attribute-aware collapses cross UV seams and part borders.
 	AllowSeams bool
+	// LockPartBorders keeps every vertex at a position another part also has a vertex at, so parts that meet stay joined along the same edges whatever the attribute options.
+	LockPartBorders bool
 }
 
 // DefaultMeshDecimateOptions returns the default QEM decimation options.

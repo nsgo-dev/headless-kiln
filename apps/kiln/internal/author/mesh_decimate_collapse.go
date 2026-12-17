@@ -72,7 +72,7 @@ func (e mdcmExts) lod(i, li int) *mdcmExt {
 }
 
 func mdcmBuildExts(parts []mdcmPartRef, opts MeshDecimateOptions) (mdcmExts, error) {
-	if opts.Symmetry == "" && opts.VGroup == "" && opts.AttrWeight == 0 {
+	if opts.Symmetry == "" && opts.VGroup == "" && opts.AttrWeight == 0 && !opts.LockPartBorders {
 		return mdcmExts{}, nil
 	}
 	vg, _ := mdefParseVGroup(opts.VGroup)
@@ -106,7 +106,7 @@ func mdcmBuildExts(parts []mdcmPartRef, opts MeshDecimateOptions) (mdcmExts, err
 		}
 		return mdcmQuantizePos(float64(p.X), float64(p.Y), float64(p.Z))
 	}
-	if lockSeams && len(parts) > 1 {
+	if (lockSeams || opts.LockPartBorders) && len(parts) > 1 {
 		owner := map[mdcmPosKey]int{}
 		shared = map[mdcmPosKey]bool{}
 		for i, ref := range parts {
@@ -361,11 +361,11 @@ func newMdcmExtState(ext *mdcmExt, m *render3d.Mesh, pool *mdcmAttrPool, spatial
 		}
 	}
 
-	if ext.lockSeams {
+	if ext.lockSeams || ext.border != nil {
 		xs.fixed = make([]bool, n)
 		locked := make([]bool, n)
-		for s := range n {
-			locked[s] = seam[s]
+		if ext.lockSeams {
+			copy(locked, seam)
 		}
 		if len(ext.border) == len(m.Positions) {
 			for i, s := range spatialID {

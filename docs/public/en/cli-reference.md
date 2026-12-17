@@ -1143,6 +1143,28 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-no-merge` |  | keep raw walkable triangles instead of merging coplanar faces into convex polygons |
 | `-o file` |  | output navigation polygon and adjacency graph JSON file |
 
+## kiln navcollide
+
+Merge a level's static geometry into one simplified collision trimesh for physics and navmesh baking.
+
+```sh
+kiln navcollide [flags] <level.scene.yaml|model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent-height metres` | `1.8` | agent height in metres; no gap is bridged under less headroom |
+| `-agent-radius metres` | `0.4` | agent radius in metres; -close-gaps bridges gaps narrower than twice it |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-close-gaps` |  | bridge gaps in the walkable floor narrower than 2 x -agent-radius |
+| `-drop-smaller-than metres` | `0.3` | drop every connected piece whose bounds are under this many metres on all three axes (0 keeps all) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-error metres` | `0.05` | how far in metres simplification may move walkable surfaces; the rest may move twice as far |
+| `-max-slope degrees` | `45` | steepest walkable slope in degrees from up |
+| `-max-step metres` | `0.4` | tallest step in metres an agent climbs; no gap is bridged where a surface already lies within it |
+| `-o path` |  | output .glb path (default \<input>.collision.glb beside the input) |
+| `-write-scene` |  | add the collision mesh to the scene as one invisible object with a static body3d and a trimesh collider3d, replacing the one an earlier run added |
+
 ## kiln stack
 
 Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD.
