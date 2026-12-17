@@ -8464,6 +8464,60 @@ kiln warp [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-strength factor` | `1` | warp factor; negative warps by the inverse rotation and scale |
 | `-to x,y,z` |  | to frame: a world point x,y,z or a node name whose world transform is used |
 
+## kiln smokesim
+
+Simulate Blender-style smoke and fire (Mantaflow gas domain) and bake it into a flipbook sprite sheet with an atlas, normals and motion vectors.
+
+```sh
+kiln smokesim [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-absorption float` | `12` | extinction per metre of one unit of density (> 0) |
+| `-atlas-format format` | `texturepacker` | atlas JSON format: texturepacker (JSON Hash with an Aseprite frame tag, which NSGo Game's sprite.LoadAtlas reads) or kiln |
+| `-boundary walls` | `open` | domain walls: open (gas leaves through every side) or closed |
+| `-buoyancy-density float` | `1` | upward force of smoke density (Blender's Buoyancy Density, >= 0) |
+| `-buoyancy-heat float` | `1` | upward force of heat (Blender's Buoyancy Heat, >= 0) |
+| `-burn float` | `0.75` | fuel burnt per second (Blender's Reaction Speed, >= 0) |
+| `-burst seconds` |  | stop emitting after this many seconds; 0 emits throughout |
+| `-cell-size pixels` | `128` | frame size in pixels along its longer side (8-1024); the other follows the domain's aspect |
+| `-cols int` | `8` | sheet columns; frames fill rows from the top left |
+| `-density float` | `1` | smoke density the emitter sets (>= 0) |
+| `-dissipation float` |  | rate per second at which smoke fades (>= 0) |
+| `-domain x,y,z` | `1,2,1` | domain size x,y,z in metres; y is up and the emitter sits on its floor |
+| `-emitter shape` | `sphere` | emitter shape: sphere, box, plane or mesh:\<file.glb\|.gltf\|.obj\|.stl> |
+| `-emitter-pos x,y,z` |  | emitter centre x,y,z in metres, x and z from the domain's centre, y from its floor (default 0,0.1\*height,0) |
+| `-emitter-size size` |  | emitter size in metres, one value or x,y,z: a sphere's diameter, a box's extent, a plane's width and depth, or a mesh's longest side (default a quarter of the narrower floor side) |
+| `-emitter-vel x,y,z` | `0,0,0` | emitter initial velocity x,y,z in m/s |
+| `-flame-ignition float` | `1.5` | heat at a flame's edge (Blender's Flame Ignition) |
+| `-flame-intensity float` | `5` | flame glow per metre (>= 0) |
+| `-flame-max-temp float` | `3` | heat at a flame's core (Blender's Flame Maximum) |
+| `-flame-rate float` | `1` | fuel a fire emitter sets (Blender's Flame Rate, >= 0) |
+| `-flame-smoke float` | `1` | smoke given off by burning fuel (Blender's Flame Smoke, >= 0) |
+| `-fps int` | `24` | frame rate; the simulation steps 1/fps/substeps seconds at a time, fps\*substeps at most 240 |
+| `-frames int` | `32` | frames to bake (1-1024) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light x,y,z` | `-1,1.5,1` | direction x,y,z toward the directional light |
+| `-loop` |  | simulate -loop-frames more frames and crossfade them into the first, so the sheet loops |
+| `-loop-frames int` |  | frames crossfaded by -loop (default a quarter of -frames) |
+| `-motion-range float` | `0.1` | per-frame offset, as a fraction of the frame, at the edge of the motion encoding (> 0) |
+| `-motion-vectors` |  | also write a \_motion.png sheet of screen-space motion, R and G = 0.5 + offset right and down per frame / (2 \* -motion-range) |
+| `-normals` |  | also write a \_normal.png sheet of view-space normals from the density gradient |
+| `-o .png` |  | output sprite sheet .png; the atlas JSON, import sidecar and any \_normal.png and \_motion.png are written beside it (required) |
+| `-pressure-iters int` | `64` | red-black Gauss-Seidel pressure iterations per step (1-128) |
+| `-res int` | `64` | simulation cells along the domain's longest side (8-128) |
+| `-seed seed` |  | turbulence noise seed |
+| `-self-shadow` | `true` | shadow the smoke by its own density |
+| `-smoke-color #rrggbb` | `#b3b3b3` | smoke albedo #rrggbb |
+| `-substeps int` | `1` | simulation steps per frame |
+| `-temperature float` | `1` | heat the emitter sets (Blender's Temperature Difference) |
+| `-turbulence float` | `0.3` | seeded noise added to the emitter's velocity in m/s (>= 0) |
+| `-type type` | `smoke` | flow type: smoke, fire, or both (Blender's Fire + Smoke) |
+| `-view view` | `front` | orthographic view: front (along -z), side (along -x) or top (down -y) |
+| `-vorticity float` | `0.2` | vorticity confinement strength (>= 0) |
+| `-warmup int` |  | frames simulated before the first baked one |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

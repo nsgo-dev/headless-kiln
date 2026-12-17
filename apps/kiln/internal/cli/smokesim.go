@@ -96,6 +96,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&burst, "burst", 0, "stop emitting after this many `seconds`; 0 emits throughout")
 	fs.Float64Var(&buoyDensity, "buoyancy-density", 1, "upward force of smoke density (Blender's Buoyancy Density, >= 0)")
 	fs.Float64Var(&buoyHeat, "buoyancy-heat", 1, "upward force of heat (Blender's Buoyancy Heat, >= 0)")
+	// Buoyancy stays non-negative until fluid3d accepts sinking smoke: https://github.com/nsgo-dev/nsgo-game/issues/4034.
 	fs.Float64Var(&vorticity, "vorticity", 0.2, "vorticity confinement strength (>= 0)")
 	fs.Float64Var(&dissp, "dissipation", 0, "rate per second at which smoke fades (>= 0)")
 	fs.Float64Var(&flameSmoke, "flame-smoke", 1, "smoke given off by burning fuel (Blender's Flame Smoke, >= 0)")
