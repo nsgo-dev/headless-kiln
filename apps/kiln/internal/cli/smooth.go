@@ -19,7 +19,7 @@ import (
 var smoothCommand = &command{
 	name:    "smooth",
 	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters without shrinking silhouettes or cracking UV seams",
+	summary: "Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters, or sharpen their detail, without shrinking silhouettes or cracking UV seams",
 	define:  defineSmooth,
 }
 
@@ -49,7 +49,7 @@ func defineSmooth(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-smooth.glb)")
-	fs.StringVar(&modeStr, "mode", string(author.SmoothTaubin), "smoothing `algorithm`: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), or hc (Vollmer-Mencl-Muller corrective smooth)")
+	fs.StringVar(&modeStr, "mode", string(author.SmoothTaubin), "smoothing `algorithm`: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor)")
 	fs.IntVar(&iterations, "iterations", author.DefaultSmoothIterations, fmt.Sprintf("smoothing `iterations` (1-%d)", author.MaxSmoothIterations))
 	fs.Float64Var(&factor, "factor", author.DefaultSmoothFactor, "smoothing strength `factor` in [0, 1]")
 	fs.Float64Var(&alpha, "alpha", author.DefaultSmoothAlpha, "original-position anchor `weight` in [0, 1] for -mode hc")

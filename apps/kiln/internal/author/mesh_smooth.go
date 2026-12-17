@@ -38,6 +38,8 @@ const (
 	SmoothTaubin    SmoothMode = "taubin"
 	SmoothLaplacian SmoothMode = "laplacian"
 	SmoothHC        SmoothMode = "hc"
+	// SmoothSharpen is the inverse filter (Blender Mesh Filter Sharpen): it pushes each vertex away from a volume-preserving Taubin low-pass of the surface by Factor, exaggerating detail along curvature while leaving the overall shape in place.
+	SmoothSharpen SmoothMode = "sharpen"
 )
 
 // ParseSmoothMode validates a smoothing algorithm name.
@@ -49,8 +51,10 @@ func ParseSmoothMode(s string) (SmoothMode, error) {
 		return SmoothLaplacian, nil
 	case SmoothHC:
 		return SmoothHC, nil
+	case SmoothSharpen:
+		return SmoothSharpen, nil
 	default:
-		return "", fmt.Errorf("unknown smooth mode %q (want taubin, laplacian or hc)", s)
+		return "", fmt.Errorf("unknown smooth mode %q (want taubin, laplacian, hc or sharpen)", s)
 	}
 }
 
@@ -574,6 +578,20 @@ func msmoothIterate(g msmoothGraph, pinned []bool, opts SmoothOptions, axisMask 
 		for range opts.Iterations {
 			msmoothCotangentStep(cur, tmp, g.tris, g.adj, pinned, opts.Factor, axisMask)
 			cur, tmp = tmp, cur
+		}
+
+	case SmoothSharpen:
+		// Unsharp mask: Iterations sets the detail scale of the low-pass, Factor how far each vertex moves away from it. Sharpening the original once, rather than inverting a smoothing step per iteration, keeps the filter stable at any iteration count.
+		lambda := DefaultSmoothFactor
+		mu := msmoothTaubinMuRatio * lambda
+		for range opts.Iterations {
+			msmoothUmbrellaStep(cur, tmp, g.adj, pinned, lambda, axisMask)
+			msmoothUmbrellaStep(tmp, cur, g.adj, pinned, mu, axisMask)
+		}
+		for i := range numGroups {
+			for k := range 3 {
+				cur[i][k] = orig[i][k] + opts.Factor*(orig[i][k]-cur[i][k])
+			}
 		}
 
 	case SmoothHC:

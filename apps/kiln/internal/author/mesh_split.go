@@ -31,14 +31,18 @@ const (
 	MeshSplitMaterial MeshSplitMode = "material"
 	// MeshSplitPrimitive emits one GLB per mesh primitive in the input.
 	MeshSplitPrimitive MeshSplitMode = "primitive"
+	// MeshSplitNormals separates face sets grown across edges whose dihedral angle is at most AngleDeg (Blender Face Sets from Normals, then Face Set Extract), so a hard-surface model falls apart into its panels.
+	MeshSplitNormals MeshSplitMode = "normals"
 
 	// DefaultMeshSplitMinTris is the default minimum triangle count kept by SplitBuiltMesh.
 	DefaultMeshSplitMinTris = 1
+	// DefaultMeshSplitAngleDeg is the default face-set angle of MeshSplitNormals.
+	DefaultMeshSplitAngleDeg = 30.0
 
 	msplitPosEps = 1e-5
 )
 
-// ParseMeshSplitMode parses a separation mode string ("loose", "material", or "primitive").
+// ParseMeshSplitMode parses a separation mode string ("loose", "material", "primitive", or "normals").
 func ParseMeshSplitMode(s string) (MeshSplitMode, error) {
 	switch MeshSplitMode(strings.ToLower(strings.TrimSpace(s))) {
 	case "", MeshSplitLoose:
@@ -47,8 +51,10 @@ func ParseMeshSplitMode(s string) (MeshSplitMode, error) {
 		return MeshSplitMaterial, nil
 	case MeshSplitPrimitive:
 		return MeshSplitPrimitive, nil
+	case MeshSplitNormals:
+		return MeshSplitNormals, nil
 	default:
-		return "", fmt.Errorf("unknown split mode %q (want loose, material, or primitive)", s)
+		return "", fmt.Errorf("unknown split mode %q (want loose, material, primitive, or normals)", s)
 	}
 }
 
@@ -60,6 +66,8 @@ type MeshSplitOptions struct {
 	Recenter bool
 	// MinTris drops parts with fewer than MinTris triangles (default DefaultMeshSplitMinTris).
 	MinTris int
+	// AngleDeg is the largest dihedral angle in degrees between two faces of one face set for MeshSplitNormals; 0 keeps only coplanar faces together.
+	AngleDeg float64
 	// Prefix is the filename prefix for emitted GLB parts (default "part" or input basename).
 	Prefix string
 	// Input is the input path recorded in manifest.json.
@@ -72,6 +80,7 @@ func DefaultMeshSplitOptions() MeshSplitOptions {
 		Mode:     MeshSplitLoose,
 		Recenter: false,
 		MinTris:  DefaultMeshSplitMinTris,
+		AngleDeg: DefaultMeshSplitAngleDeg,
 	}
 }
 
@@ -102,6 +111,7 @@ type MeshSplitPart struct {
 // MeshSplitReport is written to <out-dir>/manifest.json and returned by SplitBuiltMesh / SplitBuiltMeshToDir.
 type MeshSplitReport struct {
 	Mode         MeshSplitMode       `json:"mode"`
+	AngleDeg     float64             `json:"angleDeg,omitempty"`
 	Input        string              `json:"input"`
 	PartsCount   int                 `json:"partsCount"`
 	SkippedParts int                 `json:"skippedParts"`
@@ -119,6 +129,13 @@ func msplitNormalizeOptions(opts *MeshSplitOptions) error {
 	}
 	if opts.MinTris < 1 {
 		return fmt.Errorf("meshsplit: min-tris must be >= 1, got %d", opts.MinTris)
+	}
+	if opts.Mode == MeshSplitNormals {
+		if math.IsNaN(opts.AngleDeg) || opts.AngleDeg < 0 || opts.AngleDeg > 180 {
+			return fmt.Errorf("meshsplit: angle must be in [0, 180] degrees, got %v", opts.AngleDeg)
+		}
+	} else {
+		opts.AngleDeg = 0
 	}
 	opts.Prefix = strings.TrimSpace(opts.Prefix)
 	if opts.Prefix == "" && opts.Input != "" {
@@ -313,6 +330,8 @@ func SplitBuiltMesh(b *scenemodel.Built, opts MeshSplitOptions) ([]MeshSplitPart
 		candidates = msplitByMaterial(prims, matSlots)
 	case MeshSplitPrimitive:
 		candidates = msplitByPrimitive(prims, matSlots)
+	case MeshSplitNormals:
+		candidates = msplitByNormals(prims, matSlots, opts.AngleDeg)
 	}
 
 	kept := make([]*msplitCandidate, 0, len(candidates))
@@ -325,7 +344,7 @@ func SplitBuiltMesh(b *scenemodel.Built, opts MeshSplitOptions) ([]MeshSplitPart
 		kept = append(kept, c)
 	}
 
-	if opts.Mode == MeshSplitLoose {
+	if opts.Mode == MeshSplitLoose || opts.Mode == MeshSplitNormals {
 		msplitSortLooseCandidates(kept)
 	}
 
@@ -383,6 +402,7 @@ func SplitBuiltMesh(b *scenemodel.Built, opts MeshSplitOptions) ([]MeshSplitPart
 
 	report := MeshSplitReport{
 		Mode:         opts.Mode,
+		AngleDeg:     opts.AngleDeg,
 		Input:        opts.Input,
 		PartsCount:   len(parts),
 		SkippedParts: skipped,
@@ -725,9 +745,27 @@ type msplitGridCell struct {
 }
 
 func msplitByLoose(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []*msplitCandidate {
-	// Assign a flat global vertex ID to every vertex across all source primitives,
-	// then merge spatially coincident vertices (within msplitPosEps) via a 3x3x3 grid + DSU
-	// so hard-edged faces and UV seams stay connected in the same loose shell.
+	primOffsets, dsu := msplitWeld(prims)
+
+	// Connect triangle corners in the same DSU to flood-fill loose triangle shells.
+	for pi, pr := range prims {
+		off := primOffsets[pi]
+		for _, tri := range pr.triangles {
+			g0 := off + int(tri[0])
+			g1 := off + int(tri[1])
+			g2 := off + int(tri[2])
+			dsu.union(g0, g1)
+			dsu.union(g1, g2)
+		}
+	}
+
+	return msplitGroupTriangles(prims, matSlots, func(pi, _ int, tri [3]uint32) int {
+		return dsu.find(primOffsets[pi] + int(tri[0]))
+	})
+}
+
+// msplitWeld assigns a flat global vertex ID to every vertex across all source primitives, then merges spatially coincident vertices (within msplitPosEps) via a 3x3x3 grid and DSU, so hard-edged faces and UV seams stay connected.
+func msplitWeld(prims []*msplitWorldPrim) ([]int, *msplitDSU) {
 	primOffsets := make([]int, len(prims))
 	totalVerts := 0
 	for pi, pr := range prims {
@@ -769,19 +807,11 @@ func msplitByLoose(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []*ms
 			grid[center] = append(grid[center], gid)
 		}
 	}
+	return primOffsets, dsu
+}
 
-	// Connect triangle corners in the same DSU to flood-fill loose triangle shells.
-	for pi, pr := range prims {
-		off := primOffsets[pi]
-		for _, tri := range pr.triangles {
-			g0 := off + int(tri[0])
-			g1 := off + int(tri[1])
-			g2 := off + int(tri[2])
-			dsu.union(g0, g1)
-			dsu.union(g1, g2)
-		}
-	}
-
+// msplitGroupTriangles buckets every triangle by the component key returns for it, in first-seen order, and gives each component one bucket per material slot.
+func msplitGroupTriangles(prims []*msplitWorldPrim, matSlots []msplitMaterialRef, key func(pi, ti int, tri [3]uint32) int) []*msplitCandidate {
 	type compAcc struct {
 		bucketsByMat map[int]*msplitBucket
 		remaps       map[[2]int]uint32 // [primIdx, localVertIdx] -> bucket vert idx
@@ -790,9 +820,8 @@ func msplitByLoose(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []*ms
 	comps := make(map[int]*compAcc)
 
 	for pi, pr := range prims {
-		off := primOffsets[pi]
-		for _, tri := range pr.triangles {
-			root := dsu.find(off + int(tri[0]))
+		for ti, tri := range pr.triangles {
+			root := key(pi, ti, tri)
 			acc, ok := comps[root]
 			if !ok {
 				acc = &compAcc{
@@ -837,6 +866,70 @@ func msplitByLoose(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []*ms
 		candidates = append(candidates, msplitFinalizeCandidate(bks, matSlots, i))
 	}
 	return candidates
+}
+
+// msplitByNormals grows face sets across welded edges whose two faces' normals differ by at most angleDeg, so a crease sharper than the limit bounds a set; faces of different primitives join when they share a welded edge.
+func msplitByNormals(prims []*msplitWorldPrim, matSlots []msplitMaterialRef, angleDeg float64) []*msplitCandidate {
+	primOffsets, weld := msplitWeld(prims)
+	// The slack keeps float noise on coplanar faces from splitting them at -angle 0.
+	cosLimit := math.Cos(angleDeg*math.Pi/180) - 1e-9
+
+	triOffsets := make([]int, len(prims))
+	totalTris := 0
+	for pi, pr := range prims {
+		triOffsets[pi] = totalTris
+		totalTris += len(pr.triangles)
+	}
+	normals := make([][3]float64, totalTris)
+	degenerate := make([]bool, totalTris)
+	faces := msplitNewDSU(totalTris)
+	edgeFaces := make(map[[2]int][]int, totalTris*3/2)
+
+	for pi, pr := range prims {
+		for ti, tri := range pr.triangles {
+			f := triOffsets[pi] + ti
+			p0, p1, p2 := pr.positions[tri[0]], pr.positions[tri[1]], pr.positions[tri[2]]
+			ux, uy, uz := float64(p1.X)-float64(p0.X), float64(p1.Y)-float64(p0.Y), float64(p1.Z)-float64(p0.Z)
+			vx, vy, vz := float64(p2.X)-float64(p0.X), float64(p2.Y)-float64(p0.Y), float64(p2.Z)-float64(p0.Z)
+			n := [3]float64{uy*vz - uz*vy, uz*vx - ux*vz, ux*vy - uy*vx}
+			if l := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]); l > 1e-18 {
+				normals[f] = [3]float64{n[0] / l, n[1] / l, n[2] / l}
+			} else {
+				degenerate[f] = true
+			}
+
+			var w [3]int
+			for k := range 3 {
+				w[k] = weld.find(primOffsets[pi] + int(tri[k]))
+			}
+			for k := range 3 {
+				a, b := w[k], w[(k+1)%3]
+				if a == b {
+					continue
+				}
+				if a > b {
+					a, b = b, a
+				}
+				ek := [2]int{a, b}
+				for _, g := range edgeFaces[ek] {
+					// A sliver with no normal joins its neighbours instead of isolating itself.
+					if degenerate[f] || degenerate[g] {
+						faces.union(f, g)
+						continue
+					}
+					na, nb := normals[f], normals[g]
+					if na[0]*nb[0]+na[1]*nb[1]+na[2]*nb[2] >= cosLimit {
+						faces.union(f, g)
+					}
+				}
+				edgeFaces[ek] = append(edgeFaces[ek], f)
+			}
+		}
+	}
+
+	return msplitGroupTriangles(prims, matSlots, func(pi, ti int, _ [3]uint32) int {
+		return faces.find(triOffsets[pi] + ti)
+	})
 }
 
 func msplitByMaterial(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []*msplitCandidate {
