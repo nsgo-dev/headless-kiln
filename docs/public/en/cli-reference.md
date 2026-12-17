@@ -806,6 +806,9 @@ kiln bakemaps [flags] <high-poly-file>
 | `-size N` | `1024` | baked texture atlas size N in texels (power of two in 64..4096) |
 | `-target-tris N` |  | QEM decimation target triangle count N when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low) |
 | `-thickness-distance metres` |  | maximum inward ray length in metres for thickness maps (0 auto-computes 50% of diagonal) |
+| `-tile axes` |  | bake a tileable texture wrapping texture axes x (U), y (V) or xy: the high-poly geometry repeats across the wrapped edges onto a flat plane, -low or one facing +Y over -tile-bounds |
+| `-tile-bounds minX,minZ,maxX,maxZ` |  | with -tile and no -low, the tile rectangle minX,minZ,maxX,maxZ in metres (default the high-poly X/Z bounds); the plane sits halfway up the high-poly |
+| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
 | `-unwrap-uv` |  | generate non-overlapping packed UV charts on an explicit -low mesh |
 
 ## kiln cage

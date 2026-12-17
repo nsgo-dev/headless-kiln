@@ -60,6 +60,8 @@ type bakemapsResult struct {
 	Fast        bool              `json:"fast,omitempty"`
 	// ImportSidecar is the NSGo Game import sidecar written beside a -lods chain.
 	ImportSidecar string `json:"importSidecar,omitempty"`
+	// Tile names the texture axes a -tile bake wraps.
+	Tile string `json:"tile,omitempty"`
 }
 
 func isSculptFile(path string) bool {
@@ -140,6 +142,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		creviceGrime  float64
 		preview       string
 		fast          bool
+		tileSpec      string
+		tileBounds    string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb, or out/<name>-baked-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
@@ -175,6 +179,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional AO/cavity crevice grime intensity in [0, 1] (needs -material-preset)")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file` rendered from the baked low-poly mesh")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
+	fs.StringVar(&tileSpec, "tile", "", "bake a tileable texture wrapping texture `axes` x (U), y (V) or xy: the high-poly geometry repeats across the wrapped edges onto a flat plane, -low or one facing +Y over -tile-bounds")
+	fs.StringVar(&tileBounds, "tile-bounds", "", "with -tile and no -low, the tile rectangle `minX,minZ,maxX,maxZ` in metres (default the high-poly X/Z bounds); the plane sits halfway up the high-poly")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -299,6 +305,38 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(protect) > 0 && lowPath != "" {
 			return usagef("-protect weights the auto low-poly decimation, which an explicit -low replaces")
 		}
+		tileU, tileV, err := scene.ParseBakeTile(tileSpec)
+		if err != nil {
+			return usagef("-tile: %v", err)
+		}
+		tiled := tileU || tileV
+		var tileRect []float64
+		if tileBounds != "" {
+			if !tiled {
+				return usagef("-tile-bounds needs -tile")
+			}
+			if lowPath != "" {
+				return usagef("-tile-bounds sizes the implicit plane, which an explicit -low replaces")
+			}
+			if tileRect, err = parseFloatList(tileBounds); err != nil || len(tileRect) != 4 {
+				return usagef("-tile-bounds must be minX,minZ,maxX,maxZ, got %q", tileBounds)
+			}
+			for _, v := range tileRect {
+				if math.IsNaN(v) || math.IsInf(v, 0) {
+					return usagef("-tile-bounds must be finite, got %q", tileBounds)
+				}
+			}
+			if !(tileRect[2] > tileRect[0]) || !(tileRect[3] > tileRect[1]) {
+				return usagef("-tile-bounds max must exceed min, got %q", tileBounds)
+			}
+		}
+		if tiled {
+			for _, f := range []string{"target-tris", "decimate", "protect", "unwrap-uv", "lods", "lod-layout"} {
+				if set[f] {
+					return usagef("-%s cannot be used with -tile, which bakes onto a flat plane", f)
+				}
+			}
+		}
 
 		var lodRatios []float64
 		if strings.TrimSpace(lodsStr) != "" {
@@ -359,7 +397,19 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var lowSc *scene.Scene
 		var packedSize int // the atlas size an auto-unwrap packed the charts for
-		if lowPath != "" {
+		if tiled && lowPath == "" {
+			hb, ok, _ := scene.TargetBounds(highSc.Built, "")
+			if !ok {
+				return errors.New("bakemaps: high-poly scene has no visible geometry")
+			}
+			if tileRect == nil {
+				tileRect = []float64{float64(hb.Min.X), float64(hb.Min.Z), float64(hb.Max.X), float64(hb.Max.Z)}
+			}
+			y := 0.5 * float64(hb.Min.Y+hb.Max.Y)
+			if lowSc, err = scene.BuildBakeTilePlane(sanitizeFilePart(stem), tileRect[0], tileRect[1], tileRect[2], tileRect[3], y); err != nil {
+				return usagef("-tile: %v", err)
+			}
+		} else if lowPath != "" {
 			var lowDS []diag.Diagnostic
 			lowSc, lowDS, _, err = loadBakeInput(lowPath)
 			if err != nil && lowSc == nil {
@@ -418,6 +468,16 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			mapSet.BaseColor = true
 		}
 
+		var tiling *scene.BakeTiling
+		if tiled {
+			tl, terr := scene.BakeTilePlane(lowSc.Built, tileU, tileV)
+			if terr != nil {
+				return usagef("-tile: %v", terr)
+			}
+			tiling = &tl
+			doc.Tile = strings.ToLower(strings.TrimSpace(tileSpec))
+		}
+
 		bakeRes, err := scene.BakeMaps(highSc.Built, lowSc.Built, scene.BakeMapsOptions{
 			Size:              texSize,
 			Maps:              mapSet,
@@ -437,6 +497,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			BakeToVColor:      vcolMap,
 			IDMode:            idMode,
 			Name:              sanitizeFilePart(stem),
+			Tiling:            tiling,
 		})
 		if err != nil {
 			return err
@@ -473,7 +534,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// The merged low-poly mesh deforms with the high-poly skin, so the output keeps the skeleton and its clips.
 		highSkinned := builtSkinned(highSc.Built)
-		if lowPath == "" && highSkinned {
+		if lowPath == "" && !tiled && highSkinned {
 			skinned, serr := scene.TransferBakeSkin(highSc.Built, lowSc.Built)
 			if serr != nil {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{

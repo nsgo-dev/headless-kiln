@@ -238,6 +238,8 @@ type BakeMapsOptions struct {
 	BakeToVColor string
 	// Name is the base texture name prefix (default "baked").
 	Name string
+	// Tiling, when set, bakes a tileable texture onto a flat low-poly plane (BakeTilePlane): the high-poly geometry repeats by the tiling's periods, and a zero CageOffset or MaxRayDist reaches the highest and lowest high-poly detail off the plane.
+	Tiling *BakeTiling
 }
 
 // BakeMapsResult reports baking metrics and holds the baked 8-bit (and optionally 16-bit) images.
@@ -567,6 +569,28 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	bvh := buildHighPolyBVH(high, idMode)
 	if len(bvh.tris) == 0 {
 		return BakeMapsResult{}, errors.New("bakemaps: high-poly scene has no visible triangles")
+	}
+	if tl := opts.Tiling; tl != nil {
+		above, below := bakeTileReach(bvh, tl)
+		floor := 0.01 * max(bvh.diag, 1e-4)
+		if opts.CageOffset <= 0 {
+			opts.CageOffset = max(1.02*above, floor)
+		}
+		if opts.MaxRayDist <= 0 {
+			opts.MaxRayDist = max(1.02*below, floor)
+		}
+		reach := opts.AODistance
+		if reach <= 0 {
+			reach = 0.15 * bvh.diag
+		}
+		if opts.Maps.Thickness {
+			td := opts.ThicknessDistance
+			if td <= 0 {
+				td = 0.5 * bvh.diag
+			}
+			reach = max(reach, td)
+		}
+		bvh = tileBakeBVH(bvh, tl, bakeTileRings(tl.PeriodU, reach), bakeTileRings(tl.PeriodV, reach))
 	}
 	var partBVHs map[string]*bakeBVH
 	if opts.MatchByName {
