@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func TestFoliageCLIRoundTripPivotAndSphericalNormals(t *testing.T) {
@@ -178,6 +182,8 @@ func TestFoliageCLIUsageErrors(t *testing.T) {
 		{"bad normal-blend", []string{"foliage", inPath, "-normal-blend", "1.5"}},
 		{"bad pivot-mode", []string{"foliage", inPath, "-pivot-mode", "invalid"}},
 		{"bad output ext", []string{"foliage", inPath, "-o", filepath.Join(dir, "out.txt")}},
+		{"pivot painter with bake-pivot", []string{"foliage", inPath, "-pivot-painter", "-bake-pivot"}},
+		{"pivot painter to obj", []string{"foliage", inPath, "-pivot-painter", "-o", filepath.Join(dir, "out.obj")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -187,5 +193,76 @@ func TestFoliageCLIUsageErrors(t *testing.T) {
 				t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", tc.args, code, ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+func TestFoliageCLIPivotPainterTextures(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "sapling.glb")
+	outPath := filepath.Join(dir, "sapling-pp.glb")
+
+	// A trunk quad standing on the ground and one leaf quad standing on its top edge.
+	mesh := render3d.Mesh{
+		Positions: []math3d.Vec3{
+			{X: -0.1, Y: 0, Z: 0}, {X: 0.1, Y: 0, Z: 0}, {X: 0.1, Y: 2, Z: 0}, {X: -0.1, Y: 2, Z: 0},
+			{X: 0, Y: 2, Z: -0.05}, {X: 0, Y: 2, Z: 0.05}, {X: 0, Y: 2.5, Z: 0.05}, {X: 0, Y: 2.5, Z: -0.05},
+		},
+		UVs:     make([]math3d.Vec2, 8),
+		Indices: []uint32{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7},
+	}
+	writeTestGLB(t, inPath, "sapling", mesh, nil)
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"foliage", inPath, "-pivot-painter", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("kiln foliage exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var res foliageResult
+	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+		t.Fatalf("unmarshal foliage json: %v\n%s", err, stdout.String())
+	}
+	pp := res.PivotPainter
+	if pp == nil || len(pp.Elements) != 2 || pp.Elements[1].Parent != 0 || pp.Elements[1].Depth != 1 {
+		t.Fatalf("pivot painter report = %+v, want a trunk and one leaf parented to it", pp)
+	}
+	if len(res.PivotTextures) != 2 {
+		t.Fatalf("pivot textures = %v, want two", res.PivotTextures)
+	}
+	for _, path := range res.PivotTextures {
+		f, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := media.DecodeEXR(f)
+		f.Close()
+		if err != nil || img.Width != pp.Width || img.Height != pp.Height {
+			t.Fatalf("decode %s: %v (%+v)", path, err, img)
+		}
+	}
+
+	reloaded, _, err := loadMeshInput(outPath)
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	part := reloaded.Built.Drawables[0].Parts[0]
+	if len(part.Mesh.UV2s) != len(part.Mesh.Positions) {
+		t.Fatalf("reloaded TEXCOORD_1 len = %d, want %d", len(part.Mesh.UV2s), len(part.Mesh.Positions))
+	}
+	for i, p := range part.Mesh.Positions {
+		want := 0
+		if p.Y > 2.0001 || (p.Y > 1.9999 && p.X == 0) {
+			want = 1
+		}
+		if got := author.PivotPainterIndex(part.Mesh.UV2s[i], pp.Width, pp.Height); got != want {
+			t.Errorf("vertex %v decodes to element %d, want %d", p, got, want)
+		}
+	}
+
+	// Without the flag the output carries no pivot painter data.
+	stdout.Reset()
+	if code := Run([]string{"foliage", inPath, "-o", filepath.Join(dir, "plain.glb"), "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("plain foliage exit=%d", code)
+	}
+	if strings.Contains(stdout.String(), "pivotPainter") || strings.Contains(stdout.String(), "pivotTextures") {
+		t.Errorf("default foliage output mentions pivot painter: %s", stdout.String())
 	}
 }
