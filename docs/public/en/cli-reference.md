@@ -1536,6 +1536,8 @@ kiln terrain [flags]
 | --- | --- | --- |
 | `-erode N` |  | deterministic hydraulic erosion water droplets N (0-1000000) |
 | `-erode-radius cells` | `3` | Gaussian hydraulic erosion brush radius in cells (1-16) |
+| `-flatten x,z,radius[,height]` |  | level gameplay pads x,z,radius\[,height\] in metres, separated by ';' (no height = mean elevation inside the pad) |
+| `-flatten-blend metres` | `4` | smoothstep blend ring width in metres (>= 0) around each -flatten pad |
 | `-height metres` | `16` | maximum terrain elevation in metres (> 0) |
 | `-height-out .png` |  | optional output 16-bit grayscale heightmap .png |
 | `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides -preset) |
@@ -1549,6 +1551,8 @@ kiln terrain [flags]
 | `-size W` | `64` | world footprint W or \`WxD\` in metres (e.g. 64 or 64x32) |
 | `-skirt metres` |  | vertical border skirt wall depth in metres (>= 0) to hide chunk seams |
 | `-splatmap .png` |  | optional output RGBA splatmap .png (R=grass, G=rock, B=sand, A=snow) |
+| `-talus degrees` | `35` | steepest stable slope in degrees for -thermal (5-85) |
+| `-thermal N` |  | thermal erosion passes N (0-500) that slump slopes steeper than -talus into scree |
 | `-uv-scale factor` | `1` | UV0 scale factor across the terrain (> 0; 1 maps \[0,1\] 1:1 to splatmap) |
 
 ## kiln splat

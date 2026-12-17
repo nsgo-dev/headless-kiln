@@ -141,6 +141,8 @@ func TestTerrainCLIUsageErrors(t *testing.T) {
 		{"bad size", []string{"terrain", "-o", glbPath, "-size", "64xabc"}, ExitUsage, "-size"},
 		{"positional arg", []string{"terrain", "-o", glbPath, "extra"}, ExitUsage, "positional"},
 		{"unknown preset", []string{"terrain", "-o", glbPath, "-preset", "mars"}, ExitFailed, "unknown terrain preset"},
+		{"bad flatten", []string{"terrain", "-o", glbPath, "-flatten", "1,2"}, ExitUsage, "-flatten"},
+		{"bad talus", []string{"terrain", "-o", glbPath, "-thermal", "5", "-talus", "90"}, ExitFailed, "talus angle"},
 	}
 
 	for _, tc := range cases {
@@ -154,5 +156,51 @@ func TestTerrainCLIUsageErrors(t *testing.T) {
 				t.Fatalf("stderr %q does not contain %q", stderr.String(), tc.sub)
 			}
 		})
+	}
+}
+
+func TestTerrainCLIThermalAndFlattenFeedTiles(t *testing.T) {
+	dir := t.TempDir()
+	heightPath := filepath.Join(dir, "height16.png")
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{
+		"terrain", "-preset", "mountains", "-res", "33", "-size", "64", "-height", "20", "-seed", "9",
+		"-thermal", "40", "-talus", "32", "-flatten", "0,0,6,8", "-flatten-blend", "3",
+		"-height-out", heightPath, "-o", filepath.Join(dir, "t.glb"), "-json",
+	}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("kiln terrain exited %d; stderr=%s", code, stderr.String())
+	}
+	var doc terrainResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Stats.ThermalIterations != 40 || doc.Stats.TalusAngle != 32 || len(doc.Stats.FlattenPads) != 1 || doc.Stats.FlattenPads[0].Height != 8 {
+		t.Fatalf("unexpected stats: %+v", doc.Stats)
+	}
+
+	// The 16-bit heightmap carries the pad at 8/20 of full scale, so terraintile keeps it level.
+	f, err := os.Open(heightPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(f)
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := img.(*image.Gray16)
+	want := uint16(8.0 / 20.0 * 65535)
+	for _, p := range [][2]int{{16, 16}, {14, 16}, {18, 17}} {
+		if got := g.Gray16At(p[0], p[1]).Y; got < want-1 || got > want+1 {
+			t.Fatalf("height-out pixel %v = %d, want %d", p, got, want)
+		}
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"terraintile", "-heightmap", heightPath, "-size", "64", "-height", "20", "-tiles", "2", "-tile-res", "8", "-lods", "1", "-out-dir", filepath.Join(dir, "tiles"), "-json"}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("kiln terraintile exited %d; stderr=%s", code, stderr.String())
 	}
 }

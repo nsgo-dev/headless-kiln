@@ -93,6 +93,11 @@ type TerrainOptions struct {
 	SkirtDepth    float64       // vertical border skirt depth in metres (default 0)
 	UVScale       float64       // UV0 repeat factor across the terrain (default 1.0)
 	Roughness     float64       // material roughness in [0, 1] (default 0.92)
+
+	ThermalIterations int                 // thermal (talus) erosion passes after hydraulic erosion (default 0)
+	TalusAngle        float64             // steepest stable slope in degrees for thermal erosion (default 35)
+	FlattenPads       []TerrainFlattenPad // gameplay pads levelled after erosion
+	FlattenBlend      float64             // smoothstep blend ring width around each pad in metres (0 = hard edge)
 }
 
 // TerrainStats summarizes a generated terrain mesh and heightfield.
@@ -117,6 +122,10 @@ type TerrainStats struct {
 	HasSkirt        bool    `json:"hasSkirt"`
 	HasTangents     bool    `json:"hasTangents"`
 	HasVertexColors bool    `json:"hasVertexColors"`
+
+	ThermalIterations int                 `json:"thermalIterations,omitempty"`
+	TalusAngle        float64             `json:"talusAngle,omitempty"`
+	FlattenPads       []TerrainFlattenPad `json:"flattenPads,omitempty"`
 }
 
 // TerrainResult holds the built terrain scene, heightfield, splatmap and 16-bit heightmap images.
@@ -164,6 +173,11 @@ func BuildTerrain(opts TerrainOptions) (*TerrainResult, error) {
 	if norm.ErodeDroplets > 0 {
 		erodeHeightfield(hf, resX, resZ, norm.ErodeDroplets, norm.ErodeRadius, uint64(norm.Seed)^0x9e3779b97f4a7c15)
 	}
+	thermalErodeHeightfield(hf, resX, resZ, norm.ThermalIterations, norm.TalusAngle, norm.SizeX, norm.SizeZ, norm.Height)
+	pads, err := flattenTerrainPads(hf, resX, resZ, norm.SizeX, norm.SizeZ, norm.Height, norm.FlattenBlend, norm.FlattenPads)
+	if err != nil {
+		return nil, err
+	}
 
 	normals := computeTerrainNormals(hf, resX, resZ, norm.SizeX, norm.SizeZ, norm.Height)
 	weights := computeTerrainSplatWeights(hf, normals, resX, resZ, uint64(norm.Seed)^0x517cc1b727220a95)
@@ -210,6 +224,11 @@ func BuildTerrain(opts TerrainOptions) (*TerrainResult, error) {
 		HasSkirt:        norm.SkirtDepth > 0,
 		HasTangents:     hasTangents,
 		HasVertexColors: true,
+		FlattenPads:     pads,
+	}
+	if norm.ThermalIterations > 0 {
+		stats.ThermalIterations = norm.ThermalIterations
+		stats.TalusAngle = round6(norm.TalusAngle)
 	}
 
 	return &TerrainResult{
@@ -294,6 +313,9 @@ func normalizeTerrainOptions(opts TerrainOptions) (TerrainOptions, error) {
 	}
 	if math.IsNaN(opts.Roughness) || math.IsInf(opts.Roughness, 0) || opts.Roughness < 0 || opts.Roughness > 1 {
 		return opts, fmt.Errorf("terrain: roughness must be in [0, 1], got %v", opts.Roughness)
+	}
+	if err := validateTerrainShapeOptions(&opts); err != nil {
+		return opts, err
 	}
 	return opts, nil
 }
