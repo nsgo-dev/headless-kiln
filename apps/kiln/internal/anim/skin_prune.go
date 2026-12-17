@@ -27,7 +27,16 @@ type SkinPruneOptions struct {
 	Threshold float64
 	// Quantize snaps surviving weights to integer steps of 1/N while preserving exact sum 1.0 (0 disables quantization).
 	Quantize int
+	// WeightFormat is the WEIGHTS_0 storage: SkinWeightFloat (default when empty), SkinWeightU8 or SkinWeightU16. The integer formats store normalized weights whose per-vertex sum is exactly 255 or 65535, and narrow JOINTS_0 to unsigned bytes when every joint index fits.
+	WeightFormat string
 }
+
+// WEIGHTS_0 storage formats for SkinPruneOptions.WeightFormat.
+const (
+	SkinWeightFloat = "float"
+	SkinWeightU8    = "u8"
+	SkinWeightU16   = "u16"
+)
 
 // DefaultSkinPruneOptions returns the default skin weight pruning options.
 func DefaultSkinPruneOptions() SkinPruneOptions {
@@ -52,6 +61,8 @@ type SkinPruneReport struct {
 	MaxInfluences        int                `json:"maxInfluences"`
 	Threshold            float64            `json:"threshold"`
 	Quantize             int                `json:"quantize"`
+	WeightFormat         string             `json:"weightFormat"`
+	JointsNarrowed       int                `json:"jointsNarrowed,omitempty"`
 	PrimitivesProcessed  int                `json:"primitivesProcessed"`
 	VerticesProcessed    int                `json:"verticesProcessed"`
 	VerticesPruned       int                `json:"verticesPruned"`
@@ -177,7 +188,12 @@ func PruneSkinWeightsGLB(data []byte, opts SkinPruneOptions) ([]byte, SkinPruneR
 		MaxInfluences: opts.MaxInfluences,
 		Threshold:     opts.Threshold,
 		Quantize:      opts.Quantize,
+		WeightFormat:  opts.WeightFormat,
 	}
+	if rep.WeightFormat == "" {
+		rep.WeightFormat = SkinWeightFloat
+	}
+	weightSteps := skprnWeightSteps(opts.WeightFormat)
 
 	var totalInfBefore int64
 	var totalInfAfter int64
@@ -219,6 +235,8 @@ func PruneSkinWeightsGLB(data []byte, opts SkinPruneOptions) ([]byte, SkinPruneR
 
 			outJoints := make([][4]uint16, vertCount)
 			outWeights := make([][4]float32, vertCount)
+			outTicks := make([][4]uint16, vertCount)
+			maxJoint := uint16(0)
 
 			for v := 0; v < vertCount; v++ {
 				infs, origByJoint := skprnCollectVertexInfluences(jointSets, weightSets, v)
@@ -248,6 +266,10 @@ func PruneSkinWeightsGLB(data []byte, opts SkinPruneOptions) ([]byte, SkinPruneR
 						}
 						outJoints[v][slot] = uint16(j)
 						outWeights[v][slot] = float32(pruned[slot].weight)
+						if weightSteps > 0 {
+							outTicks[v][slot] = uint16(math.Round(pruned[slot].weight * float64(weightSteps)))
+						}
+						maxJoint = max(maxJoint, uint16(j))
 					} else {
 						outJoints[v][slot] = 0
 						outWeights[v][slot] = 0
@@ -260,13 +282,26 @@ func PruneSkinWeightsGLB(data []byte, opts SkinPruneOptions) ([]byte, SkinPruneR
 				bin = append(bin, 0)
 			}
 			jOff := len(bin)
-			jBytes := make([]byte, vertCount*8)
-			for i, j4 := range outJoints {
-				base := i * 8
-				binary.LittleEndian.PutUint16(jBytes[base:base+2], j4[0])
-				binary.LittleEndian.PutUint16(jBytes[base+2:base+4], j4[1])
-				binary.LittleEndian.PutUint16(jBytes[base+4:base+6], j4[2])
-				binary.LittleEndian.PutUint16(jBytes[base+6:base+8], j4[3])
+			jComp := skprnCompUShort
+			var jBytes []byte
+			if weightSteps > 0 && maxJoint <= math.MaxUint8 {
+				jComp = skprnCompUByte
+				rep.JointsNarrowed++
+				jBytes = make([]byte, vertCount*4)
+				for i, j4 := range outJoints {
+					for k := 0; k < 4; k++ {
+						jBytes[i*4+k] = byte(j4[k])
+					}
+				}
+			} else {
+				jBytes = make([]byte, vertCount*8)
+				for i, j4 := range outJoints {
+					base := i * 8
+					binary.LittleEndian.PutUint16(jBytes[base:base+2], j4[0])
+					binary.LittleEndian.PutUint16(jBytes[base+2:base+4], j4[1])
+					binary.LittleEndian.PutUint16(jBytes[base+4:base+6], j4[2])
+					binary.LittleEndian.PutUint16(jBytes[base+6:base+8], j4[3])
+				}
 			}
 			bin = append(bin, jBytes...)
 			jBVIdx := len(bufferViews)
@@ -278,7 +313,7 @@ func PruneSkinWeightsGLB(data []byte, opts SkinPruneOptions) ([]byte, SkinPruneR
 			jAccIdx := len(accessors)
 			accessors = append(accessors, map[string]any{
 				"bufferView":    jBVIdx,
-				"componentType": skprnCompUShort,
+				"componentType": jComp,
 				"count":         vertCount,
 				"type":          "VEC4",
 			})
@@ -288,13 +323,31 @@ func PruneSkinWeightsGLB(data []byte, opts SkinPruneOptions) ([]byte, SkinPruneR
 				bin = append(bin, 0)
 			}
 			wOff := len(bin)
-			wBytes := make([]byte, vertCount*16)
-			for i, w4 := range outWeights {
-				base := i * 16
-				binary.LittleEndian.PutUint32(wBytes[base:base+4], math.Float32bits(w4[0]))
-				binary.LittleEndian.PutUint32(wBytes[base+4:base+8], math.Float32bits(w4[1]))
-				binary.LittleEndian.PutUint32(wBytes[base+8:base+12], math.Float32bits(w4[2]))
-				binary.LittleEndian.PutUint32(wBytes[base+12:base+16], math.Float32bits(w4[3]))
+			var wBytes []byte
+			switch weightSteps {
+			case math.MaxUint8:
+				wBytes = make([]byte, vertCount*4)
+				for i, t4 := range outTicks {
+					for k := 0; k < 4; k++ {
+						wBytes[i*4+k] = byte(t4[k])
+					}
+				}
+			case math.MaxUint16:
+				wBytes = make([]byte, vertCount*8)
+				for i, t4 := range outTicks {
+					for k := 0; k < 4; k++ {
+						binary.LittleEndian.PutUint16(wBytes[i*8+k*2:], t4[k])
+					}
+				}
+			default:
+				wBytes = make([]byte, vertCount*16)
+				for i, w4 := range outWeights {
+					base := i * 16
+					binary.LittleEndian.PutUint32(wBytes[base:base+4], math.Float32bits(w4[0]))
+					binary.LittleEndian.PutUint32(wBytes[base+4:base+8], math.Float32bits(w4[1]))
+					binary.LittleEndian.PutUint32(wBytes[base+8:base+12], math.Float32bits(w4[2]))
+					binary.LittleEndian.PutUint32(wBytes[base+12:base+16], math.Float32bits(w4[3]))
+				}
 			}
 			bin = append(bin, wBytes...)
 			wBVIdx := len(bufferViews)
@@ -304,12 +357,21 @@ func PruneSkinWeightsGLB(data []byte, opts SkinPruneOptions) ([]byte, SkinPruneR
 				"byteLength": len(wBytes),
 			})
 			wAccIdx := len(accessors)
-			accessors = append(accessors, map[string]any{
+			wAcc := map[string]any{
 				"bufferView":    wBVIdx,
 				"componentType": skprnCompFloat,
 				"count":         vertCount,
 				"type":          "VEC4",
-			})
+			}
+			switch weightSteps {
+			case math.MaxUint8:
+				wAcc["componentType"] = skprnCompUByte
+				wAcc["normalized"] = true
+			case math.MaxUint16:
+				wAcc["componentType"] = skprnCompUShort
+				wAcc["normalized"] = true
+			}
+			accessors = append(accessors, wAcc)
 
 			// Update primitive attributes and drop secondary JOINTS_1/WEIGHTS_1+ sets.
 			if mIdx < len(meshes) {
@@ -387,7 +449,23 @@ func skprnValidateOptions(opts SkinPruneOptions) error {
 	if opts.Quantize < 0 {
 		return fmt.Errorf("skinprune: quantize must be >= 0, got %d", opts.Quantize)
 	}
+	switch opts.WeightFormat {
+	case "", SkinWeightFloat, SkinWeightU8, SkinWeightU16:
+	default:
+		return fmt.Errorf("skinprune: weight format must be %s, %s or %s, got %q", SkinWeightFloat, SkinWeightU8, SkinWeightU16, opts.WeightFormat)
+	}
 	return nil
+}
+
+// skprnWeightSteps returns the normalized integer maximum for an integer weight format, or 0 for float storage.
+func skprnWeightSteps(format string) int {
+	switch format {
+	case SkinWeightU8:
+		return math.MaxUint8
+	case SkinWeightU16:
+		return math.MaxUint16
+	}
+	return 0
 }
 
 func skprnParseGLB(data []byte) ([]byte, []byte, error) {
@@ -682,6 +760,11 @@ func skprnPruneVertex(infs []skprnInfluence, opts SkinPruneOptions) []skprnInflu
 	// Optional Quantize: snap weights to integer multiples of 1/N preserving exact sum 1.0.
 	if opts.Quantize > 0 {
 		kept = skprnQuantizeInfluences(kept, opts.Quantize)
+	}
+
+	// Integer storage: snap to the format's normalized steps with the same largest-remainder rule, so the stored integers sum exactly to 255 or 65535.
+	if steps := skprnWeightSteps(opts.WeightFormat); steps > 0 {
+		kept = skprnQuantizeInfluences(kept, steps)
 	}
 
 	return kept

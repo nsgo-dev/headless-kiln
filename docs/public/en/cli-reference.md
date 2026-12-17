@@ -9961,6 +9961,7 @@ kiln skinprune [flags] <input.glb>
 | `-o file` |  | output file (.glb) |
 | `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
 | `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
+| `-weight-format format` | `float` | WEIGHTS\_0 storage format: float, or normalized u8 or u16 summing exactly to 255 or 65535 per vertex, which also narrows JOINTS\_0 to u8 when joint indices fit |
 
 ## kiln snap
 
