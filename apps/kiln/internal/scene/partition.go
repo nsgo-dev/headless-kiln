@@ -232,6 +232,18 @@ type chunkAccumulator struct {
 	buckets map[int]*chunkMaterialBucket
 }
 
+// partitionCell returns the grid cell of edge chunkSize holding the point (x, y, z): its X and Z indices, and in 3D mode its Y index.
+func partitionCell(x, y, z, chunkSize float64, mode PartitionMode) chunkCell {
+	cell := chunkCell{
+		ix: int(math.Floor(x / chunkSize)),
+		iz: int(math.Floor(z / chunkSize)),
+	}
+	if mode == PartitionMode3D {
+		cell.iy = int(math.Floor(y / chunkSize))
+	}
+	return cell
+}
+
 // PartitionBuilt transforms all visible drawable parts in b into world space,
 // assigns every triangle to its 2D (XZ) or 3D (XYZ) spatial grid cell by
 // centroid, compacts per-material vertex buffers, runs Forsyth vertex-cache
@@ -341,13 +353,7 @@ func PartitionBuilt(b *scenemodel.Built, opts PartitionOptions) ([]PartitionChun
 				cy := (float64(p0.Y) + float64(p1.Y) + float64(p2.Y)) / 3.0
 				cz := (float64(p0.Z) + float64(p1.Z) + float64(p2.Z)) / 3.0
 
-				cell := chunkCell{
-					ix: int(math.Floor(cx / chunkSize)),
-					iz: int(math.Floor(cz / chunkSize)),
-				}
-				if mode == PartitionMode3D {
-					cell.iy = int(math.Floor(cy / chunkSize))
-				}
+				cell := partitionCell(cx, cy, cz, chunkSize, mode)
 
 				bucket := getBucket(cell, slotIdx)
 				remap, ok := cellRemap[cell]

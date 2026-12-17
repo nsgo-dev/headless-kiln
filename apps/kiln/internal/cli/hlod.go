@@ -1,0 +1,201 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var hlodCommand = &command{
+	name:    "hlod",
+	args:    "<level.scene.yaml>",
+	summary: "Cluster a level's static props per grid cell into one proxy mesh with one atlas material each, drawn at a distance in their place",
+	define:  defineHLOD,
+}
+
+type hlodResult struct {
+	result
+	Input  string `json:"input"`
+	OutDir string `json:"outDir,omitempty"`
+	// Scene is the scene file -write-scene rewrote.
+	Scene string `json:"scene,omitempty"`
+	// FOV is the vertical field of view, in degrees, the switch distances assume.
+	FOV     float64                 `json:"fov"`
+	Cells   []scene.HLODProxyReport `json:"cells"`
+	Skipped []scene.HLODSkip        `json:"skipped"`
+}
+
+func defineHLOD(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		cellSize   float64
+		levels     int
+		modeFlag   string
+		texSize    int
+		screen     float64
+		maxTris    int
+		outDir     string
+		writeScene bool
+		asJSON     bool
+	)
+	fs.Float64Var(&cellSize, "cell", 64, "edge in `metres` of the XZ grid cells level 1 clusters by; each object falls in the cell of its bounds centre")
+	fs.IntVar(&levels, "levels", 1, "HLOD `levels`: 1, or 2 to also cluster the level 1 proxies of each 2x2 block of cells")
+	fs.StringVar(&modeFlag, "mode", string(scene.HLODMerge), "proxy `mode`: merge joins the cell's objects, decimates them to -max-tris and rebakes their materials into one atlas; remesh voxel-remeshes them as one surface, unwraps it and bakes colour and normals from them")
+	fs.IntVar(&texSize, "tex-size", 2048, fmt.Sprintf("width and height in `pixels` of each proxy's textures, a power of two from 64 to %d", scene.MaxTextureSize))
+	fs.Float64Var(&screen, "screen", 0.05, "screen-height `fraction` a proxy's bounding sphere covers where it replaces its objects, for the first perspective camera's field of view or 60 degrees")
+	fs.IntVar(&maxTris, "max-tris", 0, "triangle `budget` of each proxy (0 keeps merge mode's joined triangles and remesh mode's extraction)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for the proxy .glb files (default out/<name>-hlod)")
+	fs.BoolVar(&writeScene, "write-scene", false, "add to the scene one object per proxy drawing its .glb, and give each object it replaces the visibility range that hands it over, replacing what an earlier run wrote")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("hlod takes one scene file, got %d arguments", len(args))
+		}
+		mode, err := scene.ParseHLODMode(modeFlag)
+		switch {
+		case err != nil:
+			return usagef("-mode: %v", err)
+		case !(cellSize > 0) || math.IsInf(cellSize, 0):
+			return usagef("-cell must be positive and finite, got %v", cellSize)
+		case levels != 1 && levels != 2:
+			return usagef("-levels must be 1 or 2, got %d", levels)
+		case !scene.IsValidBakeSize(texSize):
+			return usagef("-tex-size must be a power of two between 64 and %d, got %d", scene.MaxTextureSize, texSize)
+		case !(screen > 0 && screen < 1):
+			return usagef("-screen must be between 0 and 1, got %v", screen)
+		case maxTris < 0:
+			return usagef("-max-tris must be at least 0, got %d", maxTris)
+		}
+		inPath := args[0]
+		if isMeshModel(inPath) {
+			return usagef("hlod takes a scene file, not the model %q", inPath)
+		}
+		if strings.TrimSpace(outDir) == "" {
+			outDir = filepath.Join("out", sceneBase(inPath)+"-hlod")
+		}
+		sceneDir := filepath.Dir(inPath)
+		if writeScene {
+			if _, err := relInside(sceneDir, outDir); err != nil {
+				return usagef("-o %q must be inside the scene's directory %q so the scene can draw its proxies", outDir, sceneDir)
+			}
+		}
+
+		rep := hlodResult{
+			result:  result{Version: jsonVersion, Command: "hlod"},
+			Input:   inPath,
+			Cells:   []scene.HLODProxyReport{},
+			Skipped: []scene.HLODSkip{},
+		}
+		var doc *sceneformat.SceneDoc
+		if writeScene {
+			raw, err := os.ReadFile(inPath)
+			if err != nil {
+				return err
+			}
+			if doc, err = sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: inPath}); err != nil {
+				return fmt.Errorf("parse scene %s: %w", inPath, err)
+			}
+		}
+		sc, ds, err := loadProjectScene(inPath, "", "")
+		rep.Diagnostics = append(rep.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			if err != nil && !diag.HasErrors(ds) {
+				return err
+			}
+			return a.finish(asJSON, &rep, &rep.result)
+		}
+
+		res, err := scene.BuildHLOD(sc, scene.HLODOptions{CellSize: cellSize, Levels: levels, Mode: mode, TexSize: texSize, Screen: screen, MaxTris: maxTris})
+		if err != nil {
+			return err
+		}
+		rep.Diagnostics = append(rep.Diagnostics, res.Diagnostics...)
+		rep.FOV = res.FOV
+		rep.Skipped = append(rep.Skipped, res.Skipped...)
+
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+		refs := map[string]string{}
+		for i := range res.Proxies {
+			p := &res.Proxies[i]
+			path := filepath.Join(outDir, p.Report.ID+".glb")
+			data, _, err := scene.ExportGLB(p.Built, nil)
+			if err != nil {
+				return fmt.Errorf("hlod export %s: %w", p.Report.ID, err)
+			}
+			if err := writeBytesAtomic(path, data); err != nil {
+				return err
+			}
+			p.Report.File = path
+			if writeScene {
+				if refs[p.Report.ID], err = relInside(sceneDir, path); err != nil {
+					return err
+				}
+			}
+			rep.Cells = append(rep.Cells, p.Report)
+		}
+		rep.OutDir = outDir
+
+		if writeScene {
+			if err := scene.ApplyHLOD(doc, res, func(id string) string { return refs[id] }); err != nil {
+				return usagef("%v", strings.TrimPrefix(err.Error(), "hlod: "))
+			}
+			if err := writeHLODScene(inPath, doc); err != nil {
+				return err
+			}
+			rep.Scene = inPath
+		}
+
+		return a.finishReport(asJSON, &rep, &rep.result, func(w io.Writer) {
+			for _, c := range rep.Cells {
+				fmt.Fprintf(w, "%s: %d objects, %d -> %d tris, %d -> %d materials, %d textures at %dpx, from %.1fm\n",
+					c.File, len(c.SourceObjects), c.SourceTriangles, c.Triangles, c.SourceMaterials, c.Materials, c.Textures, c.TextureSize, c.Begin)
+			}
+			for _, s := range rep.Skipped {
+				fmt.Fprintf(w, "%s: skipped (%s)\n", s.Object, s.Reason)
+			}
+			if rep.Scene != "" {
+				fmt.Fprintf(w, "wrote %s\n", rep.Scene)
+			}
+		})
+	}
+}
+
+// writeHLODScene encodes doc and replaces the scene at path with it once NSGo Game has loaded the encoded scene, beside path so its models resolve, without errors.
+func writeHLODScene(path string, doc *sceneformat.SceneDoc) error {
+	encoded, err := sceneformat.Encode(doc)
+	if err != nil {
+		return fmt.Errorf("encode scene: %w", err)
+	}
+	check := filepath.Join(filepath.Dir(path), ".hlod-check-"+filepath.Base(path))
+	if err := writeBytesAtomic(check, encoded); err != nil {
+		return err
+	}
+	sc, ds, err := scene.Load(check, scene.LoadOptions{})
+	_ = os.Remove(check)
+	if err == nil && (sc == nil || sc.Built == nil) {
+		err = fmt.Errorf("built nothing")
+	}
+	if err == nil && diag.HasErrors(ds) {
+		for _, d := range ds {
+			if d.Severity == diag.Error {
+				err = fmt.Errorf("%s", d.Message)
+				break
+			}
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("hlod: the rewritten scene does not load: %w", err)
+	}
+	return writeBytesAtomic(path, encoded)
+}

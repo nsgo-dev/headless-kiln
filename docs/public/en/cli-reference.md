@@ -1106,6 +1106,26 @@ kiln partition [flags] <level.glb|.gltf|.obj|.stl|scene.yaml>
 | `-mode mode` | `2d` | spatial grid mode: 2d (XZ) or 3d (XYZ) |
 | `-out-dir directory` |  | output directory for chunk\_\*.glb files and chunks.json (default out/\<name>-chunks) |
 
+## kiln hlod
+
+Cluster a level's static props per grid cell into one proxy mesh with one atlas material each, drawn at a distance in their place.
+
+```sh
+kiln hlod [flags] <level.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cell metres` | `64` | edge in metres of the XZ grid cells level 1 clusters by; each object falls in the cell of its bounds centre |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels levels` | `1` | HLOD levels: 1, or 2 to also cluster the level 1 proxies of each 2x2 block of cells |
+| `-max-tris budget` |  | triangle budget of each proxy (0 keeps merge mode's joined triangles and remesh mode's extraction) |
+| `-mode mode` | `merge` | proxy mode: merge joins the cell's objects, decimates them to -max-tris and rebakes their materials into one atlas; remesh voxel-remeshes them as one surface, unwraps it and bakes colour and normals from them |
+| `-o directory` |  | output directory for the proxy .glb files (default out/\<name>-hlod) |
+| `-screen fraction` | `0.05` | screen-height fraction a proxy's bounding sphere covers where it replaces its objects, for the first perspective camera's field of view or 60 degrees |
+| `-tex-size pixels` | `2048` | width and height in pixels of each proxy's textures, a power of two from 64 to 4096 |
+| `-write-scene` |  | add to the scene one object per proxy drawing its .glb, and give each object it replaces the visibility range that hands it over, replacing what an earlier run wrote |
+
 ## kiln collision
 
 Fit physics colliders or a ragdoll rig (per-bone colliders, mass distribution and anatomical joint limits) to a model.
