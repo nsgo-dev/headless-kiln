@@ -56,6 +56,7 @@ func newUVPinMatcher(b *scenemodel.Built, materials, objects []string) (*uvPinMa
 func (m *uvPinMatcher) match(d *scenemodel.Drawable, p *scenemodel.Part) bool {
 	pinned := false
 	if len(m.materials) > 0 {
+		// A part using a YAML material file matches as material_<id>, not by its file name, until nsgo-game#4038 (https://github.com/nsgo-dev/nsgo-game/issues/4038) exposes the name ExportGLB gives the material.
 		for _, name := range [2]string{resolvedPartMaterialName(p, m.partNames), fmt.Sprintf("material_%d", p.MaterialID)} {
 			if m.materials[name] {
 				m.seen[name] = true
