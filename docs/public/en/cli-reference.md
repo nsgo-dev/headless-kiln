@@ -3962,6 +3962,8 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-align` | `true` | rotate each copy around -axis to face outward/tangent in radial and spiral modes |
 | `-axis axis` | `y` | primary rotation/helix axis (x, y or z) for radial and spiral modes |
 | `-count N` | `3` | number of copies N (>= 1) for linear, radial and spiral modes |
+| `-end-cap file` |  | linear mode: mesh or scene file placed one step after the last copy, in its own coordinates |
+| `-fit-length metres` |  | linear mode: make as many copies as fit metres from the first copy's origin to the last, replacing -count (Blender Fit Length) |
 | `-grid nx,ny,nz` | `2,1,2` | 2D/3D lattice counts nx,ny,nz for grid mode |
 | `-height metres` | `1` | total axial displacement in metres for spiral mode |
 | `-jitter metres` |  | random translation jitter amplitude in metres (>= 0) for grid mode |
@@ -3976,6 +3978,7 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-scale-step sx,sy,sz` |  | incremental scale multiplier sx,sy,sz applied per step (default 1,1,1) |
 | `-seed seed` | `1` | deterministic PRNG seed for grid -jitter |
 | `-separate-nodes` |  | export each copy as a named glTF node (copy\_000, copy\_001, ...) instead of merging into one mesh |
+| `-start-cap file` |  | linear mode: mesh or scene file placed one step before the first copy, in its own coordinates |
 | `-sweep degrees` | `360` | total angular sweep in degrees for radial mode (360 distributes copies evenly around a full circle; partial arcs span \[0, sweep\]) |
 | `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral mode |
 | `-uv-offset du,dv` |  | per-copy UV shift du,dv added to TEXCOORD\_0 |
