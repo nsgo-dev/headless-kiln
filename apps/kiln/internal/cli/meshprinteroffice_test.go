@@ -13,7 +13,7 @@ import (
 )
 
 func TestMeshPrinterOfficeAllStylesAndMeshValidity(t *testing.T) {
-	styles := []string{"copier", "plotter", "dotmatrix"}
+	styles := []string{"copier", "copier-jammed", "plotter", "dotmatrix", "desktop", "shredder"}
 	for _, style := range styles {
 		for _, open := range []bool{false, true} {
 			name := style
@@ -71,6 +71,15 @@ func TestMeshPrinterOfficeAllStylesAndMeshValidity(t *testing.T) {
 					for _, k := range idx {
 						if int(k) >= len(pos) {
 							t.Fatalf("%s/%s: index %d out of range %d", name, part.Material.Name, k, len(pos))
+						}
+					}
+					for i := 0; i < len(idx); i += 3 {
+						a, b, c := pos[idx[i]], pos[idx[i+1]], pos[idx[i+2]]
+						ux, uy, uz := float64(b.X-a.X), float64(b.Y-a.Y), float64(b.Z-a.Z)
+						vx, vy, vz := float64(c.X-a.X), float64(c.Y-a.Y), float64(c.Z-a.Z)
+						cx, cy, cz := uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx
+						if math.Sqrt(cx*cx+cy*cy+cz*cz)*0.5 < 1e-12 {
+							t.Fatalf("%s/%s: degenerate triangle %d", name, part.Material.Name, i/3)
 						}
 					}
 				}
@@ -261,6 +270,8 @@ func TestMeshPrinterOfficeCLIUsageErrors(t *testing.T) {
 		{"meshprinteroffice"},
 		{"meshprinteroffice", "extra.glb", "-out", outPath},
 		{"meshprinteroffice", "-style", "laserjet", "-out", outPath},
+		{"meshprinteroffice", "-style", "jammed", "-out", outPath},
+		{"meshprinteroffice", "-style", "copier_jammed", "-out", outPath},
 		{"meshprinteroffice", "-material", "marble", "-out", outPath},
 		{"meshprinteroffice", "-width", "0", "-out", outPath},
 		{"meshprinteroffice", "-depth", "-0.5", "-out", outPath},
@@ -272,5 +283,144 @@ func TestMeshPrinterOfficeCLIUsageErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: expected ExitUsage (%d), got %d (stderr=%q)", args, ExitUsage, code, stderr.String())
 		}
+	}
+}
+
+// mprntOpenParts names the parts whose welded edges are not all shared by an even number of triangles.
+func mprntOpenParts(t *testing.T, opts mprntOptions) map[string]bool {
+	t.Helper()
+	built, _, err := mprntBuild(opts)
+	if err != nil {
+		t.Fatalf("mprntBuild(%+v): %v", opts, err)
+	}
+	type key [3]int64
+	q := func(v float32) int64 { return int64(math.Round(float64(v) * 1e5)) }
+	open := map[string]bool{}
+	for _, part := range built.Drawables[0].Parts {
+		pos := part.Mesh.Positions
+		weld := func(i uint32) key { return key{q(pos[i].X), q(pos[i].Y), q(pos[i].Z)} }
+		edges := map[[2]key]int{}
+		idx := part.Mesh.Indices
+		for i := 0; i < len(idx); i += 3 {
+			for e := 0; e < 3; e++ {
+				a, b := weld(idx[i+e]), weld(idx[i+(e+1)%3])
+				if b[0] < a[0] || (b[0] == a[0] && (b[1] < a[1] || (b[1] == a[1] && b[2] < a[2]))) {
+					a, b = b, a
+				}
+				edges[[2]key{a, b}]++
+			}
+		}
+		for _, n := range edges {
+			if n%2 != 0 {
+				open[part.Material.Name] = true
+				break
+			}
+		}
+	}
+	return open
+}
+
+func TestMeshPrinterOfficeNewStylesClosedParts(t *testing.T) {
+	for _, open := range []bool{false, true} {
+		for _, style := range []string{"desktop", "shredder"} {
+			if parts := mprntOpenParts(t, mprntOptions{Style: style, Open: open, Lit: true, Paper: true, Seed: 4}); len(parts) != 0 {
+				t.Fatalf("%s open=%t: expected every part closed, open parts %v", style, open, parts)
+			}
+		}
+		// The jammed copier reuses the copier chassis, so it must stay closed wherever the copier is.
+		base := mprntOpenParts(t, mprntOptions{Style: "copier", Open: open, Lit: true, Paper: true, Seed: 4})
+		jam := mprntOpenParts(t, mprntOptions{Style: "copier-jammed", Open: open, Lit: true, Paper: true, Seed: 4})
+		for name := range jam {
+			if !base[name] {
+				t.Fatalf("copier-jammed open=%t: part %s is open but closed on the copier", open, name)
+			}
+		}
+	}
+}
+
+func TestMeshPrinterOfficeNewStylesFlags(t *testing.T) {
+	dir := t.TempDir()
+	glb := func(name string, opts mprntOptions) []byte {
+		t.Helper()
+		out := filepath.Join(dir, name+".glb")
+		if _, err := mprntWriteGLB(out, opts); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, err := gltf.Load(data, nil); err != nil {
+			t.Fatalf("%s: gltf.Load: %v", name, err)
+		}
+		return data
+	}
+	build := func(opts mprntOptions) mprntReport {
+		t.Helper()
+		_, rep, err := mprntBuild(opts)
+		if err != nil {
+			t.Fatalf("mprntBuild(%+v): %v", opts, err)
+		}
+		return rep
+	}
+
+	for _, style := range []string{"copier-jammed", "desktop", "shredder"} {
+		opts := mprntOptions{Style: style, Open: true, Lit: true, Paper: true, Seed: 11}
+		a := glb(style+"_a", opts)
+		if !bytes.Equal(a, glb(style+"_b", opts)) {
+			t.Fatalf("%s: expected deterministic GLB for identical options", style)
+		}
+		opts.Seed = 12
+		if bytes.Equal(a, glb(style+"_seed", opts)) {
+			t.Fatalf("%s: expected -seed to vary the paper layout", style)
+		}
+
+		if build(mprntOptions{Style: style, Lit: false, Paper: true, Seed: 1}).HasEmissive {
+			t.Fatalf("%s: expected HasEmissive=false when lit=false", style)
+		}
+		noPaper := build(mprntOptions{Style: style, Lit: true, Paper: false, Seed: 5})
+		withPaper := build(mprntOptions{Style: style, Lit: true, Paper: true, Seed: 5})
+		if withPaper.Triangles <= noPaper.Triangles {
+			t.Fatalf("%s: expected paper=true to add triangles: without=%d with=%d", style, noPaper.Triangles, withPaper.Triangles)
+		}
+
+		small := build(mprntOptions{Style: style, Width: 0.4, Depth: 0.4, Height: 0.6, Seed: 1})
+		large := build(mprntOptions{Style: style, Width: 1.0, Depth: 0.8, Height: 1.4, Seed: 1})
+		if large.BoundsMax[0]-large.BoundsMin[0] <= (small.BoundsMax[0]-small.BoundsMin[0])*1.5 || math.Abs(large.BoundsMin[1]) > 1e-4 {
+			t.Fatalf("%s: expected scaled grounded bounds: small=%+v large=%+v", style, small, large)
+		}
+	}
+
+	// Open lifts the desktop and jammed copier lids and slides the shredder bin forward.
+	for _, style := range []string{"copier-jammed", "desktop"} {
+		closed := build(mprntOptions{Style: style, Lit: true, Paper: true, Seed: 3})
+		opened := build(mprntOptions{Style: style, Open: true, Lit: true, Paper: true, Seed: 3})
+		if opened.BoundsMax[1] <= closed.BoundsMax[1] {
+			t.Fatalf("%s: expected open lid to raise maxY: closed=%.4f open=%.4f", style, closed.BoundsMax[1], opened.BoundsMax[1])
+		}
+	}
+	closed := build(mprntOptions{Style: "shredder", Lit: true, Paper: false, Seed: 3})
+	opened := build(mprntOptions{Style: "shredder", Open: true, Lit: true, Paper: false, Seed: 3})
+	if opened.Vertices != closed.Vertices || opened.BoundsMax[2] <= closed.BoundsMax[2] {
+		t.Fatalf("shredder: expected open to slide the bin forward: closed=%+v open=%+v", closed, opened)
+	}
+
+	// The jam adds geometry to the copier it is built from.
+	copier := build(mprntOptions{Style: "copier", Lit: true, Paper: true, Seed: 8})
+	jammed := build(mprntOptions{Style: "copier-jammed", Lit: true, Paper: true, Seed: 8})
+	if jammed.Triangles <= copier.Triangles || jammed.Material != "office" {
+		t.Fatalf("copier-jammed: expected extra jam geometry on the office copier: copier=%+v jammed=%+v", copier, jammed)
+	}
+	if rep := build(mprntOptions{Style: "shredder", Seed: 1}); rep.Material != "charcoal" {
+		t.Fatalf("shredder: expected charcoal default material, got %s", rep.Material)
+	}
+
+	var stdout, stderr bytes.Buffer
+	out := filepath.Join(dir, "cli_desktop.glb")
+	if code := Run([]string{"meshprinteroffice", "-style", "desktop", "-out", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshprinteroffice desktop exit %d, stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "style=desktop") || !strings.Contains(stdout.String(), "material=office") {
+		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
