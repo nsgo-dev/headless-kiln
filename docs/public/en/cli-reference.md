@@ -1096,7 +1096,7 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-apply-transforms` |  | bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled) |
+| `-apply-transforms` |  | bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled, except that a skinned or animated .glb written as .glb keeps its nodes, bones and clips) |
 | `-cursor x,y,z` |  | world-space point x,y,z moved to (0, 0, 0) when -origin cursor is set |
 | `-fit-height metres` |  | scale uniformly so total Y height equals target metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |

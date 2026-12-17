@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -34,6 +36,8 @@ type pivotResult struct {
 	NewBounds     *scene.Box `json:"newBounds,omitempty"`
 	PivotShift    scene.Vec  `json:"pivotShift"`
 	TotalVertices int        `json:"totalVertices,omitempty"`
+	// RigKept says the input's skins and clips were kept by transforming its nodes, keys and bind matrices instead of baking node transforms into vertices.
+	RigKept bool `json:"rigKept,omitempty"`
 }
 
 func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -59,7 +63,7 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&zUpToYUp, "z-up-to-y-up", false, "convert raw Z-up Blender/CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
 	fs.StringVar(&offsetStr, "offset", "", "explicit translation `x,y,z` applied after -origin")
 	fs.StringVar(&cursorStr, "cursor", "", "world-space point `x,y,z` moved to (0, 0, 0) when -origin cursor is set")
-	fs.BoolVar(&applyTransforms, "apply-transforms", false, "bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled)")
+	fs.BoolVar(&applyTransforms, "apply-transforms", false, "bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled, except that a skinned or animated .glb written as .glb keeps its nodes, bones and clips)")
 	fs.Float64Var(&snapGrid, "snap-grid", 0, "quantize vertex coordinates to the nearest multiple of `step` (metres, > 0) and recompute normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-pivot.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -136,6 +140,14 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 			Format: format,
 		}
 
+		rig, err := author.LoadRigInput(inPath)
+		if err != nil {
+			return err
+		}
+		if rig != nil && format == "glb" && snapGrid > 0 {
+			return usagef("-snap-grid cannot snap %s without breaking it; snap a static copy, or drop -snap-grid", rig.Describe())
+		}
+
 		sc, ds, err := loadMeshInput(inPath)
 		if err != nil && sc == nil {
 			return err
@@ -169,8 +181,23 @@ func definePivot(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var outBytes []byte
 		var sidecars []scene.MeshFile
-		switch format {
-		case "glb":
+		keepRig := rig != nil && format == "glb"
+		if !keepRig {
+			if what := pivotDroppedRig(rig, sc.Built); what != "" {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning, Code: diag.CodeModelDroppedContent, Stage: diag.StageExport, File: inPath,
+					Message: fmt.Sprintf("pivot bakes transforms into vertices here, so %s are not written; pivot a .glb into a .glb to keep them", what),
+				})
+				diag.Sort(doc.Diagnostics)
+			}
+		}
+		switch {
+		case keepRig:
+			if outBytes, err = rig.Transform(rep.ScaleApplied, zUpToYUp, rotateY, rep.Shift); err != nil {
+				return err
+			}
+			doc.RigKept = true
+		case format == "glb":
 			outBytes, _, err = scene.ExportGLB(sc.Built, nil)
 			if err != nil {
 				return err
@@ -225,4 +252,15 @@ func parsePivotVec3(s string) ([3]float64, error) {
 		vals[i] = v
 	}
 	return vals, nil
+}
+
+// pivotDroppedRig names the skins or clips that the baking path cannot write, or returns "" when there are none.
+func pivotDroppedRig(rig *author.RigInput, b *scenemodel.Built) string {
+	if rig != nil {
+		return fmt.Sprintf("the input's %s and %s", plural(rig.Skins, "skin"), plural(rig.Animations, "clip"))
+	}
+	if clips, _ := scene.ModelClips(b, 30); len(clips) > 0 {
+		return "the models' " + plural(len(clips), "clip")
+	}
+	return ""
 }
