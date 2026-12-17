@@ -2206,7 +2206,10 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 | `-fps second` | `30` | keyframes per second of the written clips |
 | `-from file` |  | source model file (.glb or .gltf) whose animations to carry over, or a .bvh motion capture |
 | `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file |
+| `-hand-target target` | `source-relative` | with -ik hands, the target the hands keep hold of: source-relative moves the left hand to where the source's left hand is in its right hand's space, prop=\<joint> moves each hand not carrying the prop joint, which both models must have, to where the source's hand is in its space |
+| `-ik passes` |  | contact passes to run after retargeting with rigik's two-bone solver, comma-separated: feet pins each foot through the source's contacts to where the source foot stands, scaled by the hip scale; hands keeps the source's hand relationship given by -hand-target |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-contacts` |  | with -ik feet, write each foot contact's onset as a footstep\_l or footstep\_r clip event, unless the clip has one within 50 ms |
 | `-map file` | `auto` | target bone map: auto, or a boneMap YAML file mapping humanoid roles to the target's bones |
 | `-no-root-scale` |  | move the root as far as the source's does instead of scaling its travel by the ratio of rest root heights |
 | `-o file` |  | output file (.glb): the target with the retargeted clips added (default \<target stem>.retargeted.glb) |
@@ -3421,6 +3424,7 @@ kiln retargetmap [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-add-ik-bones` |  | with -to unreal, add the mannequin's unskinned IK bones under the skeleton root (ik\_foot\_root > ik\_foot\_l, ik\_foot\_r; ik\_hand\_root > ik\_hand\_gun > ik\_hand\_l, ik\_hand\_r), inserting a root joint above the hips when there is none, and bake their tracks to follow the feet and hands, ik\_hand\_gun the right hand, in every clip |
 | `-inspect` |  | detect the skeleton's naming convention and map its joints to the 22 canonical humanoid slots and optional fingers (default when neither -to nor -target is given) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map file` |  | write the canonical bone map or source-to-target pair map JSON to file |

@@ -30,8 +30,9 @@ type retargetmapResult struct {
 	Output  string `json:"output,omitempty"`
 	MapFile string `json:"mapFile,omitempty"`
 	*anim.RigBoneMap
-	Rename  *anim.RigRenameReport `json:"rename,omitempty"`
-	PairMap *anim.RigPairMap      `json:"pairMap,omitempty"`
+	Rename  *anim.RigRenameReport     `json:"rename,omitempty"`
+	IKBones *anim.UnrealIKBonesReport `json:"ikBones,omitempty"`
+	PairMap *anim.RigPairMap          `json:"pairMap,omitempty"`
 }
 
 func defineRetargetmap(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -41,12 +42,14 @@ func defineRetargetmap(a *app, fs *flag.FlagSet) func(args []string) error {
 		out     string
 		target  string
 		mapFile string
+		ikBones bool
 		asJSON  bool
 	)
 	fs.BoolVar(&inspect, "inspect", false, "detect the skeleton's naming convention and map its joints to the 22 canonical humanoid slots and optional fingers (default when neither -to nor -target is given)")
 	fs.StringVar(&toConv, "to", "", "rename mapped skeleton joints to target engine `convention`: mixamo, unreal, unity, rigify or vrm")
 	fs.StringVar(&out, "o", "", "output `file` (.glb) for -to rename (default <stem>.<convention>.glb)")
 	fs.StringVar(&target, "target", "", "target rigged `file` (.glb or .gltf) to compute a direct source-to-target retarget pair map and bone-length scale ratios")
+	fs.BoolVar(&ikBones, "add-ik-bones", false, "with -to unreal, add the mannequin's unskinned IK bones under the skeleton root (ik_foot_root > ik_foot_l, ik_foot_r; ik_hand_root > ik_hand_gun > ik_hand_l, ik_hand_r), inserting a root joint above the hips when there is none, and bake their tracks to follow the feet and hands, ik_hand_gun the right hand, in every clip")
 	fs.StringVar(&mapFile, "map", "", "write the canonical bone map or source-to-target pair map JSON to `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -80,6 +83,9 @@ func defineRetargetmap(a *app, fs *flag.FlagSet) func(args []string) error {
 			if !strings.EqualFold(filepath.Ext(out), ".glb") {
 				return usagef("-o %q must end with .glb", out)
 			}
+		}
+		if ikBones && normConv != anim.RigConventionUnreal {
+			return usagef("-add-ik-bones requires -to unreal")
 		}
 		if target != "" {
 			tExt := strings.ToLower(filepath.Ext(target))
@@ -119,6 +125,13 @@ func defineRetargetmap(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(err)
 			}
+			if ikBones {
+				var ikRep anim.UnrealIKBonesReport
+				if renamedGLB, ikRep, err = anim.AddUnrealIKBones(renamedGLB); err != nil {
+					return fail(err)
+				}
+				doc.IKBones = &ikRep
+			}
 			if err := media.WriteFile(out, renamedGLB); err != nil {
 				return fail(err)
 			}
@@ -134,6 +147,9 @@ func defineRetargetmap(a *app, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprintf(a.stdout, "%s (%s -> %s: %d renamed, %d unchanged, %d/%d core mapped, confidence %.2f)\n",
 					out, rep.SourceConvention, rep.TargetConvention, rep.RenamedCount, rep.UnchangedCount,
 					rep.BoneMap.CoreMappedCount, len(anim.CoreHumanoidSlots), rep.BoneMap.Confidence)
+				if doc.IKBones != nil {
+					fmt.Fprintf(a.stdout, "added %d IK bones under %s, baked into %d clips\n", len(doc.IKBones.Bones), doc.IKBones.Root, doc.IKBones.Clips)
+				}
 			}
 			return a.finish(asJSON, &doc, &doc.result)
 

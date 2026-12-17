@@ -40,6 +40,9 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		clips            string
 		fps              int
 		noRootScale      bool
+		ikSpec           string
+		keepContacts     bool
+		handTarget       string
 		asJSON           bool
 	)
 	fs.StringVar(&from, "from", "", "source model `file` (.glb or .gltf) whose animations to carry over, or a .bvh motion capture")
@@ -51,6 +54,9 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&boneMapSpec, "bone-map", "", "direct source-to-target bone `map` for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -map file")
 	fs.BoolVar(&noRootScale, "no-root-scale", false, "move the root as far as the source's does instead of scaling its travel by the ratio of rest root heights")
 	fs.IntVar(&fps, "fps", 30, "keyframes per `second` of the written clips")
+	fs.StringVar(&ikSpec, "ik", "", "contact `passes` to run after retargeting with rigik's two-bone solver, comma-separated: feet pins each foot through the source's contacts to where the source foot stands, scaled by the hip scale; hands keeps the source's hand relationship given by -hand-target")
+	fs.BoolVar(&keepContacts, "keep-contacts", false, "with -ik feet, write each foot contact's onset as a footstep_l or footstep_r clip event, unless the clip has one within 50 ms")
+	fs.StringVar(&handTarget, "hand-target", "source-relative", "with -ik hands, the `target` the hands keep hold of: source-relative moves the left hand to where the source's left hand is in its right hand's space, prop=<joint> moves each hand not carrying the prop joint, which both models must have, to where the source's hand is in its space")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -81,6 +87,32 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if boneMapSpec != "" && (mapFile != "auto" || fromMap != "auto") {
 			return usagef("-bone-map replaces -map and -from-map")
 		}
+		var ik anim.RetargetIK
+		for p := range strings.SplitSeq(ikSpec, ",") {
+			switch p = strings.TrimSpace(p); p {
+			case "":
+			case "feet":
+				ik.Feet = true
+			case "hands":
+				ik.Hands = true
+			default:
+				return usagef("-ik takes feet and hands, got %q", p)
+			}
+		}
+		if keepContacts && !ik.Feet {
+			return usagef("-keep-contacts needs -ik feet")
+		}
+		ik.KeepContacts = keepContacts
+		switch prop, isProp := strings.CutPrefix(handTarget, "prop="); {
+		case handTarget == "source-relative":
+		case isProp && strings.TrimSpace(prop) != "":
+			ik.Prop = strings.TrimSpace(prop)
+		default:
+			return usagef("-hand-target must be source-relative or prop=<joint>, got %q", handTarget)
+		}
+		if handTarget != "source-relative" && !ik.Hands {
+			return usagef("-hand-target needs -ik hands")
+		}
 		doc := retargetResult{result: result{Version: jsonVersion, Command: "retarget"}, From: from, To: to}
 		fail := func(err error) error {
 			doc.Error = err.Error()
@@ -94,7 +126,7 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", to, err))
 		}
-		opts := anim.RetargetOptions{FPS: fps, NoRootScale: noRootScale}
+		opts := anim.RetargetOptions{FPS: fps, NoRootScale: noRootScale, IK: ik}
 		if boneMapSpec != "" {
 			bm, err := loadRetargetBoneMap(boneMapSpec)
 			if err != nil {
@@ -172,6 +204,14 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 				names[i] = c.Name
 			}
 			fmt.Fprintf(a.stdout, "%s (%d bones, %d clips: %s)\n", out, len(rep.Bones), len(rep.Clips), strings.Join(names, ", "))
+			for _, c := range rep.Clips {
+				if c.FeetIK != nil {
+					fmt.Fprintf(a.stdout, "  %s: %d foot contacts, max slide %.4g -> %.4g\n", c.Name, c.FeetIK.Contacts, c.FeetIK.MaxSlideBefore, c.FeetIK.MaxSlideAfter)
+				}
+				if c.HandsIK != nil {
+					fmt.Fprintf(a.stdout, "  %s: %s, max hand gap %.4g -> %.4g\n", c.Name, strings.Join(c.HandsIK.Hands, ", "), c.HandsIK.MaxGapBefore, c.HandsIK.MaxGapAfter)
+				}
+			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
