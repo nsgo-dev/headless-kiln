@@ -158,6 +158,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-td-tex-size px` | `1024` | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
+| `-variant name` |  | draw a .glb or .gltf with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
 | `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
 | `-vignette amount` |  | smooth radial edge darkening amount in \[0, 1\] (0 disables) |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
@@ -372,6 +373,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-target id` |  | optional object id (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else |
 | `-transparent` |  | write background as alpha 0 in RGBA PNG (excludes -gif and -mp4) |
+| `-variant name` |  | draw a .glb or .gltf with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each frame |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
 
@@ -5167,6 +5169,7 @@ kiln matswap [flags] <input.glb>
 | `-slot selector` | `*` | target material slot selector: \*, exact name, substring/glob or index list (e.g. 0,2) |
 | `-strip-textures` |  | remove baseColorTexture from targeted slots so color overrides show cleanly |
 | `-tint #RRGGBB` |  | non-destructive base color tint multiplier #RRGGBB or \`RRGGBB\` |
+| `-variant name` |  | add a KHR\_materials\_variants name to the one output GLB, repeatable: the -slot and override flags after it, up to the next -variant, make its materials from copies of the slots they pick, and the flags before the first -variant change the base materials |
 
 ## kiln swamp
 

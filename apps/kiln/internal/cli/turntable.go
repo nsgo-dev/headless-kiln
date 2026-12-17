@@ -34,6 +34,8 @@ type turntableResult struct {
 	result
 	Dir    string `json:"dir"`
 	Target string `json:"target,omitempty"`
+	// Variant is the KHR_materials_variants variant the model was drawn with.
+	Variant string `json:"variant,omitempty"`
 	// Lights is how the lights moved: world, fixed while the camera orbits, or camera, turning with it.
 	Lights   string          `json:"lights"`
 	Manifest *media.Manifest `json:"manifest,omitempty"`
@@ -44,6 +46,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	sz := size{W: 480, H: 270}
 	params := defineParam(fs)
 	noCache := fs.Bool("no-cache", false, noCacheUsage)
+	variant := fs.String("variant", "", variantUsage)
 	var (
 		out              string
 		frameCount       int
@@ -207,6 +210,9 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := requireModelVars(modelVars{params: *params}, scenePath); err != nil {
 			return err
 		}
+		if err := checkVariantInput(*variant, scenePath); err != nil {
+			return err
+		}
 		if out == "" {
 			out = filepath.Join("out", sceneBase(scenePath)+"-turntable")
 		}
@@ -220,7 +226,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-asset-root requires a 3D scene")
 			}
 			// The orbit frames the model itself, so the staged camera's aspect does not matter.
-			if sc, ds, use, err = loadModelScene(scenePath, "", 1, modelVars{params: *params, noCache: *noCache}); err != nil {
+			if sc, ds, use, err = loadModelScene(scenePath, "", 1, modelVars{params: *params, noCache: *noCache, variant: *variant}); err != nil {
 				return err
 			}
 		} else {
@@ -233,9 +239,10 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		doc := turntableResult{
-			result: result{Version: jsonVersion, Command: "turntable", BuildCache: use, Diagnostics: ds},
-			Dir:    out,
-			Target: target,
+			result:  result{Version: jsonVersion, Command: "turntable", BuildCache: use, Diagnostics: ds},
+			Dir:     out,
+			Target:  target,
+			Variant: *variant,
 		}
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)

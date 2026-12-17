@@ -40,7 +40,9 @@ type renderResult struct {
 
 	result
 	Scene string `json:"scene"`
-	Anim  string `json:"anim,omitempty"`
+	// Variant is the KHR_materials_variants variant the model was drawn with.
+	Variant string `json:"variant,omitempty"`
+	Anim    string `json:"anim,omitempty"`
 	// T is the pose time in seconds; Frame is the 1-based frame it came from when -frame was given.
 	T     float64 `json:"t"`
 	Frame int     `json:"frame,omitempty"`
@@ -171,6 +173,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	fs.Var(&c.vars.params, "param", paramUsage)
 	fs.BoolVar(&c.vars.noCache, "no-cache", false, noCacheUsage)
+	fs.StringVar(&c.vars.variant, "variant", "", variantUsage)
 	o := addOutputFlags(fs)
 	fs.Lookup("seed").Usage = "path tracer deterministic random `seed` (positive), and the seed of a *.sculpt.yaml or *.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter"
 	var (
@@ -210,6 +213,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := requireModelVars(c.vars, scenePath); err != nil {
 			return err
 		}
+		if err := checkVariantInput(c.vars.variant, scenePath); err != nil {
+			return err
+		}
 		if out == "" {
 			if allCameras {
 				out = filepath.Join("out", sceneBase(scenePath)+"-cameras")
@@ -224,7 +230,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		outW, outH := o.outputSize(c)
 		doc := renderResult{
 			result: result{Version: jsonVersion, Command: "render", BuildCache: in.buildCache, Diagnostics: in.ds},
-			Scene:  scenePath, Anim: c.anim, T: c.t,
+			Scene:  scenePath, Variant: c.vars.variant, Anim: c.anim, T: c.t,
 			Width: outW, Height: outH, SS: c.ss,
 			Format: o.format, Transparent: o.transparent, ShadowCatcher: o.shadowCatcher, Panorama: o.panorama,
 			MotionPath:   o.motionPathIDs,

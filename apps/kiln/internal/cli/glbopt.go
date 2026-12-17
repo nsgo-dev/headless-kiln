@@ -178,6 +178,10 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		// The exporter writes no KHR_materials_variants, so the input's are written back by material name.
+		if outBytes, err = carryVariants(inPath, outBytes, &doc.Diagnostics); err != nil {
+			return fmt.Errorf("glbopt: %w", err)
+		}
 		outBytes, written, err := scene.RepackGLBLODs(outBytes, lods)
 		if err != nil {
 			return err
@@ -227,4 +231,27 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// carryVariants writes the KHR_materials_variants of the .glb or .gltf at in into out, a GLB re-exported from it, adding a warning to ds for each variant or mapping that cannot follow.
+func carryVariants(in string, out []byte, ds *[]diag.Diagnostic) ([]byte, error) {
+	if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" {
+		return out, nil
+	}
+	data, err := os.ReadFile(in)
+	if err != nil {
+		return nil, err
+	}
+	carry, warns, err := author.CaptureGLBVariants(data)
+	if err != nil {
+		return nil, err
+	}
+	out, more, err := carry.Apply(out)
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range append(warns, more...) {
+		*ds = append(*ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeModelDroppedContent, Stage: diag.StageMesh, File: in, Message: w})
+	}
+	return out, nil
 }

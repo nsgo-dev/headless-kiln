@@ -9,11 +9,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -32,6 +34,10 @@ const (
 
 // loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error. use says how the build used the build cache.
 func loadModelGLB(path string, vars modelVars) (sc *scene.Scene, ds []diag.Diagnostic, use buildCacheUse, err error) {
+	if vars.variant != "" {
+		sc, ds, err := loadModelVariant(path, vars.variant)
+		return sc, ds, "", err
+	}
 	modelPath := path
 	var buildDiags []diag.Diagnostic
 	if kind, define := modelBuilder(path); define != nil {
@@ -92,6 +98,52 @@ func loadBuiltGLB(path, modelPath string, buildDiags []diag.Diagnostic) (*scene.
 		}
 	}
 	ds = append(buildDiags, ds...)
+	if err != nil || diag.HasErrors(ds) {
+		return nil, ds, err
+	}
+	if sc == nil || sc.Built == nil {
+		return nil, ds, fmt.Errorf("%s built no scene", path)
+	}
+	sc.Path = path
+	return sc, ds, nil
+}
+
+// variantUsage is the usage of -variant on the commands that draw a model.
+const variantUsage = "draw a .glb or .gltf with the materials of its KHR_materials_variants variant `name`, as kiln inspect lists them"
+
+// checkVariantInput reports -variant given with an input that is not a .glb or .gltf, the only files that carry variants.
+func checkVariantInput(variant, path string) error {
+	if variant == "" {
+		return nil
+	}
+	if ext := strings.ToLower(filepath.Ext(path)); ext != ".glb" && ext != ".gltf" {
+		return usagef("-variant needs a .glb or .gltf model, got %s", path)
+	}
+	return nil
+}
+
+// loadModelVariant loads the .glb or .gltf at path into a one-object scene, as loadBakeInput does, with every primitive drawing the material the named KHR_materials_variants variant gives it. The scene is nil when a diagnostic is an error.
+func loadModelVariant(path, variant string) (*scene.Scene, []diag.Diagnostic, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		return nil, nil, err
+	}
+	sel, err := author.SelectGLBVariant(data, variant)
+	if ve, ok := errors.AsType[*author.VariantError](err); ok {
+		return nil, nil, usagef("-variant: %s: %v", path, ve)
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
+	}
+	dir, name := filepath.Dir(abs), filepath.Base(abs)
+	stem := sanitizeFilePart(strings.TrimSuffix(name, filepath.Ext(name)))
+	wrapper := filepath.Join(dir, "_kiln_bakemaps_wrapper.scene.yaml")
+	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(stem, stem, name), scene.LoadOptions{FS: scene.ReplaceFS(os.DirFS(dir), map[string][]byte{name: sel})})
+	ds = scene.WrappedModelDiagnostics(wrapper, path, ds)
 	if err != nil || diag.HasErrors(ds) {
 		return nil, ds, err
 	}
