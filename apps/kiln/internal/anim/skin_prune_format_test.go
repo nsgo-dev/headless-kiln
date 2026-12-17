@@ -1,8 +1,6 @@
 package anim
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -204,7 +202,7 @@ func TestSkinPruneWeightFormat(t *testing.T) {
 	}
 }
 
-// TestSkinPruneDefaultFormatUnchanged pins the default float output to the bytes written before -weight-format existed.
+// TestSkinPruneDefaultFormatUnchanged checks that the default keeps float WEIGHTS_0 and matches an explicit -weight-format float; a byte hash would tie the test to one architecture's float results.
 func TestSkinPruneDefaultFormatUnchanged(t *testing.T) {
 	glb := skprnBuildTestGLB(t, skprnFormatTestSpec(6))
 	base := SkinPruneOptions{MaxInfluences: 4, Threshold: 0.01, Quantize: 10}
@@ -212,9 +210,8 @@ func TestSkinPruneDefaultFormatUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PruneSkinWeightsGLB: %v", err)
 	}
-	sum := sha256.Sum256(out)
-	if got, want := hex.EncodeToString(sum[:]), "6a337eff977e2da0c065e8b574adf7d3ecda2997053c4c3ce9137e9336818a3a"; got != want {
-		t.Fatalf("default output sha256 = %s, want %s", got, want)
+	if _, wAcc := skprnOutputAccessors(t, out); wAcc["componentType"] != float64(5126) {
+		t.Fatalf("default WEIGHTS_0 accessor = %v, want FLOAT (5126)", wAcc)
 	}
 	base.WeightFormat = SkinWeightFloat
 	explicit, _, err := PruneSkinWeightsGLB(glb, base)
