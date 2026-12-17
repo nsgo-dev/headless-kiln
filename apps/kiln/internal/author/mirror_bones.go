@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
@@ -114,9 +115,9 @@ func mirrorRemapJoints(j *[4]uint16, w math3d.Vec4, jointMap []uint16) bool {
 	return moved
 }
 
-// mirrorLODPart returns a part holding lod's mesh and a private copy of its skin, to mirror like base. A level that shares base's skin object, as level 0 does, gets no skin: mirroring base already changed that object in place, and mirroring it again would double its influences. Copying the other skins keeps a mirror from writing into an object or backing array that another level shares.
+// mirrorLODPart returns a part holding lod's mesh and private copies of its vertex colors and skin, to mirror like base. A level that shares base's skin object, as level 0 does, gets no skin: mirroring base already changed that object in place, and mirroring it again would double its influences. Copying the other skins and the colors keeps a mirror from writing into an object or backing array that another level or the base part shares.
 func mirrorLODPart(base *scenemodel.Part, lod *scenemodel.PartLOD) scenemodel.Part {
-	lp := scenemodel.Part{Mesh: lod.Mesh}
+	lp := scenemodel.Part{Mesh: lod.Mesh, VertexColors: slices.Clone(lod.VertexColors)}
 	if s := lod.Skin; s != nil && s != base.Skin {
 		lp.Skin = &scenemodel.PartSkin{Joints: slices.Clone(s.Joints), Weights: slices.Clone(s.Weights)}
 	}
@@ -125,8 +126,20 @@ func mirrorLODPart(base *scenemodel.Part, lod *scenemodel.PartLOD) scenemodel.Pa
 
 // setMirroredLOD stores the mirrored lp back into lod, keeping a skin lod shares with its base part.
 func setMirroredLOD(lod *scenemodel.PartLOD, lp *scenemodel.Part) {
-	lod.Mesh = lp.Mesh
+	skin := lod.Skin
 	if lp.Skin != nil {
-		lod.Skin = lp.Skin
+		skin = lp.Skin
+	}
+	setLODLevel(lod, lp.Mesh, lp.VertexColors, skin)
+}
+
+// setLODLevel stores a mirrored level's mesh, vertex colors and skin in lod and recounts its geometry as Build counts a level, so renderers that pick levels by size see the mirrored mesh.
+func setLODLevel(lod *scenemodel.PartLOD, m render3d.Mesh, colors []math3d.Vec4, skin *scenemodel.PartSkin) {
+	lod.Mesh, lod.VertexColors, lod.Skin = m, colors, skin
+	lod.Vertices = uint32(len(m.Positions))
+	if len(m.Indices) > 0 {
+		lod.Triangles = uint32(len(m.Indices) / 3)
+	} else {
+		lod.Triangles = uint32(len(m.Positions) / 3)
 	}
 }

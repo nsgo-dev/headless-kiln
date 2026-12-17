@@ -253,6 +253,18 @@ func SymmetrizeBuilt(b *scenemodel.Built, opts SymmetrizeOptions) (SymmetrizeRep
 			if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {
 				p.Mesh.LinearColors = p.VertexColors
 			}
+			// Each detail level is symmetrized like the base part, so coarser levels do not keep the discarded half.
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				lsm := symmNewMesh(lod.Mesh, lod.VertexColors, lod.Skin)
+				lsm.jointMap = sm.jointMap
+				symmApplyMesh(&lsm, axisIdx, sideSign, opts, useTransform, wm, invWM)
+				m, colors, skin := lsm.symmToMesh()
+				if len(colors) == len(m.Positions) && len(m.LinearColors) == len(m.Positions) {
+					m.LinearColors = colors
+				}
+				setLODLevel(lod, m, colors, skin)
+			}
 
 			rep.VerticesAfter += len(p.Mesh.Positions)
 			rep.TrianglesAfter += len(sm.tris)
