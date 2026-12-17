@@ -2051,6 +2051,7 @@ kiln export [flags] <scene.yaml>
 | `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-bones names` |  | comma-separated bone names -deform-only keeps although nothing is weighted to them, such as sockets |
+| `-ktx2-mips` | `true` | with -texture-format ktx2, write a full mip chain into each image |
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
 | `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out |
 | `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<scene name>.glb) |
@@ -2058,7 +2059,7 @@ kiln export [flags] <scene.yaml>
 | `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16 |
 | `-quantize-anim` |  | store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
-| `-texture-format format` | `keep` | format of the .glb's textures: keep, png, or jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG |
+| `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
 | `-unit unit` |  | length unit of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx) |
 | `-up axis` |  | up axis of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj) |
 
@@ -4212,9 +4213,11 @@ kiln glbopt [flags] <input.glb>
 | `-cache-opt` | `true` | reorder triangle indices (Forsyth LRU) and compact vertices in first-use order for GPU vertex cache locality |
 | `-dedup-verts` | `true` | weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-ktx2-mips` | `true` | with -texture-format ktx2, write a full mip chain into each image |
 | `-max-draw-calls n` |  | fail if optimized draw calls exceed n (0 disables) |
 | `-max-joints n` |  | split skinned meshes so each skin, and so each draw's joint palette, has at most n joints, one node per palette on the shared skeleton (0 disables) |
 | `-max-kb f` |  | fail if optimized GLB size exceeds f KB (0 disables) |
+| `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
 | `-max-verts n` | `65535` | split each primitive with more than n vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole) |
 | `-merge-by-material` | `true` | deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call |
 | `-o file` |  | output GLB file (default out/\<name>-optimized.glb) |
@@ -4223,6 +4226,7 @@ kiln glbopt [flags] <input.glb>
 | `-strip-degen` | `true` | remove zero-area and index-degenerate triangles and unreferenced vertices |
 | `-strip-tangents` |  | strip vertex tangent attributes (TANGENT) |
 | `-strip-uv2` |  | strip secondary UV channel (TEXCOORD\_1) |
+| `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
 
 ## kiln lowpoly
 
