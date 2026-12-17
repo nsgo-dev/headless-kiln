@@ -217,7 +217,12 @@ func TestLODGenVertexAODeterministic(t *testing.T) {
 				}
 				files[run] = append(files[run], data)
 			}
-			docs[run] = bytes.ReplaceAll(raw, []byte(out), nil)
+			// The report carries the paths JSON-encoded, which escapes the backslashes of Windows paths, so the output directory is removed in that form.
+			quoted, err := json.Marshal(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			docs[run] = bytes.ReplaceAll(raw, quoted[1:len(quoted)-1], nil)
 		}
 		if !bytes.Equal(docs[0], docs[1]) {
 			t.Fatalf("-ao-source %s: JSON differs between runs:\n%s\n%s", src, docs[0], docs[1])
