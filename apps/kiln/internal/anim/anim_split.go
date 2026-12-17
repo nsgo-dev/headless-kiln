@@ -1,11 +1,13 @@
 package anim
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -360,4 +362,157 @@ func asplWriteFileAtomic(path string, data []byte) error {
 	}
 	cleanup = false
 	return nil
+}
+
+// Marker conventions AnimSplitMarkerRanges reads from a clip's events.
+const (
+	// AnimSplitMarkersStart starts a clip at each marker, running to the next marker or the clip's end.
+	AnimSplitMarkersStart = "start"
+	// AnimSplitMarkersPairs bounds each clip <name> by a <name>_start and a <name>_end marker.
+	AnimSplitMarkersPairs = "pairs"
+)
+
+type asplMarker struct {
+	name string
+	time float64
+}
+
+// AnimSplitMarkerRanges turns the markers of sourceClip, its clip events, into split ranges under mode. Names, when set, picks the markers (start) or clip names (pairs) to use, each of which must be present; other events are not cuts and move with the clip that holds them. In start mode a marker on the clip's last key only ends the clip before it, and time before the first marker belongs to no clip; in pairs mode gaps between pairs are skipped.
+func AnimSplitMarkerRanges(doc *gltf.Document, sourceClip, mode string, names []string) ([]AnimSplitRange, error) {
+	if mode != AnimSplitMarkersStart && mode != AnimSplitMarkersPairs {
+		return nil, fmt.Errorf("marker mode must be %s or %s, got %q", AnimSplitMarkersStart, AnimSplitMarkersPairs, mode)
+	}
+	if len(doc.Animations) == 0 {
+		return nil, errors.New("input GLB contains no animations")
+	}
+	ai := 0
+	if strings.TrimSpace(sourceClip) != "" {
+		if ai = findAnimationIndex(doc, sourceClip); ai < 0 {
+			return nil, fmt.Errorf("clip %q not found (available: %v)", sourceClip, availableClipNames(doc))
+		}
+	}
+	src := doc.Animations[ai]
+	_, events, err := cevxParseExtras(src.Extras)
+	if err != nil {
+		return nil, fmt.Errorf("clip %q: %w", src.Name, err)
+	}
+	cevxSort(events)
+	var markers []asplMarker
+	for _, e := range events {
+		// The same marker under both "events" and "nsgo_events" is one cut.
+		if slices.ContainsFunc(markers, func(m asplMarker) bool { return m.name == e.name && math.Abs(m.time-e.time) <= cevxTimeEps }) {
+			continue
+		}
+		markers = append(markers, asplMarker{e.name, e.time})
+	}
+	if len(markers) == 0 {
+		return nil, fmt.Errorf("clip %q has no markers; add them with kiln clip events -add", src.Name)
+	}
+	dur := asplAnimDuration(src)
+	if mode == AnimSplitMarkersStart {
+		return asplStartRanges(src.Name, markers, names, dur)
+	}
+	return asplPairRanges(src.Name, markers, names)
+}
+
+func asplMarkerNames(markers []asplMarker) []string {
+	var out []string
+	for _, m := range markers {
+		if !slices.Contains(out, m.name) {
+			out = append(out, m.name)
+		}
+	}
+	return out
+}
+
+func asplStartRanges(clip string, markers []asplMarker, names []string, dur float64) ([]AnimSplitRange, error) {
+	if len(names) > 0 {
+		for _, n := range names {
+			if !slices.ContainsFunc(markers, func(m asplMarker) bool { return m.name == n }) {
+				return nil, fmt.Errorf("clip %q has no marker %q (markers: %v)", clip, n, asplMarkerNames(markers))
+			}
+		}
+		markers = slices.DeleteFunc(slices.Clone(markers), func(m asplMarker) bool { return !slices.Contains(names, m.name) })
+	}
+	var out []AnimSplitRange
+	for i, m := range markers {
+		if i > 0 && m.time-markers[i-1].time <= cevxTimeEps {
+			return nil, fmt.Errorf("markers %q and %q are both at %gs, so the clip between them is empty", markers[i-1].name, m.name, r6(m.time))
+		}
+		if slices.ContainsFunc(markers[:i], func(p asplMarker) bool { return p.name == m.name }) {
+			return nil, fmt.Errorf("marker %q appears more than once, so it cannot name one clip", m.name)
+		}
+		end := dur
+		if i+1 < len(markers) {
+			end = markers[i+1].time
+		}
+		if end-m.time <= cevxTimeEps {
+			// Only the last marker can sit on the last key: it closes the take rather than starting a clip.
+			continue
+		}
+		out = append(out, AnimSplitRange{Name: m.name, Start: r6(m.time), End: r6(end)})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("clip %q has markers only on its last key, so no clip starts at one", clip)
+	}
+	return out, nil
+}
+
+func asplPairRanges(clip string, markers []asplMarker, names []string) ([]AnimSplitRange, error) {
+	type bound struct {
+		start, end []float64
+	}
+	pairs := map[string]*bound{}
+	var order []string
+	for _, m := range markers {
+		base, isStart := strings.CutSuffix(m.name, "_start")
+		isEnd := false
+		if !isStart {
+			base, isEnd = strings.CutSuffix(m.name, "_end")
+		}
+		if (!isStart && !isEnd) || base == "" {
+			continue
+		}
+		b := pairs[base]
+		if b == nil {
+			b = &bound{}
+			pairs[base] = b
+			order = append(order, base)
+		}
+		if isStart {
+			b.start = append(b.start, m.time)
+		} else {
+			b.end = append(b.end, m.time)
+		}
+	}
+	if len(names) > 0 {
+		for _, n := range names {
+			if pairs[n] == nil {
+				return nil, fmt.Errorf("clip %q has no %s_start or %s_end marker (markers: %v)", clip, n, n, asplMarkerNames(markers))
+			}
+		}
+		order = slices.DeleteFunc(order, func(n string) bool { return !slices.Contains(names, n) })
+	}
+	if len(order) == 0 {
+		return nil, fmt.Errorf("clip %q has no <name>_start/<name>_end marker pairs (markers: %v)", clip, asplMarkerNames(markers))
+	}
+	out := make([]AnimSplitRange, 0, len(order))
+	for _, n := range order {
+		b := pairs[n]
+		switch {
+		case len(b.start) == 0:
+			return nil, fmt.Errorf("marker %s_end has no %s_start", n, n)
+		case len(b.end) == 0:
+			return nil, fmt.Errorf("marker %s_start has no %s_end", n, n)
+		case len(b.start) > 1 || len(b.end) > 1:
+			return nil, fmt.Errorf("clip %q is marked more than once; give each take its own name", n)
+		case b.end[0]-b.start[0] <= cevxTimeEps:
+			return nil, fmt.Errorf("marker %s_end (%gs) must come after %s_start (%gs)", n, r6(b.end[0]), n, r6(b.start[0]))
+		}
+		out = append(out, AnimSplitRange{Name: n, Start: r6(b.start[0]), End: r6(b.end[0])})
+	}
+	slices.SortStableFunc(out, func(a, b AnimSplitRange) int {
+		return cmp.Or(cmp.Compare(a.Start, b.Start), strings.Compare(a.Name, b.Name))
+	})
+	return out, nil
 }

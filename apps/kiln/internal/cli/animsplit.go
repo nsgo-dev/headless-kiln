@@ -4,8 +4,11 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
@@ -27,6 +30,8 @@ func asplDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 		clipName   string
 		rangesSpec string
 		framesSpec string
+		markerMode string
+		markerList string
 		fps        float64
 		keepSource bool
 		zeroStart  bool
@@ -36,6 +41,8 @@ func asplDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clipName, "clip", "", "source animation clip `name` to split (default the first clip)")
 	fs.StringVar(&rangesSpec, "ranges", "", "comma-separated `name:start-end` clip ranges in seconds (e.g. idle:0-1.2,walk:1.2-2.0,attack:2.0-2.8); excludes -frames")
 	fs.StringVar(&framesSpec, "frames", "", "comma-separated `name:start-end` frame ranges converted using -fps (e.g. idle:0-36,walk:36-60); excludes -ranges")
+	fs.StringVar(&markerMode, "markers", "", "split at the source clip's markers (its clip events) by `convention`: start (each marker starts a clip named after it, running to the next marker or the end) or pairs (<name>_start and <name>_end bound clip <name>, gaps skipped); excludes -ranges and -frames")
+	fs.StringVar(&markerList, "marker-names", "", "comma-separated marker `names` (start) or clip names (pairs) -markers cuts at, each required; other events move with their clip (default every marker)")
 	fs.Float64Var(&fps, "fps", 30, "frame rate in `Hz` used to convert -frames ranges to seconds")
 	fs.BoolVar(&keepSource, "keep-source", false, "keep the original monolithic clip alongside the newly split clips")
 	fs.BoolVar(&zeroStart, "zero-start", true, "shift each split clip's timestamps to start at 0.0 seconds")
@@ -59,23 +66,55 @@ func asplDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		hasRanges := strings.TrimSpace(rangesSpec) != ""
 		hasFrames := strings.TrimSpace(framesSpec) != ""
-		if !hasRanges && !hasFrames {
-			return usagef("animsplit requires -ranges or -frames")
+		hasMarkers := strings.TrimSpace(markerMode) != ""
+		switch {
+		case !hasRanges && !hasFrames && !hasMarkers:
+			return usagef("animsplit requires -ranges, -frames or -markers")
+		case hasRanges && hasFrames, hasMarkers && (hasRanges || hasFrames):
+			return usagef("-ranges, -frames and -markers are mutually exclusive")
 		}
-		if hasRanges && hasFrames {
-			return usagef("-ranges and -frames are mutually exclusive")
+		if !hasMarkers && strings.TrimSpace(markerList) != "" {
+			return usagef("-marker-names needs -markers")
 		}
 
 		var (
 			ranges []anim.AnimSplitRange
 			err    error
 		)
-		if hasRanges {
+		doc := asplResult{
+			result: result{Version: jsonVersion, Command: "animsplit"},
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		switch {
+		case hasMarkers:
+			var names []string
+			for n := range strings.SplitSeq(markerList, ",") {
+				if n = strings.TrimSpace(n); n != "" {
+					names = append(names, n)
+				}
+			}
+			glb, err := os.ReadFile(in)
+			if err != nil {
+				return fail(err)
+			}
+			src, err := gltf.Load(glb, nil)
+			if err != nil {
+				return fail(fmt.Errorf("load %s: %w", in, err))
+			}
+			ranges, err = anim.AnimSplitMarkerRanges(src, clipName, strings.TrimSpace(markerMode), names)
+			if err != nil {
+				return usagef("-markers: %v", err)
+			}
+		case hasRanges:
 			ranges, err = anim.ParseAnimSplitRanges(rangesSpec)
 			if err != nil {
 				return usagef("-ranges: %v", err)
 			}
-		} else {
+		default:
 			if math.IsNaN(fps) || math.IsInf(fps, 0) || fps <= 0 {
 				return usagef("-fps must be finite and > 0, got %g", fps)
 			}
@@ -83,14 +122,6 @@ func asplDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return usagef("-frames: %v", err)
 			}
-		}
-
-		doc := asplResult{
-			result: result{Version: jsonVersion, Command: "animsplit"},
-		}
-		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.finish(asJSON, &doc, &doc.result)
 		}
 
 		rep, err := anim.SplitAnimGLB(in, out, anim.AnimSplitOptions{
