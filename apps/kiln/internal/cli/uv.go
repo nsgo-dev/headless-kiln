@@ -55,6 +55,7 @@ type uvResult struct {
 	GeneratedUV2     bool                           `json:"generatedUV2,omitempty"`
 	ChannelOp        string                         `json:"channelOp,omitempty"`
 	Charts           int                            `json:"charts,omitempty"`
+	MergedIslands    int                            `json:"mergedIslands,omitempty"`
 	UDIMTiles        []int                          `json:"udimTiles,omitempty"`
 	Heatmap          string                         `json:"heatmap,omitempty"`
 	Size             int                            `json:"size,omitempty"`
@@ -95,6 +96,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		uvSize         int
 		texelDensity   float64
 		noRotate       bool
+		mergeOverlap   bool
 		uvScaleStr     string
 		uvOffsetStr    string
 		uvRotate       float64
@@ -147,6 +149,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&uvSize, "uv-size", scene.DefaultUVSize, "target atlas size in `pixels` (64-4096) for packing and texel density calculation")
 	fs.Float64Var(&texelDensity, "texel-density", 0, "target texel density in `px/m` for packing (0 maximizes atlas fill)")
 	fs.BoolVar(&noRotate, "no-rotate", false, "lock UV island orientation during packing")
+	fs.BoolVar(&mergeOverlap, "merge-overlapping", false, "with -pack, keep UV islands that overlap stacked by packing them as one (Blender's Merge Overlapping), for mirrored or repeated parts sharing texels")
 	fs.StringVar(&uvScaleStr, "uv-scale", "", "scale UVs around (0.5, 0.5) by `sx[,sy]`")
 	fs.StringVar(&uvOffsetStr, "uv-offset", "", "translate UVs by `du,dv`")
 	fs.Float64Var(&uvRotate, "uv-rotate", 0, "rotate UVs counter-clockwise around (0.5, 0.5) by `degrees`")
@@ -372,6 +375,9 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		if udimTiles > 0 && udimByMaterial {
 			return usagef("-udim and -udim-by-material cannot be used together")
 		}
+		if mergeOverlap && (!packFlag || projectMode != "" || udimTiles > 0 || udimByMaterial || fixOverlaps) {
+			return usagef("-merge-overlapping requires -pack without -project, -udim, -udim-by-material or -fix-overlaps")
+		}
 
 		transformOpts := scene.UVTransformOptions{
 			Offset:    [2]float64{ox, oy},
@@ -433,10 +439,11 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		defer restoreVis()
 
 		packOpts := scene.UVPackOptions{
-			Size:         uvSize,
-			Margin:       margin,
-			TexelDensity: texelDensity,
-			NoRotate:     noRotate,
+			Size:             uvSize,
+			Margin:           margin,
+			TexelDensity:     texelDensity,
+			NoRotate:         noRotate,
+			MergeOverlapping: mergeOverlap,
 		}
 		// The unwraps Kiln adds from Blender report distortion before and after; the older modes keep their output unchanged.
 		reportDistortion := projectMode == "abf" || projectMode == "follow-quads" || minStretch
@@ -563,6 +570,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Packed = true
 			doc.Charts = packRep.Charts
+			doc.MergedIslands = packRep.MergedIslands
 		}
 		if hasTransform {
 			if _, err := scene.TransformBuiltUVs(sc.Built, objectID, transformOpts); err != nil {

@@ -128,8 +128,25 @@ func TestUVPackCLIOptions(t *testing.T) {
 		t.Errorf("unexpected packed crate stats: %+v", st)
 	}
 
+	mergedOut := filepath.Join(dir, "merged.glb")
+	code, stdout, stderr = runCapture(t, "uv", spinScene, "-object", "crate", "-pack", "-merge-overlapping", "-uv-size", "512", "-o", mergedOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln uv -pack -merge-overlapping: exit %d, stderr=%s", code, stderr)
+	}
+	var mergedDoc uvResult
+	decodeOne(t, stdout, &mergedDoc)
+	if !mergedDoc.Packed || mergedDoc.Charts < 1 || mergedDoc.Charts+mergedDoc.MergedIslands < doc.Charts {
+		t.Errorf("unexpected merge-overlapping doc: %+v (plain pack charts %d)", mergedDoc, doc.Charts)
+	}
+	if st := mergedDoc.Objects["crate"]; !st.HasUV || st.OutOfBoundsTriangles != 0 {
+		t.Errorf("unexpected merge-overlapping crate stats: %+v", st)
+	}
+
 	// Validation checks.
 	badCases := [][]string{
+		{"uv", spinScene, "-merge-overlapping", "-o", filepath.Join(dir, "merge-no-pack.glb")},
+		{"uv", spinScene, "-pack", "-merge-overlapping", "-fix-overlaps", "-o", filepath.Join(dir, "merge-fix.glb")},
+		{"uv", spinScene, "-pack", "-merge-overlapping", "-udim", "2", "-o", filepath.Join(dir, "merge-udim.glb")},
 		{"uv", spinScene, "-o", filepath.Join(dir, "no-op.glb")},
 		{"uv", spinScene, "-project", "planar"},
 		{"uv", spinScene, "-project", "cylinder", "-axis", "w"},

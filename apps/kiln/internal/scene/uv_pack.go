@@ -31,15 +31,27 @@ type UVPackOptions struct {
 	NoRotate bool
 	// DensityScale optionally multiplies individual meshes' relative texel density (indexed by mesh).
 	DensityScale []float64
+	// MergeOverlapping packs islands that overlap in UV space as one, keeping intentionally stacked islands stacked (Blender's Merge Overlapping).
+	MergeOverlapping bool
 }
 
 // uvPackChart is one UV island the tight packer moves as a whole: the part it belongs to, its vertices, and their positions in metres on the island's plane, turned so the island's smallest-area bounding rectangle is axis-aligned with its corner at the origin.
 type uvPackChart struct {
 	part  int
 	verts []int
-	pts   [][2]float64
-	w, h  float64 // the rectangle's size in metres
-	area  float64 // the island's UV triangles' area in metres squared
+	// vparts is the part of each of verts when the chart merges islands of several parts; nil when all are part.
+	vparts []int
+	pts    [][2]float64
+	w, h   float64 // the rectangle's size in metres
+	area   float64 // the island's UV triangles' area in metres squared
+}
+
+// partOf is the part chart vertex k belongs to.
+func (c *uvPackChart) partOf(k int) int {
+	if c.vparts != nil {
+		return c.vparts[k]
+	}
+	return c.part
 }
 
 // UVPackReport is what repackUVCharts / PackBuiltUVs did: how many charts it packed, the share of the texture their triangles cover, and the achieved texel density in px/m.
@@ -47,6 +59,8 @@ type UVPackReport struct {
 	Charts       int     `json:"charts"`
 	Coverage     float64 `json:"coverage"`
 	TexelDensity float64 `json:"texelDensity,omitempty"`
+	// MergedIslands is how many islands MergeOverlapping packed together with an island they overlap.
+	MergedIslands int `json:"mergedIslands,omitempty"`
 }
 
 // repackUVCharts packs the UV islands of meshes, positioned in world space by pos (one world position per vertex of each mesh), into one size x size texture, rewriting the meshes' UVs (and UV2s when present) in place, so islands of separate parts share one atlas without overlapping. An island is the triangles linked through a shared vertex or an identical UV: what an unwrap that splits vertices along chart seams writes. Each island keeps its shape but is scaled to one texel density shared by every island, so parts that were packed into textures of their own get texels by world area, times density[mesh] for a mesh that should get more (or fewer) texels per metre than the rest when density is not nil, such as a character's face; it is turned to its smallest-area bounding rectangle (rotating calipers over its convex hull) and packed by a bottom-left skyline that may turn a rectangle by a quarter turn, at the largest density that fits, with uvPackPadding texels between rectangles. Vertex counts never change, so skins, morph targets and colours stay valid. It runs in a fixed order, so the UVs depend only on the inputs.
@@ -68,7 +82,13 @@ func PackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, opts UVPackOption
 		}
 		charts = append(charts, cs...)
 	}
-	return packExplicitCharts(meshes, charts, opts, false)
+	merged := 0
+	if opts.MergeOverlapping {
+		charts, merged = mergeOverlappingCharts(meshes, pos, charts, !opts.NoRotate)
+	}
+	rep, err := packExplicitCharts(meshes, charts, opts, false)
+	rep.MergedIslands = merged
+	return rep, err
 }
 
 // packExplicitCharts packs pre-built charts (in world metres) for meshes according to opts, writing to UV0 (and UV2 when present). When orient is true, each chart's points are oriented (or translated to origin when NoRotate is set) before packing.
@@ -178,8 +198,8 @@ func packExplicitChartsChannel(meshes []*render3d.Mesh, charts []uvPackChart, op
 	covered := 0.0
 	for ci, c := range charts {
 		pl := best[ci]
-		m := meshes[c.part]
 		for k, v := range c.verts {
+			m := meshes[c.partOf(k)]
 			x, y := c.pts[k][0]*density, c.pts[k][1]*density
 			if pl.turned {
 				x, y = c.h*density-y, x

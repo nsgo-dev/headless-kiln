@@ -2342,6 +2342,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin margin` | `4` | pixel margin between packed UV islands and atlas border (0-256) |
 | `-margin-audit` |  | audit minimum pixel gutter between distinct UV islands and from the \[0,1\]^2 border against -min-gutter-px at -tex-size |
+| `-merge-overlapping` |  | with -pack, keep UV islands that overlap stacked by packing them as one (Blender's Merge Overlapping), for mirrored or repeated parts sharing texels |
 | `-min-gutter-px pixels` | `4` | minimum required mipmap bleed margin in pixels for -margin-audit |
 | `-minimize-stretch` |  | relax UV islands to lower L2 texture stretch (Blender's Minimize Stretch), keeping each island's area and centre |
 | `-no-rotate` |  | lock UV island orientation during packing |
