@@ -216,7 +216,7 @@ func TestMeshAddShape(t *testing.T) {
 	}{
 		{"other vertices", []string{plain, "-add-shape", "dec=" + dec, "-o", filepath.Join(dir, "x.glb")}, ExitUsage, "must keep the model's vertices"},
 		{"no change", []string{plain, "-add-shape", "same=" + plain, "-o", filepath.Join(dir, "x.glb")}, ExitUsage, "moves no vertex"},
-		{"obj output", []string{plain, "-add-shape", "twist=" + twisted, "-o", filepath.Join(dir, "x.obj")}, ExitUsage, "needs a .glb output"},
+		{"obj output", []string{plain, "-add-shape", "twist=" + twisted, "-o", filepath.Join(dir, "x.obj")}, ExitUsage, "not .obj"},
 		{"bad name", []string{plain, "-add-shape", "a b=" + twisted, "-o", filepath.Join(dir, "x.glb")}, ExitUsage, "letters, digits"},
 		{"deform targets", []string{shaped, "-bend", "x:20", "-o", filepath.Join(dir, "x.glb")}, ExitFailed, "morph targets, which -bend cannot carry"},
 	} {
@@ -278,7 +278,7 @@ func TestMeshAddShapePresets(t *testing.T) {
 		want string
 	}{
 		{"unknown set", []string{head, "-add-shapes", "faces", "-o", filepath.Join(dir, "x.glb")}, `unknown shape preset "faces"`},
-		{"obj output", []string{head, "-add-shapes", "arkit", "-o", filepath.Join(dir, "x.obj")}, "needs a .glb output"},
+		{"obj output", []string{head, "-add-shapes", "arkit", "-o", filepath.Join(dir, "x.obj")}, "not .obj"},
 		{"keep surface without hair", []string{head, "-add-shapes", "arkit", "-face-parts", "front.png", "-parts-keep-surface", "-o", filepath.Join(dir, "x.glb")}, "-parts-keep-surface rigs the model's own hair"},
 	} {
 		code, _, stderr := runCapture(t, append([]string{"mesh"}, c.args...)...)

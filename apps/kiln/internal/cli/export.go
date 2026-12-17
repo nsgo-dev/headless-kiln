@@ -135,7 +135,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	textures.define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out")
 	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples (default the first)")
-	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, reparenting what they held and baking every clip so the rest keep their world motion")
+	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -196,8 +196,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := axes.check(format); err != nil {
 			return err
 		}
-		if deformOnly && format != "glb" {
-			return usagef("-deform-only needs .glb output, not .%s", format)
+		if deformOnly && !scene.FormatKeepsSkins(format) {
+			return usagef("-deform-only needs a .glb, .fbx, .usda or .usdz output, which keep skins, not .%s", format)
 		}
 		if quantize && format != "glb" {
 			return usagef("-quantize needs .glb output, not .%s", format)
@@ -340,6 +340,34 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			return anims, nil
 		}
 
+		// stripped applies -deform-only to an .fbx or USD output by way of the .glb it strips: the export of the scene with anims, read back as a model with the clips that are left.
+		stripped := func(anims []scenemodel.GLBAnimation) (*scenemodel.Built, []scenemodel.GLBAnimation, error) {
+			glb, _, err := scene.ExportGLB(sc.Built, anims)
+			if err != nil {
+				return nil, nil, fmt.Errorf("export: %w", err)
+			}
+			glb, drep, err := anim.DeformOnlyGLB(glb, anim.DeformOnlyOptions{Keep: keepNames})
+			if err != nil {
+				if errors.Is(err, anim.ErrNotAJoint) {
+					return nil, nil, usagef("-keep-bones: %v", err)
+				}
+				return nil, nil, fmt.Errorf("export -deform-only: %w", err)
+			}
+			doc.DeformOnly = &drep
+			rsc, err := loadGLBBytes(glb, sceneBase(scenePath))
+			if err != nil {
+				return nil, nil, fmt.Errorf("export -deform-only: %w", err)
+			}
+			var left []scenemodel.GLBAnimation
+			modelClips, _ := scene.ModelClips(rsc.Built, fps)
+			for _, mc := range modelClips {
+				left = append(left, mc.Animation)
+			}
+			return rsc.Built, left, nil
+		}
+		// built is the scene the .fbx and USD encoders write, and materials names its materials: -deform-only's read-back .glb keeps the names only in the file.
+		built, materials := sc.Built, scene.MaterialNames(sc)
+
 		switch format {
 		case "glb", "fbx":
 			if posed {
@@ -352,7 +380,13 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if format == "fbx" {
-				doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(sc.Built, format, scenePath)...)
+				if deformOnly {
+					if built, anims, err = stripped(anims); err != nil {
+						return err
+					}
+					materials = nil
+				}
+				doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(built, format, scenePath)...)
 				for _, a := range anims {
 					for _, ch := range a.Channels {
 						if ch.Node == nil {
@@ -362,8 +396,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					doc.AnimationNames = append(doc.AnimationNames, a.Name)
 				}
 				doc.Animations = len(anims)
-				opts := axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: scene.MaterialNames(sc), MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))})
-				if outBytes, sidecars, doc.Triangles, err = scene.EncodeFBX(sc.Built, anims, opts); err != nil {
+				opts := axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))})
+				if outBytes, sidecars, doc.Triangles, err = scene.EncodeFBX(built, anims, opts); err != nil {
 					return fmt.Errorf("export: %w", err)
 				}
 				diag.Sort(doc.Diagnostics)
@@ -403,11 +437,17 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, glbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scene.WithinObjects(sc.Built, id, onlyIDs) })...)
 			diag.Sort(doc.Diagnostics)
 		default:
-			opts := axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: scene.MaterialNames(sc)})
+			opts := axes.set(scene.SolidOptions{Name: sceneBase(scenePath)})
 			if isUSD(format) && !posed {
 				anims, err := sampleClips()
 				if err != nil {
 					return err
+				}
+				if deformOnly {
+					if built, anims, err = stripped(anims); err != nil {
+						return err
+					}
+					materials = nil
 				}
 				pick := 0
 				if set["clip"] {
@@ -445,12 +485,21 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 					doc.FPS = fps
 				}
-			} else if err := poseAt(); err != nil {
-				return err
+			} else {
+				if err := poseAt(); err != nil {
+					return err
+				}
+				if deformOnly {
+					if built, _, err = stripped(nil); err != nil {
+						return err
+					}
+					materials = nil
+				}
 			}
-			doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(sc.Built, format, scenePath)...)
+			opts.MaterialNames = materials
+			doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(built, format, scenePath)...)
 			var eds []diag.Diagnostic
-			outBytes, doc.Triangles, sidecars, eds, err = encodeMeshFile(sc.Built, format, scenePath, out, opts)
+			outBytes, doc.Triangles, sidecars, eds, err = encodeMeshFile(built, format, scenePath, out, opts)
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
