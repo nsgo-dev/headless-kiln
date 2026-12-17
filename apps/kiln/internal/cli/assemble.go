@@ -392,6 +392,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Fast = true
 			} else {
 				syncBuiltMeshIDs(mergedSc.Built)
+				syncBuiltMaterialIDs(mergedSc.Built)
 				restoreLight := scene.ApplyStudioLighting(mergedSc.Built)
 				defer restoreLight()
 				sess, serr := render.NewSession(mergedSc.Built, render.Options{W: 480, H: 480, MSAA: 4})

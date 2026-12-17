@@ -747,6 +747,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 					doc.Fast = true
 				} else {
 					syncBuiltMeshIDs(lowSc.Built)
+					syncBuiltMaterialIDs(lowSc.Built)
 					restoreLight := scene.ApplyStudioLighting(lowSc.Built)
 					defer restoreLight()
 					sess, serr := render.NewSession(lowSc.Built, render.Options{

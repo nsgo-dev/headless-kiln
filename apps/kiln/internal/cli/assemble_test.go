@@ -217,3 +217,19 @@ parts:
 		t.Fatalf("expected rendered PNG %s: %v", renderPNG, err)
 	}
 }
+
+// TestAssemblePreviewMultiMaterial renders the studio -preview of an assembly whose parts carry more than one material.
+func TestAssemblePreviewMultiMaterial(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "panel.cad.yaml"), testBakeCADYAML)
+	asmPath := filepath.Join(dir, "combo.assembly.yaml")
+	writeFile(t, asmPath, "version: 1\nname: combo\nparts:\n  - id: base\n    cad: panel.cad.yaml\n")
+	preview := filepath.Join(dir, "combo.png")
+	code, stdout, stderr := runCapture(t, "assemble", asmPath, "-o", filepath.Join(dir, "combo.glb"), "-preview", preview, "-json")
+	if code != ExitOK {
+		t.Fatalf("assemble -preview: exit %d, stderr=%s\n%s", code, stderr, stdout)
+	}
+	if _, err := os.Stat(preview); err != nil {
+		t.Fatalf("assemble preview missing: %v", err)
+	}
+}

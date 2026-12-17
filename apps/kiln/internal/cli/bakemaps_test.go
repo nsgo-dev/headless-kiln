@@ -523,3 +523,49 @@ f 1/1 2/2 6/3 5/4
 		t.Fatalf("no %s warning in %+v", diag.CodeBakeUVCoverageLow, doc.Diagnostics)
 	}
 }
+
+// TestBakemapsPreviewWithExplicitLow renders -preview from an explicit multi-material low-poly input: a CAD file, whose scene numbers materials from 1, and a mesh.
+func TestBakemapsPreviewWithExplicitLow(t *testing.T) {
+	dir := t.TempDir()
+	cadPath := filepath.Join(dir, "panel.cad.yaml")
+	if err := os.WriteFile(cadPath, []byte(testBakeCADYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	highGLB := filepath.Join(dir, "high.glb")
+	lowGLB := filepath.Join(dir, "low.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"cad", cadPath, "-o", highGLB}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("kiln cad failed: %s", stderr.String())
+	}
+	if code := Run([]string{"mesh", highGLB, "-target-tris", "300", "-o", lowGLB}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("kiln mesh failed: %s", stderr.String())
+	}
+	for _, tc := range []struct{ name, high, low string }{
+		{"glb-high-cad-low", highGLB, cadPath},
+		{"cad-high-cad-low", cadPath, cadPath},
+		{"glb-high-glb-low", highGLB, lowGLB},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			preview := filepath.Join(dir, tc.name+".png")
+			stdout.Reset()
+			stderr.Reset()
+			code := Run([]string{
+				"bakemaps", tc.high,
+				"-low", tc.low,
+				"-unwrap-uv",
+				"-size", "64",
+				"-aa", "2",
+				"-ao-samples", "8",
+				"-o", filepath.Join(dir, tc.name+".glb"),
+				"-preview", preview,
+				"-json",
+			}, nil, &stdout, &stderr)
+			if code != ExitOK {
+				t.Fatalf("kiln bakemaps -low %s -preview failed (exit %d): %s\n%s", filepath.Base(tc.low), code, stderr.String(), stdout.String())
+			}
+			if _, err := os.Stat(preview); err != nil {
+				t.Fatalf("preview png missing: %v", err)
+			}
+		})
+	}
+}
