@@ -46,6 +46,8 @@ type MeshWeldOptions struct {
 	DropDegenerates bool
 	// RecomputeNormals recomputes smooth area-and-angle-weighted vertex normals after welding (default false).
 	RecomputeNormals bool
+	// Mode is WeldModeAll (empty means all) or WeldModeConnected, which merges only along edges shorter than Distance.
+	Mode string
 }
 
 // DefaultMeshWeldOptions returns the default merge-by-distance mesh weld options.
@@ -73,6 +75,7 @@ type MeshWeldReport struct {
 	TrianglesAfter      int     `json:"trianglesAfter"`
 	DegeneratesDropped  int     `json:"degeneratesDropped"`
 	Distance            float64 `json:"distance"`
+	Mode                string  `json:"mode,omitempty"`
 }
 
 func mwldmValidateOptions(opts MeshWeldOptions) error {
@@ -86,7 +89,7 @@ func mwldmValidateOptions(opts MeshWeldOptions) error {
 		return fmt.Errorf("meshweld: normal-angle must be finite and in [%.0f, %.0f], got %v",
 			mwldmMinNormalAngleDeg, mwldmMaxNormalAngleDeg, opts.NormalAngleDeg)
 	}
-	return nil
+	return weldValidMode("meshweld", opts.Mode)
 }
 
 // MeshWeldBuilt merges duplicate and nearly-coincident vertices within opts.Distance
@@ -102,6 +105,9 @@ func MeshWeldBuilt(b *scenemodel.Built, opts MeshWeldOptions) (MeshWeldReport, e
 
 	rep := MeshWeldReport{
 		Distance: mwldmCleanZero64(opts.Distance),
+	}
+	if opts.Mode == WeldModeConnected {
+		rep.Mode = WeldModeConnected
 	}
 
 	for _, d := range b.Drawables {
@@ -354,6 +360,28 @@ func mwldmWeldMeshAndSkin(
 	clusters := make([]mwldmCluster, 0, n)
 	vertToCluster := make([]int, n)
 
+	// Connected mode joins only the ends of short edges, under the same UV and normal seam tests as the spatial search.
+	var roots []int
+	if opts.Mode == WeldModeConnected {
+		roots = weldConnectedRoots(n, mwldmTriCount(m), func(t int) (uint32, uint32, uint32) {
+			return mwldmTriIndices(m, t)
+		}, m.Positions, distSq, func(a, b int) bool {
+			if checkUVs {
+				du := float64(m.UVs[a].X) - float64(m.UVs[b].X)
+				dv := float64(m.UVs[a].Y) - float64(m.UVs[b].Y)
+				if du*du+dv*dv > uvThreshSq {
+					return false
+				}
+			}
+			if checkNormals && unitNormalsOK[a] && unitNormalsOK[b] && opts.NormalAngleDeg < mwldmMaxNormalAngleDeg {
+				if mwldmDot3(unitNormals[a], unitNormals[b]) < cosThresh {
+					return false
+				}
+			}
+			return true
+		})
+	}
+
 	for i := range n {
 		pos := mwldmVec3To64(m.Positions[i])
 		finitePos := mwldmIsFinite3(pos)
@@ -372,7 +400,11 @@ func mwldmWeldMeshAndSkin(
 		bestDistSq := math.Inf(1)
 
 		var cell mwldmCellKey
-		if finitePos {
+		if roots != nil {
+			if r := roots[i]; r != i {
+				bestCluster = vertToCluster[r]
+			}
+		} else if finitePos {
 			cell = mwldmCellKey{
 				x: mwldmCellCoord(pos[0], invDist),
 				y: mwldmCellCoord(pos[1], invDist),

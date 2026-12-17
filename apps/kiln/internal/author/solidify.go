@@ -34,6 +34,8 @@ type SolidifyOptions struct {
 	OnlyRim bool
 	// FlipNormals inverts the emitted triangle winding and recomputed outward normals.
 	FlipNormals bool
+	// Complex selects Blender's Complex mode, which splits each vertex into the regions the faces around it bound so edges shared by three or more faces keep the wall thickness and stay closed; Even is implied.
+	Complex bool
 }
 
 // DefaultSolidifyOptions returns SolidifyOptions matching Blender's Solidify modifier defaults.
@@ -74,6 +76,9 @@ type SolidifyReport struct {
 	TrianglesAfter  int            `json:"trianglesAfter"`
 	BoundaryEdges   int            `json:"boundaryEdges"`
 	RimQuads        int            `json:"rimQuads"`
+	RimCaps         int            `json:"rimCaps,omitempty"`
+	NonManifold     int            `json:"nonManifoldEdges,omitempty"`
+	Mode            string         `json:"mode,omitempty"`
 	Thickness       float64        `json:"thickness"`
 	Offset          float64        `json:"offset"`
 	Bounds          SolidifyBounds `json:"bounds"`
@@ -105,6 +110,9 @@ func SolidifyBuilt(b *scenemodel.Built, opts SolidifyOptions) (SolidifyReport, e
 		Thickness: opts.Thickness,
 		Offset:    opts.Offset,
 	}
+	if opts.Complex {
+		total.Mode = solidModeComplex
+	}
 	hasBounds := false
 	var bMin, bMax [3]float64
 
@@ -129,6 +137,8 @@ func SolidifyBuilt(b *scenemodel.Built, opts SolidifyOptions) (SolidifyReport, e
 			total.TrianglesAfter += rep.TrianglesAfter
 			total.BoundaryEdges += rep.BoundaryEdges
 			total.RimQuads += rep.RimQuads
+			total.NonManifold += rep.NonManifold
+			total.RimCaps += rep.RimCaps
 
 			if len(sm.positions) > 0 {
 				pb := solidMeasureBounds(sm.positions, wm)
@@ -173,6 +183,9 @@ func solidApplySeamMesh(sm *seamMesh, opts SolidifyOptions) SolidifyReport {
 		rep.VerticesAfter = len(sm.positions)
 		rep.TrianglesAfter = len(sm.tris)
 		return rep
+	}
+	if opts.Complex {
+		return solidApplyComplex(sm, opts, origTris, rep)
 	}
 
 	// Group coincident 3D positions across UV seams and hard-edge splits so shell corners stay watertight.
@@ -302,25 +315,7 @@ func solidApplySeamMesh(sm *seamMesh, opts SolidifyOptions) SolidifyReport {
 			ria := sm.cloneVertex(ia)
 			rib := sm.cloneVertex(ib)
 
-			// Map rim UVs cleanly: outer edge follows original UV edge, inner edge offsets perpendicularly.
-			if len(sm.uvs) > int(rib) {
-				uvA := sm.uvs[a]
-				uvB := sm.uvs[b]
-				du := float64(uvB.X) - float64(uvA.X)
-				dv := float64(uvB.Y) - float64(uvA.Y)
-				l := math.Hypot(du, dv)
-				vStep := min(opts.Thickness, 0.25)
-				var px, py float64
-				if l > 1e-6 {
-					px, py = -dv/l*vStep, du/l*vStep
-				} else {
-					px, py = 0, vStep
-				}
-				sm.uvs[rb] = uvB
-				sm.uvs[ra] = uvA
-				sm.uvs[ria] = math3d.Vec2{X: float32(float64(uvA.X) + px), Y: float32(float64(uvA.Y) + py)}
-				sm.uvs[rib] = math3d.Vec2{X: float32(float64(uvB.X) + px), Y: float32(float64(uvB.Y) + py)}
-			}
+			solidRimUVs(sm, a, b, rb, ra, ria, rib, opts.Thickness)
 
 			sm.tris = append(sm.tris, [3]uint32{rb, ra, ria})
 			sm.tris = append(sm.tris, [3]uint32{rb, ria, rib})
@@ -348,6 +343,29 @@ func solidApplySeamMesh(sm *seamMesh, opts SolidifyOptions) SolidifyReport {
 	rep.VerticesAfter = len(sm.positions)
 	rep.TrianglesAfter = len(sm.tris)
 	return rep
+}
+
+// solidRimUVs maps a rim quad's UVs cleanly: its outer edge (ra, rb) follows the original UV edge (a, b), its inner edge (ria, rib) offsets perpendicularly by the thickness, capped at 0.25.
+func solidRimUVs(sm *seamMesh, a, b, rb, ra, ria, rib uint32, thickness float64) {
+	if len(sm.uvs) <= int(rib) {
+		return
+	}
+	uvA := sm.uvs[a]
+	uvB := sm.uvs[b]
+	du := float64(uvB.X) - float64(uvA.X)
+	dv := float64(uvB.Y) - float64(uvA.Y)
+	l := math.Hypot(du, dv)
+	vStep := min(thickness, 0.25)
+	var px, py float64
+	if l > 1e-6 {
+		px, py = -dv/l*vStep, du/l*vStep
+	} else {
+		px, py = 0, vStep
+	}
+	sm.uvs[rb] = uvB
+	sm.uvs[ra] = uvA
+	sm.uvs[ria] = math3d.Vec2{X: float32(float64(uvA.X) + px), Y: float32(float64(uvA.Y) + py)}
+	sm.uvs[rib] = math3d.Vec2{X: float32(float64(uvB.X) + px), Y: float32(float64(uvB.Y) + py)}
 }
 
 func solidFindBoundaryEdges(tris [][3]uint32, posID []uint32) []solidBoundaryEdge {

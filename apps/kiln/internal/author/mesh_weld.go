@@ -40,6 +40,8 @@ type WeldOptions struct {
 	RecalcNormals bool
 	// RecalcTangents recomputes glTF tangents after welding when UVs are present (default true).
 	RecalcTangents bool
+	// Mode is WeldModeAll (empty means all) or WeldModeConnected, which merges only along edges shorter than Distance.
+	Mode string
 }
 
 // DefaultWeldOptions returns the default seam-preserving vertex welding options.
@@ -59,6 +61,7 @@ type WeldReport struct {
 	Input              string  `json:"input,omitempty"`
 	Output             string  `json:"output,omitempty"`
 	Distance           float64 `json:"distance"`
+	Mode               string  `json:"mode,omitempty"`
 	VerticesBefore     int     `json:"verticesBefore"`
 	VerticesAfter      int     `json:"verticesAfter"`
 	VerticesMerged     int     `json:"verticesMerged"`
@@ -107,6 +110,12 @@ func mwldNormalizeOptions(opts *WeldOptions) error {
 	if math.IsNaN(opts.UVTol) || math.IsInf(opts.UVTol, 0) {
 		return fmt.Errorf("weld: uv-tol must be finite, got %v", opts.UVTol)
 	}
+	if err := weldValidMode("weld", opts.Mode); err != nil {
+		return err
+	}
+	if opts.Mode == WeldModeAll {
+		opts.Mode = ""
+	}
 	return nil
 }
 
@@ -122,6 +131,7 @@ func WeldMeshBuilt(b *scenemodel.Built, opts WeldOptions) (WeldReport, error) {
 
 	rep := WeldReport{
 		Distance: opts.Distance,
+		Mode:     opts.Mode,
 	}
 
 	for _, d := range b.Drawables {
@@ -275,6 +285,31 @@ func mwldWeldPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts Weld
 	clusters := make([]mwldCluster, 0, n)
 	remap := make([]uint32, n)
 
+	// Connected mode joins only the ends of short edges, under the same normal and UV seam tests as the spatial search.
+	var roots []int
+	if opts.Mode == WeldModeConnected {
+		roots = weldConnectedRoots(n, tBefore, func(t int) (uint32, uint32, uint32) {
+			return m.Indices[3*t], m.Indices[3*t+1], m.Indices[3*t+2]
+		}, m.Positions, distSqMax, func(a, b int) bool {
+			if checkNormals {
+				ax, ay, az, aok := mwldUnitNormal(m.Normals[a])
+				bx, by, bz, bok := mwldUnitNormal(m.Normals[b])
+				if aok != bok || (aok && ax*bx+ay*by+az*bz < cosThresh) {
+					return false
+				}
+			}
+			if checkUV {
+				if hasUVs && mwldDistSq2(float64(m.UVs[a].X), float64(m.UVs[a].Y), float64(m.UVs[b].X), float64(m.UVs[b].Y)) > uvTolSq+1e-12 {
+					return false
+				}
+				if hasUV2s && mwldDistSq2(float64(m.UV2s[a].X), float64(m.UV2s[a].Y), float64(m.UV2s[b].X), float64(m.UV2s[b].Y)) > uvTolSq+1e-12 {
+					return false
+				}
+			}
+			return true
+		})
+	}
+
 	for i := range n {
 		p := m.Positions[i]
 		px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)
@@ -297,7 +332,11 @@ func mwldWeldPart(m *render3d.Mesh, att *scene.VertexFetchAttachments, opts Weld
 		bestCluster := -1
 		bestDistSq := math.Inf(1)
 
-		if mwldIsFiniteVec3(p) {
+		if roots != nil {
+			if r := roots[i]; r != i {
+				bestCluster = int(remap[r])
+			}
+		} else if mwldIsFiniteVec3(p) {
 			cell := mwldCellOf(px, py, pz, invCell)
 			for dx := int64(-1); dx <= 1; dx++ {
 				for dy := int64(-1); dy <= 1; dy++ {

@@ -168,6 +168,19 @@ func TestWeldCLI(t *testing.T) {
 		}
 	}
 
+	// 2b. Connected mode only merges along edges, so the hard box's split corners, which no edge joins, stay apart.
+	{
+		var stdout, stderr bytes.Buffer
+		code := Run([]string{"weld", hardIn, "-mode", "connected", "-normal-deg", "180", "-ignore-uv", "-o", filepath.Join(dir, "hard_connected.glb")}, strings.NewReader(""), &stdout, &stderr)
+		if code != ExitOK || !strings.Contains(stdout.String(), "verts 24->24") {
+			t.Fatalf("weld -mode connected (code=%d): stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+		}
+		stdout.Reset()
+		if code := Run([]string{"weld", hardIn, "-mode", "loose", "-o", filepath.Join(dir, "x.glb")}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("-mode loose exit code = %d, want %d", code, ExitUsage)
+		}
+	}
+
 	// 3. Usage errors: missing -o and invalid -dist.
 	{
 		var stdout, stderr bytes.Buffer

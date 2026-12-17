@@ -90,6 +90,24 @@ func TestSolidifyCLI(t *testing.T) {
 	if rimDoc.TrianglesAfter != 8 || rimDoc.RimQuads != 4 {
 		t.Fatalf("only-rim counts = (tris %d, rimQuads %d), want (8, 4)", rimDoc.TrianglesAfter, rimDoc.RimQuads)
 	}
+	if strings.Contains(stdout.String(), `"mode"`) {
+		t.Fatalf("simple-mode JSON reports a mode: %s", stdout.String())
+	}
+
+	// 4. -mode complex on the open plane gives the same closed slab.
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"solidify", inPath, "-thickness", "0.1", "-mode", "complex", "-o", filepath.Join(dir, "plane-complex.glb"), "-json"}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("complex exit=%d stderr=%s", code, stderr.String())
+	}
+	var cDoc solidifyResult
+	if err := json.Unmarshal(stdout.Bytes(), &cDoc); err != nil {
+		t.Fatalf("unmarshal complex json: %v", err)
+	}
+	if cDoc.Mode != "complex" || cDoc.TrianglesAfter != 12 || cDoc.RimQuads != 4 || math.Abs(cDoc.Bounds.Min[1]-(-0.1)) > 1e-4 {
+		t.Fatalf("complex report = %+v", cDoc.SolidifyReport)
+	}
 }
 
 func TestSolidifyCLIErrors(t *testing.T) {
@@ -121,6 +139,11 @@ func TestSolidifyCLIErrors(t *testing.T) {
 		{
 			name:     "offset out of range high",
 			args:     []string{"solidify", inPath, "-offset", "1.5", "-o", outPath, "-json"},
+			wantCode: ExitUsage,
+		},
+		{
+			name:     "unknown mode",
+			args:     []string{"solidify", inPath, "-mode", "fancy", "-o", outPath},
 			wantCode: ExitUsage,
 		},
 		{

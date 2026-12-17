@@ -29,6 +29,7 @@ func mwldDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		ignoreUV       bool
 		recalcNormals  bool
 		recalcTangents bool
+		mode           string
 		outPath        string
 		asJSON         bool
 	)
@@ -39,6 +40,7 @@ func mwldDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ignoreUV, "ignore-uv", false, "weld vertices across UV seams regardless of -uv-tol")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute area-weighted smooth normals after welding")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after welding")
+	fs.StringVar(&mode, "mode", author.WeldModeAll, "Blender Weld `mode`: all merges every vertex pair within -dist, connected merges only the ends of edges shorter than -dist so touching shells stay apart")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -59,6 +61,9 @@ func mwldDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(uvTol) || math.IsInf(uvTol, 0) {
 			return usagef("-uv-tol must be finite, got %v", uvTol)
 		}
+		if mode != author.WeldModeAll && mode != author.WeldModeConnected {
+			return usagef("-mode must be all or connected, got %q", mode)
+		}
 
 		opts := author.WeldOptions{
 			Distance:       dist,
@@ -67,6 +72,7 @@ func mwldDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			IgnoreUV:       ignoreUV,
 			RecalcNormals:  recalcNormals,
 			RecalcTangents: recalcTangents,
+			Mode:           mode,
 		}
 
 		rep, err := author.WeldMeshGLB(args[0], outPath, opts)

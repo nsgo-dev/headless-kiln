@@ -838,6 +838,7 @@ kiln meshweld [flags] <input.glb>
 | `-distance float` | `0.001` | spatial merge threshold in meters (> 0) |
 | `-drop-degenerates` | `true` | drop triangles whose welded vertex indices collapse |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -distance, connected merges only the ends of edges shorter than -distance so touching shells stay apart |
 | `-normal-angle float` | `30` | normal angle tolerance in degrees \[0, 180\] when -respect-normals is enabled |
 | `-o file` |  | output GLB file (required) |
 | `-recompute-normals` |  | recompute smooth vertex normals after welding |

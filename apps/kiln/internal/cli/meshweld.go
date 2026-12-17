@@ -31,6 +31,7 @@ func mwldmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		normalAngle      float64
 		dropDegenerates  bool
 		recomputeNormals bool
+		mode             string
 		outPath          string
 		asJSON           bool
 	)
@@ -42,6 +43,7 @@ func mwldmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&normalAngle, "normal-angle", defaults.NormalAngleDeg, "normal angle tolerance in degrees [0, 180] when -respect-normals is enabled")
 	fs.BoolVar(&dropDegenerates, "drop-degenerates", defaults.DropDegenerates, "drop triangles whose welded vertex indices collapse")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after welding")
+	fs.StringVar(&mode, "mode", author.WeldModeAll, "Blender Weld `mode`: all merges every vertex pair within -distance, connected merges only the ends of edges shorter than -distance so touching shells stay apart")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -62,6 +64,9 @@ func mwldmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(normalAngle) || math.IsInf(normalAngle, 0) || normalAngle < 0 || normalAngle > 180 {
 			return usagef("-normal-angle must be finite and in [0, 180], got %v", normalAngle)
 		}
+		if mode != author.WeldModeAll && mode != author.WeldModeConnected {
+			return usagef("-mode must be all or connected, got %q", mode)
+		}
 
 		opts := author.MeshWeldOptions{
 			Distance:         distance,
@@ -71,6 +76,7 @@ func mwldmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			NormalAngleDeg:   normalAngle,
 			DropDegenerates:  dropDegenerates,
 			RecomputeNormals: recomputeNormals,
+			Mode:             mode,
 		}
 
 		rep, err := author.MeshWeldGLB(args[0], outPath, opts)
