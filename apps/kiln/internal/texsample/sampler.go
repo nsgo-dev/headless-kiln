@@ -56,7 +56,7 @@ func New(tex *scenemodel.Texture) (*Sampler, error) {
 
 var uastcTables sync.Once
 
-// DecodeKTX2 decodes level of a KTX2 container with ktx2.DecodeRGBA. NSGo Game's UASTC decoder reads its mode table without building it, which only its block transcoders do, so a UASTC image decoded before any transcode comes out as noise; transcoding one 4x4 UASTC block first builds the table.
+// DecodeKTX2 decodes level of a KTX2 container with ktx2.DecodeRGBA. NSGo Game's UASTC decoder reads its mode table without building it, which only its block transcoders do, so a UASTC image decoded before any transcode comes out as noise; transcoding one 4x4 UASTC block first builds the table. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/4045.
 func DecodeKTX2(data []byte, level int) (*image.NRGBA, error) {
 	uastcTables.Do(func() {
 		block, err := ktx2.Encode(image.NewNRGBA(image.Rect(0, 0, 4, 4)), ktx2.Options{Format: ktx2.FormatUASTC})
