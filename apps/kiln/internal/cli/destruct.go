@@ -75,12 +75,12 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for intact.glb, fractured.glb and destruct.json (default out/<name>-destruct)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.IntVar(&levels, "levels", 0, fmt.Sprintf("fracture hierarchy depth `N` in [1, %d]: each level fractures every chunk of the level above, recording level and parent per chunk", author.MaxDestructLevels))
-	fs.StringVar(&levelPieces, "level-pieces", "", fmt.Sprintf("Voronoi pieces per level `n1,n2,...` (default -chunks for level 1, %d below it)", author.DefaultDestructLevelPieces))
-	fs.StringVar(&anchor, "anchor", "", "static chunks, passed down to their children: `ground` (touching the plane under the prop), y<h (reaching below height h) or node=<name> (overlapping a node of the input)")
+	fs.StringVar(&levelPieces, "level-pieces", "", fmt.Sprintf("Voronoi `pieces` per level n1,n2,... (default -chunks for level 1, %d below it)", author.DefaultDestructLevelPieces))
+	fs.StringVar(&anchor, "anchor", "", "static chunks as `spec`: ground (touching the plane under the prop), y<h (reaching below height h) or node=<name> (overlapping a node of the input); children inherit it")
 	fs.BoolVar(&connectivity, "connectivity", false, "record each chunk's neighbours at its level by shared cut-face area, with the bond's area, centroid and strength")
-	fs.StringVar(&bondStrength, "bond-strength", "auto", "bond break force: `auto` (the preset's breakThreshold x 10 kPa per square metre of shared face) or a fixed force in newtons")
-	fs.StringVar(&damage, "damage-thresholds", "", "damage threshold per level `d1,d2,...` for Unreal's Geometry Collection")
-	fs.StringVar(&export, "export", "", "write engine import files: `engine` "+strings.Join(author.DestructExportEngines, ", ")+" (comma-separated)")
+	fs.StringVar(&bondStrength, "bond-strength", "auto", "bond break `force`: auto (the preset's breakThreshold x 10 kPa per square metre of shared face) or a fixed force in newtons")
+	fs.StringVar(&damage, "damage-thresholds", "", "per-level damage `thresholds` d1,d2,... for Unreal's Geometry Collection")
+	fs.StringVar(&export, "export", "", "write import files for the `engines` "+strings.Join(author.DestructExportEngines, ", ")+" (comma-separated)")
 
 	return func(args []string) error {
 		if len(args) != 1 {

@@ -3192,12 +3192,19 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-anchor spec` |  | static chunks as spec: ground (touching the plane under the prop), y\<h (reaching below height h) or node=\<name> (overlapping a node of the input); children inherit it |
+| `-bond-strength force` | `auto` | bond break force: auto (the preset's breakThreshold x 10 kPa per square metre of shared face) or a fixed force in newtons |
 | `-chunks N` | `12` | number of Voronoi fracture chunks N (>= 1) |
+| `-connectivity` |  | record each chunk's neighbours at its level by shared cut-face area, with the bond's area, centroid and strength |
+| `-damage-thresholds thresholds` |  | per-level damage thresholds d1,d2,... for Unreal's Geometry Collection |
 | `-explode-preview metres` |  | optional outward exploded-view spacing in metres (>= 0) for inspection |
+| `-export engines` |  | write import files for the engines unreal, unity, godot, nsgo (comma-separated) |
 | `-impact x,y,z` |  | optional impact point x,y,z in metres to cluster finer shards and orient explosion directions |
 | `-inner-color #rrggbb` |  | optional sRGB hex #rrggbb color for interior cut faces (defaults to material preset) |
 | `-inner-roughness float` |  | optional PBR roughness in \[0, 1\] for interior cut faces (defaults to material preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-level-pieces pieces` |  | Voronoi pieces per level n1,n2,... (default -chunks for level 1, 4 below it) |
+| `-levels N` |  | fracture hierarchy depth N in \[1, 4\]: each level fractures every chunk of the level above, recording level and parent per chunk |
 | `-material preset` | `wood` | material physics preset: wood, stone, glass, metal, ceramic, concrete |
 | `-out-dir directory` |  | output directory for intact.glb, fractured.glb and destruct.json (default out/\<name>-destruct) |
 | `-radial-bias float` | `0.7` | clustering strength in \[0, 1\] concentrating finer shards near -impact |
