@@ -1,0 +1,265 @@
+package scene
+
+import (
+	"bytes"
+	"image"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+var (
+	setsBodyMat = scenemodel.Material{Name: "body", BaseColor: math3d.Vec4{X: 0.8, Y: 0.1, Z: 0.1, W: 1}, Roughness: 0.6}
+	setsHairMat = scenemodel.Material{Name: "hair", BaseColor: math3d.Vec4{X: 0.1, Y: 0.1, Z: 0.8, W: 0.5}, Roughness: 0.4, AlphaMode: render3d.AlphaBlend, DoubleSided: true}
+)
+
+// setsBox is a 0.8 m box centred at x = cx whose UVs are squeezed into u0 .. u0+du.
+func setsBox(cx, u0, du float32) render3d.Mesh {
+	m := makeUnitBoxMesh(0.4, 0.4, 0.4)
+	for i := range m.Positions {
+		m.Positions[i].X += cx
+	}
+	for i := range m.UVs {
+		m.UVs[i].X = u0 + m.UVs[i].X*du
+	}
+	return m
+}
+
+func joinMeshes(a, b render3d.Mesh) render3d.Mesh {
+	base := uint32(len(a.Positions))
+	out := render3d.Mesh{
+		Positions: append(append([]math3d.Vec3(nil), a.Positions...), b.Positions...),
+		Normals:   append(append([]math3d.Vec3(nil), a.Normals...), b.Normals...),
+		UVs:       append(append([]math3d.Vec2(nil), a.UVs...), b.UVs...),
+		Indices:   append([]uint32(nil), a.Indices...),
+	}
+	for _, i := range b.Indices {
+		out.Indices = append(out.Indices, base+i)
+	}
+	return out
+}
+
+func setsBuilt(name string, parts ...scenemodel.Part) *scenemodel.Built {
+	root := scene3d.NewNode("main")
+	n := scene3d.NewNode(name)
+	_ = root.AddChild(n)
+	return &scenemodel.Built{
+		Layers:    map[string]*scene3d.Node{"main": root},
+		Objects:   map[string]*scene3d.Node{name: n},
+		Drawables: []*scenemodel.Drawable{{Node: n, Object: name, Parts: parts}},
+		Meshes:    len(parts),
+		Materials: len(parts),
+	}
+}
+
+// setsHigh is an opaque red body box at x = -1 and a blended, double-sided blue hair box at x = +1.
+func setsHigh() *scenemodel.Built {
+	return setsBuilt("high",
+		scenemodel.Part{Mesh: setsBox(-1, 0, 1), MeshID: 1, Material: setsBodyMat, MaterialID: 1},
+		scenemodel.Part{Mesh: setsBox(1, 0, 1), MeshID: 2, Material: setsHairMat, MaterialID: 2},
+	)
+}
+
+// setsMaterialLow is the low-poly body and hair as two parts, the body's UVs on the left half of the square and the hair's on the right.
+func setsMaterialLow() *scenemodel.Built {
+	white := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+	return setsBuilt("low",
+		scenemodel.Part{Mesh: setsBox(-1, 0, 0.5), MeshID: 1, Material: scenemodel.Material{Name: "body", BaseColor: white}, MaterialID: 1},
+		scenemodel.Part{Mesh: setsBox(1, 0.5, 0.5), MeshID: 2, Material: scenemodel.Material{Name: "hair", BaseColor: white}, MaterialID: 2},
+	)
+}
+
+func setsOpts(mode BakeSetMode) BakeMapsOptions {
+	return BakeMapsOptions{
+		Size:      64,
+		Maps:      BakeMapSet{BaseColor: true, Normal: true, MaterialID: true},
+		AutoMaps:  true,
+		Margin:    0,
+		MarginSet: true,
+		Sets:      mode,
+	}
+}
+
+// idCoverage counts the texels a material-id map covers left and right of its middle column.
+func idCoverage(img *image.NRGBA) (left, right int) {
+	w := img.Bounds().Dx()
+	for y := range img.Bounds().Dy() {
+		for x := range w {
+			p := img.NRGBAAt(x, y)
+			if p.R == 0 && p.G == 0 && p.B == 0 {
+				continue
+			}
+			if x < w/2 {
+				left++
+			} else {
+				right++
+			}
+		}
+	}
+	return left, right
+}
+
+func TestBakeMapsMaterialSets(t *testing.T) {
+	low := setsMaterialLow()
+	res, err := BakeMaps(setsHigh(), low, setsOpts(BakeSetsMaterial))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Sets) != 2 || res.Sets[0].Name != "body" || res.Sets[1].Name != "hair" {
+		t.Fatalf("sets = %+v, want body and hair", res.Sets)
+	}
+	if res.Images != nil {
+		t.Error("a set bake left images outside its sets")
+	}
+	body, hair := res.Sets[0], res.Sets[1]
+	if body.AlphaMode != "opaque" || body.DoubleSided {
+		t.Errorf("body set alpha %s doubleSided %v, want opaque single-sided", body.AlphaMode, body.DoubleSided)
+	}
+	if hair.AlphaMode != "blend" || !hair.DoubleSided {
+		t.Errorf("hair set alpha %s doubleSided %v, want blend double-sided", hair.AlphaMode, hair.DoubleSided)
+	}
+	for _, s := range res.Sets {
+		for _, m := range []string{"basecolor", "normal", "material-id", "opacity"} {
+			if s.Images[m] == nil {
+				t.Errorf("set %s has no %s map", s.Name, m)
+			}
+		}
+	}
+	if l, r := idCoverage(body.Images["material-id"]); l == 0 || r != 0 {
+		t.Errorf("body set covers %d texels left and %d right, want only the left half", l, r)
+	}
+	if l, r := idCoverage(hair.Images["material-id"]); r == 0 || l != 0 {
+		t.Errorf("hair set covers %d texels left and %d right, want only the right half", l, r)
+	}
+	if body.Covered+hair.Covered != res.Covered || res.LowTriangles != 24 {
+		t.Errorf("totals covered %d triangles %d do not sum the sets", res.Covered, res.LowTriangles)
+	}
+
+	p0, p1 := &low.Drawables[0].Parts[0], &low.Drawables[0].Parts[1]
+	if p0.Material.AlphaMode != render3d.AlphaOpaque || p1.Material.AlphaMode != render3d.AlphaBlend || p0.Material.DoubleSided || !p1.Material.DoubleSided {
+		t.Errorf("low-poly materials: body %v/%v hair %v/%v", p0.Material.AlphaMode, p0.Material.DoubleSided, p1.Material.AlphaMode, p1.Material.DoubleSided)
+	}
+	if p0.Material.BaseColorTexture == nil || p0.Material.BaseColorTexture.Name != "baked_body_baseColor" || p1.Material.BaseColorTexture.Name != "baked_hair_baseColor" {
+		t.Errorf("base color textures not bound per set")
+	}
+	if p0.MaterialID == p1.MaterialID || p0.Material.Name != "body" || p1.Material.Name != "hair" {
+		t.Errorf("sets share material %d/%d (%s/%s)", p0.MaterialID, p1.MaterialID, p0.Material.Name, p1.Material.Name)
+	}
+
+	again, err := BakeMaps(setsHigh(), setsMaterialLow(), setsOpts(BakeSetsMaterial))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, s := range res.Sets {
+		for m, img := range s.Images {
+			if !bytes.Equal(img.Pix, again.Sets[i].Images[m].Pix) {
+				t.Errorf("set %s map %s is not deterministic", s.Name, m)
+			}
+		}
+	}
+
+	// Golden: the body and hair material-id maps side by side at half size, black where a set covers no texel.
+	sheet := image.NewNRGBA(image.Rect(0, 0, 64, 32))
+	for i, s := range res.Sets {
+		img := s.Images["material-id"]
+		for y := range 32 {
+			for x := range 32 {
+				var sum [4]int
+				for _, d := range [][2]int{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
+					o := img.PixOffset(2*x+d[0], 2*y+d[1])
+					for k := range 4 {
+						sum[k] += int(img.Pix[o+k])
+					}
+				}
+				o := sheet.PixOffset(32*i+x, y)
+				for k := range 4 {
+					sheet.Pix[o+k] = uint8((sum[k] + 2) / 4)
+				}
+			}
+		}
+	}
+	path := filepath.Join("testdata", "golden", "bake-sets-material.png")
+	if *update {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := gametest.WritePNG(path, sheet); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gametest.AssertGoldenTolerant(t, path, sheet, gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005})
+}
+
+func TestBakeMapsUDIMSets(t *testing.T) {
+	// One low-poly part: the body in tile 1001, the hair in 1002.
+	low := setsBuilt("low", scenemodel.Part{
+		Mesh:       joinMeshes(setsBox(-1, 0, 1), setsBox(1, 1, 1)),
+		MeshID:     1,
+		Material:   scenemodel.Material{Name: "skin", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}},
+		MaterialID: 1,
+	})
+	opts := setsOpts(BakeSetsUDIM)
+	opts.SetSizes = map[string]int{"1002": 128}
+	res, err := BakeMaps(setsHigh(), low, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Sets) != 2 || res.Sets[0].Name != "1001" || res.Sets[1].Name != "1002" {
+		t.Fatalf("sets = %+v, want 1001 and 1002", res.Sets)
+	}
+	if res.Sets[0].AlphaMode != "opaque" || res.Sets[1].AlphaMode != "blend" {
+		t.Errorf("tile alpha modes %s/%s, want opaque/blend", res.Sets[0].AlphaMode, res.Sets[1].AlphaMode)
+	}
+	if res.Sets[0].Size != 64 || res.Sets[1].Size != 128 || res.Sets[1].Images["basecolor"].Bounds().Dx() != 128 || res.Sets[0].Images["basecolor"].Bounds().Dx() != 64 {
+		t.Errorf("set sizes %d/%d, want -size 64 and -set-size 128", res.Sets[0].Size, res.Sets[1].Size)
+	}
+	parts := low.Drawables[0].Parts
+	if len(parts) != 2 || len(parts[0].Mesh.Indices) != 36 || len(parts[1].Mesh.Indices) != 36 {
+		t.Fatalf("the part spanning two tiles split into %d parts", len(parts))
+	}
+	if parts[0].MeshID == parts[1].MeshID || parts[0].MaterialID == parts[1].MaterialID {
+		t.Errorf("split parts share mesh %d/%d or material %d/%d", parts[0].MeshID, parts[1].MeshID, parts[0].MaterialID, parts[1].MaterialID)
+	}
+	if parts[0].Material.Name != "baked_1001" || parts[1].Material.Name != "baked_1002" {
+		t.Errorf("tile materials named %s/%s", parts[0].Material.Name, parts[1].Material.Name)
+	}
+	for _, uv := range parts[1].Mesh.UVs {
+		if uv.X < 0 || uv.X > 1 || uv.Y < 0 || uv.Y > 1 {
+			t.Fatalf("tile 1002 UV %v was not moved into 0..1", uv)
+		}
+	}
+	for _, s := range res.Sets {
+		if l, r := idCoverage(s.Images["material-id"]); l == 0 || r == 0 {
+			t.Errorf("tile %s covers %d/%d texels, want its whole square", s.Name, l, r)
+		}
+	}
+}
+
+func TestBakeMapsSetsRejectsBadOptions(t *testing.T) {
+	for name, mut := range map[string]func(*BakeMapsOptions){
+		"unknown mode":       func(o *BakeMapsOptions) { o.Sets = "object" },
+		"unknown set":        func(o *BakeMapsOptions) { o.SetSizes = map[string]int{"gear": 128} },
+		"bad size":           func(o *BakeMapsOptions) { o.SetSizes = map[string]int{"body": 100} },
+		"sizes without sets": func(o *BakeMapsOptions) { o.Sets = ""; o.SetSizes = map[string]int{"body": 128} },
+	} {
+		opts := setsOpts(BakeSetsMaterial)
+		mut(&opts)
+		if _, err := BakeMaps(setsHigh(), setsMaterialLow(), opts); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+	if _, err := ParseBakeSetSizes("body=2048,hair=1024,1001=512"); err != nil {
+		t.Errorf("ParseBakeSetSizes: %v", err)
+	}
+	for _, spec := range []string{"body", "body=3", "=64", "body=64,body=128"} {
+		if _, err := ParseBakeSetSizes(spec); err == nil {
+			t.Errorf("ParseBakeSetSizes(%q): expected an error", spec)
+		}
+	}
+}

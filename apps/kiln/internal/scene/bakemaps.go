@@ -246,6 +246,10 @@ type BakeMapsOptions struct {
 	BevelSharpAngle float64
 	// Tiling, when set, bakes a tileable texture onto a flat low-poly plane (BakeTilePlane): the high-poly geometry repeats by the tiling's periods, and a zero CageOffset or MaxRayDist reaches the highest and lowest high-poly detail off the plane.
 	Tiling *BakeTiling
+	// Sets, when set, bakes one map set and one low-poly material per texture set (BakeSetsMaterial or BakeSetsUDIM) instead of one atlas for the whole mesh.
+	Sets BakeSetMode
+	// SetSizes overrides Size for the texture sets it names.
+	SetSizes map[string]int
 }
 
 // BakeMapsResult reports baking metrics and holds the baked 8-bit (and optionally 16-bit) images.
@@ -269,6 +273,8 @@ type BakeMapsResult struct {
 	BitDepth      int                       `json:"bitDepth,omitempty"`
 	Images        map[string]*image.NRGBA   `json:"-"`
 	Images16      map[string]*image.NRGBA64 `json:"-"`
+	// Sets holds each texture set of a BakeMapsOptions.Sets bake, whose images replace Images and Images16.
+	Sets []BakeSetResult `json:"sets,omitempty"`
 	// Diagnostics lists the high-poly inputs the baked maps and the low-poly material cannot carry.
 	Diagnostics []diag.Diagnostic `json:"-"`
 }
@@ -564,7 +570,6 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if bitDepth != 8 && bitDepth != 16 {
 		return BakeMapsResult{}, fmt.Errorf("bakemaps: bit depth must be 8 or 16, got %d", bitDepth)
 	}
-	want16 := bitDepth == 16
 	if opts.Name == "" {
 		opts.Name = "baked"
 	}
@@ -583,6 +588,20 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	}
 	if opts.BevelSharpAngle < 0 || opts.BevelSharpAngle >= 180 || math.IsNaN(opts.BevelSharpAngle) {
 		return BakeMapsResult{}, fmt.Errorf("bakemaps: bevel sharp angle must be in [0, 180) degrees, got %v", opts.BevelSharpAngle)
+	}
+	if opts.Sets, err = ParseBakeSetMode(string(opts.Sets)); err != nil {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: %w", err)
+	}
+	if opts.Sets != "" && (opts.Tiling != nil || opts.Cage != nil) {
+		return BakeMapsResult{}, errors.New("bakemaps: texture sets cannot be baked with a tiling or a custom cage")
+	}
+	if opts.Sets == "" && len(opts.SetSizes) > 0 {
+		return BakeMapsResult{}, errors.New("bakemaps: set sizes need texture sets")
+	}
+	for name, sz := range opts.SetSizes {
+		if !IsValidBakeSize(sz) {
+			return BakeMapsResult{}, fmt.Errorf("bakemaps: set %s size %d must be a power of two between 64 and %d", name, sz, MaxTextureSize)
+		}
 	}
 	bevel := newBakeBevel(opts.BevelRadius, opts.BevelSamples, opts.BevelSharpAngle)
 
@@ -644,6 +663,50 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		}
 	}
 
+	job := &bakeJob{
+		high:       high,
+		opts:       opts,
+		bvh:        bvh,
+		partBVHs:   partBVHs,
+		bevel:      bevel,
+		lowMat:     lowMat,
+		diags:      diags,
+		bakeVColor: bakeVColor,
+		margin:     margin,
+		marginType: marginType,
+		bitDepth:   bitDepth,
+	}
+	if opts.Sets != "" {
+		return job.bakeSets(low)
+	}
+	return job.bake(low, nil)
+}
+
+// bakeJob is one bake's checked options and high-poly state, which every texture set of the bake shares.
+type bakeJob struct {
+	high       *scenemodel.Built
+	opts       BakeMapsOptions
+	bvh        *bakeBVH
+	partBVHs   map[string]*bakeBVH
+	bevel      *bakeBevel
+	lowMat     bakeLowMaterialInputs
+	diags      []diag.Diagnostic
+	bakeVColor string
+	margin     int
+	marginType BakeMarginType
+	bitDepth   int
+}
+
+// bake bakes the visible low-poly parts of set, or all of them when set is nil, onto one atlas and binds the maps to them. A set's low-poly material takes its alpha mode and sidedness from the high-poly materials its texels sample rather than from every high-poly material.
+func (j *bakeJob) bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, error) {
+	high, opts, bvh, partBVHs, bevel, lowMat, diags := j.high, j.opts, j.bvh, j.partBVHs, j.bevel, j.lowMat, j.diags
+	bakeVColor, margin, marginType, bitDepth := j.bakeVColor, j.margin, j.marginType, j.bitDepth
+	want16 := bitDepth == 16
+	if set != nil {
+		opts.Size = set.size
+		opts.Name = set.texName
+	}
+
 	// Collect all visible low-poly parts and prepare normals + glTF tangents.
 	type lowPartRef struct {
 		part   *scenemodel.Part
@@ -673,7 +736,7 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			n := len(p.Mesh.Positions)
-			if n == 0 {
+			if n == 0 || (set != nil && !set.parts[p]) {
 				continue
 			}
 			if len(p.Mesh.UVs) != n {
@@ -835,6 +898,14 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	aaOffsets := bakeAAOffsets(opts.AA)
 	rowMisses := make([]int, size)
 	rowHits := make([]int, size)
+	// rowMats records, per atlas row, the high-poly materials a set's texels sample.
+	var rowMats [][]bool
+	if set != nil {
+		rowMats = make([][]bool, size)
+		for y := range rowMats {
+			rowMats[y] = make([]bool, len(bvh.mats))
+		}
+	}
 
 	parallel(size, func(y int) {
 		fs := float64(size)
@@ -942,6 +1013,9 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				}
 
 				tri := &activeBVH.tris[hit.triIdx]
+				if rowMats != nil {
+					rowMats[y][tri.matIdx] = true
+				}
 				w0 := 1.0 - hit.u - hit.v
 				nh := unit3([3]float64{
 					w0*tri.n0[0] + hit.u*tri.n1[0] + hit.v*tri.n2[0],
@@ -1175,6 +1249,20 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 			}
 		}
 	})
+
+	if rowMats != nil {
+		var sampled []bakeMaterial
+		for mi := range bvh.mats {
+			for y := range rowMats {
+				if rowMats[y][mi] {
+					sampled = append(sampled, bvh.mats[mi])
+					break
+				}
+			}
+		}
+		lowMat = bakeLowMaterial(sampled)
+		set.mat = lowMat
+	}
 
 	// Compute deterministic statistics over covered texels before dilation alters buffers.
 	covered := 0
