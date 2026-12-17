@@ -1074,7 +1074,7 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 
 ## kiln stack
 
-Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf, .step or .fbx.
+Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD.
 
 ```sh
 kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1197,7 +1197,7 @@ kiln fracture [flags] <input.glb|.gltf|.obj|.stl>
 
 ## kiln sculpt
 
-Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf, .step or .fbx.
+Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD.
 
 ```sh
 kiln sculpt [flags] <file.sculpt.yaml>
@@ -1300,7 +1300,7 @@ kiln morph [flags] <model.glb>
 
 ## kiln cad
 
-Build a watertight parametric polyhedral hard-surface assembly from a \*.cad.yaml file and export to .glb, .obj, .stl, .3mf, .step or .fbx.
+Build a watertight parametric polyhedral hard-surface assembly from a \*.cad.yaml file and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD.
 
 ```sh
 kiln cad [flags] <file.cad.yaml>
