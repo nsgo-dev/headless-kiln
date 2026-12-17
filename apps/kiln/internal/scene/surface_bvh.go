@@ -201,7 +201,12 @@ func (b *surfaceBVH) crossings(o, d [3]float64) int {
 
 // closest returns the triangle accept takes (any, for a nil accept) whose surface lies closest to p, and the distance; -1 when it takes none.
 func (b *surfaceBVH) closest(p [3]float64, accept func(ti int32) bool) (int32, float64) {
-	best, bestTri := math.Inf(1), int32(-1)
+	return b.closestWithin(p, accept, math.Inf(1))
+}
+
+// closestWithin is closest restricted to surfaces nearer than limit, which prunes every node beyond it; it returns -1 and limit when none is.
+func (b *surfaceBVH) closestWithin(p [3]float64, accept func(ti int32) bool, limit float64) (int32, float64) {
+	best, bestTri := limit*limit, int32(-1)
 	if len(b.nodes) == 0 {
 		return -1, best
 	}

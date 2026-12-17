@@ -1014,6 +1014,23 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-unwrap-uv` |  | generate clean non-overlapping UV charts after remeshing |
 | `-voxel-size metres` |  | target voxel cell size in metres (overrides -resolution when > 0) |
 
+## kiln sdfbake
+
+Bake a mesh into a 3D signed distance field volume texture for VFX collision, distance-field AO and raymarching.
+
+```sh
+kiln sdfbake [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-format encoding` | `slices-png` | volume encoding: slices-png, raw16, raw-float; slices-png is one 16-bit grayscale atlas of the Z slices |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-narrow-band metres` |  | clamp distances to ±metres around the surface and spend the 16-bit range on that band (0 keeps the full distance) |
+| `-o directory` |  | output directory for the volume and sdf.json (default out/\<name>-sdf) |
+| `-padding voxels` | `2` | margin in voxels between the mesh bounds and each face of the volume |
+| `-resolution N` | `64` | voxel count N along the longest axis, padding included (8-256); voxels are cubes |
+
 ## kiln optimize
 
 Optimize mesh triangle order for GPU vertex cache (Forsyth), overdraw and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR.
