@@ -34,6 +34,7 @@ const (
 	DefaultHairCardSeed      = int64(42)
 	DefaultHairCardColor     = "#3b2618"
 	DefaultHairCardRoughness = 0.45
+	MaxHairCardAtlasTiles    = 16
 
 	DefaultFurShellLayers = 8
 	MinFurShellLayers     = 2
@@ -54,6 +55,10 @@ type HairCardSpec struct {
 	Gravity  *float64 `json:"gravity,omitempty"`
 	Seed     int64    `json:"seed,omitempty"`
 	Color    string   `json:"color,omitempty"`
+	// AtlasTiles splits U into that many equal tiles, matching texhaircard -tiles, and gives each strand one of them; 0 or 1 keeps U across the whole texture.
+	AtlasTiles int `json:"atlasTiles,omitempty"`
+	// AtlasPath is a hair-card atlas PNG or JPEG embedded as the alpha-masked base colour texture.
+	AtlasPath string `json:"atlasPath,omitempty"`
 }
 
 // HairCardStats summarizes a generated hair-card mesh.
@@ -74,6 +79,10 @@ type HairCardStats struct {
 	HasTangents     bool    `json:"hasTangents"`
 	HasVertexColors bool    `json:"hasVertexColors"`
 	DoubleSided     bool    `json:"doubleSided"`
+	AtlasTiles      int     `json:"atlasTiles,omitempty"`
+	// TileStrands counts the strands mapped onto each atlas tile.
+	TileStrands []int  `json:"tileStrands,omitempty"`
+	Atlas       string `json:"atlas,omitempty"`
 }
 
 // FurShellSpec configures real-time concentric fur-shell layer generation over an input mesh.
@@ -441,9 +450,17 @@ func BuildHairCards(spec HairCardSpec) (*Scene, HairCardStats, error) {
 		return nil, HairCardStats{}, fmt.Errorf("scene: gravity must be finite, got %v", gravity)
 	}
 
+	tiles := spec.AtlasTiles
+	if tiles < 0 || tiles > MaxHairCardAtlasTiles {
+		return nil, HairCardStats{}, fmt.Errorf("scene: atlas tiles must be between 0 and %d, got %d", MaxHairCardAtlasTiles, tiles)
+	}
+	atlasPath := strings.TrimSpace(spec.AtlasPath)
 	colorStr := spec.Color
 	if colorStr == "" {
 		colorStr = DefaultHairCardColor
+		if atlasPath != "" {
+			colorStr = "#ffffff"
+		}
 	}
 	baseColor, err := parseCurveColor(colorStr)
 	if err != nil {
@@ -495,6 +512,20 @@ func BuildHairCards(spec HairCardSpec) (*Scene, HairCardStats, error) {
 		)
 	}
 
+	var tileStrands []int
+	if tiles > 1 {
+		// Every strand emits nRings*acrossVerts vertices in plan order; its random strandID picks the tile, so the seed decides the layout.
+		tileStrands = make([]int, tiles)
+		per := nRings * acrossVerts
+		for i, plan := range plans {
+			tile := min(tiles-1, int(plan.strandID*float64(tiles)))
+			tileStrands[tile]++
+			for v := i * per; v < (i+1)*per; v++ {
+				uvs[v].X = (float32(tile) + uvs[v].X) / float32(tiles)
+			}
+		}
+	}
+
 	mesh := render3d.Mesh{
 		Positions:    positions,
 		Normals:      normals,
@@ -511,6 +542,17 @@ func BuildHairCards(spec HairCardSpec) (*Scene, HairCardStats, error) {
 		Roughness:   DefaultHairCardRoughness,
 		Metallic:    0,
 		DoubleSided: true,
+	}
+	if atlasPath != "" {
+		tex, err := LoadTextureFile(atlasPath)
+		if err != nil {
+			return nil, HairCardStats{}, fmt.Errorf("scene: hair atlas: %w", err)
+		}
+		// Clamp, so the outer tiles do not wrap into each other at U 0 and 1.
+		tex.Sampler = render3d.SamplerLinearClamp()
+		mat.BaseColorTexture = tex
+		mat.AlphaMode = render3d.AlphaMask
+		mat.AlphaCutoff = 0.5
 	}
 
 	nodeName := spec.Name
@@ -563,6 +605,11 @@ func BuildHairCards(spec HairCardSpec) (*Scene, HairCardStats, error) {
 		HasTangents:     len(mesh.Tangents) == len(mesh.Positions),
 		HasVertexColors: len(mesh.LinearColors) == len(mesh.Positions),
 		DoubleSided:     mat.DoubleSided,
+		TileStrands:     tileStrands,
+		Atlas:           atlasPath,
+	}
+	if tiles > 1 {
+		stats.AtlasTiles = tiles
 	}
 	return sc, stats, nil
 }

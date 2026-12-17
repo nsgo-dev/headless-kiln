@@ -1510,6 +1510,8 @@ kiln haircard [flags] [input.glb]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-atlas png` |  | hair-card atlas png (from texhaircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards) |
+| `-atlas-tiles N` |  | map each strand's U onto one of N equal atlas tiles, matching texhaircard -tiles (0-16, -mode cards) |
 | `-color #rrggbb` |  | material base sRGB #rrggbb color (defaults to #3b2618 for cards; preserves source material for fur-shells) |
 | `-curl factor` |  | helical wave curl amplitude factor (>= 0; omit for style default, -mode cards) |
 | `-gravity factor` |  | gravity droop strength factor (omit for style default, -mode cards) |

@@ -1,6 +1,8 @@
 package scene
 
 import (
+	"image"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -491,5 +493,57 @@ func TestFurShellValidation(t *testing.T) {
 	}
 	if _, _, err := BuildFurShells(src, FurShellSpec{Color: "xyz"}); err == nil {
 		t.Error("expected error for invalid color")
+	}
+}
+
+// TestHairCardAtlasTiles checks that -atlas-tiles maps every strand's U into exactly one tile, uses more than one tile, and that -atlas embeds the texture as an alpha-masked base colour.
+func TestHairCardAtlasTiles(t *testing.T) {
+	dir := t.TempDir()
+	atlas := filepath.Join(dir, "atlas.png")
+	f, err := os.Create(atlas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(f, image.NewNRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+
+	const tiles = 4
+	sc, stats, err := BuildHairCards(HairCardSpec{Strands: 24, Segments: 4, Seed: 3, AtlasTiles: tiles, AtlasPath: atlas})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.AtlasTiles != tiles || len(stats.TileStrands) != tiles {
+		t.Fatalf("stats %+v", stats)
+	}
+	part := sc.Built.Drawables[0].Parts[0]
+	m := part.Mesh
+	per := (4 + 1) * 3
+	used := map[int]bool{}
+	sum := 0
+	for s := range stats.Strands {
+		lo, hi := float32(2), float32(-1)
+		for _, uv := range m.UVs[s*per : (s+1)*per] {
+			lo, hi = min(lo, uv.X), max(hi, uv.X)
+		}
+		tile := int(lo * tiles)
+		if hi-lo > 1.0/tiles+1e-6 || float32(tile+1)/tiles < hi-1e-6 {
+			t.Fatalf("strand %d U [%v, %v] spans more than tile %d", s, lo, hi, tile)
+		}
+		used[tile] = true
+	}
+	for _, n := range stats.TileStrands {
+		sum += n
+	}
+	if sum != stats.Strands || len(used) < 2 {
+		t.Fatalf("tiles used %v, counts %v", used, stats.TileStrands)
+	}
+	mat := part.Material
+	if mat.BaseColorTexture == nil || mat.AlphaMode != render3d.AlphaMask || mat.BaseColor.X != 1 {
+		t.Fatalf("atlas material %+v", mat)
+	}
+	if _, _, err := BuildHairCards(HairCardSpec{AtlasTiles: MaxHairCardAtlasTiles + 1}); err == nil {
+		t.Fatal("no error for too many atlas tiles")
 	}
 }

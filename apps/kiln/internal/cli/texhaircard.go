@@ -1,0 +1,75 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var texhaircardCommand = &command{
+	name:    "texhaircard",
+	summary: "Render clumped, kinked hair strands into a tiled hair-card atlas with alpha, depth, root-to-tip, strand ID and flow maps",
+	define:  thcDefine,
+}
+
+type thcResult struct {
+	result
+	media.TexHairCardReport
+}
+
+func thcDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	o := media.TexHairCardOptions{}
+	var out string
+	var asJSON bool
+	fs.IntVar(&o.Width, "width", media.DefaultTexHairCardWidth, fmt.Sprintf("atlas `width` in pixels (%d..%d)", media.MinTexHairCardDim, media.MaxTexHairCardDim))
+	fs.IntVar(&o.Height, "height", media.DefaultTexHairCardHeight, fmt.Sprintf("atlas `height` in pixels (%d..%d)", media.MinTexHairCardDim, media.MaxTexHairCardDim))
+	fs.IntVar(&o.Tiles, "tiles", media.DefaultTexHairCardTiles, fmt.Sprintf("equal-width strand tiles `N` side by side (%d..%d); pass the same N to haircard -atlas-tiles", media.MinTexHairCardTiles, media.MaxTexHairCardTiles))
+	fs.IntVar(&o.Strands, "strands", media.DefaultTexHairCardStrands, fmt.Sprintf("strands `N` per tile (%d..%d)", media.MinTexHairCardStrands, media.MaxTexHairCardStrands))
+	fs.IntVar(&o.Clumps, "clumps", media.DefaultTexHairCardClumps, fmt.Sprintf("clumps `N` per tile (%d..%d)", media.MinTexHairCardClumps, media.MaxTexHairCardClumps))
+	fs.Float64Var(&o.Clump, "clump", media.DefaultTexHairCardClump, "how far strand tips pull onto their clump centre, `0..1`")
+	fs.Float64Var(&o.Kink, "kink", media.DefaultTexHairCardKink, "wave amplitude as a share of the tile width, `0..1`")
+	fs.Float64Var(&o.KinkFreq, "kink-freq", media.DefaultTexHairCardKinkFreq, fmt.Sprintf("waves `N` along a strand (0..%g)", media.MaxTexHairCardKinkFreq))
+	fs.Float64Var(&o.Roughness, "roughness", media.DefaultTexHairCardRoughness, "per-strand frizz, `0..1`")
+	fs.Float64Var(&o.LengthVar, "length-var", media.DefaultTexHairCardLengthVar, "random strand shortening, `0..1` of the full length")
+	fs.Float64Var(&o.Thickness, "thickness", media.DefaultTexHairCardThickness, fmt.Sprintf("root strand width in `pixels` (%g..%g)", media.MinTexHairCardThickness, media.MaxTexHairCardThickness))
+	fs.Float64Var(&o.Taper, "taper", media.DefaultTexHairCardTaper, "tip width as a share of the root width, `0..1`")
+	fs.Float64Var(&o.Jitter, "jitter", media.DefaultTexHairCardJitter, "per-strand brightness variation, `0..1`")
+	fs.IntVar(&o.Dilate, "dilate", media.DefaultTexHairCardDilate, fmt.Sprintf("albedo RGB bleed into transparent `pixels` against mipmap fringes (0..%d)", media.MaxTexHairCardDilate))
+	fs.StringVar(&o.RootColor, "root-color", media.DefaultTexHairCardRootColor, "strand root sRGB `#rrggbb`")
+	fs.StringVar(&o.TipColor, "tip-color", media.DefaultTexHairCardTipColor, "strand tip sRGB `#rrggbb`")
+	fs.Int64Var(&o.Seed, "seed", media.DefaultTexHairCardSeed, "deterministic RNG `seed`")
+	fs.StringVar(&out, "o", "", "output RGBA albedo PNG `file` (required)")
+	fs.StringVar(&o.OutAlpha, "out-alpha", "", "optional greyscale coverage PNG `file`")
+	fs.StringVar(&o.OutDepth, "out-depth", "", "optional depth PNG `file`, white for the nearest strand")
+	fs.StringVar(&o.OutRootTip, "out-root-tip", "", "optional PNG `file` black at strand roots and white at tips")
+	fs.StringVar(&o.OutID, "out-id", "", "optional per-strand random grey ID PNG `file`")
+	fs.StringVar(&o.OutFlow, "out-flow", "", "optional strand-direction flow PNG `file` (RG = 0.5 + 0.5 * image-space direction)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("texhaircard takes no positional arguments, got %d", len(args))
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("texhaircard requires -o <atlas.png>")
+		}
+		report, err := media.GenerateTexHairCardFile(out, o)
+		if err != nil {
+			if strings.Contains(err.Error(), "must be") || strings.Contains(err.Error(), "invalid hex") || strings.Contains(err.Error(), "too narrow") {
+				return usagef("%v", err)
+			}
+			return err
+		}
+		doc := thcResult{
+			result:            result{Version: jsonVersion, Command: "texhaircard"},
+			TexHairCardReport: report,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%dx%d, %d tiles, %d strands, coverage=%.4f)\n",
+				report.Output, report.Width, report.Height, len(report.Tiles), report.StrandsDrawn, report.AlphaCoverage)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
