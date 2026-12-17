@@ -77,8 +77,11 @@ type DriverOptions struct {
 	// Clip names the clip to sample and write; empty selects the first.
 	Clip string
 	// FPS samples the clip at this rate; 0 samples at its key times.
-	FPS     int
+	FPS int
+	// Drivers are evaluated in order; ApplyDriversFile uses the drivers stored in the file when it is empty.
 	Drivers []Driver
+	// Export also stores the drivers in the target nodes' extras.kiln_drivers (see ExportDrivers), and NoBake leaves the clip as it is.
+	Export, NoBake bool
 }
 
 // DriverOutput is the range one driver wrote over the clip.
@@ -98,6 +101,8 @@ type DriverReport struct {
 	// Channels are the glTF channels rewritten, as node/path.
 	Channels        []string `json:"channels"`
 	TotalAnimations int      `json:"totalAnimations"`
+	// Exported is what Export stored, in evaluation order, stored drivers kept beside the new ones included.
+	Exported *DriverExport `json:"exported,omitempty"`
 }
 
 // driverFuncs adds radians and degrees, the names Blender driver expressions use, to expr's functions, whose deg converts degrees to radians and rad radians to degrees.
@@ -522,15 +527,35 @@ func eulerOrder(mode string) string {
 	return mode
 }
 
-// ApplyDriversFile reads the .glb at in, bakes o.Drivers into its clip and writes the result to out atomically.
+// ApplyDriversFile reads the .glb at in, bakes o.Drivers (or the drivers it stores) into its clip unless o.NoBake, stores them in its node extras with o.Export, and writes the result to out atomically.
 func ApplyDriversFile(in, out string, o DriverOptions) (DriverReport, error) {
 	glb, err := os.ReadFile(in)
 	if err != nil {
 		return DriverReport{}, err
 	}
-	res, rep, err := ApplyDrivers(glb, o)
-	if err != nil {
-		return rep, err
+	if len(o.Drivers) == 0 {
+		if o.Drivers, err = ReadDrivers(glb); err != nil {
+			return DriverReport{}, err
+		}
+		if len(o.Drivers) == 0 {
+			return DriverReport{}, fmt.Errorf("no drivers given and %s stores none in extras.%s", in, DriverExtrasKey)
+		}
+	}
+	if o.NoBake && !o.Export {
+		return DriverReport{}, errors.New("nothing to do: NoBake without Export")
+	}
+	res, rep := glb, DriverReport{}
+	if !o.NoBake {
+		if res, rep, err = ApplyDrivers(glb, o); err != nil {
+			return rep, err
+		}
+	}
+	if o.Export {
+		var exp DriverExport
+		if res, exp, err = ExportDrivers(res, o.Drivers); err != nil {
+			return rep, err
+		}
+		rep.Exported = &exp
 	}
 	return rep, manmWriteFileAtomic(out, res)
 }

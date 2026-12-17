@@ -7768,9 +7768,12 @@ kiln driver [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-bake` | `true` | bake the drivers into the clip; -bake=false with -export only stores them, and needs no clip |
 | `-clip clip` |  | animation clip to sample and write (defaults to the first) |
 | `-driver driver` |  | inline driver (repeatable, evaluated after the -drivers file), e.g. 'Body/morph:fix = clamp(bend / radians(90), 0, 1); bend = rotation\_diff:UpperArm,Forearm' |
-| `-drivers file` |  | YAML or JSON file listing drivers, evaluated in order each frame: {target: {node, channel, rotationMode}, type: scripted\|average\|sum\|min\|max, expression, variables: \[{name, type: single\_prop\|transform\|rotation\_diff\|distance, node, channel, nodes, space: world\|local, rotationMode}\]}; channels are loc\_x..loc\_z, rot\_x..rot\_z (radians), scale\_x..scale\_z and morph:\<target>, and transform reads rot\_w with rotationMode quaternion or swing and twist with swing\_twist\_x..z |
+| `-drivers file` |  | YAML or JSON file listing drivers (without it or -driver, the drivers the input stores in extras.kiln\_drivers), evaluated in order each frame: {target: {node, channel, rotationMode}, type: scripted\|average\|sum\|min\|max, expression, variables: \[{name, type: single\_prop\|transform\|rotation\_diff\|distance, node, channel, nodes, space: world\|local, rotationMode}\]}; channels are loc\_x..loc\_z, rot\_x..rot\_z (radians), scale\_x..scale\_z and morph:\<target>, and transform reads rot\_w with rotationMode quaternion or swing and twist with swing\_twist\_x..z |
+| `-export` |  | also store the drivers in each target node's extras.kiln\_drivers for an engine to evaluate at runtime, replacing stored drivers of the same target and keeping the others |
+| `-export-json file` |  | also write the exported drivers to this JSON sidecar file (implies -export) |
 | `-fps rate` |  | sample at this rate instead of the clip's key times (0 uses its key times) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
