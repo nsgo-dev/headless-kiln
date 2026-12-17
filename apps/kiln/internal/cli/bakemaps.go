@@ -48,6 +48,7 @@ type bakemapsResult struct {
 	BakeToVColor   string                `json:"bakeToVColor,omitempty"`
 	MeanAO         float64               `json:"meanAO,omitempty"`
 	Margin         int                   `json:"margin,omitempty"`
+	MarginType     string                `json:"marginType,omitempty"`
 	BitDepth       int                   `json:"bitDepth,omitempty"`
 	MaterialPreset string                `json:"materialPreset,omitempty"`
 	IDMode         string                `json:"idMode,omitempty"`
@@ -127,6 +128,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		thicknessDist float64
 		matchByName   bool
 		margin        int
+		marginType    string
 		bitDepth      int
 		lodsStr       string
 		lodLayout     string
@@ -160,6 +162,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&thicknessDist, "thickness-distance", 0, "maximum inward ray length in `metres` for thickness maps (0 auto-computes 50% of diagonal)")
 	fs.BoolVar(&matchByName, "match-by-name", false, "match low-poly parts to high-poly parts by base name (stripping _low/_high/_lp/_hp suffixes) to prevent cross-part ray bleeding")
 	fs.IntVar(&margin, "margin", 4, "UV island dilation bleed radius in `pixels` (0..64)")
+	fs.StringVar(&marginType, "margin-type", string(scene.BakeMarginExtend), "how margin texels are filled: `type` extend (grow each island from its border) or adjacent (sample the face across a UV seam in 3D, like Blender's Adjacent Faces)")
 	fs.IntVar(&bitDepth, "bit-depth", 8, "standalone map PNG bit depth `N` (8 or 16; 16 writes 16-bit PNGs to -maps-dir)")
 	fs.StringVar(&protectStr, "protect", "", "with the auto low-poly mesh, "+protectUsage)
 	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as <node>_LOD<n> nodes (see -lod-layout) that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
@@ -241,6 +244,10 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if normalFormat == normalFormatDirectX && mapsDir == "" {
 			return usagef("-normal-format directx needs -maps-dir, since the .glb keeps the OpenGL normal map glTF requires")
+		}
+		mType, err := scene.ParseBakeMarginType(marginType)
+		if err != nil {
+			return usagef("-margin-type: %v", err)
 		}
 		vcolMap, err := scene.ParseBakeVColorMap(bakeToVColor)
 		if err != nil {
@@ -424,6 +431,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			MatchByName:       matchByName,
 			Margin:            margin,
 			MarginSet:         set["margin"],
+			MarginType:        mType,
 			BitDepth:          bitDepth,
 			Cage:              cageBuilt,
 			BakeToVColor:      vcolMap,
@@ -534,6 +542,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.BakeToVColor = bakeRes.BakeToVColor
 		doc.MeanAO = bakeRes.MeanAO
 		doc.Margin = bakeRes.Margin
+		doc.MarginType = string(bakeRes.MarginType)
 		doc.BitDepth = bakeRes.BitDepth
 		if mapSet.MaterialID {
 			doc.IDMode = string(idMode)
