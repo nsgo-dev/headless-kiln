@@ -68,6 +68,25 @@ func TestSkinPruneCLI(t *testing.T) {
 		}
 	})
 
+	t.Run("json weight-format u8", func(t *testing.T) {
+		outPath := filepath.Join(dir, "u8.glb")
+		var stdout, stderr bytes.Buffer
+		code := Run([]string{"skinprune", inPath, "-weight-format", "u8", "-o", outPath, "-json"}, nil, &stdout, &stderr)
+		if code != ExitOK {
+			t.Fatalf("expected ExitOK, got %d (stderr=%s stdout=%s)", code, stderr.String(), stdout.String())
+		}
+		var doc struct {
+			WeightFormat   string `json:"weightFormat"`
+			JointsNarrowed int    `json:"jointsNarrowed"`
+		}
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v (raw=%s)", err, stdout.String())
+		}
+		if doc.WeightFormat != "u8" || doc.JointsNarrowed != 1 {
+			t.Fatalf("unexpected format report: %+v", doc)
+		}
+	})
+
 	t.Run("invalid flags", func(t *testing.T) {
 		outPath := filepath.Join(dir, "bad.glb")
 		cases := []struct {
@@ -78,6 +97,7 @@ func TestSkinPruneCLI(t *testing.T) {
 			{"max-influences 5", []string{"skinprune", inPath, "-max-influences", "5", "-o", outPath}},
 			{"negative threshold", []string{"skinprune", inPath, "-threshold", "-0.01", "-o", outPath}},
 			{"negative quantize", []string{"skinprune", inPath, "-quantize", "-1", "-o", outPath}},
+			{"unknown weight-format", []string{"skinprune", inPath, "-weight-format", "u32", "-o", outPath}},
 			{"missing -o", []string{"skinprune", inPath}},
 			{"non-glb output", []string{"skinprune", inPath, "-o", filepath.Join(dir, "bad.gltf")}},
 		}
