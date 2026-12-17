@@ -26,6 +26,10 @@ const (
 	VColorPosition  VColorField = "position"
 	VColorNormal    VColorField = "normal"
 	VColorSolid     VColorField = "solid"
+	// VColorBaseColor is the colour the part's material draws at each vertex: base colour factor times existing vertex colours times the base colour texture read at the vertex's UV, so a textured asset can ship as vertex colours alone.
+	VColorBaseColor VColorField = "basecolor"
+	// VColorRandom is one deterministic random value per loose part (connected after welding UV and hard-edge splits), as Blender's Random per Island, for per-instance shader variation.
+	VColorRandom VColorField = "random"
 )
 
 const (
@@ -78,6 +82,8 @@ type VColorOptions struct {
 	HasLevels bool
 	LevelsMin float64
 	LevelsMax float64
+	// Seed varies the per-island values of the random field.
+	Seed int64
 }
 
 // VColorReport summarizes what BakeVertexColors computed and wrote.
@@ -90,12 +96,13 @@ type VColorReport struct {
 	Smooth         int               `json:"smooth,omitempty"`
 	Invert         bool              `json:"invert,omitempty"`
 	Levels         *[2]float64       `json:"levels,omitempty"`
+	Islands        int               `json:"islands,omitempty"`
+	MaterialsBaked int               `json:"materialsBaked,omitempty"`
 	MinColor       [4]float64        `json:"minColor"`
 	MaxColor       [4]float64        `json:"maxColor"`
 }
 
-// ParseVColorField parses a geometric field name (ao, curvature, dirty, height, slope,
-// position, normal, solid, solid:#rrggbb[aa], or #rrggbb[aa]).
+// ParseVColorField parses a field name (ao, curvature, dirty, height, slope, position, normal, basecolor, random, solid, solid:#rrggbb[aa], or #rrggbb[aa]).
 func ParseVColorField(raw string) (VColorField, *VColorSolidValue, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -117,10 +124,10 @@ func ParseVColorField(raw string) (VColorField, *VColorSolidValue, error) {
 		return VColorSolid, &col, nil
 	}
 	switch VColorField(lower) {
-	case VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorPosition, VColorNormal, VColorSolid:
+	case VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorSolid:
 		return VColorField(lower), nil, nil
 	default:
-		return VColorNone, nil, fmt.Errorf("unknown vertex color field %q (want ao, curvature, dirty, height, slope, position, normal or solid)", s)
+		return VColorNone, nil, fmt.Errorf("unknown vertex color field %q (want ao, curvature, dirty, height, slope, position, normal, basecolor, random or solid)", s)
 	}
 }
 
@@ -182,7 +189,7 @@ func ParseVColorLevels(raw string) (float64, float64, error) {
 
 func isValidVColorField(f VColorField) bool {
 	switch f {
-	case VColorNone, VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorPosition, VColorNormal, VColorSolid:
+	case VColorNone, VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorSolid:
 		return true
 	default:
 		return false
@@ -254,7 +261,9 @@ func BakeVertexColors(built *scenemodel.Built, opts VColorOptions) (VColorReport
 	}
 	needAO := needField(VColorAO)
 	needCurv := needField(VColorCurvature)
-	needTopo := needAO || needCurv || opts.Smooth > 0
+	needBase := needField(VColorBaseColor)
+	needRandom := needField(VColorRandom)
+	needTopo := needAO || needCurv || needRandom || opts.Smooth > 0
 
 	if needAO || opts.Samples != 0 {
 		if samples < MinVColorAOSamples || samples > MaxVColorAOSamples {
@@ -316,6 +325,14 @@ func BakeVertexColors(built *scenemodel.Built, opts VColorOptions) (VColorReport
 
 			wNorm := computeWorldNormals(m, wPos, normalMat, flip)
 
+			var base []math3d.Vec4
+			if needBase {
+				var err error
+				if base, err = vcolorBaseColors(p); err != nil {
+					return VColorReport{}, fmt.Errorf("vcolor: basecolor: node %q part %d: %w", d.Node.Name, pi, err)
+				}
+			}
+
 			if needAO {
 				forEachTriangle(*m, func(i0, i1, i2 int) {
 					if flip {
@@ -333,6 +350,7 @@ func BakeVertexColors(built *scenemodel.Built, opts VColorOptions) (VColorReport
 				objMax:    objMax,
 				flip:      flip,
 				partIndex: len(parts),
+				base:      base,
 			})
 		}
 	}
@@ -410,6 +428,12 @@ func BakeVertexColors(built *scenemodel.Built, opts VColorOptions) (VColorReport
 		var curvVals []float64
 		if needCurv {
 			curvVals = computeVertexCurvature(topo, n)
+		}
+
+		if needRandom {
+			var islands int
+			pd.random, islands = vcolorIslandRandom(topo, opts.Seed, pd.partIndex)
+			report.Islands += islands
 		}
 
 		dst := make([]math3d.Vec4, n)
@@ -493,6 +517,12 @@ func BakeVertexColors(built *scenemodel.Built, opts VColorOptions) (VColorReport
 		}
 
 		p.VertexColors = dst
+		if bakeField == VColorBaseColor {
+			// COLOR_0 now carries the material's colour, so the factor and texture are cleared to keep the drawn colour from being applied twice.
+			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+			p.Material.BaseColorTexture = nil
+			report.MaterialsBaked++
+		}
 		if hadLinearColors {
 			m.LinearColors = append(m.LinearColors[:0], dst...)
 		}
@@ -516,6 +546,10 @@ type vcolorPartData struct {
 	objMax    [3]float64
 	flip      bool
 	partIndex int
+	// base holds the linear basecolor field per vertex.
+	base []math3d.Vec4
+	// random holds the random field per vertex: one RGB triple per island, R doubling as its scalar.
+	random [][3]float64
 }
 
 func evalBakeRGB(
@@ -555,6 +589,11 @@ func evalBakeRGB(
 			Z: float32(vcolorClamp01(0.5*wn[2] + 0.5)),
 			W: 1,
 		}
+	case VColorBaseColor:
+		return pd.base[vi]
+	case VColorRandom:
+		r := pd.random[vi]
+		return math3d.Vec4{X: float32(r[0]), Y: float32(r[1]), Z: float32(r[2]), W: 1}
 	case VColorSolid:
 		return solid.Color
 	default:
@@ -607,6 +646,11 @@ func evalChannelScalar(
 		default:
 			return vcolorClamp01(0.5*wn[1] + 0.5)
 		}
+	case VColorBaseColor:
+		c := pd.base[vi]
+		return vcolorClamp01(float64([4]float32{c.X, c.Y, c.Z, c.W}[ch]))
+	case VColorRandom:
+		return pd.random[vi][0]
 	case VColorSolid:
 		switch ch {
 		case 0:
@@ -958,4 +1002,68 @@ func smoothVertexColors(colors []math3d.Vec4, topo *weldedTopo, iterations int) 
 			W: float32(c[3]),
 		}
 	}
+}
+
+// vcolorBaseColors returns the basecolor field of p. It refuses a base colour texture it cannot read per vertex (triplanar, or a mesh without one UV per vertex), since baking only the factor would silently drop the texture's colour.
+func vcolorBaseColors(p *scenemodel.Part) ([]math3d.Vec4, error) {
+	if tex := p.Material.BaseColorTexture; tex != nil {
+		if p.Material.Triplanar {
+			return nil, errors.New("the base colour texture is triplanar, not read through UVs")
+		}
+		if len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+			return nil, errors.New("the base colour texture needs one UV per vertex")
+		}
+		if _, err := newBakeTex(tex); err != nil {
+			return nil, fmt.Errorf("base colour texture: %w", err)
+		}
+	}
+	return originalVertexColors(p), nil
+}
+
+// vcolorIslandRandom labels the loose parts of topo in order of their lowest welded vertex and returns, per vertex, its island's three random values in [0, 1) and the island count. The values hash seed, partIndex and the island label, so they hold across runs and platforms.
+func vcolorIslandRandom(topo *weldedTopo, seed int64, partIndex int) ([][3]float64, int) {
+	numW := len(topo.weldPos)
+	label := make([]int, numW)
+	for w := range label {
+		label[w] = -1
+	}
+	islands := 0
+	stack := make([]int, 0, 64)
+	for w := range numW {
+		if label[w] >= 0 {
+			continue
+		}
+		label[w] = islands
+		stack = append(stack[:0], w)
+		for len(stack) > 0 {
+			cur := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for _, nb := range topo.neighbors[cur] {
+				if label[nb] < 0 {
+					label[nb] = islands
+					stack = append(stack, nb)
+				}
+			}
+		}
+		islands++
+	}
+	values := make([][3]float64, islands)
+	for i := range values {
+		for k := range 3 {
+			h := vcolorSplitMix64(uint64(seed) ^ uint64(partIndex)<<40 ^ uint64(i)<<4 ^ uint64(k))
+			values[i][k] = float64(h>>11) / (1 << 53)
+		}
+	}
+	out := make([][3]float64, len(topo.vertToWeld))
+	for vi, w := range topo.vertToWeld {
+		out[vi] = values[label[w]]
+	}
+	return out, islands
+}
+
+func vcolorSplitMix64(x uint64) uint64 {
+	x += 0x9e3779b97f4a7c15
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+	return x ^ (x >> 31)
 }
