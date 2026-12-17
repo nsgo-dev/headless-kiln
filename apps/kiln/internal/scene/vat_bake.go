@@ -14,6 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 const (
@@ -24,33 +26,78 @@ const (
 	// DefaultVATBitDepth is the default PNG bit depth for VAT textures (16-bit NRGBA64).
 	DefaultVATBitDepth = 16
 
-	vatPosTextureName  = "pos.png"
-	vatNormTextureName = "norm.png"
-	vatMeshFileName    = "mesh.glb"
+	// VATModeSoft bakes one texel per vertex per frame (skinned, morph or any deforming mesh).
+	VATModeSoft = "soft"
+	// VATModeRigid bakes one texel per rigid piece per frame: a pivot position and a rotation quaternion.
+	VATModeRigid = "rigid"
+
+	// VATFormatPNG8, VATFormatPNG16, VATFormatEXRHalf and VATFormatEXRFloat name the texture encodings BakeVAT writes.
+	VATFormatPNG8     = "png8"
+	VATFormatPNG16    = "png16"
+	VATFormatEXRHalf  = "exr-half"
+	VATFormatEXRFloat = "exr-float"
+
+	vatMeshFileName = "mesh.glb"
+
+	// vatLoopTolerance is the largest distance, relative to the bake's bounds diagonal (at least 1), between a clip's first and end poses for the clip to count as a loop.
+	vatLoopTolerance = 1e-4
+	// vatRigidScaleTolerance is how far a piece's scale may drift from its rest scale before rigid mode refuses it.
+	vatRigidScaleTolerance = 1e-3
 )
 
 // VATBakeOptions configures BakeVAT.
 type VATBakeOptions struct {
+	// Mode is VATModeSoft (default) or VATModeRigid.
+	Mode string
 	// Clip names the embedded glTF animation clip to bake; empty selects the first embedded clip.
 	Clip string
+	// Clips names several embedded clips to stack by rows into one texture, in order; it excludes Clip.
+	Clips []string
 	// FPS is the sampling frame rate in frames per second (default DefaultVATFPS = 30).
 	FPS int
-	// Frames overrides the sampled frame count; 0 derives it from the clip duration and FPS.
+	// Frames overrides the sampled frame count of every clip; 0 derives it from each clip's duration and FPS.
 	Frames int
-	// MaxWidth caps the VAT texture width before wrapping vertices across multiple rows per frame (default DefaultVATMaxWidth = 4096).
+	// MaxWidth caps the VAT texture width before wrapping vertices (or pieces) across multiple rows per frame (default DefaultVATMaxWidth = 4096).
 	MaxWidth int
-	// Delta encodes per-vertex position offsets (posed - rest) instead of absolute posed positions.
+	// Delta encodes per-vertex position offsets (posed - rest) instead of absolute posed positions (soft mode only).
 	Delta bool
-	// BitDepth is the PNG channel bit depth: 16 (default, NRGBA64) or 8 (NRGBA).
+	// BitDepth is the PNG channel bit depth: 16 (default, NRGBA64) or 8 (NRGBA). Format, when set, decides it instead.
 	BitDepth int
+	// Format is one of the VATFormat names; empty means png16, or png8 when BitDepth is 8.
+	Format string
 	// ObjectID optionally restricts baking to a single object and its descendants.
 	ObjectID string
 }
 
+// VATClip is one clip's slice of a VAT texture: frame f of the clip lives at rows StartRow + f*RowsPerFrame onward.
+type VATClip struct {
+	Name       string  `json:"name"`
+	StartRow   int     `json:"startRow"`
+	FrameCount int     `json:"frameCount"`
+	FPS        float64 `json:"fps"`
+	Duration   float64 `json:"duration"`
+	// Loop reports that the clip's end pose matches its first frame, so playback can wrap from the last frame to the first.
+	Loop bool `json:"loop"`
+}
+
+// VATDecode spells out, for the bundle it ships with, how a shader addresses a texel and turns texels back into vertex positions and normals.
+type VATDecode struct {
+	Mesh     string `json:"mesh"`
+	Frame    string `json:"frame"`
+	Texel    string `json:"texel"`
+	Position string `json:"position"`
+	Normal   string `json:"normal"`
+	Rotation string `json:"rotation,omitempty"`
+	Vertex   string `json:"vertex,omitempty"`
+}
+
 // VATMetadata is the shader-ready metadata describing a baked Vertex Animation Texture bundle.
 type VATMetadata struct {
+	Mode         string     `json:"mode"`
+	Format       string     `json:"format"`
 	Clip         string     `json:"clip"`
 	VertexCount  int        `json:"vertexCount"`
+	PieceCount   int        `json:"pieceCount,omitempty"`
 	FrameCount   int        `json:"frameCount"`
 	FPS          int        `json:"fps"`
 	Duration     float64    `json:"duration"`
@@ -62,15 +109,23 @@ type VATMetadata struct {
 	BoundsMin    [3]float64 `json:"boundsMin"`
 	BoundsMax    [3]float64 `json:"boundsMax"`
 	PosTexture   string     `json:"posTexture"`
-	NormTexture  string     `json:"normTexture"`
+	NormTexture  string     `json:"normTexture,omitempty"`
+	RotTexture   string     `json:"rotTexture,omitempty"`
 	MeshFile     string     `json:"meshFile"`
+	Clips        []VATClip  `json:"clips"`
+	Decode       VATDecode  `json:"decode"`
 }
 
 // VATBakeResult holds the baked VAT textures, static rest-pose GLB, and shader metadata.
+// PNG formats fill the Image fields and EXR formats the EXR fields; rigid mode leaves the normal texture empty and fills the rotation texture.
 type VATBakeResult struct {
 	Metadata      VATMetadata
 	PositionImage image.Image
 	NormalImage   image.Image
+	RotationImage image.Image
+	PositionEXR   *media.LinearImage
+	NormalEXR     *media.LinearImage
+	RotationEXR   *media.LinearImage
 	StaticMeshGLB []byte
 }
 
@@ -79,6 +134,7 @@ type vatPartTarget struct {
 	partIndex int
 	baseVert  int
 	vertCount int
+	piece     int
 }
 
 type vatNodeRest struct {
@@ -91,15 +147,42 @@ type vatMorphRest struct {
 	weights  []float32
 }
 
-// BakeVAT samples a rigged/skinned and/or morph-animated built scene across frames of an embedded
-// glTF animation clip and bakes a game-engine Vertex Animation Texture bundle: a position (or delta)
-// texture, a normal texture, a static rest-pose GLB with VAT lookup coordinates in UV2 (TEXCOORD_1)
-// and UV0 (TEXCOORD_0) preserved intact, and shader metadata.
+type vatClipSel struct {
+	model    *scenemodel.Model
+	anim     *gltf.Animation
+	name     string
+	duration float64
+	times    []float64
+}
+
+// vatPiece is one rigid piece: a drawable whose parts all move with its node.
+type vatPiece struct {
+	drawable *scenemodel.Drawable
+	name     string
+	restInv  math3d.Mat4
+	pivot    [3]float64
+}
+
+// BakeVAT samples a rigged/skinned, morph-animated or rigidly animated built scene across frames of one or more embedded
+// glTF animation clips and bakes a game-engine Vertex Animation Texture bundle. Soft mode writes a position (or delta)
+// texture and a normal texture with one texel per vertex; rigid mode writes a piece position texture and a rotation
+// texture with one texel per piece. Both write a static rest-pose GLB with UV0 (TEXCOORD_0) preserved intact and the
+// lookup attributes VATDecode.Mesh describes, and shader metadata.
 func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	if b == nil {
 		return nil, errors.New("vat bake: nil built scene")
 	}
 
+	mode := opts.Mode
+	if mode == "" {
+		mode = VATModeSoft
+	}
+	if mode != VATModeSoft && mode != VATModeRigid {
+		return nil, fmt.Errorf("vat bake: mode must be %s or %s, got %q", VATModeSoft, VATModeRigid, opts.Mode)
+	}
+	if mode == VATModeRigid && opts.Delta {
+		return nil, errors.New("vat bake: delta encoding applies to soft mode only")
+	}
 	fps := opts.FPS
 	if fps == 0 {
 		fps = DefaultVATFPS
@@ -117,12 +200,9 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	if maxWidth < 1 || maxWidth > 16384 {
 		return nil, fmt.Errorf("vat bake: max-width must be between 1 and 16384, got %d", maxWidth)
 	}
-	bitDepth := opts.BitDepth
-	if bitDepth == 0 {
-		bitDepth = DefaultVATBitDepth
-	}
-	if bitDepth != 8 && bitDepth != 16 {
-		return nil, fmt.Errorf("vat bake: bit-depth must be 8 or 16, got %d", bitDepth)
+	format, bitDepth, err := resolveVATFormat(opts.Format, opts.BitDepth)
+	if err != nil {
+		return nil, err
 	}
 
 	var root *scene3d.Node
@@ -133,17 +213,41 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 		}
 	}
 
-	model, anim, clipName, err := findVATClip(b, opts.Clip)
-	if err != nil {
-		return nil, err
+	clipNames := []string{opts.Clip}
+	if len(opts.Clips) > 0 {
+		if opts.Clip != "" {
+			return nil, errors.New("vat bake: clip and clips are mutually exclusive")
+		}
+		clipNames = opts.Clips
+	}
+	clips := make([]vatClipSel, 0, len(clipNames))
+	seenClip := map[string]bool{}
+	for _, name := range clipNames {
+		if len(opts.Clips) > 0 && name == "" {
+			return nil, errors.New("vat bake: empty clip name in clips")
+		}
+		model, anim, resolved, err := findVATClip(b, name)
+		if err != nil {
+			return nil, err
+		}
+		if seenClip[resolved] {
+			return nil, fmt.Errorf("vat bake: clip %q listed twice", resolved)
+		}
+		seenClip[resolved] = true
+		duration := vatClipDuration(anim)
+		clips = append(clips, vatClipSel{
+			model:    model,
+			anim:     anim,
+			name:     resolved,
+			duration: duration,
+			times:    vatSampleTimes(duration, fps, opts.Frames),
+		})
 	}
 
-	duration := vatClipDuration(anim)
-	times := vatSampleTimes(duration, fps, opts.Frames)
-	frameCount := len(times)
-
-	// Collect all visible target mesh parts in deterministic draw order.
+	// Collect all visible target mesh parts in deterministic draw order; in rigid mode each drawable is one piece.
 	var targets []vatPartTarget
+	var pieces []vatPiece
+	pieceOf := map[*scenemodel.Drawable]int{}
 	vertexCount := 0
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -157,11 +261,25 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 			if n == 0 {
 				continue
 			}
+			piece := -1
+			if mode == VATModeRigid {
+				idx, ok := pieceOf[d]
+				if !ok {
+					if err := checkVATRigidDrawable(d); err != nil {
+						return nil, err
+					}
+					idx = len(pieces)
+					pieceOf[d] = idx
+					pieces = append(pieces, vatPiece{drawable: d, name: vatDrawableName(d, idx)})
+				}
+				piece = idx
+			}
 			targets = append(targets, vatPartTarget{
 				drawable:  d,
 				partIndex: pi,
 				baseVert:  vertexCount,
 				vertCount: n,
+				piece:     piece,
 			})
 			vertexCount += n
 		}
@@ -170,25 +288,34 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 		return nil, errors.New("vat bake: no visible mesh vertices to bake")
 	}
 
-	// Compute texture dimensions with optional row wrapping for wide meshes.
-	texWidth := vertexCount
+	// Compute texture dimensions with optional row wrapping for wide meshes (or many pieces).
+	columns := vertexCount
+	if mode == VATModeRigid {
+		columns = len(pieces)
+	}
+	texWidth := columns
 	rowsPerFrame := 1
-	if vertexCount > maxWidth {
+	if columns > maxWidth {
 		texWidth = maxWidth
-		rowsPerFrame = (vertexCount + maxWidth - 1) / maxWidth
+		rowsPerFrame = (columns + maxWidth - 1) / maxWidth
+	}
+	frameCount := 0
+	for _, c := range clips {
+		frameCount += len(c.times)
 	}
 	texHeight := frameCount * rowsPerFrame
 
 	// Snapshot rest transforms and morph weights so we can pose cleanly and restore afterward.
-	nodeRests := make([]vatNodeRest, 0, len(model.Nodes))
-	for _, n := range model.Nodes {
-		if n == nil {
-			continue
+	var nodeRests []vatNodeRest
+	seenNode := map[*scene3d.Node]bool{}
+	for _, c := range clips {
+		for _, n := range c.model.Nodes {
+			if n == nil || seenNode[n] {
+				continue
+			}
+			seenNode[n] = true
+			nodeRests = append(nodeRests, vatNodeRest{node: n, local: n.Local})
 		}
-		nodeRests = append(nodeRests, vatNodeRest{
-			node:  n,
-			local: n.Local,
-		})
 	}
 	morphRests := make([]vatMorphRest, 0, len(b.Drawables))
 	drawablesByNode := make(map[*scene3d.Node][]*scenemodel.Drawable, len(b.Drawables))
@@ -216,8 +343,12 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 		}
 	}
 	defer restoreRest()
+	poseAt := func(c vatClipSel, t float64) {
+		restoreRest()
+		applyVATClipAt(c.model, c.anim, drawablesByNode, float32(t))
+	}
 
-	// Sample rest-pose world positions and normals for delta mode and static rest-pose GLB export.
+	// Sample rest-pose world positions and normals for delta mode, rigid pivots and static rest-pose GLB export.
 	restPositions := make([][3]float64, vertexCount)
 	restNormals := make([][3]float64, vertexCount)
 	for _, tgt := range targets {
@@ -226,12 +357,165 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 		copy(restNormals[tgt.baseVert:], nrm)
 	}
 
-	// Sample posed vertex positions and normals across all frames.
-	framePositions := make([][][3]float64, frameCount)
-	frameNormals := make([][][3]float64, frameCount)
-	for fi, tSec := range times {
-		restoreRest()
-		applyVATClipAt(model, anim, drawablesByNode, float32(tSec))
+	var res *VATBakeResult
+	var vatClips []VATClip
+	if mode == VATModeRigid {
+		res, vatClips, err = bakeVATRigid(clips, pieces, targets, restPositions, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame, format, bitDepth)
+	} else {
+		res, vatClips = bakeVATSoft(clips, targets, vertexCount, restPositions, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame, opts.Delta, format, bitDepth)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	// Restore rest pose before building static mesh output.
+	restoreRest()
+
+	// Build static rest-pose GLB with skinning and animations stripped and VAT lookup attributes.
+	var uv2 func(vi int, tgt vatPartTarget) math3d.Vec2
+	if mode == VATModeRigid {
+		uv2 = func(_ int, tgt vatPartTarget) math3d.Vec2 {
+			return math3d.Vec2{X: float32(tgt.piece), Y: float32(pieces[tgt.piece].pivot[0])}
+		}
+	} else {
+		uv2 = func(vi int, _ vatPartTarget) math3d.Vec2 {
+			return math3d.Vec2{
+				X: float32((float64(vi%texWidth) + 0.5) / float64(texWidth)),
+				Y: float32((float64(vi/texWidth) + 0.5) / float64(texHeight)),
+			}
+		}
+	}
+	staticGLB, err := buildVATStaticGLB(targets, restPositions, restNormals, uv2)
+	if err == nil && mode == VATModeRigid {
+		pivots := make([][3]float64, len(pieces))
+		for i, p := range pieces {
+			pivots[i] = p.pivot
+		}
+		staticGLB, err = addVATPivotUV3(staticGLB, pivots)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("vat bake: export static mesh: %w", err)
+	}
+
+	names := make([]string, len(clips))
+	duration := 0.0
+	for i, c := range clips {
+		names[i] = c.name
+		duration += c.duration
+	}
+	m := &res.Metadata
+	m.Mode = mode
+	m.Format = format
+	m.Clip = strings.Join(names, ",")
+	m.VertexCount = vertexCount
+	m.FrameCount = frameCount
+	m.FPS = fps
+	m.Duration = duration
+	m.TexWidth = texWidth
+	m.TexHeight = texHeight
+	m.RowsPerFrame = rowsPerFrame
+	m.DeltaMode = opts.Delta
+	m.BitDepth = bitDepth
+	m.MeshFile = vatMeshFileName
+	m.Clips = vatClips
+	ext := ".png"
+	if strings.HasPrefix(format, "exr") {
+		ext = ".exr"
+	}
+	m.PosTexture = "pos" + ext
+	if mode == VATModeRigid {
+		m.PieceCount = len(pieces)
+		m.RotTexture = "rot" + ext
+	} else {
+		m.NormTexture = "norm" + ext
+	}
+	m.Decode = vatDecodeDoc(mode, format, opts.Delta)
+	res.StaticMeshGLB = staticGLB
+	return res, nil
+}
+
+// resolveVATFormat turns the Format and BitDepth options into one format name and its channel bit depth.
+func resolveVATFormat(format string, bitDepth int) (string, int, error) {
+	if bitDepth != 0 && bitDepth != 8 && bitDepth != 16 {
+		return "", 0, fmt.Errorf("vat bake: bit-depth must be 8 or 16, got %d", bitDepth)
+	}
+	if format == "" {
+		if bitDepth == 8 {
+			return VATFormatPNG8, 8, nil
+		}
+		return VATFormatPNG16, 16, nil
+	}
+	depth := map[string]int{VATFormatPNG8: 8, VATFormatPNG16: 16, VATFormatEXRHalf: 16, VATFormatEXRFloat: 32}[format]
+	if depth == 0 {
+		return "", 0, fmt.Errorf("vat bake: format must be %s, %s, %s or %s, got %q", VATFormatPNG8, VATFormatPNG16, VATFormatEXRHalf, VATFormatEXRFloat, format)
+	}
+	if bitDepth != 0 && strings.HasPrefix(format, "png") && bitDepth != depth {
+		return "", 0, fmt.Errorf("vat bake: bit-depth %d contradicts format %s", bitDepth, format)
+	}
+	return format, depth, nil
+}
+
+func checkVATRigidDrawable(d *scenemodel.Drawable) error {
+	if d.Skin != nil {
+		return fmt.Errorf("vat bake: rigid mode: %q is skinned; bake it with soft mode", vatDrawableName(d, 0))
+	}
+	for pi := range d.Parts {
+		if d.Parts[pi].Skin != nil {
+			return fmt.Errorf("vat bake: rigid mode: %q is skinned; bake it with soft mode", vatDrawableName(d, 0))
+		}
+	}
+	if len(d.MorphWeights()) > 0 {
+		return fmt.Errorf("vat bake: rigid mode: %q has morph targets; bake it with soft mode", vatDrawableName(d, 0))
+	}
+	return nil
+}
+
+func vatDrawableName(d *scenemodel.Drawable, idx int) string {
+	if d.Node != nil && d.Node.Name != "" {
+		return d.Node.Name
+	}
+	if d.Object != "" {
+		return d.Object
+	}
+	return fmt.Sprintf("piece%d", idx)
+}
+
+// vatLoopEps is the loop tolerance for a bake whose values span boundsMin..boundsMax.
+func vatLoopEps(boundsMin, boundsMax [3]float64) float64 {
+	dx, dy, dz := boundsMax[0]-boundsMin[0], boundsMax[1]-boundsMin[1], boundsMax[2]-boundsMin[2]
+	return vatLoopTolerance * max(1, math.Sqrt(dx*dx+dy*dy+dz*dz))
+}
+
+func vatDist(a, b [3]float64) float64 {
+	dx, dy, dz := a[0]-b[0], a[1]-b[1], a[2]-b[2]
+	return math.Sqrt(dx*dx + dy*dy + dz*dz)
+}
+
+func vatGrowBounds(bmin, bmax *[3]float64, v [3]float64) {
+	for c := range 3 {
+		if v[c] < bmin[c] {
+			bmin[c] = v[c]
+		}
+		if v[c] > bmax[c] {
+			bmax[c] = v[c]
+		}
+	}
+}
+
+func bakeVATSoft(
+	clips []vatClipSel,
+	targets []vatPartTarget,
+	vertexCount int,
+	restPositions [][3]float64,
+	poseAt func(vatClipSel, float64),
+	fps int,
+	explicit bool,
+	texWidth, texHeight, rowsPerFrame int,
+	delta bool,
+	format string,
+	bitDepth int,
+) (*VATBakeResult, []VATClip) {
+	samplePose := func() ([][3]float64, [][3]float64) {
 		fp := make([][3]float64, vertexCount)
 		fn := make([][3]float64, vertexCount)
 		for _, tgt := range targets {
@@ -239,79 +523,232 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 			copy(fp[tgt.baseVert:], pos)
 			copy(fn[tgt.baseVert:], nrm)
 		}
-		framePositions[fi] = fp
-		frameNormals[fi] = fn
+		return fp, fn
 	}
 
-	// Restore rest pose before building static mesh output.
-	restoreRest()
+	// Sample posed vertex positions and normals across all frames of every clip, clip after clip.
+	var framePositions, frameNormals [][][3]float64
+	endPoses := make([][][3]float64, len(clips))
+	vatClips := make([]VATClip, len(clips))
+	for ci, c := range clips {
+		vatClips[ci] = VATClip{Name: c.name, StartRow: len(framePositions) * rowsPerFrame, FrameCount: len(c.times), FPS: vatClipFPS(c, fps, explicit), Duration: c.duration}
+		for _, tSec := range c.times {
+			poseAt(c, tSec)
+			fp, fn := samplePose()
+			framePositions = append(framePositions, fp)
+			frameNormals = append(frameNormals, fn)
+		}
+		poseAt(c, c.duration)
+		endPoses[ci], _ = samplePose()
+	}
 
 	// Compute global bounds across all frames (or position deltas in delta mode).
 	boundsMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	boundsMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for fi := range frameCount {
-		fp := framePositions[fi]
-		for vi := range vertexCount {
-			v := fp[vi]
-			if opts.Delta {
+	for _, fp := range framePositions {
+		for vi, v := range fp {
+			if delta {
 				r := restPositions[vi]
 				v = [3]float64{v[0] - r[0], v[1] - r[1], v[2] - r[2]}
 			}
-			for c := range 3 {
-				if v[c] < boundsMin[c] {
-					boundsMin[c] = v[c]
-				}
-				if v[c] > boundsMax[c] {
-					boundsMax[c] = v[c]
-				}
-			}
+			vatGrowBounds(&boundsMin, &boundsMax, v)
 		}
 	}
 
-	// Bake Position and Normal VAT images.
-	posImg, normImg := bakeVATImages(
-		framePositions,
-		frameNormals,
-		restPositions,
-		boundsMin,
-		boundsMax,
-		texWidth,
-		texHeight,
-		rowsPerFrame,
-		opts.Delta,
-		bitDepth,
-	)
-
-	// Build static rest-pose GLB with skinning and animations stripped and VAT lookup coords in UV2.
-	staticGLB, err := buildVATStaticGLB(targets, restPositions, restNormals, texWidth, texHeight)
-	if err != nil {
-		return nil, fmt.Errorf("vat bake: export static mesh: %w", err)
+	eps := vatLoopEps(boundsMin, boundsMax)
+	for ci := range clips {
+		first := framePositions[vatClips[ci].StartRow/rowsPerFrame]
+		loop := true
+		for vi := range vertexCount {
+			if vatDist(first[vi], endPoses[ci][vi]) > eps {
+				loop = false
+				break
+			}
+		}
+		vatClips[ci].Loop = loop
 	}
 
-	meta := VATMetadata{
-		Clip:         clipName,
-		VertexCount:  vertexCount,
-		FrameCount:   frameCount,
-		FPS:          fps,
-		Duration:     duration,
-		TexWidth:     texWidth,
-		TexHeight:    texHeight,
-		RowsPerFrame: rowsPerFrame,
-		DeltaMode:    opts.Delta,
-		BitDepth:     bitDepth,
-		BoundsMin:    boundsMin,
-		BoundsMax:    boundsMax,
-		PosTexture:   vatPosTextureName,
-		NormTexture:  vatNormTextureName,
-		MeshFile:     vatMeshFileName,
+	res := &VATBakeResult{Metadata: VATMetadata{BoundsMin: boundsMin, BoundsMax: boundsMax}}
+	if strings.HasPrefix(format, "png") {
+		res.PositionImage, res.NormalImage = bakeVATImages(framePositions, frameNormals, restPositions, boundsMin, boundsMax, texWidth, texHeight, rowsPerFrame, delta, bitDepth)
+		return res, vatClips
+	}
+	pos := newVATGrid(texWidth, texHeight, [4]float64{0, 0, 0, 1})
+	nrm := newVATGrid(texWidth, texHeight, [4]float64{0, 1, 0, 1})
+	for fi, fp := range framePositions {
+		for vi, p := range fp {
+			if delta {
+				r := restPositions[vi]
+				p = [3]float64{p[0] - r[0], p[1] - r[1], p[2] - r[2]}
+			}
+			n := frameNormals[fi][vi]
+			x, y := vi%texWidth, fi*rowsPerFrame+vi/texWidth
+			pos.set(x, y, [4]float64{p[0], p[1], p[2], 1})
+			nrm.set(x, y, [4]float64{n[0], n[1], n[2], 1})
+		}
+	}
+	res.PositionEXR = pos.linear()
+	res.NormalEXR = nrm.linear()
+	return res, vatClips
+}
+
+// vatClipFPS is the frame rate a clip's frames play at: the bake's fps, or with an explicit frame count, the rate that spreads those frames from the clip's start to its end.
+func vatClipFPS(c vatClipSel, fps int, explicit bool) float64 {
+	if explicit && len(c.times) > 1 && c.duration > 0 {
+		return float64(len(c.times)-1) / c.duration
+	}
+	return float64(fps)
+}
+
+func bakeVATRigid(
+	clips []vatClipSel,
+	pieces []vatPiece,
+	targets []vatPartTarget,
+	restPositions [][3]float64,
+	poseAt func(vatClipSel, float64),
+	fps int,
+	explicit bool,
+	texWidth, texHeight, rowsPerFrame int,
+	format string,
+	bitDepth int,
+) (*VATBakeResult, []VATClip, error) {
+	// Pivot: the centre of the piece's rest-pose world bounding box.
+	firstPart := make([]int, len(pieces))
+	for i := range firstPart {
+		firstPart[i] = -1
+	}
+	pmin := make([][3]float64, len(pieces))
+	pmax := make([][3]float64, len(pieces))
+	for i := range pieces {
+		pmin[i] = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+		pmax[i] = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	}
+	for _, tgt := range targets {
+		if firstPart[tgt.piece] < 0 {
+			firstPart[tgt.piece] = tgt.partIndex
+		}
+		for v := range tgt.vertCount {
+			vatGrowBounds(&pmin[tgt.piece], &pmax[tgt.piece], restPositions[tgt.baseVert+v])
+		}
+	}
+	for i := range pieces {
+		for c := range 3 {
+			pieces[i].pivot[c] = 0.5 * (pmin[i][c] + pmax[i][c])
+		}
+		_, world := pieces[i].drawable.PosedMesh(firstPart[i])
+		inv, ok := world.Inverse()
+		if !ok {
+			return nil, nil, fmt.Errorf("vat bake: rigid mode: %q has a singular rest transform", pieces[i].name)
+		}
+		pieces[i].restInv = inv
 	}
 
-	return &VATBakeResult{
-		Metadata:      meta,
-		PositionImage: posImg,
-		NormalImage:   normImg,
-		StaticMeshGLB: staticGLB,
-	}, nil
+	type pieceFrame struct {
+		pos [3]float64
+		rot math3d.Quat
+	}
+	samplePieces := func(clip string, frame int, prev []pieceFrame) ([]pieceFrame, error) {
+		out := make([]pieceFrame, len(pieces))
+		for i, p := range pieces {
+			_, world := p.drawable.PosedMesh(firstPart[i])
+			rel := world.Mul(p.restInv)
+			_, rot, scale, ok := rel.Decompose()
+			if !ok || math.Abs(float64(scale.X)-1) > vatRigidScaleTolerance || math.Abs(float64(scale.Y)-1) > vatRigidScaleTolerance || math.Abs(float64(scale.Z)-1) > vatRigidScaleTolerance {
+				return nil, fmt.Errorf("vat bake: rigid mode: %q scales or shears in clip %q at frame %d; bake it with soft mode", p.name, clip, frame)
+			}
+			rot = rot.Norm()
+			// Keep each piece's quaternion on one hemisphere from frame to frame so neighbouring frames interpolate the short way.
+			if prev != nil && rot.Dot(prev[i].rot) < 0 || prev == nil && rot.W < 0 {
+				rot = math3d.Quat{X: -rot.X, Y: -rot.Y, Z: -rot.Z, W: -rot.W}
+			}
+			pv := rel.TransformPoint(math3d.Vec3{X: float32(p.pivot[0]), Y: float32(p.pivot[1]), Z: float32(p.pivot[2])})
+			out[i] = pieceFrame{pos: [3]float64{float64(pv.X), float64(pv.Y), float64(pv.Z)}, rot: rot}
+		}
+		return out, nil
+	}
+
+	var frames [][]pieceFrame
+	ends := make([][]pieceFrame, len(clips))
+	vatClips := make([]VATClip, len(clips))
+	for ci, c := range clips {
+		vatClips[ci] = VATClip{Name: c.name, StartRow: len(frames) * rowsPerFrame, FrameCount: len(c.times), FPS: vatClipFPS(c, fps, explicit), Duration: c.duration}
+		var prev []pieceFrame
+		for fi, tSec := range c.times {
+			poseAt(c, tSec)
+			pf, err := samplePieces(c.name, fi, prev)
+			if err != nil {
+				return nil, nil, err
+			}
+			frames = append(frames, pf)
+			prev = pf
+		}
+		poseAt(c, c.duration)
+		end, err := samplePieces(c.name, len(c.times), nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		ends[ci] = end
+	}
+
+	boundsMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	boundsMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, pf := range frames {
+		for _, f := range pf {
+			vatGrowBounds(&boundsMin, &boundsMax, f.pos)
+		}
+	}
+
+	// A clip loops when every vertex of every piece ends where it started.
+	eps := vatLoopEps(boundsMin, boundsMax)
+	for ci := range clips {
+		first := frames[vatClips[ci].StartRow/rowsPerFrame]
+		loop := true
+		for _, tgt := range targets {
+			a, b := first[tgt.piece], ends[ci][tgt.piece]
+			for v := range tgt.vertCount {
+				r := restPositions[tgt.baseVert+v]
+				if vatDist(vatRigidApply(a.rot, a.pos, pieces[tgt.piece].pivot, r), vatRigidApply(b.rot, b.pos, pieces[tgt.piece].pivot, r)) > eps {
+					loop = false
+					break
+				}
+			}
+			if !loop {
+				break
+			}
+		}
+		vatClips[ci].Loop = loop
+	}
+
+	pos := newVATGrid(texWidth, texHeight, [4]float64{0, 0, 0, 1})
+	rot := newVATGrid(texWidth, texHeight, [4]float64{0, 0, 0, 1})
+	for fi, pf := range frames {
+		for pi, f := range pf {
+			x, y := pi%texWidth, fi*rowsPerFrame+pi/texWidth
+			pos.set(x, y, [4]float64{f.pos[0], f.pos[1], f.pos[2], 1})
+			rot.set(x, y, [4]float64{float64(f.rot.X), float64(f.rot.Y), float64(f.rot.Z), float64(f.rot.W)})
+		}
+	}
+
+	res := &VATBakeResult{Metadata: VATMetadata{BoundsMin: boundsMin, BoundsMax: boundsMax}}
+	if strings.HasPrefix(format, "png") {
+		res.PositionImage = pos.png(bitDepth, func(v [4]float64) [4]float64 {
+			n := vatNormalizeBounds([3]float64{v[0], v[1], v[2]}, boundsMin, boundsMax)
+			return [4]float64{n[0], n[1], n[2], 1}
+		})
+		res.RotationImage = rot.png(bitDepth, func(v [4]float64) [4]float64 {
+			return [4]float64{vatClamp01(0.5*v[0] + 0.5), vatClamp01(0.5*v[1] + 0.5), vatClamp01(0.5*v[2] + 0.5), vatClamp01(0.5*v[3] + 0.5)}
+		})
+		return res, vatClips, nil
+	}
+	res.PositionEXR = pos.linear()
+	res.RotationEXR = rot.linear()
+	return res, vatClips, nil
+}
+
+// vatRigidApply moves a rest-pose world point r of a piece with pivot pivot to where rotation q and pivot position pos put it.
+func vatRigidApply(q math3d.Quat, pos, pivot, r [3]float64) [3]float64 {
+	d := q.RotateVec3(math3d.Vec3{X: float32(r[0] - pivot[0]), Y: float32(r[1] - pivot[1]), Z: float32(r[2] - pivot[2])})
+	return [3]float64{pos[0] + float64(d.X), pos[1] + float64(d.Y), pos[2] + float64(d.Z)}
 }
 
 func findVATClip(b *scenemodel.Built, clipName string) (*scenemodel.Model, *gltf.Animation, string, error) {
@@ -634,7 +1071,7 @@ func buildVATStaticGLB(
 	targets []vatPartTarget,
 	restPositions [][3]float64,
 	restNormals [][3]float64,
-	texWidth, texHeight int,
+	uv2 func(vi int, tgt vatPartTarget) math3d.Vec2,
 ) ([]byte, error) {
 	root := scene3d.NewNode("main")
 	built := &scenemodel.Built{
@@ -695,13 +1132,7 @@ func buildVATStaticGLB(
 				nm := restNormals[vi]
 				positions[v] = math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])}
 				normals[v] = math3d.Vec3{X: float32(nm[0]), Y: float32(nm[1]), Z: float32(nm[2])}
-
-				col := vi % texWidth
-				rowOffset := vi / texWidth
-				uv2s[v] = math3d.Vec2{
-					X: float32((float64(col) + 0.5) / float64(texWidth)),
-					Y: float32((float64(rowOffset) + 0.5) / float64(texHeight)),
-				}
+				uv2s[v] = uv2(vi, tgt)
 			}
 
 			// Preserve UV0 (TEXCOORD_0) verbatim when present; otherwise populate zero UV0 so glTF 2.0 writes TEXCOORD_1.

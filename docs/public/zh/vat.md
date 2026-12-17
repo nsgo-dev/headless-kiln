@@ -1,0 +1,71 @@
+---
+title: 顶点动画贴图
+description: 把蒙皮、形变和刚体动画烘焙成游戏着色器可以回放的贴图，并按 vat.json 解码。
+group: 指南
+order: 45
+---
+
+`kiln vat` 把一段动画变成顶点动画贴图（VAT）资源包：一个静止姿态的 `mesh.glb`，一到两张存放每一帧的贴图，以及 `vat.json`。游戏用读取这些贴图的顶点着色器绘制网格，于是人群、倒塌或碎裂的道具都在 GPU 上播放，不需要骨骼，也不需要物理引擎。每个资源包的 `vat.json` 都带有一个 `decode` 块，按该包的模式和格式写明下文的查找方式和数学。
+
+## 软体与刚体
+
+`-mode soft`（默认）每帧每个顶点存一个纹素：位置存在 `pos`，法线存在 `norm`。它适用于一切会变形的东西，从蒙皮角色到形变目标和布料。
+
+`-mode rigid` 每帧每个碎块存一个纹素：碎块枢轴所在的位置存在 `pos`，它相对静止姿态转过的角度以四元数存在 `rot`。一个碎块是一个可绘制对象，它的所有顶点都随它的节点一起运动，例如 `kiln fracture` 或 `kiln destruct` 产出的碎片，或 `kiln rigidbody` 模拟过的刚体。贴图的宽度等于碎块数而不是顶点数，所以一次 200 块、40,000 个顶点的倒塌只需要 200 个纹素宽的贴图。蒙皮或带形变的可绘制对象，以及在片段中缩放发生变化的碎块，会被拒绝；请用软体模式烘焙它们。
+
+```sh
+kiln fracture vase.glb -o shards.glb
+kiln rigidbody shards.glb -ground -o fall.glb
+kiln vat fall.glb -mode rigid -out-dir vase-vat
+```
+
+## 片段
+
+`-clips idle,walk,run` 把多个片段叠进同一张贴图，每个片段从上一个片段结束后的下一行开始。`vat.json` 的 `clips` 表给出每个片段的 `startRow`、`frameCount`、`fps`、`duration` 和 `loop`。当片段的结束姿态与第一帧一致时 `loop` 为 true，此时着色器从最后一帧绕回第一帧，而不是停在最后一帧。所有片段共用一组包围范围和一个网格。
+
+## 格式
+
+| `-format` | 纹素值 | 用途 |
+| --- | --- | --- |
+| `png16`（默认） | 16 位，映射到 `boundsMin`..`boundsMax` | 大多数引擎；相对包围范围误差很小 |
+| `png8` | 8 位，映射 | 移动端，短小或幅度小的运动 |
+| `exr-half` | 原始半精度浮点 | 无需映射的 HDR 导入 |
+| `exr-float` | 原始 32 位浮点 | 大范围下的精确位置 |
+
+每张贴图都要作为线性数据导入，不要当作 sRGB，使用点采样，不要 mipmap 或压缩；PNG 旋转贴图的 alpha 通道存的是四元数的 `w`，所以不能预乘。
+
+## 布局
+
+贴图宽 `texWidth` 个纹素。元素 `i`（软体模式下是顶点，刚体模式下是碎块）位于其所在帧的第 `i % texWidth` 列、第 `i / texWidth` 行，所以比 `-max-width` 更宽的网格每帧占 `rowsPerFrame` 行。片段的第 `f` 帧从第 `clip.startRow + f * rowsPerFrame` 行开始，第 0 行是图像的顶端。
+
+软体模式下，`TEXCOORD_1`（UV2）存每个顶点在第一帧中的纹素中心，着色器只需加上该帧的行偏移。刚体模式下，`TEXCOORD_1`（UV2）存 `(pieceIndex, pivot.x)`，`TEXCOORD_2`（UV3）存 `(pivot.y, pivot.z)`，枢轴是碎块静止姿态包围盒的中心，与 `POSITION` 处于同一空间。`TEXCOORD_0` 保留模型自己的 UV。
+
+## 解码
+
+```glsl
+vec3 rotate(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+
+// frame: wrap with mod() when clip.loop, else clamp to clip.frameCount - 1
+float row = clip.startRow + frame * rowsPerFrame;
+
+// soft
+vec2 uv = uv2 + vec2(0.0, row / texHeight);
+vec3 p = texture(posTex, uv).rgb;                // EXR: raw
+p = boundsMin + p * (boundsMax - boundsMin);     // PNG only
+// -delta bundles: p += position;
+vec3 n = texture(normTex, uv).rgb;               // EXR: raw
+n = normalize(n * 2.0 - 1.0);                    // PNG; EXR: normalize(n)
+
+// rigid
+float i = uv2.x;
+vec3 pivot = vec3(uv2.y, uv3.x, uv3.y);
+vec2 uvr = vec2((mod(i, texWidth) + 0.5) / texWidth, (row + floor(i / texWidth) + 0.5) / texHeight);
+vec3 pivotPos = texture(posTex, uvr).rgb;        // EXR: raw
+pivotPos = boundsMin + pivotPos * (boundsMax - boundsMin); // PNG only
+vec4 q = texture(rotTex, uvr);
+q = normalize(q * 2.0 - 1.0);                    // PNG; EXR: normalize(q)
+vec3 p = pivotPos + rotate(q, position - pivot);
+vec3 n = rotate(q, normal);
+```
+
+要在帧之间混合，就把两帧都解码后插值：位置用线性插值，刚体模式下四元数用归一化线性插值（nlerp）；这样做是安全的，因为每个碎块的四元数在相邻帧之间始终位于同一半球。

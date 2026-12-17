@@ -434,6 +434,30 @@ func EncodeMultiLayerEXR(w io.Writer, width, height int, channels []EXRChannel) 
 	return nil
 }
 
+// WriteLinearEXR writes img atomically to path as an RGBA OpenEXR file, with exact 32-bit FLOAT channels when float is true and HALF channels otherwise.
+func WriteLinearEXR(path string, img *LinearImage, float bool) error {
+	return writeFileAtomic(path, func(w io.Writer) error {
+		return EncodeLinearEXR(w, img, float)
+	})
+}
+
+// EncodeLinearEXR writes img to w as an RGBA OpenEXR file, with exact 32-bit FLOAT channels when float is true and HALF channels otherwise.
+func EncodeLinearEXR(w io.Writer, img *LinearImage, float bool) error {
+	if img == nil || img.Width <= 0 || img.Height <= 0 || len(img.Pix) != img.Width*img.Height*4 {
+		return errors.New("media: invalid LinearImage for OpenEXR encoding")
+	}
+	n := img.Width * img.Height
+	channels := make([]EXRChannel, 4)
+	for c, name := range []string{"R", "G", "B", "A"} {
+		data := make([]float32, n)
+		for i := range n {
+			data[i] = img.Pix[4*i+c]
+		}
+		channels[c] = EXRChannel{Name: name, Data: data, Float32: float}
+	}
+	return EncodeMultiLayerEXR(w, img.Width, img.Height, channels)
+}
+
 // DecodeMultiLayerEXR decodes an uncompressed half-float OpenEXR scanline file and returns all channels keyed by name.
 func DecodeMultiLayerEXR(r io.Reader) (int, int, map[string][]float32, error) {
 	data, err := io.ReadAll(r)
