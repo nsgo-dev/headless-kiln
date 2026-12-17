@@ -3,7 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -16,7 +18,7 @@ import (
 var maskCommand = &command{
 	name:    "mask",
 	args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Run Blender's Mask modifier: keep only the faces weighted to a joint, a set of bones (and their children) or a vertex color channel, or with -invert remove them, for dismemberment pieces, modular body parts and hiding skin under clothes",
+	summary: "Run Blender's Mask modifier: keep only the faces weighted to a joint, a set of bones (and their children), a vertex color channel or a bit of a bitmask attribute such as kiln hidemask's _HIDE, or with -invert remove them, for dismemberment pieces, modular body parts and hiding skin under clothes",
 	define:  defineMask,
 }
 
@@ -32,11 +34,14 @@ func defineMask(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		spec   scene.MaskModifierSpec
 		bones  string
+		bits   string
 		out    string
 		asJSON bool
 	)
 	fs.StringVar(&spec.Group, "group", "", "Vertex Group mode `channel`: joint:<name> (that joint's skin weight) or color:r|g|b|a (a COLOR_0 channel)")
 	fs.StringVar(&bones, "bones", "", "Armature mode: comma-separated joint `names`; a vertex belongs when its weight on any of them passes -threshold")
+	fs.StringVar(&spec.Attr, "attr", "", "Attribute mode: underscore-prefixed FLOAT bitmask vertex `attribute`, such as the _HIDE kiln hidemask writes (.glb input only)")
+	fs.StringVar(&bits, "bit", "", "-attr: comma-separated `bits`, a vertex belonging when it carries any of them, such as the outfits' bits in the hidemask sidecar (default 0)")
 	fs.BoolVar(&spec.Children, "children", false, "-bones: also select every joint under a listed bone")
 	fs.Float64Var(&spec.Threshold, "threshold", 0, "`weight` in [0, 1) a vertex must exceed to belong")
 	fs.BoolVar(&spec.Invert, "invert", false, "keep the faces that do not belong instead")
@@ -54,11 +59,34 @@ func defineMask(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			spec.Bones = names
 		}
+		if strings.TrimSpace(bits) != "" {
+			items, err := parseListFlag("-bit", bits)
+			if err != nil {
+				return usagef("%v", err)
+			}
+			for _, it := range items {
+				n, err := strconv.Atoi(it)
+				if err != nil {
+					return usagef("-bit %q is not a list of integers", bits)
+				}
+				spec.Bits = append(spec.Bits, n)
+			}
+		}
 		if err := scene.ValidateMaskModifierSpec(spec); err != nil {
-			return usagef("mask: %s", strings.NewReplacer("group", "-group", "bones", "-bones", "children", "-children", "threshold", "-threshold").Replace(err.Error()))
+			return usagef("mask: %s", strings.NewReplacer("attribute", "attribute", "Attribute", "Attribute", "group", "-group", "bones", "-bones", "children", "-children", "threshold", "-threshold", "attr", "-attr", "bit", "-bit").Replace(err.Error()))
 		}
 
 		inPath := args[0]
+		if spec.Attr != "" {
+			if !strings.EqualFold(filepath.Ext(inPath), ".glb") {
+				return usagef("-attr reads the attribute from a .glb input, got %q", inPath)
+			}
+			raw, err := os.ReadFile(inPath)
+			if err != nil {
+				return err
+			}
+			spec.GLB = raw
+		}
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		if !isMeshModel(inPath) {
 			stem = sceneBase(inPath)
@@ -97,7 +125,7 @@ func defineMask(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		if rep.TrianglesAfter == 0 {
-			doc.Error = "the mask removed every face; check -group, -bones, -threshold and -invert"
+			doc.Error = "the mask removed every face; check -group, -bones, -attr, -threshold and -invert"
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
@@ -114,8 +142,11 @@ func defineMask(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Bytes = len(data)
 		if !asJSON {
 			sel := rep.Group
-			if rep.Mode == "armature" {
+			switch rep.Mode {
+			case "armature":
 				sel = strings.Join(rep.Bones, ",")
+			case "attribute":
+				sel = fmt.Sprintf("%s bits %s", rep.Attr, strings.Trim(strings.Join(strings.Fields(fmt.Sprint(rep.Bits)), ","), "[]"))
 			}
 			fmt.Fprintf(a.stdout, "%s (%s %s > %g%s: %d -> %d triangles, %d -> %d vertices, %d parts changed, %d removed)\n",
 				out, rep.Mode, sel, rep.Threshold, map[bool]string{true: " inverted", false: ""}[rep.Invert],

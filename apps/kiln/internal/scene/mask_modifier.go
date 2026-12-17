@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// MaskModifierSpec configures ApplyMaskModifier, Blender's Mask modifier. Exactly one of Group (Vertex Group mode) and Bones (Armature mode) is set.
+// MaskModifierSpec configures ApplyMaskModifier, Blender's Mask modifier. Exactly one of Group (Vertex Group mode), Bones (Armature mode) and Attr (Attribute mode) is set.
 type MaskModifierSpec struct {
 	// Group is the vertex group a vertex must belong to: joint:<name> (that joint's skin weight) or color:r|g|b|a (a COLOR_0 channel), as kiln vweight names channels.
 	Group string `json:"group,omitempty"`
@@ -24,6 +24,11 @@ type MaskModifierSpec struct {
 	Threshold float64 `json:"threshold"`
 	// Invert keeps the vertices that do not belong instead.
 	Invert bool `json:"invert,omitempty"`
+	// Attr is the FLOAT bitmask vertex attribute of Attribute mode, such as the _HIDE kiln hidemask writes: a vertex belongs when any of Bits is set in its value (bit 0 when Bits is empty), so one pass removes the skin under every listed outfit.
+	Attr string `json:"attr,omitempty"`
+	Bits []int  `json:"bits,omitempty"`
+	// GLB is the file the scene was loaded from, which Attribute mode reads the attribute from, since NSGo Game does not load custom attributes.
+	GLB []byte `json:"-"`
 }
 
 // MaskModifierReport describes what ApplyMaskModifier kept.
@@ -31,6 +36,8 @@ type MaskModifierReport struct {
 	Mode            string   `json:"mode"`
 	Group           string   `json:"group,omitempty"`
 	Bones           []string `json:"bones,omitempty"`
+	Attr            string   `json:"attr,omitempty"`
+	Bits            []int    `json:"bits,omitempty"`
 	Threshold       float64  `json:"threshold"`
 	Invert          bool     `json:"invert,omitempty"`
 	VerticesBefore  int      `json:"verticesBefore"`
@@ -43,16 +50,31 @@ type MaskModifierReport struct {
 
 // ValidateMaskModifierSpec checks s without a scene.
 func ValidateMaskModifierSpec(s MaskModifierSpec) error {
-	group := strings.TrimSpace(s.Group)
+	group, attr := strings.TrimSpace(s.Group), strings.TrimSpace(s.Attr)
+	modes := 0
+	for _, set := range []bool{group != "", len(s.Bones) > 0, attr != ""} {
+		if set {
+			modes++
+		}
+	}
 	switch {
-	case group == "" && len(s.Bones) == 0:
-		return errors.New("set group (Vertex Group mode) or bones (Armature mode)")
-	case group != "" && len(s.Bones) > 0:
-		return errors.New("group and bones are exclusive: one selects Vertex Group mode, the other Armature mode")
+	case modes == 0:
+		return errors.New("set group (Vertex Group mode), bones (Armature mode) or attr (Attribute mode)")
+	case modes > 1:
+		return errors.New("group, bones and attr are exclusive: each selects one mode")
+	case attr != "" && (!strings.HasPrefix(attr, "_") || len(attr) < 2):
+		return fmt.Errorf("attr %q must be an underscore-prefixed vertex attribute", s.Attr)
+	case len(s.Bits) > 0 && attr == "":
+		return errors.New("bit applies only to attr")
 	case s.Children && len(s.Bones) == 0:
 		return errors.New("children applies only to bones")
 	case math.IsNaN(s.Threshold) || s.Threshold < 0 || s.Threshold >= 1:
 		return fmt.Errorf("threshold %v must be in [0, 1)", s.Threshold)
+	}
+	for _, b := range s.Bits {
+		if b < 0 || b >= HideMaskMaxOutfits {
+			return fmt.Errorf("bit %d must be in [0, %d)", b, HideMaskMaxOutfits)
+		}
 	}
 	if group != "" {
 		if c, err := parseVWeightChannel(group); err != nil || c.kind == vwGroup {
@@ -67,7 +89,7 @@ func ValidateMaskModifierSpec(s MaskModifierSpec) error {
 	return nil
 }
 
-// ApplyMaskModifier runs Blender's Mask modifier on the visible parts of b, as kiln mask does: a vertex belongs when its weight exceeds Threshold, Invert flips that, and a triangle stays only when all three of its corners stay. Vertices no kept triangle uses go with every attribute, joint influence and morph delta they carry; a part left with no triangle is removed. In Armature mode a vertex's weight is its largest weight on the selected joints, so unskinned parts belong nowhere; in Vertex Group mode a part without the joint weighs 0 everywhere and a part without vertex colours 1, as kiln vweight reads them.
+// ApplyMaskModifier runs Blender's Mask modifier on the visible parts of b, as kiln mask does: a vertex belongs when its weight exceeds Threshold (in Attribute mode the weight is 1 where the bit is set, else 0), Invert flips that, and a triangle stays only when all three of its corners stay. Vertices no kept triangle uses go with every attribute, joint influence and morph delta they carry; a part left with no triangle is removed. In Armature mode a vertex's weight is its largest weight on the selected joints, so unskinned parts belong nowhere; in Vertex Group mode a part without the joint weighs 0 everywhere and a part without vertex colours 1, as kiln vweight reads them.
 func ApplyMaskModifier(b *scenemodel.Built, spec MaskModifierSpec) (MaskModifierReport, error) {
 	rep := MaskModifierReport{Threshold: spec.Threshold, Invert: spec.Invert}
 	if b == nil {
@@ -175,6 +197,17 @@ func maskWeights(b *scenemodel.Built, spec MaskModifierSpec, rep *MaskModifierRe
 	if g := strings.TrimSpace(spec.Group); g != "" {
 		rep.Mode, rep.Group = "vertex-group", g
 		return VertexChannelWeights(b, g)
+	}
+	if a := strings.TrimSpace(spec.Attr); a != "" {
+		bits := spec.Bits
+		if len(bits) == 0 {
+			bits = []int{0}
+		}
+		rep.Mode, rep.Attr, rep.Bits = "attribute", a, bits
+		if spec.GLB == nil {
+			return nil, fmt.Errorf("attr %s needs the .glb the scene was loaded from", a)
+		}
+		return VertexAttributeBitWeights(b, spec.GLB, a, bits)
 	}
 	rep.Mode = "armature"
 

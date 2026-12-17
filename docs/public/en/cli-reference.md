@@ -8930,7 +8930,7 @@ kiln namelint [flags] <model.glb | directory>...
 
 ## kiln mask
 
-Run Blender's Mask modifier: keep only the faces weighted to a joint, a set of bones (and their children) or a vertex color channel, or with -invert remove them, for dismemberment pieces, modular body parts and hiding skin under clothes.
+Run Blender's Mask modifier: keep only the faces weighted to a joint, a set of bones (and their children), a vertex color channel or a bit of a bitmask attribute such as kiln hidemask's \_HIDE, or with -invert remove them, for dismemberment pieces, modular body parts and hiding skin under clothes.
 
 ```sh
 kiln mask [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
@@ -8938,6 +8938,8 @@ kiln mask [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-attr attribute` |  | Attribute mode: underscore-prefixed FLOAT bitmask vertex attribute, such as the \_HIDE kiln hidemask writes (.glb input only) |
+| `-bit bits` |  | -attr: comma-separated bits, a vertex belonging when it carries any of them, such as the outfits' bits in the hidemask sidecar (default 0) |
 | `-bones names` |  | Armature mode: comma-separated joint names; a vertex belongs when its weight on any of them passes -threshold |
 | `-children` |  | -bones: also select every joint under a listed bone |
 | `-group channel` |  | Vertex Group mode channel: joint:\<name> (that joint's skin weight) or color:r\|g\|b\|a (a COLOR\_0 channel) |
@@ -8945,6 +8947,28 @@ kiln mask [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (default out/\<name>-mask.glb) |
 | `-threshold weight` |  | weight in \[0, 1) a vertex must exceed to belong |
+
+## kiln hidemask
+
+Compute which body faces each outfit covers in every sampled pose and write them as a per-outfit bitmask vertex attribute (and optionally a COLOR\_0 channel and a sidecar) that kiln mask -attr removes, so skin never pokes through clothes.
+
+```sh
+kiln hidemask [flags] <body.glb|.gltf|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode test` | `faces` | test: faces (corners and centroid along each face normal) or vertices (each vertex along its smoothed normal; a face is hidden when all three corners are) |
+| `-o .glb` |  | output .glb file (default out/\<name>-hidemask.glb) |
+| `-offset metres` | `0.005` | least gap in metres between the body and the garment along the body normal for a point to count as covered |
+| `-out-attr attribute` | `_HIDE` | underscore-prefixed vertex attribute for the bitmask, a FLOAT holding bit N where every face around the vertex is hidden under outfit N |
+| `-outfit models` |  | comma-separated outfit models sharing the body's skeleton by joint name, required; outfit N sets bit N |
+| `-poses poses` | `rest` | sampled poses: rest, all (rest and every clip of the body) or clip=\<name>; a face stays unless covered in every one |
+| `-reach metres` | `0.1` | farthest the garment may lie along the body normal, in metres, and still cover a point |
+| `-samples frames` | `8` | frames sampled evenly across each clip, both ends included |
+| `-sidecar .json` |  | write the hidden face indices per outfit and part, and the kiln mask call for each, to this .json file |
+| `-vcolor-channel channel` |  | also write the single outfit's bit as 1 or 0 into this COLOR\_0 channel: r, g, b or a |
 
 ## kiln knife
 
