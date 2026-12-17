@@ -246,7 +246,7 @@ func skinInverseBind(s *scenemodel.Skin, j int) math3d.Mat4 {
 	return math3d.Mat4Identity()
 }
 
-// levelSkinCut is a reduced level skin ExportLODLevelGLB writes: exported with the joints the level drops appended after its own, so the exporter keeps the whole skeleton, then cut back to its first keep joints (cutLevelSkins).
+// levelSkinCut is a reduced level skin ExportLODLevelGLB writes: exported with the joints the level drops appended after its own, so the exporter keeps the whole skeleton, then cut back to its first keep joints (cutLevelSkins), as NSGo Game's exporter has no way to keep nodes it would prune (https://github.com/nsgo-dev/nsgo-game/issues/4082).
 type levelSkinCut struct {
 	name   string
 	joints []string
