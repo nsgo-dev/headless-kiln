@@ -157,7 +157,10 @@ func TestMirrorBonesCLIRigidUnchanged(t *testing.T) {
 					t.Errorf("rigid report carries %s:\n%s", key, rawDef)
 				}
 			}
-			if strings.ReplaceAll(rawOff, off, def) != rawDef {
+			// The reports carry the paths JSON-encoded, which escapes the backslashes of Windows paths.
+			jsonOff, _ := json.Marshal(off)
+			jsonDef, _ := json.Marshal(def)
+			if strings.ReplaceAll(rawOff, string(jsonOff), string(jsonDef)) != rawDef {
 				t.Errorf("rigid reports differ:\n%s\n%s", rawDef, rawOff)
 			}
 			b1, _ := os.ReadFile(def)

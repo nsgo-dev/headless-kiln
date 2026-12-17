@@ -65,10 +65,13 @@ type mcpTool struct {
 	image string
 }
 
+// mcpMeshExts lists the mesh formats space-separated, which is shorter than the CLI's prose list.
+var mcpMeshExts = strings.NewReplacer(", ", " ", " or ", " ").Replace(meshFormatExts)
+
 // Shared schema properties. Every token of a tool schema costs the calling agent context, so the descriptions say only what the name does not.
 var (
 	mcpPath    = map[string]any{"type": "string", "description": "File, relative to dir"}
-	mcpText    = map[string]any{"type": "string", "description": "Inline YAML for path, left untouched; paths in it resolve from path's directory"}
+	mcpText    = map[string]any{"type": "string", "description": "Inline YAML for path, left untouched; its paths resolve from path's directory"}
 	mcpDir     = map[string]any{"type": "string", "description": "Working directory (default: the server's; a temp dir for text)"}
 	mcpDirFile = map[string]any{"type": "string", "description": "Working directory"}
 	mcpArgs    = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Extra kiln flags"}
@@ -110,7 +113,7 @@ var mcpTools = []mcpTool{
 	{
 		name:  "build",
 		desc:  "Build a *.cad|sculpt|assembly.yaml into a mesh.",
-		props: map[string]any{"out": mcpOut(meshFormatExts + " (default: under out/)"), "preview": mcpOut("PNG preview, also returned")},
+		props: map[string]any{"out": mcpOut(mcpMeshExts + " (default: under out/)"), "preview": mcpOut("PNG preview, also returned")},
 		image: "preview",
 		argv: func(in *mcpInput, file string) ([]string, string, error) {
 			kind := mcpKind(file)
