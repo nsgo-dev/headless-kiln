@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -63,6 +64,14 @@ type bakemapsResult struct {
 	ImportSidecar string `json:"importSidecar,omitempty"`
 	// Tile names the texture axes a -tile bake wraps.
 	Tile string `json:"tile,omitempty"`
+	// SetMode and Sets are the -sets texture sets, each with its own maps and low-poly material.
+	SetMode string              `json:"setMode,omitempty"`
+	Sets    []bakemapsSetResult `json:"sets,omitempty"`
+}
+
+type bakemapsSetResult struct {
+	scene.BakeSetResult
+	MapFiles map[string]string `json:"mapFiles,omitempty"`
 }
 
 func isSculptFile(path string) bool {
@@ -148,6 +157,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		bevelRadius   float64
 		bevelSamples  int
 		bevelSharp    float64
+		setsMode      string
+		setSizeSpec   string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb, or out/<name>-baked-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
@@ -188,6 +199,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&bevelRadius, "bevel-radius", 0, "round the hard edges of the baked surface in the normal maps within this many `metres`, like Blender's Bevel shader node (0 off); with -low and no high-poly input, the low-poly mesh bakes against itself")
 	fs.IntVar(&bevelSamples, "bevel-samples", 64, "fixed-pattern bevel rays per texel `N` (8..256; needs -bevel-radius)")
 	fs.Float64Var(&bevelSharp, "bevel-sharp-angle", 0, "bevel only edges whose faces meet at more than this many `degrees` (0 rounds every edge; needs -bevel-radius)")
+	fs.StringVar(&setsMode, "sets", "", "bake one texture set per low-poly `mode`: material (one per material) or udim (one per UDIM tile, its UVs moved into 0..1), each with its own <set>_<map> maps and a low-poly material keeping the alpha mode and sidedness of the high-poly materials it samples")
+	fs.StringVar(&setSizeSpec, "set-size", "", "comma-separated `name=size` texel sizes of texture sets (material names or UDIM tiles, e.g. body=2048,hair=1024 or 1001=2048) overriding -size; needs -sets")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -359,6 +372,26 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			for _, f := range []string{"target-tris", "decimate", "protect", "unwrap-uv", "lods", "lod-layout"} {
 				if set[f] {
 					return usagef("-%s cannot be used with -tile, which bakes onto a flat plane", f)
+				}
+			}
+		}
+		setMode, err := scene.ParseBakeSetMode(setsMode)
+		if err != nil {
+			return usagef("-sets: %v", err)
+		}
+		var setSizes map[string]int
+		if setSizeSpec != "" {
+			if setMode == "" {
+				return usagef("-set-size needs -sets")
+			}
+			if setSizes, err = scene.ParseBakeSetSizes(setSizeSpec); err != nil {
+				return usagef("-set-size: %v", err)
+			}
+		}
+		if setMode != "" {
+			for _, f := range []string{"tile", "cage", "material-preset", "lods"} {
+				if set[f] {
+					return usagef("-%s cannot be used with -sets, which bakes one map set per texture set", f)
 				}
 			}
 		}
@@ -542,6 +575,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			BevelRadius:       bevelRadius,
 			BevelSamples:      bevelSamples,
 			BevelSharpAngle:   bevelSharp,
+			Sets:              setMode,
+			SetSizes:          setSizes,
 		})
 		if err != nil {
 			return err
@@ -653,20 +688,18 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		if mapSet.MaterialID {
 			doc.IDMode = string(idMode)
 		}
-		if bakeRes.Covered > 0 && doc.UVCoverage < minBakeUVCoverage {
+		if len(bakeRes.Sets) == 0 && bakeRes.Covered > 0 && doc.UVCoverage < minBakeUVCoverage {
 			doc.Diagnostics = append(doc.Diagnostics, lowUVCoverage(doc.UVCoverage, lowPath, texSize, packedSize))
 		}
 
-		if mapsDir != "" {
-			if err := os.MkdirAll(mapsDir, 0o755); err != nil {
-				return err
-			}
-			doc.MapFiles = make(map[string]string, len(bakeRes.Maps))
+		// writeMaps writes one map set's PNGs to -maps-dir as <prefix>_<map>.png.
+		writeMaps := func(prefix string, images map[string]*image.NRGBA, images16 map[string]*image.NRGBA64) (map[string]string, error) {
+			files := make(map[string]string, len(bakeRes.Maps))
 			for _, name := range bakeRes.Maps {
 				var img image.Image
-				if bitDepth == 16 && bakeRes.Images16 != nil && bakeRes.Images16[name] != nil {
-					img = bakeRes.Images16[name]
-				} else if im := bakeRes.Images[name]; im != nil {
+				if bitDepth == 16 && images16 != nil && images16[name] != nil {
+					img = images16[name]
+				} else if im := images[name]; im != nil {
 					img = im
 				}
 				if img == nil {
@@ -674,13 +707,42 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				if normalFormat == normalFormatDirectX && (name == "normal" || name == "bent-normal") {
 					img = flipNormalGreen(img)
-					doc.DirectXMaps = append(doc.DirectXMaps, name)
+					if !slices.Contains(doc.DirectXMaps, name) {
+						doc.DirectXMaps = append(doc.DirectXMaps, name)
+					}
 				}
-				p := filepath.Join(mapsDir, fmt.Sprintf("%s_%s.png", sanitizeFilePart(stem), name))
+				p := filepath.Join(mapsDir, fmt.Sprintf("%s_%s.png", prefix, name))
 				if err := writePNGFile(p, img); err != nil {
-					return err
+					return nil, err
 				}
-				doc.MapFiles[name] = p
+				files[name] = p
+			}
+			return files, nil
+		}
+		if mapsDir != "" {
+			if err := os.MkdirAll(mapsDir, 0o755); err != nil {
+				return err
+			}
+		}
+		if len(bakeRes.Sets) > 0 {
+			doc.SetMode = string(setMode)
+			for _, s := range bakeRes.Sets {
+				if s.Covered > 0 && s.UVCoverage < minBakeUVCoverage {
+					d := lowUVCoverage(s.UVCoverage, lowPath, s.Size, 0)
+					d.Message = "texture set " + s.Name + ": " + d.Message
+					doc.Diagnostics = append(doc.Diagnostics, d)
+				}
+				entry := bakemapsSetResult{BakeSetResult: s}
+				if mapsDir != "" {
+					if entry.MapFiles, err = writeMaps(sanitizeFilePart(s.Name), s.Images, s.Images16); err != nil {
+						return err
+					}
+				}
+				doc.Sets = append(doc.Sets, entry)
+			}
+		} else if mapsDir != "" {
+			if doc.MapFiles, err = writeMaps(sanitizeFilePart(stem), bakeRes.Images, bakeRes.Images16); err != nil {
+				return err
 			}
 		}
 
