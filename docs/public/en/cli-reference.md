@@ -3994,7 +3994,7 @@ kiln cloud [flags]
 
 ## kiln bevel
 
-Apply Blender-style hard-surface edge bevel, shell solidify and face-weighted normals.
+Apply Blender-style hard-surface edge or vertex bevel, shell solidify and face-weighted normals.
 
 ```sh
 kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -4002,6 +4002,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-affect target` | `edges` | bevel target: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1) |
 | `-angle degrees` | `30` | dihedral angle threshold in degrees (0-180) above which sharp manifold edges are beveled |
 | `-clamp-overlap` | `true` | clamp bevel width per part so beveled edges never self-intersect on short edges |
 | `-fill-rim` | `true` | with -solidify, stitch open boundary loops with UV-mapped rim quads |

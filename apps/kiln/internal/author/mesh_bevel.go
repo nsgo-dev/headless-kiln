@@ -48,6 +48,9 @@ type BevelOptions struct {
 	Offset float64
 	// FillRim stitches open boundary loops with UV-mapped rim quads when Solidify > 0.
 	FillRim bool
+
+	// Affect picks edges (the default when empty) or vertices; with vertices, Width is the cut distance along each edge from a corner.
+	Affect BevelAffect
 }
 
 // BevelMetrics holds mesh counts and axis-aligned bounds measured before and after bevel/solidify.
@@ -66,7 +69,9 @@ type BevelReport struct {
 	BeveledEdges   int          `json:"beveledEdges"`
 	BeveledCorners int          `json:"beveledCorners"`
 	RimQuads       int          `json:"rimQuads"`
-	ClampedWidth   float64      `json:"clampedWidth,omitempty"`
+	// BeveledVertices counts corners cut by a vertex bevel.
+	BeveledVertices int     `json:"beveledVertices,omitempty"`
+	ClampedWidth    float64 `json:"clampedWidth,omitempty"`
 }
 
 func (o *BevelOptions) normalize() error {
@@ -88,6 +93,11 @@ func (o *BevelOptions) normalize() error {
 	if math.IsNaN(o.Offset) || math.IsInf(o.Offset, 0) || o.Offset < -1 || o.Offset > 1 {
 		return fmt.Errorf("bevel: offset must be in [-1, 1], got %v", o.Offset)
 	}
+	affect, err := ParseBevelAffect(string(o.Affect))
+	if err != nil {
+		return fmt.Errorf("bevel: %w", err)
+	}
+	o.Affect = affect
 	return nil
 }
 
@@ -162,6 +172,7 @@ func BevelBuilt(b *scenemodel.Built, opts BevelOptions) (BevelReport, error) {
 			total.BeveledEdges += rep.BeveledEdges
 			total.BeveledCorners += rep.BeveledCorners
 			total.RimQuads += rep.RimQuads
+			total.BeveledVertices += rep.BeveledVertices
 			if rep.ClampedWidth > 0 && (total.ClampedWidth == 0 || rep.ClampedWidth < total.ClampedWidth) {
 				total.ClampedWidth = rep.ClampedWidth
 			}
@@ -220,8 +231,15 @@ func bevelSeamMesh(sm *seamMesh, opts BevelOptions) BevelReport {
 		strengths = s
 	}
 
-	// 2. Edge bevel.
-	if opts.Width > 0 {
+	// 2. Edge or vertex bevel.
+	if opts.Width > 0 && opts.Affect == BevelAffectVertices {
+		beveledVertices, clampedWidth, s := vertexBevelSeamMesh(sm, opts)
+		rep.BeveledVertices = beveledVertices
+		rep.ClampedWidth = clampedWidth
+		if s != nil {
+			strengths = s
+		}
+	} else if opts.Width > 0 {
 		beveledEdges, beveledCorners, clampedWidth, s := edgeBevelSeamMesh(sm, opts)
 		rep.BeveledEdges = beveledEdges
 		rep.BeveledCorners = beveledCorners
@@ -244,7 +262,7 @@ func bevelSeamMesh(sm *seamMesh, opts BevelOptions) BevelReport {
 			hardAngle = opts.AngleDeg
 		}
 		applyBevelWeightedNormals(sm, strengths, hardAngle)
-	} else if rep.BeveledEdges > 0 || rep.RimQuads > 0 {
+	} else if rep.BeveledEdges > 0 || rep.BeveledVertices > 0 || rep.RimQuads > 0 {
 		// Recompute clean normals for newly generated bevel/solidify faces.
 		recomputeSmoothNormals(sm)
 	}

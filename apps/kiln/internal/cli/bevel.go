@@ -19,7 +19,7 @@ import (
 var bevelCommand = &command{
 	name:    "bevel",
 	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Apply Blender-style hard-surface edge bevel, shell solidify and face-weighted normals",
+	summary: "Apply Blender-style hard-surface edge or vertex bevel, shell solidify and face-weighted normals",
 	define:  defineBevel,
 }
 
@@ -44,6 +44,7 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 		solidify        float64
 		offset          float64
 		fillRim         bool
+		affectStr       string
 		asJSON          bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-beveled.glb)")
@@ -55,6 +56,7 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&solidify, "solidify", 0, "shell solidify thickness in `metres` (0 disables; > 0 thickens open sheets into closed solid volumes before beveling)")
 	fs.Float64Var(&offset, "offset", author.DefaultSolidifyOffset, "solidify offset bias `f` in [-1, 1] (-1 inward, 0 centered, 1 outward)")
 	fs.BoolVar(&fillRim, "fill-rim", true, "with -solidify, stitch open boundary loops with UV-mapped rim quads")
+	fs.StringVar(&affectStr, "affect", string(author.BevelAffectEdges), "bevel `target`: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -75,6 +77,10 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(offset) || math.IsInf(offset, 0) || offset < -1 || offset > 1 {
 			return usagef("-offset must be in [-1, 1], got %v", offset)
+		}
+		affect, err := author.ParseBevelAffect(affectStr)
+		if err != nil {
+			return usagef("-affect: %v", err)
 		}
 		if width == 0 && solidify == 0 && !weightedNormals {
 			return usagef("bevel needs at least one active operation (-width > 0, -solidify > 0, or -weighted-normals)")
@@ -117,6 +123,7 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 			Solidify:        solidify,
 			Offset:          offset,
 			FillRim:         fillRim,
+			Affect:          affect,
 		})
 		if err != nil {
 			return err
@@ -162,7 +169,14 @@ func defineBevel(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.File = out
 		doc.Bytes = len(outBytes)
 
-		if !asJSON {
+		if !asJSON && affect == author.BevelAffectVertices {
+			fmt.Fprintf(a.stdout,
+				"%s (verts %d->%d, tris %d->%d, beveled-vertices %d, rim-quads %d, %d bytes)\n",
+				out,
+				rep.Before.Vertices, rep.After.Vertices,
+				rep.Before.Triangles, rep.After.Triangles,
+				rep.BeveledVertices, rep.RimQuads, doc.Bytes)
+		} else if !asJSON {
 			fmt.Fprintf(a.stdout,
 				"%s (verts %d->%d, tris %d->%d, beveled-edges %d, corners %d, rim-quads %d, %d bytes)\n",
 				out,
