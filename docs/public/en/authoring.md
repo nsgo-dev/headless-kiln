@@ -2407,7 +2407,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `scaled-joint` | anim | error | An ik track's upper joint has a non-uniform scale. |
 | `anim-rejected` | anim | error | NSGo Game's timeline player refuses a track, such as a 2D action or a `useCamera` target that is not a camera; the message is the player's. |
 | `anim-unsupported` | anim | warning or error | A clip that needs what only game code supplies: a `state` clip or a `move3d` clip's `state` (warning; the clip changes nothing else), or a `simulation` track, which needs a physics world (error). |
-| `pivot-off-axis` | anim | warning | An object an animation spins (one rotation keyed over at least a full turn) is off the centre of what it turns, so it wobbles; comes with `suggest`. |
+| `pivot-off-axis` | anim | warning | An object an animation spins (one rotation keyed over at least a full turn) is off the centre of what it turns, so it wobbles; comes with `suggest`. A spin its parents cancel, such as a pedal kept level against its crank, does not wobble and is not reported. |
 | `retarget-unmapped` | anim | warning | `kiln retarget`: a humanoid role maps to a target bone but not to a source bone, so that bone keeps its rest pose. |
 | `retarget-dropped-channel` | anim | warning | `kiln retarget`: the source clips move bones that map to no humanoid role or to one the target lacks, so their motion is not carried over. |
 | `ik-unreachable` | sweep | warning | Frames where the target is out of the chain's reach, with the largest overshoot. |

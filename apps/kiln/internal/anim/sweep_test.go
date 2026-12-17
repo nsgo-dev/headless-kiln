@@ -549,6 +549,45 @@ func TestPivotOffAxis(t *testing.T) {
 	}
 }
 
+// Pedals that counter-rotate against their crank stay level, so a foot off a pedal's axis is carried round without wobbling, and the crank, which carries each pedal's pivot, stays centred; the same pedal spun on its own still wobbles.
+func TestPivotOffAxisLevel(t *testing.T) {
+	sceneText := readFile(t, sweepScene)
+	shoe := func(side string) string {
+		return "                  - id: pedal_" + side + "_shoe\n                    x: 0.12\n                    \"y\": 0.05\n                    scaleX: 0.25\n                    scaleY: 0.08\n                    scaleZ: 0.1\n                    mesh: box\n"
+	}
+	shod := strings.Replace(sceneText, "                  - id: pedal_r_foot\n", shoe("r")+"                  - id: pedal_r_foot\n", 1)
+	shod = strings.Replace(shod, "                    mesh: box\n              - id: pedal_r\n", "                    mesh: box\n"+shoe("l")+"              - id: pedal_r\n", 1)
+	if strings.Count(shod, "_shoe") != 2 {
+		t.Fatal("the fixture edit did not apply")
+	}
+	run := func(text string, files map[string]string) []diag.Diagnostic {
+		t.Helper()
+		files["test.cutscene.yaml"] = text
+		dir := project(t, files)
+		if err := os.WriteFile(filepath.Join(dir, "sweep.scene.yaml"), []byte(shod), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		c, ds, err := Load(filepath.Join(dir, "test.cutscene.yaml"), loadScene(t, filepath.Join(dir, "sweep.scene.yaml")), Options{})
+		if err != nil || len(ds) != 0 {
+			t.Fatalf("Load: %v %v", err, ds)
+		}
+		_, ds = Sweep(c, nil)
+		return ds
+	}
+
+	level := pedalling + "  - {target: pedal_l, property: rotZ, keys: [{time: 0, value: 0}, {time: 2, value: 12.566371}]}\n"
+	if ds := run(header+pedalTrack, map[string]string{"pedal.animation.yaml": level}); len(ds) != 0 {
+		t.Errorf("level pedals: %v", codes(ds))
+	}
+
+	alone := animation("2", false, `{target: pedal_r, property: rotZ, keys: [{time: 0, value: 0}, {time: 2, value: 6.2831855}]}`)
+	ds := run(header+animTrack("spin", "bike", "spin.animation.yaml"), map[string]string{"spin.animation.yaml": alone})
+	d := only(t, ds, diag.CodePivotOffAxis)
+	if d.Object != "pedal_r" || d.Suggest == nil || d.Suggest.PosDelta[0] <= 0 {
+		t.Errorf("pedal spun alone: %+v", d)
+	}
+}
+
 // poseGolden is the JSON form of testdata/golden/*.pose.json: the world transform of every object, in document order, at a few times.
 type poseGolden struct {
 	Scene    string   `json:"scene"`

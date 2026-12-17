@@ -32,6 +32,8 @@ const (
 	SeamScaleTol  = 1e-4
 	// PivotOffFrac is the pivot-off-axis threshold, as a fraction of the spun geometry's radius.
 	PivotOffFrac = 0.03
+	// PivotLevelDeg is how far, in degrees, the off-axis offset of a spun object may turn in world space over the clip and still count as held level: a spin its ancestors cancel, such as a pedal counter-rotating against its crank, carries its geometry round without turning it, so it does not wobble.
+	PivotLevelDeg = 45.0
 )
 
 // Analysis is what Sweep measured over every frame of the clip. Its JSON form is the "animation" object of kiln inspect; Tracks are emitted separately as "tracks".
@@ -76,7 +78,7 @@ type SeamStats struct {
 }
 
 // Sweep poses every frame of the clip with the timeline player and reports what would look wrong in the rendered animation, as warnings located in the cutscene or the animation file:
-//   - pivot-off-axis: an object an animation spins (one rotation property keyed over at least a full turn) is not centred on its spin axis, so it wobbles; it carries a suggest.posDelta for the object.
+//   - pivot-off-axis: an object an animation spins (one rotation property keyed over at least a full turn) is not centred on its spin axis, so it wobbles; it carries a suggest.posDelta for the object. A spin its ancestors cancel, so that the object stays level in world space, does not wobble and is not reported.
 //   - ik-unreachable, ik-near-limit, ik-flip and ik-error: per ik clip, with the frames they happen in.
 //   - cycle-seam: an animation that loops inside its clip does not end where it starts, so it jumps each time it repeats.
 //   - extrapolate-held: a track with a non-constant extrapolate mode in an animation a clip plays past its length without looping, so the track stops at length.
@@ -96,7 +98,7 @@ func Sweep(c *Clip, track []string) (*Analysis, []diag.Diagnostic) {
 
 	c.Reset()
 	defer c.Reset()
-	w.pivots()
+	pivots := w.pivots()
 	chains := w.chains()
 
 	for n := 1; n <= c.Frames; n++ {
@@ -104,6 +106,9 @@ func Sweep(c *Clip, track []string) (*Analysis, []diag.Diagnostic) {
 		c.Pose(t)
 		for i := range chains {
 			chains[i].frame(n, t, c.Length())
+		}
+		for i := range pivots {
+			pivots[i].frame()
 		}
 		for _, tn := range tracked {
 			p := tn.node.WorldMatrix().TransformPoint(math3d.Vec3{}) // where it is drawn; see pos
@@ -118,6 +123,9 @@ func Sweep(c *Clip, track []string) (*Analysis, []diag.Diagnostic) {
 		}
 		a.IK[i] = k.stats()
 		w.ikDiags(k)
+	}
+	for i := range pivots {
+		w.pivotDiag(&pivots[i])
 	}
 	w.cycleSeams()
 	w.extrapolateHeld()
@@ -217,8 +225,33 @@ func (w *sweeper) keyedTracks() []keyed {
 	return out
 }
 
-// pivots reports pivot-off-axis for every object an animation spins, whose geometry is centred off its spin axis. A spin is one of rotX, rotY and rotZ keyed over at least a full turn, with the object's other two rotation properties not keyed. It runs in the rest pose; the geometry's bounds are taken in the object's own space, so they do not depend on the pose.
-func (w *sweeper) pivots() {
+// offAxis is an object an animation spins whose geometry is centred off its spin axis, and how far that offset turns in world space over the clip.
+type offAxis struct {
+	first  keyed
+	id     string
+	prop   string
+	n      *scene3d.Node
+	off    math3d.Vec3 // from the axis to the geometry's centre, in the object's own space
+	delta  math3d.Vec3 // off in the parent's space at rest, the move that centres the geometry
+	radius float64
+	// dir is the offset's world direction at the first frame; minCos is the smallest cosine between it and the offset's world direction at any frame.
+	dir    math3d.Vec3
+	minCos float64
+	posed  bool
+}
+
+// frame measures the offset's world direction in the current pose.
+func (p *offAxis) frame() {
+	d := p.n.WorldMatrix().TransformDir(p.off).Norm()
+	if !p.posed {
+		p.dir, p.minCos, p.posed = d, 1, true
+		return
+	}
+	p.minCos = min(p.minCos, float64(d.Dot(p.dir)))
+}
+
+// pivots returns every object an animation spins whose geometry is centred off its spin axis. A spin is one of rotX, rotY and rotZ keyed over at least a full turn, with the object's other two rotation properties not keyed. It runs in the rest pose; the geometry's bounds are taken in the object's own space (spunBounds), so they do not depend on the pose. Whether the offset turns in world space is measured as the clip plays (offAxis.frame), and pivotDiag reports the ones that do.
+func (w *sweeper) pivots() []offAxis {
 	type spin struct {
 		first    keyed
 		props    []string
@@ -244,46 +277,84 @@ func (w *sweeper) pivots() {
 			s.min, s.max = min(s.min, float64(key.Value)), max(s.max, float64(key.Value))
 		}
 	}
+	// spun maps every spun object to the property that spins it.
+	spun := map[*scene3d.Node]string{}
+	var ids []string
 	for _, id := range order {
 		s := spins[id]
 		if len(s.props) != 1 || s.max-s.min < 2*math.Pi-1e-3 {
 			continue
 		}
-		n := w.c.node(id)
-		if n == nil {
-			continue
+		if n := w.c.node(id); n != nil {
+			spun[n] = s.props[0]
+			ids = append(ids, id)
 		}
-		inv, ok := n.WorldMatrix().Inverse()
-		if !ok {
-			continue
-		}
-		b := math3d.AABBEmpty()
-		n.Walk(func(d *scene3d.Node) bool {
-			if !d.LocalBounds.Empty() {
-				b = b.Union(d.LocalBounds.Transform(inv.Mul(d.WorldMatrix())))
-			}
-			return true
-		})
-		if b.Empty() {
+	}
+	var out []offAxis
+	for _, id := range ids {
+		s, n := spins[id], w.c.node(id)
+		b, ok := spunBounds(n, spun)
+		if !ok || b.Empty() {
 			continue
 		}
 		radius := float64(b.Size().Len()) / 2
-		axis := spinAxis(n, s.props[0])
-		c := b.Center()
-		off := c.Sub(axis.Scale(c.Dot(axis)))
-		dist := float64(off.Len())
-		if radius == 0 || dist <= PivotOffFrac*radius {
+		off := offAxisOf(b, spinAxis(n, s.props[0]))
+		if radius == 0 || float64(off.Len()) <= PivotOffFrac*radius {
 			continue
 		}
-		delta, off := snap(n.Local.TransformDir(off)), snap(off)
-		af := s.first.af
-		d := w.warnIn(af.File, af.Data, diag.CodePivotOffAxis, loaderr.Join(loaderr.Path("tracks", s.first.k), "property"), id,
-			fmt.Sprintf("the geometry under %q is centred %.3g m off the axis its %s spins about (%.0f%% of its %.3g m radius), so it wobbles as it turns", id, dist, s.props[0], 100*dist/radius, radius),
-			fmt.Sprintf("move %q by %s in its parent's space and each of its children by %s, so the axis runs through the geometry's centre and the geometry stays where it is", id, fmtVec(delta), fmtVec(snap(off.Neg()))),
-			nil)
-		d.Stage = diag.StageAnim
-		d.Suggest = &diag.Suggest{Object: id, PosDelta: [3]float32{delta.X, delta.Y, delta.Z}}
+		out = append(out, offAxis{first: s.first, id: id, prop: s.props[0], n: n, off: off, delta: n.Local.TransformDir(off), radius: radius})
 	}
+	return out
+}
+
+// spunBounds returns the bounds of the geometry under n in n's own space. A spun descendant turns on its own, as a pedal counter-rotates against its crank, so its geometry is not fixed to n: it counts with its bounds centred on its own spin axis, about the pivot that n carries round, and whether it is centred there is that descendant's own check. ok is false when n's world matrix is singular.
+func spunBounds(n *scene3d.Node, spun map[*scene3d.Node]string) (b math3d.AABB, ok bool) {
+	inv, ok := n.WorldMatrix().Inverse()
+	if !ok {
+		return b, false
+	}
+	b = math3d.AABBEmpty()
+	var add func(d *scene3d.Node)
+	add = func(d *scene3d.Node) {
+		m := inv.Mul(d.WorldMatrix())
+		if prop, isSpun := spun[d]; isSpun && d != n {
+			if db, ok := spunBounds(d, spun); ok && !db.Empty() {
+				off := offAxisOf(db, spinAxis(d, prop))
+				b = b.Union(math3d.AABB{Min: db.Min.Sub(off), Max: db.Max.Sub(off)}.Transform(m))
+			}
+			return
+		}
+		if !d.LocalBounds.Empty() {
+			b = b.Union(d.LocalBounds.Transform(m))
+		}
+		for _, c := range d.Children() {
+			add(c)
+		}
+	}
+	add(n)
+	return b, true
+}
+
+// offAxisOf returns the part of b's centre off the unit axis through the origin.
+func offAxisOf(b math3d.AABB, axis math3d.Vec3) math3d.Vec3 {
+	c := b.Center()
+	return c.Sub(axis.Scale(c.Dot(axis)))
+}
+
+// pivotDiag reports pivot-off-axis for p unless its offset stayed within PivotLevelDeg of its first direction in world space, which means its ancestors cancel the spin.
+func (w *sweeper) pivotDiag(p *offAxis) {
+	if p.posed && p.minCos >= math.Cos(PivotLevelDeg*math.Pi/180) {
+		return
+	}
+	id, dist, radius := p.id, float64(p.off.Len()), p.radius
+	delta, off := snap(p.delta), snap(p.off)
+	af := p.first.af
+	d := w.warnIn(af.File, af.Data, diag.CodePivotOffAxis, loaderr.Join(loaderr.Path("tracks", p.first.k), "property"), id,
+		fmt.Sprintf("the geometry under %q is centred %.3g m off the axis its %s spins about (%.0f%% of its %.3g m radius), so it wobbles as it turns", id, dist, p.prop, 100*dist/radius, radius),
+		fmt.Sprintf("move %q by %s in its parent's space and each of its children by %s, so the axis runs through the geometry's centre and the geometry stays where it is", id, fmtVec(delta), fmtVec(snap(off.Neg()))),
+		nil)
+	d.Stage = diag.StageAnim
+	d.Suggest = &diag.Suggest{Object: id, PosDelta: [3]float32{delta.X, delta.Y, delta.Z}}
 }
 
 // spinAxis returns, in the object's own space, the axis that keying prop (rotX, rotY or rotZ) turns n about. The scene's rotation is Rz·Ry·Rx of rotX, rotY and rotZ, so rotX turns about the object's own X, rotY about Rx⁻¹·Y and rotZ about Rx⁻¹·Ry⁻¹·Z.
