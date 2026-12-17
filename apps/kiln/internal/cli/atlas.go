@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -98,7 +99,7 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .glb, got %q", out)
 		}
 
-		sc, ds, err := loadMeshInput(modelPath)
+		sc, ds, msft, err := loadAtlasInput(modelPath)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -159,8 +160,11 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.AtlasFiles = files
 		}
 
-		// Coarser detail levels, which carry the atlas UVs too, are written as kiln glbopt writes a chain: each level a <node>_LOD<n> sibling, with its thresholds in the import sidecar.
+		// Coarser detail levels, which carry the atlas UVs too, are written as kiln glbopt writes a chain: each level a <node>_LOD<n> sibling, or an MSFT_lod alternate with its screen coverage when the input's were, with its thresholds in the import sidecar.
 		lods := scene.UnpackPartLODs(sc.Built)
+		if msft.MSFT && lods.Levels >= 2 {
+			lods.MSFT, lods.Levels, lods.Coverage = true, msft.Levels, msft.Coverage
+		}
 
 		var modelAnims []scenemodel.GLBAnimation
 		modelClips, _ := scene.ModelClips(sc.Built, 30)
@@ -197,6 +201,39 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// loadAtlasInput is loadMeshInput for kiln atlas. NSGo Game loads <node>_LOD<n> chains into Part.LODs, which BuildMaterialAtlas maps onto the atlas with their part, but not MSFT_lod alternates (https://github.com/nsgo-dev/nsgo-game/issues/3918): a .glb with those loads as kiln glbopt loads it, each level a drawable of its own, and its levels become Part.LODs again (scene.PackLODDrawables). It returns the chains the file held, whose MSFT_lod layout and screen coverage the written file keeps, with a warning for each chain whose levels could not follow their part.
+func loadAtlasInput(path string) (*scene.Scene, []diag.Diagnostic, scene.GLBLODChains, error) {
+	var none scene.GLBLODChains
+	if !strings.EqualFold(filepath.Ext(path), ".glb") {
+		sc, ds, err := loadMeshInput(path)
+		return sc, ds, none, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		sc, ds, err := loadMeshInput(path)
+		return sc, ds, none, err
+	}
+	unpacked, chains, err := scene.UnpackGLBLODs(data)
+	if err != nil || !chains.MSFT || len(chains.Bases) == 0 {
+		sc, ds, err := loadMeshInput(path)
+		return sc, ds, none, err
+	}
+	sc, ds, err := loadUnpackedGLB(path, unpacked)
+	if sc == nil || sc.Built == nil {
+		return sc, ds, chains, err
+	}
+	if dropped := scene.PackLODDrawables(sc.Built); len(dropped) > 0 {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeLODSkipped,
+			Stage:    diag.StageMesh,
+			Message:  fmt.Sprintf("%s keep only their finest detail level, as their coarser levels do not draw the same parts with the same materials and skin", strings.Join(dropped, ", ")),
+			Fix:      "generate LODs from the atlased model with kiln lod",
+		})
+	}
+	return sc, ds, chains, err
 }
 
 // parseAtlasMaps parses -maps: a comma-separated list of the extra atlas maps emissive and opacity, optionally led by +.

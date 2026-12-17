@@ -34,9 +34,15 @@ func loadGLBOptInput(path string) (*scene.Scene, []diag.Diagnostic, scene.GLBLOD
 		// A file kiln cannot read as a binary glTF is left to the loader to report.
 		return plain()
 	}
+	sc, ds, err := loadUnpackedGLB(path, unpacked)
+	return sc, ds, chains, err
+}
+
+// loadUnpackedGLB loads unpacked, the .glb at path as scene.UnpackGLBLODs laid out its LOD chains, with path's import sidecar without its lods, which name the levels by the names they load without.
+func loadUnpackedGLB(path string, unpacked []byte) (*scene.Scene, []diag.Diagnostic, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return nil, nil, scene.GLBLODChains{}, err
+		return nil, nil, err
 	}
 	dir, name := filepath.Dir(abs), filepath.Base(abs)
 	files := map[string][]byte{name: unpacked}
@@ -49,7 +55,7 @@ func loadGLBOptInput(path string) (*scene.Scene, []diag.Diagnostic, scene.GLBLOD
 	stem := sanitizeFilePart(strings.TrimSuffix(name, filepath.Ext(name)))
 	wrapper := filepath.Join(dir, "_kiln_mesh_wrapper.scene.yaml")
 	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(stem, stem, name), scene.LoadOptions{FS: scene.ReplaceFS(os.DirFS(dir), files)})
-	return sc, scene.WrappedModelDiagnostics(wrapper, path, ds), chains, err
+	return sc, scene.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 
 // writeGLBOptLODSidecar sets the LOD thresholds of out, the optimized file of the .glb at in whose chain is chains, in out's import sidecar, as kiln mesh -lods does: the MSFT_screencoverage of an MSFT_lod chain, naming the levels of first, else what in's sidecar sets or NSGo Game's defaults. It returns the sidecar's path, or "" without a chain.
