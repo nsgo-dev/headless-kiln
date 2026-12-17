@@ -780,7 +780,9 @@ func fbxFileName(s string) string {
 	}, s)
 }
 
-// fbxFrameRate is the frame rate of the first clip's keys, rounded to whole frames per second, 0 without one.
+// FBXFrameRate is the frame rate an .fbx of anims is written at: that of the first clip's keys, rounded to whole frames per second, 0 without one.
+func FBXFrameRate(anims []scenemodel.GLBAnimation) float64 { return fbxFrameRate(anims) }
+
 func fbxFrameRate(anims []scenemodel.GLBAnimation) float64 {
 	for _, a := range anims {
 		if len(a.Times) >= 2 {

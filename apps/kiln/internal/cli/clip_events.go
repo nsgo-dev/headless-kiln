@@ -17,7 +17,7 @@ import (
 )
 
 func init() {
-	clipFlags[anim.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "feet", "map"}
+	clipFlags[anim.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "feet", "map", "export", "curves"}
 	clipFlags[anim.ClipBlend2D] = []string{"clips", "duration"}
 }
 
@@ -29,6 +29,8 @@ type clipEventsFlags struct {
 	shift         float64
 	autoFootsteps bool
 	feet          string
+	export        string
+	curves        string
 }
 
 func (f *clipEventsFlags) register(fs *flag.FlagSet) {
@@ -38,6 +40,8 @@ func (f *clipEventsFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&f.clear, "clear", false, "events: remove all existing events before applying -add or -auto-footsteps")
 	fs.Float64Var(&f.shift, "shift", 0, "events: shift existing event timestamps by `seconds`, clamped to [0, duration]")
 	fs.BoolVar(&f.autoFootsteps, "auto-footsteps", false, "events: detect left/right foot plant onsets and insert footstep_l and footstep_r events")
+	fs.StringVar(&f.export, "export", "", "events: write the clips' events for an engine's importer to -o instead of editing them: `unity` (a ModelImporter clipAnimations fragment for the model's .meta), unreal (a sidecar JSON and the editor Python script that applies it) or godot (an AnimationLibrary .tres); every clip, or the -clip one")
+	fs.StringVar(&f.curves, "curves", "", "events -export: comma-separated rootmotion -curve `files` whose velocity, speed and yaw-rate curves go with their clips as float curves")
 	fs.StringVar(&f.feet, "feet", "", "events: comma-separated foot `joints` -auto-footsteps tracks, any nodes, marking each where it is lowest and nearly still horizontally (default: the rig's left and right feet)")
 }
 
@@ -68,6 +72,12 @@ func (f *clipEventsFlags) run(a *app, fs *flag.FlagSet, op, in, out, name, src, 
 }
 
 func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, fps int, shiftSet, outSet, asJSON bool) error {
+	if f.export != "" {
+		return f.runExport(a, in, out, src, fps, shiftSet, asJSON)
+	}
+	if f.curves != "" {
+		return usagef("clip events: -curves needs -export")
+	}
 	if strings.TrimSpace(src) == "" {
 		return usagef("clip events needs -clip, the clip to inspect or edit")
 	}
@@ -188,6 +198,71 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 			summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
 		}
 		fmt.Fprintf(a.stdout, "%s (%s: %s)\n", out, name, summary)
+	}
+	return a.finish(asJSON, &doc, &doc.result)
+}
+
+// runExport writes the clip events of in for an engine's importer.
+func (f *clipEventsFlags) runExport(a *app, in, out, src string, fps int, shiftSet, asJSON bool) error {
+	if err := checkEngine("export", f.export); err != nil {
+		return err
+	}
+	if f.list || strings.TrimSpace(f.add) != "" || strings.TrimSpace(f.remove) != "" || f.clear || shiftSet || f.autoFootsteps {
+		return usagef("clip events: -export reads the events as they are, so it cannot be combined with -list, -add, -remove, -clear, -shift or -auto-footsteps")
+	}
+	if out == "" {
+		out = engineEventsPath(in, f.export)
+	}
+	if want := anim.EngineEventsExt(f.export); !strings.EqualFold(filepath.Ext(out), want) {
+		return usagef("-o %q must end with %s for -export %s", out, want, f.export)
+	}
+
+	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: anim.ClipEvents, Input: in, Clip: src}
+	fail := func(err error) error {
+		doc.Error = err.Error()
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+	curves, err := loadRootMotionCurves("curves", f.curves)
+	if err != nil {
+		return fail(err)
+	}
+	glb, err := os.ReadFile(in)
+	if err != nil {
+		return fail(err)
+	}
+	model, err := gltf.Load(glb, nil)
+	if err != nil {
+		return fail(fmt.Errorf("load %s: %w", in, err))
+	}
+	clips, err := anim.EngineClipsFromGLTF(model)
+	if err != nil {
+		return fail(err)
+	}
+	if err := anim.AttachRootMotionCurves(clips, curves); err != nil {
+		return fail(err)
+	}
+	if src != "" {
+		i := slices.IndexFunc(clips, func(c anim.EngineClip) bool { return c.Name == src })
+		if i < 0 {
+			return fail(fmt.Errorf("the model has no clip %q", src))
+		}
+		clips = clips[i : i+1]
+	}
+	rate := anim.GLTFFrameRate(model)
+	if rate == 0 {
+		rate = float64(fps)
+	}
+	files, err := writeEngineEvents(f.export, clips, anim.EngineEventsOptions{Model: filepath.Base(in), FPS: rate}, out)
+	if err != nil {
+		return fail(err)
+	}
+	doc.Output, doc.Sidecars = out, files[1:]
+	events := 0
+	for _, c := range clips {
+		events += len(c.Events)
+	}
+	if !asJSON {
+		fmt.Fprintf(a.stdout, "%s (%s: %d clips, %d events)\n", strings.Join(files, ", "), f.export, len(clips), events)
 	}
 	return a.finish(asJSON, &doc, &doc.result)
 }

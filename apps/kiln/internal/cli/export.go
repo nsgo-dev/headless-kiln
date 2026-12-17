@@ -131,6 +131,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		quantAnim  bool
 		meshoptEXT bool
 		meshoptKHR bool
+		eventsFor  string
+		eventsRM   string
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
@@ -149,6 +151,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&quantAnim, "quantize-anim", false, "store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float")
 	fs.BoolVar(&meshoptEXT, "meshopt", false, "compress a .glb's geometry, skin and animation buffers with EXT_meshopt_compression after every other pass, which the file then lists as required: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter")
 	fs.BoolVar(&meshoptKHR, "meshopt-khr", false, "as -meshopt with KHR_meshopt_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support")
+	fs.StringVar(&eventsFor, "events-sidecar", "", "also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -export does: `unity` (<stem>.events.unity.yaml), unreal (<stem>.events.unreal.json and .py) or godot (<stem>.events.tres)")
+	fs.StringVar(&eventsRM, "events-curves", "", "-events-sidecar: comma-separated rootmotion -curve `files` whose velocity, speed and yaw-rate curves go with their clips as float curves")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -230,6 +234,20 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if set["clip"] && (set["t"] || set["frame"]) {
 			return usagef("-clip cannot be combined with static pose flags -t or -frame")
+		}
+		if eventsFor != "" {
+			if err := checkEngine("events-sidecar", eventsFor); err != nil {
+				return err
+			}
+			if format != "glb" && format != "fbx" {
+				return usagef("-events-sidecar needs a .glb or .fbx output, not .%s", format)
+			}
+		} else if eventsRM != "" {
+			return usagef("-events-curves needs -events-sidecar")
+		}
+		eventCurves, err := loadRootMotionCurves("events-curves", eventsRM)
+		if err != nil {
+			return err
 		}
 		texOpts, err := textures.options(format)
 		if err != nil {
@@ -347,6 +365,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				for _, mc := range modelClips {
 					a := mc.Animation
+					a.Events = mc.Events
 					if usedNames[a.Name] {
 						a.Name = mc.Object + "/" + a.Name
 					}
@@ -381,12 +400,16 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			var left []scenemodel.GLBAnimation
 			modelClips, _ := scene.ModelClips(rsc.Built, fps)
 			for _, mc := range modelClips {
-				left = append(left, mc.Animation)
+				a := mc.Animation
+				a.Events = mc.Events
+				left = append(left, a)
 			}
 			return rsc.Built, left, nil
 		}
 		// built is the scene the .fbx and USD encoders write, and materials names its materials: -deform-only's read-back .glb keeps the names only in the file.
 		built, materials := sc.Built, scene.MaterialNames(sc)
+		// written are the clips the .glb or .fbx holds, whose events -events-sidecar writes.
+		var written []scenemodel.GLBAnimation
 
 		switch format {
 		case "glb", "fbx":
@@ -416,6 +439,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					doc.AnimationNames = append(doc.AnimationNames, a.Name)
 				}
 				doc.Animations = len(anims)
+				written = anims
 				opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))})
 				if outBytes, sidecars, doc.Triangles, err = scene.EncodeFBX(built, anims, opts); err != nil {
 					return fmt.Errorf("export: %w", err)
@@ -467,6 +491,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			for _, a := range anims {
 				doc.AnimationNames = append(doc.AnimationNames, a.Name)
 			}
+			written = anims
 			doc.Animations = report.Animations
 			doc.Diagnostics = append(doc.Diagnostics, glbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scene.WithinObjects(sc.Built, id, onlyIDs) })...)
 			diag.Sort(doc.Diagnostics)
@@ -543,6 +568,10 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 		}
+		engineClips := anim.EngineClipsFromAnimations(written)
+		if err := anim.AttachRootMotionCurves(engineClips, eventCurves); err != nil {
+			return usagef("-events-curves: %v", err)
+		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
@@ -551,6 +580,17 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
 			return err
+		}
+		if eventsFor != "" {
+			rate := scene.FBXFrameRate(written)
+			if rate == 0 {
+				rate = float64(fps)
+			}
+			files, err := writeEngineEvents(eventsFor, engineClips, anim.EngineEventsOptions{Model: filepath.Base(out), FPS: rate}, engineEventsPath(out, eventsFor))
+			if err != nil {
+				return err
+			}
+			doc.Sidecars = append(doc.Sidecars, files...)
 		}
 		doc.File = out
 		doc.Bytes = len(outBytes)

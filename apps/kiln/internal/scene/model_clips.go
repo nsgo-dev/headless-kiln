@@ -1,10 +1,13 @@
 package scene
 
 import (
+	"cmp"
+	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -14,6 +17,8 @@ import (
 type ModelClip struct {
 	Object    string // the model object's ID
 	Animation scenemodel.GLBAnimation
+	// Events are the clip events the animation's extras carry, for a caller that writes them on with Animation.
+	Events []anim3d.ClipEvent
 }
 
 // ClipDrop is one part of an animation a glTF export cannot carry.
@@ -54,7 +59,7 @@ func ModelClips(b *scenemodel.Built, fps int) ([]ModelClip, []ClipDrop) {
 			anim, ds := sampleModelClip(m, a, name, id, fps)
 			drops = append(drops, ds...)
 			if len(anim.Channels) > 0 {
-				clips = append(clips, ModelClip{Object: id, Animation: anim})
+				clips = append(clips, ModelClip{Object: id, Animation: anim, Events: modelClipEvents(a.Extras)})
 			}
 		}
 	}
@@ -163,4 +168,24 @@ func sampleModelClip(m *scenemodel.Model, a *gltf.Animation, name, object string
 		anim.Channels = append(anim.Channels, gc)
 	}
 	return anim, drops
+}
+
+// modelClipEvents reads the clip events NSGo Game keeps in an animation's extras, under "events" or "nsgo_events", so an export can carry them on; extras it cannot read, and events without a name or a finite, non-negative time, are left out.
+func modelClipEvents(extras json.RawMessage) []anim3d.ClipEvent {
+	var x struct {
+		Events     []anim3d.ClipEvent `json:"events"`
+		NSGoEvents []anim3d.ClipEvent `json:"nsgo_events"`
+	}
+	if json.Unmarshal(extras, &x) != nil {
+		return nil
+	}
+	events := slices.DeleteFunc(append(x.Events, x.NSGoEvents...), func(e anim3d.ClipEvent) bool {
+		t := float64(e.Time)
+		return e.Name == "" || t < 0 || math.IsNaN(t) || math.IsInf(t, 0)
+	})
+	slices.SortStableFunc(events, func(a, b anim3d.ClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	if len(events) == 0 {
+		return nil
+	}
+	return events
 }
