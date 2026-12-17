@@ -4738,6 +4738,7 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-even` | `true` | Blender Even Thickness mode: scale corner displacement by 1/max(cos(theta), 0.25) to preserve uniform wall thickness |
 | `-flip-normals` |  | invert output triangle winding and recomputed outward normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `simple` | Blender Solidify mode: simple offsets each vertex along its averaged normal; complex splits vertices where three or more faces meet, solving each wedge's offset planes so every face keeps the thickness and the shell stays closed (implies -even) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-solidify.glb) |
 | `-offset f` | `-1` | shell placement bias f in \[-1, 1\] (-1 extrudes inward, 0 centers equally, +1 extrudes outward) |
 | `-only-rim` |  | emit only the boundary rim strip (omits outer and inner shells) |
@@ -10139,6 +10140,7 @@ kiln weld [flags] <input.glb>
 | `-dist meters` | `0.0001` | spatial merge threshold in meters (>0) |
 | `-ignore-uv` |  | weld vertices across UV seams regardless of -uv-tol |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -dist, connected merges only the ends of edges shorter than -dist so touching shells stay apart |
 | `-normal-deg degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
 | `-o file` |  | output GLB file (required) |
 | `-recalc-normals` |  | recompute area-weighted smooth normals after welding |

@@ -41,6 +41,7 @@ func defineSolidify(a *app, fs *flag.FlagSet) func(args []string) error {
 		rim         bool
 		onlyRim     bool
 		flipNormals bool
+		mode        string
 		out         string
 		asJSON      bool
 	)
@@ -50,6 +51,7 @@ func defineSolidify(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&rim, "rim", true, "stitch open boundary half-edges between the outer and inner shells with UV-mapped rim quads")
 	fs.BoolVar(&onlyRim, "only-rim", false, "emit only the boundary rim strip (omits outer and inner shells)")
 	fs.BoolVar(&flipNormals, "flip-normals", false, "invert output triangle winding and recomputed outward normals")
+	fs.StringVar(&mode, "mode", "simple", "Blender Solidify `mode`: simple offsets each vertex along its averaged normal; complex splits vertices where three or more faces meet, solving each wedge's offset planes so every face keeps the thickness and the shell stays closed (implies -even)")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-solidify.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -62,6 +64,9 @@ func defineSolidify(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(offset) || math.IsInf(offset, 0) || offset < -1 || offset > 1 {
 			return usagef("-offset must be in [-1, 1], got %v", offset)
+		}
+		if mode != "simple" && mode != "complex" {
+			return usagef("-mode must be simple or complex, got %q", mode)
 		}
 
 		inPath := args[0]
@@ -99,6 +104,7 @@ func defineSolidify(a *app, fs *flag.FlagSet) func(args []string) error {
 			Rim:         rim,
 			OnlyRim:     onlyRim,
 			FlipNormals: flipNormals,
+			Complex:     mode == "complex",
 		})
 		if err != nil {
 			return err
