@@ -8543,6 +8543,19 @@ kiln beautify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-beautify.glb) |
 | `-shortest-diagonal` |  | prefer the shorter diagonal instead of the larger minimum angle (Blender Rotate Edge, Shortest Diagonal) |
 
+## kiln realize
+
+Realize EXT\_mesh\_gpu\_instancing GPU instances into one node per instance (Blender Realize Instances) so Kiln and other loaders draw every copy.
+
+```sh
+kiln realize [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output .glb file (default out/\<name>-realized.glb) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

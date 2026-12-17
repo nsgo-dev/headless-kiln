@@ -84,6 +84,9 @@ func (s *Scene) checkModelExtensions(o *sceneformat.ObjectDoc) (diag.Diagnostic,
 	if len(exts) > 1 {
 		noun, fix = "extensions", "bake what the extensions add into the base colour, metallic-roughness and normal textures, or re-export the model without them"
 	}
+	if slices.Contains(exts, "EXT_mesh_gpu_instancing") {
+		fix += "; expand EXT_mesh_gpu_instancing into one node per instance with kiln realize"
+	}
 	d := diag.Diagnostic{
 		Severity: diag.Warning,
 		Code:     diag.CodeModelDroppedContent,
