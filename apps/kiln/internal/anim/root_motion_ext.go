@@ -167,7 +167,8 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		}
 	}
 	carrier := hipsNode
-	if mode == RootMotionExtBake {
+	// A ground root above the hips (what extract mode made) carries the travel, so bake moves it and curve leaves it out of the loop check, as extract does.
+	if mode == RootMotionExtBake || mode == RootMotionExtCurve {
 		for p := doc.Nodes[hipsNode].Parent; p >= 0 && p < len(doc.Nodes); p = doc.Nodes[p].Parent {
 			if strings.EqualFold(doc.Nodes[p].Name, targetRootName) {
 				carrier, rootNode = p, p
@@ -858,6 +859,12 @@ func collectRootMotionTimes(animClip gltf.Animation, hipsNode, rootNode int, fps
 	return out
 }
 
+// rootMotionPosTol and rootMotionRotTolDeg are how far, in metres and degrees, a clip's last pose may sit from its first and still loop, and how little travel or turn counts as none.
+const (
+	rootMotionPosTol    = 0.02
+	rootMotionRotTolDeg = 5.0
+)
+
 func detectCyclicLoop(
 	local, globals [][]math3d.Transform,
 	animClip gltf.Animation,
@@ -872,11 +879,8 @@ func detectCyclicLoop(
 		return false
 	}
 
-	const posTol = 0.02
-	const rotTolDeg = 5.0
-
 	// Hips Y height must match between start and end.
-	if math.Abs(netDisp[1]) > posTol {
+	if math.Abs(netDisp[1]) > rootMotionPosTol {
 		return false
 	}
 	// Hips pitch/roll (orientation after removing yaw) must match between start and end.
@@ -885,7 +889,7 @@ func detectCyclicLoop(
 	if quatAngleDeg64(
 		quat64{float64(q0.X), float64(q0.Y), float64(q0.Z), float64(q0.W)},
 		quat64{float64(q1.X), float64(q1.Y), float64(q1.Z), float64(q1.W)},
-	) > rotTolDeg {
+	) > rootMotionRotTolDeg {
 		return false
 	}
 
@@ -905,12 +909,12 @@ func detectCyclicLoop(
 
 	if len(otherAnimated) == 0 {
 		// Single-bone animation without secondary joints: require closed path in XZ and yaw.
-		return math.Hypot(netDisp[0], netDisp[2]) <= posTol && math.Abs(totalYawDeg) <= rotTolDeg
+		return math.Hypot(netDisp[0], netDisp[2]) <= rootMotionPosTol && math.Abs(totalYawDeg) <= rootMotionRotTolDeg
 	}
 
 	for j := range otherAnimated {
 		dp := local[n-1][j].Pos.Sub(local[0][j].Pos)
-		if float64(dp.Len()) > posTol {
+		if float64(dp.Len()) > rootMotionPosTol {
 			return false
 		}
 		a := local[0][j].Rot.Norm()
@@ -918,7 +922,7 @@ func detectCyclicLoop(
 		if quatAngleDeg64(
 			quat64{float64(a.X), float64(a.Y), float64(a.Z), float64(a.W)},
 			quat64{float64(b.X), float64(b.Y), float64(b.Z), float64(b.W)},
-		) > rotTolDeg {
+		) > rootMotionRotTolDeg {
 			return false
 		}
 	}

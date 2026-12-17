@@ -52,6 +52,8 @@ type exportResult struct {
 	Meshopt *scene.MeshoptReport `json:"meshopt,omitempty"`
 	// Cameras names the cutscene cameras -cameras wrote.
 	Cameras []string `json:"cameras,omitempty"`
+	// Import is what -import-sidecar found and wrote.
+	Import *importSettingsReport `json:"import,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -135,6 +137,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		meshoptKHR bool
 		eventsFor  string
 		eventsRM   string
+		importFor  string
 		cameras    bool
 		focusOn    string
 	)
@@ -157,6 +160,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&meshoptKHR, "meshopt-khr", false, "as -meshopt with KHR_meshopt_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support")
 	fs.StringVar(&eventsFor, "events-sidecar", "", "also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -export does: `unity` (<stem>.events.unity.yaml), unreal (<stem>.events.unreal.json and .py) or godot (<stem>.events.tres)")
 	fs.StringVar(&eventsRM, "events-curves", "", "-events-sidecar: comma-separated rootmotion -curve `files` whose velocity, speed and yaw-rate curves go with their clips as float curves")
+	fs.StringVar(&importFor, "import-sidecar", "", "also write the .glb or .fbx's import settings, each clip's loop and root motion and a humanoid's avatar, as clip import-settings does, for "+importEnginesUsage+"; nsgo needs a .glb")
 	fs.BoolVar(&cameras, "cameras", false, "write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (<stem>.lens.yaml, written by camtrack) or the point the camera looks at")
 	fs.StringVar(&focusOn, "focus-target", "", "-cameras: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -262,6 +266,18 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		} else if eventsRM != "" {
 			return usagef("-events-curves needs -events-sidecar")
+		}
+		var importEngines []string
+		if importFor != "" {
+			if importEngines, err = parseImportEngines("import-sidecar", importFor); err != nil {
+				return err
+			}
+			if format != "glb" && format != "fbx" {
+				return usagef("-import-sidecar needs a .glb or .fbx output, not .%s", format)
+			}
+			if format == "fbx" && slices.Contains(importEngines, anim.EngineNSGo) {
+				return usagef("-import-sidecar nsgo needs a .glb output, which NSGo Game imports")
+			}
 		}
 		eventCurves, err := loadRootMotionCurves("events-curves", eventsRM)
 		if err != nil {
@@ -463,6 +479,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		built, materials := sc.Built, scene.MaterialNames(sc)
 		// written are the clips the .glb or .fbx holds, whose events -events-sidecar writes.
 		var written []scenemodel.GLBAnimation
+		// analysed is the .glb -import-sidecar reads the clips' loops and root motion from: the output before its storage passes, or for a .fbx the same scene and clips as a .glb.
+		var analysed []byte
 
 		switch format {
 		case "glb", "fbx":
@@ -501,6 +519,11 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				if outBytes, sidecars, doc.Triangles, err = scene.EncodeFBX(built, anims, opts); err != nil {
 					return fmt.Errorf("export: %w", err)
 				}
+				if len(importEngines) > 0 {
+					if analysed, _, err = scene.ExportGLB(built, anims); err != nil {
+						return fmt.Errorf("export -import-sidecar: %w", err)
+					}
+				}
 				diag.Sort(doc.Diagnostics)
 				break
 			}
@@ -521,6 +544,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				anims = slices.DeleteFunc(anims, func(a scenemodel.GLBAnimation) bool { return slices.Contains(drep.DroppedClips, a.Name) })
 				report.Animations -= len(drep.DroppedClips)
 			}
+			analysed = outBytes
 			if outBytes, err = applyTextureOptions(outBytes, texOpts, &doc.Textures); err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
@@ -648,6 +672,18 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Sidecars = append(doc.Sidecars, files...)
+		}
+		if len(importEngines) > 0 {
+			rate := scene.FBXFrameRate(written)
+			if rate == 0 {
+				rate = float64(fps)
+			}
+			files, rep, err := writeImportSettings(importEngines, analysed, out, rate)
+			if err != nil {
+				return fmt.Errorf("export -import-sidecar: %w", err)
+			}
+			doc.Sidecars = append(doc.Sidecars, files...)
+			doc.Import = rep
 		}
 		doc.File = out
 		doc.Bytes = len(outBytes)
