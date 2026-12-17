@@ -61,8 +61,8 @@ var clipFlags = map[string][]string{
 	anim.EditRetime:       {"clip", "speed", "trim"},
 	anim.EditLoop:         {"clip", "map", "blend", "anchor"},
 	anim.EditJoin:         {"clip", "next", "map", "blend", "anchor", "match"},
-	anim.EditLayer:        {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat"},
-	anim.EditMix:          {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat"},
+	anim.EditLayer:        {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
+	anim.EditMix:          {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
 	anim.EditCurve:        {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
 	clipSprings:           {"clip", "map"},
 	clipFace:              {},
@@ -125,6 +125,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		g                                 anim.GaitOptions
 		e                                 anim.EditOptions
 		nla                               anim.NLAOptions
+		influence                         string
 		fc                                anim.FCurveOptions
 		tf                                tweenFlags
 		cf                                constrainFlags
@@ -138,8 +139,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join, layer, mix, curve, constrain, rootmotion, speedcurve: the rig's clip `name` to edit")
 	fs.StringVar(&nla.Overlay, "overlay", "", "layer, mix: overlay clip `name` layered onto -clip")
-	fs.StringVar(&nla.Mode, "mode", anim.NLAModeReplace, "layer, mix: blend mode, `replace` or add; rootmotion: `in-place` or extract")
-	fs.StringVar(&nla.AddRef, "add-ref", anim.NLAAddRefFirst, "layer, mix (-mode add): additive delta reference pose, `first` (overlay frame 0) or rest (rig rest pose)")
+	fs.StringVar(&nla.Mode, "mode", anim.NLAModeReplace, "layer, mix: Blender NLA blend mode, `replace`, add, combine (location adds, scale multiplies, rotation post-multiplies: additive layers), subtract or multiply; rootmotion: `in-place` or extract")
+	fs.StringVar(&nla.AddRef, "add-ref", anim.NLAAddRefFirst, "layer, mix (-mode add, subtract, combine): reference pose the overlay is measured against, `first` (overlay frame 0) or rest (rig rest pose); combine defaults to rest")
 	fs.StringVar(&mask, "mask", "", "layer, mix, curve: bone mask preset (upper_body, lower_body, arms, head, spine, all) or comma-separated bone `names`")
 	fs.BoolVar(&maskChildren, "mask-children", true, "layer, mix, curve: expand explicit bones in -mask to their hierarchy descendants")
 	fs.Float64Var(&nla.Offset, "offset", 0, "layer, mix: overlay start time in `seconds`")
@@ -147,6 +148,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&nla.EaseIn, "ease-in", 0, "layer, mix: overlay ease-in duration in `seconds`")
 	fs.Float64Var(&nla.EaseOut, "ease-out", 0, "layer, mix: overlay ease-out duration in `seconds`")
 	fs.IntVar(&nla.Repeat, "repeat", 1, "layer, mix: number of consecutive overlay `repeats`")
+	fs.StringVar(&influence, "influence", "", "layer, mix: animated layer influence, `time:value,...` keys (or ;-separated) in output seconds and 0..1, linear between keys and held outside them, in place of -weight, -ease-in and -ease-out")
 	fs.IntVar(&fc.Step, "step", 0, "curve: quantize sampling to `N`-frame holds with STEP interpolation")
 	fs.Float64Var(&fc.Noise, "noise", 0, "curve: deterministic fractal noise `amplitude` (degrees for rotation, scaled metres for root/translating bones)")
 	fs.Float64Var(&fc.NoiseFreq, "noise-freq", 2, "curve: fractal noise frequency in `Hz`")
@@ -212,8 +214,15 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("unknown clip operation %q: want %s", op, strings.Join(ops, ", "))
 		}
 		var wrong []string
-		var travelSpeedSet, modeSet, durationSet, fpsSet bool
+		var travelSpeedSet, modeSet, durationSet, fpsSet, addRefSet bool
+		var envelopeSet []string
 		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "add-ref" {
+				addRefSet = true
+			}
+			if f.Name == "weight" || f.Name == "ease-in" || f.Name == "ease-out" {
+				envelopeSet = append(envelopeSet, "-"+f.Name)
+			}
 			if f.Name == "travel-speed" {
 				travelSpeedSet = true
 			}
@@ -300,11 +309,24 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if nla.Overlay == "" {
 				return usagef("clip %s needs -overlay, the overlay clip", op)
 			}
-			if nla.Mode != anim.NLAModeReplace && nla.Mode != anim.NLAModeAdd {
-				return usagef("-mode must be replace or add, got %q", nla.Mode)
+			if !slices.Contains(anim.NLAModes, nla.Mode) {
+				return usagef("-mode must be %s, got %q", strings.Join(anim.NLAModes, ", "), nla.Mode)
 			}
 			if nla.AddRef != anim.NLAAddRefFirst && nla.AddRef != anim.NLAAddRefRest {
 				return usagef("-add-ref must be first or rest, got %q", nla.AddRef)
+			}
+			if !addRefSet && nla.Mode == anim.NLAModeCombine {
+				nla.AddRef = anim.NLAAddRefRest
+			}
+			if influence != "" {
+				if len(envelopeSet) > 0 {
+					return usagef("-influence replaces %s", strings.Join(envelopeSet, ", "))
+				}
+				keys, err := anim.ParseNLAInfluence(influence)
+				if err != nil {
+					return usagef("-influence: %v", err)
+				}
+				nla.Influence = keys
 			}
 			if nla.Weight < 0 || nla.Weight > 1 || math.IsNaN(nla.Weight) || math.IsInf(nla.Weight, 0) {
 				return usagef("-weight must be in 0..1, got %g", nla.Weight)
@@ -562,6 +584,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.NLA = &rep
 			summary = fmt.Sprintf("%s %s onto %s (%s, weight %.3g), %.4g s, %d frames", op, rep.Overlay, rep.Base, rep.Mode, rep.Weight, rep.Duration, rep.Frames)
+			if len(rep.Influence) > 0 {
+				summary = fmt.Sprintf("%s %s onto %s (%s, influence curve of %d keys peaking at %.3g), %.4g s, %d frames", op, rep.Overlay, rep.Base, rep.Mode, len(rep.Influence), rep.Weight, rep.Duration, rep.Frames)
+			}
 			for _, ev := range rep.Events {
 				summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
 			}
