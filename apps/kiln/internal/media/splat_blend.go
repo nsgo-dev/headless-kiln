@@ -33,6 +33,9 @@ const (
 	MaxSplatLayerSize          = 1024
 	DefaultSplatSeed           = int64(42)
 	DefaultSplatNormalStrength = 1.0
+
+	// MaxSplatLayers is the most terrain layers a splatmap pair carries: layers 0..3 in splatmap 0 RGBA and 4..7 in splatmap 1 RGBA, matching NSGo Game terrains.
+	MaxSplatLayers = 8
 )
 
 // SplatBiomes returns all supported built-in terrain splatting biomes in stable order.
@@ -114,21 +117,26 @@ func BiomeLayerRules(biome SplatBiome) [4]SplatLayerRule {
 	}
 }
 
-// ParseSplatLayerRules parses a comma-separated list of up to 4 custom layer rules,
-// overriding the corresponding channels of base.
+// ParseSplatLayerRules parses a comma-separated list of up to MaxSplatLayers custom layer rules, overriding the corresponding layers of base. Entries past the end of base add layers, so they cannot be empty.
 // Each entry has the form "[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]".
-func ParseSplatLayerRules(spec string, base [4]SplatLayerRule) ([4]SplatLayerRule, error) {
-	out := base
+func ParseSplatLayerRules(spec string, base []SplatLayerRule) ([]SplatLayerRule, error) {
+	out := append([]SplatLayerRule(nil), base...)
 	s := strings.TrimSpace(spec)
 	if s == "" {
 		return out, nil
 	}
 	parts := strings.Split(s, ",")
-	if len(parts) > 4 {
-		return out, fmt.Errorf("at most 4 layer rules allowed, got %d", len(parts))
+	if len(parts) > MaxSplatLayers {
+		return out, fmt.Errorf("at most %d layer rules allowed, got %d", MaxSplatLayers, len(parts))
 	}
 	for i, raw := range parts {
 		entry := strings.TrimSpace(raw)
+		if i >= len(out) {
+			if entry == "" {
+				return out, fmt.Errorf("layer %d has no base rule, so its entry cannot be empty", i)
+			}
+			out = append(out, SplatLayerRule{Name: fmt.Sprintf("layer_%d", i), Weight: 1})
+		}
 		if entry == "" {
 			continue
 		}
@@ -190,32 +198,35 @@ func parseUnitRange(s string) (float64, float64, error) {
 
 // SplatGenerateOptions configures splatmap generation from a grayscale heightmap.
 type SplatGenerateOptions struct {
-	Heightmap   image.Image
-	Biome       SplatBiome
-	Rules       *[4]SplatLayerRule
+	Heightmap image.Image
+	Biome     SplatBiome
+	// Rules replaces the biome's 4 layer rules when set; 5 to MaxSplatLayers rules add a second splatmap.
+	Rules       []SplatLayerRule
 	Noise       float64
 	Contrast    float64
 	HeightScale float64
 	Seed        int64
 }
 
-// SplatGenerateResult holds the generated normalized RGBA splatmap and terrain statistics.
+// SplatGenerateResult holds the generated normalized splatmaps and terrain statistics.
 type SplatGenerateResult struct {
-	Splatmap      *image.NRGBA
+	Splatmap *image.NRGBA
+	// Splatmap1 carries layers 4..7 in RGBA when more than 4 layers are generated, and is nil otherwise.
+	Splatmap1     *image.NRGBA
 	Width         int
 	Height        int
 	Biome         SplatBiome
 	Noise         float64
 	Contrast      float64
-	LayerNames    [4]string
-	Coverage      [4]float64 // percentage [0..100] per RGBA channel
+	LayerNames    []string
+	Coverage      []float64 // percentage [0..100] per layer
 	MeanAltitude  float64
 	MeanSlope     float64
 	MeanConcavity float64
 }
 
 // GenerateSplatmap computes altitude, slope and concavity/curvature from opts.Heightmap
-// and produces a normalized 4-channel RGBA splatmap where R+G+B+A == 255 at every pixel.
+// and produces normalized splatmaps whose layer weights sum to 255 at every pixel across both maps.
 func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 	if opts.Heightmap == nil {
 		return nil, fmt.Errorf("splat: heightmap image is required")
@@ -246,9 +257,14 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 		return nil, fmt.Errorf("splat: height scale must be > 0, got %v", heightScale)
 	}
 
-	rules := BiomeLayerRules(biome)
+	biomeRules := BiomeLayerRules(biome)
+	rules := biomeRules[:]
 	if opts.Rules != nil {
-		rules = *opts.Rules
+		rules = opts.Rules
+	}
+	n := len(rules)
+	if n < 1 || n > MaxSplatLayers {
+		return nil, fmt.Errorf("splat: layer count must be between 1 and %d, got %d", MaxSplatLayers, n)
 	}
 
 	heights, w, h, err := extractHeightGrid(opts.Heightmap)
@@ -256,11 +272,14 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 		return nil, err
 	}
 
-	splatImg := image.NewNRGBA(image.Rect(0, 0, w, h))
-	var sumCov [4]float64
+	maps := newSplatmaps(w, h, n)
+	sumCov := make([]float64, n)
 	var sumAlt, sumSlope, sumConc float64
 	invN := 1.0 / float64(w*h)
 
+	rawW := make([]float64, n)
+	pseudoH := make([]float64, n)
+	biases := make([]float64, n)
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
 			alt := heights[y*w+x]
@@ -273,10 +292,7 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 			u := float64(x) / float64(max(w, 1))
 			v := float64(y) / float64(max(h, 1))
 
-			var rawW [4]float64
-			var pseudoH [4]float64
-			var biases [4]float64
-			for c := 0; c < 4; c++ {
+			for c := 0; c < n; c++ {
 				r := rules[c]
 				falloff := r.Falloff
 				if falloff <= 0 {
@@ -314,21 +330,19 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 				biases[c] = r.HeightBias
 			}
 
-			normW := normalizeWeights4(rawW)
-			blended := HeightLerpWeights(normW, pseudoH, biases, contrast)
-			px := NormalizeSplatRGBA(blended)
-			splatImg.SetNRGBA(x, y, px)
-
-			sumCov[0] += float64(px.R) / 255.0
-			sumCov[1] += float64(px.G) / 255.0
-			sumCov[2] += float64(px.B) / 255.0
-			sumCov[3] += float64(px.A) / 255.0
+			normW := normalizeWeights(rawW)
+			blended := heightLerpWeights(normW, pseudoH, biases, contrast)
+			q := quantizeSplatWeights(blended)
+			setSplatTexel(maps, x, y, q)
+			for c := 0; c < n; c++ {
+				sumCov[c] += float64(q[c]) / 255.0
+			}
 		}
 	}
 
-	var names [4]string
-	var cov [4]float64
-	for i := 0; i < 4; i++ {
+	names := make([]string, n)
+	cov := make([]float64, n)
+	for i := 0; i < n; i++ {
 		names[i] = rules[i].Name
 		if names[i] == "" {
 			names[i] = fmt.Sprintf("layer_%d", i)
@@ -336,8 +350,8 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 		cov[i] = round2(sumCov[i] * invN * 100.0)
 	}
 
-	return &SplatGenerateResult{
-		Splatmap:      splatImg,
+	res := &SplatGenerateResult{
+		Splatmap:      maps[0],
 		Width:         w,
 		Height:        h,
 		Biome:         biome,
@@ -348,7 +362,28 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 		MeanAltitude:  round4(sumAlt * invN),
 		MeanSlope:     round4(sumSlope * invN),
 		MeanConcavity: round4(sumConc * invN),
-	}, nil
+	}
+	if len(maps) > 1 {
+		res.Splatmap1 = maps[1]
+	}
+	return res, nil
+}
+
+// newSplatmaps allocates one RGBA splatmap per 4 layers.
+func newSplatmaps(w, h, layers int) []*image.NRGBA {
+	maps := make([]*image.NRGBA, (layers+3)/4)
+	for i := range maps {
+		maps[i] = image.NewNRGBA(image.Rect(0, 0, w, h))
+	}
+	return maps
+}
+
+// setSplatTexel writes layer weights q into the RGBA channels of maps at (x, y); channels past the last layer stay 0.
+func setSplatTexel(maps []*image.NRGBA, x, y int, q []uint8) {
+	for c, v := range q {
+		m := maps[c/4]
+		m.Pix[m.PixOffset(x, y)+c%4] = v
+	}
 }
 
 // HeightLerpWeights evaluates the Unreal/Unity/Blender 4-layer height-lerp blending equation:
@@ -362,13 +397,18 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 // Smaller contrast (e.g. 0.05..0.2) produces crisp stone-through-mud height transitions;
 // contrast -> 1.0 approaches smooth linear weight blending.
 func HeightLerpWeights(weights, heights, biases [4]float64, contrast float64) [4]float64 {
-	w := normalizeWeights4(weights)
+	return [4]float64(heightLerpWeights(weights[:], heights[:], biases[:], contrast))
+}
+
+// heightLerpWeights is HeightLerpWeights for any number of layers.
+func heightLerpWeights(weights, heights, biases []float64, contrast float64) []float64 {
+	w := normalizeWeights(weights)
 	if contrast < 1e-4 {
 		contrast = 1e-4
 	}
-	var eff [4]float64
+	eff := make([]float64, len(w))
 	maxH := 0.0
-	for i := 0; i < 4; i++ {
+	for i := range w {
 		if w[i] <= 0 {
 			continue
 		}
@@ -389,9 +429,9 @@ func HeightLerpWeights(weights, heights, biases [4]float64, contrast float64) [4
 	if threshold < 0 {
 		threshold = 0
 	}
-	var b [4]float64
+	b := make([]float64, len(w))
 	sum := 0.0
-	for i := 0; i < 4; i++ {
+	for i := range w {
 		if w[i] <= 0 {
 			continue
 		}
@@ -405,17 +445,30 @@ func HeightLerpWeights(weights, heights, biases [4]float64, contrast float64) [4
 		return w
 	}
 	inv := 1.0 / sum
-	return [4]float64{b[0] * inv, b[1] * inv, b[2] * inv, b[3] * inv}
+	for i := range b {
+		b[i] *= inv
+	}
+	return b
 }
 
 // NormalizeSplatRGBA quantizes 4 non-negative weights into an RGBA pixel whose channels
 // satisfy int(R) + int(G) + int(B) + int(A) == 255 using deterministic largest-remainder rounding.
 func NormalizeSplatRGBA(weights [4]float64) color.NRGBA {
-	w := normalizeWeights4(weights)
-	var floors [4]int
-	var rems [4]float64
+	q := quantizeSplatWeights(weights[:])
+	return color.NRGBA{R: q[0], G: q[1], B: q[2], A: q[3]}
+}
+
+// QuantizeSplatWeights quantizes non-negative layer weights into bytes that sum to exactly 255 using deterministic largest-remainder rounding.
+func QuantizeSplatWeights(weights []float64) []uint8 {
+	return quantizeSplatWeights(weights)
+}
+
+func quantizeSplatWeights(weights []float64) []uint8 {
+	w := normalizeWeights(weights)
+	floors := make([]int, len(w))
+	rems := make([]float64, len(w))
 	sum := 0
-	for i := 0; i < 4; i++ {
+	for i := range w {
 		scaled := w[i] * 255.0
 		fl := int(math.Floor(scaled))
 		if fl < 0 {
@@ -431,7 +484,7 @@ func NormalizeSplatRGBA(weights [4]float64) color.NRGBA {
 	deficit := 255 - sum
 	for deficit > 0 {
 		best := 0
-		for i := 1; i < 4; i++ {
+		for i := 1; i < len(w); i++ {
 			if rems[i] > rems[best] {
 				best = i
 			}
@@ -440,12 +493,11 @@ func NormalizeSplatRGBA(weights [4]float64) color.NRGBA {
 		rems[best] = -1.0
 		deficit--
 	}
-	return color.NRGBA{
-		R: uint8(floors[0]),
-		G: uint8(floors[1]),
-		B: uint8(floors[2]),
-		A: uint8(floors[3]),
+	out := make([]uint8, len(w))
+	for i, f := range floors {
+		out[i] = uint8(f)
 	}
+	return out
 }
 
 // ReorientNormal blends detail onto base using Reoriented Normal Mapping (RNM,
@@ -479,12 +531,15 @@ type SplatMaterialLayer struct {
 	HeightBias float64
 }
 
-// SplatBakeOptions configures the 4-layer height-lerp PBR composite baker.
+// SplatBakeOptions configures the height-lerp PBR composite baker.
 type SplatBakeOptions struct {
-	Splatmap       image.Image
-	Heightmap      image.Image // optional macro heightmap for RNM normal reorientation
-	Biome          SplatBiome
-	Layers         [4]SplatMaterialLayer
+	Splatmap image.Image
+	// Splatmap1 drives layers 4..7 in RGBA; it is required when Layers lists more than 4 layers.
+	Splatmap1 image.Image
+	Heightmap image.Image // optional macro heightmap for RNM normal reorientation
+	Biome     SplatBiome
+	// Layers lists up to MaxSplatLayers layers; layers 0..3 without an albedo fall back to the biome's procedural layers, and layers 4..7 need their own albedo.
+	Layers         []SplatMaterialLayer
 	Contrast       float64
 	HeightScale    float64
 	Tiling         float64
@@ -513,13 +568,13 @@ type SplatBakeResult struct {
 	Biome       SplatBiome
 	Contrast    float64
 	Tiling      float64
-	LayerNames  [4]string
-	RawCoverage [4]float64
-	Coverage    [4]float64
+	LayerNames  []string
+	RawCoverage []float64
+	Coverage    []float64
 	Stats       SplatPixelStats
 }
 
-// BakeSplatPBR composites 4 PBR layers driven by opts.Splatmap using height-lerp blending
+// BakeSplatPBR composites 4 to 8 PBR layers driven by opts.Splatmap using height-lerp blending
 // and Reoriented Normal Mapping (RNM), outputting albedo, normal and ORM maps.
 func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 	if opts.Splatmap == nil {
@@ -571,11 +626,35 @@ func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 	if w <= 0 || h <= 0 {
 		return nil, fmt.Errorf("splat: splatmap image is empty")
 	}
+	n := max(4, len(opts.Layers))
+	if n > MaxSplatLayers {
+		return nil, fmt.Errorf("splat: at most %d layers, got %d", MaxSplatLayers, n)
+	}
+	maps := []*image.NRGBA{splat}
+	switch {
+	case n > 4 && opts.Splatmap1 == nil:
+		return nil, fmt.Errorf("splat: %d layers need a second splatmap for layers 5-%d", n, n)
+	case n <= 4 && opts.Splatmap1 != nil:
+		return nil, fmt.Errorf("splat: a second splatmap needs more than 4 layers")
+	case opts.Splatmap1 != nil:
+		splat1 := toNRGBA(opts.Splatmap1)
+		if splat1.Bounds().Dx() != w || splat1.Bounds().Dy() != h {
+			return nil, fmt.Errorf("splat: second splatmap is %dx%d, want %dx%d like the first", splat1.Bounds().Dx(), splat1.Bounds().Dy(), w, h)
+		}
+		maps = append(maps, splat1)
+	}
+	in := make([]SplatMaterialLayer, n)
+	copy(in, opts.Layers)
+	for i := 4; i < n; i++ {
+		if in[i].Albedo == nil {
+			return nil, fmt.Errorf("splat: layer %d needs an albedo image; only layers 1-4 have biome defaults", i+1)
+		}
+	}
 
 	// Fill any missing layers from deterministic procedural biome PBR materials.
 	needProcedural := false
 	for i := 0; i < 4; i++ {
-		if opts.Layers[i].Albedo == nil {
+		if in[i].Albedo == nil {
 			needProcedural = true
 			break
 		}
@@ -589,15 +668,15 @@ func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 		}
 	}
 
-	var layers [4]SplatMaterialLayer
-	var names [4]string
-	var biases [4]float64
-	for i := 0; i < 4; i++ {
-		L := opts.Layers[i]
+	layers := make([]SplatMaterialLayer, n)
+	names := make([]string, n)
+	biases := make([]float64, n)
+	for i := 0; i < n; i++ {
+		L := in[i]
 		if L.Albedo == nil {
 			L = procLayers[i]
 		} else {
-			if L.Name == "" {
+			if L.Name == "" && i < 4 {
 				L.Name = BiomeLayerRules(biome)[i].Name
 			}
 			if L.Height == nil {
@@ -633,7 +712,13 @@ func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 	normalOut := image.NewNRGBA(image.Rect(0, 0, w, h))
 	ormOut := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	var rawCovSum, effCovSum [4]float64
+	rawCovSum := make([]float64, n)
+	effCovSum := make([]float64, n)
+	texel := make([]float64, n)
+	hSamples := make([]float64, n)
+	aSamples := make([][3]float64, n)
+	nSamples := make([][3]float64, n)
+	oSamples := make([][3]float64, n)
 	var sumAlb [3]float64
 	var sumAO, sumRough, sumMetal, sumNZ float64
 	sharpCount := 0
@@ -644,23 +729,17 @@ func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 		for x := 0; x < w; x++ {
 			u := (float64(x) + 0.5) / float64(w)
 
-			off := splat.PixOffset(x, y)
-			rawW := normalizeWeights4([4]float64{
-				float64(splat.Pix[off+0]) / 255.0,
-				float64(splat.Pix[off+1]) / 255.0,
-				float64(splat.Pix[off+2]) / 255.0,
-				float64(splat.Pix[off+3]) / 255.0,
-			})
+			for c := range texel {
+				m := maps[c/4]
+				texel[c] = float64(m.Pix[m.PixOffset(x, y)+c%4]) / 255.0
+			}
+			rawW := normalizeWeights(texel)
 
 			tu := u * tiling
 			tv := v * tiling
 
-			var hSamples [4]float64
-			var aSamples [4][3]float64
-			var nSamples [4][3]float64
-			var oSamples [4][3]float64
-
-			for i := 0; i < 4; i++ {
+			for i := 0; i < n; i++ {
+				hSamples[i], aSamples[i], nSamples[i], oSamples[i] = 0, [3]float64{}, [3]float64{}, [3]float64{}
 				if rawW[i] <= 0 {
 					continue
 				}
@@ -670,13 +749,13 @@ func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 				oSamples[i] = sampleTiledRGB(layers[i].ORM, tu, tv)
 			}
 
-			blend := HeightLerpWeights(rawW, hSamples, biases, contrast)
+			blend := heightLerpWeights(rawW, hSamples, biases, contrast)
 
 			var alb [3]float64
 			var orm [3]float64
 			var pdX, pdY float64
 			maxB := 0.0
-			for i := 0; i < 4; i++ {
+			for i := 0; i < n; i++ {
 				bw := blend[i]
 				rawCovSum[i] += rawW[i]
 				effCovSum[i] += bw
@@ -743,8 +822,9 @@ func BakeSplatPBR(opts SplatBakeOptions) (*SplatBakeResult, error) {
 		}
 	}
 
-	var rawCov, effCov [4]float64
-	for i := 0; i < 4; i++ {
+	rawCov := make([]float64, n)
+	effCov := make([]float64, n)
+	for i := 0; i < n; i++ {
 		rawCov[i] = round2(rawCovSum[i] * invN * 100.0)
 		effCov[i] = round2(effCovSum[i] * invN * 100.0)
 	}
@@ -1275,19 +1355,29 @@ func splatSmoothstep(edge0, edge1, x float64) float64 {
 	return t * t * (3.0 - 2.0*t)
 }
 
-func normalizeWeights4(w [4]float64) [4]float64 {
+// normalizeWeights returns a copy of w with non-finite and negative weights zeroed, scaled to sum to 1, or all weight on layer 0 when nothing remains.
+func normalizeWeights(in []float64) []float64 {
+	w := make([]float64, len(in))
 	sum := 0.0
-	for i := 0; i < 4; i++ {
-		if math.IsNaN(w[i]) || math.IsInf(w[i], 0) || w[i] < 0 {
-			w[i] = 0
+	for i, v := range in {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+			v = 0
 		}
-		sum += w[i]
+		w[i] = v
+		sum += v
 	}
 	if sum <= 1e-12 {
-		return [4]float64{1, 0, 0, 0}
+		clear(w)
+		if len(w) > 0 {
+			w[0] = 1
+		}
+		return w
 	}
 	inv := 1.0 / sum
-	return [4]float64{w[0] * inv, w[1] * inv, w[2] * inv, w[3] * inv}
+	for i := range w {
+		w[i] *= inv
+	}
+	return w
 }
 
 func normalizeVec3(v [3]float64) [3]float64 {
