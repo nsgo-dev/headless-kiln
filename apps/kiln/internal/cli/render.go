@@ -268,6 +268,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := o.checkHoldout(in.sc.Built); err != nil {
 			return err
 		}
+		if o.dof != nil && o.dof.FocusObject != "" && in.sc.Built.Objects[o.dof.FocusObject] == nil {
+			return usagef("-dof-focus: unknown object id %q", o.dof.FocusObject)
+		}
 		restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
 		if err != nil {
 			return usagef("%v", err)
@@ -538,6 +541,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.GPUReadbacks, doc.GPULightSamples = sf.stats.GPUReadbacks, sf.stats.GPULightSamples
 		doc.TexelDensity, doc.Overdraw = sf.stats.TexelDensity, sf.stats.Overdraw
 		doc.CameraTrack = sf.track
+		if sf.dofDropped != "" {
+			sf.extra = append(sf.extra, dofDroppedDiag(in.sc, sf.dofDropped, nil))
+		}
 		if len(sf.extra) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
 			diag.Sort(doc.Diagnostics)

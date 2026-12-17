@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -67,4 +68,49 @@ func TestDOFGoldenGPU(t *testing.T) {
 	b := buildScene(t, dofScene(t, 8, "  tonemapping: aces\n"), "dof.scene.yaml")
 	img, _ := frame(t, newSession(t, b, Options{W: 64, H: 36, Device: DeviceGPU}))
 	assertGolden(t, "dof", img)
+}
+
+// TestFrameDOFFocusObject checks that a -dof-focus object focuses on its view depth at the current pose and follows it when it moves, that unset fields keep the scene camera's dof, and that a free camera reports the dof it drops.
+func TestFrameDOFFocusObject(t *testing.T) {
+	b := buildScene(t, dofScene(t, 8, "  tonemapping: aces\n"), "dof.scene.yaml")
+	cam, ok := b.ActiveCamera(16.0 / 9)
+	if !ok {
+		t.Fatal("no active camera")
+	}
+	d := &DOF{FocusObject: "ball", FocusRange: 0.5}
+	if err := d.Validate(b); err != nil {
+		t.Fatal(err)
+	}
+	ball := b.Objects["ball"]
+	depth := func() float32 { return ball.WorldTransform().Pos.Sub(cam.Pos).Dot(cam.Forward()) }
+	cfg, ok := FrameDOF(b, cam, d, 2)
+	if !ok {
+		t.Fatal("no depth of field for -dof-focus ball")
+	}
+	if want := depth(); math.Abs(float64(cfg.FocusDistance-want)) > 1e-5 {
+		t.Fatalf("focus distance %v, want the ball's view depth %v", cfg.FocusDistance, want)
+	}
+	if cfg.FocusRange != 0.5 || cfg.MaxBlurRadius != 16 {
+		t.Fatalf("focus range %v and blur %v, want 0.5 and the scene camera's 8 px at scale 2", cfg.FocusRange, cfg.MaxBlurRadius)
+	}
+	before := cfg.FocusDistance
+	p := ball.Local.Pos
+	p.Z -= 2
+	ball.SetPosition(p)
+	cfg, _ = FrameDOF(b, cam, d, 1)
+	if want := depth(); math.Abs(float64(cfg.FocusDistance-want)) > 1e-5 || math.Abs(float64(cfg.FocusDistance-before)) < 1 {
+		t.Fatalf("focus distance %v after moving the ball, want its new view depth %v (was %v)", cfg.FocusDistance, want, before)
+	}
+
+	if got := DOFDropped(b, cam); got != "" {
+		t.Fatalf("the scene camera drops the dof of %q", got)
+	}
+	free := *cam
+	free.Pos.X += 1
+	if got := DOFDropped(b, &free); got != "cam" {
+		t.Fatalf("a free camera drops the dof of %q, want cam", got)
+	}
+	if err := (&DOF{FocusObject: "nope"}).Validate(b); err == nil {
+		t.Fatal("an unknown focus object validates")
+	}
 }

@@ -2358,6 +2358,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `probe-bake-failed` | render | warning | Baking an unbaked reflection probe or light probe grid failed; that probe renders unbaked. |
 | `panorama-ortho` | scene | error | `-panorama equirect` cannot render through an orthographic camera. |
 | `panorama-fov-ignored` | scene | warning | The camera sets `fov`, which `-panorama equirect` ignores. |
+| `dof-dropped` | render | warning | The scene camera sets `dof`, which a free camera (`-orbit`, `-cam-pos`, `-view` or `-frame-object`) renders without unless `-dof-focus`, `-dof-range` or `-dof-blur` sets it. |
 | `bake-no-static` | bake | error | `kiln bake` found no visible object with `lightmap: {static: true}`. |
 | `bake-failed` | bake | error | `kiln bake` failed to bake the scene's lightmaps or light probes. |
 | `bake-input-ignored` | bake | warning | `kiln bakemaps` leaves out a high-poly input: a material feature no baked map carries (clearcoat, transmission, IOR, custom shader, unlit or toon shading, outline, rim, backlight, anisotropy, sheen, subsurface, add, multiply or screen blending, front-face culling, lightmap), morph targets, a KTX2 texture it cannot decode, emission or alpha that an explicit `-maps` omits, or a skin a `-low` without one cannot keep. |
