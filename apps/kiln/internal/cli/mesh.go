@@ -78,6 +78,8 @@ type meshResult struct {
 	Shapes []scene.AddedShape `json:"shapes,omitempty"`
 	// Face is where -add-shapes found the face it generated its shapes on.
 	Face *scene.FaceLandmarks `json:"face,omitempty"`
+	// BodyShapes is the -add-shapes body sliders' humanoid bones and the bone offsets their length sliders need.
+	BodyShapes *scene.BodyShapesReport `json:"bodyShapes,omitempty"`
 	// FaceParts is where -face-parts placed the concept's face and what it replaced.
 	FaceParts *scene.FacePartsReport `json:"faceParts,omitempty"`
 	// HairParts is what -hair-parts built in place of the model's hair.
@@ -198,6 +200,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		textures           textureFlags
 		addShapes          shapeFlag
 		presetsStr         string
+		bodyOffsets        string
 		facePartsPath      string
 		faceBlush          bool
 		hairPartsPath      string
@@ -265,7 +268,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&reportPath, "report", "", "with -decimate, -target-tris or -lods, also write a PNG `file` comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres")
 	textures.define(fs)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .usda or .usdz output")
-	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .usda or .usdz output")
+	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), and body (character-creator sliders body_weight, body_muscle, body_height_torso, body_chest, body_hips, body_waist, body_shoulders, body_arm_length, body_leg_length and body_belly) generated from the skin weights of a .glb or .gltf humanoid whose bones kiln retargetmap maps, the length sliders with bone offsets in -json and -body-offsets; after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .usda or .usdz output")
+	fs.StringVar(&bodyOffsets, "body-offsets", "", "with -add-shapes body, write the sliders' humanoid bones and bone offsets to this `.json` file: per slider, the translation each joint's rest local translation gains at weight 1, which an engine scales by the slider's weight alongside its morph target")
 	fs.StringVar(&facePartsPath, "face-parts", "", "replace the face of a rigged character facing +Z with the parts design's, from the concept's front view `image`: a head template fitted to the model's head, under its hair, with eyes, lashes, brows and a mouth redrawn from the concept as meshes of their own on a crisp atlas, jaw and eye joints under the Head joint, and the -add-shapes sets moving those parts alone (vrm also adds neutral); needs -add-shapes and a .glb output")
 	fs.BoolVar(&faceBlush, "face-blush", true, "with -face-parts, paint the concept's blush on the face's skin")
 	fs.StringVar(&hairPartsPath, "hair-parts", "", "with -face-parts, replace the model's hair with the parts design's, from the concept's front view and this back view `image`: anime clumps swept over the face's head template, one per tip along the views' hair, over a darker cap, with a cel hair material, the hairpin the front view wears, and a spring chain Hair<n>_0 to _2 down each clump with colliders fitted to the head, neck and shoulders, written as the VRMC_springBone setup; needs a rig without hair chains (kiln rig -chains skirt)")
@@ -283,11 +287,25 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		var presets []string
+		bodyShapes := false
 		if strings.TrimSpace(presetsStr) != "" {
-			var err error
-			if presets, err = scene.ParseFaceShapeSets(presetsStr); err != nil {
+			all, err := scene.ParseShapePresets(presetsStr)
+			if err != nil {
 				return usagef("-add-shapes: %v", err)
 			}
+			for _, p := range all {
+				if p == scene.BodyShapeSet {
+					bodyShapes = true
+				} else {
+					presets = append(presets, p)
+				}
+			}
+		}
+		if bodyOffsets != "" && !bodyShapes {
+			return usagef("-body-offsets needs -add-shapes body")
+		}
+		if bodyOffsets != "" && !strings.EqualFold(filepath.Ext(bodyOffsets), ".json") {
+			return usagef("-body-offsets %q must end with .json", bodyOffsets)
 		}
 		if clipMode != "keep" && clipMode != "drop" {
 			return usagef("-model-clips must be keep or drop, got %q", clipMode)
@@ -491,7 +509,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(addShapes) > 0 && !scene.FormatKeepsMorphs(format) {
 			return usagef("-add-shape needs a .glb, .fbx, .usda or .usdz output, which keep morph targets, not .%s", format)
 		}
-		if len(presets) > 0 && !scene.FormatKeepsMorphs(format) {
+		if (len(presets) > 0 || bodyShapes) && !scene.FormatKeepsMorphs(format) {
 			return usagef("-add-shapes needs a .glb, .fbx, .usda or .usdz output, which keep morph targets, not .%s", format)
 		}
 		if facePartsPath != "" && format != "glb" {
@@ -626,6 +644,22 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Shapes = append(doc.Shapes, added...)
 			doc.Face = face
+		}
+		if bodyShapes {
+			added, rep, err := addBodyShapes(sc, inPath)
+			if err != nil {
+				return err
+			}
+			doc.Shapes = append(doc.Shapes, added...)
+			doc.BodyShapes = rep
+			if bodyOffsets != "" {
+				if err := os.MkdirAll(filepath.Dir(bodyOffsets), 0o755); err != nil {
+					return err
+				}
+				if err := writeJSONFile(bodyOffsets, rep); err != nil {
+					return err
+				}
+			}
 		}
 
 		// The models' clips key their nodes' local transforms, which -center, -ground, -normalize-size and -normalize-height bake into the vertices, so those leave the clips out.

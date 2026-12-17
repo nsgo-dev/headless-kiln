@@ -1579,6 +1579,19 @@ kiln lip face.glb -audio line.wav -text "Welcome to the tavern." -set visemes -e
 - `-smooth` is the shortest a viseme holds and how long each change blends, centred on the boundary; raise it for a calmer mouth.
 - `-set` picks which shapes to drive when a face carries both the Oculus visemes and ARKit's set.
 
+#### Body sliders
+
+`kiln mesh -add-shapes body` adds character-creator sliders to a skinned humanoid, a `.glb` or `.gltf` whose bones [`kiln retargetmap`](cli-reference.md#kiln-retargetmap) maps: `body_weight`, `body_muscle`, `body_chest`, `body_hips`, `body_waist` and `body_belly` change girth, `body_height_torso`, `body_shoulders`, `body_arm_length` and `body_leg_length` change bone lengths. Each target is the slider's far end at weight 1 and its near end at -1. A vertex moves by its skin weights on the bones a slider names (`bodyShapes.sliders[].region` in `-json`), so hands, feet, the head and every other bone's skin stay put; girth scales each bone's cross-section about its line, and a mirrored vertex moves as its mirror image does, even where the weights are slightly lopsided.
+
+```sh
+kiln mesh body.glb -add-shapes body -body-offsets out/body-offsets.json -o out/body-sliders.glb
+kiln shape propagate out/body-sliders.glb -to shirt.glb,pants.glb -o-dir out/outfits -json
+```
+
+- The four length sliders need bone offsets: an engine adds each joint's `translation` (in its parent's space) to its rest local translation, scaled by the slider's weight, while the morph target plays at that weight, and leaves the inverse bind matrices alone. The morph target alone carries only the stretch inside each bone, so without the offsets the hands, head or upper body do not move with it. `body_leg_length` lifts the hips by what the legs gain, keeping the feet on the floor.
+- `kiln shape propagate` carries the body's morph targets matching `-names` (default `body_*`) onto each `-to` outfit, binding every outfit vertex to the body as `kiln surfacedeform` does and following the length sliders' bone offsets, which it works out from the body's skeleton. It writes each outfit under its own name in `-o-dir` and reports, per slider at weight 1, how deep outfit vertices that clear the body at rest sink into it (`penetration`), beside how deep the outfit already sits at rest (`rest`).
+- Outfits bind to the body's surface, so a garment far from the body, such as a cape, follows the nearest skin rather than the bones; give it `-bind-max-dist` to leave it to its skin weights.
+
 #### Shapes from a deformed copy
 
 A model that is not a sculpt, such as an imported mesh, a CAD part or a whole `kiln assemble` output, takes a shape from a copy of itself deformed elsewhere: by `kiln mesh -bend`, `-twist` or `-taper`, or posed in another tool and written with the same vertices. `kiln mesh -add-shape name=file`, repeatable, adds a morph target that moves each vertex to where the copy holds it at rest, before the other modifiers, so decimation and `-lods` carry it:
@@ -2534,6 +2547,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `shape-blend-skipped` | mesh | warning | `kiln shape blend` left the target unchanged on some meshes because they have no shape of the source name; the message names them. |
 | `shape-set-missing` | inspect | error or warning | `kiln shape check` found shapes of the named set (ARKit or visemes) missing from the file, or `kiln shape from-poses` had no pose that moves the mesh for them, a warning unless `-strict`; the message lists them. |
 | `shape-pose-unused` | mesh | warning | Poses given to `kiln shape from-poses` name no shape of the set even after case, separator and side folding; the fix is to rename them or map them with `-map`. |
+| `shape-no-offsets` | mesh | warning | `kiln shape propagate` found no humanoid skeleton on the body to work out the bone offsets of its `kiln mesh -add-shapes body` length sliders, so the outfits follow those sliders' morph targets alone and drift from the body where the offsets move it. |
 | `shape-set-misnamed` | inspect | error | `kiln shape check` found morph targets that match the set only under another name; the fix gives the `kiln shape rename -map` that renames them. |
 | `sculpt-normal-map-coarse` | export | warning | The normal map `kiln sculpt` baked spans a `layer: normal` detail layer's finest octave with fewer than 2 texels on the surface the layer moves, so the map aliases it into noise; a small part gets few texels, as every chart gets the same texels per metre. The fix names the `-normal-map` size that carries it, or is a coarser layer or a mesh layer. |
 | `sculpt-normal-map-miss` | export | warning | More than 1% of the texels of the normal map `kiln sculpt` baked found no surface along the mesh normal within the cage, so they show the nearest surface's normal, which can be the wrong side of a thin part. The fix is to decimate less or raise the resolution, so the mesh stays near the surface. |

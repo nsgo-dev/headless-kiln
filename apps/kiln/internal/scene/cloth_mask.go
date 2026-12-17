@@ -130,21 +130,7 @@ func ComputeClothMask(garment, body *scenemodel.Built, spec ClothMaskSpec) (Clot
 		if len(tris) == 0 {
 			return cm, errors.New("backstop body has no visible triangles")
 		}
-		bvh := newSurfaceBVH(tris)
-		signed = make([]float64, len(wpos))
-		for i, p := range wpos {
-			_, d := bvh.closest(p, nil)
-			odd := 0
-			for _, dir := range insideDirs {
-				if bvh.crossings(p, dir)%2 == 1 {
-					odd++
-				}
-			}
-			if odd >= 2 {
-				d = -d
-			}
-			signed[i] = d
-		}
+		signed = signedSurfaceDistances(newSurfaceBVH(tris), wpos)
 		cm.BackstopRadius = ClothBackstopRadiusScale * spec.MaxDist
 	}
 
@@ -248,6 +234,25 @@ func ComputeClothMask(garment, body *scenemodel.Built, spec ClothMaskSpec) (Clot
 	}
 	cm.MeanMaxDist = sum / float64(cm.Vertices)
 	return cm, nil
+}
+
+// signedSurfaceDistances is each point's distance to the closest triangle of bvh, negative inside the closed surface they make: inside when at least two of three rays from it cross the surface an odd number of times.
+func signedSurfaceDistances(bvh *surfaceBVH, pts [][3]float64) []float64 {
+	out := make([]float64, len(pts))
+	for i, p := range pts {
+		_, d := bvh.closest(p, nil)
+		odd := 0
+		for _, dir := range insideDirs {
+			if bvh.crossings(p, dir)%2 == 1 {
+				odd++
+			}
+		}
+		if odd >= 2 {
+			d = -d
+		}
+		out[i] = d
+	}
+	return out
 }
 
 // ClothMaskVertexColorSources are the masks -pack-vcolor can put in a COLOR_0 channel.

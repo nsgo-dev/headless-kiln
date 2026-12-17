@@ -192,6 +192,8 @@ type TransferShapeOptions struct {
 	Shapes []string
 	// BindMaxDist leaves target vertices farther than it from the source unbound and unmoved; 0 binds every vertex.
 	BindMaxDist float64
+	// BoneOffsets are, by source morph target, the bone offsets that play with it, such as a body length slider's: the transfer follows the source's whole motion, its morph target and the offsets on its joints, and leaves out of each written target what the same offsets on the target's own joints, by name, already move it by.
+	BoneOffsets map[string][]BodyBoneOffset
 }
 
 // TransferredShape is one morph target TransferMorphShapes wrote, with its largest and mean world displacement over the bound vertices.
@@ -213,15 +215,29 @@ type TransferShapeReport struct {
 
 // TransferMorphShapes is Blender's Transfer Shape Key across topologies: it binds the visible vertices of dst to the surface of src at rest as SurfaceDeform does, evaluates each chosen morph target of src at weight 1, and writes what the bound mesh does then as a same-named morph target on dst, after the targets dst already has.
 func TransferMorphShapes(dst, src *scenemodel.Built, opts TransferShapeOptions) (TransferShapeReport, error) {
+	rep, _, err := transferMorphShapes(dst, src, opts)
+	return rep, err
+}
+
+// shapeTransfer is where a transfer leaves both meshes with each carried target at weight 1, its bone offsets included: the source's visible vertices and triangles, and the bound mesh's visible vertices, in visibleDrawableParts order.
+type shapeTransfer struct {
+	tgt   *sdefTarget
+	names []string
+	src   [][][3]float64
+	dst   [][][3]float64
+	rest  [][3]float64
+}
+
+func transferMorphShapes(dst, src *scenemodel.Built, opts TransferShapeOptions) (TransferShapeReport, *shapeTransfer, error) {
 	var rep TransferShapeReport
 	tgt, err := newSDefTarget(src)
 	if err != nil {
-		return rep, fmt.Errorf("source: %w", err)
+		return rep, nil, fmt.Errorf("source: %w", err)
 	}
 	rep.SourceTriangles = len(tgt.tris)
 	names, deformed := sdefTargetMorphs(tgt)
 	if len(names) == 0 {
-		return rep, errors.New("the source has no morph targets")
+		return rep, nil, errors.New("the source has no morph targets")
 	}
 	if len(opts.Shapes) > 0 {
 		var keepN []string
@@ -229,7 +245,7 @@ func TransferMorphShapes(dst, src *scenemodel.Built, opts TransferShapeOptions) 
 		for _, want := range opts.Shapes {
 			k := slices.Index(names, want)
 			if k < 0 {
-				return rep, fmt.Errorf("the source has no morph target %q (it has %v)", want, names)
+				return rep, nil, fmt.Errorf("the source has no morph target %q (it has %v)", want, names)
 			}
 			keepN, keepD = append(keepN, names[k]), append(keepD, deformed[k])
 		}
@@ -237,7 +253,7 @@ func TransferMorphShapes(dst, src *scenemodel.Built, opts TransferShapeOptions) 
 	}
 	verts, err := sdefBindMesh(dst, tgt, SurfaceDeformOptions{Falloff: DefaultSurfaceDeformFalloff, BindMaxDist: opts.BindMaxDist})
 	if err != nil {
-		return rep, err
+		return rep, nil, err
 	}
 	rep.Vertices = len(verts)
 	for i := range verts {
@@ -246,13 +262,43 @@ func TransferMorphShapes(dst, src *scenemodel.Built, opts TransferShapeOptions) 
 		}
 	}
 	rep.UnboundVertices = rep.Vertices - rep.BoundVertices
+	st := &shapeTransfer{tgt: tgt, names: names, rest: make([][3]float64, len(verts))}
+	for i := range verts {
+		st.rest[i] = verts[i].p
+	}
 	outs := make([][]sdefMorphOut, len(names))
 	for k, def := range deformed {
-		outs[k] = sdefMorphTargets(verts, tgt, def, 1)
+		// The bone offsets move both meshes before the morph targets add to them.
+		var less [][3]float64
+		if offs := opts.BoneOffsets[names[k]]; len(offs) > 0 {
+			restore := applyBoneOffsets(offs, src, dst)
+			moved := sdefWorldPositions(tgt.parts, tgt.n, false)
+			less = sdefWorldPositions(visibleDrawableParts(dst), len(verts), false)
+			restore()
+			for v := range def {
+				def[v] = add3(moved[v], sub3(def[v], tgt.rest[v]))
+			}
+			for i := range less {
+				less[i] = sub3(less[i], verts[i].p)
+			}
+		}
+		outs[k] = sdefMorphTargets(verts, tgt, def, 1, less)
+		final := make([][3]float64, len(verts))
+		for i := range verts {
+			switch {
+			case verts[i].binds != nil:
+				final[i] = add3(verts[i].p, outs[k][i].disp)
+			case less != nil:
+				final[i] = add3(verts[i].p, less[i])
+			default:
+				final[i] = verts[i].p
+			}
+		}
+		st.src, st.dst = append(st.src, def), append(st.dst, final)
 	}
 	stats, _, err := sdefWriteMorphs(dst, verts, names, outs)
 	if err != nil {
-		return rep, err
+		return rep, nil, err
 	}
 	for k, st := range stats {
 		ts := TransferredShape{Name: st.Name, Vertices: st.Vertices, MaxDelta: st.MaxDisplacement}
@@ -267,7 +313,34 @@ func TransferMorphShapes(dst, src *scenemodel.Built, opts TransferShapeOptions) 
 		}
 		rep.Shapes = append(rep.Shapes, ts)
 	}
-	return rep, nil
+	return rep, st, nil
+}
+
+// applyBoneOffsets adds offs to the rest local translations of the nodes of every model in bs named as their joints, and returns what puts them back.
+func applyBoneOffsets(offs []BodyBoneOffset, bs ...*scenemodel.Built) func() {
+	by := map[string][3]float64{}
+	for _, o := range offs {
+		by[o.Joint] = o.Translation
+	}
+	saved := map[*scene3d.Node]math3d.Vec3{}
+	for _, b := range bs {
+		for _, l := range b.Layers {
+			l.Walk(func(n *scene3d.Node) bool {
+				if t, ok := by[n.Name]; ok {
+					if _, done := saved[n]; !done {
+						saved[n] = n.Local.Pos
+						n.SetPosition(n.Local.Pos.Add(sdefF32(t)))
+					}
+				}
+				return true
+			})
+		}
+	}
+	return func() {
+		for n, p := range saved {
+			n.SetPosition(p)
+		}
+	}
 }
 
 // ShapePose is a moment of an embedded glTF clip.

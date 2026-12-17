@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -23,8 +24,8 @@ import (
 
 var shapeCommand = &command{
 	name:    "shape",
-	args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose|from-poses <model.glb>",
-	summary: "Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, save a pose as a shape and bake a pose library into the ARKit or viseme set",
+	args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses <model.glb>",
+	summary: "Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, propagate body sliders to outfits, save a pose as a shape and bake a pose library into the ARKit or viseme set",
 	define:  defineShape,
 }
 
@@ -41,6 +42,7 @@ const (
 	shapeOpCorrective = "corrective"
 	shapeOpJoin       = "join"
 	shapeOpTransfer   = "transfer"
+	shapeOpPropagate  = "propagate"
 	shapeOpFromPose   = "from-pose"
 	shapeOpFromPoses  = "from-poses"
 )
@@ -59,6 +61,7 @@ var shapeFlags = map[string][]string{
 	shapeOpCorrective: {"sculpt", "name", "anim", "frame", "t", "fps", "joint", "o"},
 	shapeOpJoin:       {"from", "names", "match", "tolerance", "normals", "o"},
 	shapeOpTransfer:   {"source", "shapes", "bind-max-dist", "o"},
+	shapeOpPropagate:  {"to", "names", "bind-max-dist", "o-dir"},
 	shapeOpFromPose:   {"clip", "time", "name", "relative-to", "o"},
 	shapeOpFromPoses:  {"poses", "set", "map", "strict", "drop-bones", "o"},
 }
@@ -81,8 +84,22 @@ type shapeResult struct {
 	Corrective *scene.CorrectiveShapeReport `json:"corrective,omitempty"`
 	Join       *scene.JoinShapeReport       `json:"join,omitempty"`
 	Transfer   *scene.TransferShapeReport   `json:"transfer,omitempty"`
+	Propagate  *shapePropagateReport        `json:"propagate,omitempty"`
 	FromPose   *scene.FromPoseReport        `json:"fromPose,omitempty"`
 	FromPoses  *scene.FromPosesReport       `json:"fromPoses,omitempty"`
+}
+
+// shapePropagateReport is what kiln shape propagate carried: the body's morph targets it matched and, per outfit, the file it wrote, the transfer and the outfit's penetration of the body.
+type shapePropagateReport struct {
+	Names   []string                `json:"names"`
+	Outfits []shapePropagatedOutfit `json:"outfits"`
+}
+
+type shapePropagatedOutfit struct {
+	Input string `json:"input"`
+	File  string `json:"file"`
+	Bytes int    `json:"bytes"`
+	scene.PropagateShapeReport
 }
 
 // jointRotationFlag parses repeatable -joint name=rx,ry,rz degree flags.
@@ -151,6 +168,8 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		source    string
 		shapes    string
 		bindMax   float64
+		outfits   string
+		oDir      string
 		clip      string
 		poseTime  float64
 		relTo     string
@@ -188,13 +207,15 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&fps, "fps", 30, "corrective: frames per second `N` for -frame")
 	fs.Var(&joints, "joint", "corrective: extra local Euler XYZ rotation `name=rx,ry,rz` in degrees applied to a joint; repeatable")
 	fs.Var(&froms, "from", "join: deformed copy `file` of the model to join as a shape; repeatable")
-	fs.StringVar(&names, "names", "", "join: comma-separated morph target `names`, one per -from (default each file's name)")
+	fs.StringVar(&names, "names", "", "join: comma-separated morph target `names`, one per -from (default each file's name); propagate: comma-separated name patterns, path.Match globs, of the body's morph targets to carry (default body_*)")
 	fs.StringVar(&match, "match", "index", "join: vertex correspondence `mode`: index (same parts and vertex order) or position (nearest source vertex within -tolerance)")
 	fs.Float64Var(&tolerance, "tolerance", 1e-4, "join -match position: farthest a model vertex may lie from its source vertex, in `metres`")
 	fs.BoolVar(&normals, "normals", false, "join: also write NORMAL deltas")
 	fs.StringVar(&source, "source", "", "transfer: source mesh `file` whose morph targets are carried onto the model across topologies")
 	fs.StringVar(&shapes, "shapes", "", "transfer: comma-separated source morph target `names` (default all)")
-	fs.Float64Var(&bindMax, "bind-max-dist", 0, "transfer: leave model vertices farther than this many `metres` from the source unbound and unmoved (0 binds all)")
+	fs.StringVar(&outfits, "to", "", "propagate: comma-separated outfit `models` (.glb, .gltf, .obj, .stl or *.scene.yaml) at the body's rest pose that receive the body's morph targets")
+	fs.StringVar(&oDir, "o-dir", "out", "propagate: `directory` the outfits are written to, each as <name>.glb")
+	fs.Float64Var(&bindMax, "bind-max-dist", 0, "transfer, propagate: leave model vertices farther than this many `metres` from the source unbound and unmoved (0 binds all)")
 	fs.StringVar(&clip, "clip", "", "from-pose: embedded glTF animation `clip` to pose the rig with")
 	fs.Float64Var(&poseTime, "time", 0, "from-pose: pose time in `seconds` on -clip")
 	fs.StringVar(&relTo, "relative-to", "", "from-pose: `[clip@]seconds` of the pose the shape is relative to (default the rest pose; clip defaults to -clip)")
@@ -210,7 +231,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		op := strings.ToLower(strings.TrimSpace(args[0]))
 		allowed, ok := shapeFlags[op]
 		if !ok {
-			return usagef("unknown shape operation %q (want list, check, mix, blend, split, mirror, prune, rename, normalize, corrective, join, transfer, from-pose or from-poses)", op)
+			return usagef("unknown shape operation %q (want list, check, mix, blend, split, mirror, prune, rename, normalize, corrective, join, transfer, propagate, from-pose or from-poses)", op)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -230,7 +251,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			Input:  inputPath,
 		}
 
-		if op != shapeOpList && op != shapeOpCheck {
+		if op != shapeOpList && op != shapeOpCheck && op != shapeOpPropagate {
 			if out == "" {
 				stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(inputPath), filepath.Ext(inputPath)))
 				out = filepath.Join("out", stem+"-"+op+".glb")
@@ -253,6 +274,8 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			poseClip    string
 			poseMarkers []string
 			poseMap     map[string]string
+			outfitPaths []string
+			namePats    []string
 		)
 		switch op {
 		case shapeOpMix:
@@ -434,6 +457,31 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			if math.IsNaN(bindMax) || math.IsInf(bindMax, 0) || bindMax < 0 {
 				return usagef("-bind-max-dist must be finite and >= 0, got %v", bindMax)
 			}
+		case shapeOpPropagate:
+			if strings.TrimSpace(outfits) == "" {
+				return usagef("shape propagate requires -to <outfit.glb>[,<outfit.glb>...]")
+			}
+			var err error
+			if outfitPaths, err = parseListFlag("-to", outfits); err != nil {
+				return err
+			}
+			if strings.TrimSpace(names) == "" {
+				names = "body_*"
+			}
+			if namePats, err = parseListFlag("-names", names); err != nil {
+				return err
+			}
+			for _, pat := range namePats {
+				if _, err := path.Match(pat, ""); err != nil {
+					return usagef("-names %q: %v", pat, err)
+				}
+			}
+			if math.IsNaN(bindMax) || math.IsInf(bindMax, 0) || bindMax < 0 {
+				return usagef("-bind-max-dist must be finite and >= 0, got %v", bindMax)
+			}
+			if strings.TrimSpace(oDir) == "" {
+				return usagef("-o-dir must name a directory")
+			}
 		case shapeOpFromPose:
 			if strings.TrimSpace(clip) == "" {
 				return usagef("shape from-pose requires -clip <name>")
@@ -464,6 +512,10 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Diagnostics = append(doc.Diagnostics, ds...)
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		if op == shapeOpPropagate {
+			return a.propagateShapes(&doc, asJSON, sc.Built, inputPath, outfitPaths, namePats, bindMax, oDir)
 		}
 
 		switch op {
