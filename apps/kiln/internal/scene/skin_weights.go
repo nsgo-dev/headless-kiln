@@ -67,8 +67,12 @@ type SkinWeightReport struct {
 	Cleaned          int `json:"cleaned,omitempty"`
 	Limited          int `json:"limited,omitempty"`
 	Normalized       int `json:"normalized,omitempty"`
-	Vertices         int `json:"vertices,omitempty"`
-	MaxInfluences    int `json:"maxInfluences,omitempty"`
+	// Levelled counts the influences Levels changed.
+	Levelled int `json:"levelled,omitempty"`
+	// LockConflicts counts the vertices whose locked bones could not keep their weights, since they summed past 1 or nothing unlocked was left to take up the rest; their weights all scaled together.
+	LockConflicts int `json:"lockConflicts,omitempty"`
+	Vertices      int `json:"vertices,omitempty"`
+	MaxInfluences int `json:"maxInfluences,omitempty"`
 	// Unmatched counts the transferred vertices TransferWeightsOptions.Cutoff or a missed projection left without a source match.
 	Unmatched int `json:"unmatched,omitempty"`
 	// MaxDistance is the farthest any matched vertex lay from its source match, in metres.
@@ -102,6 +106,8 @@ func (r *SkinWeightReport) Merge(o SkinWeightReport) {
 	r.Cleaned += o.Cleaned
 	r.Limited += o.Limited
 	r.Normalized += o.Normalized
+	r.Levelled += o.Levelled
+	r.LockConflicts += o.LockConflicts
 	r.Unmatched += o.Unmatched
 	r.MaxDistance = max(r.MaxDistance, o.MaxDistance)
 	if o.Vertices > 0 {
@@ -352,6 +358,11 @@ func collectSkinnedParts(b *scenemodel.Built) ([]*scenemodel.Drawable, []*scenem
 
 // LimitSkinWeights keeps the top maxInfluences bone influences per vertex (1..4) and renormalizes the remaining weights to sum to 1.0.
 func LimitSkinWeights(b *scenemodel.Built, maxInfluences int) (SkinWeightReport, error) {
+	return LimitSkinWeightsLocked(b, maxInfluences, nil)
+}
+
+// LimitSkinWeightsLocked is LimitSkinWeights keeping the bones in locked as Blender's vertex group locks do: their influences take the kept slots first and keep their weights, the rest sharing what is left.
+func LimitSkinWeightsLocked(b *scenemodel.Built, maxInfluences int, locked []string) (SkinWeightReport, error) {
 	var rep SkinWeightReport
 	if maxInfluences < 1 || maxInfluences > 4 {
 		return rep, fmt.Errorf("limit weights: max influences must be 1 to 4, got %d", maxInfluences)
@@ -360,15 +371,20 @@ func LimitSkinWeights(b *scenemodel.Built, maxInfluences int) (SkinWeightReport,
 	if err != nil {
 		return rep, err
 	}
+	masks, err := jointMask(ds, locked, "lock weights")
+	if err != nil {
+		return rep, err
+	}
 	for i, p := range ps {
 		jointCount := len(ds[i].Skin.Joints)
+		isLocked := maskFunc(masks[i])
 		for v := range p.Mesh.Positions {
 			infl := unpackInfluences(p.Skin.Joints[v], p.Skin.Weights[v])
 			if len(infl) > maxInfluences {
 				rep.Limited += len(infl) - maxInfluences
 			}
 			fb := fallbackJointFor(p.Skin.Joints[v], jointCount)
-			j4, w4, n := packInfluences(infl, maxInfluences, fb)
+			j4, w4, n := packSettled(infl, maxInfluences, isLocked, nil, fb, &rep)
 			p.Skin.Joints[v] = j4
 			p.Skin.Weights[v] = w4
 			rep.Vertices++
@@ -380,6 +396,11 @@ func LimitSkinWeights(b *scenemodel.Built, maxInfluences int) (SkinWeightReport,
 
 // CleanSkinWeights drops influences strictly below threshold while always preserving the single strongest influence per vertex, then renormalizes to sum to 1.0.
 func CleanSkinWeights(b *scenemodel.Built, threshold float64) (SkinWeightReport, error) {
+	return CleanSkinWeightsLocked(b, threshold, nil)
+}
+
+// CleanSkinWeightsLocked is CleanSkinWeights leaving the bones in locked alone, as Blender's Clean skips locked groups: their influences are never dropped and keep their weights when the vertex is renormalized.
+func CleanSkinWeightsLocked(b *scenemodel.Built, threshold float64, locked []string) (SkinWeightReport, error) {
 	var rep SkinWeightReport
 	if math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 || threshold > 1 {
 		return rep, fmt.Errorf("clean weights: threshold must be in [0, 1], got %g", threshold)
@@ -388,20 +409,25 @@ func CleanSkinWeights(b *scenemodel.Built, threshold float64) (SkinWeightReport,
 	if err != nil {
 		return rep, err
 	}
+	masks, err := jointMask(ds, locked, "lock weights")
+	if err != nil {
+		return rep, err
+	}
 	for i, p := range ps {
 		jointCount := len(ds[i].Skin.Joints)
+		isLocked := maskFunc(masks[i])
 		for v := range p.Mesh.Positions {
 			infl := unpackInfluences(p.Skin.Joints[v], p.Skin.Weights[v])
 			kept := infl[:0]
 			for k, e := range infl {
-				if k == 0 || e.weight >= threshold {
+				if k == 0 || e.weight >= threshold || (isLocked != nil && isLocked(e.joint)) {
 					kept = append(kept, e)
 				} else {
 					rep.Cleaned++
 				}
 			}
 			fb := fallbackJointFor(p.Skin.Joints[v], jointCount)
-			j4, w4, n := packInfluences(kept, 4, fb)
+			j4, w4, n := packSettled(kept, 4, isLocked, nil, fb, &rep)
 			p.Skin.Joints[v] = j4
 			p.Skin.Weights[v] = w4
 			rep.Vertices++
@@ -413,17 +439,27 @@ func CleanSkinWeights(b *scenemodel.Built, threshold float64) (SkinWeightReport,
 
 // NormalizeSkinWeights ensures every skinned vertex's weights sum strictly to 1.0, assigning zero-weight vertices to joint 0 with weight 1.0.
 func NormalizeSkinWeights(b *scenemodel.Built) (SkinWeightReport, error) {
+	return NormalizeSkinWeightsLocked(b, nil)
+}
+
+// NormalizeSkinWeightsLocked is Blender's Normalize All with locked groups: the bones in locked keep their weights and the other influences of each vertex scale to share 1 minus the locked total. A vertex whose locks cannot be kept scales all its influences and counts in LockConflicts.
+func NormalizeSkinWeightsLocked(b *scenemodel.Built, locked []string) (SkinWeightReport, error) {
 	var rep SkinWeightReport
 	ds, ps, err := collectSkinnedParts(b)
 	if err != nil {
 		return rep, err
 	}
+	masks, err := jointMask(ds, locked, "lock weights")
+	if err != nil {
+		return rep, err
+	}
 	for i, p := range ps {
 		jointCount := len(ds[i].Skin.Joints)
+		isLocked := maskFunc(masks[i])
 		for v := range p.Mesh.Positions {
 			infl := unpackInfluences(p.Skin.Joints[v], p.Skin.Weights[v])
 			fb := fallbackJointFor(p.Skin.Joints[v], jointCount)
-			j4, w4, n := packInfluences(infl, 4, fb)
+			j4, w4, n := packSettled(infl, 4, isLocked, nil, fb, &rep)
 			p.Skin.Joints[v] = j4
 			p.Skin.Weights[v] = w4
 			rep.Normalized++
@@ -448,6 +484,11 @@ func makeWeldKey(p math3d.Vec3) weldKey {
 
 // SmoothSkinWeights runs iterative Laplacian smoothing of skin weights across mesh vertex neighbors (welding coincident seam vertices), using a sparse weight map per vertex during iterations and then packing the top 4 influences normalized to 1.0.
 func SmoothSkinWeights(b *scenemodel.Built, iterations int, factor float64) (SkinWeightReport, error) {
+	return SmoothSkinWeightsLocked(b, iterations, factor, nil)
+}
+
+// SmoothSkinWeightsLocked is SmoothSkinWeights holding the bones in locked fixed, as Blender's Smooth respects vertex group locks: each vertex keeps its locked weights and smooths only how the rest is shared among the unlocked bones.
+func SmoothSkinWeightsLocked(b *scenemodel.Built, iterations int, factor float64, locked []string) (SkinWeightReport, error) {
 	var rep SkinWeightReport
 	if iterations < 0 {
 		return rep, fmt.Errorf("smooth weights: iterations must be >= 0, got %d", iterations)
@@ -456,6 +497,10 @@ func SmoothSkinWeights(b *scenemodel.Built, iterations int, factor float64) (Ski
 		return rep, fmt.Errorf("smooth weights: factor must be in [0, 1], got %g", factor)
 	}
 	ds, ps, err := collectSkinnedParts(b)
+	if err != nil {
+		return rep, err
+	}
+	masks, err := jointMask(ds, locked, "lock weights")
 	if err != nil {
 		return rep, err
 	}
@@ -475,13 +520,13 @@ func SmoothSkinWeights(b *scenemodel.Built, iterations int, factor float64) (Ski
 			continue
 		}
 
-		smoothPartSkin(p.Mesh, p.Skin, jointCount, iterations, factor, &rep)
+		smoothPartSkin(p.Mesh, p.Skin, jointCount, iterations, factor, maskFunc(masks[pi]), &rep)
 	}
 	return rep, nil
 }
 
 // smoothPartSkin runs iterations synchronous Laplacian passes of skin weights over the triangle neighbours of mesh m, welding coincident seam vertices, and packs each vertex of ps back to its top four influences.
-func smoothPartSkin(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount, iterations int, factor float64, rep *SkinWeightReport) {
+func smoothPartSkin(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount, iterations int, factor float64, locked func(uint16) bool, rep *SkinWeightReport) {
 	nVerts := len(m.Positions)
 	// Group coincident vertices (UV/normal seams) so smoothing never tears seams.
 	keyToGroup := make(map[weldKey]int, nVerts)
@@ -568,6 +613,23 @@ func smoothPartSkin(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount, iterat
 		normalizeSparseMap(gw)
 		cur[g] = gw
 	}
+	// With locks, each group keeps its starting locked weights and only the unlocked share is smoothed.
+	var lock0 []map[uint16]float64
+	var lockSum []float64
+	if locked != nil {
+		lock0 = make([]map[uint16]float64, nGroups)
+		lockSum = make([]float64, nGroups)
+		for g, gw := range cur {
+			lw := map[uint16]float64{}
+			for _, j := range sortedJoints(gw) {
+				if locked(j) {
+					lw[j] = gw[j]
+					lockSum[g] += gw[j]
+				}
+			}
+			lock0[g] = lw
+		}
+	}
 
 	// Iterative synchronous Laplacian smoothing.
 	oneMinus := 1.0 - factor
@@ -590,6 +652,25 @@ func smoothPartSkin(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount, iterat
 				}
 			}
 			normalizeSparseMap(nm)
+			if locked != nil {
+				u := 0.0
+				for _, j := range sortedJoints(nm) {
+					if locked(j) {
+						delete(nm, j)
+					} else {
+						u += nm[j]
+					}
+				}
+				if u > 0 {
+					scale := max(0, 1-lockSum[g]) / u
+					for j := range nm {
+						nm[j] *= scale
+					}
+				}
+				for j, w := range lock0[g] {
+					nm[j] = w
+				}
+			}
 			next[g] = nm
 		}
 		cur = next
@@ -602,7 +683,7 @@ func smoothPartSkin(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount, iterat
 			entries = append(entries, jointWeight{joint: j, weight: w})
 		}
 		fb := fallbackJointFor(ps.Joints[members[0]], jointCount)
-		j4, w4, n := packInfluences(entries, 4, fb)
+		j4, w4, n := packSettled(entries, 4, locked, nil, fb, rep)
 		for _, v := range members {
 			ps.Joints[v] = j4
 			ps.Weights[v] = w4
@@ -611,6 +692,16 @@ func smoothPartSkin(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount, iterat
 			rep.MaxInfluences = max(rep.MaxInfluences, n)
 		}
 	}
+}
+
+// sortedJoints returns m's joints in ascending order, so sums over m do not depend on map iteration.
+func sortedJoints(m map[uint16]float64) []uint16 {
+	keys := make([]uint16, 0, len(m))
+	for j := range m {
+		keys = append(keys, j)
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 // normalizeSparseMap drops non-positive and non-finite weights and scales the rest to sum to 1, summing in joint order so the result does not depend on map iteration.
@@ -1497,7 +1588,7 @@ func TransferSkinWeights(src, dst *scenemodel.Built, opts TransferWeightsOptions
 			ps := &scenemodel.PartSkin{Joints: joints, Weights: weights}
 			if opts.Smooth > 0 {
 				var srep SkinWeightReport
-				smoothPartSkin(p.Mesh, ps, len(srcSkin.Joints), opts.Smooth, 0.5, &srep)
+				smoothPartSkin(p.Mesh, ps, len(srcSkin.Joints), opts.Smooth, 0.5, nil, &srep)
 				rep.Smoothed += srep.Smoothed
 				rep.SmoothIterations = opts.Smooth
 			}
