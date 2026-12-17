@@ -8700,6 +8700,24 @@ kiln mask [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o .glb` |  | output .glb file (default out/\<name>-mask.glb) |
 | `-threshold weight` |  | weight in \[0, 1) a vertex must exceed to belong |
 
+## kiln knife
+
+Project closed outlines along an axis and cut them into the faces as edges, optionally punching holes or keeping only the cut piece (Blender Knife Project).
+
+```sh
+kiln knife [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis string` | `+z` | side the outlines are seen from: +x, -x, +y, -y, +z or -z |
+| `-circle u,v,radius[,segments]` |  | circular outline u,v,radius\[,segments\] (16 segments by default); repeatable |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep string` | `all` | faces to keep: all (just cut), outside (punch holes) or inside (keep the cut piece) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-knife.glb) |
+| `-outline u,v;u,v;...` |  | closed outline u,v;u,v;... in the plane across -axis, in the other two axes in x, y, z order (y,z for x; x,z for y; x,y for z); repeat for more loops, a loop inside another cuts an island |
+| `-through` |  | cut every face under the outlines, not only the faces turned toward -axis (Blender Cut Through) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
