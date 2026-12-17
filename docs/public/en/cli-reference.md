@@ -8718,6 +8718,25 @@ kiln knife [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-outline u,v;u,v;...` |  | closed outline u,v;u,v;... in the plane across -axis, in the other two axes in x, y, z order (y,z for x; x,z for y; x,y for z); repeat for more loops, a loop inside another cuts an island |
 | `-through` |  | cut every face under the outlines, not only the faces turned toward -axis (Blender Cut Through) |
 
+## kiln helperbone
+
+Add joint-angle helper bones that take a share of a joint's rotation, weighted near the joint and baked into every clip, so elbows, knees and wrists keep their volume in game engines.
+
+```sh
+kiln helperbone [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bones names` |  | comma-separated skin joint names or glob patterns whose head is the joint to help, such as the forearm for the elbow (required) |
+| `-fps rate` | `30` | clip sample rate between source keys (0 keeps the source key times) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb, default out/\<name>-helper.glb) |
+| `-push metres` |  | metres the helper moves towards the outside of a 90-degree bend, keeping an elbow or knee's volume |
+| `-radius metres` |  | weight falloff distance from the joint in metres (0 is half the bone's length) |
+| `-ratio share` | `0.5` | share of the bone's rotation the helper follows, from its parent (0) to the bone (1) |
+| `-weight share` | `0.5` | largest share of a vertex's weight on the bone and its parent that moves to the helper, at the joint |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
