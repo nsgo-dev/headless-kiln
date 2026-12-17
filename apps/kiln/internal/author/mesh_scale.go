@@ -147,6 +147,8 @@ type MeshScaleReport struct {
 	Primitives     int            `json:"primitives"`
 	BoundsBefore   [2][3]float64  `json:"boundsBefore"`
 	BoundsAfter    [2][3]float64  `json:"boundsAfter"`
+	// RigKept says the input's skins and clips were kept by scaling its nodes, keys and bind matrices along with the vertices.
+	RigKept bool `json:"rigKept,omitempty"`
 }
 
 func msclUnitFactor(u MeshScaleUnit) float64 {
@@ -410,8 +412,26 @@ func ScaleMeshGLB(inPath, outPath string, opts MeshScaleOptions) (MeshScaleRepor
 		return MeshScaleReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+	rig, err := LoadRigInput(absIn)
 	if err != nil {
+		return MeshScaleReport{}, fmt.Errorf("meshscale: read %s: %w", inPath, err)
+	}
+	var glbBytes []byte
+	if rig != nil {
+		s := rep.AppliedScale
+		if s[0] != s[1] || s[1] != s[2] || s[0] <= 0 {
+			return MeshScaleReport{}, fmt.Errorf("meshscale: %s is %s, which a non-uniform or mirroring scale would break; scale it uniformly or rescale it with kiln pose rescale", inPath, rig.Describe())
+		}
+		// Scaling about the pivot is a uniform scale about the origin followed by (1-s)*pivot.
+		var shift [3]float64
+		for k := range 3 {
+			shift[k] = (1 - s[0]) * rep.PivotPoint[k]
+		}
+		if glbBytes, err = rig.Transform(s[0], false, 0, shift); err != nil {
+			return MeshScaleReport{}, fmt.Errorf("meshscale: %w", err)
+		}
+		rep.RigKept = true
+	} else if glbBytes, _, err = scene.ExportGLB(sc.Built, modelAnims); err != nil {
 		return MeshScaleReport{}, fmt.Errorf("meshscale: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {

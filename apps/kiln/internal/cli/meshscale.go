@@ -97,6 +97,23 @@ func msclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-scale must be non-zero, got %v", scale)
 		}
 
+		rig, err := author.LoadRigInput(args[0])
+		if err != nil {
+			return err
+		}
+		if rig != nil {
+			axis := func(set bool, v float64) float64 {
+				if set {
+					return v
+				}
+				return scale
+			}
+			x, y, z := axis(hasSX, sx), axis(hasSY, sy), axis(hasSZ, sz)
+			if x != y || y != z || x < 0 {
+				return usagef("%s is %s, which a non-uniform or mirroring scale would break; scale it with one positive -scale or -unit, or rescale the rig with kiln pose rescale", args[0], rig.Describe())
+			}
+		}
+
 		opts := author.DefaultMeshScaleOptions()
 		opts.Unit = unit
 		opts.Pivot = pivot

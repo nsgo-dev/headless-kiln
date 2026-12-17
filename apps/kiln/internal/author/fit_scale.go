@@ -72,6 +72,8 @@ type FitScaleReport struct {
 	BoundsAfter  FitScaleBounds `json:"boundsAfter"`
 	Vertices     int            `json:"vertices"`
 	Triangles    int            `json:"triangles"`
+	// RigKept says the input's skins and clips were kept by transforming its nodes, keys and bind matrices instead of baking node transforms into vertices.
+	RigKept bool `json:"rigKept,omitempty"`
 }
 
 // FitScaleGLB loads a GLB from inPath, calibrates orientation, scale, grounding and centering,
@@ -114,8 +116,21 @@ func FitScaleGLB(inPath, outPath string, opts FitScaleOptions) (FitScaleReport, 
 		return FitScaleReport{}, err
 	}
 
-	glbBytes, _, err := scene.ExportGLB(sc.Built, nil)
+	rig, err := LoadRigInput(absModel)
 	if err != nil {
+		return FitScaleReport{}, fmt.Errorf("fitscale: read %s: %w", inPath, err)
+	}
+	var glbBytes []byte
+	if rig != nil {
+		sf := rep.ScaleFactor
+		if sf[0] != sf[1] || sf[1] != sf[2] || sf[0] <= 0 {
+			return FitScaleReport{}, fmt.Errorf("fitscale: %s is %s, which a non-uniform scale would break; fit it uniformly or rescale it with kiln pose rescale", inPath, rig.Describe())
+		}
+		if glbBytes, err = rig.Transform(sf[0], opts.ZUpToYUp, opts.YawDeg, rep.Translation); err != nil {
+			return FitScaleReport{}, fmt.Errorf("fitscale: %w", err)
+		}
+		rep.RigKept = true
+	} else if glbBytes, _, err = scene.ExportGLB(sc.Built, nil); err != nil {
 		return FitScaleReport{}, fmt.Errorf("fitscale: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {

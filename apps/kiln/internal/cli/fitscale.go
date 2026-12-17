@@ -135,6 +135,15 @@ func fscaDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		inPath := args[0]
+		if stretch {
+			rig, err := author.LoadRigInput(inPath)
+			if err != nil {
+				return err
+			}
+			if rig != nil {
+				return usagef("-stretch would break %s; fit it uniformly without -stretch, or rescale the rig with kiln pose rescale", rig.Describe())
+			}
+		}
 		opts := author.FitScaleOptions{
 			Height:   height,
 			Width:    width,
