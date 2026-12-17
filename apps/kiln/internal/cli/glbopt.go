@@ -46,6 +46,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxVerts        int
 		maxDrawCalls    int
 		maxKB           float64
+		maxJoints       int
 		asJSON          bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-optimized.glb)")
@@ -60,6 +61,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&maxVerts, "max-verts", author.DefaultGLBOptMaxVerts, "split each primitive with more than `n` vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole)")
 	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "fail if optimized draw calls exceed `n` (0 disables)")
 	fs.Float64Var(&maxKB, "max-kb", 0, "fail if optimized GLB size exceeds `f` KB (0 disables)")
+	fs.IntVar(&maxJoints, "max-joints", 0, "split skinned meshes so each skin, and so each draw's joint palette, has at most `n` joints, one node per palette on the shared skeleton (0 disables)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,6 +76,9 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if maxDrawCalls < 0 {
 			return usagef("-max-draw-calls must be >= 0, got %d", maxDrawCalls)
+		}
+		if maxJoints < 0 {
+			return usagef("-max-joints must be >= 0, got %d", maxJoints)
 		}
 		if math.IsNaN(maxKB) || math.IsInf(maxKB, 0) || maxKB < 0 {
 			return usagef("-max-kb must be >= 0, got %v", maxKB)
@@ -137,6 +142,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			MaxVerts:          maxVerts,
 			MaxDrawCalls:      maxDrawCalls,
 			MaxKB:             maxKB,
+			MaxJoints:         maxJoints,
 		}
 
 		rep, err := author.OptimizeBuiltGLBLevels(sc.Built, opts, func(d *scenemodel.Drawable) bool {
