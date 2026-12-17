@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -39,6 +40,18 @@ type AnimDecimateOptions struct {
 	WeightTolSet bool
 	// CollapseConstant collapses constant channels down to 1 keyframe instead of keeping 2 endpoint keyframes.
 	CollapseConstant bool
+	// ErrorSpace is "local" (the default) to bound each channel in its own space, or "object" to bound translation, rotation and scale channels by how far they move virtual vertices through the hierarchy.
+	ErrorSpace string
+	// Shell is the object-space distance in meters of the virtual vertices from each joint (default 0.03 when unset and 0).
+	Shell    float64
+	ShellSet bool
+	// Tol is the object-space tolerance in meters for bones no BoneTols pattern matches (default 0.0005 when unset and 0).
+	Tol    float64
+	TolSet bool
+	// BoneTols overrides Tol per bone; the first matching pattern wins.
+	BoneTols []AnimDecimateBoneTol
+	// Report measures every processed clip through the hierarchy, also in local mode, and fills the estimated byte and object-error fields.
+	Report bool
 }
 
 // DefaultAnimDecimateOptions returns the default options for DecimateAnimGLB.
@@ -64,6 +77,11 @@ type AnimDecimateClipReport struct {
 	MaxWeightError    float64 `json:"maxWeightError"`
 	ConstantCollapsed int     `json:"constantCollapsed"`
 	CubicPreserved    int     `json:"cubicPreserved"`
+	// The fields below are filled in object mode or with Report.
+	EstimatedBytesBefore int     `json:"estimatedBytesBefore,omitempty"`
+	EstimatedBytesAfter  int     `json:"estimatedBytesAfter,omitempty"`
+	MaxObjectError       float64 `json:"maxObjectError,omitempty"`
+	MaxObjectErrorBone   string  `json:"maxObjectErrorBone,omitempty"`
 }
 
 // AnimDecimateReport summarizes the result of DecimateAnimGLB.
@@ -75,6 +93,10 @@ type AnimDecimateReport struct {
 	ScaleTol          float64                  `json:"scaleTol"`
 	WeightTol         float64                  `json:"weightTol"`
 	CollapseConstant  bool                     `json:"collapseConstant"`
+	ErrorSpace        string                   `json:"errorSpace,omitempty"`
+	Shell             float64                  `json:"shell,omitempty"`
+	Tol               float64                  `json:"tol,omitempty"`
+	BoneTols          []AnimDecimateBoneTol    `json:"boneTols,omitempty"`
 	TotalAnimations   int                      `json:"totalAnimations"`
 	ClipsProcessed    int                      `json:"clipsProcessed"`
 	OriginalKeyframes int                      `json:"originalKeyframes"`
@@ -96,6 +118,11 @@ type adecTolerances struct {
 	scale            float64
 	weight           float64
 	collapseConstant bool
+	object           bool
+	shell            float64
+	objTol           float64
+	boneTols         []AnimDecimateBoneTol
+	report           bool
 }
 
 type adecChannelOutcome struct {
@@ -157,7 +184,7 @@ func DecimateAnimGLB(inPath, outPath string, opts AnimDecimateOptions) (AnimDeci
 			continue
 		}
 
-		decClip, clipRep := adecDecimateAnimation(srcAnim, ai, tols)
+		decClip, clipRep := adecDecimateAnimation(doc, srcAnim, ai, tols)
 		totalOrigKeys += clipRep.OriginalKeyframes
 		totalOutKeys += clipRep.OutputKeyframes
 		clipReports = append(clipReports, clipRep)
@@ -203,6 +230,14 @@ func DecimateAnimGLB(inPath, outPath string, opts AnimDecimateOptions) (AnimDeci
 		BytesReductionPct: adecReductionPct(origBytes, outBytes),
 		Clips:             clipReports,
 	}
+	if tols.object {
+		rep.ErrorSpace = adecErrorSpaceObject
+		rep.Shell = r6(tols.shell)
+		rep.Tol = r6(tols.objTol)
+		rep.BoneTols = tols.boneTols
+	} else if tols.report {
+		rep.ErrorSpace = adecErrorSpaceLocal
+	}
 	return rep, nil
 }
 
@@ -239,16 +274,54 @@ func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
 		return adecTolerances{}, fmt.Errorf("animdecimate: weight-tol must be finite and >= 0, got %v", opts.WeightTol)
 	}
 
+	var object bool
+	switch strings.ToLower(strings.TrimSpace(opts.ErrorSpace)) {
+	case "", adecErrorSpaceLocal:
+	case adecErrorSpaceObject:
+		object = true
+	default:
+		return adecTolerances{}, fmt.Errorf("animdecimate: error-space must be local or object, got %q", opts.ErrorSpace)
+	}
+
+	shell := opts.Shell
+	if !opts.ShellSet && shell == 0 {
+		shell = adecDefaultShell
+	}
+	if math.IsNaN(shell) || math.IsInf(shell, 0) || shell < 0 {
+		return adecTolerances{}, fmt.Errorf("animdecimate: shell must be finite and >= 0, got %v", opts.Shell)
+	}
+
+	objTol := opts.Tol
+	if !opts.TolSet && objTol == 0 {
+		objTol = adecDefaultObjTol
+	}
+	if math.IsNaN(objTol) || math.IsInf(objTol, 0) || objTol < 0 {
+		return adecTolerances{}, fmt.Errorf("animdecimate: tol must be finite and >= 0, got %v", opts.Tol)
+	}
+	for _, bt := range opts.BoneTols {
+		if _, err := path.Match(strings.ToLower(bt.Pattern), ""); err != nil || strings.TrimSpace(bt.Pattern) == "" {
+			return adecTolerances{}, fmt.Errorf("animdecimate: invalid bone tolerance pattern %q", bt.Pattern)
+		}
+		if math.IsNaN(bt.Tol) || math.IsInf(bt.Tol, 0) || bt.Tol < 0 {
+			return adecTolerances{}, fmt.Errorf("animdecimate: bone tolerance for %q must be finite and >= 0, got %v", bt.Pattern, bt.Tol)
+		}
+	}
+
 	return adecTolerances{
 		pos:              pos,
 		rotDeg:           rot,
 		scale:            scale,
 		weight:           weight,
 		collapseConstant: opts.CollapseConstant,
+		object:           object,
+		shell:            shell,
+		objTol:           objTol,
+		boneTols:         slices.Clone(opts.BoneTols),
+		report:           opts.Report,
 	}, nil
 }
 
-func adecDecimateAnimation(src gltf.Animation, idx int, tols adecTolerances) (asliceClip, AnimDecimateClipReport) {
+func adecDecimateAnimation(doc *gltf.Document, src gltf.Animation, idx int, tols adecTolerances) (asliceClip, AnimDecimateClipReport) {
 	channels := make([]asliceChannel, 0, len(src.Channels))
 	var (
 		origKeys          int
@@ -261,11 +334,21 @@ func adecDecimateAnimation(src gltf.Animation, idx int, tols adecTolerances) (as
 		cubicPreserved    int
 	)
 
-	for _, ch := range src.Channels {
-		if len(ch.Times) == 0 || ch.Stride <= 0 {
-			continue
+	var outcomes []adecChannelOutcome
+	var objCtx *adecObjCtx
+	if tols.object {
+		outcomes, objCtx = adecDecimateObject(doc, src, tols)
+	} else {
+		for _, ch := range src.Channels {
+			if len(ch.Times) == 0 || ch.Stride <= 0 {
+				continue
+			}
+			outcomes = append(outcomes, adecDecimateChannel(ch, tols))
 		}
-		res := adecDecimateChannel(ch, tols)
+	}
+
+	for _, res := range outcomes {
+		ch := res.ch
 		channels = append(channels, res.ch)
 		origKeys += res.origKeys
 		outKeys += res.outKeys
@@ -275,7 +358,7 @@ func adecDecimateAnimation(src gltf.Animation, idx int, tols adecTolerances) (as
 		if res.cubicPreserved {
 			cubicPreserved++
 		}
-		switch ch.Path {
+		switch gltf.TargetPath(ch.Path) {
 		case gltf.PathTranslation:
 			if res.maxErr > maxPosErr {
 				maxPosErr = res.maxErr
@@ -311,6 +394,9 @@ func adecDecimateAnimation(src gltf.Animation, idx int, tols adecTolerances) (as
 		MaxWeightError:    r6(maxWeightErr),
 		ConstantCollapsed: constantCollapsed,
 		CubicPreserved:    cubicPreserved,
+	}
+	if tols.object || tols.report {
+		adecMeasure(doc, src, channels, objCtx, tols, &rep)
 	}
 	return clip, rep
 }

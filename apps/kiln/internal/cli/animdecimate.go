@@ -13,7 +13,7 @@ import (
 var animdecimateCommand = &command{
 	name:    "animdecimate",
 	args:    "<input.glb>",
-	summary: "Decimate animation keyframes with error-bounded Ramer-Douglas-Peucker simplification",
+	summary: "Decimate animation keyframes within per-channel or skeleton-space error bounds",
 	define:  adecDefine,
 }
 
@@ -30,6 +30,11 @@ func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		scaleTol         float64
 		weightTol        float64
 		collapseConstant bool
+		errorSpace       string
+		shell            float64
+		tol              float64
+		boneTol          string
+		report           bool
 		out              string
 		asJSON           bool
 	)
@@ -39,6 +44,11 @@ func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scaleTol, "scale-tol", 1e-3, "maximum scale Euclidean error `tolerance`")
 	fs.Float64Var(&weightTol, "weight-tol", 1e-3, "maximum morph-weight per-target absolute error `tolerance`")
 	fs.BoolVar(&collapseConstant, "collapse-constant", false, "collapse constant channels down to 1 keyframe instead of 2 endpoint keyframes")
+	fs.StringVar(&errorSpace, "error-space", "local", "error `space`: local bounds each channel by -pos-tol, -rot-tol-deg and -scale-tol; object bounds translation, rotation and scale keys by how far they move virtual vertices around each joint and its descendants, keeping -weight-tol for morph weights (quantize afterwards with export -quantize-anim)")
+	fs.Float64Var(&shell, "shell", 0.03, "object-space distance in `meters` of the virtual vertices from each joint")
+	fs.Float64Var(&tol, "tol", 5e-4, "object-space vertex error tolerance in `meters` for bones -bone-tol does not match")
+	fs.StringVar(&boneTol, "bone-tol", "", "object-space tolerance overrides as comma-separated `pattern=meters` pairs, case-insensitive globs where the first match wins, such as 'Head=0.0003,*Finger*=0.002'")
+	fs.BoolVar(&report, "report", false, "print per clip the keys, estimated animation bytes and largest object-space error with its bone")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -57,9 +67,15 @@ func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		var posSet, rotSet, scaleSet, weightSet bool
+		var posSet, rotSet, scaleSet, weightSet, shellSet, tolSet, boneTolSet bool
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
+			case "shell":
+				shellSet = true
+			case "tol":
+				tolSet = true
+			case "bone-tol":
+				boneTolSet = true
 			case "pos-tol":
 				posSet = true
 			case "rot-tol-deg":
@@ -84,6 +100,23 @@ func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-weight-tol must be finite and >= 0, got %v", weightTol)
 		}
 
+		if errorSpace != "local" && errorSpace != "object" {
+			return usagef("-error-space must be local or object, got %q", errorSpace)
+		}
+		if errorSpace == "local" && (shellSet || tolSet || boneTolSet) {
+			return usagef("-shell, -tol and -bone-tol require -error-space object")
+		}
+		if math.IsNaN(shell) || math.IsInf(shell, 0) || shell < 0 {
+			return usagef("-shell must be finite and >= 0, got %v", shell)
+		}
+		if math.IsNaN(tol) || math.IsInf(tol, 0) || tol < 0 {
+			return usagef("-tol must be finite and >= 0, got %v", tol)
+		}
+		boneTols, err := anim.ParseAnimDecimateBoneTols(boneTol)
+		if err != nil {
+			return usagef("-bone-tol: %v", err)
+		}
+
 		doc := adecResult{
 			result: result{Version: jsonVersion, Command: "animdecimate"},
 		}
@@ -103,6 +136,13 @@ func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			WeightTol:        weightTol,
 			WeightTolSet:     weightSet,
 			CollapseConstant: collapseConstant,
+			ErrorSpace:       errorSpace,
+			Shell:            shell,
+			ShellSet:         true,
+			Tol:              tol,
+			TolSet:           true,
+			BoneTols:         boneTols,
+			Report:           report,
 		})
 		if err != nil {
 			return fail(err)
@@ -118,6 +158,17 @@ func adecDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprintf(a.stdout, "  %s: keys=%d->%d (-%.2f%%) maxPos=%.6gm maxRot=%.4gdeg channels=%d\n",
 					cr.Clip, cr.OriginalKeyframes, cr.OutputKeyframes, cr.ReductionPct,
 					cr.MaxPosError, cr.MaxRotErrorDeg, cr.Channels)
+			}
+			if report {
+				for _, cr := range rep.Clips {
+					bone := cr.MaxObjectErrorBone
+					if bone == "" {
+						bone = "-"
+					}
+					fmt.Fprintf(a.stdout, "  report %s: keys=%d->%d bytes~%d->%d maxObjectError=%.6gm bone=%s\n",
+						cr.Clip, cr.OriginalKeyframes, cr.OutputKeyframes,
+						cr.EstimatedBytesBefore, cr.EstimatedBytesAfter, cr.MaxObjectError, bone)
+				}
 			}
 			fmt.Fprintf(a.stdout, "wrote %s\n", out)
 		}

@@ -6555,7 +6555,7 @@ kiln vineyard [flags]
 
 ## kiln animdecimate
 
-Decimate animation keyframes with error-bounded Ramer-Douglas-Peucker simplification.
+Decimate animation keyframes within per-channel or skeleton-space error bounds.
 
 ```sh
 kiln animdecimate [flags] <input.glb>
@@ -6563,13 +6563,18 @@ kiln animdecimate [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-bone-tol pattern=meters` |  | object-space tolerance overrides as comma-separated pattern=meters pairs, case-insensitive globs where the first match wins, such as 'Head=0.0003,\*Finger\*=0.002' |
 | `-clip name` |  | target animation clip name (all clips when omitted) |
 | `-collapse-constant` |  | collapse constant channels down to 1 keyframe instead of 2 endpoint keyframes |
+| `-error-space space` | `local` | error space: local bounds each channel by -pos-tol, -rot-tol-deg and -scale-tol; object bounds translation, rotation and scale keys by how far they move virtual vertices around each joint and its descendants, keeping -weight-tol for morph weights (quantize afterwards with export -quantize-anim) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
 | `-pos-tol meters` | `0.001` | maximum translation Euclidean error in meters |
+| `-report` |  | print per clip the keys, estimated animation bytes and largest object-space error with its bone |
 | `-rot-tol-deg degrees` | `0.25` | maximum rotation geodesic angular error in degrees |
 | `-scale-tol tolerance` | `0.001` | maximum scale Euclidean error tolerance |
+| `-shell meters` | `0.03` | object-space distance in meters of the virtual vertices from each joint |
+| `-tol meters` | `0.0005` | object-space vertex error tolerance in meters for bones -bone-tol does not match |
 | `-weight-tol tolerance` | `0.001` | maximum morph-weight per-target absolute error tolerance |
 
 ## kiln barbershop
