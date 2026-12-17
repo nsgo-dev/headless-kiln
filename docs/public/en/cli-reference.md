@@ -8603,6 +8603,25 @@ kiln animpropagate [flags] <input.glb>
 | `-time seconds` |  | source pose time in seconds; its key is inserted when missing so the pose holds there too (optional only for -rest -mode keys) |
 | `-to seconds` |  | mode to: last key time in seconds, inclusive |
 
+## kiln maskextract
+
+Extract a masked region of a sculpt as a new mesh, smoothing its border and solidifying it into a closed shell (Blender Mask Extract).
+
+```sh
+kiln maskextract [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-invert` |  | extract the unmasked region instead (1 - w) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask channel` |  | mask channel: joint:\<name> (that joint's skin weights), color:r\|g\|b\|a (a COLOR\_0 channel, such as one kiln vcolor baked from curvature or AO), box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r in world units (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-maskextract.glb) |
+| `-offset f` | `1` | shell placement f in \[-1, 1\]: +1 over the source surface, -1 under it, 0 centred |
+| `-smooth passes` | `4` | relaxation passes (0-100) along the extracted border, removing the staircase the mesh edges leave |
+| `-thickness metres` | `0.03` | shell thickness in metres; 0 keeps the region as an open surface |
+| `-threshold value` | `0.5` | mask value in \[0, 1\] every vertex of a face must reach for the face to be extracted |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
