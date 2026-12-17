@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -31,38 +33,229 @@ type matswapResult struct {
 	author.MatSwapReport
 }
 
+// matswapOverrides are the flags that set one material override, for the base materials or for one -variant.
+type matswapOverrides struct {
+	slot             string
+	preset           string
+	colorHex         string
+	tintHex          string
+	alpha            float64
+	metallic         float64
+	roughness        float64
+	emissiveHex      string
+	emissiveStrength float64
+	alphaMode        string
+	doubleSidedStr   string
+	stripTextures    bool
+}
+
+// matswapOverrideFlags names the flags matswapOverrides defines; -slot is left out because it selects rather than overrides.
+var matswapOverrideFlags = []string{"preset", "color", "tint", "alpha", "metallic", "roughness", "emissive", "emissive-strength", "alpha-mode", "double-sided", "strip-textures"}
+
+// define registers m's flags on fs; with args set, each records itself there as it is parsed.
+func (m *matswapOverrides) define(fs *flag.FlagSet, args *[]matswapArg) {
+	str := func(p *string, name, value, usage string) {
+		*p = value
+		fs.Var(&recordedString{p: p, name: name, args: args}, name, usage)
+	}
+	num := func(p *float64, name string, value float64, usage string) {
+		*p = value
+		fs.Var(&recordedFloat{p: p, name: name, args: args}, name, usage)
+	}
+	str(&m.slot, "slot", "*", "target material slot `selector`: *, exact name, substring/glob or index list (e.g. 0,2)")
+	str(&m.preset, "preset", "", "built-in PBR skin `preset`: "+strings.Join(author.MatSwapPresetNames(), ", "))
+	str(&m.colorHex, "color", "", "base color RGB override `#RRGGBB` or `RRGGBB`")
+	str(&m.tintHex, "tint", "", "non-destructive base color tint multiplier `#RRGGBB` or `RRGGBB`")
+	num(&m.alpha, "alpha", 1, "base color alpha override in `[0, 1]`")
+	num(&m.metallic, "metallic", 0, "metallic factor override in `[0, 1]`")
+	num(&m.roughness, "roughness", 0, "roughness factor override in `[0, 1]`")
+	str(&m.emissiveHex, "emissive", "", "emissive color RGB override `#RRGGBB` or `RRGGBB`")
+	num(&m.emissiveStrength, "emissive-strength", 1, "emissive intensity `multiplier` (>= 0, default 1.0 when -emissive is set)")
+	str(&m.alphaMode, "alpha-mode", "", "glTF alpha `mode`: opaque, mask or blend")
+	str(&m.doubleSidedStr, "double-sided", "", "double-sided shading `flag`: true or false")
+	fs.Var(&recordedBool{p: &m.stripTextures, name: "strip-textures", args: args}, "strip-textures", "remove baseColorTexture from targeted slots so color overrides show cleanly")
+}
+
+// options validates m, whose flags named in set were given, into material swap options.
+func (m *matswapOverrides) options(set map[string]bool) (author.MatSwapOptions, error) {
+	parsedPreset, err := author.ParseMatSwapPreset(m.preset)
+	if err != nil {
+		return author.MatSwapOptions{}, usagef("-preset: %v", err)
+	}
+	parsedAlphaMode, err := author.ParseMatSwapAlphaMode(m.alphaMode)
+	if err != nil {
+		return author.MatSwapOptions{}, usagef("-alpha-mode: %v", err)
+	}
+
+	var doubleSided bool
+	if set["double-sided"] {
+		switch strings.ToLower(strings.TrimSpace(m.doubleSidedStr)) {
+		case "true":
+			doubleSided = true
+		case "false":
+			doubleSided = false
+		default:
+			return author.MatSwapOptions{}, usagef("-double-sided must be true or false, got %q", m.doubleSidedStr)
+		}
+	}
+
+	if set["alpha"] && (math.IsNaN(m.alpha) || math.IsInf(m.alpha, 0) || m.alpha < 0 || m.alpha > 1) {
+		return author.MatSwapOptions{}, usagef("-alpha must be in [0, 1], got %v", m.alpha)
+	}
+	if set["metallic"] && (math.IsNaN(m.metallic) || math.IsInf(m.metallic, 0) || m.metallic < 0 || m.metallic > 1) {
+		return author.MatSwapOptions{}, usagef("-metallic must be in [0, 1], got %v", m.metallic)
+	}
+	if set["roughness"] && (math.IsNaN(m.roughness) || math.IsInf(m.roughness, 0) || m.roughness < 0 || m.roughness > 1) {
+		return author.MatSwapOptions{}, usagef("-roughness must be in [0, 1], got %v", m.roughness)
+	}
+	if set["emissive-strength"] && (math.IsNaN(m.emissiveStrength) || math.IsInf(m.emissiveStrength, 0) || m.emissiveStrength < 0) {
+		return author.MatSwapOptions{}, usagef("-emissive-strength must be >= 0, got %v", m.emissiveStrength)
+	}
+
+	return author.MatSwapOptions{
+		Slot:                m.slot,
+		Preset:              parsedPreset,
+		Color:               m.colorHex,
+		Tint:                m.tintHex,
+		Alpha:               m.alpha,
+		HasAlpha:            set["alpha"],
+		Metallic:            m.metallic,
+		HasMetallic:         set["metallic"],
+		Roughness:           m.roughness,
+		HasRoughness:        set["roughness"],
+		Emissive:            m.emissiveHex,
+		EmissiveStrength:    m.emissiveStrength,
+		HasEmissiveStrength: set["emissive-strength"],
+		DoubleSided:         doubleSided,
+		HasDoubleSided:      set["double-sided"],
+		AlphaMode:           parsedAlphaMode,
+		StripTextures:       m.stripTextures,
+	}, nil
+}
+
+// matswapArg is one override flag as given on the command line, kept in order so each -variant takes the flags after it.
+type matswapArg struct{ name, value string }
+
+// recordedString, recordedFloat and recordedBool are string, float and bool flags that, with args set, also record each value in command-line order. Their zero values print as the standard flags' do, so help leaves out the same defaults.
+type recordedString struct {
+	p    *string
+	name string
+	args *[]matswapArg
+}
+
+func (r *recordedString) String() string {
+	if r == nil || r.p == nil {
+		return ""
+	}
+	return *r.p
+}
+
+func (r *recordedString) Set(s string) error {
+	*r.p = s
+	record(r.args, r.name, s)
+	return nil
+}
+
+type recordedFloat struct {
+	p    *float64
+	name string
+	args *[]matswapArg
+}
+
+func (r *recordedFloat) String() string {
+	if r == nil || r.p == nil {
+		return "0"
+	}
+	return strconv.FormatFloat(*r.p, 'g', -1, 64)
+}
+
+func (r *recordedFloat) Set(s string) error {
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return errors.New("parse error")
+	}
+	*r.p = v
+	record(r.args, r.name, s)
+	return nil
+}
+
+type recordedBool struct {
+	p    *bool
+	name string
+	args *[]matswapArg
+}
+
+func (r *recordedBool) String() string {
+	if r == nil || r.p == nil {
+		return "false"
+	}
+	return strconv.FormatBool(*r.p)
+}
+
+func (r *recordedBool) Set(s string) error {
+	v, err := strconv.ParseBool(s)
+	if err != nil {
+		return errors.New("parse error")
+	}
+	*r.p = v
+	record(r.args, r.name, s)
+	return nil
+}
+
+func (r *recordedBool) IsBoolFlag() bool { return true }
+
+func record(args *[]matswapArg, name, value string) {
+	if args != nil {
+		*args = append(*args, matswapArg{name, value})
+	}
+}
+
+// variantFlag is -variant: it records its name in the same order as the override flags.
+type variantFlag struct {
+	names []string
+	args  *[]matswapArg
+}
+
+func (v *variantFlag) String() string { return strings.Join(v.names, ",") }
+
+func (v *variantFlag) Set(s string) error {
+	if strings.TrimSpace(s) == "" {
+		return errors.New("needs a name")
+	}
+	v.names = append(v.names, s)
+	*v.args = append(*v.args, matswapArg{"variant", s})
+	return nil
+}
+
+// matswapGroup parses args, the override flags of the base materials or of one variant, on a fresh flag set.
+func matswapGroup(args []matswapArg) (author.MatSwapOptions, error) {
+	var m matswapOverrides
+	fs := flag.NewFlagSet("matswap", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	m.define(fs, nil)
+	set := map[string]bool{}
+	for _, a := range args {
+		if err := fs.Set(a.name, a.value); err != nil {
+			return author.MatSwapOptions{}, usagef("-%s: %v", a.name, err)
+		}
+		set[a.name] = true
+	}
+	return m.options(set)
+}
+
 func defineMatSwap(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		list             bool
-		slot             string
-		preset           string
-		colorHex         string
-		tintHex          string
-		alpha            float64
-		metallic         float64
-		roughness        float64
-		emissiveHex      string
-		emissiveStrength float64
-		alphaMode        string
-		doubleSidedStr   string
-		stripTextures    bool
-		out              string
-		asJSON           bool
+		list   bool
+		m      matswapOverrides
+		out    string
+		asJSON bool
+		order  []matswapArg
 	)
+	variants := variantFlag{args: &order}
 
 	fs.BoolVar(&list, "list", false, "list every material slot's PBR parameters and exit (no -o required)")
-	fs.StringVar(&slot, "slot", "*", "target material slot `selector`: *, exact name, substring/glob or index list (e.g. 0,2)")
-	fs.StringVar(&preset, "preset", "", "built-in PBR skin `preset`: "+strings.Join(author.MatSwapPresetNames(), ", "))
-	fs.StringVar(&colorHex, "color", "", "base color RGB override `#RRGGBB` or `RRGGBB`")
-	fs.StringVar(&tintHex, "tint", "", "non-destructive base color tint multiplier `#RRGGBB` or `RRGGBB`")
-	fs.Float64Var(&alpha, "alpha", 1, "base color alpha override in `[0, 1]`")
-	fs.Float64Var(&metallic, "metallic", 0, "metallic factor override in `[0, 1]`")
-	fs.Float64Var(&roughness, "roughness", 0, "roughness factor override in `[0, 1]`")
-	fs.StringVar(&emissiveHex, "emissive", "", "emissive color RGB override `#RRGGBB` or `RRGGBB`")
-	fs.Float64Var(&emissiveStrength, "emissive-strength", 1, "emissive intensity `multiplier` (>= 0, default 1.0 when -emissive is set)")
-	fs.StringVar(&alphaMode, "alpha-mode", "", "glTF alpha `mode`: opaque, mask or blend")
-	fs.StringVar(&doubleSidedStr, "double-sided", "", "double-sided shading `flag`: true or false")
-	fs.BoolVar(&stripTextures, "strip-textures", false, "remove baseColorTexture from targeted slots so color overrides show cleanly")
+	m.define(fs, &order)
+	fs.Var(&variants, "variant", "add a KHR_materials_variants `name` to the one output GLB, repeatable: the -slot and override flags after it, up to the next -variant, make its materials from copies of the slots they pick, and the flags before the first -variant change the base materials")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required unless -list is set)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -76,7 +269,7 @@ func defineMatSwap(a *app, fs *flag.FlagSet) func(args []string) error {
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
 		if list {
-			for _, name := range []string{"preset", "color", "tint", "alpha", "metallic", "roughness", "emissive", "emissive-strength", "alpha-mode", "double-sided", "strip-textures", "o"} {
+			for _, name := range append(append([]string{}, matswapOverrideFlags...), "variant", "o") {
 				if set[name] {
 					return usagef("-%s is not used with -list", name)
 				}
@@ -111,68 +304,33 @@ func defineMatSwap(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .glb, got %q", out)
 		}
 
-		parsedPreset, err := author.ParseMatSwapPreset(preset)
-		if err != nil {
-			return usagef("-preset: %v", err)
-		}
-		parsedAlphaMode, err := author.ParseMatSwapAlphaMode(alphaMode)
-		if err != nil {
-			return usagef("-alpha-mode: %v", err)
-		}
-
-		var doubleSided bool
-		if set["double-sided"] {
-			switch strings.ToLower(strings.TrimSpace(doubleSidedStr)) {
-			case "true":
-				doubleSided = true
-			case "false":
-				doubleSided = false
-			default:
-				return usagef("-double-sided must be true or false, got %q", doubleSidedStr)
+		var swap func([]byte) ([]byte, author.MatSwapReport, error)
+		if len(variants.names) > 0 {
+			base, vars, err := matswapVariantGroups(order)
+			if err != nil {
+				return err
 			}
-		}
-
-		if set["alpha"] && (math.IsNaN(alpha) || math.IsInf(alpha, 0) || alpha < 0 || alpha > 1) {
-			return usagef("-alpha must be in [0, 1], got %v", alpha)
-		}
-		if set["metallic"] && (math.IsNaN(metallic) || math.IsInf(metallic, 0) || metallic < 0 || metallic > 1) {
-			return usagef("-metallic must be in [0, 1], got %v", metallic)
-		}
-		if set["roughness"] && (math.IsNaN(roughness) || math.IsInf(roughness, 0) || roughness < 0 || roughness > 1) {
-			return usagef("-roughness must be in [0, 1], got %v", roughness)
-		}
-		if set["emissive-strength"] && (math.IsNaN(emissiveStrength) || math.IsInf(emissiveStrength, 0) || emissiveStrength < 0) {
-			return usagef("-emissive-strength must be >= 0, got %v", emissiveStrength)
-		}
-
-		opts := author.MatSwapOptions{
-			Slot:                slot,
-			Preset:              parsedPreset,
-			Color:               colorHex,
-			Tint:                tintHex,
-			Alpha:               alpha,
-			HasAlpha:            set["alpha"],
-			Metallic:            metallic,
-			HasMetallic:         set["metallic"],
-			Roughness:           roughness,
-			HasRoughness:        set["roughness"],
-			Emissive:            emissiveHex,
-			EmissiveStrength:    emissiveStrength,
-			HasEmissiveStrength: set["emissive-strength"],
-			DoubleSided:         doubleSided,
-			HasDoubleSided:      set["double-sided"],
-			AlphaMode:           parsedAlphaMode,
-			StripTextures:       stripTextures,
-		}
-		if !opts.HasAnyOverride() {
-			return usagef("matswap requires -preset or at least one PBR override flag (-color, -tint, -alpha, -metallic, -roughness, -emissive, -emissive-strength, -alpha-mode, -double-sided, -strip-textures)")
+			swap = func(in []byte) ([]byte, author.MatSwapReport, error) {
+				return author.SwapGLBMaterialVariants(in, base, vars)
+			}
+		} else {
+			opts, err := m.options(set)
+			if err != nil {
+				return err
+			}
+			if !opts.HasAnyOverride() {
+				return usagef("matswap requires -preset or at least one PBR override flag (-color, -tint, -alpha, -metallic, -roughness, -emissive, -emissive-strength, -alpha-mode, -double-sided, -strip-textures)")
+			}
+			swap = func(in []byte) ([]byte, author.MatSwapReport, error) {
+				return author.SwapGLBMaterials(in, opts)
+			}
 		}
 
 		inBytes, err := os.ReadFile(inPath)
 		if err != nil {
 			return fmt.Errorf("read %s: %w", inPath, err)
 		}
-		outBytes, rep, err := author.SwapGLBMaterials(inBytes, opts)
+		outBytes, rep, err := swap(inBytes)
 		if err != nil {
 			return err
 		}
@@ -201,6 +359,50 @@ func defineMatSwap(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
+// matswapVariantGroups splits the override flags, in command-line order, at each -variant: those before the first change the base materials, nil when there are none, and each variant takes those after it.
+func matswapVariantGroups(order []matswapArg) (*author.MatSwapOptions, []author.MatSwapVariant, error) {
+	var (
+		base   *author.MatSwapOptions
+		vars   []author.MatSwapVariant
+		groups [][]matswapArg
+		names  []string
+		head   []matswapArg
+	)
+	for _, a := range order {
+		if a.name == "variant" {
+			names = append(names, a.value)
+			groups = append(groups, nil)
+			continue
+		}
+		if len(groups) == 0 {
+			head = append(head, a)
+		} else {
+			groups[len(groups)-1] = append(groups[len(groups)-1], a)
+		}
+	}
+	if len(head) > 0 {
+		opts, err := matswapGroup(head)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !opts.HasAnyOverride() {
+			return nil, nil, usagef("-slot before the first -variant needs an override flag to apply to the base materials")
+		}
+		base = &opts
+	}
+	for i, g := range groups {
+		opts, err := matswapGroup(g)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !opts.HasAnyOverride() {
+			return nil, nil, usagef("-variant %s needs -preset or at least one PBR override flag after it", names[i])
+		}
+		vars = append(vars, author.MatSwapVariant{Name: names[i], Options: opts})
+	}
+	return base, vars, nil
+}
+
 func printMatSwapList(w io.Writer, rep author.MatSwapReport) {
 	if len(rep.Slots) == 0 {
 		fmt.Fprintln(w, "no materials")
@@ -217,7 +419,10 @@ func printMatSwapList(w io.Writer, rep author.MatSwapReport) {
 }
 
 func printMatSwapSummary(w io.Writer, out string, size int, rep author.MatSwapReport) {
-	if rep.Preset != "" {
+	if len(rep.Variants) > 0 && rep.SlotSelector == "" {
+		fmt.Fprintf(w, "wrote %s (%d bytes): %d variants over %d unchanged materials\n",
+			out, size, len(rep.Variants), rep.MaterialsTotal)
+	} else if rep.Preset != "" {
 		fmt.Fprintf(w, "wrote %s (%d bytes): modified %d/%d materials (preset=%s, slot=%s)\n",
 			out, size, rep.MaterialsModified, rep.MaterialsTotal, rep.Preset, rep.SlotSelector)
 	} else {
@@ -235,4 +440,12 @@ func printMatSwapSummary(w io.Writer, out string, size int, rep author.MatSwapRe
 			s.Index, s.Name, s.Modified, st.BaseColorHex, st.Metallic, st.Roughness, st.EmissiveHex, st.AlphaMode, st.DoubleSided)
 	}
 	_ = tw.Flush()
+	for _, v := range rep.Variants {
+		fmt.Fprintf(w, "variant %d %s: %d materials, %d primitives\n", v.Index, v.Name, len(v.Slots), v.Primitives)
+		for _, s := range v.Slots {
+			st := *s.After
+			fmt.Fprintf(tw, "  %d\t%s\t%s\t%.2f\t%.2f\t%s\t%s\t%t\n", s.Index, s.Name, st.BaseColorHex, st.Metallic, st.Roughness, st.EmissiveHex, st.AlphaMode, st.DoubleSided)
+		}
+		_ = tw.Flush()
+	}
 }

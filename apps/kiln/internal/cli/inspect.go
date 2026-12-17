@@ -48,6 +48,8 @@ type inspectResult struct {
 	Lights    []scene.LightInfo   `json:"lights"`
 	Islands   []scene.Island      `json:"islands"`
 	Lightmaps *scene.LightmapInfo `json:"lightmaps,omitempty"`
+	// Variants are a .glb or .gltf model's KHR_materials_variants, which kiln render -variant draws.
+	Variants []author.MaterialVariantInfo `json:"variants,omitempty"`
 	// Skins has one record per skin of the scene, glTF and envelope alike; present with -skins.
 	Skins []scene.SkinInfo `json:"skins,omitempty"`
 	// Animation is what the sweep over every frame measured; present with -anim.
@@ -626,6 +628,9 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	}
 	if lm := doc.Lightmaps; lm != nil {
 		fmt.Fprintf(w, "lightmaps: %d atlas(es), %d object(s), probe grid %v\n", lm.Atlases, len(lm.LightmappedObjects), lm.ProbeGrid)
+	}
+	for _, v := range doc.Variants {
+		fmt.Fprintf(w, "variant %d %s: %d primitives, materials %s\n", v.Index, v.Name, v.Primitives, strings.Join(v.Materials, ", "))
 	}
 	for _, sk := range doc.Skins {
 		fmt.Fprintf(w, "skin %s %q: %d joints, %d parts, %d vertices, up to %d influences per vertex, %d invalid weights, %d with influences past the fourth dropped\n", sk.Object, sk.Name, len(sk.Joints), sk.Parts, sk.Vertices, sk.MaxInfluences, sk.Weights.Invalid+sk.Weights.LengthMismatch, sk.Weights.Dropped)

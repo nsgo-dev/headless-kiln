@@ -999,6 +999,11 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		if format == "glb" {
+			if outBytes, err = carryVariants(inPath, outBytes, &doc.Diagnostics); err != nil {
+				return err
+			}
+		}
 		if diag.HasErrors(doc.Diagnostics) {
 			diag.Sort(doc.Diagnostics)
 			return a.finish(asJSON, &doc, &doc.result)

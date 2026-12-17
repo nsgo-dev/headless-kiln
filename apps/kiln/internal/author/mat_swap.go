@@ -143,6 +143,8 @@ type MatSwapReport struct {
 	Preset            string              `json:"preset,omitempty"`
 	SlotSelector      string              `json:"slotSelector,omitempty"`
 	Slots             []MatSwapSlotReport `json:"slots"`
+	// Variants lists the KHR_materials_variants entries a -variant run added.
+	Variants []MatSwapVariantReport `json:"variants,omitempty"`
 }
 
 type mswapPresetSpec struct {
@@ -278,6 +280,33 @@ func SwapGLBMaterials(glbBytes []byte, opts MatSwapOptions) ([]byte, MatSwapRepo
 		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
 	}
 
+	rep, usedEmissiveExt, err := mswapApply(mats, opts)
+	if err != nil {
+		return nil, MatSwapReport{}, err
+	}
+
+	if len(mats) > 0 {
+		rawMats, err := json.Marshal(mats)
+		if err != nil {
+			return nil, MatSwapReport{}, fmt.Errorf("matswap: marshal materials: %w", err)
+		}
+		c.doc["materials"] = rawMats
+	}
+	if usedEmissiveExt {
+		if err := mswapEnsureExtensionUsed(c.doc, mswapExtEmissive); err != nil {
+			return nil, MatSwapReport{}, fmt.Errorf("matswap: update extensionsUsed: %w", err)
+		}
+	}
+
+	outGLB, err := mswapPackGLB(c)
+	if err != nil {
+		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
+	}
+	return outGLB, rep, nil
+}
+
+// mswapApply applies opts to the materials of mats its slot selector picks, in place, and reports every slot. It also reports whether a modified material needs KHR_materials_emissive_strength.
+func mswapApply(mats []map[string]json.RawMessage, opts MatSwapOptions) (MatSwapReport, bool, error) {
 	selector := strings.TrimSpace(opts.Slot)
 	if selector == "" {
 		selector = "*"
@@ -290,7 +319,7 @@ func SwapGLBMaterials(glbBytes []byte, opts MatSwapOptions) ([]byte, MatSwapRepo
 
 	selected, err := mswapSelectSlots(names, selector)
 	if err != nil {
-		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
+		return MatSwapReport{}, false, fmt.Errorf("matswap: %w", err)
 	}
 
 	var presetSpec mswapPresetSpec
@@ -303,19 +332,19 @@ func SwapGLBMaterials(glbBytes []byte, opts MatSwapOptions) ([]byte, MatSwapRepo
 	if opts.Color != "" {
 		explicitColor, err = mswapParseHexLinear(opts.Color)
 		if err != nil {
-			return nil, MatSwapReport{}, fmt.Errorf("matswap: -color: %w", err)
+			return MatSwapReport{}, false, fmt.Errorf("matswap: -color: %w", err)
 		}
 	}
 	if opts.Tint != "" {
 		explicitTint, err = mswapParseHexLinear(opts.Tint)
 		if err != nil {
-			return nil, MatSwapReport{}, fmt.Errorf("matswap: -tint: %w", err)
+			return MatSwapReport{}, false, fmt.Errorf("matswap: -tint: %w", err)
 		}
 	}
 	if opts.Emissive != "" {
 		explicitEmissive, err = mswapParseHexLinear(opts.Emissive)
 		if err != nil {
-			return nil, MatSwapReport{}, fmt.Errorf("matswap: -emissive: %w", err)
+			return MatSwapReport{}, false, fmt.Errorf("matswap: -emissive: %w", err)
 		}
 	}
 
@@ -343,7 +372,7 @@ func SwapGLBMaterials(glbBytes []byte, opts MatSwapOptions) ([]byte, MatSwapRepo
 
 		needsEmissiveExt, err := mswapApplyToMaterial(mat, opts, hasPreset, presetSpec, explicitColor, explicitTint, explicitEmissive)
 		if err != nil {
-			return nil, MatSwapReport{}, fmt.Errorf("matswap: slot %d (%s): %w", i, names[i], err)
+			return MatSwapReport{}, false, fmt.Errorf("matswap: slot %d (%s): %w", i, names[i], err)
 		}
 		if needsEmissiveExt {
 			usedEmissiveExt = true
@@ -359,25 +388,7 @@ func SwapGLBMaterials(glbBytes []byte, opts MatSwapOptions) ([]byte, MatSwapRepo
 			After:    &after,
 		})
 	}
-
-	if len(mats) > 0 {
-		rawMats, err := json.Marshal(mats)
-		if err != nil {
-			return nil, MatSwapReport{}, fmt.Errorf("matswap: marshal materials: %w", err)
-		}
-		c.doc["materials"] = rawMats
-	}
-	if usedEmissiveExt {
-		if err := mswapEnsureExtensionUsed(c.doc, mswapExtEmissive); err != nil {
-			return nil, MatSwapReport{}, fmt.Errorf("matswap: update extensionsUsed: %w", err)
-		}
-	}
-
-	outGLB, err := mswapPackGLB(c)
-	if err != nil {
-		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
-	}
-	return outGLB, rep, nil
+	return rep, usedEmissiveExt, nil
 }
 
 func mswapValidateOptions(opts *MatSwapOptions) error {

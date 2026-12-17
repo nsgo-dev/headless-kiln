@@ -98,6 +98,8 @@ type modelVars struct {
 	seed   seedFlag
 	// noCache is -no-cache: build the model afresh instead of reusing the build cache.
 	noCache bool
+	// variant is -variant: the KHR_materials_variants variant a .glb or .gltf is drawn with. It is not a build flag.
+	variant string
 }
 
 // args are the flags that pass v to a build command.

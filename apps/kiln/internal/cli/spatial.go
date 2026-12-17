@@ -825,6 +825,9 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 	if err := inspectModelAsset(&doc, path, sc, sf.vars, isoIDs, hideIDs); err != nil {
 		return err
 	}
+	if doc.Variants, err = modelVariants(path); err != nil {
+		return err
+	}
 	if b, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
 		doc.Scene.WorldBounds = &scene.Box{Min: scene.Vec{round4(b.Min.X), round4(b.Min.Y), round4(b.Min.Z)}, Max: scene.Vec{round4(b.Max.X), round4(b.Max.Y), round4(b.Max.Z)}}
 	}
@@ -850,6 +853,18 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 	}
 	diag.Sort(doc.Diagnostics)
 	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeInspectSummary(w, &doc) })
+}
+
+// modelVariants lists the KHR_materials_variants of the .glb or .gltf at path; nil for any other model file.
+func modelVariants(path string) ([]author.MaterialVariantInfo, error) {
+	if ext := strings.ToLower(filepath.Ext(path)); ext != ".glb" && ext != ".gltf" {
+		return nil, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return author.ListGLBVariants(data)
 }
 
 // inspectModelAsset sets doc's asset to what check -budget measures on the model, with -isolate and -hide applied. A failed build leaves it unset and adds the build's errors.
