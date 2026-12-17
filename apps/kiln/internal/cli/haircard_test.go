@@ -200,3 +200,67 @@ func absDiff(a, b uint32) uint32 {
 	}
 	return b - a
 }
+
+func TestHairCardCLIGuides(t *testing.T) {
+	dir := t.TempDir()
+	guidesPath := filepath.Join(dir, "guides.yaml")
+	guides := `guides:
+  - points: [[0, 0.112, 0.01], [0, 0.2, -0.05], [0, 0.18, -0.15]]
+  - spline: polyline
+    points: [[0.05, 0.1, 0], [0.12, 0.12, -0.05]]
+  - points: [[-0.05, 0.1, 0], [-0.12, 0.12, -0.05]]
+`
+	if err := os.WriteFile(guidesPath, []byte(guides), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(extra ...string) (haircardResult, []byte) {
+		t.Helper()
+		outPath := filepath.Join(dir, "guides.glb")
+		var stdout, stderr bytes.Buffer
+		args := append([]string{"haircard", "-guides", guidesPath, "-o", outPath, "-json"}, extra...)
+		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		}
+		var doc haircardResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("parse json: %v\n%s", err, stdout.String())
+		}
+		glb, err := os.ReadFile(outPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc, glb
+	}
+
+	doc, glb := run()
+	if !bytes.Contains(glb, []byte(`"`+scene.HairMaskAttribute+`"`)) || bytes.Contains(glb, []byte(`"COLOR_0"`)) {
+		t.Fatalf("guide cards GLB must carry %s and no COLOR_0", scene.HairMaskAttribute)
+	}
+	if doc.GuideStats == nil || doc.GuideStats.Guides != 3 || doc.CardStats.Strands != 3 {
+		t.Fatalf("guide cards: %+v %+v", doc.CardStats, doc.GuideStats)
+	}
+	if doc.CardStats.HasVertexColors || doc.MaskAttribute != scene.HairMaskAttribute {
+		t.Fatalf("guide cards: want no vertex colors and %s masks: %+v %q", scene.HairMaskAttribute, doc.CardStats, doc.MaskAttribute)
+	}
+	childArgs := []string{"-children", "60", "-clump", "0.5", "-roughness", "0.01", "-kink", "0.005", "-length-random", "0.3", "-seed", "4"}
+	doc, a := run(childArgs...)
+	if doc.CardStats.Strands != 60 || doc.GuideStats.ChildMode != scene.HairChildModeInterpolated || doc.GuideStats.Clump != 0.5 {
+		t.Fatalf("children: %+v %+v", doc.CardStats, doc.GuideStats)
+	}
+	if _, b := run(childArgs...); !bytes.Equal(a, b) {
+		t.Fatal("same -seed produced different GLB bytes")
+	}
+
+	for _, bad := range [][]string{
+		{"haircard", "-guides", guidesPath, "-style", "long", "-o", filepath.Join(dir, "x.glb")},
+		{"haircard", "-guides", guidesPath, "-clump", "0.5", "-o", filepath.Join(dir, "x.glb")},
+		{"haircard", "-guides", guidesPath, "-atlas-tiles", "4", "-o", filepath.Join(dir, "x.glb")},
+		{"haircard", "-children", "8", "-o", filepath.Join(dir, "x.glb")},
+		{"haircard", "-mode", "fur-shells", "-guides", guidesPath, "-o", filepath.Join(dir, "x.glb"), "in.glb"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(bad, nil, &stdout, &stderr); code != ExitUsage {
+			t.Errorf("%v: exit=%d, want usage error; stderr=%s", bad, code, stderr.String())
+		}
+	}
+}

@@ -17,22 +17,24 @@ import (
 var haircardCommand = &command{
 	name:    "haircard",
 	args:    "[input.glb]",
-	summary: "Generate real-time game hair-card strips or concentric fur-shell layers",
+	summary: "Generate real-time game hair-card strips from style presets or guide curves, or concentric fur-shell layers",
 	define:  defineHairCard,
 }
 
 type haircardResult struct {
 	result
-	Mode          string               `json:"mode"`
-	Input         string               `json:"input,omitempty"`
-	Head          string               `json:"head,omitempty"`
-	File          string               `json:"file"`
-	Bytes         int                  `json:"bytes"`
-	Meshes        int                  `json:"meshes"`
-	Materials     int                  `json:"materials"`
-	CardStats     *scene.HairCardStats `json:"cardStats,omitempty"`
-	FurShellStat  *scene.FurShellStats `json:"furShellStats,omitempty"`
-	MaskAttribute string               `json:"maskAttribute"`
+	Mode          string                `json:"mode"`
+	Input         string                `json:"input,omitempty"`
+	Head          string                `json:"head,omitempty"`
+	File          string                `json:"file"`
+	Bytes         int                   `json:"bytes"`
+	Meshes        int                   `json:"meshes"`
+	Materials     int                   `json:"materials"`
+	CardStats     *scene.HairCardStats  `json:"cardStats,omitempty"`
+	FurShellStat  *scene.FurShellStats  `json:"furShellStats,omitempty"`
+	MaskAttribute string                `json:"maskAttribute"`
+	Guides        string                `json:"guides,omitempty"`
+	GuideStats    *scene.HairGuideStats `json:"guideStats,omitempty"`
 }
 
 func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
@@ -54,6 +56,15 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 		atlasTiles   int
 		out          string
 		asJSON       bool
+		guidesPath   string
+		children     int
+		childMode    string
+		childRadius  float64
+		clump        float64
+		roughness    float64
+		kink         float64
+		kinkFreq     float64
+		lengthRandom float64
 	)
 	fs.StringVar(&mode, "mode", scene.HairCardModeCards, "generation `mode`: cards or fur-shells")
 	fs.StringVar(&style, "style", scene.HairStyleBob, "hairstyle `preset` for -mode cards: bob, long, spiky, ponytail or mohawk")
@@ -70,6 +81,15 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&gravityDroop, "gravity-droop", 0, "downward Y droop in `metres` at the outermost fur shell, scaling with h^2 (-mode fur-shells)")
 	fs.StringVar(&atlas, "atlas", "", "hair-card atlas `png` (from texhaircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards)")
 	fs.IntVar(&atlasTiles, "atlas-tiles", 0, fmt.Sprintf("map each strand's U onto one of `N` equal atlas tiles, matching texhaircard -tiles (0-%d, -mode cards)", scene.MaxHairCardAtlasTiles))
+	fs.StringVar(&guidesPath, "guides", "", "guide curves YAML `file` (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards)")
+	fs.IntVar(&children, "children", 0, fmt.Sprintf("child strands `N` grown from the guides (0-%d; 0 puts one card on each guide, -guides)", scene.MaxHairCardStrands))
+	fs.StringVar(&childMode, "child-mode", scene.HairChildModeInterpolated, "child `mode`: interpolated (blend the nearest guides on the surface) or simple (scatter around each guide) (-children)")
+	fs.Float64Var(&childRadius, "child-radius", 0, "root scatter radius in `metres` for simple children or a single guide (0 scales with head size, -children)")
+	fs.Float64Var(&clump, "clump", 0, "clump `factor` in [-1, 1]: pull child tips toward their nearest guide, or spread them when negative (-children)")
+	fs.Float64Var(&roughness, "roughness", 0, "seeded per-child waviness at the tip in `metres` (-children)")
+	fs.Float64Var(&kink, "kink", 0, "kink curl radius in `metres` around each child's axis (-children)")
+	fs.Float64Var(&kinkFreq, "kink-freq", 0, fmt.Sprintf("kink curl `turns` along a child (0 uses %g, -kink)", scene.DefaultHairKinkFrequency))
+	fs.Float64Var(&lengthRandom, "length-random", 0, "random child shortening `fraction` in [0, 1] (-children)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the shader masks in the "+scene.HairMaskAttribute+" VEC3 attribute instead of COLOR_0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -93,6 +113,28 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			for _, f := range []string{"layers", "gravity-droop"} {
 				if set[f] {
 					return usagef("-%s requires -mode fur-shells", f)
+				}
+			}
+			if guidesPath != "" {
+				return runHairCardGuides(a, set, scene.HairGuideSpec{
+					HeadPath:      headPath,
+					Children:      children,
+					ChildMode:     childMode,
+					ChildRadius:   childRadius,
+					Segments:      segments,
+					Width:         width,
+					Clump:         clump,
+					Roughness:     roughness,
+					Kink:          kink,
+					KinkFrequency: kinkFreq,
+					LengthRandom:  lengthRandom,
+					Seed:          seed,
+					Color:         color,
+				}, guidesPath, out, asJSON)
+			}
+			for _, f := range hairGuideFlags {
+				if set[f] {
+					return usagef("-%s requires -guides", f)
 				}
 			}
 
@@ -159,7 +201,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			if len(args) != 1 {
 				return usagef("haircard -mode fur-shells needs one input mesh file, got %d", len(args))
 			}
-			for _, f := range []string{"style", "head", "strands", "width", "segments", "curl", "gravity", "seed", "atlas", "atlas-tiles"} {
+			for _, f := range append([]string{"style", "head", "strands", "width", "segments", "curl", "gravity", "seed", "atlas", "atlas-tiles", "guides"}, hairGuideFlags...) {
 				if set[f] {
 					return usagef("-%s is only used with -mode cards", f)
 				}
@@ -221,4 +263,74 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-mode must be cards or fur-shells, got %q", mode)
 		}
 	}
+}
+
+// hairGuideFlags are the child-strand controls that only -guides uses.
+var hairGuideFlags = []string{"children", "child-mode", "child-radius", "clump", "roughness", "kink", "kink-freq", "length-random"}
+
+// runHairCardGuides grows hair cards along the guide curves in guidesPath.
+func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, guidesPath, out string, asJSON bool) error {
+	for _, f := range []string{"style", "strands", "length", "curl", "gravity"} {
+		if set[f] {
+			return usagef("-%s does not apply to -guides: the guide curves shape the cards", f)
+		}
+	}
+	for _, f := range []string{"atlas", "atlas-tiles"} {
+		if set[f] {
+			return usagef("-%s is not supported with -guides yet", f)
+		}
+	}
+	if spec.Children == 0 {
+		for _, f := range hairGuideFlags[1:] {
+			if set[f] {
+				return usagef("-%s requires -children > 0", f)
+			}
+		}
+	}
+	data, err := os.ReadFile(guidesPath)
+	if err != nil {
+		return err
+	}
+	guides, err := scene.ParseHairGuides(data)
+	if err != nil {
+		return err
+	}
+	spec.Guides = guides.Guides
+	builtScene, stats, gstats, err := scene.BuildHairCardsFromGuides(spec)
+	if err != nil {
+		return err
+	}
+	glbBytes, report, err := scene.ExportHairGLB(builtScene)
+	if err != nil {
+		return err
+	}
+	// The written file carries the masks in MaskAttribute and no COLOR_0.
+	stats.HasVertexColors = false
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	if err := media.WriteFile(out, glbBytes); err != nil {
+		return err
+	}
+	doc := haircardResult{
+		result: result{
+			Version:     jsonVersion,
+			Command:     "haircard",
+			Diagnostics: []diag.Diagnostic{},
+		},
+		Mode:          scene.HairCardModeCards,
+		Head:          spec.HeadPath,
+		Guides:        guidesPath,
+		File:          out,
+		Bytes:         len(glbBytes),
+		Meshes:        report.Meshes,
+		Materials:     report.Materials,
+		MaskAttribute: scene.HairMaskAttribute,
+		CardStats:     &stats,
+		GuideStats:    &gstats,
+	}
+	return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+		fmt.Fprintf(w, "generated hair cards from %d guides (%d strands, %d segs, %d verts, %d tris) -> %s (%d bytes)\n",
+			gstats.Guides, stats.Strands, stats.Segments, stats.Vertices, stats.Triangles, out, len(glbBytes))
+	})
 }
