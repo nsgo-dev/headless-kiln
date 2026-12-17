@@ -45,7 +45,7 @@ const (
 	DefaultArrayTurns = 1.0
 	// DefaultArrayHeight is the default axial height in metres for spiral arrays.
 	DefaultArrayHeight = 1.0
-	// DefaultArraySeed is the default deterministic PRNG seed for grid jitter.
+	// DefaultArraySeed is the default deterministic PRNG seed for array jitter.
 	DefaultArraySeed int64 = 1
 )
 
@@ -105,6 +105,12 @@ type MeshArrayOptions struct {
 	// ScaleStep is the incremental per-step scale multiplier [sx, sy, sz] (defaults to [1,1,1]).
 	ScaleStep    [3]float64
 	HasScaleStep bool
+	// OffsetMode selects how linear steps combine; object composes each copy's transform with the step, like Blender's Object Offset (empty defaults to independent).
+	OffsetMode ArrayOffsetMode
+	// RotJitter is the seeded random per-copy Euler rotation amplitude in degrees [rx, ry, rz] (>= 0).
+	RotJitter [3]float64
+	// ScaleJitter is the seeded random per-copy uniform scale amplitude: each copy scales by a factor in [1-ScaleJitter, 1+ScaleJitter] (in [0, 1)).
+	ScaleJitter float64
 
 	// Axis selects the primary axis (x, y or z) for radial and spiral modes (defaults to y).
 	Axis ArrayAxis
@@ -118,9 +124,9 @@ type MeshArrayOptions struct {
 
 	// Grid holds [nx, ny, nz] lattice counts for grid mode (zero value defaults to [2,1,2]).
 	Grid [3]int
-	// Jitter is the random translation amplitude in metres for grid mode (>= 0).
+	// Jitter is the seeded random per-copy translation amplitude in metres (>= 0); grid mode jitters only the axes it spans.
 	Jitter float64
-	// Seed is the deterministic PRNG seed for grid jitter.
+	// Seed is the deterministic PRNG seed for Jitter, RotJitter and ScaleJitter.
 	Seed int64
 
 	// Turns is the number of full 360-degree revolutions for spiral mode (defaults to 1 when !HasTurns && Turns == 0).
@@ -189,6 +195,9 @@ func (o *MeshArrayOptions) normalize() error {
 	}
 	if !isFiniteVec3(o.ScaleStep) {
 		return fmt.Errorf("array: scale-step must be finite, got %v", o.ScaleStep)
+	}
+	if err := o.normalizeObjectJitter(); err != nil {
+		return err
 	}
 	if !isFiniteFloat(o.Radius) {
 		return fmt.Errorf("array: radius must be finite, got %v", o.Radius)
@@ -454,7 +463,7 @@ func extractArraySources(src *scenemodel.Built) ([]arraySourcePart, [3]float64, 
 	return parts, minP, maxP, nil
 }
 
-func computeArrayTransforms(opts MeshArrayOptions, bboxSize [3]float64) []math3d.Transform {
+func computeArrayLayoutTransforms(opts MeshArrayOptions, bboxSize [3]float64) []math3d.Transform {
 	qStep := eulerDegXYZToQuat(opts.RotStep[0], opts.RotStep[1], opts.RotStep[2])
 	hasRotStep := opts.RotStep != [3]float64{}
 
