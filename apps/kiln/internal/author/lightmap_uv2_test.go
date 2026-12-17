@@ -3,6 +3,8 @@ package author
 import (
 	"bytes"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -169,8 +171,8 @@ func TestLightmapUVUnitCube(t *testing.T) {
 	if rep.Coverage <= 0.5 {
 		t.Fatalf("Coverage = %.4f, want > 0.5", rep.Coverage)
 	}
-	if rep.MinChartTexelGapPx < 3.9 {
-		t.Fatalf("MinChartTexelGapPx = %.3f, want >= 3.9 for 4px margin", rep.MinChartTexelGapPx)
+	if rep.MinChartTexelGapPx < 5.9 {
+		t.Fatalf("MinChartTexelGapPx = %.3f, want >= 5.9: a 4 texel gutter plus 2 for bilinear reach", rep.MinChartTexelGapPx)
 	}
 	if rep.Triangles != 12 {
 		t.Fatalf("Triangles = %d, want 12", rep.Triangles)
@@ -315,8 +317,8 @@ func TestLightmapUVMarginAndCoverage(t *testing.T) {
 	if repWide.MinChartTexelGapPx <= repTight.MinChartTexelGapPx {
 		t.Fatalf("wide margin gap %.2fpx should exceed tight margin gap %.2fpx", repWide.MinChartTexelGapPx, repTight.MinChartTexelGapPx)
 	}
-	if repWide.MinChartTexelGapPx < 15.9 {
-		t.Fatalf("wide margin gap = %.2fpx, want >= 15.9px", repWide.MinChartTexelGapPx)
+	if repWide.MinChartTexelGapPx < 17.9 {
+		t.Fatalf("wide margin gap = %.2fpx, want >= 17.9px", repWide.MinChartTexelGapPx)
 	}
 	if repWide.Coverage >= repTight.Coverage {
 		t.Fatalf("wide margin coverage %.4f should be lower than tight margin coverage %.4f", repWide.Coverage, repTight.Coverage)
@@ -421,6 +423,172 @@ func TestLightmapUVGLBRoundTripAndDeterminism(t *testing.T) {
 	for i := range wantUV2 {
 		if math.Abs(float64(gotUV2[i].X-wantUV2[i].X)) > 1e-5 || math.Abs(float64(gotUV2[i].Y-wantUV2[i].Y)) > 1e-5 {
 			t.Fatalf("TEXCOORD_1[%d] mismatch: got %v, want %v", i, gotUV2[i], wantUV2[i])
+		}
+	}
+}
+
+// lmuvTestSphereMesh is a welded UV sphere of radius r with seg longitudes and rings latitudes.
+func lmuvTestSphereMesh(r float32, seg, rings int) render3d.Mesh {
+	var m render3d.Mesh
+	for i := 0; i <= rings; i++ {
+		phi := math.Pi * float64(i) / float64(rings)
+		for j := 0; j < seg; j++ {
+			th := 2 * math.Pi * float64(j) / float64(seg)
+			n := math3d.Vec3{X: float32(math.Sin(phi) * math.Cos(th)), Y: float32(math.Cos(phi)), Z: float32(math.Sin(phi) * math.Sin(th))}
+			m.Positions = append(m.Positions, math3d.Vec3{X: n.X * r, Y: n.Y * r, Z: n.Z * r})
+			m.Normals = append(m.Normals, n)
+		}
+	}
+	for i := range rings {
+		for j := range seg {
+			a := uint32(i*seg + j)
+			b := uint32(i*seg + (j+1)%seg)
+			c, d := a+uint32(seg), b+uint32(seg)
+			if i > 0 {
+				m.Indices = append(m.Indices, a, b, c)
+			}
+			if i < rings-1 {
+				m.Indices = append(m.Indices, b, d, c)
+			}
+		}
+	}
+	return m
+}
+
+// lmuvTestCylinderMesh is a cylinder of radius r and height h with seg sides and flat caps, its side and caps meeting at hard 90 degree edges with split vertices.
+func lmuvTestCylinderMesh(r, h float32, seg int) render3d.Mesh {
+	var m render3d.Mesh
+	ring := func(y float32, up bool) uint32 {
+		base := uint32(len(m.Positions))
+		for j := range seg {
+			th := 2 * math.Pi * float64(j) / float64(seg)
+			x, z := float32(math.Cos(th)), float32(math.Sin(th))
+			m.Positions = append(m.Positions, math3d.Vec3{X: x * r, Y: y, Z: z * r})
+			if up {
+				m.Normals = append(m.Normals, math3d.Vec3{Y: float32(math.Copysign(1, float64(y)))})
+			} else {
+				m.Normals = append(m.Normals, math3d.Vec3{X: x, Z: z})
+			}
+		}
+		return base
+	}
+	lo, hi := ring(-h/2, false), ring(h/2, false)
+	for j := range seg {
+		k := uint32((j + 1) % seg)
+		m.Indices = append(m.Indices, lo+uint32(j), hi+uint32(j), lo+k, lo+k, hi+uint32(j), hi+k)
+	}
+	for _, y := range []float32{-h / 2, h / 2} {
+		base := ring(y, true)
+		for j := 1; j+1 < seg; j++ {
+			if y > 0 {
+				m.Indices = append(m.Indices, base, base+uint32(j+1), base+uint32(j))
+			} else {
+				m.Indices = append(m.Indices, base, base+uint32(j), base+uint32(j+1))
+			}
+		}
+	}
+	return m
+}
+
+// lmuvTestCheck generates lightmap UVs for b at res and margin and measures them as kiln meshuvcheck -lightmap-res res -min-gutter-px margin does.
+func lmuvTestCheck(t *testing.T, b *scenemodel.Built, res, margin int) (LightmapUVReport, MeshUVCheckReport) {
+	t.Helper()
+	rep, err := GenerateLightmapUV2(b, LightmapUVOptions{Resolution: res, MarginPx: margin, HasMargin: true, AngleDeg: DefaultLightmapUVAngleDeg, Overwrite: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := DefaultMeshUVCheckOptions()
+	opts.UVChannel = 1
+	opts.LightmapRes = res
+	opts.MinGutterPx = margin
+	opts.MinChartPx = 1
+	opts.TextureSize = res
+	check, err := CheckMeshUVBuilt(b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(check.Lightmap) != 1 {
+		t.Fatalf("lightmap reports = %d, want 1", len(check.Lightmap))
+	}
+	return rep, check
+}
+
+// TestLightmapUVGutterOnCurvedShapes holds smooth shapes to the bilinear gutter -margin promises, a texel per chart, no overlaps or flips, and the texel density spread planar charts within the angle threshold allow: density goes with the square root of the projected area, so at most 1/sqrt(cos 66 deg).
+func TestLightmapUVGutterOnCurvedShapes(t *testing.T) {
+	maxRatio := 1/math.Sqrt(math.Cos(DefaultLightmapUVAngleDeg*math.Pi/180)) + 1e-3
+	shapes := map[string]func() render3d.Mesh{
+		"sphere":   func() render3d.Mesh { return lmuvTestSphereMesh(0.5, 32, 16) },
+		"cylinder": func() render3d.Mesh { return lmuvTestCylinderMesh(0.25, 1, 32) },
+	}
+	for _, name := range []string{"sphere", "cylinder"} {
+		for _, res := range []int{64, 128} {
+			rep, check := lmuvTestCheck(t, lmuvTestBuiltFromMeshes(shapes[name]()), res, 2)
+			lm := check.Lightmap[0]
+			if rep.Charts > 6 || lm.Charts != rep.Charts {
+				t.Errorf("%s at %d px: %d charts generated, %d measured, want at most 6", name, res, rep.Charts, lm.Charts)
+			}
+			if lm.WorstGutterPx == nil || *lm.WorstGutterPx < 2 || lm.SmallCharts != 0 || lm.OverlappingChartPairs != 0 || rep.EnlargedCharts != 0 || rep.SubTexelCharts != 0 {
+				t.Errorf("%s at %d px: lightmap %+v, report %+v", name, res, lm, rep)
+			}
+			if check.OverlappingPairs != 0 || check.FlippedTriangles != 0 {
+				t.Errorf("%s at %d px: %d overlapping pairs, %d flipped", name, res, check.OverlappingPairs, check.FlippedTriangles)
+			}
+			if check.TexelDensityRatio > maxRatio {
+				t.Errorf("%s at %d px: texel density ratio %.3f > %.3f", name, res, check.TexelDensityRatio, maxRatio)
+			}
+		}
+	}
+}
+
+func lmuvTestPelicanBody(t *testing.T) *scenemodel.Built {
+	t.Helper()
+	dir, err := filepath.Abs("../../examples/pelican/models")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, _, err := scene.LoadBytes(filepath.Join(dir, "_lmuv.scene.yaml"), scene.WrapModelYAML("body", "body", "body.glb"), scene.LoadOptions{FS: os.DirFS(dir)})
+	if err != nil || sc == nil || sc.Built == nil {
+		t.Fatalf("load pelican body: %v", err)
+	}
+	return sc.Built
+}
+
+// TestLightmapUVPelicanCharts covers an organic sculpt of 43 shells, where region growing used to strand hundreds of sub-texel slivers (428 charts, 349 under a texel at 128 px, a bilinear gutter of 0 at -margin 2). At 64 px the atlas has no room for a texel and a 4 texel spacing per chart, so charts stay under a texel there and are reported, but the gutter still holds.
+func TestLightmapUVPelicanCharts(t *testing.T) {
+	rep, check := lmuvTestCheck(t, lmuvTestPelicanBody(t), 128, 2)
+	lm := check.Lightmap[0]
+	if rep.Charts > 200 || !lm.Pass || lm.WorstGutterPx == nil || *lm.WorstGutterPx < 2 || rep.SubTexelCharts != 0 {
+		t.Errorf("128 px: report %+v, lightmap %+v %v", rep, lm, check.Violations)
+	}
+	// Charts wrapping around curved regions used to overlap themselves: 2976 triangle pairs.
+	if check.OverlappingPairs > 100 || check.FlippedTriangles != 0 {
+		t.Errorf("128 px: %d overlapping pairs, %d flipped", check.OverlappingPairs, check.FlippedTriangles)
+	}
+	t.Logf("128 px: %d charts, %d enlarged to a texel, coverage %.3f, %d overlapping pairs", rep.Charts, rep.EnlargedCharts, rep.Coverage, check.OverlappingPairs)
+
+	rep, check = lmuvTestCheck(t, lmuvTestPelicanBody(t), 64, 2)
+	lm = check.Lightmap[0]
+	if rep.Charts > 200 || lm.WorstGutterPx == nil || *lm.WorstGutterPx < 2 || lm.OverlappingChartPairs != 0 || rep.SubTexelCharts == 0 || lm.SmallCharts == 0 {
+		t.Errorf("64 px: report %+v, lightmap %+v", rep, lm)
+	}
+	t.Logf("64 px: %d charts, %d under a texel (measured %d)", rep.Charts, rep.SubTexelCharts, lm.SmallCharts)
+}
+
+func TestLightmapUVPelicanDeterministic(t *testing.T) {
+	var first []byte
+	for range 2 {
+		b := lmuvTestPelicanBody(t)
+		if _, err := GenerateLightmapUV2(b, LightmapUVOptions{Resolution: 128, MarginPx: 2, HasMargin: true, AngleDeg: DefaultLightmapUVAngleDeg, Overwrite: true}); err != nil {
+			t.Fatal(err)
+		}
+		raw, _, err := scene.ExportGLB(b, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first == nil {
+			first = raw
+		} else if !bytes.Equal(first, raw) {
+			t.Fatal("pelican lightmap UVs differ between runs")
 		}
 	}
 }

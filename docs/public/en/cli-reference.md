@@ -5370,7 +5370,7 @@ kiln lightmapuv [flags] <input.glb>
 | --- | --- | --- |
 | `-angle degrees` | `66` | normal angle threshold in degrees in (0, 90) for planar chart partitioning |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-margin pixels` | `4` | gutter padding in pixels between charts and along the \[0,1\] border (>= 0) |
+| `-margin texels` | `4` | bilinear gutter in texels at -resolution that no chart samples between any two charts, as kiln meshuvcheck -min-gutter-px measures it (>= 0) |
 | `-o file` |  | output GLB file (required, must end with .glb) |
 | `-overwrite` | `true` | overwrite existing TEXCOORD\_1 coordinates (set false to skip primitives that already have TEXCOORD\_1) |
 | `-resolution pixels` | `1024` | target lightmap atlas pixels per side (8-16384) |
