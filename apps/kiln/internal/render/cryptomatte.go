@@ -147,74 +147,19 @@ func RenderCryptomatte(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH in
 		return img, chans
 	}
 
-	subW, subH := w*cryptomatteSubSamples, h*cryptomatteSubSamples
-	nSub := subW * subH
-	subZ := make([]float32, nSub)
-	subObj := make([]uint32, nSub)
-	inf := float32(math.Inf(1))
-	for i := range subZ {
-		subZ[i] = inf
-	}
-
 	// Build 1-based object tables for deterministic lookup during subpixel resolution.
 	numDraw := len(b.Drawables)
 	objHashes := make([]float32, numDraw+1)
 	objColors := make([]color.RGBA, numDraw+1)
-
-	vp := cam.ViewProj()
-	fw := float32(fullW * cryptomatteSubSamples)
-	fh := float32(fullH * cryptomatteSubSamples)
-	offX := float32(region.Min.X * cryptomatteSubSamples)
-	offY := float32(region.Min.Y * cryptomatteSubSamples)
-	const nearEps = float32(1e-4)
-
 	for di, d := range b.Drawables {
-		if d == nil || d.Node == nil || !nodeVisible(d.Node) {
+		if d == nil {
 			continue
 		}
-		oid := uint32(di + 1)
 		name := cryptomatteObjectName(di, d)
-		objHashes[oid] = CryptomatteHash(name)
-		objColors[oid] = rgba8(scenemodel.ObjectIDColor(name))
-
-		for pi := range d.Parts {
-			m, wm := d.PosedMesh(pi)
-			if len(m.Positions) < 3 {
-				continue
-			}
-			mvp := vp.Mul(wm)
-			indexed := len(m.Indices) >= 3
-			triCount := len(m.Positions) / 3
-			if indexed {
-				triCount = len(m.Indices) / 3
-			}
-			for ti := range triCount {
-				var idx [3]int
-				if indexed {
-					idx = [3]int{int(m.Indices[ti*3]), int(m.Indices[ti*3+1]), int(m.Indices[ti*3+2])}
-				} else {
-					idx = [3]int{ti * 3, ti*3 + 1, ti*3 + 2}
-				}
-				if idx[0] >= len(m.Positions) || idx[1] >= len(m.Positions) || idx[2] >= len(m.Positions) {
-					continue
-				}
-				var tri [3]clipVertex
-				for k := range 3 {
-					tri[k].clip = mvp.MulVec4(m.Positions[idx[k]].Vec4(1))
-				}
-				if tri[0].clip.W <= nearEps && tri[1].clip.W <= nearEps && tri[2].clip.W <= nearEps {
-					continue
-				}
-				poly := clipNearPlaneVerts(tri, nearEps)
-				if len(poly) < 3 {
-					continue
-				}
-				for k := 1; k+1 < len(poly); k++ {
-					rasterizeCryptomatteTri(subZ, subObj, oid, subW, subH, fw, fh, offX, offY, poly[0], poly[k], poly[k+1])
-				}
-			}
-		}
+		objHashes[di+1] = CryptomatteHash(name)
+		objColors[di+1] = rgba8(scenemodel.ObjectIDColor(name))
 	}
+	subObj, subW := rasterizeObjectSubsamples(b, cam, fullW, fullH, region)
 
 	const invTotal = float32(1.0 / (cryptomatteSubSamples * cryptomatteSubSamples))
 	type rankEntry struct {
@@ -287,6 +232,72 @@ func RenderCryptomatte(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH in
 		}
 	}
 	return img, chans
+}
+
+// rasterizeObjectSubsamples depth-tests every visible drawable into a cryptomatteSubSamples x cryptomatteSubSamples grid per region pixel and returns, per subsample, the 1-based index into b.Drawables of the frontmost drawable (0 for none) and the subsample row width.
+func rasterizeObjectSubsamples(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle) ([]uint32, int) {
+	w, h := region.Dx(), region.Dy()
+	subW, subH := w*cryptomatteSubSamples, h*cryptomatteSubSamples
+	nSub := subW * subH
+	subZ := make([]float32, nSub)
+	subObj := make([]uint32, nSub)
+	inf := float32(math.Inf(1))
+	for i := range subZ {
+		subZ[i] = inf
+	}
+
+	vp := cam.ViewProj()
+	fw := float32(fullW * cryptomatteSubSamples)
+	fh := float32(fullH * cryptomatteSubSamples)
+	offX := float32(region.Min.X * cryptomatteSubSamples)
+	offY := float32(region.Min.Y * cryptomatteSubSamples)
+	const nearEps = float32(1e-4)
+
+	for di, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeVisible(d.Node) {
+			continue
+		}
+		oid := uint32(di + 1)
+
+		for pi := range d.Parts {
+			m, wm := d.PosedMesh(pi)
+			if len(m.Positions) < 3 {
+				continue
+			}
+			mvp := vp.Mul(wm)
+			indexed := len(m.Indices) >= 3
+			triCount := len(m.Positions) / 3
+			if indexed {
+				triCount = len(m.Indices) / 3
+			}
+			for ti := range triCount {
+				var idx [3]int
+				if indexed {
+					idx = [3]int{int(m.Indices[ti*3]), int(m.Indices[ti*3+1]), int(m.Indices[ti*3+2])}
+				} else {
+					idx = [3]int{ti * 3, ti*3 + 1, ti*3 + 2}
+				}
+				if idx[0] >= len(m.Positions) || idx[1] >= len(m.Positions) || idx[2] >= len(m.Positions) {
+					continue
+				}
+				var tri [3]clipVertex
+				for k := range 3 {
+					tri[k].clip = mvp.MulVec4(m.Positions[idx[k]].Vec4(1))
+				}
+				if tri[0].clip.W <= nearEps && tri[1].clip.W <= nearEps && tri[2].clip.W <= nearEps {
+					continue
+				}
+				poly := clipNearPlaneVerts(tri, nearEps)
+				if len(poly) < 3 {
+					continue
+				}
+				for k := 1; k+1 < len(poly); k++ {
+					rasterizeCryptomatteTri(subZ, subObj, oid, subW, subH, fw, fh, offX, offY, poly[0], poly[k], poly[k+1])
+				}
+			}
+		}
+	}
+	return subObj, subW
 }
 
 func rasterizeCryptomatteTri(

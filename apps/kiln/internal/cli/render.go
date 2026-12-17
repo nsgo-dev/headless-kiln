@@ -265,6 +265,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.frameObject != "" && in.sc.Built.Objects[o.frameObject] == nil {
 			return usagef("-frame-object: unknown object id %q", o.frameObject)
 		}
+		if err := o.checkHoldout(in.sc.Built); err != nil {
+			return err
+		}
 		restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
 		if err != nil {
 			return usagef("%v", err)
