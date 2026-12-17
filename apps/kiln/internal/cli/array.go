@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -52,6 +54,9 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 		uvOffsetStr   string
 		mergeEps      float64
 		separateNodes bool
+		fitLength     float64
+		startCapPath  string
+		endCapPath    string
 		out           string
 		asJSON        bool
 	)
@@ -74,6 +79,9 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&uvOffsetStr, "uv-offset", "", "per-copy UV shift `du,dv` added to TEXCOORD_0")
 	fs.Float64Var(&mergeEps, "merge", 0, "weld touching seam vertices between adjacent copies within `eps` metres (> 0, ignored with -separate-nodes)")
 	fs.BoolVar(&separateNodes, "separate-nodes", false, "export each copy as a named glTF node (copy_000, copy_001, ...) instead of merging into one mesh")
+	fs.Float64Var(&fitLength, "fit-length", 0, "linear mode: make as many copies as fit `metres` from the first copy's origin to the last, replacing -count (Blender Fit Length)")
+	fs.StringVar(&startCapPath, "start-cap", "", "linear mode: mesh or scene `file` placed one step before the first copy, in its own coordinates")
+	fs.StringVar(&endCapPath, "end-cap", "", "linear mode: mesh or scene `file` placed one step after the last copy, in its own coordinates")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-array.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -95,6 +103,20 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return usagef("-axis: %v", err)
 		}
+		if visited["fit-length"] {
+			if visited["count"] {
+				return usagef("-fit-length and -count are mutually exclusive")
+			}
+			if mode != author.ArrayModeLinear {
+				return usagef("-fit-length needs -mode linear, got %s", mode)
+			}
+			if math.IsNaN(fitLength) || math.IsInf(fitLength, 0) || fitLength <= 0 {
+				return usagef("-fit-length must be finite and > 0, got %v", fitLength)
+			}
+		}
+		if (startCapPath != "" || endCapPath != "") && mode != author.ArrayModeLinear {
+			return usagef("-start-cap and -end-cap need -mode linear, got %s", mode)
+		}
 		if mode != author.ArrayModeGrid && count < 1 {
 			return usagef("-count must be >= 1, got %d", count)
 		}
@@ -115,6 +137,8 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 			HasHeight:     visited["height"],
 			MergeEps:      mergeEps,
 			SeparateNodes: separateNodes,
+			FitLength:     fitLength,
+			HasFitLength:  visited["fit-length"],
 		}
 
 		if visited["offset"] || strings.TrimSpace(offsetStr) != "" {
@@ -207,6 +231,24 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Diagnostics = append(doc.Diagnostics, ds...)
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		for _, c := range []struct {
+			path string
+			dst  **scenemodel.Built
+		}{{startCapPath, &opts.StartCap}, {endCapPath, &opts.EndCap}} {
+			if c.path == "" {
+				continue
+			}
+			csc, cds, err := loadMeshInput(c.path)
+			if err != nil && csc == nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, cds...)
+			if diag.HasErrors(cds) || csc == nil || csc.Built == nil {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			*c.dst = csc.Built
 		}
 
 		built, rep, err := author.BuildMeshArray(sc.Built, opts)

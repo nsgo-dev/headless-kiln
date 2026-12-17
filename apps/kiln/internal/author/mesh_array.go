@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -135,7 +136,17 @@ type MeshArrayOptions struct {
 	MergeEps float64
 	// SeparateNodes exports each copy as a named glTF node (copy_000, copy_001, ...) instead of merging into one mesh.
 	SeparateNodes bool
+
+	// FitLength, when HasFitLength, replaces Count in linear mode with the most copies whose first-to-last origin distance fits within FitLength metres, as Blender's Fit Length: floor(FitLength/|step|)+1.
+	FitLength    float64
+	HasFitLength bool
+	// StartCap and EndCap, when non-nil, are meshes placed one step before the first copy and one step after the last in linear mode, as Blender's start and end caps; they take no UV offset and weld to the neighbouring copy under MergeEps when their material matches.
+	StartCap *scenemodel.Built
+	EndCap   *scenemodel.Built
 }
+
+// MaxArrayFitCount bounds the copy count FitLength may derive, so a near-zero step cannot exhaust memory.
+const MaxArrayFitCount = 65536
 
 // MeshArrayReport summarizes the arrayed geometry produced by BuildMeshArray.
 type MeshArrayReport struct {
@@ -147,6 +158,7 @@ type MeshArrayReport struct {
 	Nodes          int          `json:"nodes"`
 	Parts          int          `json:"parts"`
 	SeparateNodes  bool         `json:"separateNodes,omitempty"`
+	Caps           int          `json:"caps,omitempty"`
 	Bounds         *ArrayBounds `json:"bounds,omitempty"`
 }
 
@@ -198,6 +210,17 @@ func (o *MeshArrayOptions) normalize() error {
 	}
 	if !isFiniteFloat(o.MergeEps) || o.MergeEps < 0 {
 		return fmt.Errorf("array: merge epsilon must be finite and >= 0, got %v", o.MergeEps)
+	}
+	if o.HasFitLength {
+		if o.Mode != ArrayModeLinear {
+			return fmt.Errorf("array: fit length needs linear mode, got %s", o.Mode)
+		}
+		if !isFiniteFloat(o.FitLength) || o.FitLength <= 0 {
+			return fmt.Errorf("array: fit length must be finite and > 0, got %v", o.FitLength)
+		}
+	}
+	if (o.StartCap != nil || o.EndCap != nil) && o.Mode != ArrayModeLinear {
+		return fmt.Errorf("array: start and end caps need linear mode, got %s", o.Mode)
 	}
 
 	switch o.Mode {
@@ -283,21 +306,99 @@ func BuildMeshArray(src *scenemodel.Built, opts MeshArrayOptions) (*scenemodel.B
 		srcMax[2] - srcMin[2],
 	}
 
+	if opts.HasFitLength {
+		step := arrayLinearStep(opts, bboxSize)
+		dist := math.Sqrt(step[0]*step[0] + step[1]*step[1] + step[2]*step[2])
+		if dist < 1e-9 {
+			return nil, MeshArrayReport{}, errors.New("array: fit length needs a non-zero step between copies")
+		}
+		// The epsilon matches Blender's, so a length that is an exact multiple of the step keeps its last copy.
+		n := math.Floor((opts.FitLength+1e-6)/dist) + 1
+		if n > MaxArrayFitCount {
+			return nil, MeshArrayReport{}, fmt.Errorf("array: fit length %v over step %.6g gives %.0f copies, more than %d", opts.FitLength, dist, n, MaxArrayFitCount)
+		}
+		opts.Count = int(n)
+	}
+
 	transforms := computeArrayTransforms(opts, bboxSize)
 	if len(transforms) == 0 {
 		return nil, MeshArrayReport{}, errors.New("array: no copies generated")
 	}
 
+	var caps []arrayCap
+	for _, c := range []struct {
+		name  string
+		built *scenemodel.Built
+		index int
+	}{{"start_cap", opts.StartCap, -1}, {"end_cap", opts.EndCap, len(transforms)}} {
+		if c.built == nil {
+			continue
+		}
+		parts, _, _, err := extractArraySources(c.built)
+		if err != nil {
+			return nil, MeshArrayReport{}, fmt.Errorf("%s: %w", c.name, err)
+		}
+		caps = append(caps, arrayCap{name: c.name, sources: parts, transform: arrayLinearTransform(opts, bboxSize, c.index)})
+	}
+
 	var outBuilt *scenemodel.Built
 	var mergedVerts int
 	if opts.SeparateNodes {
-		outBuilt = buildSeparateArrayNodes(sources, transforms, opts.UVOffset)
+		outBuilt = buildSeparateArrayNodes(sources, transforms, opts.UVOffset, caps)
 	} else {
-		outBuilt, mergedVerts = buildMergedArrayMesh(sources, transforms, opts.UVOffset, opts.MergeEps)
+		outBuilt, mergedVerts = buildMergedArrayMesh(sources, transforms, opts.UVOffset, opts.MergeEps, caps)
 	}
 
 	rep := measureArrayReport(outBuilt, opts, len(transforms), mergedVerts)
+	rep.Caps = len(caps)
 	return outBuilt, rep, nil
+}
+
+// arrayCap is a start or end cap: its own geometry placed at the linear step transform one index outside the copies.
+type arrayCap struct {
+	name      string
+	sources   []arraySourcePart
+	transform math3d.Transform
+}
+
+func arrayLinearStep(opts MeshArrayOptions, bboxSize [3]float64) [3]float64 {
+	return [3]float64{
+		opts.Offset[0] + opts.Relative[0]*bboxSize[0],
+		opts.Offset[1] + opts.Relative[1]*bboxSize[1],
+		opts.Offset[2] + opts.Relative[2]*bboxSize[2],
+	}
+}
+
+// arrayLinearTransform is copy i of a linear array, extended to i = -1 and i = Count for the caps, as Blender places them at the inverse offset and at the offset after the last copy.
+func arrayLinearTransform(opts MeshArrayOptions, bboxSize [3]float64, i int) math3d.Transform {
+	step := arrayLinearStep(opts, bboxSize)
+	f := float64(i)
+	tr := math3d.Transform{
+		Pos:   math3d.Vec3{X: float32(f * step[0]), Y: float32(f * step[1]), Z: float32(f * step[2])},
+		Rot:   math3d.QuatIdentity(),
+		Scale: math3d.Vec3{X: 1, Y: 1, Z: 1},
+	}
+	if i != 0 && opts.ScaleStep != [3]float64{1, 1, 1} {
+		tr.Scale = math3d.Vec3{
+			X: float32(math.Pow(opts.ScaleStep[0], f)),
+			Y: float32(math.Pow(opts.ScaleStep[1], f)),
+			Z: float32(math.Pow(opts.ScaleStep[2], f)),
+		}
+	}
+	if i != 0 && opts.RotStep != [3]float64{} {
+		q := eulerDegXYZToQuat(opts.RotStep[0], opts.RotStep[1], opts.RotStep[2])
+		if i < 0 {
+			q = q.Conj()
+		}
+		n := i
+		if n < 0 {
+			n = -n
+		}
+		for range n {
+			tr.Rot = q.Mul(tr.Rot).Norm()
+		}
+	}
+	return tr
 }
 
 func extractArraySources(src *scenemodel.Built) ([]arraySourcePart, [3]float64, [3]float64, error) {
@@ -549,6 +650,29 @@ func groupArraySourcesByMaterial(sources []arraySourcePart) []arrayMaterialGroup
 		})
 	}
 	return groups
+}
+
+// assignArrayCapGroups gives each cap part the group of the first source material it equals, so merged seams between a cap and its neighbouring copy can weld, or a new group; it returns the group of every part of every cap.
+func assignArrayCapGroups(groups []arrayMaterialGroup, caps []arrayCap) ([]arrayMaterialGroup, [][]uint32) {
+	ids := make([][]uint32, len(caps))
+	for ci, c := range caps {
+		ids[ci] = make([]uint32, len(c.sources))
+		for pi, s := range c.sources {
+			gi := -1
+			for k := range groups {
+				if reflect.DeepEqual(groups[k].material, s.material) {
+					gi = k
+					break
+				}
+			}
+			if gi < 0 {
+				gi = len(groups)
+				groups = append(groups, arrayMaterialGroup{material: s.material, materialID: uint32(gi)})
+			}
+			ids[ci][pi] = uint32(gi)
+		}
+	}
+	return groups, ids
 }
 
 // arrayMeshBuilder accumulates transformed copies of meshes for one material group while tracking per-vertex copy IDs.
@@ -831,20 +955,38 @@ func (b *arrayMeshBuilder) toMesh() (render3d.Mesh, []math3d.Vec4) {
 	}, b.vertexColors
 }
 
-func buildMergedArrayMesh(sources []arraySourcePart, transforms []math3d.Transform, uvOffset [2]float64, mergeEps float64) (*scenemodel.Built, int) {
-	groups := groupArraySourcesByMaterial(sources)
+func buildMergedArrayMesh(sources []arraySourcePart, transforms []math3d.Transform, uvOffset [2]float64, mergeEps float64, caps []arrayCap) (*scenemodel.Built, int) {
+	groups, capGroups := assignArrayCapGroups(groupArraySourcesByMaterial(sources), caps)
 	parts := make([]scenemodel.Part, 0, len(groups))
 	totalMerged := 0
 	bounds := math3d.AABBEmpty()
 
 	for gi, g := range groups {
-		builder := newArrayMeshBuilder(g.sources)
+		members := slices.Clone(g.sources)
+		for ci, c := range caps {
+			for pi, s := range c.sources {
+				if capGroups[ci][pi] == uint32(gi) {
+					members = append(members, s)
+				}
+			}
+		}
+		builder := newArrayMeshBuilder(members)
 		for ci, tr := range transforms {
 			mat := tr.ToMat4()
 			uvShift := [2]float64{float64(ci) * uvOffset[0], float64(ci) * uvOffset[1]}
 			for _, srcPart := range g.sources {
 				tm, vc := transformMeshCopy(srcPart.mesh, srcPart.vertexColors, mat, uvShift)
 				builder.appendCopy(tm, vc, ci)
+			}
+		}
+		for ci, c := range caps {
+			mat := c.transform.ToMat4()
+			for pi, s := range c.sources {
+				if capGroups[ci][pi] != uint32(gi) {
+					continue
+				}
+				tm, vc := transformMeshCopy(s.mesh, s.vertexColors, mat, [2]float64{})
+				builder.appendCopy(tm, vc, len(transforms)+ci)
 			}
 		}
 		if mergeEps > 0 {
@@ -882,8 +1024,8 @@ func buildMergedArrayMesh(sources []arraySourcePart, transforms []math3d.Transfo
 	return built, totalMerged
 }
 
-func buildSeparateArrayNodes(sources []arraySourcePart, transforms []math3d.Transform, uvOffset [2]float64) *scenemodel.Built {
-	groups := groupArraySourcesByMaterial(sources)
+func buildSeparateArrayNodes(sources []arraySourcePart, transforms []math3d.Transform, uvOffset [2]float64, caps []arrayCap) *scenemodel.Built {
+	groups, capGroups := assignArrayCapGroups(groupArraySourcesByMaterial(sources), caps)
 	matIDByKey := make(map[uint32]uint32, len(groups))
 	for _, g := range groups {
 		for _, s := range g.sources {
@@ -946,6 +1088,30 @@ func buildSeparateArrayNodes(sources []arraySourcePart, transforms []math3d.Tran
 	meshCount := len(sources)
 	if hasUVShift {
 		meshCount = int(nextMeshID)
+	}
+	for ci, c := range caps {
+		node := scene3d.NewNode(c.name)
+		node.SetLocal(c.transform)
+		_ = root.AddChild(node)
+		objects[c.name] = node
+		parts := make([]scenemodel.Part, 0, len(c.sources))
+		bounds := math3d.AABBEmpty()
+		for pi, s := range c.sources {
+			m := cloneArrayMesh(s.mesh)
+			for _, p := range m.Positions {
+				bounds = bounds.ExpandPoint(p)
+			}
+			parts = append(parts, scenemodel.Part{
+				Mesh:         m,
+				VertexColors: slices.Clone(s.vertexColors),
+				MeshID:       uint32(meshCount),
+				Material:     s.material,
+				MaterialID:   capGroups[ci][pi],
+			})
+			meshCount++
+		}
+		node.SetLocalBounds(bounds)
+		drawables = append(drawables, &scenemodel.Drawable{Object: c.name, Node: node, Parts: parts})
 	}
 	return &scenemodel.Built{
 		Nodes3D: sceneformat.Nodes3D{
