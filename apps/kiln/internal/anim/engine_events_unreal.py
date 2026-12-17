@@ -1,10 +1,10 @@
-"""Apply a Kiln clip events sidecar to the animation sequences an import made.
+"""Apply a Kiln clip events or import settings sidecar to the animation sequences an import made.
 
 Run it in the Unreal Editor after importing the model, from the Output Log's Python console:
 
     py "<dir>/hero.events.unreal.py" /Game/Characters/Hero
 
-The folder (default /Game) is searched for AnimSequence assets named after each sequence in the sidecar, or ending in "_<name>" as Unreal names the takes of a multi-clip import. The sidecar is the .json with this script's stem unless a .json path is given. Each notify fires a Blueprint AnimNotify class named after the event, created under <folder>/Notifies when missing. Running it again replaces the notifies on the sidecar's tracks and its curves, so it can follow every reimport.
+The folder (default /Game) is searched for AnimSequence assets named after each sequence in the sidecar, or ending in "_<name>" as Unreal names the takes of a multi-clip import. The sidecar is the .json with this script's stem unless a .json path is given. Each notify fires a Blueprint AnimNotify class named after the event, created under <folder>/Notifies when missing. A sequence's loop, enable_root_motion, root_motion_root_lock, force_root_lock and interpolation, when the sidecar gives them, are set as the AnimSequence editor properties of those names (https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/AnimSequence). Running it again replaces the notifies on the sidecar's tracks, its curves and those properties, so it can follow every reimport.
 """
 
 import json
@@ -51,7 +51,28 @@ def notify_class(folder, name):
     return unreal.EditorAssetLibrary.load_blueprint_class(path)
 
 
+SETTINGS = (
+    ("loop", bool),
+    ("enable_root_motion", bool),
+    ("root_motion_root_lock", lambda v: getattr(unreal.RootMotionRootLock, v)),
+    ("force_root_lock", bool),
+    ("interpolation", lambda v: getattr(unreal.AnimInterpolationType, v)),
+)
+
+
+def apply_settings(seq, entry):
+    for name, convert in SETTINGS:
+        if name not in entry:
+            continue
+        try:
+            seq.set_editor_property(name, convert(entry[name]))
+        except Exception as err:
+            # loop is an AnimSequenceBase property only in recent engine versions; set it on the player there.
+            unreal.log_warning("kiln: %s: cannot set %s: %s" % (seq.get_path_name(), name, err))
+
+
 def apply(seq, entry, folder):
+    apply_settings(seq, entry)
     lib = unreal.AnimationLibrary
     notifies = entry.get("notifies", [])
     for track in sorted({n["track"] for n in notifies}):

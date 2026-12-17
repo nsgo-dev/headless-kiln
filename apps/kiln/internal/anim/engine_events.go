@@ -32,6 +32,8 @@ type EngineClip struct {
 	Duration float64
 	Events   []anim3d.ClipEvent
 	Curves   []EngineCurve
+	// Import is the clip's loop and root motion analysis, which import settings write; nil keeps each engine's defaults.
+	Import *ClipImport
 }
 
 // EngineCurve is a float curve sampled at Times seconds.
@@ -154,6 +156,23 @@ func AttachRootMotionCurves(clips []EngineClip, manifests []RootMotionCurveManif
 
 // EncodeEngineEvents writes clips' events and curves in the import format of engine: a Unity ModelImporter fragment, an Unreal sidecar JSON, or a Godot AnimationLibrary resource. The output depends only on its inputs.
 func EncodeEngineEvents(engine string, clips []EngineClip, o EngineEventsOptions) ([]byte, error) {
+	clips, err := normalizeEngineClips(clips)
+	if err != nil {
+		return nil, err
+	}
+	switch engine {
+	case EngineUnity:
+		return encodeUnity(clips, o, nil), nil
+	case EngineUnreal:
+		return encodeUnrealSidecar(clips, o, "", false)
+	case EngineGodot:
+		return encodeGodotEvents(clips), nil
+	}
+	return nil, fmt.Errorf("unknown engine %q: want %s", engine, strings.Join(Engines, ", "))
+}
+
+// normalizeEngineClips is a copy of clips with each event's data in JSON's types and the events in time order.
+func normalizeEngineClips(clips []EngineClip) ([]EngineClip, error) {
 	clips = slices.Clone(clips)
 	for i := range clips {
 		clips[i].Events = slices.Clone(clips[i].Events)
@@ -181,15 +200,7 @@ func EncodeEngineEvents(engine string, clips []EngineClip, o EngineEventsOptions
 			return strings.Compare(a.Name, b.Name)
 		})
 	}
-	switch engine {
-	case EngineUnity:
-		return encodeUnityEvents(clips, o), nil
-	case EngineUnreal:
-		return encodeUnrealEvents(clips, o)
-	case EngineGodot:
-		return encodeGodotEvents(clips), nil
-	}
-	return nil, fmt.Errorf("unknown engine %q: want %s", engine, strings.Join(Engines, ", "))
+	return clips, nil
 }
 
 // engf formats v rounded to a micro-unit without an exponent, which every format here reads.
@@ -241,15 +252,28 @@ func unityEventParams(e anim3d.ClipEvent) (str string, f float64, i int64) {
 	return str, f, i
 }
 
-func encodeUnityEvents(clips []EngineClip, o EngineEventsOptions) []byte {
+// encodeUnity writes clips as a ModelImporter fragment; with s, an import settings one that also carries the clips' loop and root motion flags, the file scale and the avatar.
+func encodeUnity(clips []EngineClip, o EngineEventsOptions, s *ImportSettings) []byte {
 	var b strings.Builder
 	if o.Model != "" {
-		fmt.Fprintf(&b, "# Kiln clip events for %s: merge animations.clipAnimations into the ModelImporter section of %s.meta.\n", o.Model, o.Model)
+		if s != nil {
+			fmt.Fprintf(&b, "# Kiln import settings for %s: merge these fields into the ModelImporter section of %s.meta.\n", o.Model, o.Model)
+		} else {
+			fmt.Fprintf(&b, "# Kiln clip events for %s: merge animations.clipAnimations into the ModelImporter section of %s.meta.\n", o.Model, o.Model)
+		}
 	}
 	b.WriteString("ModelImporter:\n  animations:\n")
+	writeUnityClips(&b, clips, o)
+	if s != nil {
+		writeUnityHuman(&b, s)
+	}
+	return []byte(b.String())
+}
+
+func writeUnityClips(b *strings.Builder, clips []EngineClip, o EngineEventsOptions) {
 	if len(clips) == 0 {
 		b.WriteString("    clipAnimations: []\n")
-		return []byte(b.String())
+		return
 	}
 	b.WriteString("    clipAnimations:\n")
 	fps := o.FPS
@@ -257,26 +281,28 @@ func encodeUnityEvents(clips []EngineClip, o EngineEventsOptions) []byte {
 		fps = 30
 	}
 	for _, c := range clips {
-		fmt.Fprintf(&b, "    - serializedVersion: 16\n")
-		fmt.Fprintf(&b, "      name: %s\n", unityStr(c.Name))
-		fmt.Fprintf(&b, "      takeName: %s\n", unityStr(c.Name))
+		fmt.Fprintf(b, "    - serializedVersion: 16\n")
+		fmt.Fprintf(b, "      name: %s\n", unityStr(c.Name))
+		fmt.Fprintf(b, "      takeName: %s\n", unityStr(c.Name))
 		b.WriteString("      internalID: 0\n      firstFrame: 0\n")
-		fmt.Fprintf(&b, "      lastFrame: %s\n", engf(c.Duration*fps))
-		b.WriteString("      wrapMode: 0\n      orientationOffsetY: 0\n      level: 0\n      cycleOffset: 0\n      loop: 0\n      hasAdditiveReferencePose: 0\n      loopTime: 0\n      loopBlend: 0\n      loopBlendOrientation: 0\n      loopBlendPositionY: 0\n      loopBlendPositionXZ: 0\n      keepOriginalOrientation: 0\n      keepOriginalPositionY: 1\n      keepOriginalPositionXZ: 0\n      heightFromFeet: 0\n      mirror: 0\n")
-		fmt.Fprintf(&b, "      bodyMask: %s\n", unityBodyMask)
+		fmt.Fprintf(b, "      lastFrame: %s\n", engf(c.Duration*fps))
+		b.WriteString("      wrapMode: 0\n      orientationOffsetY: 0\n      level: 0\n")
+		b.WriteString(unityClipFlags(c.Import))
+		b.WriteString("      heightFromFeet: 0\n      mirror: 0\n")
+		fmt.Fprintf(b, "      bodyMask: %s\n", unityBodyMask)
 		if len(c.Curves) == 0 {
 			b.WriteString("      curves: []\n")
 		} else {
 			b.WriteString("      curves:\n")
 			for _, cv := range c.Curves {
-				fmt.Fprintf(&b, "      - name: %s\n        curve:\n          serializedVersion: 2\n          m_Curve:\n", unityStr(cv.Name))
+				fmt.Fprintf(b, "      - name: %s\n        curve:\n          serializedVersion: 2\n          m_Curve:\n", unityStr(cv.Name))
 				u := make([]float64, len(cv.Times))
 				for k, t := range cv.Times {
 					u[k] = engNorm(t, c.Duration)
 				}
 				for k := range cv.Times {
 					in, out := unitySlope(u, cv.Values, k-1, k), unitySlope(u, cv.Values, k, k+1)
-					fmt.Fprintf(&b, "          - serializedVersion: 3\n            time: %s\n            value: %s\n            inSlope: %s\n            outSlope: %s\n            tangentMode: 0\n            weightedMode: 0\n            inWeight: 0.33333334\n            outWeight: 0.33333334\n", engf(u[k]), engf(cv.Values[k]), engf(in), engf(out))
+					fmt.Fprintf(b, "          - serializedVersion: 3\n            time: %s\n            value: %s\n            inSlope: %s\n            outSlope: %s\n            tangentMode: 0\n            weightedMode: 0\n            inWeight: 0.33333334\n            outWeight: 0.33333334\n", engf(u[k]), engf(cv.Values[k]), engf(in), engf(out))
 				}
 				b.WriteString("          m_PreInfinity: 2\n          m_PostInfinity: 2\n          m_RotationOrder: 4\n")
 			}
@@ -291,12 +317,11 @@ func encodeUnityEvents(clips []EngineClip, o EngineEventsOptions) []byte {
 				if str != "" {
 					data = unityStr(str)
 				}
-				fmt.Fprintf(&b, "      - time: %s\n        functionName: %s\n        data: %s\n        objectReferenceParameter: {instanceID: 0}\n        floatParameter: %s\n        intParameter: %d\n        messageOptions: 0\n", engf(engNorm(float64(e.Time), c.Duration)), unityStr(e.Name), data, engf(f), i)
+				fmt.Fprintf(b, "      - time: %s\n        functionName: %s\n        data: %s\n        objectReferenceParameter: {instanceID: 0}\n        floatParameter: %s\n        intParameter: %d\n        messageOptions: 0\n", engf(engNorm(float64(e.Time), c.Duration)), unityStr(e.Name), data, engf(f), i)
 			}
 		}
 		b.WriteString("      transformMask: []\n      maskType: 3\n      maskSource: {instanceID: 0}\n      additiveReferencePoseFrame: 0\n")
 	}
-	return []byte(b.String())
 }
 
 // unitySlope is the slope of the line from key a to key b, 0 when either is outside the curve, so a key's tangents trace linear interpolation.
@@ -323,6 +348,12 @@ type unrealSequence struct {
 	Length   json.Number    `json:"length"`
 	Notifies []unrealNotify `json:"notifies"`
 	Curves   []unrealCurve  `json:"curves"`
+	// The import settings the script sets as AnimSequence editor properties; an events sidecar leaves them out.
+	Loop               *bool  `json:"loop,omitempty"`
+	EnableRootMotion   *bool  `json:"enable_root_motion,omitempty"`
+	RootMotionRootLock string `json:"root_motion_root_lock,omitempty"`
+	ForceRootLock      *bool  `json:"force_root_lock,omitempty"`
+	Interpolation      string `json:"interpolation,omitempty"`
 }
 
 type unrealNotify struct {
@@ -339,13 +370,21 @@ type unrealCurve struct {
 	Values []json.Number `json:"values"`
 }
 
-func encodeUnrealEvents(clips []EngineClip, o EngineEventsOptions) ([]byte, error) {
+// encodeUnrealSidecar writes the sidecar the editor script applies: each clip's notifies and curves, and with settings its loop, root motion and interpolation, for every clip that has any.
+func encodeUnrealSidecar(clips []EngineClip, o EngineEventsOptions, rootBone string, settings bool) ([]byte, error) {
 	doc := unrealSidecar{Format: "kiln-unreal-anim-events", Version: 1, Model: o.Model, Sequences: []unrealSequence{}}
 	for _, c := range clips {
-		if len(c.Events) == 0 && len(c.Curves) == 0 {
+		withImport := settings && c.Import != nil
+		if len(c.Events) == 0 && len(c.Curves) == 0 && !withImport {
 			continue
 		}
 		s := unrealSequence{Name: c.Name, Length: json.Number(engf(c.Duration)), Notifies: []unrealNotify{}, Curves: []unrealCurve{}}
+		if withImport {
+			loop := c.Import.Loop
+			enable, force := unrealRootMotion(c.Import, rootBone)
+			s.Loop, s.EnableRootMotion, s.ForceRootLock = &loop, &enable, &force
+			s.RootMotionRootLock, s.Interpolation = "ANIM_FIRST_FRAME", c.Import.Interpolation
+		}
 		for _, e := range c.Events {
 			track := unrealDefaultTrack
 			if t, ok := e.Data["track"].(string); ok && t != "" {
