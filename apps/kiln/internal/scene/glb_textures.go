@@ -125,7 +125,7 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 	toKTX2 := opts.Format == TextureFormatKTX2
 	var srgb []bool
 	if toKTX2 {
-		srgb = glbImageSRGB(doc, len(images))
+		srgb = GLBImageSRGB(doc, len(images))
 	}
 
 	type view struct {
@@ -472,8 +472,8 @@ func selectBasisImages(doc map[string]json.RawMessage, images map[int]bool) erro
 	return nil
 }
 
-// glbImageSRGB reports for each image whether it holds color, and so is encoded with the sRGB transfer function: an image a color slot samples (base color, emissive, and the *ColorTexture maps of material extensions such as sheen and specular), or one no data slot samples, as NSGo Game's model packer decides.
-func glbImageSRGB(doc map[string]json.RawMessage, n int) []bool {
+// GLBImageSRGB reports for each image whether it holds color, and so is encoded with the sRGB transfer function: an image a color slot samples (base color, emissive, and the *ColorTexture maps of material extensions such as sheen and specular), or one no data slot samples, as NSGo Game's model packer decides.
+func GLBImageSRGB(doc map[string]json.RawMessage, n int) []bool {
 	var textures []struct {
 		Source *int `json:"source"`
 	}

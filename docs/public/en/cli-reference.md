@@ -8886,6 +8886,23 @@ kiln enginenames [flags] <model.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (default out/\<name>-\<engine>.glb) |
 
+## kiln namelint
+
+Lint the asset names in .glb files against a game engine's naming convention (Unreal's SM\_, SK\_, SKEL\_, AS\_, M\_ and T\_ prefixes with texture suffixes, Unity PascalCase, Godot snake\_case, or NSGo Game's addressable node names), including texture suffixes against how the materials sample each texture, and with -fix write renamed copies; exit 1 on any error.
+
+```sh
+kiln namelint [flags] <model.glb | directory>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-engine convention` |  | naming convention: unreal, unity, godot, nsgo (required) |
+| `-fix` |  | write a copy of each file with its names fixed to -o; only names (and the uris of images beside the file) change |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | with -fix, the output .glb for one input file, else a directory the files keep their paths under (required with -fix) |
+| `-rules file` |  | YAML file overriding the engine's rules: maxLength, invalidChars, nodeInvalidChars, kinds.\<kind>.prefixes, extraPrefixes and case, textureSuffixes.\<role>, and remove |
+| `-strict` |  | report warnings as errors, so any finding exits 1 |
+
 ## kiln mask
 
 Run Blender's Mask modifier: keep only the faces weighted to a joint, a set of bones (and their children) or a vertex color channel, or with -invert remove them, for dismemberment pieces, modular body parts and hiding skin under clothes.

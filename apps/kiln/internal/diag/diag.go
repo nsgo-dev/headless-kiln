@@ -158,6 +158,16 @@ const (
 	CodeColliderMissesMesh  = "collider-misses-mesh"
 	CodeColliderOvershoots  = "collider-overshoots"
 	CodeColliderCoverageLow = "collider-coverage-low"
+	// engine asset naming, through kiln namelint
+	CodeNameMissing           = "name-missing"
+	CodeNameInvalidChar       = "name-invalid-char"
+	CodeNameTooLong           = "name-too-long"
+	CodeNameDuplicate         = "name-duplicate"
+	CodeNamePrefix            = "name-prefix"
+	CodeNameCase              = "name-case"
+	CodeNameTextureSuffix     = "name-texture-suffix"
+	CodeNameTextureColorSpace = "name-texture-color-space"
+	CodeNameNodePath          = "name-node-path"
 
 	// mesh modifiers and mesh export
 	CodeMeshModifierUnsupported = "mesh-modifier-unsupported"
