@@ -7630,6 +7630,9 @@ kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-near x,y,z` |  | cut the ring of the quad edge closest to this world x,y,z point |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-loopcut.glb) |
+| `-offset-sharp distance` |  | instead of picking a ring, insert holding loops this distance in world units from every sharp quad edge, on both sides, so subdiv keeps the edges crisp (Blender Offset Edge Loops) |
+| `-seams` |  | with -offset-sharp, also hold UV seams and open boundaries, where materials meet |
+| `-sharp-angle degrees` | `30` | with -offset-sharp, dihedral angle in degrees (above 0, up to 180) past which an edge is sharp |
 | `-slide [-1, 1]` |  | slide the loops along the ring edges in \[-1, 1\]; positive moves toward +axis with -axis, or toward the larger end of the picked edge's dominant axis with -near |
 | `-smoothness factor` |  | bend new vertices off the straight edges along the surface curvature by this factor (0 keeps them on the edges) |
 

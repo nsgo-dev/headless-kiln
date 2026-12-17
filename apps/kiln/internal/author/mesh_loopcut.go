@@ -16,6 +16,8 @@ const (
 	DefaultLoopCutCuts = 1
 	// MaxLoopCutCuts bounds the loops inserted per ring.
 	MaxLoopCutCuts = 256
+	// DefaultLoopCutSharpAngleDeg is the dihedral angle above which an edge gets holding loops with Offset.
+	DefaultLoopCutSharpAngleDeg = 30.0
 	// loopCutQuadCos is the minimum normal agreement (~30 degrees) for two triangles to count as one quad, looser than subdiv's coplanar test so curved quad meshes still form rings.
 	loopCutQuadCos = 0.866
 )
@@ -34,6 +36,12 @@ type LoopCutOptions struct {
 	Slide float64
 	// Smoothness bends new vertices off the straight edge along a curve through the endpoint normals (Blender's Smoothness, 0 keeps them on the edge).
 	Smoothness float64
+	// Offset, when positive, replaces the selectors, Cuts and Slide: every edge ring bordered by a sharp quad edge gets a loop Offset world units from that edge, on each side that has one, as Blender's Offset Edge Loops run on the sharp edges, so subdivision keeps them crisp.
+	Offset float64
+	// SharpAngleDeg is the dihedral angle in degrees above which an edge counts as sharp with Offset (0 uses DefaultLoopCutSharpAngleDeg).
+	SharpAngleDeg float64
+	// Seams also counts UV seams and open boundaries (where materials meet, as each material is its own part) as sharp with Offset.
+	Seams bool
 }
 
 // LoopCutReport summarizes a loop cut.
@@ -49,6 +57,9 @@ type LoopCutReport struct {
 	VerticesAfter   int     `json:"verticesAfter"`
 	TrianglesBefore int     `json:"trianglesBefore"`
 	TrianglesAfter  int     `json:"trianglesAfter"`
+	Offset          float64 `json:"offset,omitempty"`
+	SharpEdges      int     `json:"sharpEdges,omitempty"`
+	ClampedCuts     int     `json:"clampedCuts,omitempty"`
 }
 
 // lcOrigin records the original vertices a new vertex blends, so morph target deltas follow it.
@@ -58,6 +69,21 @@ type lcOrigin struct {
 }
 
 func (o *LoopCutOptions) normalize() (int, error) {
+	if o.Offset != 0 {
+		if math.IsNaN(o.Offset) || math.IsInf(o.Offset, 0) || o.Offset < 0 {
+			return 0, fmt.Errorf("loopcut: offset must be a positive finite distance, got %v", o.Offset)
+		}
+		if o.SharpAngleDeg == 0 {
+			o.SharpAngleDeg = DefaultLoopCutSharpAngleDeg
+		}
+		if math.IsNaN(o.SharpAngleDeg) || o.SharpAngleDeg < 0 || o.SharpAngleDeg > 180 {
+			return 0, fmt.Errorf("loopcut: sharp angle must be in [0, 180], got %v", o.SharpAngleDeg)
+		}
+		if math.IsNaN(o.Smoothness) || math.IsInf(o.Smoothness, 0) {
+			return 0, fmt.Errorf("loopcut: smoothness must be finite, got %v", o.Smoothness)
+		}
+		return -1, nil
+	}
 	if o.Cuts == 0 {
 		o.Cuts = DefaultLoopCutCuts
 	}
@@ -232,6 +258,9 @@ func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool
 		return LoopCutReport{}, err
 	}
 	rep := LoopCutReport{Cuts: opts.Cuts, Slide: opts.Slide, Smoothness: opts.Smoothness}
+	if opts.Offset > 0 {
+		rep = LoopCutReport{Smoothness: opts.Smoothness, Offset: opts.Offset}
+	}
 
 	var parts []lcPartRef
 	for _, d := range b.Drawables {
@@ -257,7 +286,11 @@ func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool
 
 	// starts holds each part's selected edges, oriented.
 	starts := make([][][2]uint32, len(parts))
-	if opts.NearSet {
+	if opts.Offset > 0 {
+		for i := range parts {
+			starts[i] = parts[i].p.sides
+		}
+	} else if opts.NearSet {
 		best, bestPart := math.Inf(1), -1
 		var bestEdge [2]uint32
 		for i, pr := range parts {
@@ -292,7 +325,15 @@ func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool
 		}
 		part := &pr.d.Parts[pr.pi]
 		origN := len(part.Mesh.Positions)
-		rings, closed, edges := pr.p.cut(starts[i], opts)
+		var rings, closed, edges int
+		if opts.Offset > 0 {
+			var sharp, clamped int
+			rings, closed, edges, sharp, clamped = pr.p.holdLoops(opts)
+			rep.SharpEdges += sharp
+			rep.ClampedCuts += clamped
+		} else {
+			rings, closed, edges = pr.p.cut(starts[i], opts)
+		}
 		if rings == 0 {
 			continue
 		}
@@ -325,6 +366,9 @@ func loopCutDrawables(b *scenemodel.Built, opts LoopCutOptions, visibleOnly bool
 		rep.TrianglesAfter += len(part.Mesh.Indices) / 3
 	}
 	if rep.Rings == 0 {
+		if opts.Offset > 0 {
+			return rep, fmt.Errorf("loopcut: no quad edge ring borders an edge sharper than %v degrees", opts.SharpAngleDeg)
+		}
 		if opts.NearSet {
 			return rep, errors.New("loopcut: no quad faces to cut (pairs of triangles count as quads)")
 		}
@@ -442,11 +486,11 @@ func (p *lcPart) cut(starts [][2]uint32, opts LoopCutOptions) (rings, closed, ed
 	}
 
 	p.placeCuts(cutEdges, order, opts)
-	p.rebuild(cutEdges, ringQuads, opts.Cuts)
+	p.rebuild(cutEdges, ringQuads, false)
 	return rings, closed, len(order)
 }
 
-// placeCuts computes each cut edge's parameters and positions; positions follow Blender's smoothness curve through the endpoint normals.
+// placeCuts gives every cut edge the evenly spaced, slid parameters and places its new vertices.
 func (p *lcPart) placeCuts(cutEdges map[[2]uint32]*lcCutEdge, order [][2]uint32, opts LoopCutOptions) {
 	n := opts.Cuts
 	ts := make([]float64, n)
@@ -459,9 +503,16 @@ func (p *lcPart) placeCuts(cutEdges map[[2]uint32]*lcCutEdge, order [][2]uint32,
 		}
 		ts[i] = t
 	}
+	for _, k := range order {
+		cutEdges[k].t = ts
+	}
+	p.placePositions(cutEdges, order, opts.Smoothness)
+}
 
+// placePositions computes each cut edge's positions from its parameters; with smoothness they follow Blender's curve through the endpoint normals.
+func (p *lcPart) placePositions(cutEdges map[[2]uint32]*lcCutEdge, order [][2]uint32, smoothness float64) {
 	var pidNormals [][3]float64
-	if opts.Smoothness != 0 {
+	if smoothness != 0 {
 		// Angle-weighted, as Blender's vertex normals are, so a face's triangulation does not tilt them.
 		pidNormals = make([][3]float64, len(p.posCoords))
 		for _, t := range p.sm.tris {
@@ -486,23 +537,22 @@ func (p *lcPart) placeCuts(cutEdges map[[2]uint32]*lcCutEdge, order [][2]uint32,
 		d := [3]float64{b[0] - a[0], b[1] - a[1], b[2] - a[2]}
 		l := math.Sqrt(dot64(d, d))
 		var ta, tb [3]float64
-		smooth := opts.Smoothness != 0 && l > 0
+		smooth := smoothness != 0 && l > 0
 		if smooth {
 			ta, smooth = lcEdgeTangent(d, l, pidNormals[ce.pa])
 			if smooth {
 				tb, smooth = lcEdgeTangent(d, l, pidNormals[ce.pb])
 			}
 		}
-		ce.t = ts
-		ce.pos = make([]math3d.Vec3, n)
-		for i, t := range ts {
+		ce.pos = make([]math3d.Vec3, len(ce.t))
+		for i, t := range ce.t {
 			var q [3]float64
 			for c := range 3 {
 				lin := a[c] + t*d[c]
 				if smooth {
 					t2, t3 := t*t, t*t*t
 					h := (2*t3-3*t2+1)*a[c] + (t3-2*t2+t)*ta[c] + (-2*t3+3*t2)*b[c] + (t3-t2)*tb[c]
-					lin += opts.Smoothness * (h - lin)
+					lin += smoothness * (h - lin)
 				}
 				q[c] = lin
 			}
@@ -528,8 +578,8 @@ func lcEdgeTangent(d [3]float64, l float64, n [3]float64) ([3]float64, bool) {
 	return [3]float64{t[0] * s, t[1] * s, t[2] * s}, true
 }
 
-// rebuild replaces ring quads with strips and splits every other triangle touching a cut edge, so the mesh stays watertight.
-func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQuad, n int) {
+// rebuild replaces ring quads with strips and splits every other triangle touching a cut edge, so the mesh stays watertight. With grid, a quad cut across both side pairs with matching counts becomes a grid of quads instead.
+func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQuad, grid bool) {
 	sm := &p.sm
 	flags := minsAttrFlags{
 		hasNorm:   len(sm.normals) > 0,
@@ -543,23 +593,8 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 	}
 	newVerts := make(map[[3]uint32]uint32)
 
-	// point returns the k-th vertex (0..n+1) going from attribute vertex u to v along a cut edge, sharing new vertices between faces that share both endpoints so seams stay split and everything else stays welded.
-	point := func(u, v uint32, k int) uint32 {
-		if k == 0 {
-			return u
-		}
-		if k == n+1 {
-			return v
-		}
-		ce := cutEdges[u32EdgeKey(p.posID[u], p.posID[v])]
-		if p.posID[u] != ce.pa {
-			u, v, k = v, u, n+1-k
-		}
-		key := [3]uint32{u, v, uint32(k)}
-		if idx, ok := newVerts[key]; ok {
-			return idx
-		}
-		t := ce.t[k-1]
+	// blend appends a vertex at pos whose attributes blend u and v by t.
+	blend := func(u, v uint32, t float64, pos math3d.Vec3) uint32 {
 		view := render3d.Mesh{Positions: sm.positions, Normals: sm.normals, UVs: sm.uvs, UV2s: sm.uv2s, Colors: sm.colors, LinearColors: sm.linearColors, Tangents: sm.tangents}
 		var norm math3d.Vec3
 		if flags.hasNorm {
@@ -570,7 +605,7 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 				Z: float32((1-t)*float64(na.Z) + t*float64(nb.Z)),
 			})
 		}
-		vd := minsBlendVertex(&view, sm.vertexColors, sm.skin, [3]uint32{u, v, u}, [3]float64{1 - t, t, 0}, ce.pos[k-1], norm, flags)
+		vd := minsBlendVertex(&view, sm.vertexColors, sm.skin, [3]uint32{u, v, u}, [3]float64{1 - t, t, 0}, pos, norm, flags)
 		idx := sm.cloneVertex(u)
 		sm.positions[idx] = vd.pos
 		if flags.hasNorm {
@@ -598,27 +633,65 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 			sm.skin.Joints[idx] = vd.joints
 			sm.skin.Weights[idx] = vd.weight
 		}
-		newVerts[key] = idx
 		p.origins = append(p.origins, lcOrigin{v: [3]uint32{u, v, u}, w: [3]float64{1 - t, t, 0}})
 		return idx
 	}
+	cutsOn := func(a, b uint32) int {
+		if ce, ok := cutEdges[u32EdgeKey(p.posID[a], p.posID[b])]; ok {
+			return len(ce.t)
+		}
+		return 0
+	}
+	// param returns the parameter of the k-th cut going from attribute vertex u to v.
+	param := func(u, v uint32, k int) float64 {
+		ce := cutEdges[u32EdgeKey(p.posID[u], p.posID[v])]
+		if p.posID[u] != ce.pa {
+			return 1 - ce.t[len(ce.t)-k]
+		}
+		return ce.t[k-1]
+	}
+	// point returns the k-th vertex (0..n+1) going from attribute vertex u to v along a cut edge, sharing new vertices between faces that share both endpoints so seams stay split and everything else stays welded.
+	point := func(u, v uint32, k int) uint32 {
+		if k == 0 {
+			return u
+		}
+		ce := cutEdges[u32EdgeKey(p.posID[u], p.posID[v])]
+		n := len(ce.t)
+		if k == n+1 {
+			return v
+		}
+		if p.posID[u] != ce.pa {
+			u, v, k = v, u, n+1-k
+		}
+		key := [3]uint32{u, v, uint32(k)}
+		if idx, ok := newVerts[key]; ok {
+			return idx
+		}
+		idx := blend(u, v, ce.t[k-1], ce.pos[k-1])
+		newVerts[key] = idx
+		return idx
+	}
 	isCut := func(a, b uint32) bool {
-		_, ok := cutEdges[u32EdgeKey(p.posID[a], p.posID[b])]
-		return ok
+		return cutsOn(a, b) > 0
 	}
 
-	// A ring quad whose rails are cut by another ring is split per triangle instead.
+	// A ring quad whose rails are cut by another ring is split per triangle instead, or into a grid with grid.
 	ringSide := make(map[int]int, len(ringQuads))
+	gridSide := make(map[int]int)
 	for _, rq := range ringQuads {
 		v := p.quads[rq.quad].verts
-		if isCut(v[(rq.side+1)%4], v[(rq.side+2)%4]) || isCut(v[(rq.side+3)%4], v[rq.side]) {
+		r1, r3 := cutsOn(v[(rq.side+1)%4], v[(rq.side+2)%4]), cutsOn(v[(rq.side+3)%4], v[rq.side])
+		if r1 > 0 || r3 > 0 {
+			if _, done := gridSide[rq.quad]; grid && !done && r1 == r3 && cutsOn(v[rq.side], v[(rq.side+1)%4]) == cutsOn(v[(rq.side+2)%4], v[(rq.side+3)%4]) {
+				gridSide[rq.quad] = rq.side
+			}
 			continue
 		}
 		ringSide[rq.quad] = rq.side
 	}
 
 	tris := sm.tris
-	out := make([][3]uint32, 0, len(tris)+len(ringQuads)*2*n)
+	out := make([][3]uint32, 0, 2*len(tris))
 	emitQuad := func(a, b, c, d uint32) {
 		if vec3DistSq64(sm.positions[a], sm.positions[c]) <= vec3DistSq64(sm.positions[b], sm.positions[d]) {
 			out = append(out, [3]uint32{a, b, c}, [3]uint32{a, c, d})
@@ -636,8 +709,45 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 				v := q.verts
 				a0, a1 := v[side], v[(side+1)%4]
 				b0, b1 := v[(side+3)%4], v[(side+2)%4]
-				for k := 0; k <= n; k++ {
+				for k := 0; k <= cutsOn(a0, a1); k++ {
 					emitQuad(point(a0, a1, k), point(a0, a1, k+1), point(b0, b1, k+1), point(b0, b1, k))
+				}
+				continue
+			}
+			if side, ok := gridSide[qi]; ok {
+				q := p.quads[qi]
+				if ti != q.t0 {
+					continue
+				}
+				v := q.verts
+				s0, s1, s2, s3 := v[side], v[(side+1)%4], v[(side+2)%4], v[(side+3)%4]
+				n, m := cutsOn(s0, s1), cutsOn(s0, s3)
+				// g[i][j] runs i along s0->s1 and j along s0->s3; interior vertices sit where the two loops cross.
+				g := make([][]uint32, n+2)
+				for i := range g {
+					g[i] = make([]uint32, m+2)
+					g[i][0], g[i][m+1] = point(s0, s1, i), point(s3, s2, i)
+				}
+				for j := 1; j <= m; j++ {
+					g[0][j], g[n+1][j] = point(s0, s3, j), point(s1, s2, j)
+				}
+				for i := 1; i <= n; i++ {
+					sigma := 0.5 * (param(s0, s1, i) + param(s3, s2, i))
+					for j := 1; j <= m; j++ {
+						tau := (1-sigma)*param(s0, s3, j) + sigma*param(s1, s2, j)
+						a, b := sm.positions[g[i][0]], sm.positions[g[i][m+1]]
+						pos := math3d.Vec3{
+							X: minsCleanZero(float32((1-tau)*float64(a.X) + tau*float64(b.X))),
+							Y: minsCleanZero(float32((1-tau)*float64(a.Y) + tau*float64(b.Y))),
+							Z: minsCleanZero(float32((1-tau)*float64(a.Z) + tau*float64(b.Z))),
+						}
+						g[i][j] = blend(g[i][0], g[i][m+1], tau, pos)
+					}
+				}
+				for i := 0; i <= n; i++ {
+					for j := 0; j <= m; j++ {
+						emitQuad(g[i][j], g[i+1][j], g[i+1][j+1], g[i][j+1])
+					}
 				}
 				continue
 			}
@@ -654,7 +764,7 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 		case 1:
 			k := cutSides[0]
 			u, v, apex := t[k], t[(k+1)%3], t[(k+2)%3]
-			for j := 0; j <= n; j++ {
+			for j := 0; j <= cutsOn(u, v); j++ {
 				out = append(out, [3]uint32{point(u, v, j), point(u, v, j+1), apex})
 			}
 		default:
@@ -663,7 +773,7 @@ func (p *lcPart) rebuild(cutEdges map[[2]uint32]*lcCutEdge, ringQuads []lcRingQu
 				u, v := t[k], t[(k+1)%3]
 				poly = append(poly, u)
 				if slices.Contains(cutSides, k) {
-					for j := 1; j <= n; j++ {
+					for j := 1; j <= cutsOn(u, v); j++ {
 						poly = append(poly, point(u, v, j))
 					}
 				}

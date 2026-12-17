@@ -891,7 +891,17 @@ func pairTrianglesIntoQuads(positions []math3d.Vec3, tris [][3]uint32, posID []u
 		})
 	}
 
+	// Map iteration hands cands over in random order and the score tolerance below is not transitive, so fix the order first and sort stably.
 	slices.SortFunc(cands, func(a, b triQuadPair) int {
+		if a.t0 != b.t0 {
+			return a.t0 - b.t0
+		}
+		if a.t1 != b.t1 {
+			return a.t1 - b.t1
+		}
+		return slices.Compare(a.verts[:], b.verts[:])
+	})
+	slices.SortStableFunc(cands, func(a, b triQuadPair) int {
 		if math.Abs(a.score-b.score) > 1e-9 {
 			if a.score > b.score {
 				return -1
