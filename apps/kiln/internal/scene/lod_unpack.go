@@ -460,6 +460,72 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 	return c
 }
 
+// PackLODDrawables is the inverse of UnpackPartLODs for what UnpackGLBLODs loaded: each coarser level of a chain, a drawable of its own (LODChainDrawables), becomes Part.LODs of its finest drawable's parts again and leaves b, so a pass over parts, such as BuildMaterialAtlas, treats the levels as levels of their part; UnpackPartLODs lays them out once more. A level's parts pair with the finest drawable's by position and must use the same materials and skin joints; a chain with a missing level or parts that do not pair loses its coarser levels instead, and PackLODDrawables returns its finest drawables' objects. Part.LODs carry no morph targets, so a level drops its own, as UnpackPartLODs writes a level.
+func PackLODDrawables(b *scenemodel.Built) (dropped []string) {
+	chains := LODChainDrawables(b)
+	if len(chains) == 0 {
+		return nil
+	}
+	gone := map[*scenemodel.Drawable]bool{}
+	for _, chain := range chains {
+		fine := chain[0]
+		ok := true
+		for _, p := range fine.Parts {
+			ok = ok && len(p.LODs) == 0
+		}
+		for _, lv := range chain[1:] {
+			ok = ok && lv != nil && len(lv.Parts) == len(fine.Parts) && sameSkinJoints(fine.Skin, lv.Skin)
+			for pi := 0; ok && pi < len(fine.Parts); pi++ {
+				ok = fine.Parts[pi].MaterialID == lv.Parts[pi].MaterialID && (fine.Parts[pi].Skin == nil) == (lv.Parts[pi].Skin == nil)
+			}
+		}
+		for _, lv := range chain[1:] {
+			if lv != nil {
+				gone[lv] = true
+			}
+		}
+		if !ok {
+			dropped = append(dropped, fine.Object)
+			continue
+		}
+		for pi := range fine.Parts {
+			p := &fine.Parts[pi]
+			lods := []scenemodel.PartLOD{levelOf(*p)}
+			for _, lv := range chain[1:] {
+				lods = append(lods, levelOf(lv.Parts[pi]))
+			}
+			p.LODs = lods
+		}
+	}
+	b.Drawables = slices.DeleteFunc(b.Drawables, func(d *scenemodel.Drawable) bool { return gone[d] })
+	nodes := map[*scene3d.Node]bool{}
+	for d := range gone {
+		nodes[d.Node] = true
+		if parent := d.Node.Parent(); parent != nil {
+			parent.RemoveChild(d.Node)
+		}
+	}
+	maps.DeleteFunc(b.Objects, func(_ string, n *scene3d.Node) bool { return nodes[n] })
+	return dropped
+}
+
+// levelOf returns p's geometry as a detail level.
+func levelOf(p scenemodel.Part) scenemodel.PartLOD {
+	tris := len(p.Mesh.Indices) / 3
+	if len(p.Mesh.Indices) == 0 {
+		tris = len(p.Mesh.Positions) / 3
+	}
+	return scenemodel.PartLOD{Mesh: p.Mesh, MeshID: p.MeshID, VertexColors: p.VertexColors, Skin: p.Skin, Triangles: uint32(tris), Vertices: uint32(len(p.Mesh.Positions))}
+}
+
+// sameSkinJoints reports whether a and b index the same joint nodes, so a level skinned by b can be a level of a part skinned by a.
+func sameSkinJoints(a, b *scenemodel.Skin) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return slices.Equal(a.Joints, b.Joints)
+}
+
 // nodeLOD returns the MSFT_lod ids of node and its extras' MSFT_screencoverage, as setNodeLOD writes them.
 func nodeLOD(node map[string]json.RawMessage) ([]int, []float32, error) {
 	var exts struct {
