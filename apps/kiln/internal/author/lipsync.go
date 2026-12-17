@@ -1,6 +1,7 @@
 package author
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -93,6 +94,8 @@ type LipSyncOptions struct {
 	BlinkInterval float64
 	// NoBlinks disables periodic eye blink animation when true.
 	NoBlinks bool
+	// Set restricts the driven morph targets to one shape set ("visemes" or "arkit"); empty maps every known naming scheme.
+	Set string
 }
 
 // LipSyncTimeline is the frame-accurate lip-sync data exported by -timeline for runtime dialogue engines.
@@ -218,6 +221,45 @@ func ParseVisemeCues(spec string) ([]VisemeCue, error) {
 	}
 	if len(cues) == 0 {
 		return nil, fmt.Errorf("no viseme cues parsed")
+	}
+	return cues, nil
+}
+
+// ParseVisemeCuesJSON parses timed viseme cues from JSON: an array of {time, viseme, word} as kiln lip -export-cues writes, or an object with such a "cues" array, as -timeline writes. Times must be finite, non-negative and non-decreasing.
+func ParseVisemeCuesJSON(data []byte) ([]VisemeCue, error) {
+	type rawCue struct {
+		Time   *float64 `json:"time"`
+		Viseme string   `json:"viseme"`
+		Word   string   `json:"word"`
+	}
+	var raw []rawCue
+	if err := json.Unmarshal(data, &raw); err != nil {
+		var obj struct {
+			Cues []rawCue `json:"cues"`
+		}
+		if oerr := json.Unmarshal(data, &obj); oerr != nil {
+			return nil, fmt.Errorf("viseme cues JSON: want an array of cues or an object with \"cues\": %w", err)
+		}
+		raw = obj.Cues
+	}
+	if len(raw) == 0 {
+		return nil, fmt.Errorf("no viseme cues parsed")
+	}
+	cues := make([]VisemeCue, len(raw))
+	prev := -1.0
+	for i, r := range raw {
+		if r.Time == nil || math.IsNaN(*r.Time) || math.IsInf(*r.Time, 0) || *r.Time < 0 {
+			return nil, fmt.Errorf("cue %d: time must be a finite number >= 0", i)
+		}
+		if *r.Time < prev {
+			return nil, fmt.Errorf("cue %d: timestamps must be non-decreasing: %g follows %g", i, *r.Time, prev)
+		}
+		v, err := ParseViseme(r.Viseme)
+		if err != nil {
+			return nil, fmt.Errorf("cue %d: %w", i, err)
+		}
+		cues[i] = VisemeCue{Time: round6(*r.Time), Viseme: v, Word: r.Word}
+		prev = *r.Time
 	}
 	return cues, nil
 }
@@ -546,6 +588,14 @@ func isEnglishVowel(b byte) bool {
 // MapVisemeTargets inspects a mesh's morph target names and auto-maps all 15 visemes and blinks
 // across Oculus viseme_*, VRM (aa/ih/ou/ee/oh), ARKit (jawOpen/mouthFunnel/etc.), and kiln morph facial targets.
 func MapVisemeTargets(targetNames []string) LipSyncTargetMap {
+	return MapVisemeTargetsSet(targetNames, "")
+}
+
+// LipSyncSets are the shape sets LipSyncOptions.Set accepts: the Oculus viseme_ shapes and ARKit's blend shapes.
+var LipSyncSets = []string{"visemes", "arkit"}
+
+// MapVisemeTargetsSet is MapVisemeTargets restricted to one shape set: "visemes" drives only the Oculus viseme_ targets and "arkit" only the ARKit recipes, so a face carrying both is driven through the one asked for; empty tries every scheme.
+func MapVisemeTargetsSet(targetNames []string, set string) LipSyncTargetMap {
 	idxByLower := make(map[string]int, len(targetNames))
 	for i, name := range targetNames {
 		low := strings.ToLower(strings.TrimSpace(name))
@@ -723,10 +773,23 @@ func MapVisemeTargets(targetNames []string) LipSyncTargetMap {
 			res.Visemes[v] = nil
 			continue
 		}
+		if set == "arkit" {
+			if tw := resolveRecipe(arkitRecipes[v]); len(tw) > 0 {
+				res.Visemes[v] = tw
+				schemeCounts["arkit"]++
+				for _, w := range tw {
+					usedSet[w.Index] = w.Name
+				}
+			}
+			continue
+		}
 		if idx, name, ok := lookup(directNames[v]...); ok {
 			res.Visemes[v] = []TargetWeight{{Index: idx, Name: name, Weight: 1.0}}
 			schemeCounts["visemes"]++
 			usedSet[idx] = name
+			continue
+		}
+		if set == "visemes" {
 			continue
 		}
 		if tw := resolveRecipe(vrmRecipes[v]); len(tw) > 0 {
@@ -1024,6 +1087,9 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 	if clipName == "" {
 		clipName = DefaultLipSyncClipName
 	}
+	if opts.Set != "" && !slices.Contains(LipSyncSets, opts.Set) {
+		return nil, fmt.Errorf("unknown shape set %q (want %s)", opts.Set, strings.Join(LipSyncSets, " or "))
+	}
 
 	blinkInterval := opts.BlinkInterval
 	if !opts.NoBlinks {
@@ -1074,7 +1140,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 		if len(names) == 0 {
 			continue
 		}
-		tmap := MapVisemeTargets(names)
+		tmap := MapVisemeTargetsSet(names, opts.Set)
 		if !tmap.HasSpeechTargets() {
 			continue
 		}
@@ -1123,6 +1189,9 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 	}
 
 	if len(channels) == 0 {
+		if opts.Set != "" {
+			return nil, fmt.Errorf("model has no %s morph targets (add them with kiln mesh -add-shapes %s)", opts.Set, opts.Set)
+		}
 		return nil, ErrNoFacialMorphTargets
 	}
 

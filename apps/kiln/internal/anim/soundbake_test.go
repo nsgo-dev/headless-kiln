@@ -144,7 +144,7 @@ func TestSoundBakeBandPass(t *testing.T) {
 }
 
 func sndEnvelopeTest(pcm sound.PCM, o SoundBakeOptions) []float64 {
-	return soundEnvelopeKeys(soundMono(pcm), pcm.SampleRate, o.LowFreq, min(o.HighFreq, float64(pcm.SampleRate)/2), o, int(float64(pcm.Frames())/float64(pcm.SampleRate)*float64(o.FPS)))
+	return soundEnvelopeKeys(SoundMono(pcm), pcm.SampleRate, o.LowFreq, min(o.HighFreq, float64(pcm.SampleRate)/2), o, int(float64(pcm.Frames())/float64(pcm.SampleRate)*float64(o.FPS)))
 }
 
 func TestSoundBakeAttackRelease(t *testing.T) {
