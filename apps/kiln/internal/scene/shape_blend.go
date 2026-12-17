@@ -28,9 +28,11 @@ type BlendShapeReport struct {
 	Vertices  int      `json:"vertices"`
 	MaxDelta  float64  `json:"maxDelta"`
 	Drawables []string `json:"drawables,omitempty"`
+	// Skipped are the drawables that have the target but not From, whose target is left as it was.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
-// BlendFromShape is Blender's Blend from Shape on morph target target: with Add it becomes target + Factor*From, otherwise it moves Factor of the way from target to From. A drawable without From treats it as the basis, which is what an absent glTF target means.
+// BlendFromShape is Blender's Blend from Shape on morph target target: with Add it becomes target + Factor*From, otherwise it moves Factor of the way from target to From. Like Blender, which blends within one mesh, it changes only drawables that have both; those with the target alone are left as they were and listed in Skipped, and it fails when no drawable has both.
 func BlendFromShape(b *scenemodel.Built, target string, opts BlendShapeOptions) (BlendShapeReport, error) {
 	rep := BlendShapeReport{Target: target, From: opts.From, Factor: opts.Factor, Add: opts.Add}
 	if b == nil {
@@ -46,17 +48,20 @@ func BlendFromShape(b *scenemodel.Built, target string, opts BlendShapeOptions) 
 		return rep, fmt.Errorf("blend factor must be finite, got %v", opts.Factor)
 	}
 	draws := visibleDrawables(b)
-	var hasTarget, hasFrom bool
+	var hasTarget, hasFrom, hasBoth bool
 	for _, d := range draws {
 		names := d.MorphTargetNames()
-		hasTarget = hasTarget || slices.Contains(names, target)
-		hasFrom = hasFrom || slices.Contains(names, opts.From)
+		t, f := slices.Contains(names, target), slices.Contains(names, opts.From)
+		hasTarget, hasFrom, hasBoth = hasTarget || t, hasFrom || f, hasBoth || (t && f)
 	}
 	if !hasTarget {
 		return rep, fmt.Errorf("morph target %q not found", target)
 	}
 	if !hasFrom {
 		return rep, fmt.Errorf("morph target %q not found", opts.From)
+	}
+	if !hasBoth {
+		return rep, fmt.Errorf("no mesh has both %q and %q", target, opts.From)
 	}
 
 	f := opts.Factor
@@ -89,24 +94,24 @@ func BlendFromShape(b *scenemodel.Built, target string, opts BlendShapeOptions) 
 
 	for _, d := range draws {
 		names := d.MorphTargetNames()
-		ti := slices.Index(names, target)
+		ti, si := slices.Index(names, target), slices.Index(names, opts.From)
 		if ti < 0 {
+			continue
+		}
+		if si < 0 {
+			rep.Skipped = append(rep.Skipped, drawableLabel(d))
 			continue
 		}
 		c := captureMorphs(d)
 		if c == nil {
 			return rep, fmt.Errorf("%s has morph targets that no longer fit its vertices", drawableLabel(d))
 		}
-		si := slices.Index(names, opts.From)
 		newByPart := make([][]scenemodel.MorphTarget, len(d.Parts))
 		for pi := range d.Parts {
 			pts := slices.Clone(c.parts[pi].targets)
 			t := pts[ti]
 			n := len(t.Positions)
-			var src scenemodel.MorphTarget
-			if si >= 0 {
-				src = pts[si]
-			}
+			src := pts[si]
 			pos := mixed(t.Positions, src.Positions, n)
 			nrm := mixed(t.Normals, src.Normals, n)
 			for _, dp := range pos {

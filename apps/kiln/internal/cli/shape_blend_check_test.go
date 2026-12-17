@@ -219,3 +219,75 @@ func TestShapeCheckVisemes(t *testing.T) {
 		}
 	}
 }
+
+// writeTwoMeshShapesGLB writes two one-triangle meshes, a and b, with morph targets aShapes and bShapes, each moving the first vertex by 0.01 times its 1-based index along Z.
+func writeTwoMeshShapesGLB(t *testing.T, path string, aShapes, bShapes []string) {
+	t.Helper()
+	root := scene3d.NewNode("main")
+	b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{}, Meshes: 2, Materials: 1}
+	for i, shapes := range [][]string{aShapes, bShapes} {
+		name := string(rune('a' + i))
+		n := scene3d.NewNode(name)
+		_ = root.AddChild(n)
+		x := float32(i)
+		d := &scenemodel.Drawable{Node: n, Object: name, Parts: []scenemodel.Part{{
+			Mesh: render3d.Mesh{
+				Positions: []math3d.Vec3{{X: x - 0.1}, {X: x + 0.1}, {X: x, Y: 0.1}},
+				Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}},
+				Indices:   []uint32{0, 1, 2},
+			},
+			MeshID: uint32(i + 1), Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.5}, MaterialID: 1,
+		}}}
+		targets := make([]scenemodel.MorphTarget, len(shapes))
+		for k, s := range shapes {
+			targets[k] = scenemodel.MorphTarget{Name: s, Positions: []math3d.Vec3{{Z: 0.01 * float32(k+1)}, {}, {}}}
+		}
+		if err := d.SetMorphTargets(0, targets); err != nil {
+			t.Fatal(err)
+		}
+		b.Objects[name] = n
+		b.Drawables = append(b.Drawables, d)
+	}
+	data, _, err := scene.ExportGLB(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestShapeBlendSkipsMeshesWithoutSource checks that blend, like Blender's within one mesh, leaves the target unchanged on a mesh without the source and warns about it, and fails when no mesh has both.
+func TestShapeBlendSkipsMeshesWithoutSource(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "two.glb")
+	writeTwoMeshShapesGLB(t, src, []string{"smile", "browUp"}, []string{"smile"})
+	out := filepath.Join(dir, "out.glb")
+	res := runShape(t, "blend", "-target", "smile", "-blend-from", "browUp", "-factor", "0.5", "-o", out, src)
+	if !slices.Equal(res.Blend.Drawables, []string{"a"}) || !slices.Equal(res.Blend.Skipped, []string{"b"}) {
+		t.Fatalf("drawables %v skipped %v", res.Blend.Drawables, res.Blend.Skipped)
+	}
+	if len(res.Diagnostics) != 1 || res.Diagnostics[0].Code != diag.CodeShapeBlendSkipped || res.Diagnostics[0].Severity != diag.Warning {
+		t.Fatalf("diagnostics %+v", res.Diagnostics)
+	}
+	sc, _, err := loadMeshInput(out)
+	if err != nil || sc == nil || len(sc.Built.Drawables) != 2 {
+		t.Fatalf("load %s: %v", out, err)
+	}
+	for _, d := range sc.Built.Drawables {
+		got := morphByName(t, d, "smile").Positions[0].Z
+		want := float32(0.01) // b keeps its own smile
+		if d.MorphTargetIndex("browUp") >= 0 {
+			want = 0.015 // a: halfway from 0.01 to 0.02
+		}
+		if math.Abs(float64(got-want)) > 1e-6 {
+			t.Errorf("%s smile z = %v, want %v", d.Object, got, want)
+		}
+	}
+
+	apart := filepath.Join(dir, "apart.glb")
+	writeTwoMeshShapesGLB(t, apart, []string{"smile"}, []string{"browUp"})
+	if code, _, stderr := runCapture(t, "shape", "blend", "-target", "smile", "-blend-from", "browUp", "-o", out, apart); code != ExitUsage || !strings.Contains(stderr, "no mesh has both") {
+		t.Fatalf("no shared mesh: exit %d stderr %s", code, stderr)
+	}
+}
