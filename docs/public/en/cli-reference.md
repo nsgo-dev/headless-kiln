@@ -8737,6 +8737,26 @@ kiln helperbone [flags] <input.glb>
 | `-ratio share` | `0.5` | share of the bone's rotation the helper follows, from its parent (0) to the bone (1) |
 | `-weight share` | `0.5` | largest share of a vertex's weight on the bone and its parent that moves to the helper, at the joint |
 
+## kiln simbones
+
+Convert vertex animation, such as a clothbake, softbody or meshcache morph-target bake, into a skinned mesh driven by N fitted rigid bones (skinning decomposition, as Houdini's Skinning Converter and Dem Bones) for engines that play skeletons but not vertex animation.
+
+```sh
+kiln simbones [flags] <animated.glb|.gltf|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bones N` | `16` | joints N to fit (1-256, at most the vertex count); more follow finer motion |
+| `-clip name` |  | embedded clip name to convert (default the first) |
+| `-fps fps` | `30` | sampling and keyframe rate in fps (1-240) |
+| `-frames N` |  | sampled frame count N spanning the clip (0 derives it from duration \* fps) |
+| `-influences N` | `4` | most joints N moving one vertex (1-4); 1 is rigid pieces, as fracture chunks |
+| `-iterations passes` | `4` | weight and joint refinement passes (1-50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb (default out/\<name>-simbones.glb) |
+| `-object id` |  | object id (and descendants) to convert instead of the whole scene |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
