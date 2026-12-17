@@ -4210,6 +4210,7 @@ kiln glbopt [flags] <input.glb>
 | `-dedup-verts` | `true` | weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-draw-calls n` |  | fail if optimized draw calls exceed n (0 disables) |
+| `-max-joints n` |  | split skinned meshes so each skin, and so each draw's joint palette, has at most n joints, one node per palette on the shared skeleton (0 disables) |
 | `-max-kb f` |  | fail if optimized GLB size exceeds f KB (0 disables) |
 | `-max-verts n` | `65535` | split each primitive with more than n vertices into primitives of the same mesh within n, so every primitive takes 16-bit indices for WebGL1 and mobile GPUs and half the index memory (0 keeps primitives whole) |
 | `-merge-by-material` | `true` | deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call |

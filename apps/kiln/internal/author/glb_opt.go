@@ -41,6 +41,8 @@ type GLBOptOptions struct {
 	MaxVerts          int
 	MaxDrawCalls      int
 	MaxKB             float64
+	// MaxJoints splits skinned drawables so each skin has at most this many joints; 0 leaves skins as they are.
+	MaxJoints int
 }
 
 // DefaultGLBOptOptions returns the default production GLB optimization settings.
@@ -77,6 +79,9 @@ type GLBOptReport struct {
 	MaxPrimitiveVerts  int      `json:"maxPrimitiveVertices"`
 	Passed             bool     `json:"passed"`
 	FailureReasons     []string `json:"failureReasons,omitempty"`
+	SkinsSplit         int      `json:"skinsSplit,omitempty"`
+	JointPalettes      int      `json:"jointPalettes,omitempty"`
+	UnboundJoints      []string `json:"unboundJoints,omitempty"`
 }
 
 func (o *GLBOptOptions) normalize() error {
@@ -103,6 +108,9 @@ func (o *GLBOptOptions) normalize() error {
 	}
 	if math.IsNaN(o.MaxKB) || math.IsInf(o.MaxKB, 0) || o.MaxKB < 0 {
 		return fmt.Errorf("glbopt: max-kb must be >= 0, got %v", o.MaxKB)
+	}
+	if o.MaxJoints < 0 {
+		return fmt.Errorf("glbopt: max-joints must be >= 0, got %d", o.MaxJoints)
 	}
 	return nil
 }
@@ -137,6 +145,14 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 		}
 		if mergeRep.MaterialsBefore > rep.MaterialsBefore {
 			rep.MaterialsBefore = mergeRep.MaterialsBefore
+		}
+	}
+
+	// Split oversized skins into joint palettes before welding, so each piece is welded and cache-ordered on its own.
+	if opts.MaxJoints > 0 {
+		var err error
+		if rep.SkinsSplit, rep.JointPalettes, rep.UnboundJoints, err = splitGLBSkinsByJoints(b, opts.MaxJoints); err != nil {
+			return GLBOptReport{}, err
 		}
 	}
 
