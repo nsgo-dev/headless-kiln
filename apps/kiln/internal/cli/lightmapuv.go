@@ -42,7 +42,7 @@ func defineLightmapUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.IntVar(&resolution, "resolution", author.DefaultLightmapUVResolution, "target lightmap atlas `pixels` per side (8-16384)")
-	fs.IntVar(&margin, "margin", author.DefaultLightmapUVMarginPx, "gutter padding in `pixels` between charts and along the [0,1] border (>= 0)")
+	fs.IntVar(&margin, "margin", author.DefaultLightmapUVMarginPx, "bilinear gutter in `texels` at -resolution that no chart samples between any two charts, as kiln meshuvcheck -min-gutter-px measures it (>= 0)")
 	fs.Float64Var(&angle, "angle", author.DefaultLightmapUVAngleDeg, "normal angle threshold in `degrees` in (0, 90) for planar chart partitioning")
 	fs.BoolVar(&overwrite, "overwrite", true, "overwrite existing TEXCOORD_1 coordinates (set false to skip primitives that already have TEXCOORD_1)")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required, must end with .glb)")
@@ -117,13 +117,16 @@ func defineLightmapUV(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if !asJSON {
 			fmt.Fprintf(a.stdout,
-				"%s (charts=%d res=%dpx margin=%dpx angle=%.1fdeg coverage=%.1f%% minGap=%.2fpx verts %d->%d tris=%d, %d bytes)\n",
+				"%s (charts=%d enlarged=%d res=%dpx margin=%dpx angle=%.1fdeg coverage=%.1f%% minGap=%.2fpx verts %d->%d tris=%d, %d bytes)\n",
 				out,
-				rep.Charts, rep.Resolution, rep.MarginPx, rep.AngleDeg,
+				rep.Charts, rep.EnlargedCharts, rep.Resolution, rep.MarginPx, rep.AngleDeg,
 				rep.Coverage*100, rep.MinChartTexelGapPx,
 				rep.VerticesBefore, rep.VerticesAfter, rep.Triangles,
 				len(outBytes),
 			)
+			if rep.SubTexelCharts > 0 {
+				fmt.Fprintf(a.stdout, "%d charts are under a texel: %dpx has no room for a texel and a %dpx gutter per chart; raise -resolution or lower -margin\n", rep.SubTexelCharts, rep.Resolution, rep.MarginPx)
+			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}

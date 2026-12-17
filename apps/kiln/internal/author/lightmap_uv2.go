@@ -2,6 +2,7 @@ package author
 
 import (
 	"cmp"
+	"container/heap"
 	"errors"
 	"fmt"
 	"math"
@@ -16,7 +17,7 @@ import (
 const (
 	// DefaultLightmapUVResolution is the default target lightmap atlas resolution in pixels per side.
 	DefaultLightmapUVResolution = 1024
-	// DefaultLightmapUVMarginPx is the default gutter margin in pixels between packed charts and along the [0,1] border.
+	// DefaultLightmapUVMarginPx is the default bilinear gutter in texels between packed charts.
 	DefaultLightmapUVMarginPx = 4
 	// DefaultLightmapUVAngleDeg is the default normal angle threshold in degrees for planar chart partitioning (Blender Smart UV / Lightmap Pack default).
 	DefaultLightmapUVAngleDeg = 66.0
@@ -26,13 +27,29 @@ const (
 	lmuvPosQuantScale  = 1e5
 	lmuvPackEps        = 1e-6
 	lmuvPackBinaryIter = 36
+
+	// lmuvBilinearReachTexels is the spacing beyond the gutter that bilinear footprints and texel alignment take between two charts.
+	lmuvBilinearReachTexels = 2.0
+	// lmuvMinChartSlackTexels keeps the one-texel chart minimum clear of float32 rounding.
+	lmuvMinChartSlackTexels = 1e-3
+	// lmuvEstCoverage is the atlas coverage assumed when estimating the texel size before packing.
+	lmuvEstCoverage = 0.5
+	// lmuvSmallChartTexels is the estimated chart width in texels below which a chart merges under the relaxed angle bound.
+	lmuvSmallChartTexels = 4.0
+	// lmuvRelaxDeg widens the angle bound for small charts, capped at lmuvMaxRelaxDeg so the orthographic projection keeps every triangle at least cos(80 deg) of its area.
+	lmuvRelaxDeg    = 20.0
+	lmuvMaxRelaxDeg = 80.0
+	// lmuvSubTexelCos bounds charts narrower than an estimated texel, which read their neighbour's texels anyway: any angle short of folding over in the projection is allowed.
+	lmuvSubTexelCos = 0.02
+	// lmuvRelaxIters bounds the variational refinement passes; partitions usually settle in a few.
+	lmuvRelaxIters = 8
 )
 
 // LightmapUVOptions configures GenerateLightmapUV2.
 type LightmapUVOptions struct {
 	// Resolution is the target lightmap atlas resolution in pixels per side (defaults to 1024 when 0).
 	Resolution int
-	// MarginPx is the gutter margin in pixels between every pair of charts and along the [0,1] border (defaults to 4 when HasMargin is false and MarginPx == 0).
+	// MarginPx is the gutter in texels at Resolution that no chart samples bilinearly between any two charts, the atlas edge included when the atlas tiles (defaults to 4 when HasMargin is false and MarginPx == 0).
 	MarginPx int
 	// HasMargin indicates MarginPx was explicitly provided (allowing 0-pixel margins).
 	HasMargin bool
@@ -55,17 +72,22 @@ func DefaultLightmapUVOptions() LightmapUVOptions {
 
 // LightmapUVReport summarizes generated TEXCOORD_1 (UV2) lightmap packing metrics.
 type LightmapUVReport struct {
-	Charts             int     `json:"charts"`
-	Resolution         int     `json:"resolution"`
-	MarginPx           int     `json:"marginPx"`
-	AngleDeg           float64 `json:"angleDeg"`
-	Coverage           float64 `json:"coverage"`
+	Charts     int     `json:"charts"`
+	Resolution int     `json:"resolution"`
+	MarginPx   int     `json:"marginPx"`
+	AngleDeg   float64 `json:"angleDeg"`
+	Coverage   float64 `json:"coverage"`
+	// MinChartTexelGapPx is the smallest distance in texels between two charts' bounds, the atlas edge counting as a tiled neighbour; it is at least MarginPx+2, which leaves MarginPx texels that no chart samples bilinearly.
 	MinChartTexelGapPx float64 `json:"minChartTexelGapPx"`
-	OutOfBoundsVerts   int     `json:"outOfBoundsVerts"`
-	VerticesBefore     int     `json:"verticesBefore"`
-	VerticesAfter      int     `json:"verticesAfter"`
-	Triangles          int     `json:"triangles"`
-	SkippedPrimitives  int     `json:"skippedPrimitives,omitempty"`
+	// EnlargedCharts counts charts scaled up on an axis to the one-texel minimum, which no smooth neighbour could absorb.
+	EnlargedCharts int `json:"enlargedCharts"`
+	// SubTexelCharts counts charts left narrower than a texel because the atlas has no room for a texel and a gutter per chart; raise Resolution or lower MarginPx to clear it.
+	SubTexelCharts    int `json:"subTexelCharts"`
+	OutOfBoundsVerts  int `json:"outOfBoundsVerts"`
+	VerticesBefore    int `json:"verticesBefore"`
+	VerticesAfter     int `json:"verticesAfter"`
+	Triangles         int `json:"triangles"`
+	SkippedPrimitives int `json:"skippedPrimitives,omitempty"`
 }
 
 type lmuvPartRef struct {
@@ -82,6 +104,16 @@ type lmuvChart struct {
 	width      float64
 	height     float64
 	worldArea  float64
+}
+
+// lmuvPartWork is one primitive to unwrap, with its triangles in world space.
+type lmuvPartWork struct {
+	drawable *scenemodel.Drawable
+	partIdx  int
+	worldPos []math3d.Vec3
+	tris     [][3]int
+	normals  []math3d.Vec3
+	areas    []float64
 }
 
 type lmuvPlacement struct {
@@ -120,6 +152,8 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 		totalTriangles    int
 		skippedPrimitives int
 		foundAnyGeom      bool
+		work              []lmuvPartWork
+		totalArea         float64
 	)
 
 	cosLimit := math.Cos(angleDeg * math.Pi / 180.0)
@@ -149,70 +183,91 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 				continue
 			}
 
-			worldPos := make([]math3d.Vec3, nOrig)
+			w := lmuvPartWork{drawable: d, partIdx: pi, worldPos: make([]math3d.Vec3, nOrig)}
 			for i, pos := range p.Mesh.Positions {
-				worldPos[i] = wm.TransformPoint(pos)
+				w.worldPos[i] = wm.TransformPoint(pos)
 			}
-
-			tris := lmuvExtractTriangles(&p.Mesh)
-			triNormals, triAreas := lmuvComputeTriNormals(worldPos, tris)
-			triChart, numCharts := lmuvPartitionCharts(worldPos, tris, triNormals, triAreas, cosLimit)
-
-			chartMeta := lmuvProjectCharts(worldPos, tris, triNormals, triAreas, triChart, numCharts)
-
-			outMesh, srcIdx, vertLocalChart, hadUV0 := lmuvSplitVerticesForCharts(&p.Mesh, tris, triChart)
-			p.Mesh = outMesh
-			if srcIdx != nil {
-				p.VertexColors = lmuvExpandVec4(p.VertexColors, srcIdx, nOrig)
-				if p.Skin != nil {
-					p.Skin = lmuvExpandSkin(p.Skin, srcIdx)
-				}
-				if targets := d.MorphTargets(pi); len(targets) > 0 {
-					expanded := lmuvExpandMorphTargets(targets, srcIdx, nOrig)
-					if err := d.SetMorphTargets(pi, expanded); err != nil {
-						return LightmapUVReport{}, fmt.Errorf("lightmapuv: %s part %d morph targets: %w", d.Object, pi, err)
-					}
-				}
+			w.tris = lmuvExtractTriangles(&p.Mesh)
+			w.normals, w.areas = lmuvComputeTriNormals(w.worldPos, w.tris)
+			for _, a := range w.areas {
+				totalArea += a
 			}
-
-			totalVertsAfter += len(p.Mesh.Positions)
-
-			refIdx := len(refs)
-			baseChartIdx := len(allCharts)
-			vertGlobalChart := make([]int, len(vertLocalChart))
-			for v, lc := range vertLocalChart {
-				vertGlobalChart[v] = baseChartIdx + lc
-			}
-			refs = append(refs, lmuvPartRef{
-				drawable: d,
-				partIdx:  pi,
-				hadUV0:   hadUV0,
-				charts:   vertGlobalChart,
-			})
-
-			// Collect per-chart vertex lists and local projected 2D coordinates.
-			partCharts := make([]lmuvChart, numCharts)
-			for lc := range numCharts {
-				partCharts[lc] = lmuvChart{
-					partRefIdx: refIdx,
-					width:      chartMeta[lc].width,
-					height:     chartMeta[lc].height,
-					worldArea:  chartMeta[lc].worldArea,
-				}
-			}
-			// Map each output vertex to its projected 2D coordinate using the local chart basis.
-			for v := range len(p.Mesh.Positions) {
-				lc := vertLocalChart[v]
-				origV := v
-				if srcIdx != nil {
-					origV = srcIdx[v]
-				}
-				pt := lmuvProjectPoint(worldPos[origV], chartMeta[lc])
-				partCharts[lc].verts = append(partCharts[lc].verts, v)
-				partCharts[lc].pts = append(partCharts[lc].pts, pt)
-			}
-			allCharts = append(allCharts, partCharts...)
+			work = append(work, w)
 		}
+	}
+
+	// Charts narrower than a few texels at the target resolution are merged into a smooth neighbour under a looser angle bound. The texel size is estimated from the total surface area at the coverage a packed atlas typically reaches.
+	smallSide := 0.0
+	if totalArea > 0 {
+		smallSide = lmuvSmallChartTexels / (math.Sqrt(lmuvEstCoverage/totalArea) * float64(res))
+	}
+	cosRelax := math.Cos(min(angleDeg+lmuvRelaxDeg, lmuvMaxRelaxDeg) * math.Pi / 180.0)
+
+	for _, w := range work {
+		d, pi := w.drawable, w.partIdx
+		p := &d.Parts[pi]
+		nOrig := len(p.Mesh.Positions)
+		worldPos, tris, triNormals, triAreas := w.worldPos, w.tris, w.normals, w.areas
+		adj := lmuvTriAdjacency(worldPos, tris)
+		triChart, numCharts := lmuvPartitionCharts(adj, triNormals, triAreas, cosLimit)
+		triChart, numCharts = lmuvRelaxCharts(adj, triNormals, triAreas, cosLimit, triChart, numCharts)
+		triChart, numCharts = lmuvDissolveCharts(worldPos, tris, adj, triNormals, triAreas, triChart, numCharts, smallSide/lmuvSmallChartTexels)
+		triChart, numCharts = lmuvMergeCharts(worldPos, tris, adj, triNormals, triAreas, triChart, numCharts, cosLimit, cosRelax, smallSide)
+
+		chartMeta := lmuvProjectCharts(worldPos, tris, triNormals, triAreas, triChart, numCharts)
+
+		outMesh, srcIdx, vertLocalChart, hadUV0 := lmuvSplitVerticesForCharts(&p.Mesh, tris, triChart)
+		p.Mesh = outMesh
+		if srcIdx != nil {
+			p.VertexColors = lmuvExpandVec4(p.VertexColors, srcIdx, nOrig)
+			if p.Skin != nil {
+				p.Skin = lmuvExpandSkin(p.Skin, srcIdx)
+			}
+			if targets := d.MorphTargets(pi); len(targets) > 0 {
+				expanded := lmuvExpandMorphTargets(targets, srcIdx, nOrig)
+				if err := d.SetMorphTargets(pi, expanded); err != nil {
+					return LightmapUVReport{}, fmt.Errorf("lightmapuv: %s part %d morph targets: %w", d.Object, pi, err)
+				}
+			}
+		}
+
+		totalVertsAfter += len(p.Mesh.Positions)
+
+		refIdx := len(refs)
+		baseChartIdx := len(allCharts)
+		vertGlobalChart := make([]int, len(vertLocalChart))
+		for v, lc := range vertLocalChart {
+			vertGlobalChart[v] = baseChartIdx + lc
+		}
+		refs = append(refs, lmuvPartRef{
+			drawable: d,
+			partIdx:  pi,
+			hadUV0:   hadUV0,
+			charts:   vertGlobalChart,
+		})
+
+		// Collect per-chart vertex lists and local projected 2D coordinates.
+		partCharts := make([]lmuvChart, numCharts)
+		for lc := range numCharts {
+			partCharts[lc] = lmuvChart{
+				partRefIdx: refIdx,
+				width:      chartMeta[lc].width,
+				height:     chartMeta[lc].height,
+				worldArea:  chartMeta[lc].worldArea,
+			}
+		}
+		// Map each output vertex to its projected 2D coordinate using the local chart basis.
+		for v := range len(p.Mesh.Positions) {
+			lc := vertLocalChart[v]
+			origV := v
+			if srcIdx != nil {
+				origV = srcIdx[v]
+			}
+			pt := lmuvProjectPoint(worldPos[origV], chartMeta[lc])
+			partCharts[lc].verts = append(partCharts[lc].verts, v)
+			partCharts[lc].pts = append(partCharts[lc].pts, pt)
+		}
+		allCharts = append(allCharts, partCharts...)
 	}
 
 	if !foundAnyGeom {
@@ -234,14 +289,25 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 		return rep, nil
 	}
 
-	padUV := float64(marginPx) / float64(res)
-	packPad := padUV
-	if padUV > 0 {
-		packPad = padUV + lmuvPackEps
+	// Bilinear sampling inside a chart reads up to 1.5 texels past its edge, and texel alignment can cost one more, so charts sit margin+2 texels apart for margin texels that neither samples. Each chart's cell is centred in that spacing, leaving half of it at the atlas edge so a tiled atlas keeps the same gutter.
+	packPad := (float64(marginPx)+lmuvBilinearReachTexels)/float64(res) + lmuvPackEps
+	minSide := (1 + lmuvMinChartSlackTexels) / float64(res)
+	scale, placements, err := lmuvPackCharts(allCharts, packPad, minSide)
+	if err != nil {
+		// No room for a texel per chart: keep the gutter and let small charts shrink with the shared scale.
+		minSide = 0
+		scale, placements, err = lmuvPackCharts(allCharts, packPad, minSide)
 	}
-	scale, placements, err := lmuvPackCharts(allCharts, padUV, packPad)
 	if err != nil {
 		return LightmapUVReport{}, fmt.Errorf("lightmapuv: %w", err)
+	}
+	for _, ch := range allCharts {
+		switch {
+		case minSide > 0 && (ch.width*scale < minSide || ch.height*scale < minSide):
+			rep.EnlargedCharts++
+		case minSide == 0 && min(ch.width, ch.height)*scale*float64(res) < 1:
+			rep.SubTexelCharts++
+		}
 	}
 
 	// Write packed UV2 coordinates into each mesh's UV2s slice, preserving UVs (TEXCOORD_0).
@@ -256,16 +322,18 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 		ref := refs[ch.partRefIdx]
 		m := &ref.drawable.Parts[ref.partIdx].Mesh
 		box := [4]float64{math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)}
+		sx, sy := lmuvChartScale(ch, scale, minSide)
 		for i, v := range ch.verts {
-			px := ch.pts[i][0] * scale
-			py := ch.pts[i][1] * scale
+			px := ch.pts[i][0] * sx
+			py := ch.pts[i][1] * sy
 			var u, vv float64
 			if pl.rotated {
-				u = packPad + pl.x + py
-				vv = packPad + pl.y + px
+				// A quarter turn, not a transpose, so the chart keeps its winding.
+				u = packPad/2 + pl.x + ch.height*sy - py
+				vv = packPad/2 + pl.y + px
 			} else {
-				u = packPad + pl.x + px
-				vv = packPad + pl.y + py
+				u = packPad/2 + pl.x + px
+				vv = packPad/2 + pl.y + py
 			}
 			// Clamp tiny floating-point overshoot strictly inside [0, 1].
 			if u < 0 && u > -1e-6 {
@@ -321,6 +389,11 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 	rep.OutOfBoundsVerts = outOfBounds
 	rep.MinChartTexelGapPx = lmuvMinTexelGapPx(chartBoxes, res)
 	return rep, nil
+}
+
+// lmuvChartScale returns the world-to-UV scale of each chart axis: the shared atlas scale, raised per axis to minSide so that no chart is narrower than one texel.
+func lmuvChartScale(ch lmuvChart, scale, minSide float64) (sx, sy float64) {
+	return max(scale, minSide/ch.width), max(scale, minSide/ch.height)
 }
 
 func lmuvNormalizeOptions(opts LightmapUVOptions) (res int, marginPx int, angleDeg float64, err error) {
@@ -427,14 +500,9 @@ func lmuvDot3(a, b math3d.Vec3) float64 {
 	return float64(a.X)*float64(b.X) + float64(a.Y)*float64(b.Y) + float64(a.Z)*float64(b.Z)
 }
 
-// lmuvPartitionCharts groups edge-adjacent triangles whose normals differ by <= angle
-// (both pairwise and against the chart's area-weighted average normal to prevent curved shells from folding).
-func lmuvPartitionCharts(pos []math3d.Vec3, tris [][3]int, normals []math3d.Vec3, areas []float64, cosLimit float64) ([]int, int) {
+// lmuvTriAdjacency lists, per triangle, the sorted triangles sharing an edge with it, matching corners by quantized world position.
+func lmuvTriAdjacency(pos []math3d.Vec3, tris [][3]int) [][]int {
 	nt := len(tris)
-	if nt == 0 {
-		return nil, 0
-	}
-
 	posKeys := make([]lmuvPosKey, len(pos))
 	for i, p := range pos {
 		posKeys[i] = lmuvQuantizePos(p)
@@ -471,7 +539,26 @@ func lmuvPartitionCharts(pos []math3d.Vec3, tris [][3]int, normals []math3d.Vec3
 			adj[ti] = slices.Compact(adj[ti])
 		}
 	}
+	return adj
+}
 
+// lmuvPartitionCharts groups edge-adjacent triangles whose normals differ by <= angle
+// (both pairwise and against the chart's area-weighted average normal to prevent curved shells from folding).
+func lmuvPartitionCharts(adj [][]int, normals []math3d.Vec3, areas []float64, cosLimit float64) ([]int, int) {
+	nt := len(adj)
+	if nt == 0 {
+		return nil, 0
+	}
+	triChart := make([]int, nt)
+	for i := range triChart {
+		triChart[i] = -1
+	}
+	return triChart, lmuvGrowCharts(adj, normals, areas, cosLimit, triChart, 0)
+}
+
+// lmuvGrowCharts assigns every triangle still at -1 in triChart to new charts numbered from numCharts, as lmuvPartitionCharts does, and returns the chart count.
+func lmuvGrowCharts(adj [][]int, normals []math3d.Vec3, areas []float64, cosLimit float64, triChart []int, numCharts int) int {
+	nt := len(adj)
 	// Seed largest triangles first for stable, deterministic chart growth.
 	order := make([]int, nt)
 	for i := range order {
@@ -487,12 +574,6 @@ func lmuvPartitionCharts(pos []math3d.Vec3, tris [][3]int, normals []math3d.Vec3
 		return cmp.Compare(a, b)
 	})
 
-	triChart := make([]int, nt)
-	for i := range triChart {
-		triChart[i] = -1
-	}
-
-	numCharts := 0
 	queue := make([]int, 0, 64)
 	for _, seed := range order {
 		if triChart[seed] >= 0 {
@@ -534,7 +615,418 @@ func lmuvPartitionCharts(pos []math3d.Vec3, tris [][3]int, normals []math3d.Vec3
 			}
 		}
 	}
+	return numCharts
+}
+
+// lmuvRelaxCharts refines a partition the way variational shape approximation does: each chart keeps its area-weighted average normal as a fixed proxy and regrows from its best-aligned triangle, all charts at once and cheapest triangle first, so neighbouring charts meet where their proxies are equally close instead of the first-grown chart taking all it can and stranding slivers. A triangle joins a chart across a smooth edge while it stays within the angle threshold of the proxy; triangles no chart reaches start new charts as lmuvPartitionCharts does.
+func lmuvRelaxCharts(adj [][]int, normals []math3d.Vec3, areas []float64, cosLimit float64, triChart []int, numCharts int) ([]int, int) {
+	nt := len(adj)
+	next := make([]int, nt)
+	for range lmuvRelaxIters {
+		proxy := make([][3]float64, numCharts)
+		for ti, c := range triChart {
+			w := max(areas[ti], 1e-12)
+			proxy[c][0] += float64(normals[ti].X) * w
+			proxy[c][1] += float64(normals[ti].Y) * w
+			proxy[c][2] += float64(normals[ti].Z) * w
+		}
+		dir := make([]math3d.Vec3, numCharts)
+		for c, p := range proxy {
+			if mag := math.Sqrt(p[0]*p[0] + p[1]*p[1] + p[2]*p[2]); mag > 1e-12 {
+				dir[c] = math3d.Vec3{X: float32(p[0] / mag), Y: float32(p[1] / mag), Z: float32(p[2] / mag)}
+			}
+		}
+		seed := make([]int, numCharts)
+		best := make([]float64, numCharts)
+		for c := range seed {
+			seed[c], best[c] = -1, math.Inf(-1)
+		}
+		for ti, c := range triChart {
+			if d := lmuvDot3(dir[c], normals[ti]); d > best[c] {
+				seed[c], best[c] = ti, d
+			}
+		}
+
+		for i := range next {
+			next[i] = -1
+		}
+		// A triangle is settled when popped, so it goes to the chart whose proxy it matches best among those reaching it.
+		var h lmuvGrowHeap
+		for c, s := range seed {
+			if s >= 0 {
+				h = append(h, lmuvGrowItem{cost: 1 - best[c], tri: s, chart: c})
+			}
+		}
+		heap.Init(&h)
+		for h.Len() > 0 {
+			it := heap.Pop(&h).(lmuvGrowItem)
+			if next[it.tri] >= 0 {
+				continue
+			}
+			next[it.tri] = it.chart
+			for _, nb := range adj[it.tri] {
+				if next[nb] >= 0 || lmuvDot3(normals[it.tri], normals[nb]) < cosLimit {
+					continue
+				}
+				if d := lmuvDot3(dir[it.chart], normals[nb]); d >= cosLimit {
+					heap.Push(&h, lmuvGrowItem{cost: 1 - d, tri: nb, chart: it.chart})
+				}
+			}
+		}
+		n := lmuvGrowCharts(adj, normals, areas, cosLimit, next, numCharts)
+		n = lmuvCompactCharts(next, n)
+		same := n == numCharts && slices.Equal(next, triChart)
+		triChart, next = next, triChart
+		numCharts = n
+		if same {
+			break
+		}
+	}
 	return triChart, numCharts
+}
+
+// lmuvDissolveCharts hands the triangles of charts narrower than subSide in world units to the wider charts around them, one triangle at a time and best-aligned first, as long as each stays within lmuvSubTexelCos of its new chart's normal, crossing any edge that does not fold back on itself: a lightmap cannot show a hard edge narrower than a texel. A thin shell's rim, about square to both faces, cannot join either face whole but splits along its middle between them; such charts read their neighbours' texels anyway. Whatever remains of a dissolved chart is split into connected charts.
+func lmuvDissolveCharts(pos []math3d.Vec3, tris [][3]int, adj [][]int, normals []math3d.Vec3, areas []float64, triChart []int, numCharts int, subSide float64) ([]int, int) {
+	if subSide <= 0 {
+		return triChart, numCharts
+	}
+	chartTris := make([][]int, numCharts)
+	sumN := make([][3]float64, numCharts)
+	for ti, c := range triChart {
+		chartTris[c] = append(chartTris[c], ti)
+		w := max(areas[ti], 1e-12)
+		sumN[c][0] += float64(normals[ti].X) * w
+		sumN[c][1] += float64(normals[ti].Y) * w
+		sumN[c][2] += float64(normals[ti].Z) * w
+	}
+	thin := make([]bool, numCharts)
+	dir := make([]math3d.Vec3, numCharts)
+	anyThin := false
+	for c := range numCharts {
+		thin[c] = lmuvChartMinSide(pos, tris, chartTris[c], sumN[c]) < subSide
+		anyThin = anyThin || thin[c]
+		n := sumN[c]
+		if mag := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]); mag > 1e-12 {
+			dir[c] = math3d.Vec3{X: float32(n[0] / mag), Y: float32(n[1] / mag), Z: float32(n[2] / mag)}
+		}
+	}
+	if !anyThin {
+		return triChart, numCharts
+	}
+
+	next := slices.Clone(triChart)
+	var h lmuvGrowHeap
+	push := func(ti, target int) {
+		if d := lmuvDot3(dir[target], normals[ti]); d >= lmuvSubTexelCos {
+			h = append(h, lmuvGrowItem{cost: 1 - d, tri: ti, chart: target})
+		}
+	}
+	for ti, c := range triChart {
+		if !thin[c] {
+			continue
+		}
+		for _, nb := range adj[ti] {
+			if t := triChart[nb]; !thin[t] && lmuvDot3(normals[ti], normals[nb]) >= lmuvSubTexelCos {
+				push(ti, t)
+			}
+		}
+	}
+	heap.Init(&h)
+	moved := make([]bool, len(tris))
+	for h.Len() > 0 {
+		it := heap.Pop(&h).(lmuvGrowItem)
+		if moved[it.tri] {
+			continue
+		}
+		moved[it.tri] = true
+		next[it.tri] = it.chart
+		for _, nb := range adj[it.tri] {
+			if !moved[nb] && thin[triChart[nb]] && lmuvDot3(normals[it.tri], normals[nb]) >= lmuvSubTexelCos {
+				heap.Push(&h, lmuvGrowItem{cost: 1 - lmuvDot3(dir[it.chart], normals[nb]), tri: nb, chart: it.chart})
+			}
+		}
+	}
+
+	// The absorbed triangles shift each chart's average normal; undo a chart's gains if that tilts any of its triangles past the bound.
+	gainN := make([][3]float64, numCharts)
+	gained := make([]bool, numCharts)
+	for ti, c := range next {
+		if c == triChart[ti] {
+			continue
+		}
+		gained[c] = true
+		w := max(areas[ti], 1e-12)
+		gainN[c][0] += float64(normals[ti].X) * w
+		gainN[c][1] += float64(normals[ti].Y) * w
+		gainN[c][2] += float64(normals[ti].Z) * w
+	}
+	for c := range numCharts {
+		if !gained[c] {
+			continue
+		}
+		n := [3]float64{sumN[c][0] + gainN[c][0], sumN[c][1] + gainN[c][1], sumN[c][2] + gainN[c][2]}
+		mag := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2])
+		ok := mag > 1e-12
+		if ok {
+			avg := math3d.Vec3{X: float32(n[0] / mag), Y: float32(n[1] / mag), Z: float32(n[2] / mag)}
+			old := 1.0
+			for _, ti := range chartTris[c] {
+				old = min(old, lmuvDot3(dir[c], normals[ti]))
+			}
+			for ti, nc := range next {
+				if nc == c && lmuvDot3(avg, normals[ti]) < min(lmuvSubTexelCos, old)-1e-9 {
+					ok = false
+					break
+				}
+			}
+		}
+		if !ok {
+			for ti, nc := range next {
+				if nc == c && triChart[ti] != c {
+					next[ti] = triChart[ti]
+				}
+			}
+		}
+	}
+	return next, lmuvSplitDisconnected(adj, next)
+}
+
+// lmuvSplitDisconnected gives each edge-connected piece of a chart its own chart, numbered in order of first triangle, and returns the chart count.
+func lmuvSplitDisconnected(adj [][]int, triChart []int) int {
+	out := make([]int, len(triChart))
+	for i := range out {
+		out[i] = -1
+	}
+	n := 0
+	queue := make([]int, 0, 64)
+	for s := range triChart {
+		if out[s] >= 0 {
+			continue
+		}
+		out[s] = n
+		queue = append(queue[:0], s)
+		for head := 0; head < len(queue); head++ {
+			for _, nb := range adj[queue[head]] {
+				if out[nb] < 0 && triChart[nb] == triChart[s] {
+					out[nb] = n
+					queue = append(queue, nb)
+				}
+			}
+		}
+		n++
+	}
+	copy(triChart, out)
+	return n
+}
+
+// lmuvCompactCharts renumbers the charts that own triangles in order of their first triangle and returns their count.
+func lmuvCompactCharts(triChart []int, numCharts int) int {
+	remap := make([]int, numCharts)
+	for i := range remap {
+		remap[i] = -1
+	}
+	n := 0
+	for ti, c := range triChart {
+		if remap[c] < 0 {
+			remap[c] = n
+			n++
+		}
+		triChart[ti] = remap[c]
+	}
+	return n
+}
+
+type lmuvGrowItem struct {
+	cost  float64
+	tri   int
+	chart int
+}
+
+// lmuvGrowHeap orders growth steps by cost, then triangle, then chart, for a deterministic flood.
+type lmuvGrowHeap []lmuvGrowItem
+
+func (h lmuvGrowHeap) Len() int { return len(h) }
+func (h lmuvGrowHeap) Less(i, j int) bool {
+	if h[i].cost != h[j].cost {
+		return h[i].cost < h[j].cost
+	}
+	if h[i].tri != h[j].tri {
+		return h[i].tri < h[j].tri
+	}
+	return h[i].chart < h[j].chart
+}
+func (h lmuvGrowHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
+func (h *lmuvGrowHeap) Push(x any)   { *h = append(*h, x.(lmuvGrowItem)) }
+func (h *lmuvGrowHeap) Pop() any {
+	old := *h
+	it := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return it
+}
+
+// lmuvMergeCharts folds charts into an edge-adjacent neighbour, smallest first, while every triangle of the merged chart stays within the angle bound of its average normal. Region growing strands slivers of one to a few triangles between the charts it grows, each costing a gutter and bleeding at lightmap scale; charts narrower than smallSide in world units merge under the looser cosRelax bound, and those under a texel under lmuvSubTexelCos. Only edges whose two faces are within the angle threshold join charts, so hard edges stay seams, except around charts under a texel, which a lightmap cannot resolve.
+func lmuvMergeCharts(pos []math3d.Vec3, tris [][3]int, adj [][]int, normals []math3d.Vec3, areas []float64, triChart []int, numCharts int, cosLimit, cosRelax, smallSide float64) ([]int, int) {
+	chartTris := make([][]int, numCharts)
+	sumN := make([][3]float64, numCharts)
+	area := make([]float64, numCharts)
+	for ti, c := range triChart {
+		chartTris[c] = append(chartTris[c], ti)
+		w := max(areas[ti], 1e-12)
+		sumN[c][0] += float64(normals[ti].X) * w
+		sumN[c][1] += float64(normals[ti].Y) * w
+		sumN[c][2] += float64(normals[ti].Z) * w
+		area[c] += areas[ti]
+	}
+	// worst returns the smallest cosine between n and the normals of g.
+	worst := func(g []int, n [3]float64) float64 {
+		mag := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2])
+		if mag <= 1e-12 {
+			return -1
+		}
+		avg := math3d.Vec3{X: float32(n[0] / mag), Y: float32(n[1] / mag), Z: float32(n[2] / mag)}
+		w := 1.0
+		for _, ti := range g {
+			w = min(w, lmuvDot3(avg, normals[ti]))
+		}
+		return w
+	}
+	// fits reports whether chart c can join t: c's triangles must be within bound of the merged normal, and t's within the stricter of bound and cosRelax unless they already were not, since region growing tests each triangle against a running average that keeps drifting.
+	fits := func(c, t int, merged [3]float64, bound float64) bool {
+		if worst(chartTris[c], merged) < bound {
+			return false
+		}
+		return worst(chartTris[t], merged) >= min(bound, worst(chartTris[t], sumN[t]))-1e-9
+	}
+
+	order := make([]int, numCharts)
+	for changed := true; changed; {
+		changed = false
+		order = order[:0]
+		for c := range numCharts {
+			if len(chartTris[c]) > 0 {
+				order = append(order, c)
+			}
+		}
+		slices.SortFunc(order, func(a, b int) int {
+			if area[a] != area[b] {
+				return cmp.Compare(area[a], area[b])
+			}
+			return cmp.Compare(a, b)
+		})
+		for _, c := range order {
+			if len(chartTris[c]) == 0 {
+				continue
+			}
+			bound, edge := cosLimit, cosLimit
+			if smallSide > 0 {
+				switch side := lmuvChartMinSide(pos, tris, chartTris[c], sumN[c]); {
+				case side < smallSide/lmuvSmallChartTexels:
+					bound, edge = lmuvSubTexelCos, lmuvSubTexelCos
+				case side < smallSide:
+					bound = cosRelax
+				}
+			}
+			// Neighbours across smooth edges, by shared edge count, larger area, then id.
+			var nbs [][2]int
+			for _, ti := range chartTris[c] {
+				for _, nb := range adj[ti] {
+					t := triChart[nb]
+					if t == c || lmuvDot3(normals[ti], normals[nb]) < edge {
+						continue
+					}
+					if i := slices.IndexFunc(nbs, func(e [2]int) bool { return e[0] == t }); i >= 0 {
+						nbs[i][1]++
+					} else {
+						nbs = append(nbs, [2]int{t, 1})
+					}
+				}
+			}
+			if len(nbs) == 0 {
+				continue
+			}
+			slices.SortFunc(nbs, func(a, b [2]int) int {
+				if a[1] != b[1] {
+					return cmp.Compare(b[1], a[1])
+				}
+				if area[a[0]] != area[b[0]] {
+					return cmp.Compare(area[b[0]], area[a[0]])
+				}
+				return cmp.Compare(a[0], b[0])
+			})
+			for _, e := range nbs {
+				t := e[0]
+				merged := [3]float64{sumN[c][0] + sumN[t][0], sumN[c][1] + sumN[t][1], sumN[c][2] + sumN[t][2]}
+				if !fits(c, t, merged, bound) {
+					continue
+				}
+				for _, ti := range chartTris[c] {
+					triChart[ti] = t
+				}
+				chartTris[t] = append(chartTris[t], chartTris[c]...)
+				chartTris[c] = nil
+				sumN[t] = merged
+				area[t] += area[c]
+				area[c] = 0
+				changed = true
+				break
+			}
+		}
+	}
+
+	return triChart, lmuvCompactCharts(triChart, numCharts)
+}
+
+// lmuvChartMinSide returns the shorter side of the minimum-area bounding rectangle of chart's triangles projected along normal n.
+func lmuvChartMinSide(pos []math3d.Vec3, tris [][3]int, chart []int, n [3]float64) float64 {
+	u, v := lmuvPlaneBasis(n)
+	verts := make([]int, 0, len(chart)*3)
+	for _, ti := range chart {
+		verts = append(verts, tris[ti][0], tris[ti][1], tris[ti][2])
+	}
+	slices.Sort(verts)
+	verts = slices.Compact(verts)
+	pts := make([][2]float64, len(verts))
+	for i, vi := range verts {
+		p := pos[vi]
+		px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)
+		pts[i] = [2]float64{px*u[0] + py*u[1] + pz*u[2], px*v[0] + py*v[1] + pz*v[2]}
+	}
+	angle := lmuvMinAreaOBBAngle(pts)
+	c, s := math.Cos(angle), math.Sin(angle)
+	minX, minY, maxX, maxY := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+	for _, p := range pts {
+		rx, ry := p[0]*c-p[1]*s, p[0]*s+p[1]*c
+		minX, minY = min(minX, rx), min(minY, ry)
+		maxX, maxY = max(maxX, rx), max(maxY, ry)
+	}
+	return min(maxX-minX, maxY-minY)
+}
+
+// lmuvPlaneBasis returns an orthonormal basis (u, v) of the plane perpendicular to n, which need not be normalized; a zero n projects along +Y.
+func lmuvPlaneBasis(n [3]float64) (u, v [3]float64) {
+	nx, ny, nz := n[0], n[1], n[2]
+	mag := math.Sqrt(nx*nx + ny*ny + nz*nz)
+	if mag > 1e-12 {
+		nx, ny, nz = nx/mag, ny/mag, nz/mag
+	} else {
+		nx, ny, nz = 0, 1, 0
+	}
+	var ref [3]float64
+	if math.Abs(ny) < 0.9 {
+		ref = [3]float64{0, 1, 0}
+	} else {
+		ref = [3]float64{1, 0, 0}
+	}
+	ux := ref[1]*nz - ref[2]*ny
+	uy := ref[2]*nx - ref[0]*nz
+	uz := ref[0]*ny - ref[1]*nx
+	umag := math.Sqrt(ux*ux + uy*uy + uz*uz)
+	if umag > 1e-12 {
+		ux, uy, uz = ux/umag, uy/umag, uz/umag
+	} else {
+		ux, uy, uz = 1, 0, 0
+	}
+	return [3]float64{ux, uy, uz}, [3]float64{ny*uz - nz*uy, nz*ux - nx*uz, nx*uy - ny*ux}
 }
 
 type lmuvChartProj struct {
@@ -585,32 +1077,10 @@ func lmuvProjectCharts(pos []math3d.Vec3, tris [][3]int, normals []math3d.Vec3, 
 
 	projs := make([]lmuvChartProj, numCharts)
 	for cid := range numCharts {
-		nx, ny, nz := sumN[cid][0], sumN[cid][1], sumN[cid][2]
-		mag := math.Sqrt(nx*nx + ny*ny + nz*nz)
-		if mag > 1e-12 {
-			nx, ny, nz = nx/mag, ny/mag, nz/mag
-		} else {
-			nx, ny, nz = 0, 1, 0
-		}
 		// Orthonormal basis (uAxis, vAxis) on the plane perpendicular to avgN.
-		var ref [3]float64
-		if math.Abs(ny) < 0.9 {
-			ref = [3]float64{0, 1, 0}
-		} else {
-			ref = [3]float64{1, 0, 0}
-		}
-		ux := ref[1]*nz - ref[2]*ny
-		uy := ref[2]*nx - ref[0]*nz
-		uz := ref[0]*ny - ref[1]*nx
-		umag := math.Sqrt(ux*ux + uy*uy + uz*uz)
-		if umag > 1e-12 {
-			ux, uy, uz = ux/umag, uy/umag, uz/umag
-		} else {
-			ux, uy, uz = 1, 0, 0
-		}
-		vx := ny*uz - nz*uy
-		vy := nz*ux - nx*uz
-		vz := nx*uy - ny*ux
+		uAxis, vAxis := lmuvPlaneBasis(sumN[cid])
+		ux, uy, uz := uAxis[0], uAxis[1], uAxis[2]
+		vx, vy, vz := vAxis[0], vAxis[1], vAxis[2]
 
 		verts := make([]int, 0, len(chartVertSets[cid]))
 		for v := range chartVertSets[cid] {
@@ -899,16 +1369,15 @@ type lmuvSkylineSeg struct {
 	w float64
 }
 
-// lmuvPackCharts finds the maximum uniform world-to-UV scale factor s such that all charts
-// fit inside [packPad, 1-packPad]^2 with at least packPad gutter between every pair of charts.
-func lmuvPackCharts(charts []lmuvChart, padUV, packPad float64) (float64, []lmuvPlacement, error) {
+// lmuvPackCharts finds the maximum uniform world-to-UV scale factor s such that all charts, each at least minSide on both axes, fit in cells of the unit square that keep pad between every pair of charts and pad/2 along the border. Placements are cell corners; a chart starts pad/2 inside its cell.
+func lmuvPackCharts(charts []lmuvChart, pad, minSide float64) (float64, []lmuvPlacement, error) {
 	n := len(charts)
 	if n == 0 {
 		return 1, nil, nil
 	}
-	binSize := 1.0 - packPad
-	usable := 1.0 - 2.0*packPad
-	if usable <= 0 {
+	const binSize = 1.0
+	usable := 1.0 - pad
+	if usable <= minSide {
 		return 0, nil, fmt.Errorf("margin leaves no usable atlas area")
 	}
 
@@ -949,40 +1418,42 @@ func lmuvPackCharts(charts []lmuvChart, padUV, packPad float64) (float64, []lmuv
 	}
 
 	// Quick feasibility check at tiny scale.
-	if _, ok := lmuvTrySkylinePack(charts, order, 1e-9, packPad, binSize); !ok {
-		return 0, nil, fmt.Errorf("%d charts cannot fit with margin %.4f UV", n, padUV)
+	if _, ok := lmuvTrySkylinePack(charts, order, 1e-9, pad, minSide, binSize); !ok {
+		return 0, nil, fmt.Errorf("%d charts cannot fit with a %.4f UV gutter; lower -margin or raise -resolution", n, pad)
 	}
 
 	lo := 0.0
-	if bestPl, ok := lmuvTrySkylinePack(charts, order, hi, packPad, binSize); ok {
+	if bestPl, ok := lmuvTrySkylinePack(charts, order, hi, pad, minSide, binSize); ok {
 		return hi, bestPl, nil
 	}
 	for range lmuvPackBinaryIter {
 		mid := 0.5 * (lo + hi)
-		if _, ok := lmuvTrySkylinePack(charts, order, mid, packPad, binSize); ok {
+		if _, ok := lmuvTrySkylinePack(charts, order, mid, pad, minSide, binSize); ok {
 			lo = mid
 		} else {
 			hi = mid
 		}
 	}
-	placements, ok := lmuvTrySkylinePack(charts, order, lo, packPad, binSize)
+	placements, ok := lmuvTrySkylinePack(charts, order, lo, pad, minSide, binSize)
 	if !ok {
 		return 0, nil, fmt.Errorf("failed to pack %d charts", n)
 	}
 	return lo, placements, nil
 }
 
-func lmuvTrySkylinePack(charts []lmuvChart, order []int, scale, pad, binSize float64) ([]lmuvPlacement, bool) {
+func lmuvTrySkylinePack(charts []lmuvChart, order []int, scale, pad, minSide, binSize float64) ([]lmuvPlacement, bool) {
 	skyline := make([]lmuvSkylineSeg, 1, 32)
 	skyline[0] = lmuvSkylineSeg{x: 0, y: 0, w: binSize}
 	placements := make([]lmuvPlacement, len(charts))
 
 	for _, ci := range order {
 		ch := charts[ci]
-		rw0 := ch.width*scale + pad
-		rh0 := ch.height*scale + pad
-		rw1 := ch.height*scale + pad
-		rh1 := ch.width*scale + pad
+		cw := max(ch.width*scale, minSide)
+		chh := max(ch.height*scale, minSide)
+		rw0 := cw + pad
+		rh0 := chh + pad
+		rw1 := chh + pad
+		rh1 := cw + pad
 
 		bestIdx := -1
 		bestX := 0.0
@@ -1091,13 +1562,13 @@ func lmuvMinTexelGapPx(boxes [][4]float64, res int) float64 {
 		return 0
 	}
 	minGapUV := math.Inf(1)
-	// Border gaps.
+	// Across the border, a chart's neighbour is the chart on the opposite edge of a tiled atlas.
+	minU, minV, maxU, maxV := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
 	for _, b := range boxes {
-		minGapUV = min(minGapUV, b[0])
-		minGapUV = min(minGapUV, b[1])
-		minGapUV = min(minGapUV, 1.0-b[2])
-		minGapUV = min(minGapUV, 1.0-b[3])
+		minU, minV = min(minU, b[0]), min(minV, b[1])
+		maxU, maxV = max(maxU, b[2]), max(maxV, b[3])
 	}
+	minGapUV = min(minGapUV, minU+1-maxU, minV+1-maxV)
 	// Pairwise inter-chart AABB gaps.
 	for i := range boxes {
 		a := boxes[i]

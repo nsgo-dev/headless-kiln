@@ -446,7 +446,7 @@ func LightmapUVFindings(file string, b *scenemodel.Built, res, minGutterPx int, 
 			}
 			ds = append(ds, d)
 		}
-		regen := fmt.Sprintf("regenerate them with kiln lightmapuv -resolution %d -margin %d", res, max(4, minGutterPx+2))
+		regen := fmt.Sprintf("regenerate them with kiln lightmapuv -resolution %d -margin %d", res, max(4, minGutterPx))
 		if !r.HasUVs {
 			sev := diag.Error
 			if static != nil {
