@@ -58,8 +58,8 @@ jobs:
         os: ${{ fromJSON(needs.scope.outputs.os) }}
     # NSGO_TEST_RUNNER=cirun-linux and NSGO_WINDOWS_RUNNER=cirun-windows move the Linux and Windows legs to GCP Spot VMs defined in nsgo-dev/.cirun, outside the organization's 20 shared runners; the run ID suffix ties each VM to its job, and fork pull requests get no repository variables and keep the hosted runners.
     runs-on: ${{ matrix.os == 'ubuntu-latest' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
-    # A hung macOS leg would hold one of the organization's 5 shared macOS runners, and on main the run everything else queues behind, for the default 6 hours. With the build cache of a recent main run the leg takes about 11 minutes; the other legs keep the default.
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 90 || 360 }}
+    # A hung macOS leg would hold one of the organization's 5 shared macOS runners, and on main the run everything else queues behind, for the default 6 hours. With the build cache of a recent main run the leg takes about 11 minutes. The cap sits on the vet and test steps rather than the job: a step that times out still lets the cache save run, so a cold macOS cache (vet alone takes over 70 minutes from scratch) fills over a few runs instead of never being saved. The job cap only backs them up. The other legs keep the default.
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 110 || 360 }}
     defaults:
       run:
         working-directory: apps/kiln
@@ -89,11 +89,13 @@ jobs:
         working-directory: apps
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: Vet
+        timeout-minutes: ${{ runner.os == 'macOS' && 45 || 300 }}
         run: go vet ./...
       - name: Test
+        timeout-minutes: ${{ runner.os == 'macOS' && 45 || 300 }}
         run: go test -timeout 30m ./...
-      # Only main saves, after vet and tests whatever their outcome, so pull requests restore main's cache without filling the repository's 10 GB with their own.
-      - if: github.event_name == 'push' && !cancelled()
+      # Only main saves, after vet and tests whatever their outcome, timeouts included, so pull requests restore main's cache without filling the repository's 10 GB with their own.
+      - if: always() && github.event_name == 'push'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
