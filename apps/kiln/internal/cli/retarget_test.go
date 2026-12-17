@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -550,5 +551,71 @@ shapes:
 		if !ok || !slices.EqualFunc(values, want, func(a, b float32) bool { return math.Abs(float64(a-b)) < 1e-5 }) {
 			t.Fatalf("at %g got %v, want %v", at, values, want)
 		}
+	}
+}
+
+// TestRetargetBoneMap carries the knight's walk through a direct bone map, inline or from a retargetmap pair map file: only the paired bones move, the hips travel unscaled under -no-root-scale, and the moved bones the map leaves out are a retarget-dropped-channel warning.
+func TestRetargetBoneMap(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "human.sculpt.yaml")
+	if err := os.WriteFile(src, []byte(tposeHuman), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	human := filepath.Join(dir, "human.glb")
+	if code, _, stderr := runCapture(t, "sculpt", src, "-o", human); code != ExitOK {
+		t.Fatalf("sculpt human: exit %d\n%s", code, stderr)
+	}
+	pairs := filepath.Join(dir, "pairs.json")
+	if err := os.WriteFile(pairs, []byte(`{"boneMap": {"Hips": "hips", "Spine": "spine", "Chest": "chest", "LeftUpperArm": "upperarm_l", "LeftLowerArm": "lowerarm_l"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	inline := "Hips=hips,Spine=spine,Chest=chest,LeftUpperArm=upperarm_l,LeftLowerArm=lowerarm_l"
+	var docs []*gltf.Document
+	for _, spec := range []string{inline, pairs} {
+		out := filepath.Join(dir, "out.glb")
+		code, st, stderr := runCapture(t, "retarget", "-from", retargetKnight, "-clip", "Walk", "-to", human, "-bone-map", spec, "-no-root-scale", "-o", out, "-json")
+		if code != ExitOK {
+			t.Fatalf("retarget -bone-map %s: exit %d\n%s\n%s", spec, code, st, stderr)
+		}
+		var rr retargetResult
+		decodeOne(t, st, &rr)
+		if len(rr.Bones) != 5 || rr.Bones[0].Role != "" || rr.HipScale != 1 {
+			t.Fatalf("report = %+v, want 5 role-less pairs and hipScale 1", rr.RetargetReport)
+		}
+		if len(rr.Dropped) == 0 || len(rr.Diagnostics) != 1 || rr.Diagnostics[0].Code != diag.CodeRetargetDropped || !strings.Contains(rr.Diagnostics[0].Message, "-bone-map") {
+			t.Fatalf("diagnostics = %+v, dropped %v; want the unpaired legs dropped", rr.Diagnostics, rr.Dropped)
+		}
+		doc, err := gltf.LoadFS(os.DirFS(dir), "out.glb")
+		if err != nil {
+			t.Fatal(err)
+		}
+		docs = append(docs, doc)
+	}
+	if !reflect.DeepEqual(docs[0].Animations, docs[1].Animations) {
+		t.Error("the inline map and the pair map file write different clips")
+	}
+	var walk *gltf.Animation
+	for i := range docs[0].Animations {
+		if docs[0].Animations[i].Name == "Walk" {
+			walk = &docs[0].Animations[i]
+		}
+	}
+	if walk == nil {
+		t.Fatal("no Walk clip")
+	}
+	moved := map[string]bool{}
+	for _, ch := range walk.Channels {
+		moved[docs[0].Nodes[ch.TargetNode].Name+" "+string(ch.Path)] = true
+	}
+	for _, want := range []string{"hips translation", "hips rotation", "lowerarm_l rotation"} {
+		if !moved[want] {
+			t.Errorf("no %s channel in %v", want, moved)
+		}
+	}
+	if len(moved) != 6 {
+		t.Errorf("channels %v, want the five paired bones and the hips' travel", moved)
+	}
+	if code, _, _ := runCapture(t, "retarget", "-from", retargetKnight, "-to", human, "-bone-map", inline, "-map", pairs); code != ExitUsage {
+		t.Errorf("-bone-map with -map: exit %d, want a usage error", code)
 	}
 }

@@ -19,7 +19,7 @@ import (
 var retargetCommand = &command{
 	name:    "retarget",
 	args:    "-from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>",
-	summary: "Transfer humanoid motion, clip events and named morph targets from glTF or motion from BVH onto another humanoid rig",
+	summary: "Transfer motion, clip events and named morph targets from glTF or motion from BVH onto another rig, by humanoid role or a direct bone map",
 	define:  defineRetarget,
 }
 
@@ -36,8 +36,10 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		from, to, out    string
 		mapFile, fromMap string
+		boneMapSpec      string
 		clips            string
 		fps              int
+		noRootScale      bool
 		asJSON           bool
 	)
 	fs.StringVar(&from, "from", "", "source model `file` (.glb or .gltf) whose animations to carry over, or a .bvh motion capture")
@@ -46,6 +48,8 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clips, "clip", "", "comma-separated source clip `names` (default every named clip); for a .bvh, the name its motion is written as (default the file's stem)")
 	fs.StringVar(&mapFile, "map", "auto", "target bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the target's bones")
 	fs.StringVar(&fromMap, "from-map", "auto", "source bone map: auto, or a boneMap YAML `file`")
+	fs.StringVar(&boneMapSpec, "bone-map", "", "direct source-to-target bone `map` for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -map file")
+	fs.BoolVar(&noRootScale, "no-root-scale", false, "move the root as far as the source's does instead of scaling its travel by the ratio of rest root heights")
 	fs.IntVar(&fps, "fps", 30, "keyframes per `second` of the written clips")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -74,6 +78,9 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if fps < 1 || fps > 240 {
 			return usagef("-fps must be 1 to 240, got %d", fps)
 		}
+		if boneMapSpec != "" && (mapFile != "auto" || fromMap != "auto") {
+			return usagef("-bone-map replaces -map and -from-map")
+		}
 		doc := retargetResult{result: result{Version: jsonVersion, Command: "retarget"}, From: from, To: to}
 		fail := func(err error) error {
 			doc.Error = err.Error()
@@ -87,7 +94,14 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", to, err))
 		}
-		opts := anim.RetargetOptions{FPS: fps}
+		opts := anim.RetargetOptions{FPS: fps, NoRootScale: noRootScale}
+		if boneMapSpec != "" {
+			bm, err := loadRetargetBoneMap(boneMapSpec)
+			if err != nil {
+				return fail(err)
+			}
+			opts.BoneMap = &bm
+		}
 		if clips != "" {
 			for c := range strings.SplitSeq(clips, ",") {
 				if c = strings.TrimSpace(c); c != "" {
@@ -142,7 +156,7 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 				Fix:     "name the bone in a boneMap file passed with -from-map, or ignore it when the source rig has no such bone"})
 		}
 		if len(rep.Dropped) > 0 {
-			doc.Diagnostics = append(doc.Diagnostics, droppedDiagnostic(from, rep.Dropped))
+			doc.Diagnostics = append(doc.Diagnostics, droppedDiagnostic(from, rep.Dropped, opts.BoneMap != nil))
 		}
 		outBytes, replaced, err := scene.AppendGLBAnimations(glb, anims)
 		if err != nil {
@@ -163,8 +177,33 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// droppedDiagnostic warns that the source clips move bones whose motion the written clips leave out, listing them: those with no humanoid role first, then those whose role the target does not map.
-func droppedDiagnostic(from string, dropped []anim.RetargetDropped) diag.Diagnostic {
+// loadRetargetBoneMap reads -bone-map: inline pairs when it holds an =, a file otherwise.
+func loadRetargetBoneMap(spec string) (anim.RetargetBoneMap, error) {
+	if strings.Contains(spec, "=") {
+		return anim.ParseRetargetBoneMap(spec)
+	}
+	data, err := os.ReadFile(spec)
+	if err != nil {
+		return anim.RetargetBoneMap{}, err
+	}
+	m, err := anim.DecodeRetargetBoneMap(data)
+	if err != nil {
+		return m, fmt.Errorf("%s: %w", spec, err)
+	}
+	return m, nil
+}
+
+// droppedDiagnostic warns that the source clips move bones whose motion the written clips leave out, listing them: those with no humanoid role first, then those whose role the target does not map, or under a direct bone map those it leaves out.
+func droppedDiagnostic(from string, dropped []anim.RetargetDropped, direct bool) diag.Diagnostic {
+	if direct {
+		names := make([]string, len(dropped))
+		for i, d := range dropped {
+			names[i] = d.Bone
+		}
+		return diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeRetargetDropped, Stage: diag.StageAnim, File: from,
+			Message: fmt.Sprintf("the source clips move %d bones the -bone-map leaves out, whose motion is not carried over: %s", len(dropped), listNames(names, 12)),
+			Fix:     "pair the bones with target bones in -bone-map, or ignore them when the target has no such bones"}
+	}
 	var noRole, noTarget []string
 	for _, d := range dropped {
 		if d.Role == "" {

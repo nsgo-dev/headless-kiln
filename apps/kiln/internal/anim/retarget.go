@@ -26,11 +26,15 @@ type RetargetOptions struct {
 	Clips []string
 	// FPS is the rate the clips are resampled at.
 	FPS int
+	// BoneMap, when set, pairs source and target bones directly instead of by humanoid role, and SourceMap and TargetMap must be nil.
+	BoneMap *RetargetBoneMap
+	// NoRootScale moves the root as far as the source's does instead of scaling its travel by the ratio of rest root heights.
+	NoRootScale bool
 }
 
-// RetargetBone is one humanoid role both rigs map.
+// RetargetBone is one humanoid role both rigs map, or with no Role one pair of a direct bone map.
 type RetargetBone struct {
-	Role   string `json:"role"`
+	Role   string `json:"role,omitempty"`
 	Source string `json:"source"`
 	Target string `json:"target"`
 }
@@ -53,12 +57,14 @@ type RetargetDropped struct {
 // RetargetReport says what Retarget mapped and wrote.
 type RetargetReport struct {
 	Bones []RetargetBone `json:"bones"`
+	// Chains are the direct bone map's chains, each spread over its target chain.
+	Chains []RetargetChain `json:"chains,omitempty"`
 	// SourceOnly and TargetOnly are the roles only one rig maps, whose motion is lost or which keep their rest pose.
 	SourceOnly []string `json:"sourceOnly,omitempty"`
 	TargetOnly []string `json:"targetOnly,omitempty"`
 	// Dropped lists, in source rig order, the source bones a written clip moves away from their rest pose that map to no humanoid role or to one the target does not map, whose motion is therefore lost.
 	Dropped []RetargetDropped `json:"dropped,omitempty"`
-	// HipScale scales the hips' travel: the target's rest hip height over the source's, or 1 when either rig maps no Hips.
+	// HipScale scales the hips' travel: the target's rest hip height over the source's, or 1 when either rig maps no Hips or the scale is turned off. A direct bone map's root, its shallowest mapped source bone, stands in for the hips.
 	HipScale float64        `json:"hipScale"`
 	Clips    []RetargetClip `json:"clips"`
 }
@@ -191,6 +197,12 @@ func retarget(src retargetSource, dst *gltf.Document, o RetargetOptions) ([]scen
 	if err != nil {
 		return nil, rep, fmt.Errorf("retarget: target: %w", err)
 	}
+	if o.BoneMap != nil {
+		if o.SourceMap != nil || o.TargetMap != nil {
+			return nil, rep, errors.New("retarget: a direct bone map replaces the humanoid source and target maps")
+		}
+		return retargetDirect(src, dst, tr, o)
+	}
 	sMap, err := boneMap(src.doc, sr, o.SourceMap, "source")
 	if err != nil {
 		return nil, rep, err
@@ -225,7 +237,62 @@ func retarget(src retargetSource, dst *gltf.Document, o RetargetOptions) ([]scen
 	if h, ok := tMap.Bones["Hips"]; ok {
 		hips, _ = tr.BoneIndex(h)
 	}
+	anims, moved, err := retargetClips(src, dst, tr, sMap, tMap, o, &rep, func(*retargetSourceClip) int { return hips })
+	if err != nil {
+		return nil, rep, err
+	}
+	rep.Dropped = droppedBones(sr, sMap, rep.Bones, moved)
+	return anims, rep, nil
+}
 
+// retargetDirect retargets through a direct bone map. The root role carries root motion only in a clip that moves none of the source root's ancestors, since its world travel would otherwise detach the target root from a parent that stays at rest.
+func retargetDirect(src retargetSource, dst *gltf.Document, tr *anim3d.Rig, o RetargetOptions) ([]scene.GLBNodeAnimation, RetargetReport, error) {
+	var rep RetargetReport
+	sr := src.rig
+	sMap, tMap, bones, chains, err := directBoneMaps(sr, tr, o.BoneMap)
+	if err != nil {
+		return nil, rep, err
+	}
+	rep.Bones, rep.Chains = bones, chains
+	srcRoot, dstRoot := -1, -1
+	if len(sMap.Roles) > 0 {
+		srcRoot, _ = sr.BoneIndex(sMap.Bones[sMap.Roles[0].Name])
+		dstRoot, _ = tr.BoneIndex(tMap.Bones[sMap.Roles[0].Name])
+	}
+	anims, moved, err := retargetClips(src, dst, tr, sMap, tMap, o, &rep, func(sc *retargetSourceClip) int {
+		if srcRoot < 0 {
+			return -1
+		}
+		clipMoved := make([]bool, sr.JointCount())
+		markMoved(sc.clip, sr, clipMoved)
+		if ancestorMoved(sr, srcRoot, clipMoved) {
+			return -1
+		}
+		return dstRoot
+	})
+	if err != nil {
+		return nil, rep, err
+	}
+	mapped := map[string]bool{}
+	for s := range o.BoneMap.Bones {
+		mapped[s] = true
+	}
+	for _, c := range chains {
+		for _, b := range c.Source {
+			mapped[b] = true
+		}
+	}
+	for _, name := range rigBones(sr) {
+		if j, _ := sr.BoneIndex(name); moved[j] && !mapped[name] {
+			rep.Dropped = append(rep.Dropped, RetargetDropped{Bone: name})
+		}
+	}
+	return anims, rep, nil
+}
+
+// retargetClips retargets every wanted source clip through sMap and tMap, adding them to rep; rootOf names the target joint whose translation a clip writes when it carries root motion, or -1. It also returns the source joints any written clip moves.
+func retargetClips(src retargetSource, dst *gltf.Document, tr *anim3d.Rig, sMap, tMap *anim3d.BoneMap, o RetargetOptions, rep *RetargetReport, rootOf func(*retargetSourceClip) int) ([]scene.GLBNodeAnimation, []bool, error) {
+	sr := src.rig
 	wantClip := map[string]bool{}
 	for _, c := range o.Clips {
 		wantClip[c] = true
@@ -233,36 +300,43 @@ func retarget(src retargetSource, dst *gltf.Document, o RetargetOptions) ([]scen
 	var anims []scene.GLBNodeAnimation
 	found := map[string]bool{}
 	moved := make([]bool, sr.JointCount())
-	for _, sc := range src.clips {
+	for i := range src.clips {
+		sc := &src.clips[i]
 		if len(wantClip) > 0 && !wantClip[sc.name] {
 			continue
 		}
 		found[sc.name] = true
 		if sc.err != nil {
-			return nil, rep, fmt.Errorf("retarget: clip %q: %w", sc.name, sc.err)
+			return nil, nil, fmt.Errorf("retarget: clip %q: %w", sc.name, sc.err)
 		}
 		if sc.play != nil {
 			if err := sc.play(); err != nil {
-				return nil, rep, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
+				return nil, nil, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
 			}
 		}
 		markMoved(sc.clip, sr, moved)
 		out, urep, err := anim3d.RetargetWithReport(sc.clip, sr, tr, sMap, tMap, anim3d.RetargetOptions{FrameRate: float32(o.FPS), Sampler: sc.sampler})
 		if err != nil {
-			return nil, rep, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
+			return nil, nil, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
 		}
 		rep.HipScale = float64(urep.RootScale)
 		root := -1
 		if urep.RootMotion {
-			root = hips
+			root = rootOf(sc)
 		}
 		an := glbAnimation(out, root)
 		an.Name = sc.name
+		if o.NoRootScale {
+			if err := unscaleRootTravel(&an, tr, root, urep.RootScale); err != nil {
+				return nil, nil, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
+			}
+			rep.HipScale = 1
+		}
 		var morphs int
 		if sc.animation != nil {
 			morphs, err = retargetMorphs(&an, src.doc, dst, sc.animation)
 			if err != nil {
-				return nil, rep, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
+				return nil, nil, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
 			}
 		}
 		anims = append(anims, an)
@@ -280,13 +354,12 @@ func retarget(src retargetSource, dst *gltf.Document, o RetargetOptions) ([]scen
 		for _, c := range src.clips {
 			have = append(have, c.name)
 		}
-		return nil, rep, fmt.Errorf("retarget: the source has no clip %v (it has %v)", missing, have)
+		return nil, nil, fmt.Errorf("retarget: the source has no clip %v (it has %v)", missing, have)
 	}
 	if len(anims) == 0 {
-		return nil, rep, errors.New("retarget: the source has no named animation")
+		return nil, nil, errors.New("retarget: the source has no named animation")
 	}
-	rep.Dropped = droppedBones(sr, sMap, rep.Bones, moved)
-	return anims, rep, nil
+	return anims, moved, nil
 }
 
 // markMoved sets moved[j] for every source joint a key of clip turns, moves or scales away from its rest transform. A track that only holds the rest pose, as exporters write for every bone, loses nothing when it is not carried over.
