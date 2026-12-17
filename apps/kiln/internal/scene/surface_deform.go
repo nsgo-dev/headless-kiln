@@ -146,7 +146,7 @@ func SurfaceDeform(bound, target *scenemodel.Built, opts SurfaceDeformOptions) (
 		}
 		var targets [][]sdefMorphOut
 		for _, def := range deformed {
-			targets = append(targets, sdefMorphTargets(verts, tgt, def, opts.Strength))
+			targets = append(targets, sdefMorphTargets(verts, tgt, def, opts.Strength, nil))
 		}
 		if rep.Morphs, rep.MaxDisplacement, err = sdefWriteMorphs(bound, verts, names, targets); err != nil {
 			return rep, err
@@ -514,13 +514,15 @@ func sdefRebaseMorphs(b *scenemodel.Built) error {
 	return nil
 }
 
-// sdefMorphOut is one bound vertex's morph delta in its part's bind space and its world displacement.
+// sdefMorphOut is one bound vertex's morph delta in its part's bind space and its world length, and the whole world displacement the target's deformation gives it.
 type sdefMorphOut struct {
 	pos, nrm math3d.Vec3
 	world    float64
+	disp     [3]float64
 }
 
-func sdefMorphTargets(verts []sdefVertex, tgt *sdefTarget, def [][3]float64, strength float64) []sdefMorphOut {
+// sdefMorphTargets returns each bound vertex's morph delta following def, less, when less is not nil, the world displacement less gives every vertex by other means, such as bone offsets.
+func sdefMorphTargets(verts []sdefVertex, tgt *sdefTarget, def [][3]float64, strength float64, less [][3]float64) []sdefMorphOut {
 	disp, nrm, _ := sdefEvaluate(verts, tgt, def, strength)
 	out := make([]sdefMorphOut, len(verts))
 	for i := range verts {
@@ -528,8 +530,13 @@ func sdefMorphTargets(verts []sdefVertex, tgt *sdefTarget, def [][3]float64, str
 		if sv.binds == nil {
 			continue
 		}
-		out[i].pos = sdefF32(sdefMulVec(sv.inv, disp[i]))
-		out[i].world = norm3(disp[i])
+		out[i].disp = disp[i]
+		d := disp[i]
+		if less != nil {
+			d = sub3(d, less[i])
+		}
+		out[i].pos = sdefF32(sdefMulVec(sv.inv, d))
+		out[i].world = norm3(d)
 		if sv.hasN {
 			p := &sv.d.Parts[sv.pi]
 			out[i].nrm = sdefLocalNormal(sv, nrm[i]).Sub(p.Mesh.Normals[sv.vi])
@@ -654,7 +661,7 @@ func sdefClip(bound, target *scenemodel.Built, tgt *sdefTarget, verts []sdefVert
 			return err
 		}
 		def := sdefWorldPositions(tgt.parts, tgt.n, true)
-		outs = append(outs, sdefMorphTargets(verts, tgt, def, opts.Strength))
+		outs = append(outs, sdefMorphTargets(verts, tgt, def, opts.Strength, nil))
 		names[f] = fmt.Sprintf("%s_%03d", opts.Clip, f)
 		times[f] = float32(ts)
 	}

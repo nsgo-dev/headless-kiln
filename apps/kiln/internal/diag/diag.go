@@ -220,6 +220,7 @@ const (
 	CodeShapeSetMisnamed  = "shape-set-misnamed"
 	CodeShapeBlendSkipped = "shape-blend-skipped"
 	CodeShapePoseUnused   = "shape-pose-unused"
+	CodeShapeNoOffsets    = "shape-no-offsets"
 
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"

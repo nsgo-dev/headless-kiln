@@ -81,8 +81,10 @@ func RegionShapeDelta(regions []ShapeRegion) func(p [3]float64) [3]float64 {
 type ShapeDelta struct {
 	Name  string
 	Delta func(p [3]float64) [3]float64
-	// Exact gives, for the parts it names, each vertex's world displacement instead of Delta's, for parts such as a closed eyelid folded away at rest, whose vertices share their rest positions. Their normals stay as they are.
+	// Exact gives, for the parts it names, each vertex's world displacement instead of Delta's, for parts such as a closed eyelid folded away at rest, whose vertices share their rest positions. Their normals stay as they are unless TurnExact is set.
 	Exact map[*scenemodel.Part][][3]float64
+	// TurnExact turns the normals of the Exact parts as the moved surface turns, as Delta's are, for displacements given per vertex because they depend on more than the rest position, such as skin weights.
+	TurnExact bool
 }
 
 // AddShapeDeltas adds to b one morph target per shape, moving every visible vertex by the shape's displacement of its rest world position, carried into the part's own space as AddMorphShape carries a deformed copy's, with normals turned as the moved surface turns. Every drawable a shape moves gets all the shapes, in order, those that leave it still at zero, so one rig drives every part; a drawable none moves gets none. A shape may move nothing when allowEmpty is set, as viseme_sil does by definition.
@@ -145,7 +147,7 @@ func AddShapeDeltas(b *scenemodel.Built, shapes []ShapeDelta, allowEmpty bool) (
 			}
 			if any {
 				moved[dp.d] = true
-				if !isExact {
+				if !isExact || s.TurnExact {
 					t.Normals = turnedNormals(p.Mesh.Positions, p.Mesh.Normals, p.Mesh.Indices, t.Positions)
 				}
 			}
@@ -243,16 +245,17 @@ func vertexNormals(pos []math3d.Vec3, idx []uint32) []math3d.Vec3 {
 	return out
 }
 
-// ParseFaceShapeSets splits a comma-separated list of preset sets.
-func ParseFaceShapeSets(s string) ([]string, error) {
+// ParseShapePresets splits a comma-separated list of preset sets: the face sets, FaceShapeSets, and BodyShapeSet.
+func ParseShapePresets(s string) ([]string, error) {
+	known := append(slices.Clone(FaceShapeSets), BodyShapeSet)
 	var out []string
 	for _, f := range strings.Split(s, ",") {
 		f = strings.ToLower(strings.TrimSpace(f))
 		if f == "" {
 			continue
 		}
-		if !slices.Contains(FaceShapeSets, f) {
-			return nil, fmt.Errorf("unknown shape preset %q, want %s", f, strings.Join(FaceShapeSets, " or "))
+		if !slices.Contains(known, f) {
+			return nil, fmt.Errorf("unknown shape preset %q, want %s", f, strings.Join(known, ", "))
 		}
 		if slices.Contains(out, f) {
 			return nil, fmt.Errorf("shape preset %q is given twice", f)
@@ -260,7 +263,7 @@ func ParseFaceShapeSets(s string) ([]string, error) {
 		out = append(out, f)
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("name a shape preset: %s", strings.Join(FaceShapeSets, " or "))
+		return nil, fmt.Errorf("name a shape preset: %s", strings.Join(known, ", "))
 	}
 	return out, nil
 }

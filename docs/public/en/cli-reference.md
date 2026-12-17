@@ -1356,10 +1356,10 @@ kiln sculpt [flags] <file.sculpt.yaml>
 
 ## kiln shape
 
-Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, save a pose as a shape and bake a pose library into the ARKit or viseme set.
+Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, propagate body sliders to outfits, save a pose as a shape and bake a pose library into the ARKit or viseme set.
 
 ```sh
-kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose|from-poses <model.glb>
+kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses <model.glb>
 ```
 
 | Flag | Default | Description |
@@ -1367,7 +1367,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-add` |  | blend: add -factor times -blend-from's offset to -target instead of interpolating toward it |
 | `-anim name` |  | corrective: embedded glTF animation clip name or animation YAML \`file\` to pose the rig |
 | `-bake` |  | mix: bake blended morph deltas into the base mesh instead of adding a new morph target |
-| `-bind-max-dist metres` |  | transfer: leave model vertices farther than this many metres from the source unbound and unmoved (0 binds all) |
+| `-bind-max-dist metres` |  | transfer, propagate: leave model vertices farther than this many metres from the source unbound and unmoved (0 binds all) |
 | `-blend-from name` |  | blend: morph target name blended into -target (Blender's Blend from Shape) |
 | `-clip clip` |  | from-pose: embedded glTF animation clip to pose the rig with |
 | `-drop names` |  | prune: comma-separated morph target names to remove |
@@ -1384,9 +1384,10 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-max-delta metres` |  | normalize: clamp each vertex delta magnitude to at most metres |
 | `-mode mode` | `cosine` | split: midline falloff curve mode: cosine or linear |
 | `-name name` |  | mix, mirror, corrective, from-pose: output morph target name (from-pose default \<clip>\_\<time>) |
-| `-names names` |  | join: comma-separated morph target names, one per -from (default each file's name) |
+| `-names names` |  | join: comma-separated morph target names, one per -from (default each file's name); propagate: comma-separated name patterns, path.Match globs, of the body's morph targets to carry (default body\_\*) |
 | `-normals` |  | join: also write NORMAL deltas |
 | `-o file` |  | output GLB file (default out/\<name>-\<op>.glb) |
+| `-o-dir directory` | `out` | propagate: directory the outfits are written to, each as \<name>.glb |
 | `-poses source` |  | from-poses: pose source: a pose library directory of \*.pose.yaml files named after their poses, or an embedded clip\[@marker,...\] whose markers name the poses (without markers, its key times name the set's shapes in order) |
 | `-relative-to [clip@]seconds` |  | from-pose: \[clip@\]seconds of the pose the shape is relative to (default the rest pose; clip defaults to -clip) |
 | `-scale factor` | `1` | normalize: multiply morph target deltas by factor |
@@ -1401,6 +1402,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-target name` |  | split, mirror: source morph target name; blend: morph target to change; normalize: optional comma-separated target names (empty affects all) |
 | `-threshold metres` |  | prune: remove morph targets whose max vertex delta is \<= metres |
 | `-time seconds` |  | from-pose: pose time in seconds on -clip |
+| `-to models` |  | propagate: comma-separated outfit models (.glb, .gltf, .obj, .stl or \*.scene.yaml) at the body's rest pose that receive the body's morph targets |
 | `-tolerance metres` | `0.0001` | join -match position: farthest a model vertex may lie from its source vertex, in metres |
 | `-weights name=weight` |  | mix: comma-separated name=weight pairs to blend (e.g. smile=0.6,browUp=0.4) |
 
