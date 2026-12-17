@@ -34,9 +34,9 @@ type NLAOptions struct {
 	Base string
 	// Overlay names the animation clip layered onto Base.
 	Overlay string
-	// Mode is NLAModeReplace (default) or NLAModeAdd.
+	// Mode is one of NLAModes; empty means NLAModeReplace.
 	Mode string
-	// AddRef selects the reference pose subtracted for additive deltas: NLAAddRefFirst (default) or NLAAddRefRest.
+	// AddRef selects the reference pose the add, subtract and combine modes measure the overlay against: NLAAddRefFirst or NLAAddRefRest. Empty means rest for combine, as Blender measures from the rest pose, and first otherwise.
 	AddRef string
 	// Mask restricts the layer to a preset (upper_body, lower_body, arms, head, spine, all) or comma-separated bone names. Empty masks all bones.
 	Mask string
@@ -53,26 +53,29 @@ type NLAOptions struct {
 	// EaseIn and EaseOut are smoothstep ramp durations at the start and end of the overlay span in seconds.
 	EaseIn  float64
 	EaseOut float64
+	// Influence, when set, animates the layer influence over the output timeline in place of Weight, EaseIn and EaseOut, like Blender's animated strip influence.
+	Influence []NLAInfluenceKey
 	// Repeat is how many times Overlay repeats consecutively (>= 1).
 	Repeat int
 }
 
 // NLAReport describes what LayerClips produced.
 type NLAReport struct {
-	Base        string      `json:"base"`
-	Overlay     string      `json:"overlay"`
-	Mode        string      `json:"mode"`
-	AddRef      string      `json:"addRef,omitempty"`
-	Mask        string      `json:"mask,omitempty"`
-	MaskedBones []string    `json:"maskedBones,omitempty"`
-	Duration    float64     `json:"duration"`
-	Frames      int         `json:"frames"`
-	Offset      float64     `json:"offset,omitempty"`
-	Weight      float64     `json:"weight"`
-	EaseIn      float64     `json:"easeIn,omitempty"`
-	EaseOut     float64     `json:"easeOut,omitempty"`
-	Repeat      int         `json:"repeat"`
-	Events      []GaitEvent `json:"events,omitempty"`
+	Base        string            `json:"base"`
+	Overlay     string            `json:"overlay"`
+	Mode        string            `json:"mode"`
+	AddRef      string            `json:"addRef,omitempty"`
+	Mask        string            `json:"mask,omitempty"`
+	MaskedBones []string          `json:"maskedBones,omitempty"`
+	Duration    float64           `json:"duration"`
+	Frames      int               `json:"frames"`
+	Offset      float64           `json:"offset,omitempty"`
+	Weight      float64           `json:"weight"`
+	EaseIn      float64           `json:"easeIn,omitempty"`
+	EaseOut     float64           `json:"easeOut,omitempty"`
+	Repeat      int               `json:"repeat"`
+	Influence   []NLAInfluenceKey `json:"influence,omitempty"`
+	Events      []GaitEvent       `json:"events,omitempty"`
 }
 
 // ResolveBoneMask parses a mask specification (empty/"all", a humanoid preset, or comma-separated bone names) into a per-joint boolean mask and the sorted list of matched bone names in rig order.
@@ -232,7 +235,7 @@ func findRigBone(rig *anim3d.Rig, m *anim3d.BoneMap, name string) (int, bool) {
 	return -1, false
 }
 
-// LayerClips composites Overlay onto Base using NLA-style replace or additive blending with bone masking, offset, repeat and ease-in/ease-out envelopes.
+// LayerClips composites Overlay onto Base with a Blender NLA blend mode (NLAModes), bone masking, offset, repeat and either ease-in/ease-out envelopes or an animated influence curve.
 func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLAReport, error) {
 	mode := o.Mode
 	if mode == "" {
@@ -241,6 +244,9 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 	addRef := o.AddRef
 	if addRef == "" {
 		addRef = NLAAddRefFirst
+		if mode == NLAModeCombine {
+			addRef = NLAAddRefRest
+		}
 	}
 	repeat := o.Repeat
 	if repeat == 0 {
@@ -257,15 +263,19 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 		EaseOut: r6(o.EaseOut),
 		Repeat:  repeat,
 	}
-	if mode == NLAModeAdd {
+	if nlaUsesRef(mode) {
 		rep.AddRef = addRef
+	}
+	if len(o.Influence) > 0 {
+		rep.Influence = o.Influence
+		rep.Weight = r6(nlaPeakInfluence(o.Influence))
 	}
 	var none scene.GLBNodeAnimation
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip layer: fps must be positive")
 	}
-	if mode != NLAModeReplace && mode != NLAModeAdd {
-		return none, rep, fmt.Errorf("clip layer: unknown mode %q (want replace or add)", mode)
+	if !slices.Contains(NLAModes, mode) {
+		return none, rep, fmt.Errorf("clip layer: unknown mode %q (want %s)", mode, strings.Join(NLAModes, ", "))
 	}
 	if addRef != NLAAddRefFirst && addRef != NLAAddRefRest {
 		return none, rep, fmt.Errorf("clip layer: unknown add-ref %q (want first or rest)", addRef)
@@ -284,6 +294,13 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 	}
 	if repeat < 1 {
 		return none, rep, fmt.Errorf("clip layer: repeat must be at least 1, got %d", repeat)
+	}
+	if len(o.Influence) > 0 && (o.EaseIn > 0 || o.EaseOut > 0) {
+		return none, rep, errors.New("clip layer: an influence curve replaces ease-in and ease-out")
+	}
+	weight := o.Weight
+	if len(o.Influence) > 0 {
+		weight = nlaPeakInfluence(o.Influence)
 	}
 
 	baseIdx := findAnimationIndex(doc, o.Base)
@@ -353,7 +370,7 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 	}
 
 	var addRefPose []math3d.Transform
-	if mode == NLAModeAdd {
+	if nlaUsesRef(mode) {
 		if addRef == NLAAddRefRest {
 			addRefPose = rp.restLocal
 		} else {
@@ -363,7 +380,7 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 
 	// overlayAt returns the overlay's local sample time and effective influence weight at output time t.
 	overlayAt := func(t float64) (float64, float32) {
-		if o.Weight <= 0 {
+		if weight <= 0 {
 			return 0, 0
 		}
 		u := t - o.Offset
@@ -372,6 +389,10 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 		}
 		u = min(span, max(0, u))
 		env := 1.0
+		w := o.Weight
+		if len(o.Influence) > 0 {
+			w = sampleNLAInfluence(o.Influence, t)
+		}
 		if o.EaseIn > 0 && u < o.EaseIn {
 			env *= smoothstep(0, o.EaseIn, u)
 		}
@@ -386,7 +407,7 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 				overT = math.Mod(u, overDur)
 			}
 		}
-		return overT, float32(o.Weight * env)
+		return overT, float32(w * env)
 	}
 
 	c := sampledClip{times: frameTimes(dur, o.FPS)}
@@ -415,6 +436,12 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 					delta = math3d.Quat{X: -delta.X, Y: -delta.Y, Z: -delta.Z, W: -delta.W}
 				}
 				out[j].Rot = math3d.QuatIdentity().Slerp(delta, w).Norm().Mul(b.Rot.Norm()).Norm()
+			} else if mode != NLAModeReplace {
+				var ref math3d.Transform
+				if addRefPose != nil {
+					ref = addRefPose[j]
+				}
+				out[j] = blendNLAExtra(mode, b, ov, ref, w)
 			} else {
 				out[j].Pos = b.Pos.Lerp(ov.Pos, w)
 				out[j].Scale = b.Scale.Lerp(ov.Scale, w)
@@ -443,7 +470,7 @@ func LayerClips(doc *gltf.Document, o NLAOptions) (scene.GLBNodeAnimation, NLARe
 			})
 		}
 	}
-	if o.Weight > 0 {
+	if weight > 0 {
 		for r := range repeat {
 			shift := o.Offset + float64(r)*overDur
 			for _, ev := range overClip.Events {
@@ -485,7 +512,7 @@ func layerMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, baseIdx, overI
 			continue
 		}
 		var ref []float32
-		if mode == NLAModeAdd {
+		if nlaUsesRef(mode) {
 			if addRef == NLAAddRefRest {
 				ref = slices.Clone(rest)
 			} else {
@@ -513,6 +540,12 @@ func layerMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, baseIdx, overI
 				for i := range a {
 					if mode == NLAModeAdd {
 						a[i] += (b[i] - ref[i]) * w
+					} else if mode != NLAModeReplace {
+						var r float32
+						if ref != nil {
+							r = ref[i]
+						}
+						a[i] = blendNLAMorphExtra(mode, a[i], b[i], r, w)
 					} else {
 						a[i] = math3d.Lerp(a[i], b[i], w)
 					}

@@ -2063,7 +2063,7 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|cr
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add t:name[:payload]` |  | events: comma-separated t:name\[:payload\] events to insert, t in seconds or frames at -fps with an f suffix, e.g. 0.25:hit\_start,12f:hit\_end:heavy |
-| `-add-ref first` | `first` | layer, mix (-mode add): additive delta reference pose, first (overlay frame 0) or rest (rig rest pose) |
+| `-add-ref first` | `first` | layer, mix (-mode add, subtract, combine): reference pose the overlay is measured against, first (overlay frame 0) or rest (rig rest pose); combine defaults to rest |
 | `-anchor hips` | `hips` | join or loop: align hips, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing |
 | `-arm-swing degrees` |  | walk, run: degrees the arms swing either side of hanging (default 18 walking, 32 running) |
 | `-at seconds` |  | search: query time in seconds within -from |
@@ -2099,6 +2099,7 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|cr
 | `-hitstop-at 0..1` | `0.5` | speedcurve (-curve hitstop): normalized source time in 0..1 where the hitstop hold occurs |
 | `-hitstop-hold seconds` | `0.15` | speedcurve (-curve hitstop): hitstop freeze duration in seconds |
 | `-in-place` |  | walk, run, strafe\_l, strafe\_r: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump, dodge: stay at the origin |
+| `-influence time:value,...` |  | layer, mix: animated layer influence, time:value,... keys (or ;-separated) in output seconds and 0..1, linear between keys and held outside them, in place of -weight, -ease-in and -ease-out |
 | `-intensity factor` | `1` | attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe\_l, strafe\_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol\_look, guard\_salute, pickup\_ground: factor scaling how far the body moves from standing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-land both` | `both` | jump: both feet land together, or one, the -side foot first and the other a few frames later |
@@ -2108,7 +2109,7 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|cr
 | `-mask names` |  | layer, mix, curve: bone mask preset (upper\_body, lower\_body, arms, head, spine, all) or comma-separated bone names |
 | `-mask-children` | `true` | layer, mix, curve: expand explicit bones in -mask to their hierarchy descendants |
 | `-match seconds` |  | join: search up to seconds into the next clip for the closest pose and motion, trimming earlier keys and events |
-| `-mode replace` | `replace` | layer, mix: blend mode, replace or add; rootmotion: \`in-place\` or extract |
+| `-mode replace` | `replace` | layer, mix: Blender NLA blend mode, replace, add, combine (location adds, scale multiplies, rotation post-multiplies: additive layers), subtract or multiply; rootmotion: \`in-place\` or extract |
 | `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's) |
 | `-next name` |  | join: second clip name on the same rig |
 | `-noise amplitude` |  | curve: deterministic fractal noise amplitude (degrees for rotation, scaled metres for root/translating bones) |
