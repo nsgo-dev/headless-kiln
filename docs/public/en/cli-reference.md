@@ -1300,10 +1300,10 @@ kiln sculpt [flags] <file.sculpt.yaml>
 
 ## kiln shape
 
-Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies and save a pose as a shape.
+Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, save a pose as a shape and bake a pose library into the ARKit or viseme set.
 
 ```sh
-kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose <model.glb>
+kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose|from-poses <model.glb>
 ```
 
 | Flag | Default | Description |
@@ -1315,6 +1315,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-blend-from name` |  | blend: morph target name blended into -target (Blender's Blend from Shape) |
 | `-clip clip` |  | from-pose: embedded glTF animation clip to pose the rig with |
 | `-drop names` |  | prune: comma-separated morph target names to remove |
+| `-drop-bones` |  | from-poses: remove from the skin the posed joints the shapes fully replace, folding their weights into their parent joint, so morphs alone drive the face |
 | `-factor factor` | `1` | blend: blend factor; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away) |
 | `-falloff metres` |  | split: half-width in metres of the smooth midline falloff band around X=0 (0 for a hard cut) |
 | `-fps N` | `30` | corrective: frames per second N for -frame |
@@ -1322,7 +1323,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-from file` |  | join: deformed copy file of the model to join as a shape; repeatable |
 | `-joint name=rx,ry,rz` |  | corrective: extra local Euler XYZ rotation name=rx,ry,rz in degrees applied to a joint; repeatable |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-map old=new` |  | rename: comma-separated old=new target name mappings |
+| `-map mappings` |  | rename: comma-separated old=new target name mappings; from-poses: YAML file of set name: pose name entries for poses named differently from the set |
 | `-match mode` | `index` | join: vertex correspondence mode: index (same parts and vertex order) or position (nearest source vertex within -tolerance) |
 | `-max-delta metres` |  | normalize: clamp each vertex delta magnitude to at most metres |
 | `-mode mode` | `cosine` | split: midline falloff curve mode: cosine or linear |
@@ -1330,12 +1331,14 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-names names` |  | join: comma-separated morph target names, one per -from (default each file's name) |
 | `-normals` |  | join: also write NORMAL deltas |
 | `-o file` |  | output GLB file (default out/\<name>-\<op>.glb) |
+| `-poses source` |  | from-poses: pose source: a pose library directory of \*.pose.yaml files named after their poses, or an embedded clip\[@marker,...\] whose markers name the poses (without markers, its key times name the set's shapes in order) |
 | `-relative-to [clip@]seconds` |  | from-pose: \[clip@\]seconds of the pose the shape is relative to (default the rest pose; clip defaults to -clip) |
 | `-scale factor` | `1` | normalize: multiply morph target deltas by factor |
 | `-sculpt file` |  | corrective: sculpted target mesh file (.glb, .gltf, .obj or .stl) in posed world space |
-| `-set set` | `arkit` | check: shape set the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme\_ shapes) |
+| `-set set` | `arkit` | check, from-poses: shape set the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme\_ shapes) |
 | `-shapes names` |  | transfer: comma-separated source morph target names (default all) |
 | `-source file` |  | transfer: source mesh file whose morph targets are carried onto the model across topologies |
+| `-strict` |  | from-poses: fail when a member of -set gets no shape |
 | `-suffix-l name` | `_L` | split: suffix for the +X (left) morph target name |
 | `-suffix-r name` | `_R` | split: suffix for the -X (right) morph target name |
 | `-t seconds` |  | corrective: animation time in seconds to pose the rig (excludes -frame) |

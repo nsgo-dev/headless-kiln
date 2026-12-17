@@ -1494,6 +1494,12 @@ The model must stand Y up and face +Z or -Z. kiln slices it to find the head (ab
 - Landmarks that miss, on a stylized head without a nose or a model lying down, misplace every shape; turn the model upright first, and read `face` to see where kiln put them.
 - The `.glb` stores each target for every vertex of a mesh it moves, so the 67 shapes on a 10,000-vertex head add about 16 MB ([nsgo-game#3886](https://github.com/nsgo-dev/nsgo-game/issues/3886)); decimate first, or add only the set you use.
 
+A face rigged with bones rather than shapes bakes into the same names with `kiln shape from-poses`, one shape per pose, each exactly what `kiln shape from-pose` bakes for it. The poses come from a pose library directory (`kiln pose save` files, each named after its file) or an embedded clip whose markers name them; names match the set as `kiln shape check` matches them, and a `-map` file of `set name: pose name` entries covers the rest. Members with no pose are reported, and fail the command with `-strict`. `-drop-bones` then takes the posed face joints out of the skin, folding their weights into their parent, when the shapes stand in for them fully, so face capture and lip sync drive the face by morphs alone; a joint that also holds a vertex no pose moves stays.
+
+```sh
+kiln shape from-poses rig.glb -poses poses/ -set arkit -map face-map.yaml -drop-bones -o out/rig-arkit.glb
+```
+
 A scene sets a weight with `morphWeights` on the object, and a cutscene keys it as `morph.<name>`:
 
 <!-- kiln: face.scene.yaml -->
@@ -2488,7 +2494,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-shape-self-intersect` | build | warning | A shape at full weight makes triangle pairs of the mesh cross that do not cross at rest, folding the surface where a part is pushed through another; the message counts them and gives a point where two cross. |
 | `sculpt-shape-dropped` | export | warning | A sculpt's shapes are left out: the output, of `kiln sculpt` or of an assembly it is a part of, is not a `.glb`, `.fbx` or USD file, the formats that keep morph targets. |
 | `shape-blend-skipped` | mesh | warning | `kiln shape blend` left the target unchanged on some meshes because they have no shape of the source name; the message names them. |
-| `shape-set-missing` | inspect | error | `kiln shape check` found shapes of the named set (ARKit or visemes) missing from the file; the message lists them. |
+| `shape-set-missing` | inspect | error or warning | `kiln shape check` found shapes of the named set (ARKit or visemes) missing from the file, or `kiln shape from-poses` had no pose that moves the mesh for them, a warning unless `-strict`; the message lists them. |
+| `shape-pose-unused` | mesh | warning | Poses given to `kiln shape from-poses` name no shape of the set even after case, separator and side folding; the fix is to rename them or map them with `-map`. |
 | `shape-set-misnamed` | inspect | error | `kiln shape check` found morph targets that match the set only under another name; the fix gives the `kiln shape rename -map` that renames them. |
 | `sculpt-normal-map-coarse` | export | warning | The normal map `kiln sculpt` baked spans a `layer: normal` detail layer's finest octave with fewer than 2 texels on the surface the layer moves, so the map aliases it into noise; a small part gets few texels, as every chart gets the same texels per metre. The fix names the `-normal-map` size that carries it, or is a coarser layer or a mesh layer. |
 | `sculpt-normal-map-miss` | export | warning | More than 1% of the texels of the normal map `kiln sculpt` baked found no surface along the mesh normal within the cage, so they show the nearest surface's normal, which can be the wrong side of a thin part. The fix is to decimate less or raise the resolution, so the mesh stays near the surface. |
