@@ -341,6 +341,15 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materia
 		if err := regeneratePartTangents(&p.Mesh); err != nil {
 			return res, fmt.Errorf("atlas: %s part %d tangents: %w", e.d.Object, e.pi, err)
 		}
+		// Every detail level reads the same tile through the same wrap, so a coarser level samples the texels its finest one does. The levels are copied first, as instances of one mesh may share them.
+		p.LODs = slices.Clone(p.LODs)
+		for li := range p.LODs {
+			lm := &p.LODs[li].Mesh
+			remapPartUVsToTile(lm, u0, v0, u1, v1)
+			if err := regeneratePartTangents(lm); err != nil {
+				return res, fmt.Errorf("atlas: %s part %d LOD %d tangents: %w", e.d.Object, e.pi, li, err)
+			}
+		}
 		p.Material = combinedMat
 		p.MaterialID = 1
 	}
@@ -376,7 +385,7 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materia
 	return res, nil
 }
 
-// renumberAtlasParts gives every part a fresh MeshID from 1 and returns the number of distinct materials and draw calls left.
+// renumberAtlasParts gives every part a fresh MeshID from 1, which its finest detail level shares, then each coarser level one after them, and returns the number of distinct materials and draw calls left.
 func renumberAtlasParts(b *scenemodel.Built) (materials, drawCalls int) {
 	finalMats := map[uint32]bool{}
 	var nextMesh uint32 = 1
@@ -389,6 +398,26 @@ func renumberAtlasParts(b *scenemodel.Built) (materials, drawCalls int) {
 			nextMesh++
 			finalMats[d.Parts[pi].MaterialID] = true
 			drawCalls++
+		}
+	}
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			if len(d.Parts[pi].LODs) == 0 {
+				continue
+			}
+			lods := slices.Clone(d.Parts[pi].LODs)
+			d.Parts[pi].LODs = lods
+			for li := range lods {
+				if li == 0 {
+					lods[li].MeshID = d.Parts[pi].MeshID
+					continue
+				}
+				lods[li].MeshID = nextMesh
+				nextMesh++
+			}
 		}
 	}
 	b.Meshes = int(nextMesh - 1)
