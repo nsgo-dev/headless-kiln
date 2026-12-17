@@ -1621,8 +1621,10 @@ kiln terrain [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-collider shape` |  | with -export nsgo, also write a scene whose terrain object has a collider3d of this shape: heightfield |
 | `-erode N` |  | deterministic hydraulic erosion water droplets N (0-1000000) |
 | `-erode-radius cells` | `3` | Gaussian hydraulic erosion brush radius in cells (1-16) |
+| `-export format` |  | also export the terrain for an engine terrain system into -out-dir: format nsgo, unity, unreal |
 | `-falloff shape` |  | edge falloff shape to base height replacing the preset's (island has a radial coast): none, radial, square |
 | `-falloff-width fraction` | `0.35` | -falloff ramp width as a fraction (0-1\] of the half-extent |
 | `-flatten x,z,radius[,height]` |  | level gameplay pads x,z,radius\[,height\] in metres, separated by ';' (no height = mean elevation inside the pad) |
@@ -1631,9 +1633,12 @@ kiln terrain [flags]
 | `-height-out .png` |  | optional output 16-bit grayscale heightmap .png |
 | `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides -preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-layer-biome preset` |  | export layers from this kiln splat biome preset instead of grass, rock, sand and snow: alpine, desert, volcanic, coastal, forest |
+| `-layer-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]` |  | export layers from kiln splat rules, up to 8 (see kiln splat -rules): \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\] |
 | `-noise basis` |  | noise basis replacing the preset's primary noise: fbm, ridged, hybrid, hetero, voronoi |
-| `-o .glb` |  | output .glb terrain file (required) |
+| `-o .glb` |  | output .glb terrain file (required unless -export is set) |
 | `-octaves N` | `6` | noise octave count N (1-12) |
+| `-out-dir directory` |  | output directory for -export files |
 | `-preset preset` | `mountains` | procedural terrain preset: mountains, hills, canyon, island, dunes, plateau |
 | `-res N` | `128` | grid vertex resolution N or \`NxN\` (2-1024 per axis) |
 | `-scale scale` | `1` | procedural noise frequency scale (> 0) |
@@ -1646,10 +1651,11 @@ kiln terrain [flags]
 | `-thermal N` |  | thermal erosion passes N (0-500) that slump slopes steeper than -talus into scree |
 | `-uv-scale factor` | `1` | UV0 scale factor across the terrain (> 0; 1 maps \[0,1\] 1:1 to splatmap) |
 | `-warp amount` |  | domain warp amount (0-4) replacing the preset's (mountains 0.32, hills 0.2, others 0) |
+| `-weightmaps` |  | with -export nsgo, write one grayscale weight map per layer instead of RGBA splat maps |
 
 ## kiln splat
 
-Generate 4-channel terrain splatmaps from heightmaps and bake height-lerp PBR composite textures.
+Generate 4- or 8-layer terrain splatmaps from heightmaps and bake height-lerp PBR composite textures.
 
 ```sh
 kiln splat [flags]
@@ -1664,13 +1670,13 @@ kiln splat [flags]
 | `-heightmap .png` |  | input 8-bit or 16-bit grayscale heightmap .png to generate a normalized RGBA splatmap (and optional macro normals for baking) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layer-size pixels` | `128` | procedural biome PBR tile resolution in pixels (16-1024) |
-| `-layers albedo=...;height=...;orm=...;normal=...` |  | optional comma-separated custom PBR layers (up to 4, R/G/B/A): a directory with albedo/height/normal/orm PNGs, albedo=...;height=...;orm=...;normal=..., \`albedo;height;orm\[;normal\]\`, or a single albedo image |
+| `-layers albedo=...;height=...;orm=...;normal=...` |  | optional comma-separated custom PBR layers (up to 8: R/G/B/A of splatmap.png, then of splatmap1.png): a directory with albedo/height/normal/orm PNGs, albedo=...;height=...;orm=...;normal=..., \`albedo;height;orm\[;normal\]\`, or a single albedo image |
 | `-noise N` | `0.15` | organic multi-octave fBM edge breakup strength N (0.00-1.00) |
 | `-normal-strength multiplier` | `1` | tangent-space normal slope multiplier (>= 0) |
-| `-out-dir directory` |  | output directory for splatmap.png, albedo.png, normal.png, orm.png and splat.json (required) |
-| `-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]` |  | optional comma-separated overrides for up to 4 splatmap layer rules: \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\] |
+| `-out-dir directory` |  | output directory for splatmap.png, splatmap1.png (5-8 layers), albedo.png, normal.png, orm.png and splat.json (required) |
+| `-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]` |  | optional comma-separated overrides for up to 8 splatmap layer rules (rules 5-8 add splatmap1.png): \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\] |
 | `-seed seed` | `42` | deterministic integer seed for edge breakup noise and procedural biome layers |
-| `-splatmap .png` |  | input 4-channel RGBA splatmap .png to bake height-lerp PBR composite textures (albedo, normal, ORM) |
+| `-splatmap .png` |  | input RGBA splatmap .png to bake height-lerp PBR composite textures (albedo, normal, ORM); give two comma-separated files for 5-8 layers |
 | `-tiling factor` | `4` | material layer UV repeat factor (> 0) across the terrain |
 
 ## kiln road

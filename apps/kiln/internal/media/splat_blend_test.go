@@ -233,7 +233,7 @@ func TestBakeSplatPBRContrastSharpness(t *testing.T) {
 
 	sharpRes, err := BakeSplatPBR(SplatBakeOptions{
 		Splatmap:  splat,
-		Layers:    layers,
+		Layers:    layers[:],
 		Contrast:  0.05,
 		LayerSize: 16,
 	})
@@ -242,7 +242,7 @@ func TestBakeSplatPBRContrastSharpness(t *testing.T) {
 	}
 	softRes, err := BakeSplatPBR(SplatBakeOptions{
 		Splatmap:  splat,
-		Layers:    layers,
+		Layers:    layers[:],
 		Contrast:  1.0,
 		LayerSize: 16,
 	})
@@ -264,7 +264,7 @@ func TestBakeSplatPBRContrastSharpness(t *testing.T) {
 
 func TestParseSplatLayerRules(t *testing.T) {
 	base := BiomeLayerRules(SplatBiomeAlpine)
-	rules, err := ParseSplatLayerRules("grass=0.0-0.5:0.0-0.3:0.2:1.5,cliff=0.0-1.0:0.3-1.0:-0.5:2.0", base)
+	rules, err := ParseSplatLayerRules("grass=0.0-0.5:0.0-0.3:0.2:1.5,cliff=0.0-1.0:0.3-1.0:-0.5:2.0", base[:])
 	if err != nil {
 		t.Fatalf("ParseSplatLayerRules: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestParseSplatLayerRules(t *testing.T) {
 	if rules[2].Name != base[2].Name {
 		t.Fatalf("unspecified rule 2 should keep base: got %+v", rules[2])
 	}
-	if _, err := ParseSplatLayerRules("0.8-0.2:0-1", base); err == nil {
+	if _, err := ParseSplatLayerRules("0.8-0.2:0-1", base[:]); err == nil {
 		t.Fatalf("expected error for inverted altitude range")
 	}
 }

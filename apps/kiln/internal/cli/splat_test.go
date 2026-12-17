@@ -214,3 +214,57 @@ func TestSplatCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestSplatEightLayersUseTwoMaps(t *testing.T) {
+	dir := t.TempDir()
+	hm := filepath.Join(dir, "h.png")
+	writeTestHeightmapPNG(t, hm, 32, 32)
+	out := filepath.Join(dir, "gen")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"splat", "-heightmap", hm, "-rules", ",,,,e=0-0.3:0-1,f=0.3-0.6:0-1,g=0.6-1:0-0.5,h=0-1:0.5-1", "-out-dir", out, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("splat exited %d: %s", code, stderr.String())
+	}
+	var doc splatResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Layers) != 8 || doc.Layers[4].Map != 1 || doc.Layers[4].Channel != "R" || doc.Layers[7].Name != "h" {
+		t.Fatalf("unexpected layers: %+v", doc.Layers)
+	}
+	m0 := decodeExportPNG(t, filepath.Join(out, "splatmap.png")).(*image.NRGBA)
+	m1 := decodeExportPNG(t, filepath.Join(out, "splatmap1.png")).(*image.NRGBA)
+	for i := 0; i < len(m0.Pix); i += 4 {
+		s := 0
+		for c := range 4 {
+			s += int(m0.Pix[i+c]) + int(m1.Pix[i+c])
+		}
+		if s != 255 {
+			t.Fatalf("texel %d sums to %d across both maps", i/4, s)
+		}
+	}
+
+	// Baking 8 layers needs both maps and an albedo for layers 5-8.
+	albedo := filepath.Join(dir, "a.png")
+	writeTestHeightmapPNG(t, albedo, 16, 16)
+	layers := ",,,," + albedo + "," + albedo + "," + albedo + "," + albedo
+	maps := filepath.Join(out, "splatmap.png") + "," + filepath.Join(out, "splatmap1.png")
+	stdout.Reset()
+	if code := Run([]string{"splat", "-splatmap", maps, "-layers", layers, "-layer-size", "16", "-out-dir", filepath.Join(dir, "bake"), "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("8-layer bake exited %d: %s", code, stderr.String())
+	}
+	if code := Run([]string{"splat", "-splatmap", filepath.Join(out, "splatmap.png"), "-layers", layers, "-out-dir", filepath.Join(dir, "bad")}, nil, &stdout, &stderr); code == ExitOK {
+		t.Fatalf("8 layers with one splatmap should fail")
+	}
+
+	// Four layers keep the single-map output and manifest.
+	four := filepath.Join(dir, "four")
+	if code := Run([]string{"splat", "-heightmap", hm, "-out-dir", four}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("4-layer splat exited %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(four, "splatmap1.png")); !os.IsNotExist(err) {
+		t.Fatalf("4 layers should not write splatmap1.png")
+	}
+	if m := string(readFile(t, filepath.Join(four, "splat.json"))); strings.Contains(m, "splatmap1") || strings.Contains(m, `"map"`) {
+		t.Fatalf("4-layer manifest gained 8-layer keys:\n%s", m)
+	}
+}

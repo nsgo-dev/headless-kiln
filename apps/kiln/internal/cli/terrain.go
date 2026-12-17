@@ -25,13 +25,15 @@ var terrainCommand = &command{
 
 type terrainResult struct {
 	result
-	File         string             `json:"file"`
-	Bytes        int                `json:"bytes"`
-	Meshes       int                `json:"meshes"`
-	Materials    int                `json:"materials"`
-	Splatmap     string             `json:"splatmap,omitempty"`
-	HeightmapOut string             `json:"heightOut,omitempty"`
-	Stats        scene.TerrainStats `json:"stats"`
+	File         string               `json:"file,omitempty"`
+	Bytes        int                  `json:"bytes,omitempty"`
+	Meshes       int                  `json:"meshes"`
+	Materials    int                  `json:"materials"`
+	Splatmap     string               `json:"splatmap,omitempty"`
+	HeightmapOut string               `json:"heightOut,omitempty"`
+	Stats        scene.TerrainStats   `json:"stats"`
+	OutDir       string               `json:"outDir,omitempty"`
+	Export       *scene.TerrainExport `json:"export,omitempty"`
 }
 
 func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
@@ -55,6 +57,12 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		splatmapOut   string
 		heightOut     string
 		out           string
+		exportFormat  string
+		outDir        string
+		layerBiome    string
+		layerRules    string
+		weightMaps    bool
+		collider      string
 		asJSON        bool
 	)
 
@@ -77,7 +85,13 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultTerrainUVScale, "UV0 scale `factor` across the terrain (> 0; 1 maps [0,1] 1:1 to splatmap)")
 	fs.StringVar(&splatmapOut, "splatmap", "", "optional output RGBA splatmap `.png` (R=grass, G=rock, B=sand, A=snow)")
 	fs.StringVar(&heightOut, "height-out", "", "optional output 16-bit grayscale heightmap `.png`")
-	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required)")
+	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required unless -export is set)")
+	fs.StringVar(&exportFormat, "export", "", fmt.Sprintf("also export the terrain for an engine terrain system into -out-dir: `format` %s", strings.Join(scene.TerrainExportFormats(), ", ")))
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export files")
+	fs.StringVar(&layerBiome, "layer-biome", "", fmt.Sprintf("export layers from this kiln splat biome `preset` instead of grass, rock, sand and snow: %s", strings.Join(media.SplatBiomes(), ", ")))
+	fs.StringVar(&layerRules, "layer-rules", "", "export layers from kiln splat rules, up to 8 (see kiln splat -rules): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]`")
+	fs.BoolVar(&weightMaps, "weightmaps", false, "with -export nsgo, write one grayscale weight map per layer instead of RGBA splat maps")
+	fs.StringVar(&collider, "collider", "", "with -export nsgo, also write a scene whose terrain object has a collider3d of this `shape`: heightfield")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	noiseControls := defineTerrainNoiseFlags(fs)
 
@@ -85,11 +99,15 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		if len(args) != 0 {
 			return usagef("terrain takes no positional arguments, got %d", len(args))
 		}
-		if out == "" {
-			return usagef("terrain needs -o <out.glb>")
+		if out == "" && exportFormat == "" {
+			return usagef("terrain needs -o <out.glb> or -export <format>")
 		}
-		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o must end in .glb, got %q", out)
+		}
+		exportOpts, err := parseTerrainExport(exportFormat, outDir, layerBiome, layerRules, weightMaps, collider)
+		if err != nil {
+			return err
 		}
 		if splatmapOut != "" && !strings.EqualFold(filepath.Ext(splatmapOut), ".png") {
 			return usagef("-splatmap must end in .png, got %q", splatmapOut)
@@ -112,9 +130,13 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-flatten: %v", err)
 		}
 
+		name := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		if out == "" {
+			name = "terrain"
+		}
 		opts := scene.TerrainOptions{
 			Noise:         noiseControls(),
-			Name:          strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
+			Name:          name,
 			Preset:        scene.TerrainPreset(preset),
 			ResX:          resX,
 			ResZ:          resZ,
@@ -149,15 +171,28 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 
-		glbBytes, report, err := scene.ExportGLB(res.Scene.Built, nil)
-		if err != nil {
-			return err
+		var glbBytes []byte
+		var meshes, materials int
+		if out != "" {
+			b, report, err := scene.ExportGLB(res.Scene.Built, nil)
+			if err != nil {
+				return err
+			}
+			glbBytes, meshes, materials = b, report.Meshes, report.Materials
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(out, glbBytes); err != nil {
+				return err
+			}
 		}
-		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-			return err
-		}
-		if err := media.WriteFile(out, glbBytes); err != nil {
-			return err
+		var export *scene.TerrainExport
+		if exportOpts != nil {
+			exportOpts.Name = name
+			export, err = writeTerrainExport(res, *exportOpts, outDir, layerBiome, layerRules)
+			if err != nil {
+				return err
+			}
 		}
 
 		if splatmapOut != "" {
@@ -185,11 +220,15 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			},
 			File:         out,
 			Bytes:        len(glbBytes),
-			Meshes:       report.Meshes,
-			Materials:    report.Materials,
+			Meshes:       meshes,
+			Materials:    materials,
 			Splatmap:     splatmapOut,
 			HeightmapOut: heightOut,
 			Stats:        res.Stats,
+			Export:       export,
+		}
+		if export != nil {
+			doc.OutDir = outDir
 		}
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 			fmt.Fprintf(w, "generated %s terrain (%dx%d, %.1fx%.1fx%.1f m, %d verts, %d tris",
@@ -207,12 +246,26 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			if res.Stats.HasSkirt {
 				fmt.Fprintf(w, ", skirt %.1f m", res.Stats.SkirtDepth)
 			}
-			fmt.Fprintf(w, ") -> %s (%d bytes)\n", out, len(glbBytes))
+			if out != "" {
+				fmt.Fprintf(w, ") -> %s (%d bytes)\n", out, len(glbBytes))
+			} else {
+				fmt.Fprintln(w, ")")
+			}
 			if splatmapOut != "" {
 				fmt.Fprintf(w, "  splatmap -> %s\n", splatmapOut)
 			}
 			if heightOut != "" {
 				fmt.Fprintf(w, "  heightmap -> %s\n", heightOut)
+			}
+			if export != nil {
+				fmt.Fprintf(w, "  %s export (%dx%d heightmap", export.Format, export.Resolution[0], export.Resolution[1])
+				if export.Resampled {
+					fmt.Fprintf(w, ", resampled from %dx%d", export.SourceResolution[0], export.SourceResolution[1])
+				}
+				fmt.Fprintf(w, ", %d layers) -> %s\n", len(export.Layers), outDir)
+				for _, f := range export.Files {
+					fmt.Fprintf(w, "    %s\n", f.Name)
+				}
 			}
 		})
 	}

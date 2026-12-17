@@ -1,0 +1,269 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"image"
+	"image/png"
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/game/pkg/world3d"
+)
+
+const eightLayerRules = ",,,,e=0-0.3:0-1,f=0.3-0.6:0-1,g=0.6-1:0-0.5,h=0-1:0.5-1"
+
+func runTerrainExport(t *testing.T, args ...string) terrainResult {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if code := Run(append([]string{"terrain", "-seed", "7", "-erode", "200", "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("kiln terrain %v exited %d; stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+	}
+	var doc terrainResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, stdout.String())
+	}
+	return doc
+}
+
+func decodeExportPNG(t *testing.T, path string) image.Image {
+	t.Helper()
+	img, err := png.Decode(bytes.NewReader(readFile(t, path)))
+	if err != nil {
+		t.Fatalf("decode %s: %v", path, err)
+	}
+	return img
+}
+
+// referenceHeights16 returns the terrain's own 16-bit heightmap, written with -height-out.
+func referenceHeights16(t *testing.T, res string) *image.Gray16 {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "h.png")
+	runTerrainExport(t, "-res", res, "-height-out", path, "-o", filepath.Join(filepath.Dir(path), "t.glb"))
+	g, ok := decodeExportPNG(t, path).(*image.Gray16)
+	if !ok {
+		t.Fatalf("-height-out is not 16-bit gray")
+	}
+	return g
+}
+
+func TestTerrainExportNSGoLoadsWithEightLayersAndCollider(t *testing.T) {
+	dir := t.TempDir()
+	doc := runTerrainExport(t, "-res", "65", "-export", "nsgo", "-out-dir", dir, "-layer-rules", eightLayerRules, "-collider", "heightfield")
+	if doc.Export == nil || len(doc.Export.Layers) != 8 || doc.File != "" {
+		t.Fatalf("unexpected export report: %+v file=%q", doc.Export, doc.File)
+	}
+
+	hm, td, err := world3d.LoadTerrainFS(os.DirFS(dir), "terrain.terrain.yaml")
+	if err != nil {
+		t.Fatalf("NSGo Game LoadTerrainFS: %v", err)
+	}
+	if hm.Splat.LayerCount() != 8 || len(td.SplatMaps) != 2 {
+		t.Fatalf("layers = %d, splatMaps = %v; want 8 layers in 2 maps", hm.Splat.LayerCount(), td.SplatMaps)
+	}
+	if hm.Cols != 65 || hm.Rows != 65 || hm.CellSize != 1 || hm.HeightScale != 16 || hm.Origin.X != -32 || hm.Origin.Z != -32 {
+		t.Fatalf("heightmap %dx%d cell=%v scale=%v origin=%v", hm.Cols, hm.Rows, hm.CellSize, hm.HeightScale, hm.Origin)
+	}
+	for y := range hm.Splat.Height() {
+		for x := range hm.Splat.Width() {
+			sum := float32(0)
+			for l := range 8 {
+				sum += hm.Splat.TexelWeight(l, x, y)
+			}
+			if math.Abs(float64(sum)-1) > 1e-5 {
+				t.Fatalf("texel (%d,%d) weights sum to %v", x, y, sum)
+			}
+		}
+	}
+	ref := referenceHeights16(t, "65")
+	for i, h := range hm.Heights {
+		want := float64(ref.Gray16At(i%65, i/65).Y) / 65535
+		if math.Abs(float64(h)-want) > 1.0/65535 {
+			t.Fatalf("height %d = %v, want %v within one 16-bit step", i, h, want)
+		}
+	}
+
+	sceneDoc, err := sceneformat.Parse(readFile(t, filepath.Join(dir, "terrain.scene.yaml")))
+	if err != nil {
+		t.Fatalf("parse scene: %v", err)
+	}
+	built, err := scenemodel.Build(sceneDoc, scene3d.NewScene().Root(), scenemodel.NewAssets(os.DirFS(dir)))
+	if err != nil {
+		t.Fatalf("scenemodel.Build: %v", err)
+	}
+	phys, err := scenemodel.BuildPhysics(built, nil, nil)
+	if err != nil {
+		t.Fatalf("BuildPhysics: %v", err)
+	}
+	if phys.Heightfields["terrain"] == nil {
+		t.Fatalf("scene has no heightfield collider")
+	}
+}
+
+func TestTerrainExportNSGoWeightMaps(t *testing.T) {
+	dir := t.TempDir()
+	runTerrainExport(t, "-res", "33", "-export", "nsgo", "-out-dir", dir, "-weightmaps")
+	hm, td, err := world3d.LoadTerrainFS(os.DirFS(dir), "terrain.terrain.yaml")
+	if err != nil {
+		t.Fatalf("LoadTerrainFS: %v", err)
+	}
+	if hm.Splat.LayerCount() != 4 || len(td.SplatMaps) != 0 || td.Layers[0].WeightMap != "terrain.grass.weight.png" {
+		t.Fatalf("unexpected weightmap terrain: %d layers, %+v", hm.Splat.LayerCount(), td)
+	}
+}
+
+func TestTerrainExportNSGoNeedsSquareCells(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"terrain", "-res", "33", "-size", "64x32", "-export", "nsgo", "-out-dir", t.TempDir()}, nil, &stdout, &stderr); code == ExitOK {
+		t.Fatalf("non-square cells should fail")
+	}
+}
+
+func TestTerrainExportUnity(t *testing.T) {
+	// A native 2^n+1 resolution copies heights exactly, mirrored in X.
+	dir := t.TempDir()
+	doc := runTerrainExport(t, "-res", "129", "-export", "unity", "-out-dir", dir)
+	if doc.Export.Resampled || doc.Export.Resolution != [2]int{129, 129} {
+		t.Fatalf("unexpected export: %+v", doc.Export)
+	}
+	raw := readFile(t, filepath.Join(dir, "terrain.raw"))
+	if len(raw) != 2*129*129 {
+		t.Fatalf("raw is %d bytes, want %d", len(raw), 2*129*129)
+	}
+	ref := referenceHeights16(t, "129")
+	for z := range 129 {
+		for x := range 129 {
+			got := binary.LittleEndian.Uint16(raw[2*(z*129+x):])
+			if want := ref.Gray16At(128-x, z).Y; got != want {
+				t.Fatalf("raw (%d,%d) = %d, want %d (little-endian, X mirrored)", x, z, got, want)
+			}
+		}
+	}
+	splat := decodeExportPNG(t, filepath.Join(dir, "terrain.splat0.png")).(*image.NRGBA)
+	if b := splat.Bounds(); b.Dx() != 128 || b.Dy() != 128 {
+		t.Fatalf("alphamap is %v, want 128x128", b)
+	}
+	assertSplatSums(t, splat.Pix, 4)
+
+	var meta unityTerrainImportTest
+	if err := json.Unmarshal(readFile(t, filepath.Join(dir, "terrain.unity.json")), &meta); err != nil {
+		t.Fatal(err)
+	}
+	if meta.HeightmapResolution != 129 || meta.AlphamapResolution != 128 || meta.TerrainSize != [3]float64{64, 16, 64} {
+		t.Fatalf("unexpected unity.json: %+v", meta)
+	}
+
+	// Other resolutions resample to the next power of two plus one.
+	doc = runTerrainExport(t, "-res", "100", "-size", "64x32", "-export", "unity", "-out-dir", t.TempDir())
+	if !doc.Export.Resampled || doc.Export.Resolution != [2]int{129, 129} || doc.Export.SourceResolution != [2]int{100, 100} {
+		t.Fatalf("unexpected resampled export: %+v", doc.Export)
+	}
+}
+
+type unityTerrainImportTest struct {
+	HeightmapResolution int        `json:"heightmapResolution"`
+	AlphamapResolution  int        `json:"alphamapResolution"`
+	TerrainSize         [3]float64 `json:"terrainSize"`
+}
+
+func TestTerrainExportUnreal(t *testing.T) {
+	dir := t.TempDir()
+	doc := runTerrainExport(t, "-res", "127", "-export", "unreal", "-out-dir", dir, "-layer-rules", eightLayerRules)
+	if doc.Export.Resampled || doc.Export.Resolution != [2]int{127, 127} || len(doc.Export.Layers) != 8 {
+		t.Fatalf("unexpected export: %+v", doc.Export)
+	}
+	raw := readFile(t, filepath.Join(dir, "terrain.r16"))
+	if len(raw) != 2*127*127 {
+		t.Fatalf("r16 is %d bytes", len(raw))
+	}
+	ref := referenceHeights16(t, "127")
+	for i := range 127 * 127 {
+		if got, want := binary.LittleEndian.Uint16(raw[2*i:]), ref.Gray16At(i%127, i/127).Y; got != want {
+			t.Fatalf("r16 sample %d = %d, want %d", i, got, want)
+		}
+	}
+	sums := make([]int, 127*127)
+	for _, l := range doc.Export.Layers {
+		g, ok := decodeExportPNG(t, filepath.Join(dir, "terrain_"+l+".png")).(*image.Gray)
+		if !ok || g.Bounds().Dx() != 127 || g.Bounds().Dy() != 127 {
+			t.Fatalf("weightmap %s is not 127x127 gray", l)
+		}
+		for i, v := range g.Pix {
+			sums[i] += int(v)
+		}
+	}
+	for i, s := range sums {
+		if s != 255 {
+			t.Fatalf("texel %d weights sum to %d, want 255", i, s)
+		}
+	}
+	var meta struct {
+		Scale    [3]float64 `json:"scale"`
+		Location [3]float64 `json:"location"`
+	}
+	if err := json.Unmarshal(readFile(t, filepath.Join(dir, "terrain.unreal.json")), &meta); err != nil {
+		t.Fatal(err)
+	}
+	// 16 m of height: 1600 cm / 512 = Z scale 3.125, raised by half the range.
+	if meta.Scale[2] != 3.125 || meta.Location[2] != 800 || math.Abs(meta.Scale[0]-6400.0/126) > 1e-5 {
+		t.Fatalf("unexpected scale %v location %v", meta.Scale, meta.Location)
+	}
+
+	doc = runTerrainExport(t, "-res", "200", "-export", "unreal", "-out-dir", t.TempDir())
+	if !doc.Export.Resampled || doc.Export.Resolution != [2]int{253, 253} {
+		t.Fatalf("200 should resample to the 253 Landscape size: %+v", doc.Export)
+	}
+}
+
+func assertSplatSums(t *testing.T, pix []byte, channels int) {
+	t.Helper()
+	for i := 0; i < len(pix); i += 4 {
+		s := 0
+		for c := range channels {
+			s += int(pix[i+c])
+		}
+		if s != 255 {
+			t.Fatalf("texel %d weights sum to %d", i/4, s)
+		}
+	}
+}
+
+func TestTerrainExportKeepsOtherOutputsAndIsDeterministic(t *testing.T) {
+	outputs := func(export bool) map[string][]byte {
+		dir := t.TempDir()
+		args := []string{"-res", "33", "-o", filepath.Join(dir, "t.glb"), "-splatmap", filepath.Join(dir, "s.png"), "-height-out", filepath.Join(dir, "h.png")}
+		if export {
+			args = append(args, "-export", "nsgo", "-out-dir", filepath.Join(dir, "ex"), "-layer-rules", eightLayerRules)
+		}
+		runTerrainExport(t, args...)
+		files := map[string][]byte{}
+		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				rel, _ := filepath.Rel(dir, p)
+				files[rel] = readFile(t, p)
+			}
+			return nil
+		})
+		return files
+	}
+	plain, a, b := outputs(false), outputs(true), outputs(true)
+	for name, data := range plain {
+		if !bytes.Equal(data, a[name]) {
+			t.Fatalf("-export changed %s", name)
+		}
+	}
+	if len(a) != len(plain)+4 {
+		t.Fatalf("export wrote %d files, want %d", len(a)-len(plain), 4)
+	}
+	for name, data := range a {
+		if !bytes.Equal(data, b[name]) {
+			t.Fatalf("%s differs between runs", name)
+		}
+	}
+}
