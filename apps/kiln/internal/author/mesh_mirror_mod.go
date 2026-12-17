@@ -44,6 +44,8 @@ type MeshMirrorOptions struct {
 	FlipV bool
 	// RecomputeNormals recomputes smooth angle-weighted normals across the seam after mirroring.
 	RecomputeNormals bool
+	// Bones selects whether mirrored copies of a skinned part bind to the opposite-side joints; the zero value rebinds copies mirrored across X, so with several axes only the copies reflected across X once are rebound.
+	Bones MirrorBones
 }
 
 // DefaultMeshMirrorOptions returns the default Mirror Modifier options.
@@ -105,6 +107,7 @@ type MeshMirrorReport struct {
 	VerticesClipped     int        `json:"verticesClipped"`
 	BoundsMin           [3]float64 `json:"boundsMin"`
 	BoundsMax           [3]float64 `json:"boundsMax"`
+	MirrorBonesReport
 }
 
 func mmirModNormalizeOptions(o *MeshMirrorOptions) error {
@@ -131,6 +134,7 @@ func mmirModNormalizeOptions(o *MeshMirrorOptions) error {
 
 type mmirModPrimRef struct {
 	part     *scenemodel.Part
+	jointMap []uint16
 	hasWM    bool
 	wm       math3d.Mat4
 	invWM    math3d.Mat4
@@ -166,6 +170,7 @@ func MirrorMeshBuilt(b *scenemodel.Built, opts MeshMirrorOptions) (MeshMirrorRep
 		}
 	}
 
+	bones := newMirrorBoneMaps(opts.Bones, &rep.MirrorBonesReport)
 	ident := math3d.Mat4Identity()
 	prims := make([]mmirModPrimRef, 0)
 	for _, d := range b.Drawables {
@@ -193,6 +198,7 @@ func MirrorMeshBuilt(b *scenemodel.Built, opts MeshMirrorOptions) (MeshMirrorRep
 			}
 			prims = append(prims, mmirModPrimRef{
 				part:     p,
+				jointMap: bones.part(d, p, axisIndices...),
 				hasWM:    hasWM,
 				wm:       wm,
 				invWM:    invWM,
@@ -215,12 +221,13 @@ func MirrorMeshBuilt(b *scenemodel.Built, opts MeshMirrorOptions) (MeshMirrorRep
 		rep.VerticesBefore += len(p.Mesh.Positions)
 		rep.TrianglesBefore += mmirModTriCount(&p.Mesh)
 
-		clipped := mmirModMirrorPart(p, axisIndices, opts, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
+		clipped, remapped := mmirModMirrorPart(p, axisIndices, opts, pr.jointMap, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
 		rep.VerticesClipped += clipped
+		rep.RemappedVertices += remapped
 
 		for li := range p.LODs {
 			lodPart := scenemodel.Part{Mesh: p.LODs[li].Mesh}
-			mmirModMirrorPart(&lodPart, axisIndices, opts, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
+			mmirModMirrorPart(&lodPart, axisIndices, opts, nil, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
 			p.LODs[li].Mesh = lodPart.Mesh
 		}
 
@@ -306,19 +313,26 @@ func MirrorMeshGLB(inPath, outPath string, opts MeshMirrorOptions) (MeshMirrorRe
 	return rep, nil
 }
 
-func mmirModMirrorPart(p *scenemodel.Part, axisIndices []int, opts MeshMirrorOptions, hasWM, hasInvWM bool, wm, invWM math3d.Mat4) int {
+// mmirModMirrorPart mirrors p across each of axisIndices in turn, every pass copying the copies of the passes before it, and returns the vertices clipped and the mirrored vertices rebound to opposite-side joints; jointMap is applied on the axes opts.Bones rebinds, so a copy reflected across X once ends on the opposite bones and one reflected only across Y or Z keeps the original's.
+func mmirModMirrorPart(p *scenemodel.Part, axisIndices []int, opts MeshMirrorOptions, jointMap []uint16, hasWM, hasInvWM bool, wm, invWM math3d.Mat4) (int, int) {
 	m := &p.Mesh
 	if len(m.Positions) == 0 {
-		return 0
+		return 0, 0
 	}
 	tc := mmirModTriCount(m)
 	if tc > 0 {
 		mmirModEnsureIndices(m, tc)
 	}
 
-	totalClipped := 0
+	totalClipped, totalRemapped := 0, 0
 	for _, axis := range axisIndices {
-		totalClipped += mmirModMirrorPartOnce(p, axis, opts, hasWM, hasInvWM, wm, invWM)
+		var jm []uint16
+		if opts.Bones.remaps(axis) {
+			jm = jointMap
+		}
+		clipped, remapped := mmirModMirrorPartOnce(p, axis, opts, jm, hasWM, hasInvWM, wm, invWM)
+		totalClipped += clipped
+		totalRemapped += remapped
 	}
 
 	if opts.RecomputeNormals && len(m.Positions) > 0 && mmirModTriCount(m) > 0 {
@@ -328,14 +342,14 @@ func mmirModMirrorPart(p *scenemodel.Part, axisIndices []int, opts MeshMirrorOpt
 		}
 		mmirModRecomputeSmoothNormals(m, weldTol)
 	}
-	return totalClipped
+	return totalClipped, totalRemapped
 }
 
-func mmirModMirrorPartOnce(p *scenemodel.Part, axis int, opts MeshMirrorOptions, hasWM, hasInvWM bool, wm, invWM math3d.Mat4) int {
+func mmirModMirrorPartOnce(p *scenemodel.Part, axis int, opts MeshMirrorOptions, jointMap []uint16, hasWM, hasInvWM bool, wm, invWM math3d.Mat4) (int, int) {
 	m := &p.Mesh
 	origV := len(m.Positions)
 	if origV == 0 {
-		return 0
+		return 0, 0
 	}
 	origT := len(m.Indices) / 3
 
@@ -369,12 +383,14 @@ func mmirModMirrorPartOnce(p *scenemodel.Part, axis int, opts MeshMirrorOptions,
 
 	newPositions := make([]math3d.Vec3, origV*2)
 	copy(newPositions, m.Positions)
+	seamDist := make([]float64, origV)
 	for i := range origV {
 		wp := m.Positions[i]
 		if hasWM {
 			wp = wm.TransformPoint(wp)
 		}
 		coord := mmirModGetAxis(wp, axis)
+		seamDist[i] = math.Abs(coord - opts.Plane)
 		mp := mmirModSetAxis(wp, axis, float32(2.0*opts.Plane-coord))
 		if hasWM && hasInvWM {
 			mp = invWM.TransformPoint(mp)
@@ -455,9 +471,21 @@ func mmirModMirrorPartOnce(p *scenemodel.Part, axis int, opts MeshMirrorOptions,
 		p.VertexColors = append(p.VertexColors, p.VertexColors[:origV]...)
 	}
 
+	remapped := 0
 	if hasSkin {
 		p.Skin.Joints = append(p.Skin.Joints, p.Skin.Joints[:origV]...)
 		p.Skin.Weights = append(p.Skin.Weights, p.Skin.Weights[:origV]...)
+		if jointMap != nil {
+			for i := range origV {
+				// A copy within the merge threshold of the plane coincides with its original, so it keeps the original's joints and the seam does not tear.
+				if seamDist[i] <= opts.MergeThreshold {
+					continue
+				}
+				if mirrorRemapJoints(&p.Skin.Joints[origV+i], p.Skin.Weights[origV+i], jointMap) {
+					remapped++
+				}
+			}
+		}
 	}
 
 	if origT > 0 {
@@ -478,7 +506,7 @@ func mmirModMirrorPartOnce(p *scenemodel.Part, axis int, opts MeshMirrorOptions,
 		m.Indices = newIndices
 	}
 
-	return clipped
+	return clipped, remapped
 }
 
 type mmirModCellKey struct {

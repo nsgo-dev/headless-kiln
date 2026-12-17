@@ -35,14 +35,15 @@ func skinnedHalfBoxBuilt() *scenemodel.Built {
 }
 
 func TestMirrorBuiltMirrorGroupsSwapsSideJoints(t *testing.T) {
-	opts := MirrorOptions{Axis: MirrorAxisX, Side: MirrorSidePositive, WeldEpsilon: DefaultMirrorWeldEpsilon}
+	opts := MirrorOptions{Axis: MirrorAxisX, Side: MirrorSidePositive, WeldEpsilon: DefaultMirrorWeldEpsilon, Bones: MirrorBonesOff}
 
 	plain := skinnedHalfBoxBuilt()
 	prep, err := MirrorBuilt(plain, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts.MirrorGroups = true
+	// The default rebinds a copy mirrored across X.
+	opts.Bones = MirrorBonesAuto
 	grouped := skinnedHalfBoxBuilt()
 	rep, err := MirrorBuilt(grouped, opts)
 	if err != nil {
@@ -56,7 +57,7 @@ func TestMirrorBuiltMirrorGroupsSwapsSideJoints(t *testing.T) {
 		t.Fatalf("mirror-groups report = %+v, want 1 skinned part, 1 bone pair, 4 remapped", rep)
 	}
 	if prep.SkinnedParts != 1 || prep.BonePairs != 0 || prep.RemappedVertices != 0 || prep.MirrorGroups {
-		t.Fatalf("default report = %+v, want no joint remapping", prep)
+		t.Fatalf("MirrorBonesOff report = %+v, want no joint remapping", prep)
 	}
 
 	pp, gp := plain.Drawables[0].Parts[0], grouped.Drawables[0].Parts[0]
@@ -77,7 +78,7 @@ func TestMirrorBuiltMirrorGroupsSwapsSideJoints(t *testing.T) {
 		if j != want {
 			t.Errorf("vertex %d at %v joints = %v, want %v", i, p, j, want)
 		}
-		// Without the option the mirrored half stays on the original side's joints.
+		// With MirrorBonesOff the mirrored half stays on the original side's joints.
 		if p.X < 0 && pp.Skin.Joints[i] != ([4]uint16{1, 0}) {
 			t.Errorf("default vertex %d joints = %v, want the unswapped [1 0 0 0]", i, pp.Skin.Joints[i])
 		}

@@ -30,6 +30,7 @@ func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		flipU            bool
 		flipV            bool
 		recomputeNormals bool
+		groups           bool
 		outPath          string
 		asJSON           bool
 	)
@@ -41,6 +42,7 @@ func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&flipU, "flip-u", false, "mirror TEXCOORD_0.u -> 1 - u on mirrored copies")
 	fs.BoolVar(&flipV, "flip-v", false, "mirror TEXCOORD_0.v -> 1 - v on mirrored copies")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "recompute smooth normals across the center seam after mirroring")
+	mirrorBonesFlag(fs, &groups)
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -72,6 +74,7 @@ func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts.FlipU = flipU
 		opts.FlipV = flipV
 		opts.RecomputeNormals = recomputeNormals
+		opts.Bones, _ = mirrorBonesMode(fs, groups)
 
 		rep, err := author.MirrorMeshGLB(args[0], outPath, opts)
 		if err != nil {
@@ -82,12 +85,13 @@ func mmirModDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			result:           result{Version: jsonVersion, Command: "meshmirror"},
 			MeshMirrorReport: rep,
 		}
+		doc.Diagnostics = mirrorBonesDiagnostics(args[0], rep.MirrorBonesReport)
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "%s (axes=%s, plane=%.4g, verts=%d -> %d, tris=%d -> %d, clipped=%d)\n",
+			fmt.Fprintf(a.stdout, "%s (axes=%s, plane=%.4g, verts=%d -> %d, tris=%d -> %d, clipped=%d%s)\n",
 				rep.Output, rep.Axes, rep.Plane,
 				rep.VerticesBefore, rep.VerticesAfter,
 				rep.TrianglesBefore, rep.TrianglesAfter,
-				rep.VerticesClipped)
+				rep.VerticesClipped, mirrorBonesNote(rep.MirrorBonesReport))
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}

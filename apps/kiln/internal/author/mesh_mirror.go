@@ -11,9 +11,6 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const (
@@ -88,8 +85,8 @@ type MirrorOptions struct {
 	WeldEpsilon float64
 	FlipU       bool
 	UVOffsetU   float64
-	// MirrorGroups binds the mirrored copy of a skinned part to the opposite-side joints, as Blender's Mirror modifier Vertex Groups option, so a mirrored left arm follows the left arm bones.
-	MirrorGroups bool
+	// Bones selects whether the mirrored copy of a skinned part binds to the opposite-side joints; the zero value rebinds copies mirrored across X.
+	Bones MirrorBones
 }
 
 func (o *MirrorOptions) normalize() error {
@@ -133,13 +130,7 @@ type MirrorReport struct {
 	DiscardedTriangles int         `json:"discardedTriangles"`
 	MirroredTriangles  int         `json:"mirroredTriangles"`
 	WeldedVertices     int         `json:"weldedVertices"`
-	MirrorGroups       bool        `json:"mirrorGroups,omitempty"`
-	// SkinnedParts counts the mirrored parts that carry joint influences.
-	SkinnedParts int `json:"skinnedParts,omitempty"`
-	// BonePairs counts the left/right joint pairs found across the distinct skins of the mirrored parts when MirrorGroups is set.
-	BonePairs int `json:"bonePairs,omitempty"`
-	// RemappedVertices counts the mirrored vertices whose influences moved to opposite-side joints.
-	RemappedVertices int `json:"remappedVertices,omitempty"`
+	MirrorBonesReport
 }
 
 // SymmetryAuditOptions configures AuditMeshSymmetry and AuditBuiltSymmetry.
@@ -201,16 +192,16 @@ func MirrorBuilt(b *scenemodel.Built, opts MirrorOptions) (MirrorReport, error) 
 		return MirrorReport{}, err
 	}
 	total := MirrorReport{
-		Axis:         opts.Axis,
-		Side:         opts.Side,
-		PlaneOffset:  opts.PlaneOffset,
-		Bisect:       opts.Bisect,
-		WeldEpsilon:  opts.WeldEpsilon,
-		FlipU:        opts.FlipU,
-		UVOffsetU:    opts.UVOffsetU,
-		MirrorGroups: opts.MirrorGroups,
+		Axis:        opts.Axis,
+		Side:        opts.Side,
+		PlaneOffset: opts.PlaneOffset,
+		Bisect:      opts.Bisect,
+		WeldEpsilon: opts.WeldEpsilon,
+		FlipU:       opts.FlipU,
+		UVOffsetU:   opts.UVOffsetU,
 	}
-	jointMaps := map[*scenemodel.Skin][]uint16{}
+	bones := newMirrorBoneMaps(opts.Bones, &total.MirrorBonesReport)
+	axisIdx := mirrorAxisIndex(opts.Axis)
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !uvNodeChainVisible(d.Node) {
 			continue
@@ -220,20 +211,7 @@ func MirrorBuilt(b *scenemodel.Built, opts MirrorOptions) (MirrorReport, error) 
 			if len(p.Mesh.Positions) == 0 {
 				continue
 			}
-			var jointMap []uint16
-			if p.Skin != nil {
-				total.SkinnedParts++
-				if opts.MirrorGroups && d.Skin != nil {
-					jm, ok := jointMaps[d.Skin]
-					if !ok {
-						var pairs int
-						jm, pairs = scene.MirrorJointMap(d.Skin, mirrorJointPartners)
-						jointMaps[d.Skin] = jm
-						total.BonePairs += pairs
-					}
-					jointMap = jm
-				}
-			}
+			jointMap := bones.part(d, p, axisIdx)
 			sm := newSeamMesh(p.Mesh, p.VertexColors, p.Skin)
 			rep := mirrorSeamMesh(&sm, opts, jointMap)
 			p.Mesh, p.VertexColors, p.Skin = sm.toMesh()
@@ -257,13 +235,7 @@ func MirrorBuilt(b *scenemodel.Built, opts MirrorOptions) (MirrorReport, error) 
 	return total, nil
 }
 
-// mirrorJointPartners pairs a skin's joints by humanoid role before scene.MirrorJointMap falls back to side markers in their names.
-func mirrorJointPartners(names []string) []int {
-	p, _ := anim.MirrorJointPartners(names)
-	return p
-}
-
-// mirrorSeamMesh mirrors sm in place; jointMap, when set, maps each joint to its opposite-side joint for the mirrored copy's influences.
+// mirrorSeamMesh mirrors sm in place; jointMap, when set, maps each joint to its opposite-side joint for the influences of mirrored copies off the centreline, whose copies keep the original's so the seam does not tear.
 func mirrorSeamMesh(sm *seamMesh, opts MirrorOptions, jointMap []uint16) MirrorReport {
 	rep := MirrorReport{
 		Axis:        opts.Axis,
@@ -332,7 +304,7 @@ func mirrorSeamMesh(sm *seamMesh, opts MirrorOptions, jointMap []uint16) MirrorR
 		mp := setVec3Axis(p, axisIdx, float32(2*opts.PlaneOffset-coord))
 		mi := sm.appendMirroredVertex(uint32(i), mp, axisIdx, hasUV, muv, opts.FlipU)
 		mirrorMap[i] = mi
-		if jointMap != nil && sm.skin != nil && mirrorRemapJoints(&sm.skin.Joints[mi], sm.skin.Weights[mi], jointMap) {
+		if jointMap != nil && sm.skin != nil && distToPlane > max(weldEps, 0) && mirrorRemapJoints(&sm.skin.Joints[mi], sm.skin.Weights[mi], jointMap) {
 			rep.RemappedVertices++
 		}
 	}
@@ -355,20 +327,6 @@ func mirrorSeamMesh(sm *seamMesh, opts MirrorOptions, jointMap []uint16) MirrorR
 
 	rep.After = measureSeamMetrics(sm)
 	return rep
-}
-
-// mirrorRemapJoints moves the weighted influences of j to their opposite-side joints and reports whether any moved; zero-weight slots and joints outside jointMap stay as they are.
-func mirrorRemapJoints(j *[4]uint16, w math3d.Vec4, jointMap []uint16) bool {
-	ws := [4]float32{w.X, w.Y, w.Z, w.W}
-	moved := false
-	for k, ji := range j {
-		if ws[k] == 0 || int(ji) >= len(jointMap) || jointMap[ji] == ji {
-			continue
-		}
-		j[k] = jointMap[ji]
-		moved = true
-	}
-	return moved
 }
 
 func (sm *seamMesh) appendMirroredVertex(src uint32, mirroredPos math3d.Vec3, axisIdx int, hasUV bool, mirroredUV math3d.Vec2, flipU bool) uint32 {

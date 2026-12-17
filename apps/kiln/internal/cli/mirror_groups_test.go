@@ -17,15 +17,21 @@ import (
 // writeSkinnedHalfBoxGLB writes the half box x in [0, 1] skinned to spine (x == 0) and hand.L (x == 1), with an unused hand.R at the mirrored rest position.
 func writeSkinnedHalfBoxGLB(t *testing.T, path string) {
 	t.Helper()
+	writeSkinnedHalfBoxGLBWith(t, path, "hand.L", "hand.R", [4]uint16{0}, math3d.Vec4{X: 1})
+}
+
+// writeSkinnedHalfBoxGLBWith writes the half box x in [0, 1] with joints spine, left at x = 1 and right at x = -1, binding the x == 1 vertices to left and the x == 0 seam vertices to seamJoints with seamWeights.
+func writeSkinnedHalfBoxGLBWith(t *testing.T, path, left, right string, seamJoints [4]uint16, seamWeights math3d.Vec4) {
+	t.Helper()
 	layer := scene3d.NewNode("main")
 	root := scene3d.NewNode("body")
 	_ = layer.AddChild(root)
 	spine := scene3d.NewNode("spine")
 	_ = root.AddChild(spine)
-	handL := scene3d.NewNode("hand.L")
+	handL := scene3d.NewNode(left)
 	handL.SetPosition(math3d.Vec3{X: 1})
 	_ = spine.AddChild(handL)
-	handR := scene3d.NewNode("hand.R")
+	handR := scene3d.NewNode(right)
 	handR.SetPosition(math3d.Vec3{X: -1})
 	_ = spine.AddChild(handR)
 	joints := []*scene3d.Node{spine, handL, handR}
@@ -40,8 +46,8 @@ func writeSkinnedHalfBoxGLB(t *testing.T, path string) {
 	ps := &scenemodel.PartSkin{}
 	for _, p := range m.Positions {
 		if p.X == 0 {
-			ps.Joints = append(ps.Joints, [4]uint16{0})
-			ps.Weights = append(ps.Weights, math3d.Vec4{X: 1})
+			ps.Joints = append(ps.Joints, seamJoints)
+			ps.Weights = append(ps.Weights, seamWeights)
 		} else {
 			ps.Joints = append(ps.Joints, [4]uint16{1})
 			ps.Weights = append(ps.Weights, math3d.Vec4{X: 1})
@@ -77,7 +83,7 @@ func TestMirrorCLIMirrorGroupsRebindsMirroredHalf(t *testing.T) {
 
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"mirror", in, "-o", plainOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"mirror", in, "-mirror-groups=false", "-o", plainOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("mirror exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var plain mirrorOpResult
@@ -85,7 +91,7 @@ func TestMirrorCLIMirrorGroupsRebindsMirroredHalf(t *testing.T) {
 		t.Fatal(err)
 	}
 	if plain.SkinnedParts != 1 || plain.MirrorGroups || plain.BonePairs != 0 {
-		t.Fatalf("default report = %+v", plain.MirrorReport)
+		t.Fatalf("-mirror-groups=false report = %+v", plain.MirrorReport)
 	}
 
 	out := filepath.Join(dir, "grouped.glb")

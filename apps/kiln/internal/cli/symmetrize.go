@@ -28,6 +28,7 @@ func symmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		weldTol        float64
 		mirrorUV       bool
 		recalcTangents bool
+		groups         bool
 		out            string
 		asJSON         bool
 	)
@@ -37,6 +38,7 @@ func symmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&weldTol, "weld-tol", author.DefaultSymmetrizeWeldTol, "seam snapping and welding `tolerance` in metres (>= 0)")
 	fs.BoolVar(&mirrorUV, "mirror-uv", false, "flip UVs as u = 1 - u on the mirrored half (default false shares overlapping UV space)")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after symmetrizing")
+	mirrorBonesFlag(fs, &groups)
 	fs.StringVar(&out, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -59,12 +61,14 @@ func symmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		inPath := args[0]
+		bones, _ := mirrorBonesMode(fs, groups)
 		rep, err := author.SymmetrizeGLB(inPath, out, author.SymmetrizeOptions{
 			Direction:      dir,
 			Offset:         offset,
 			WeldTol:        weldTol,
 			MirrorUV:       mirrorUV,
 			RecalcTangents: recalcTangents,
+			Bones:          bones,
 		})
 		if err != nil {
 			return err
@@ -74,14 +78,15 @@ func symmDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			result:           result{Version: jsonVersion, Command: "symmetrize"},
 			SymmetrizeReport: rep,
 		}
+		doc.Diagnostics = mirrorBonesDiagnostics(inPath, rep.MirrorBonesReport)
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "%s (dir=%s, offset=%.4g, verts %d->%d, tris %d->%d, welded=%d, bounds=[%.4g, %.4g, %.4g]..[%.4g, %.4g, %.4g])\n",
+			fmt.Fprintf(a.stdout, "%s (dir=%s, offset=%.4g, verts %d->%d, tris %d->%d, welded=%d%s, bounds=[%.4g, %.4g, %.4g]..[%.4g, %.4g, %.4g])\n",
 				rep.Output,
 				rep.Direction,
 				rep.Offset,
 				rep.VerticesBefore, rep.VerticesAfter,
 				rep.TrianglesBefore, rep.TrianglesAfter,
-				rep.SeamVerticesWelded,
+				rep.SeamVerticesWelded, mirrorBonesNote(rep.MirrorBonesReport),
 				rep.BoundsMin[0], rep.BoundsMin[1], rep.BoundsMin[2],
 				rep.BoundsMax[0], rep.BoundsMax[1], rep.BoundsMax[2])
 		}

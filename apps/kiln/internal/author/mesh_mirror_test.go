@@ -2,6 +2,7 @@ package author
 
 import (
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -308,7 +309,7 @@ func TestMirrorDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run 2 failed: %v", err)
 	}
-	if r1 != r2 {
+	if !reflect.DeepEqual(r1, r2) {
 		t.Fatalf("non-deterministic reports:\n1: %+v\n2: %+v", r1, r2)
 	}
 	if !slices.Equal(m1.Positions, m2.Positions) ||
