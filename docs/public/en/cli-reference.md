@@ -996,7 +996,7 @@ kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln optimize
 
-Optimize mesh triangle order for GPU vertex cache (Forsyth) and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR.
+Optimize mesh triangle order for GPU vertex cache (Forsyth), overdraw and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR.
 
 ```sh
 kiln optimize [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1008,6 +1008,7 @@ kiln optimize [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-dedup` |  | merge vertices whose position, normal, tangent, UV, color, skin and morph deltas match exactly before reordering |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-optimized.glb) |
+| `-overdraw factor` |  | after cache ordering, draw triangle clusters outside-in to cut pixel overdraw, letting ACMR grow by up to factor (1-3, typically 1.05; 0 disables) |
 
 ## kiln lodgen
 

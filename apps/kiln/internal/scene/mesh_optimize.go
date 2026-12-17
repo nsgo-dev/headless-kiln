@@ -74,6 +74,8 @@ type OptimizeOptions struct {
 	CacheSize int
 	// Dedup merges vertices whose position, normal, tangent, UV, UV2, color, skin and morph deltas match exactly.
 	Dedup bool
+	// OverdrawThreshold, when > 0, reorders cache-optimized triangles into clusters drawn outside-in to cut overdraw, letting ACMR grow by up to this factor (see OptimizeOverdraw).
+	OverdrawThreshold float64
 }
 
 // OptimizeMetrics holds post-transform vertex cache metrics for a mesh or scene.
@@ -99,6 +101,7 @@ type OptimizeReport struct {
 	RemovedDegenerates int             `json:"removedDegenerates"`
 	RemovedDuplicates  int             `json:"removedDuplicates"`
 	RemovedVertices    int             `json:"removedVertices"`
+	Overdraw           *OverdrawReport `json:"overdraw,omitempty"`
 }
 
 // MeasureVertexCache simulates a FIFO post-transform vertex cache of cacheSize
@@ -675,6 +678,10 @@ func OptimizeMesh(m *render3d.Mesh, att *VertexFetchAttachments, opts OptimizeOp
 		cacheSize = MaxOptimizeCacheSize
 	}
 	before := MeasureVertexCache(*m, cacheSize)
+	var overdraw *OverdrawReport
+	if opts.OverdrawThreshold > 0 {
+		overdraw = &OverdrawReport{Threshold: opts.OverdrawThreshold, Before: MeasureOverdraw(*m)}
+	}
 
 	if len(m.Positions) >= 3 && len(m.Indices) == 0 {
 		triCount := len(m.Positions) / 3
@@ -690,7 +697,13 @@ func OptimizeMesh(m *render3d.Mesh, att *VertexFetchAttachments, opts OptimizeOp
 
 	clean, removedDegen, removedDup := StripDegenerateTriangles(m.Indices, len(m.Positions))
 	m.Indices = OptimizeVertexCache(clean, len(m.Positions))
+	if overdraw != nil {
+		m.Indices = OptimizeOverdraw(m.Indices, m.Positions, cacheSize, opts.OverdrawThreshold)
+	}
 	OptimizeVertexFetch(m, att)
+	if overdraw != nil {
+		overdraw.After = MeasureOverdraw(*m)
+	}
 
 	after := MeasureVertexCache(*m, cacheSize)
 	removedVerts := before.Vertices - after.Vertices
@@ -711,6 +724,7 @@ func OptimizeMesh(m *render3d.Mesh, att *VertexFetchAttachments, opts OptimizeOp
 		RemovedDegenerates: removedDegen,
 		RemovedDuplicates:  removedDup,
 		RemovedVertices:    removedVerts,
+		Overdraw:           overdraw,
 	}
 }
 
@@ -730,6 +744,9 @@ func OptimizeBuilt(b *scenemodel.Built, opts OptimizeOptions) OptimizeReport {
 	rep := OptimizeReport{
 		CacheSize: cacheSize,
 		Dedup:     opts.Dedup,
+	}
+	if opts.OverdrawThreshold > 0 {
+		rep.Overdraw = &OverdrawReport{Threshold: opts.OverdrawThreshold}
 	}
 	if b == nil {
 		return rep
@@ -793,6 +810,10 @@ func OptimizeBuilt(b *scenemodel.Built, opts OptimizeOptions) OptimizeReport {
 			}
 
 			rep.RemovedDegenerates += partRep.RemovedDegenerates
+			if partRep.Overdraw != nil {
+				rep.Overdraw.Before.add(partRep.Overdraw.Before)
+				rep.Overdraw.After.add(partRep.Overdraw.After)
+			}
 			rep.RemovedDuplicates += partRep.RemovedDuplicates
 
 			am, aUniq := measureVertexCacheWithUnique(p.Mesh, cacheSize)

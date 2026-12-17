@@ -17,7 +17,7 @@ import (
 var optimizeCommand = &command{
 	name:    "optimize",
 	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Optimize mesh triangle order for GPU vertex cache (Forsyth) and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR",
+	summary: "Optimize mesh triangle order for GPU vertex cache (Forsyth), overdraw and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR",
 	define:  defineOptimize,
 }
 
@@ -36,11 +36,13 @@ func defineOptimize(a *app, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		cacheSize int
 		dedup     bool
+		overdraw  float64
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-optimized.glb)")
 	fs.IntVar(&cacheSize, "cache-size", scene.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scene.MaxOptimizeCacheSize))
 	fs.BoolVar(&dedup, "dedup", false, "merge vertices whose position, normal, tangent, UV, color, skin and morph deltas match exactly before reordering")
+	fs.Float64Var(&overdraw, "overdraw", 0, fmt.Sprintf("after cache ordering, draw triangle clusters outside-in to cut pixel overdraw, letting ACMR grow by up to `factor` (1-%g, typically %g; 0 disables)", scene.MaxOverdrawThreshold, scene.DefaultOverdrawThreshold))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -49,6 +51,9 @@ func defineOptimize(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if cacheSize < 1 || cacheSize > scene.MaxOptimizeCacheSize {
 			return usagef("-cache-size must be between 1 and %d, got %d", scene.MaxOptimizeCacheSize, cacheSize)
+		}
+		if overdraw != 0 && (overdraw < 1 || overdraw > scene.MaxOverdrawThreshold) {
+			return usagef("-overdraw must be 0 or between 1 and %g, got %g", scene.MaxOverdrawThreshold, overdraw)
 		}
 		inPath := args[0]
 
@@ -80,8 +85,9 @@ func defineOptimize(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		rep := scene.OptimizeBuilt(sc.Built, scene.OptimizeOptions{
-			CacheSize: cacheSize,
-			Dedup:     dedup,
+			CacheSize:         cacheSize,
+			Dedup:             dedup,
+			OverdrawThreshold: overdraw,
 		})
 		doc.OptimizeReport = rep
 
@@ -125,8 +131,12 @@ func defineOptimize(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Bytes = len(outBytes)
 
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "%s (acmr %.4f->%.4f, atvr %.4f->%.4f, verts %d->%d, tris %d->%d, %d bytes)\n",
-				out, rep.Before.ACMR, rep.After.ACMR, rep.Before.ATVR, rep.After.ATVR,
+			od := ""
+			if rep.Overdraw != nil {
+				od = fmt.Sprintf(", overdraw %.4f->%.4f", rep.Overdraw.Before.Overdraw, rep.Overdraw.After.Overdraw)
+			}
+			fmt.Fprintf(a.stdout, "%s (acmr %.4f->%.4f, atvr %.4f->%.4f%s, verts %d->%d, tris %d->%d, %d bytes)\n",
+				out, rep.Before.ACMR, rep.After.ACMR, rep.Before.ATVR, rep.After.ATVR, od,
 				rep.Before.Vertices, rep.After.Vertices, rep.Before.Triangles, rep.After.Triangles, doc.Bytes)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
