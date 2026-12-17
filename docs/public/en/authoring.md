@@ -1941,6 +1941,29 @@ strips:
 - `kiln texture <sheet> <model> -strip <name>`, or an assembly material's `strip`, maps the model's faces onto one strip: each face's height spans the strip once and its length repeats it at the strip's own aspect, so a skirting board and a beam both show the whole strip without stretching. `-json` reports every strip's texel rows and `v` range for mapping in other tools.
 - `-size` sets only a sheet's width; a strip takes no colour, mask or wear flags, which belong in its own texture file.
 
+#### Layering texture sets
+
+A `*.texture.yaml` paints procedural fields. To layer existing texture sets, such as `kiln assets` downloads or `kiln texture` output, the way a Blender Mix Shader chain layers Principled BSDFs that read image textures, use `kiln texlayer`. It bakes the stack into the same glTF set, adding `height.png`, plus a `*.material.yaml`:
+
+<!-- kiln: plate.texlayer.yaml -->
+```yaml
+version: 1
+name: painted-plate
+base: {colorMap: maps/albedo.png, ormMap: maps/orm.png, normalMap: maps/normal.png, heightMap: maps/height.png}
+layers:
+  - {name: paint, material: {color: '#2f5d3a', roughness: 0.55}, normal: rnm}
+  - name: edge wear
+    material: {colorMap: maps/albedo.png, ormMap: maps/orm.png}
+    normal: rnm
+    mask: {from: curvature, radius: 2, breakup: {scale: 6, seed: 2, amount: 0.7}, ramp: [0.03, 0.15], interp: smooth}
+  - {name: dirt, material: {color: '#3b2c1e', roughness: 0.95}, blend: multiply, normal: rnm, mask: {from: ao, invert: true, ramp: [0.15, 0.5]}}
+```
+
+- Every layer is a full surface: base colour, alpha, roughness, metallic and emission, each a constant or a map; `normalStrength` acts like the Normal Map node's Strength, and `bump` like the Bump node fed that normal. `tile` repeats a layer's maps.
+- A mask's `curvature` (convex, like Pointiness), `cavity`, `ao` and `height` are read from the stack below the layer, so wear follows the bumps and dents of the layers it covers. The mask is inverted first, then multiplied by `breakup` noise, then passed through the two-stop `ramp`.
+- `heightBlend` mixes by height, as `kiln texheightblend` does. `normal: mix` replaces the normals below with the layer's own, which is flat when it has no map; `rnm` lays the layer's normals over them. A layer that sets no height keeps the relief below it.
+- `alphaMode` (`opaque`, `cutout`, `hash` or `blend`), `alphaCutoff` and `doubleSided` are written to the material. `-masks` writes each layer's final mix factor, and `-json` reports each layer's coverage.
+
 ### Hybrid organic and hard-surface assembly
 
 `kiln assemble` compiles and combines organic `*.sculpt.yaml` parts (preserving skeletons and glTF skins), hard-surface `*.cad.yaml` parts, standard 3D models, and procedural PBR materials declared in a `*.assembly.yaml` recipe into a single self-contained `.glb` and optional standard NSGo Game `*.scene.yaml`:
