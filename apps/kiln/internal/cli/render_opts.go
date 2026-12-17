@@ -145,9 +145,7 @@ type outputFlags struct {
 	lookAtSet            bool
 	lookAt               math3d.Vec3
 	focalLength          float64
-	dofFocusStr          string
-	dofRange             float64
-	dofBlur              float64
+	dofIn                dofFlags
 	dof                  *render.DOF
 	matcap               string
 	targetTD             float64
@@ -284,9 +282,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit")
 	fs.StringVar(&o.lookAtStr, "look-at", "", "aim the camera at world point `x,y,z` in metres; -orbit circles it")
 	fs.Float64Var(&o.focalLength, "focal-length", 0, "override perspective camera lens focal length in `mm` (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait)")
-	fs.StringVar(&o.dofFocusStr, "dof-focus", "", "depth-of-field focus for any camera, including -orbit and -cam-pos: an object `id` tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6")
-	fs.Float64Var(&o.dofRange, "dof-range", 0, "depth of field half-width `metres` either side of the focus over which the blur ramps to its maximum (positive)")
-	fs.Float64Var(&o.dofBlur, "dof-blur", 0, "depth of field maximum blur radius in output `px` (positive)")
+	o.dofIn.define(fs)
 	return o
 }
 
@@ -617,8 +613,11 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		return usagef("-focal-length must be between 4 and 1000 mm, got %v", o.focalLength)
 	}
 	o.frameObject = strings.TrimSpace(o.frameObject)
-	if err := o.parseDOF(set); err != nil {
+	if o.dof, err = o.dofIn.parse(set); err != nil {
 		return err
+	}
+	if o.dof != nil && o.fast {
+		return usagef("-dof-focus, -dof-range and -dof-blur need the raster or pathtrace renderer, not -fast")
 	}
 	o.exposureSet = set["exposure"]
 	if o.exposureSet && (math.IsNaN(o.exposureEV) || math.IsInf(o.exposureEV, 0)) {
@@ -932,43 +931,60 @@ func (o *outputFlags) holdoutNodes(sc *scene.Scene) []*scene3d.Node {
 	return nodes
 }
 
-// parseDOF reads -dof-focus, -dof-range and -dof-blur into o.dof, which stays nil when none is set. A -dof-focus that parses as a number is a distance, anything else an object id.
-func (o *outputFlags) parseDOF(set map[string]bool) error {
+// dofFlags holds -dof-focus, -dof-range and -dof-blur for every command that renders through a free camera.
+type dofFlags struct {
+	focus string
+	rng   float64
+	blur  float64
+}
+
+func (d *dofFlags) define(fs *flag.FlagSet) {
+	fs.StringVar(&d.focus, "dof-focus", "", "depth-of-field focus for any camera, including a free one: an object `id` tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6")
+	fs.Float64Var(&d.rng, "dof-range", 0, "depth of field half-width `metres` either side of the focus over which the blur ramps to its maximum (positive)")
+	fs.Float64Var(&d.blur, "dof-blur", 0, "depth of field maximum blur radius in output `px` (positive)")
+}
+
+// parse reads the flags set into a render.DOF, nil when none is set. A -dof-focus that parses as a number is a distance, anything else an object id, which checkDOFFocus checks against the scene.
+func (d *dofFlags) parse(set map[string]bool) (*render.DOF, error) {
 	if !set["dof-focus"] && !set["dof-range"] && !set["dof-blur"] {
-		return nil
+		return nil, nil
 	}
-	d := &render.DOF{}
+	dof := &render.DOF{}
 	if set["dof-focus"] {
-		v := strings.TrimSpace(o.dofFocusStr)
+		v := strings.TrimSpace(d.focus)
 		if v == "" {
-			return usagef("-dof-focus expects an object id or a distance in metres")
+			return nil, usagef("-dof-focus expects an object id or a distance in metres")
 		}
 		if f, err := strconv.ParseFloat(v, 64); err == nil {
 			if math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
-				return usagef("-dof-focus distance must be positive and finite, got %v", f)
+				return nil, usagef("-dof-focus distance must be positive and finite, got %v", f)
 			}
-			d.FocusDistance = float32(f)
+			dof.FocusDistance = float32(f)
 		} else {
-			d.FocusObject = v
+			dof.FocusObject = v
 		}
 	}
 	for _, f := range []struct {
 		name string
 		v    float64
 		dst  *float32
-	}{{"dof-range", o.dofRange, &d.FocusRange}, {"dof-blur", o.dofBlur, &d.MaxBlur}} {
+	}{{"dof-range", d.rng, &dof.FocusRange}, {"dof-blur", d.blur, &dof.MaxBlur}} {
 		if !set[f.name] {
 			continue
 		}
 		if math.IsNaN(f.v) || math.IsInf(f.v, 0) || f.v <= 0 {
-			return usagef("-%s must be positive and finite, got %v", f.name, f.v)
+			return nil, usagef("-%s must be positive and finite, got %v", f.name, f.v)
 		}
 		*f.dst = float32(f.v)
 	}
-	if o.fast {
-		return usagef("-dof-focus, -dof-range and -dof-blur need the raster or pathtrace renderer, not -fast")
+	return dof, nil
+}
+
+// checkDOFFocus rejects a -dof-focus object id that names no object of the built scene.
+func checkDOFFocus(b *scenemodel.Built, d *render.DOF) error {
+	if d != nil && d.FocusObject != "" && b.Objects[d.FocusObject] == nil {
+		return usagef("-dof-focus: unknown object id %q", d.FocusObject)
 	}
-	o.dof = d
 	return nil
 }
 
@@ -2311,7 +2327,8 @@ func dofDroppedDiag(sc *scene.Scene, camera string, frames []int) diag.Diagnosti
 func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *common, o *outputFlags) (sampleFunc, cameraFunc) {
 	isLinear := render.IsLinearFormat(o.format)
 	var terrainCache render.TerrainTextureCache
-	renderOne := func(cam *scene3d.Camera) (image.Image, *render.LinearImage, *image.RGBA, render.Stats, error) {
+	// renderOne renders cam, with dof replacing o.dof for the path tracer; the session takes it from its own options.
+	renderOne := func(cam *scene3d.Camera, dof *render.DOF) (image.Image, *render.LinearImage, *image.RGBA, render.Stats, error) {
 		if o.fast {
 			if o.shading == render.ShadingAnime && o.exposureSet {
 				restore := render.ApplyColorManagementOverride(sc.Built, o.sessionOptions(c))
@@ -2361,7 +2378,7 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				DirectOnly:      o.bounces == 0,
 				Seed:            o.seed,
 			}
-			if dof, ok := render.FrameDOF(sc.Built, ptCam, o.dof, 1); ok {
+			if dof, ok := render.FrameDOF(sc.Built, ptCam, dof, 1); ok {
 				ptOpts.DepthOfField = &dof
 			}
 			var ci *lightbake.CameraImage
@@ -2434,10 +2451,18 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 	}
 	renderEyeOrStereo := func(cam *scene3d.Camera) (image.Image, *render.LinearImage, *image.RGBA, render.Stats, error) {
 		if o.stereo == "" {
-			return renderOne(cam)
+			return renderOne(cam, o.dof)
+		}
+		// Each eye stands off the scene camera, so both take the dof cam would render with.
+		eyeDOF := render.StereoDOF(sc.Built, cam, o.dof)
+		if sess != nil && eyeDOF != o.dof {
+			if err := sess.SetDOF(eyeDOF); err != nil {
+				return nil, nil, nil, render.Stats{}, err
+			}
+			defer func() { _ = sess.SetDOF(o.dof) }()
 		}
 		lCam, rCam := render.StereoCameras(cam, float32(o.ipd), float32(o.convergence))
-		lImg, _, lPrev, lSt, lErr := renderOne(lCam)
+		lImg, _, lPrev, lSt, lErr := renderOne(lCam, eyeDOF)
 		if lErr != nil && !errors.Is(lErr, render.ErrEmptyRender) {
 			return nil, nil, nil, render.Stats{}, lErr
 		}
@@ -2449,7 +2474,7 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 			l16Copy = image.NewRGBA64(im16.Bounds())
 			copy(l16Copy.Pix, im16.Pix)
 		}
-		rImg, _, rPrev, rSt, rErr := renderOne(rCam)
+		rImg, _, rPrev, rSt, rErr := renderOne(rCam, eyeDOF)
 		if rErr != nil && !errors.Is(rErr, render.ErrEmptyRender) {
 			return nil, nil, nil, render.Stats{}, rErr
 		}

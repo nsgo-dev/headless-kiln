@@ -73,6 +73,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		lightsMode       string
 		asJSON           bool
 		device           string
+		dofIn            dofFlags
 	)
 	fs.Var(&sz, "size", "output size `WxH`")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", maxSS))
@@ -101,6 +102,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
 	fs.StringVar(&lightsMode, "lights", "auto", "`mode` of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part and world otherwise")
+	dofIn.define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	addDeviceFlag(fs, &device)
 	return func(args []string) error {
@@ -108,6 +110,12 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("turntable takes one scene file, got %d arguments", len(args))
 		}
 		device, err := parseDeviceFlag(device)
+		if err != nil {
+			return err
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		dof, err := dofIn.parse(set)
 		if err != nil {
 			return err
 		}
@@ -240,6 +248,9 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		if err := checkDOFFocus(sc.Built, dof); err != nil {
+			return err
+		}
 		restoreVis, err := scene.ApplyVisibility(sc.Built, isoIDs, hideIDs)
 		if err != nil {
 			return usagef("%v", err)
@@ -298,6 +309,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			Transparent:      transparent,
 			Format:           format,
 			Device:           device,
+			DOF:              dof,
 		}
 		sess, err := render.NewSession(sc.Built, opts)
 		if err != nil {

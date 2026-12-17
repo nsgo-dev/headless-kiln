@@ -82,6 +82,18 @@ func FrameDOF(b *scenemodel.Built, cam *scene3d.Camera, d *DOF, scale float32) (
 	return fromCamera, true
 }
 
+// StereoDOF returns the depth of field both eyes of a stereo pair around center render with: d when it is non-nil, else the authored dof of the scene camera center stands at, which CameraDOF cannot find from the eyes since they stand half the interocular distance to either side of it. It is nil when neither sets one.
+func StereoDOF(b *scenemodel.Built, center *scene3d.Camera, d *DOF) *DOF {
+	if d != nil {
+		return d
+	}
+	cfg, ok := CameraDOF(b, center, 1)
+	if !ok {
+		return nil
+	}
+	return &DOF{FocusDistance: cfg.FocusDistance, FocusRange: cfg.FocusRange, MaxBlur: cfg.MaxBlurRadius}
+}
+
 // DOFDropped reports the scene camera object whose authored dof cam does not render with: the scene's active camera enables dof but cam stands where no scene camera does, as a free camera does. It is empty when cam is a scene camera's, which renders that camera's own dof, or the active camera has none.
 func DOFDropped(b *scenemodel.Built, cam *scene3d.Camera) string {
 	if b == nil || cam == nil {

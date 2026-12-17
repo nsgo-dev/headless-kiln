@@ -384,6 +384,20 @@ func (s *Session) openTarget(w, h int, surfaceDepth gpu.TextureFormat, surfaceMS
 // usesDOF reports whether a frame may draw depth of field, which needs a single-sampled renderer and a stored float depth buffer.
 func (s *Session) usesDOF() bool { return s.opts.DOF != nil || anyCameraHasDOF(s.built) }
 
+// SetDOF replaces Options.DOF for the frames that follow; nil returns to the scene cameras' authored dof. A non-nil d fails on a session that neither set Options.DOF nor has a camera with dof, whose renderer was built without the depth buffer dof reads.
+func (s *Session) SetDOF(d *DOF) error {
+	if d != nil {
+		if !s.usesDOF() {
+			return errors.New("render: SetDOF on a session built without depth of field")
+		}
+		if err := d.Validate(s.built); err != nil {
+			return err
+		}
+	}
+	s.opts.DOF = d
+	return nil
+}
+
 func anyCameraHasDOF(b *scenemodel.Built) bool {
 	for _, c := range b.Cameras {
 		if _, ok := c.DepthOfField(nil, 1); ok {

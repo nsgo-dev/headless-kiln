@@ -114,8 +114,8 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := o.checkHoldout(in.sc.Built); err != nil {
 			return err
 		}
-		if o.dof != nil && o.dof.FocusObject != "" && in.sc.Built.Objects[o.dof.FocusObject] == nil {
-			return usagef("-dof-focus: unknown object id %q", o.dof.FocusObject)
+		if err := checkDOFFocus(in.sc.Built, o.dof); err != nil {
+			return err
 		}
 		restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
 		if err != nil {
