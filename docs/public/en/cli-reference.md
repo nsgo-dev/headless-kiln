@@ -76,7 +76,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dof-blur px` |  | depth of field maximum blur radius in output px (positive) |
-| `-dof-focus id` |  | depth-of-field focus for any camera, including -orbit and -cam-pos: an object id tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6 |
+| `-dof-focus id` |  | depth-of-field focus for any camera, including a free one: an object id tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6 |
 | `-dof-range metres` |  | depth of field half-width metres either side of the focus over which the blur ramps to its maximum (positive) |
 | `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
 | `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading) |
@@ -197,7 +197,7 @@ kiln frames [flags] <scene.yaml>
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dof-blur px` |  | depth of field maximum blur radius in output px (positive) |
-| `-dof-focus id` |  | depth-of-field focus for any camera, including -orbit and -cam-pos: an object id tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6 |
+| `-dof-focus id` |  | depth-of-field focus for any camera, including a free one: an object id tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6 |
 | `-dof-range metres` |  | depth of field half-width metres either side of the focus over which the blur ramps to its maximum (positive) |
 | `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
 | `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading) |
@@ -341,6 +341,9 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
+| `-dof-blur px` |  | depth of field maximum blur radius in output px (positive) |
+| `-dof-focus id` |  | depth-of-field focus for any camera, including a free one: an object id tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6 |
+| `-dof-range metres` |  | depth of field half-width metres either side of the focus over which the blur ramps to its maximum (positive) |
 | `-elevation degrees` | `20` | camera elevation angle in degrees (-85 to 85) |
 | `-fit sphere` | `sphere` | what the framing keeps in view at every angle: sphere, the bounding sphere, or box, the corners of the bounding box, which fills more of the frame with a tall, flat or long model |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8) |

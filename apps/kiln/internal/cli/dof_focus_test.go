@@ -202,3 +202,83 @@ func TestDOFDroppedWarning(t *testing.T) {
 		}
 	}
 }
+
+// TestDOFStereo renders the scene camera, which sets dof, in side-by-side stereo: both eyes stand off the camera, where its dof used to go missing, so they render as if the same dof were given with -dof flags, blurred against a near-sharp pair, and match the golden.
+func TestDOFStereo(t *testing.T) {
+	stereo := []string{"-stereo", "sbs", "-size", "32x36"}
+	got, diags := dofRender(t, stereo...)
+	if n := codesOf(diags)[diag.CodeDOFDropped]; n != 0 {
+		t.Fatalf("stereo through the scene camera reports %s: %+v", diag.CodeDOFDropped, diags)
+	}
+	if flagged, _ := dofRender(t, append(stereo, "-dof-focus", "3", "-dof-blur", "8")...); !bytes.Equal(got, flagged) {
+		t.Fatal("stereo through the scene camera renders differently from the same dof given with -dof-focus 3 -dof-blur 8")
+	}
+	img := decodePNGBytes(t, got)
+	if img.Rect.Dx() != 64 || img.Rect.Dy() != 36 {
+		t.Fatalf("stereo sbs at 32x36 is %v, want 64x36", img.Rect)
+	}
+	sharpPNG, _ := dofRender(t, append(stereo, "-dof-range", "1000")...)
+	sharp := decodePNGBytes(t, sharpPNG)
+	for _, eye := range []image.Rectangle{image.Rect(0, 0, 32, 36), image.Rect(32, 0, 64, 36)} {
+		if d := eyeDiff(img, sharp, eye); d < 1 {
+			t.Errorf("eye %v differs from the near-sharp pair by %.2f: its dof is missing", eye, d)
+		}
+	}
+	golden := filepath.Join("testdata", "golden", "dof-stereo.png")
+	if *update {
+		if err := gametest.WritePNG(golden, img); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gametest.AssertGoldenTolerant(t, golden, img, pixelTolerance)
+}
+
+// eyeDiff is the mean per-channel difference between a and b over r.
+func eyeDiff(a, b *image.RGBA, r image.Rectangle) float64 {
+	var sum float64
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			p, q := a.RGBAAt(x, y), b.RGBAAt(x, y)
+			sum += (absxDiff(p.R, q.R) + absxDiff(p.G, q.G) + absxDiff(p.B, q.B)) / 3
+		}
+	}
+	return sum / float64(r.Dx()*r.Dy())
+}
+
+// TestDOFTurntable gives the turntable's orbit camera -dof flags with render's meaning: focused on the crate, every frame keeps it sharp while the ground and sky blur, repeats byte for byte on the CPU and matches the golden; an unknown focus object is a usage error.
+func TestDOFTurntable(t *testing.T) {
+	turntable := func(args ...string) []*image.RGBA {
+		dir := t.TempDir()
+		base := []string{"turntable", dofFocusScene, "-frames", "2", "-sheet=false", "-device", "cpu", "-size", "64x36", "-o", dir}
+		if code, _, stderr := runCapture(t, append(base, args...)...); code != ExitOK {
+			t.Fatalf("turntable %v: exit %d\n%s", args, code, stderr)
+		}
+		return []*image.RGBA{readPNG(t, filepath.Join(dir, media.FrameName(1))), readPNG(t, filepath.Join(dir, media.FrameName(2)))}
+	}
+	sharp := turntable()
+	args := []string{"-dof-focus", "crate_box", "-dof-range", "0.5", "-dof-blur", "3"}
+	got := turntable(args...)
+	again := turntable(args...)
+	for i := range got {
+		if !bytes.Equal(got[i].Pix, again[i].Pix) {
+			t.Fatalf("frame %d: two -device cpu turntables with -dof-focus differ", i+1)
+		}
+		crate, rest := crateBlur(t, got[i], sharp[i])
+		if crate > 4 || rest < 2*crate+1 {
+			t.Fatalf("frame %d: crate differs from the sharp frame by %.2f and the rest by %.2f: want the crate sharp and the rest blurred", i+1, crate, rest)
+		}
+	}
+	golden := filepath.Join("testdata", "golden", "dof-turntable.png")
+	if *update {
+		if err := gametest.WritePNG(golden, got[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gametest.AssertGoldenTolerant(t, golden, got[0], pixelTolerance)
+
+	for _, bad := range [][]string{{"-dof-focus", "nope"}, {"-dof-range", "0"}, {"-dof-blur", "-2"}} {
+		if code, _, _ := runCapture(t, append([]string{"turntable", dofFocusScene, "-frames", "2", "-size", tinySize, "-o", t.TempDir()}, bad...)...); code != ExitUsage {
+			t.Errorf("turntable %v: exit %d, want %d", bad, code, ExitUsage)
+		}
+	}
+}
