@@ -1,0 +1,49 @@
+{
+  "format": "kiln-unreal-anim-events",
+  "version": 1,
+  "model": "hero.fbx",
+  "sequences": [
+    {
+      "name": "walk",
+      "length": 1.2,
+      "notifies": [
+        {
+          "name": "footstep_l",
+          "time": 0.3,
+          "track": "Events"
+        },
+        {
+          "name": "hit",
+          "time": 0.6,
+          "track": "Combat",
+          "payload": "heavy",
+          "data": {
+            "float": 2.5,
+            "int": 3,
+            "track": "Combat"
+          }
+        },
+        {
+          "name": "footstep_r",
+          "time": 0.9,
+          "track": "Events"
+        }
+      ],
+      "curves": [
+        {
+          "name": "root_speed_xz",
+          "times": [
+            0,
+            0.6,
+            1.2
+          ],
+          "values": [
+            1,
+            1.5,
+            1
+          ]
+        }
+      ]
+    }
+  ]
+}

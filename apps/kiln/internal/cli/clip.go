@@ -89,10 +89,12 @@ var clipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop", 
 
 type clipResult struct {
 	result
-	Op           string                     `json:"op"`
-	Input        string                     `json:"input"`
-	Output       string                     `json:"output,omitempty"`
-	Clip         string                     `json:"clip,omitempty"`
+	Op     string `json:"op"`
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	Clip   string `json:"clip,omitempty"`
+	// Sidecars are the files clip events -export writes beside -o.
+	Sidecars     []string                   `json:"sidecars,omitempty"`
 	Replaced     []string                   `json:"replaced,omitempty"`
 	Expressions  int                        `json:"expressions,omitempty"`
 	Gait         *anim.GaitReport           `json:"gait,omitempty"`
