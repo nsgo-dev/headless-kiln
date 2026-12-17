@@ -115,7 +115,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 	}
 
 	depthStore := gpu.StoreDiscard
-	if s.r.HasSSR() || anyCameraHasDOF(s.built) || len(s.built.FogVolumes) > 0 || len(s.built.SmokeDomains) > 0 {
+	if s.r.HasSSR() || s.usesDOF() || len(s.built.FogVolumes) > 0 || len(s.built.SmokeDomains) > 0 {
 		depthStore = gpu.StoreStore
 	}
 	passDesc := gpu.RenderPassDesc{
@@ -170,7 +170,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 			}
 			readTex = ssrOut.Color
 		}
-		if dof, hasDOF := CameraDOF(s.built, rcam, float32(s.opts.SS)); hasDOF && (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay) {
+		if dof, hasDOF := FrameDOF(s.built, rcam, s.opts.DOF, float32(s.opts.SS)); hasDOF && (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay) {
 			dofPass, err := render3d.NewDepthOfFieldPass(nil, dev, render3d.DepthOfFieldPassOptions{
 				Label: "kiln.png16.dof", Width: uint32(rw), Height: uint32(rh),
 				ColorFormat: gpu.FormatRGBA16Float, OutputFormat: gpu.FormatRGBA16Float, Config: dof,

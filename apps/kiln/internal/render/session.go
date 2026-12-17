@@ -120,6 +120,8 @@ type Options struct {
 	Gamma       float32
 	// Device selects the render device: DeviceCPU (the default for ""), DeviceGPU or DeviceAuto. Session.DeviceInfo reports the device it chose.
 	Device string
+	// DOF, when non-nil, sets depth of field for every camera the session renders through, instead of only a scene camera's authored dof.
+	DOF *DOF
 	// Particles3D, when non-nil, returns before every frame the particle emitters to draw besides the scene's own, such as a cutscene's control-track particles3d clips (anim.Clip.ActiveParticles3D).
 	Particles3D func() []*particles.Emitter3D
 }
@@ -274,6 +276,11 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	if o.DOF != nil {
+		if err := o.DOF.Validate(b); err != nil {
+			return nil, err
+		}
+	}
 	s := &Session{built: b, opts: o, info: CPUDeviceInfo(o.Device, "")}
 	if o.Device != DeviceCPU {
 		if cpuRasterShading(o.Shading) {
@@ -297,7 +304,7 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 			msaa = 4
 		}
 	}
-	needsSingleSample := len(b.FogVolumes) > 0 || len(b.SmokeDomains) > 0 || b.Environment.HasSSR || anyCameraHasDOF(b)
+	needsSingleSample := len(b.FogVolumes) > 0 || len(b.SmokeDomains) > 0 || b.Environment.HasSSR || s.usesDOF()
 	openMSAA := func(msaa int) (int, error) {
 		err := s.open(msaa)
 		if err != nil && fromScene && msaa > 1 && needsSingleSample {
@@ -374,6 +381,9 @@ func (s *Session) openTarget(w, h int, surfaceDepth gpu.TextureFormat, surfaceMS
 	return t, nil
 }
 
+// usesDOF reports whether a frame may draw depth of field, which needs a single-sampled renderer and a stored float depth buffer.
+func (s *Session) usesDOF() bool { return s.opts.DOF != nil || anyCameraHasDOF(s.built) }
+
 func anyCameraHasDOF(b *scenemodel.Built) bool {
 	for _, c := range b.Cameras {
 		if _, ok := c.DepthOfField(nil, 1); ok {
@@ -410,12 +420,12 @@ func (s *Session) open(msaa int) error {
 	shading, _ := ParseShading(s.opts.Shading)
 	isLit := shading == scenemodel.ShadingLit
 	hasSSR := isLit && s.built.Environment.HasSSR
-	hasDOF := isLit && anyCameraHasDOF(s.built)
+	hasDOF := isLit && s.usesDOF()
 	if hasSSR && msaa > 1 {
 		return errors.New("render: environment.ssr requires -msaa 1")
 	}
 	if hasDOF && msaa > 1 {
-		return errors.New("render: camera.dof requires -msaa 1")
+		return errors.New("render: depth of field (camera.dof or -dof-*) requires -msaa 1")
 	}
 	depthFmt := gpu.FormatDepth24Plus
 	if hasSSR || hasDOF || (isLit && hasVolumes) {
@@ -640,7 +650,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	var dof render3d.DepthOfFieldConfig
 	var hasDOF bool
 	if s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay {
-		dof, hasDOF = CameraDOF(s.built, rcam, float32(s.opts.SS))
+		dof, hasDOF = FrameDOF(s.built, rcam, s.opts.DOF, float32(s.opts.SS))
 	}
 	switch {
 	case s.opts.Transparent:

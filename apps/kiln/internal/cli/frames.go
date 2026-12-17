@@ -114,6 +114,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := o.checkHoldout(in.sc.Built); err != nil {
 			return err
 		}
+		if o.dof != nil && o.dof.FocusObject != "" && in.sc.Built.Objects[o.dof.FocusObject] == nil {
+			return usagef("-dof-focus: unknown object id %q", o.dof.FocusObject)
+		}
 		restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
 		if err != nil {
 			return usagef("%v", err)
@@ -268,6 +271,8 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		var imgs []*image.RGBA
 		var empty []int
 		var emptyStats render.Stats
+		var dofDropped []int
+		var dofCamera string
 		auxList := o.auxPasses()
 		exrPasses := o.format == render.FormatEXR && len(o.passes) > 0
 		ext := render.FormatExt(o.format)
@@ -281,6 +286,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			n := frames[i]
 			t := clip.Time(n)
 			sf := out.sf
+			if sf.dofDropped != "" {
+				dofDropped, dofCamera = append(dofDropped, n), sf.dofDropped
+			}
 			if len(sf.extra) > 0 {
 				doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
 				diag.Sort(doc.Diagnostics)
@@ -389,6 +397,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if len(empty) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, empty, emptyStats))
+		}
+		if len(dofDropped) > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, dofDroppedDiag(in.sc, dofCamera, dofDropped))
 		}
 		doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
 		diag.Sort(doc.Diagnostics)

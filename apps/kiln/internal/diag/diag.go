@@ -120,6 +120,7 @@ const (
 	CodeProbeBakeFailed    = "probe-bake-failed"
 	CodePanoramaOrtho      = "panorama-ortho"
 	CodePanoramaFOVIgnored = "panorama-fov-ignored"
+	CodeDOFDropped         = "dof-dropped"
 
 	// bake
 	CodeBakeNoStatic = "bake-no-static"

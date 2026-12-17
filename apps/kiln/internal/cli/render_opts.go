@@ -145,6 +145,10 @@ type outputFlags struct {
 	lookAtSet            bool
 	lookAt               math3d.Vec3
 	focalLength          float64
+	dofFocusStr          string
+	dofRange             float64
+	dofBlur              float64
+	dof                  *render.DOF
 	matcap               string
 	targetTD             float64
 	tdTexSize            int
@@ -280,6 +284,9 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit")
 	fs.StringVar(&o.lookAtStr, "look-at", "", "aim the camera at world point `x,y,z` in metres; -orbit circles it")
 	fs.Float64Var(&o.focalLength, "focal-length", 0, "override perspective camera lens focal length in `mm` (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait)")
+	fs.StringVar(&o.dofFocusStr, "dof-focus", "", "depth-of-field focus for any camera, including -orbit and -cam-pos: an object `id` tracked every frame, or a view distance in metres; any -dof flag keeps the active scene camera's other dof values, else focus 5, range 2, blur 6")
+	fs.Float64Var(&o.dofRange, "dof-range", 0, "depth of field half-width `metres` either side of the focus over which the blur ramps to its maximum (positive)")
+	fs.Float64Var(&o.dofBlur, "dof-blur", 0, "depth of field maximum blur radius in output `px` (positive)")
 	return o
 }
 
@@ -610,6 +617,9 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		return usagef("-focal-length must be between 4 and 1000 mm, got %v", o.focalLength)
 	}
 	o.frameObject = strings.TrimSpace(o.frameObject)
+	if err := o.parseDOF(set); err != nil {
+		return err
+	}
 	o.exposureSet = set["exposure"]
 	if o.exposureSet && (math.IsNaN(o.exposureEV) || math.IsInf(o.exposureEV, 0)) {
 		return usagef("-exposure must be a finite EV value, got %v", o.exposureEV)
@@ -920,6 +930,46 @@ func (o *outputFlags) holdoutNodes(sc *scene.Scene) []*scene3d.Node {
 		}
 	}
 	return nodes
+}
+
+// parseDOF reads -dof-focus, -dof-range and -dof-blur into o.dof, which stays nil when none is set. A -dof-focus that parses as a number is a distance, anything else an object id.
+func (o *outputFlags) parseDOF(set map[string]bool) error {
+	if !set["dof-focus"] && !set["dof-range"] && !set["dof-blur"] {
+		return nil
+	}
+	d := &render.DOF{}
+	if set["dof-focus"] {
+		v := strings.TrimSpace(o.dofFocusStr)
+		if v == "" {
+			return usagef("-dof-focus expects an object id or a distance in metres")
+		}
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			if math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
+				return usagef("-dof-focus distance must be positive and finite, got %v", f)
+			}
+			d.FocusDistance = float32(f)
+		} else {
+			d.FocusObject = v
+		}
+	}
+	for _, f := range []struct {
+		name string
+		v    float64
+		dst  *float32
+	}{{"dof-range", o.dofRange, &d.FocusRange}, {"dof-blur", o.dofBlur, &d.MaxBlur}} {
+		if !set[f.name] {
+			continue
+		}
+		if math.IsNaN(f.v) || math.IsInf(f.v, 0) || f.v <= 0 {
+			return usagef("-%s must be positive and finite, got %v", f.name, f.v)
+		}
+		*f.dst = float32(f.v)
+	}
+	if o.fast {
+		return usagef("-dof-focus, -dof-range and -dof-blur need the raster or pathtrace renderer, not -fast")
+	}
+	o.dof = d
+	return nil
 }
 
 func parseListFlag(flagName, s string) ([]string, error) {
@@ -1820,6 +1870,7 @@ func (o *outputFlags) sessionOptions(c *common) render.Options {
 	opts.ExposureSet, opts.ExposureEV = o.exposureSet, float32(o.exposureEV)
 	opts.ToneMap = o.tonemap
 	opts.Gamma = float32(o.gamma)
+	opts.DOF = o.dof
 	if o.panorama == render.PanoramaEquirect {
 		f := render.PanoramaFaceSize(c.size.W)
 		opts.W, opts.H = f, f
@@ -1894,6 +1945,8 @@ type sampledFrame struct {
 	stats   render.Stats
 	extra   []diag.Diagnostic
 	noCam   bool
+	// dofDropped is the scene camera whose dof the frame's free camera renders without (render.DOFDropped).
+	dofDropped string
 }
 
 // writeSampledOutput writes sf to path in format ("png", "png16", "hdr", or "exr") and returns its deterministic pixel hash.
@@ -2156,6 +2209,7 @@ func renderSampledFrame(
 			return sf, nil
 		}
 		sf.cam, sf.track = cam, trk
+		sf.dofDropped = droppedDOF(sc, cam, o)
 		if o.panorama == render.PanoramaEquirect {
 			if d, has, isErr := panoramaCameraCheck(sc, cam, trk, warnedFOV); has {
 				sf.extra = append(sf.extra, d)
@@ -2178,6 +2232,7 @@ func renderSampledFrame(
 	}
 	fcCopy := *fc
 	sf.cam, sf.track = &fcCopy, trk
+	sf.dofDropped = droppedDOF(sc, fc, o)
 	times := render.SubFrameTimes(t, clip.Length(), clip.FPS, o.motionBlur, o.shutter, clip.Loop)
 	outW, outH := o.outputSize(c)
 	acc := newSampleAccumulator(outW, outH, o.format)
@@ -2230,6 +2285,26 @@ func renderSampledFrame(
 		return sf, render.ErrEmptyRender
 	}
 	return sf, nil
+}
+
+// droppedDOF is the scene camera whose authored dof cam renders without, for a frame drawn by a renderer that draws dof and with no -dof flag to replace it.
+func droppedDOF(sc *scene.Scene, cam *scene3d.Camera, o *outputFlags) string {
+	if o.dof != nil || o.fast || (o.shading != render.ShadingLit && o.shading != render.ShadingClay) {
+		return ""
+	}
+	return render.DOFDropped(sc.Built, cam)
+}
+
+// dofDroppedDiag warns that the frames listed (nil for a single render) lost camera's dof to a free camera.
+func dofDroppedDiag(sc *scene.Scene, camera string, frames []int) diag.Diagnostic {
+	d := diag.Diagnostic{
+		Severity: diag.Warning, Code: diag.CodeDOFDropped, Stage: diag.StageRender, File: sc.Path, Object: camera,
+		Frames:  diag.Ranges(frames),
+		Message: fmt.Sprintf("camera %q sets dof, which the free camera (-orbit, -cam-pos, -view or -frame-object) renders without", camera),
+		Fix:     "set depth of field for the free camera with -dof-focus, -dof-range or -dof-blur, or render through the scene camera",
+	}
+	d.Field, d.Line, d.Column = sc.Locate(camera, "camera.dof")
+	return d
 }
 
 // sampleRenderer returns the functions renderSampledFrame renders one sample with and picks a sample's camera with, bound to one scene, its clip and its session (nil for the path tracer).
@@ -2286,7 +2361,7 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				DirectOnly:      o.bounces == 0,
 				Seed:            o.seed,
 			}
-			if dof, ok := render.CameraDOF(sc.Built, ptCam, 1); ok {
+			if dof, ok := render.FrameDOF(sc.Built, ptCam, o.dof, 1); ok {
 				ptOpts.DepthOfField = &dof
 			}
 			var ci *lightbake.CameraImage
