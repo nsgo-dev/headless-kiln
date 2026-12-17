@@ -1,0 +1,151 @@
+package scene
+
+import (
+	"image"
+	"image/color"
+	"math"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// texturedQuad is a quad whose four vertices sit on the texel centres of a 2x2 base colour texture: red, green / blue, 50% grey (sRGB 128).
+func texturedQuad() *scenemodel.Built {
+	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.NRGBA{255, 0, 0, 255})
+	img.Set(1, 0, color.NRGBA{0, 255, 0, 255})
+	img.Set(0, 1, color.NRGBA{0, 0, 255, 255})
+	img.Set(1, 1, color.NRGBA{128, 128, 128, 128})
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 0, Y: 1}, {X: 1, Y: 1}},
+		UVs:       []math3d.Vec2{{X: 0.25, Y: 0.25}, {X: 0.75, Y: 0.25}, {X: 0.25, Y: 0.75}, {X: 0.75, Y: 0.75}},
+		Indices:   []uint32{0, 1, 3, 0, 3, 2},
+	}
+	b := makeTestBuilt("quad", m, nil)
+	p := &b.Drawables[0].Parts[0]
+	p.Material.BaseColor = math3d.Vec4{X: 0.5, Y: 1, Z: 1, W: 1}
+	p.Material.BaseColorTexture = &scenemodel.Texture{Name: "quad.png", Image: img}
+	p.Material.UVTransform.Scale = [2]float32{1, 1}
+	return b
+}
+
+func TestVertexColorBaseColorBakesTextureAndClearsMaterial(t *testing.T) {
+	b := texturedQuad()
+	rep, err := BakeVertexColors(b, VColorOptions{Bake: VColorBaseColor})
+	if err != nil {
+		t.Fatalf("bake basecolor: %v", err)
+	}
+	if rep.MaterialsBaked != 1 {
+		t.Fatalf("materialsBaked = %d, want 1", rep.MaterialsBaked)
+	}
+	p := b.Drawables[0].Parts[0]
+	grey := float64(srgbByteToLinear(128))
+	want := [][4]float64{
+		{0.5, 0, 0, 1},
+		{0, 1, 0, 1},
+		{0, 0, 1, 1},
+		{0.5 * grey, grey, grey, 128.0 / 255},
+	}
+	for vi, w := range want {
+		c := p.VertexColors[vi]
+		got := [4]float64{float64(c.X), float64(c.Y), float64(c.Z), float64(c.W)}
+		for k := range 4 {
+			if math.Abs(got[k]-w[k]) > 1e-5 {
+				t.Errorf("vertex %d = %v, want %v", vi, got, w)
+				break
+			}
+		}
+	}
+	if p.Material.BaseColorTexture != nil || p.Material.BaseColor != (math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}) {
+		t.Errorf("material not cleared: factor %v, texture %v", p.Material.BaseColor, p.Material.BaseColorTexture)
+	}
+}
+
+func TestVertexColorBaseColorChannelKeepsMaterial(t *testing.T) {
+	b := texturedQuad()
+	rep, err := BakeVertexColors(b, VColorOptions{Channels: VColorChannels{R: VColorBaseColor, A: VColorBaseColor}})
+	if err != nil {
+		t.Fatalf("pack basecolor: %v", err)
+	}
+	p := b.Drawables[0].Parts[0]
+	if rep.MaterialsBaked != 0 || p.Material.BaseColorTexture == nil {
+		t.Fatalf("channel packing must leave the material alone: %+v", rep)
+	}
+	if c := p.VertexColors[3]; math.Abs(float64(c.W)-128.0/255) > 1e-5 || math.Abs(float64(c.X)-0.5*float64(srgbByteToLinear(128))) > 1e-5 {
+		t.Errorf("vertex 3 = %v, want R = half grey and A = texture alpha", c)
+	}
+	if c := p.VertexColors[0]; c.Y != 0 || c.Z != 0 {
+		t.Errorf("unpacked G, B of vertex 0 = %v, want 0 (no existing COLOR_0)", c)
+	}
+}
+
+func TestVertexColorBaseColorRejectsTriplanarTexture(t *testing.T) {
+	b := texturedQuad()
+	b.Drawables[0].Parts[0].Material.Triplanar = true
+	if _, err := BakeVertexColors(b, VColorOptions{Bake: VColorBaseColor}); err == nil || !strings.Contains(err.Error(), "triplanar") {
+		t.Fatalf("err = %v, want a triplanar refusal", err)
+	}
+}
+
+// twoIslands is a hard-edged cube (24 split vertices, one island once welded) plus a separate triangle.
+func twoIslands() *scenemodel.Built {
+	m := makeHardEdgedCubeMesh()
+	base := uint32(len(m.Positions))
+	m.Positions = append(m.Positions, math3d.Vec3{X: 5}, math3d.Vec3{X: 6}, math3d.Vec3{X: 5, Y: 1})
+	m.Normals = append(m.Normals, math3d.Vec3{Z: 1}, math3d.Vec3{Z: 1}, math3d.Vec3{Z: 1})
+	m.Indices = append(m.Indices, base, base+1, base+2)
+	return makeTestBuilt("islands", m, nil)
+}
+
+func TestVertexColorRandomPerIsland(t *testing.T) {
+	bake := func(seed int64, opts VColorOptions) ([]math3d.Vec4, VColorReport) {
+		b := twoIslands()
+		opts.Seed = seed
+		rep, err := BakeVertexColors(b, opts)
+		if err != nil {
+			t.Fatalf("bake random: %v", err)
+		}
+		return b.Drawables[0].Parts[0].VertexColors, rep
+	}
+	vc, rep := bake(7, VColorOptions{Bake: VColorRandom})
+	if rep.Islands != 2 {
+		t.Fatalf("islands = %d, want 2", rep.Islands)
+	}
+	for vi := 1; vi < 24; vi++ {
+		if vc[vi] != vc[0] {
+			t.Fatalf("cube vertex %d = %v, want its island's %v", vi, vc[vi], vc[0])
+		}
+	}
+	if vc[24] != vc[25] || vc[24] != vc[26] || vc[24] == vc[0] {
+		t.Fatalf("triangle colours %v %v %v must match each other and differ from the cube's %v", vc[24], vc[25], vc[26], vc[0])
+	}
+	// The cube is island 0 of part 0: its values are the splitmix64 hashes of the seed.
+	for k, got := range []float32{vc[0].X, vc[0].Y, vc[0].Z} {
+		want := float32(float64(vcolorSplitMix64(uint64(7)^uint64(k))>>11) / (1 << 53))
+		if got != want {
+			t.Errorf("cube channel %d = %v, want %v", k, got, want)
+		}
+	}
+	if vc[0].W != 1 {
+		t.Errorf("alpha = %v, want 1", vc[0].W)
+	}
+
+	again, _ := bake(7, VColorOptions{Bake: VColorRandom})
+	for vi := range vc {
+		if again[vi] != vc[vi] {
+			t.Fatalf("vertex %d not deterministic: %v vs %v", vi, again[vi], vc[vi])
+		}
+	}
+	if other, _ := bake(8, VColorOptions{Bake: VColorRandom}); other[0] == vc[0] {
+		t.Errorf("seed 8 gave the same cube colour as seed 7")
+	}
+
+	// Packed into one channel, the island's scalar is its red value.
+	packed, _ := bake(7, VColorOptions{Channels: VColorChannels{A: VColorRandom, G: VColorHeight}})
+	if packed[0].W != vc[0].X || packed[24].W != vc[24].X {
+		t.Errorf("packed A = %v / %v, want %v / %v", packed[0].W, packed[24].W, vc[0].X, vc[24].X)
+	}
+}

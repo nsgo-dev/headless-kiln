@@ -1140,7 +1140,7 @@ kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln vcolor
 
-Bake geometric fields (AO, curvature, height, slope, position, normal, solid) into COLOR\_0 vertex colours with RGBA channel packing.
+Bake geometric fields (AO, curvature, height, slope, position, normal, solid), the material's base colour or a random value per loose part into COLOR\_0 vertex colours with RGBA channel packing.
 
 ```sh
 kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1148,18 +1148,19 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-a field` |  | geometric field to pack into the alpha channel of COLOR\_0 |
+| `-a field` |  | field to pack into the alpha channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-ao-distance metres` |  | maximum world-space ray distance for ao in metres (0 unlimited) |
-| `-b field` |  | geometric field to pack into the blue channel of COLOR\_0 |
-| `-bake field` |  | single geometric field to bake into RGB (ao, curvature, dirty, height, slope, position, normal, solid or solid:#rrggbb\[aa\]); excludes -r/-g/-b/-a |
+| `-b field` |  | field to pack into the blue channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
+| `-bake field` |  | single field to bake into RGB (ao, curvature, dirty, height, slope, position, normal, random, solid or solid:#rrggbb\[aa\]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a |
 | `-color #rrggbb` |  | uniform #rrggbb or \`#rrggbbaa\` hex colour for solid mode (default #ffffff) |
-| `-g field` |  | geometric field to pack into the green channel of COLOR\_0 |
+| `-g field` |  | field to pack into the green channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-invert` |  | invert RGB channels (1 - c) after baking and smoothing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels min,max` |  | remap contrast range as min,max (for example 0.2,0.8) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-vcolor.glb) |
-| `-r field` |  | geometric field to pack into the red channel of COLOR\_0 |
+| `-r field` |  | field to pack into the red channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-samples N` | `32` | hemisphere ray count N per vertex for ao baking (16-128) |
+| `-seed seed` |  | seed of the random field's per-island values |
 | `-smooth iterations` |  | Laplacian vertex colour smoothing iterations across mesh neighbours |
 
 ## kiln csg

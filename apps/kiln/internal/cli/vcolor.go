@@ -18,7 +18,7 @@ import (
 var vcolorCommand = &command{
 	name:    "vcolor",
 	args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Bake geometric fields (AO, curvature, height, slope, position, normal, solid) into COLOR_0 vertex colours with RGBA channel packing",
+	summary: "Bake geometric fields (AO, curvature, height, slope, position, normal, solid), the material's base colour or a random value per loose part into COLOR_0 vertex colours with RGBA channel packing",
 	define:  defineVColor,
 }
 
@@ -43,20 +43,22 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 		samples    int
 		aoDistance float64
 		smooth     int
+		seed       int64
 		invert     bool
 		levelsStr  string
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&bakeStr, "bake", "", "single geometric `field` to bake into RGB (ao, curvature, dirty, height, slope, position, normal, solid or solid:#rrggbb[aa]); excludes -r/-g/-b/-a")
-	fs.StringVar(&rStr, "r", "", "geometric `field` to pack into the red channel of COLOR_0")
-	fs.StringVar(&gStr, "g", "", "geometric `field` to pack into the green channel of COLOR_0")
-	fs.StringVar(&bStr, "b", "", "geometric `field` to pack into the blue channel of COLOR_0")
-	fs.StringVar(&aStr, "a", "", "geometric `field` to pack into the alpha channel of COLOR_0")
+	fs.StringVar(&bakeStr, "bake", "", "single `field` to bake into RGB (ao, curvature, dirty, height, slope, position, normal, random, solid or solid:#rrggbb[aa]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a")
+	fs.StringVar(&rStr, "r", "", "`field` to pack into the red channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
+	fs.StringVar(&gStr, "g", "", "`field` to pack into the green channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
+	fs.StringVar(&bStr, "b", "", "`field` to pack into the blue channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
+	fs.StringVar(&aStr, "a", "", "`field` to pack into the alpha channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&colorStr, "color", "", "uniform `#rrggbb` or `#rrggbbaa` hex colour for solid mode (default #ffffff)")
 	fs.IntVar(&samples, "samples", scene.DefaultVColorAOSamples, fmt.Sprintf("hemisphere ray count `N` per vertex for ao baking (%d-%d)", scene.MinVColorAOSamples, scene.MaxVColorAOSamples))
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum world-space ray distance for ao in `metres` (0 unlimited)")
 	fs.IntVar(&smooth, "smooth", 0, "Laplacian vertex colour smoothing `iterations` across mesh neighbours")
+	fs.Int64Var(&seed, "seed", 0, "`seed` of the random field's per-island values")
 	fs.BoolVar(&invert, "invert", false, "invert RGB channels (1 - c) after baking and smoothing")
 	fs.StringVar(&levelsStr, "levels", "", "remap contrast range as `min,max` (for example 0.2,0.8)")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-vcolor.glb)")
@@ -73,6 +75,7 @@ func defineVColor(a *app, fs *flag.FlagSet) func(args []string) error {
 			AODistance: aoDistance,
 			Smooth:     smooth,
 			Invert:     invert,
+			Seed:       seed,
 		}
 
 		if strings.TrimSpace(colorStr) != "" {
