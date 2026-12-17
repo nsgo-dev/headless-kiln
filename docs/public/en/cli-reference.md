@@ -1165,6 +1165,25 @@ kiln navcollide [flags] <level.scene.yaml|model.glb>
 | `-o path` |  | output .glb path (default \<input>.collision.glb beside the input) |
 | `-write-scene` |  | add the collision mesh to the scene as one invisible object with a static body3d and a trimesh collider3d, replacing the one an earlier run added |
 
+## kiln vehiclerig
+
+Split a vehicle's wheels into hub-pivoted nodes or bones named for Unreal, Unity or NSGo, and write a vehicle3d config.
+
+```sh
+kiln vehiclerig [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-config path` |  | also write a vehicle3d config to this .vehicle.yaml path |
+| `-convention naming` |  | node and bone naming: unreal (wheel\_front\_left), unity (Wheel\_FL with a WheelCollider\_FL anchor at each hub) or nsgo (front-left, matching -config) |
+| `-drive wheels` | `rwd` | driven wheels in the config: fwd, rwd or awd |
+| `-forward axis` |  | axis the vehicle faces: +z, -z, +x or -x (default the longer horizontal extent, positive) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o path` |  | output .glb path (default \<input>.rig.glb beside the input) |
+| `-skeleton` |  | write one mesh skinned to a Root bone with a bone per wheel at its hub (unreal) |
+| `-wheels mapping` | `auto` | wheel mapping: auto finds the wheels as round shells resting on the ground; CODE=node pairs such as FL=tire\_a,FR=tire\_b,RL=tire\_c,RR=tire\_d (axles F, R, M or M1, M2, ...; sides L, R) name them |
+
 ## kiln stack
 
 Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD.
