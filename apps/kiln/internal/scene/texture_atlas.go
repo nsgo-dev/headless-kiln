@@ -8,11 +8,14 @@ import (
 	"image/color"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/gpu"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 const (
@@ -36,6 +39,33 @@ type MaterialAtlasOptions struct {
 	// JoinParts merges compatible static un-animated rigid parts into a single draw call
 	// after assigning the combined atlas material.
 	JoinParts bool
+	// KeepSkins, with JoinParts, also merges the skinned parts that deform with one skeleton, keeping their joints, weights and skin.
+	KeepSkins bool
+	// Mode chooses how the atlas is built (empty selects MaterialAtlasRemap).
+	Mode MaterialAtlasMode
+	// Emissive and Opacity add an emissive atlas and a grayscale opacity atlas to the basecolor, normal and ORM ones.
+	Emissive, Opacity bool
+}
+
+// MaterialAtlasMode chooses how BuildMaterialAtlas fills the atlas.
+type MaterialAtlasMode string
+
+const (
+	// MaterialAtlasRemap copies one unit square of each material into its own tile and squeezes every part's UVs into that tile, so UVs outside [0, 1] wrap per vertex.
+	MaterialAtlasRemap MaterialAtlasMode = "remap"
+	// MaterialAtlasRebake unwraps a fresh UV0 over every part and bakes each texel from the source material read through the part's original UVs and sampler, so tiling materials repeat as they did.
+	MaterialAtlasRebake MaterialAtlasMode = "rebake"
+)
+
+// ParseMaterialAtlasMode parses a -mode value; an empty one selects MaterialAtlasRemap.
+func ParseMaterialAtlasMode(s string) (MaterialAtlasMode, error) {
+	switch MaterialAtlasMode(strings.ToLower(strings.TrimSpace(s))) {
+	case "", MaterialAtlasRemap:
+		return MaterialAtlasRemap, nil
+	case MaterialAtlasRebake:
+		return MaterialAtlasRebake, nil
+	}
+	return "", fmt.Errorf("unknown atlas mode %q (valid: remap, rebake)", s)
 }
 
 // AtlasTileRect records the packed pixel rectangle and normalized UV bounds of one material in the atlas.
@@ -60,6 +90,9 @@ type MaterialAtlasReport struct {
 	Margin          int             `json:"margin"`
 	HasNormalAtlas  bool            `json:"hasNormalAtlas"`
 	HasORMAtlas     bool            `json:"hasORMAtlas"`
+	HasEmissive     bool            `json:"hasEmissiveAtlas,omitempty"`
+	HasOpacity      bool            `json:"hasOpacityAtlas,omitempty"`
+	Mode            string          `json:"mode,omitempty"`
 	Tiles           []AtlasTileRect `json:"tiles"`
 }
 
@@ -69,6 +102,10 @@ type MaterialAtlasResult struct {
 	BaseColor *image.NRGBA
 	Normal    *image.NRGBA
 	ORM       *image.NRGBA
+	Emissive  *image.NRGBA
+	Opacity   *image.NRGBA
+	// Diagnostics lists what the atlas could not carry over from the source materials and parts.
+	Diagnostics []diag.Diagnostic
 }
 
 type atlasMaterialSlot struct {
@@ -108,6 +145,14 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materia
 	}
 	if opts.Margin*2 >= size {
 		return res, fmt.Errorf("atlas: margin %d is too large for %dpx atlas", opts.Margin, size)
+	}
+	mode, err := ParseMaterialAtlasMode(string(opts.Mode))
+	if err != nil {
+		return res, fmt.Errorf("atlas: %w", err)
+	}
+	if mode == MaterialAtlasRebake {
+		opts.Size = size
+		return rebakeMaterialAtlas(b, opts)
 	}
 
 	hydrateMaterialNames(b)
@@ -215,6 +260,21 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materia
 		fillNRGBA(ormImg, color.NRGBA{R: 255, G: 255, B: 0, A: 255})
 	}
 
+	// The emissive atlas holds each material's emission over the strongest factor, which the combined material carries.
+	var emiImg, opImg *image.NRGBA
+	emiFactor := 0.0
+	if opts.Emissive {
+		emiImg = image.NewNRGBA(image.Rect(0, 0, size, size))
+		fillNRGBA(emiImg, color.NRGBA{A: 255})
+		for _, s := range slots {
+			emiFactor = max(emiFactor, float64(s.mat.Emissive.X), float64(s.mat.Emissive.Y), float64(s.mat.Emissive.Z))
+		}
+	}
+	if opts.Opacity {
+		opImg = image.NewNRGBA(image.Rect(0, 0, size, size))
+		fillNRGBA(opImg, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+	}
+
 	// Composite every material slot into its packed tile and apply edge-padding dilation.
 	tiles := make([]AtlasTileRect, len(slots))
 	fs := float64(size)
@@ -236,6 +296,18 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materia
 				dilateAtlasTile(ormImg, pt, opts.Margin)
 			}
 		}
+		if emiImg != nil {
+			compositeEmissiveTile(emiImg, pt, s.mat, emiFactor)
+			if opts.Margin > 0 {
+				dilateAtlasTile(emiImg, pt, opts.Margin)
+			}
+		}
+		if opImg != nil {
+			compositeOpacityTile(opImg, pt, s.mat)
+			if opts.Margin > 0 {
+				dilateAtlasTile(opImg, pt, opts.Margin)
+			}
+		}
 		tiles[i] = AtlasTileRect{
 			Material: s.name,
 			Textured: s.textured,
@@ -250,6 +322,11 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materia
 
 	// Build the single combined PBR atlas material.
 	combinedMat := buildCombinedAtlasMaterial(slots, baseImg, normImg, ormImg)
+	if emiImg != nil && emiFactor > 0 {
+		f := float32(emiFactor)
+		combinedMat.EmissiveTexture = &scenemodel.Texture{Name: "atlas_emissive.png", Image: emiImg, Mipmaps: true, Sampler: atlasClampSampler()}
+		combinedMat.Emissive = math3d.Vec3{X: f, Y: f, Z: f}
+	}
 
 	// Remap UV0 on every part, regenerate tangents, and assign the combined material.
 	for _, e := range entries {
@@ -270,12 +347,39 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materia
 
 	if opts.JoinParts {
 		joinPartsByMaterial(b)
+		if opts.KeepSkins {
+			joinSkinnedParts(b)
+		}
 	}
 
-	// Recompute final mesh and material counts.
+	materialsAfter, drawCallsAfter := renumberAtlasParts(b)
+	res = MaterialAtlasResult{
+		Report: MaterialAtlasReport{
+			MaterialsBefore: len(seenMatIDs),
+			MaterialsAfter:  materialsAfter,
+			DrawCallsBefore: drawCallsStart,
+			DrawCallsAfter:  drawCallsAfter,
+			AtlasSize:       size,
+			Margin:          opts.Margin,
+			HasNormalAtlas:  hasNormal,
+			HasORMAtlas:     hasORM,
+			HasEmissive:     emiImg != nil,
+			HasOpacity:      opImg != nil,
+			Tiles:           tiles,
+		},
+		BaseColor: baseImg,
+		Normal:    normImg,
+		ORM:       ormImg,
+		Emissive:  emiImg,
+		Opacity:   opImg,
+	}
+	return res, nil
+}
+
+// renumberAtlasParts gives every part a fresh MeshID from 1 and returns the number of distinct materials and draw calls left.
+func renumberAtlasParts(b *scenemodel.Built) (materials, drawCalls int) {
 	finalMats := map[uint32]bool{}
 	var nextMesh uint32 = 1
-	drawCallsAfter := 0
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
@@ -284,29 +388,12 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materia
 			d.Parts[pi].MeshID = nextMesh
 			nextMesh++
 			finalMats[d.Parts[pi].MaterialID] = true
-			drawCallsAfter++
+			drawCalls++
 		}
 	}
 	b.Meshes = int(nextMesh - 1)
 	b.Materials = len(finalMats)
-
-	res = MaterialAtlasResult{
-		Report: MaterialAtlasReport{
-			MaterialsBefore: len(seenMatIDs),
-			MaterialsAfter:  len(finalMats),
-			DrawCallsBefore: drawCallsStart,
-			DrawCallsAfter:  drawCallsAfter,
-			AtlasSize:       size,
-			Margin:          opts.Margin,
-			HasNormalAtlas:  hasNormal,
-			HasORMAtlas:     hasORM,
-			Tiles:           tiles,
-		},
-		BaseColor: baseImg,
-		Normal:    normImg,
-		ORM:       ormImg,
-	}
-	return res, nil
+	return len(finalMats), drawCalls
 }
 
 func hasTextureImage(t *scenemodel.Texture) bool {
@@ -742,6 +829,60 @@ func compositeORMTile(dst *image.NRGBA, pt atlasPackedTile, m scenemodel.Materia
 				B: clampUnit8(metal),
 				A: 255,
 			})
+		}
+	}
+}
+
+// compositeEmissiveTile writes m's emission divided by scale, the strongest emissive factor of the atlas, as sRGB.
+func compositeEmissiveTile(dst *image.NRGBA, pt atlasPackedTile, m scenemodel.Material, scale float64) {
+	f := [3]float64{float64(m.Emissive.X), float64(m.Emissive.Y), float64(m.Emissive.Z)}
+	if scale > 0 {
+		for i := range f {
+			f[i] = max(f[i], 0) / scale
+		}
+	} else {
+		f = [3]float64{}
+	}
+	hasTex := hasTextureImage(m.EmissiveTexture)
+	for py := range pt.h {
+		v := (float64(py) + 0.5) / float64(pt.h)
+		for px := range pt.w {
+			r, g, b := 1.0, 1.0, 1.0
+			if hasTex {
+				u := (float64(px) + 0.5) / float64(pt.w)
+				tu, tv := applyMaterialUVTransform(u, v, m.UVTransform)
+				tr, tg, tb, _ := sampleTextureBilinear(m.EmissiveTexture, tu, tv)
+				r, g, b = srgbToLinear(tr), srgbToLinear(tg), srgbToLinear(tb)
+			}
+			dst.SetNRGBA(pt.x+px, pt.y+py, color.NRGBA{
+				R: linearToSRGBByte(r * f[0]),
+				G: linearToSRGBByte(g * f[1]),
+				B: linearToSRGBByte(b * f[2]),
+				A: 255,
+			})
+		}
+	}
+}
+
+// compositeOpacityTile writes m's alpha, its base color factor's times its base color texture's, as gray.
+func compositeOpacityTile(dst *image.NRGBA, pt atlasPackedTile, m scenemodel.Material) {
+	alpha := float64(m.BaseColor.W)
+	hasTex := hasTextureImage(m.BaseColorTexture)
+	if m.BaseColor == (math3d.Vec4{}) && hasTex {
+		alpha = 1
+	}
+	for py := range pt.h {
+		v := (float64(py) + 0.5) / float64(pt.h)
+		for px := range pt.w {
+			a := alpha
+			if hasTex {
+				u := (float64(px) + 0.5) / float64(pt.w)
+				tu, tv := applyMaterialUVTransform(u, v, m.UVTransform)
+				_, _, _, ta := sampleTextureBilinear(m.BaseColorTexture, tu, tv)
+				a *= ta
+			}
+			g := clampUnit8(a)
+			dst.SetNRGBA(pt.x+px, pt.y+py, color.NRGBA{R: g, G: g, B: g, A: 255})
 		}
 	}
 }
