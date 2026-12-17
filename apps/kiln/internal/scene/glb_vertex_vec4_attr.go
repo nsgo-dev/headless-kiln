@@ -11,6 +11,11 @@ import (
 
 // SetVertexVec4AttributeGLB writes a FLOAT VEC4 vertex attribute called name (a further COLOR_n set or an underscore-prefixed name) into every primitive of glb, taking each vertex's value from value at the vertex's world position and unit world normal (hasNrm false when the primitive has no NORMAL) in the space of the first node that draws its mesh, and returns the new GLB and the number of primitives written. Like SetVertexScalarAttributeGLB it exists because NSGo Game's scenemodel export writes only COLOR_0 (https://github.com/nsgo-dev/nsgo-game/issues/4030). A primitive that already has the attribute has it replaced.
 func SetVertexVec4AttributeGLB(glb []byte, name string, value func(pos, nrm [3]float64, hasNrm bool) [4]float32) ([]byte, int, error) {
+	return setVertexVec4AttributeGLBByNode(glb, name, func(_ string, pos, nrm [3]float64, hasNrm bool) [4]float32 { return value(pos, nrm, hasNrm) })
+}
+
+// setVertexVec4AttributeGLBByNode is SetVertexVec4AttributeGLB with value also given the name of the first node that draws the vertex's mesh, empty when no node does, so a file holding several LOD levels can tell them apart by their <name>_LOD<n> nodes.
+func setVertexVec4AttributeGLBByNode(glb []byte, name string, value func(node string, pos, nrm [3]float64, hasNrm bool) [4]float32) ([]byte, int, error) {
 	if err := ValidateVertexColorAttribute(name); err != nil {
 		return nil, 0, err
 	}
@@ -20,6 +25,7 @@ func SetVertexVec4AttributeGLB(glb []byte, name string, value func(pos, nrm [3]f
 	}
 	worlds := ed.worldMatrices()
 	meshWorld := make(map[int]math3d.Mat4)
+	meshNode := make(map[int]string)
 	for i, n := range ed.nodes {
 		raw, ok := n["mesh"]
 		if !ok {
@@ -31,6 +37,11 @@ func SetVertexVec4AttributeGLB(glb []byte, name string, value func(pos, nrm [3]f
 		}
 		if _, seen := meshWorld[mi]; !seen {
 			meshWorld[mi] = worlds[i]
+			var nodeName string
+			if raw, ok := n["name"]; ok {
+				_ = json.Unmarshal(raw, &nodeName)
+			}
+			meshNode[mi] = nodeName
 		}
 	}
 
@@ -75,7 +86,7 @@ func SetVertexVec4AttributeGLB(glb []byte, name string, value func(pos, nrm [3]f
 				if normals != nil {
 					nrm = unitVec3(mulMat3Vec(nm, [3]float64{float64(normals[vi].X), float64(normals[vi].Y), float64(normals[vi].Z)}))
 				}
-				v := value([3]float64{float64(w.X), float64(w.Y), float64(w.Z)}, nrm, normals != nil)
+				v := value(meshNode[mi], [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}, nrm, normals != nil)
 				for _, c := range v {
 					buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(c))
 				}

@@ -40,6 +40,7 @@ type lodgenResult struct {
 	BoundingSphereRadius float64                   `json:"boundingSphereRadius"`
 	BoundingDiagonal     float64                   `json:"boundingDiagonal"`
 	Levels               []scene.LODGenLevelReport `json:"levels"`
+	VertexAO             *scene.LODVertexAOReport  `json:"vertexAO,omitempty"`
 }
 
 type lodgenManifest struct {
@@ -65,6 +66,11 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		farSize    int
 		boneLOD    string
 		minWeight  float64
+		vertexAO   bool
+		aoSamples  int
+		aoSource   string
+		aoAttr     string
+		aoDistance float64
 		asJSON     bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for per-level <stem>_LOD<n>.glb files and lods.json manifest (default out/<stem>-lods when -o is unset)")
@@ -79,6 +85,11 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize))
 	fs.StringVar(&boneLOD, "bone-lod", "", "skeleton LOD `spec` level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is "+strings.Join(anim.BoneGroups, ", ")+" or a glob on joint names such as *_twist*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor")
 	fs.Float64Var(&minWeight, "bone-lod-min-weight", 0, "drop from each coarser level's skin the joints whose largest influence on that level is below `weight` (0 keeps them), folding their weights into their nearest kept ancestor")
+	fs.BoolVar(&vertexAO, "vertex-ao", false, "bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch")
+	fs.IntVar(&aoSamples, "ao-samples", 32, fmt.Sprintf("-vertex-ao hemisphere rays per vertex `N` (1-%d)", scene.MaxVertexBakeSamples))
+	fs.StringVar(&aoSource, "ao-source", scene.LODAOSourceLOD0, "-vertex-ao `source`: lod0 bakes LOD0 once and gives each coarser vertex the AO of the closest point on LOD0; self bakes every level's vertices against LOD0's geometry as the occluder")
+	fs.StringVar(&aoAttr, "ao-attr", "COLOR_0", "-vertex-ao target `attribute`: COLOR_0 multiplies into existing vertex colors or creates them; another name (COLOR_1 and up, or a leading underscore such as _AO) writes a VEC4 attribute and keeps COLOR_0")
+	fs.Float64Var(&aoDistance, "ao-distance", 0, "-vertex-ao ray `length` in metres (0 = a quarter of LOD0's bounding diagonal)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -148,6 +159,33 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		aoSource = strings.ToLower(strings.TrimSpace(aoSource))
+		aoAttr = strings.TrimSpace(aoAttr)
+		if !vertexAO {
+			var stray []string
+			fs.Visit(func(f *flag.Flag) {
+				if strings.HasPrefix(f.Name, "ao-") {
+					stray = append(stray, "-"+f.Name)
+				}
+			})
+			if len(stray) > 0 {
+				return usagef("%s needs -vertex-ao", strings.Join(stray, " and "))
+			}
+		}
+		switch {
+		case aoSamples < 1 || aoSamples > scene.MaxVertexBakeSamples:
+			return usagef("-ao-samples must be between 1 and %d, got %d", scene.MaxVertexBakeSamples, aoSamples)
+		case aoSource != scene.LODAOSourceLOD0 && aoSource != scene.LODAOSourceSelf:
+			return usagef("-ao-source must be lod0 or self, got %q", aoSource)
+		case math.IsNaN(aoDistance) || math.IsInf(aoDistance, 0) || aoDistance < 0:
+			return usagef("-ao-distance must be a non-negative number, got %v", aoDistance)
+		}
+		if aoAttr != "COLOR_0" {
+			if err := scene.ValidateVertexColorAttribute(aoAttr); err != nil {
+				return usagef("-ao-attr: %v", err)
+			}
+		}
+
 		if outFile != "" && !strings.EqualFold(filepath.Ext(outFile), ".glb") {
 			return usagef("-o %q must end with .glb", outFile)
 		}
@@ -192,6 +230,20 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		var ao *scene.LODVertexAO
+		if vertexAO {
+			if ao, err = scene.BakeLODVertexAO(sc.Built, chain, scene.LODVertexAOOptions{
+				Samples:  aoSamples,
+				Source:   aoSource,
+				Attr:     aoAttr,
+				Distance: aoDistance,
+				Seed:     scene.DefaultVertexBakeOptions().Seed,
+			}); err != nil {
+				return err
+			}
+			doc.VertexAO = &ao.Report
+		}
+
 		var card *scene.Scene
 		if farLOD != "" {
 			if card, err = a.lodgenFarCard(sc.Built, stem, farLOD, farSize, asJSON); err != nil {
@@ -223,6 +275,11 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 				glbBytes, err := scene.ExportLODLevelGLB(sc.Built, lv, modelAnims)
 				if err != nil {
 					return fmt.Errorf("export LOD%d: %w", i, err)
+				}
+				if ao != nil && aoAttr != "COLOR_0" {
+					if glbBytes, err = ao.WriteAttr(glbBytes, i); err != nil {
+						return fmt.Errorf("export LOD%d: %w", i, err)
+					}
 				}
 				baseName := fmt.Sprintf("%s_LOD%d.glb", stem, i)
 				levelPath := filepath.Join(outDir, baseName)
@@ -275,6 +332,11 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("export combined LODs: %w", err)
 			}
 			doc.Diagnostics = append(doc.Diagnostics, lodSiblingDiagnostics(outFile, sib)...)
+			if ao != nil && aoAttr != "COLOR_0" {
+				if combinedBytes, err = ao.WriteCombinedAttr(combinedBytes); err != nil {
+					return fmt.Errorf("export combined LODs: %w", err)
+				}
+			}
 			if err := os.MkdirAll(filepath.Dir(outFile), 0o755); err != nil {
 				return err
 			}
@@ -300,8 +362,22 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 				if lv.Joints > 0 {
 					joints = fmt.Sprintf(", %d joints", lv.Joints)
 				}
-				fmt.Fprintf(a.stdout, "LOD%d (ratio %.2f): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f\n",
-					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize)
+				aoText := ""
+				if lv.AOMean != nil {
+					aoText = fmt.Sprintf(", ao %.3f", *lv.AOMean)
+				}
+				fmt.Fprintf(a.stdout, "LOD%d (ratio %.2f): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s\n",
+					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, aoText)
+			}
+			if r := doc.VertexAO; r != nil {
+				how := "written as a VEC4 attribute, COLOR_0 kept"
+				if r.Attr == "COLOR_0" {
+					how = "created"
+					if r.MultipliedParts > 0 {
+						how = fmt.Sprintf("multiplied into the existing vertex colors of %d parts", r.MultipliedParts)
+					}
+				}
+				fmt.Fprintf(a.stdout, "vertex AO from %s, %d samples, distance %.4f: %s %s\n", r.Source, r.Samples, r.Distance, r.Attr, how)
 			}
 			if doc.Manifest != "" {
 				fmt.Fprintf(a.stdout, "%s\n", doc.Manifest)

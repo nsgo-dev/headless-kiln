@@ -1065,6 +1065,10 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-ao-attr attribute` | `COLOR_0` | -vertex-ao target attribute: COLOR\_0 multiplies into existing vertex colors or creates them; another name (COLOR\_1 and up, or a leading underscore such as \_AO) writes a VEC4 attribute and keeps COLOR\_0 |
+| `-ao-distance length` |  | -vertex-ao ray length in metres (0 = a quarter of LOD0's bounding diagonal) |
+| `-ao-samples N` | `32` | -vertex-ao hemisphere rays per vertex N (1-4096) |
+| `-ao-source source` | `lod0` | -vertex-ao source: lod0 bakes LOD0 once and gives each coarser vertex the AO of the closest point on LOD0; self bakes every level's vertices against LOD0's geometry as the occluder |
 | `-bone-lod spec` |  | skeleton LOD spec level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is fingers, face, twist, helpers or a glob on joint names such as \*\_twist\*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor |
 | `-bone-lod-min-weight weight` |  | drop from each coarser level's skin the joints whose largest influence on that level is below weight (0 keeps them), folding their weights into their nearest kept ancestor |
 | `-cache-size N` | `16` | FIFO post-transform vertex cache size N for ACMR/ATVR reporting (1-128) |
@@ -1078,6 +1082,7 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-pixel-error pixels` | `1.5` | screen-space geometric error pixels at 1080p used to calibrate screenSize thresholds |
 | `-preset name` | `prop` | LOD ratio preset name (hero, prop, foliage or mobile); ignored when -ratios is set |
 | `-ratios ratios` |  | explicit comma-separated decreasing triangle ratios in (0, 1\], such as 1.0,0.5,0.25,0.1 |
+| `-vertex-ao` |  | bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch |
 
 ## kiln partition
 

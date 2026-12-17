@@ -103,7 +103,9 @@ type LODGenLevelReport struct {
 	// Joints counts the joints the level's skins bind and DroppedJoints names those it drops, once ApplyBoneLOD has run.
 	Joints        int      `json:"joints,omitempty"`
 	DroppedJoints []string `json:"droppedJoints,omitempty"`
-	File          string   `json:"file,omitempty"`
+	// AOMean is the level's mean baked vertex AO, once BakeLODVertexAO has run.
+	AOMean *float64 `json:"aoMean,omitempty"`
+	File   string   `json:"file,omitempty"`
 }
 
 // LODGenLevel pairs one LOD level's report with its captured drawable parts and, for drawables whose skin the level binds fewer joints of (ApplyBoneLOD), the skin it draws them with.
