@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
@@ -222,7 +224,7 @@ func partitionBakeSets(low *scenemodel.Built, mode BakeSetMode, prefix string) (
 	return sets, nil
 }
 
-// splitBakeUDIMParts splits every visible low-poly part whose triangles lie in more than one UDIM tile into one part per tile, moves each part's UVs into the 0..1 square from its tile, and returns the tile of each part of each visible drawable. A split part gets a fresh MeshID per source MeshID and tile, so instances of one mesh still share their pieces, and parts moved out of their tile lose their coarser LODs, whose UVs would no longer match.
+// splitBakeUDIMParts splits every visible low-poly part whose triangles lie in more than one UDIM tile into one part per tile, moves each part's UVs into the 0..1 square from its tile, and returns the tile of each part of each visible drawable. A split part gets a fresh MeshID per source MeshID and tile, so instances of one mesh still share their pieces. Morph targets follow the vertices into the pieces; coarser LOD levels are split by the same rule (splitBakeUDIMLODs).
 func splitBakeUDIMParts(low *scenemodel.Built) (map[*scenemodel.Drawable][]int, error) {
 	var maxMesh uint32
 	for _, d := range low.Drawables {
@@ -231,77 +233,206 @@ func splitBakeUDIMParts(low *scenemodel.Built) (map[*scenemodel.Drawable][]int, 
 		}
 		for pi := range d.Parts {
 			maxMesh = max(maxMesh, d.Parts[pi].MeshID)
+			for _, lv := range d.Parts[pi].LODs {
+				maxMesh = max(maxMesh, lv.MeshID)
+			}
 		}
 	}
 	splitIDs := map[[2]uint32]uint32{}
+	// splitID is the MeshID of mesh id's piece in tile, the same for every instance of the mesh.
+	splitID := func(id uint32, tile int) uint32 {
+		key := [2]uint32{id, uint32(tile)}
+		if nid, ok := splitIDs[key]; ok {
+			return nid
+		}
+		maxMesh++
+		splitIDs[key] = maxMesh
+		return maxMesh
+	}
 	tiles := map[*scenemodel.Drawable][]int{}
 	for _, d := range low.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
 		}
+		// The morph targets of each part, nil for a part without targets that fit its vertices.
+		var targets [][]scenemodel.MorphTarget
+		var weights []float32
+		if len(d.MorphTargetNames()) > 0 {
+			weights = d.MorphWeights()
+			targets = make([][]scenemodel.MorphTarget, len(d.Parts))
+			for pi := range d.Parts {
+				targets[pi] = d.MorphTargets(pi)
+				for _, t := range targets[pi] {
+					if n := len(d.Parts[pi].Mesh.Positions); len(t.Positions) != n || (t.Normals != nil && len(t.Normals) != n) {
+						targets[pi] = nil
+						break
+					}
+				}
+			}
+		}
 		var parts []scenemodel.Part
 		var partTiles []int
+		// sources and origins give each new part the part it came from and, for a split piece, the source vertex of each of its vertices.
+		var sources []int
+		var origins [][]int
+		changed := false
 		for pi := range d.Parts {
 			p := d.Parts[pi]
 			n := len(p.Mesh.Positions)
 			if n == 0 {
-				parts = append(parts, p)
-				partTiles = append(partTiles, 0)
+				parts, partTiles, sources, origins = append(parts, p), append(partTiles, 0), append(sources, pi), append(origins, nil)
 				continue
 			}
 			if len(p.Mesh.UVs) != n {
 				return nil, fmt.Errorf("bakemaps: low-poly %s part %d has no UVs (%d UVs for %d vertices); pass -unwrap-uv or supply a UV-mapped low-poly mesh", d.Object, pi, len(p.Mesh.UVs), n)
 			}
-			byTile := map[int][]int{}
-			for t := range triangleCount(p.Mesh) {
-				var u, v float64
-				for k := range 3 {
-					vi := 3*t + k
-					if len(p.Mesh.Indices) >= 3 {
-						vi = int(p.Mesh.Indices[3*t+k])
-					}
-					u += float64(p.Mesh.UVs[vi].X) / 3
-					v += float64(p.Mesh.UVs[vi].Y) / 3
-				}
-				tile, ok := UDIMTileForUV(u, v)
-				if !ok {
-					return nil, fmt.Errorf("bakemaps: low-poly %s part %d has a triangle at UV (%.3g, %.3g), outside the UDIM tiles 1001 and up", d.Object, pi, u, v)
-				}
-				byTile[tile] = append(byTile[tile], t)
+			byTile, u, v, ok := udimTriangleTiles(p.Mesh)
+			if !ok {
+				return nil, fmt.Errorf("bakemaps: low-poly %s part %d has a triangle at UV (%.3g, %.3g), outside the UDIM tiles 1001 and up", d.Object, pi, u, v)
 			}
-			order := make([]int, 0, len(byTile))
-			for tile := range byTile {
-				order = append(order, tile)
+			order := slices.Sorted(maps.Keys(byTile))
+			if len(order) == 0 {
+				continue
 			}
-			slices.Sort(order)
+			if du, dv, _ := UDIMTileOffset(order[0]); len(order) == 1 && du == 0 && dv == 0 {
+				parts, partTiles, sources, origins = append(parts, p), append(partTiles, order[0]), append(sources, pi), append(origins, nil)
+				continue
+			}
+			changed = true
+			lods := splitBakeUDIMLODs(p, order, splitID)
 			for _, tile := range order {
 				sub := p
+				var origin []int
 				if len(order) > 1 {
-					sub = extractSubMesh(p, byTile[tile])
-					key := [2]uint32{p.MeshID, uint32(tile)}
-					id, ok := splitIDs[key]
-					if !ok {
-						maxMesh++
-						id = maxMesh
-						splitIDs[key] = id
-					}
-					sub.MeshID = id
+					sub, origin = extractSubMeshRemap(p, byTile[tile])
+					sub.MeshID = splitID(p.MeshID, tile)
 				}
-				if du, dv, _ := UDIMTileOffset(tile); du != 0 || dv != 0 {
-					uvs := slices.Clone(sub.Mesh.UVs)
-					for i := range uvs {
-						uvs[i] = math3d.Vec2{X: uvs[i].X - float32(du), Y: uvs[i].Y - float32(dv)}
-					}
-					sub.Mesh.UVs = uvs
-					sub.LODs = nil
+				sub.Mesh.UVs = udimShiftUVs(sub.Mesh.UVs, tile)
+				sub.LODs = nil
+				if coarse := lods[tile]; len(coarse) > 0 {
+					lv0 := p.LODs[0]
+					lv0.Mesh, lv0.MeshID, lv0.VertexColors, lv0.Skin = sub.Mesh, sub.MeshID, sub.VertexColors, sub.Skin
+					lv0.Triangles, lv0.Vertices = uint32(triangleCount(sub.Mesh)), uint32(len(sub.Mesh.Positions))
+					sub.LODs = append([]scenemodel.PartLOD{lv0}, coarse...)
 				}
-				parts = append(parts, sub)
-				partTiles = append(partTiles, tile)
+				parts, partTiles, sources, origins = append(parts, sub), append(partTiles, tile), append(sources, pi), append(origins, origin)
 			}
 		}
 		d.Parts = parts
 		tiles[d] = partTiles
+		if changed && targets != nil {
+			for npi := range parts {
+				if err := d.SetMorphTargets(npi, remapMorphTargets(targets[sources[npi]], origins[npi])); err != nil {
+					return nil, fmt.Errorf("bakemaps: low-poly %s: %w", d.Object, err)
+				}
+			}
+			if err := d.SetMorphWeights(weights); err != nil {
+				return nil, fmt.Errorf("bakemaps: low-poly %s: %w", d.Object, err)
+			}
+		}
 	}
 	low.Meshes = max(low.Meshes, int(maxMesh)+1)
 	return tiles, nil
+}
+
+// splitBakeUDIMLODs splits each coarser LOD level of p, which splitBakeUDIMParts cuts into the UDIM tiles tiles, by the same rule and returns each tile's coarser levels with their UVs moved into 0..1, level 1 first. The chain ends, for every tile alike, at the first level that has no UVs, draws nothing in one of the tiles or draws in a tile p does not use, as its pieces would no longer cover what the level draws. A level piece carries no morph targets, as NSGo Game offers no way to give a level its own.
+func splitBakeUDIMLODs(p scenemodel.Part, tiles []int, splitID func(uint32, int) uint32) map[int][]scenemodel.PartLOD {
+	if len(p.LODs) < 2 {
+		return nil
+	}
+	out := map[int][]scenemodel.PartLOD{}
+	for _, lv := range p.LODs[1:] {
+		n := len(lv.Mesh.Positions)
+		if n == 0 || len(lv.Mesh.UVs) != n {
+			break
+		}
+		byTile, _, _, ok := udimTriangleTiles(lv.Mesh)
+		if !ok || len(byTile) != len(tiles) {
+			break
+		}
+		for _, tile := range tiles {
+			if len(byTile[tile]) == 0 {
+				ok = false
+				break
+			}
+		}
+		if !ok {
+			break
+		}
+		for _, tile := range tiles {
+			piece := scenemodel.Part{Mesh: lv.Mesh, VertexColors: lv.VertexColors, Skin: lv.Skin, MeshID: lv.MeshID}
+			if len(tiles) > 1 {
+				piece, _ = extractSubMeshRemap(piece, byTile[tile])
+				piece.MeshID = splitID(lv.MeshID, tile)
+			}
+			piece.Mesh.UVs = udimShiftUVs(piece.Mesh.UVs, tile)
+			out[tile] = append(out[tile], scenemodel.PartLOD{
+				Mesh:           piece.Mesh,
+				MeshID:         piece.MeshID,
+				VertexColors:   piece.VertexColors,
+				Skin:           piece.Skin,
+				MinScreenRatio: lv.MinScreenRatio,
+				MaxDistance:    lv.MaxDistance,
+				Triangles:      uint32(triangleCount(piece.Mesh)),
+				Vertices:       uint32(len(piece.Mesh.Positions)),
+			})
+		}
+	}
+	return out
+}
+
+// udimTriangleTiles groups m's triangles by the UDIM tile of their UV centroid. When a centroid lies outside the tiles it returns false and that centroid.
+func udimTriangleTiles(m render3d.Mesh) (map[int][]int, float64, float64, bool) {
+	byTile := map[int][]int{}
+	for t := range triangleCount(m) {
+		var u, v float64
+		for k := range 3 {
+			vi := 3*t + k
+			if len(m.Indices) >= 3 {
+				vi = int(m.Indices[3*t+k])
+			}
+			u += float64(m.UVs[vi].X) / 3
+			v += float64(m.UVs[vi].Y) / 3
+		}
+		tile, ok := UDIMTileForUV(u, v)
+		if !ok {
+			return nil, u, v, false
+		}
+		byTile[tile] = append(byTile[tile], t)
+	}
+	return byTile, 0, 0, true
+}
+
+// udimShiftUVs returns uvs moved from tile into the 0..1 square, uvs itself when tile is 1001.
+func udimShiftUVs(uvs []math3d.Vec2, tile int) []math3d.Vec2 {
+	du, dv, _ := UDIMTileOffset(tile)
+	if du == 0 && dv == 0 {
+		return uvs
+	}
+	out := slices.Clone(uvs)
+	for i := range out {
+		out[i] = math3d.Vec2{X: out[i].X - float32(du), Y: out[i].Y - float32(dv)}
+	}
+	return out
+}
+
+// remapMorphTargets returns targets on the vertices origin picks, one source vertex per new vertex, or targets as they are when origin is nil.
+func remapMorphTargets(targets []scenemodel.MorphTarget, origin []int) []scenemodel.MorphTarget {
+	if origin == nil || targets == nil {
+		return targets
+	}
+	out := make([]scenemodel.MorphTarget, len(targets))
+	for ti, t := range targets {
+		out[ti] = scenemodel.MorphTarget{Name: t.Name, Positions: make([]math3d.Vec3, len(origin))}
+		for i, o := range origin {
+			out[ti].Positions[i] = t.Positions[o]
+		}
+		if t.Normals != nil {
+			out[ti].Normals = make([]math3d.Vec3, len(origin))
+			for i, o := range origin {
+				out[ti].Normals[i] = t.Normals[o]
+			}
+		}
+	}
+	return out
 }
