@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -45,8 +46,8 @@ func TestHairCardCLICards(t *testing.T) {
 	if doc.CardStats.Style != scene.HairStylePonytail || doc.CardStats.Strands != 24 || doc.CardStats.Segments != 6 {
 		t.Fatalf("unexpected cardStats: %+v", doc.CardStats)
 	}
-	if !doc.CardStats.HasTangents || !doc.CardStats.HasVertexColors || !doc.CardStats.DoubleSided {
-		t.Fatalf("expected tangents, vertex colors, double-sided: %+v", doc.CardStats)
+	if !doc.CardStats.HasTangents || doc.CardStats.HasVertexColors || !doc.CardStats.DoubleSided || doc.MaskAttribute != scene.HairMaskAttribute {
+		t.Fatalf("expected tangents, no vertex colors, double-sided, %s masks: %+v %q", scene.HairMaskAttribute, doc.CardStats, doc.MaskAttribute)
 	}
 	if doc.Bytes <= 0 {
 		t.Fatalf("expected positive GLB bytes, got %d", doc.Bytes)
@@ -107,8 +108,8 @@ func TestHairCardCLICustomHeadAndFurShells(t *testing.T) {
 	if furDoc.FurShellStat.Layers != 6 || furDoc.FurShellStat.Vertices != furDoc.FurShellStat.SourceVertices*6 {
 		t.Fatalf("unexpected furShellStats: %+v", furDoc.FurShellStat)
 	}
-	if !furDoc.FurShellStat.HasTangents || !furDoc.FurShellStat.HasVertexColors || !furDoc.FurShellStat.DoubleSided {
-		t.Fatalf("expected tangents, vertex colors, double-sided: %+v", furDoc.FurShellStat)
+	if !furDoc.FurShellStat.HasTangents || furDoc.FurShellStat.HasVertexColors || !furDoc.FurShellStat.DoubleSided || furDoc.MaskAttribute != scene.HairMaskAttribute {
+		t.Fatalf("expected tangents, no vertex colors, double-sided, %s masks: %+v %q", scene.HairMaskAttribute, furDoc.FurShellStat, furDoc.MaskAttribute)
 	}
 }
 
@@ -137,4 +138,65 @@ func TestHairCardCLIUsageErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestHairCardCLIRenderNotTinted renders the written hair cards with -device cpu and checks that every clearly lit hair pixel keeps the brown base colour (red at least green and blue), where the old layout, masks in COLOR_0, multiplied the roots to black and tinted strands green or magenta.
+func TestHairCardCLIRenderNotTinted(t *testing.T) {
+	dir := t.TempDir()
+	fixed := filepath.Join(dir, "hair.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"haircard", "-o", fixed}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("haircard: exit=%d stderr=%s", code, stderr.String())
+	}
+	sc, _, err := scene.BuildHairCards(scene.HairCardSpec{Strands: scene.DefaultHairCardStrands, Segments: scene.DefaultHairCardSegments, Seed: scene.DefaultHairCardSeed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldGLB, _, err := scene.ExportGLB(sc.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(dir, "old.glb")
+	if err := os.WriteFile(old, oldGLB, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	tinted := func(glb string) (hair, off int) {
+		t.Helper()
+		png := strings.TrimSuffix(glb, ".glb") + ".png"
+		var o, e bytes.Buffer
+		if code := Run([]string{"render", "-device", "cpu", "-size", "64x36", "-o", png, glb}, nil, &o, &e); code != ExitOK {
+			t.Fatalf("render %s: exit=%d stderr=%s", glb, code, e.String())
+		}
+		img := readPNG(t, png)
+		b := img.Bounds()
+		br, bg, bb, _ := img.At(b.Min.X, b.Min.Y).RGBA()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				r, g, bl, _ := img.At(x, y).RGBA()
+				if max(absDiff(r, br), absDiff(g, bg), absDiff(bl, bb))>>8 <= 24 {
+					continue
+				}
+				hair++
+				if g > r || bl > r {
+					off++
+				}
+			}
+		}
+		return hair, off
+	}
+	if hair, off := tinted(old); hair == 0 || off == 0 {
+		t.Fatalf("old COLOR_0 layout: %d hair pixels, %d tinted; the check no longer tells the layouts apart", hair, off)
+	}
+	hair, off := tinted(fixed)
+	if hair < 40 || off != 0 {
+		t.Fatalf("%d hair pixels, %d tinted green or magenta, want at least 40 and none", hair, off)
+	}
+}
+
+func absDiff(a, b uint32) uint32 {
+	if a > b {
+		return a - b
+	}
+	return b - a
 }

@@ -23,15 +23,16 @@ var haircardCommand = &command{
 
 type haircardResult struct {
 	result
-	Mode         string               `json:"mode"`
-	Input        string               `json:"input,omitempty"`
-	Head         string               `json:"head,omitempty"`
-	File         string               `json:"file"`
-	Bytes        int                  `json:"bytes"`
-	Meshes       int                  `json:"meshes"`
-	Materials    int                  `json:"materials"`
-	CardStats    *scene.HairCardStats `json:"cardStats,omitempty"`
-	FurShellStat *scene.FurShellStats `json:"furShellStats,omitempty"`
+	Mode          string               `json:"mode"`
+	Input         string               `json:"input,omitempty"`
+	Head          string               `json:"head,omitempty"`
+	File          string               `json:"file"`
+	Bytes         int                  `json:"bytes"`
+	Meshes        int                  `json:"meshes"`
+	Materials     int                  `json:"materials"`
+	CardStats     *scene.HairCardStats `json:"cardStats,omitempty"`
+	FurShellStat  *scene.FurShellStats `json:"furShellStats,omitempty"`
+	MaskAttribute string               `json:"maskAttribute"`
 }
 
 func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
@@ -69,7 +70,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&gravityDroop, "gravity-droop", 0, "downward Y droop in `metres` at the outermost fur shell, scaling with h^2 (-mode fur-shells)")
 	fs.StringVar(&atlas, "atlas", "", "hair-card atlas `png` (from texhaircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards)")
 	fs.IntVar(&atlasTiles, "atlas-tiles", 0, fmt.Sprintf("map each strand's U onto one of `N` equal atlas tiles, matching texhaircard -tiles (0-%d, -mode cards)", scene.MaxHairCardAtlasTiles))
-	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the shader masks in the "+scene.HairMaskAttribute+" VEC3 attribute instead of COLOR_0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -121,10 +122,12 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			glbBytes, report, err := scene.ExportHairGLB(builtScene)
 			if err != nil {
 				return err
 			}
+			// The written file carries the masks in MaskAttribute and no COLOR_0.
+			stats.HasVertexColors = false
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
@@ -138,13 +141,14 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 					Command:     "haircard",
 					Diagnostics: []diag.Diagnostic{},
 				},
-				Mode:      scene.HairCardModeCards,
-				Head:      headPath,
-				File:      out,
-				Bytes:     len(glbBytes),
-				Meshes:    report.Meshes,
-				Materials: report.Materials,
-				CardStats: &stats,
+				Mode:          scene.HairCardModeCards,
+				Head:          headPath,
+				File:          out,
+				Bytes:         len(glbBytes),
+				Meshes:        report.Meshes,
+				Materials:     report.Materials,
+				MaskAttribute: scene.HairMaskAttribute,
+				CardStats:     &stats,
 			}
 			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 				fmt.Fprintf(w, "generated %s hair cards (%d strands, %d segs, %d verts, %d tris) -> %s (%d bytes)\n",
@@ -180,10 +184,12 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			glbBytes, report, err := scene.ExportHairGLB(builtScene)
 			if err != nil {
 				return err
 			}
+			// The written file carries the masks in MaskAttribute and no COLOR_0.
+			stats.HasVertexColors = false
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 				return err
 			}
@@ -197,13 +203,14 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 					Command:     "haircard",
 					Diagnostics: []diag.Diagnostic{},
 				},
-				Mode:         scene.HairCardModeFurShells,
-				Input:        inputPath,
-				File:         out,
-				Bytes:        len(glbBytes),
-				Meshes:       report.Meshes,
-				Materials:    report.Materials,
-				FurShellStat: &stats,
+				Mode:          scene.HairCardModeFurShells,
+				Input:         inputPath,
+				File:          out,
+				Bytes:         len(glbBytes),
+				Meshes:        report.Meshes,
+				Materials:     report.Materials,
+				MaskAttribute: scene.HairMaskAttribute,
+				FurShellStat:  &stats,
 			}
 			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 				fmt.Fprintf(w, "generated %d fur-shell layers for %s (len %.4f m, %d verts, %d tris) -> %s (%d bytes)\n",

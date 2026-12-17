@@ -399,8 +399,7 @@ type strandPlan struct {
 	tiePoint    [3]float64
 }
 
-// BuildHairCards generates layered, curved, tapered game hair-card ribbons draped cleanly
-// over the default head ellipsoid or a custom head mesh (-head) via surfaceBVH.
+// BuildHairCards generates layered, curved, tapered game hair-card ribbons draped cleanly over the default head ellipsoid or a custom head mesh (-head) via surfaceBVH. Each vertex colour holds the shader masks (root-to-tip t, strand ID, root AO), not a colour; export with ExportHairGLB, which moves them to HairMaskAttribute.
 func BuildHairCards(spec HairCardSpec) (*Scene, HairCardStats, error) {
 	style := strings.ToLower(strings.TrimSpace(spec.Style))
 	if style == "" {
@@ -998,7 +997,7 @@ func emitHairRibbon(
 		wFactor := strandWidthProfile(t, tipTaper)
 		curWidth := width * wFactor
 
-		// Root AO darkening in COLOR_0.B: darker at scalp root & inner layer, brighter toward tips.
+		// Root AO mask in the third channel: darker at scalp root & inner layer, brighter toward tips.
 		aoRoot := 0.25 + 0.75*smoothstep01(0.0, 0.45, t)
 		aoLayer := 0.80 + 0.10*float64(plan.layer)
 		ao := max(0.0, min(1.0, aoRoot*aoLayer))
@@ -1056,7 +1055,7 @@ func strandWidthProfile(t, tipTaper float64) float64 {
 
 // BuildFurShells generates N concentric offset shell layers over src, pushed outward along
 // welded smooth vertex normals by (i/(N-1))*length with optional quadratic -Y gravity droop,
-// preserving UV0 and baking COLOR_0 (R=h, G=1-h, B=root AO, A=1) for real-time shell fur shaders.
+// preserving UV0 and baking the shell masks (R=h, G=1-h, B=root AO, A=1) into the vertex colours for real-time shell fur shaders; export with ExportHairGLB, which moves them to HairMaskAttribute.
 func BuildFurShells(src *Scene, spec FurShellSpec) (*Scene, FurShellStats, error) {
 	if src == nil || src.Built == nil {
 		return nil, FurShellStats{}, errors.New("scene: nil source scene for fur shells")
