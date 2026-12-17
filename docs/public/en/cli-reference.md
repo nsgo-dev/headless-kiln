@@ -8675,6 +8675,24 @@ kiln enginenames [flags] <model.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (default out/\<name>-\<engine>.glb) |
 
+## kiln mask
+
+Run Blender's Mask modifier: keep only the faces weighted to a joint, a set of bones (and their children) or a vertex color channel, or with -invert remove them, for dismemberment pieces, modular body parts and hiding skin under clothes.
+
+```sh
+kiln mask [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bones names` |  | Armature mode: comma-separated joint names; a vertex belongs when its weight on any of them passes -threshold |
+| `-children` |  | -bones: also select every joint under a listed bone |
+| `-group channel` |  | Vertex Group mode channel: joint:\<name> (that joint's skin weight) or color:r\|g\|b\|a (a COLOR\_0 channel) |
+| `-invert` |  | keep the faces that do not belong instead |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (default out/\<name>-mask.glb) |
+| `-threshold weight` |  | weight in \[0, 1) a vertex must exceed to belong |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
