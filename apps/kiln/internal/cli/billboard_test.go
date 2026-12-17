@@ -282,6 +282,9 @@ func TestBillboardUsageErrors(t *testing.T) {
 		{"billboard", "-mode", "octahedral", "-grid", "8", "-atlas-size", "16", "a.glb"},
 		{"billboard", "-mode", "cross", "-mesh", "card.glb", "a.glb"},
 		{"billboard", "-mode", "cross", "-o", "not_glb.png", "a.glb"},
+		{"billboard", "-mode", "cross", "-shader", "wgsl", "a.glb"},
+		{"billboard", "-shader", "hlsl", "a.glb"},
+		{"billboard", "-shader-out", "shaders", "a.glb"},
 	}
 	for _, args := range cases {
 		if code, _, _ := runCapture(t, args...); code != ExitUsage {

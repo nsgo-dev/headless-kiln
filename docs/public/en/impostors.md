@@ -1,0 +1,30 @@
+---
+title: Octahedral impostors
+description: Bake a model into octahedral impostor atlases and draw them in Unity, Unreal, Godot or NSGo Game with a generated shader.
+group: Guides
+order: 46
+---
+
+`kiln billboard -mode octahedral` renders a model from a grid of directions over its upper hemisphere (the default, for things that stand on the ground) or, with `-hemi=false`, the whole sphere, and packs the frames into `albedo.png`, `normal.png` and `depth.png` with `impostor.json`. A game then draws one camera-facing card in place of the model: its shader picks the three frames nearest the view, blends them, and shifts each by its depth so the card keeps parallax as the camera moves. `-shader` writes that shader with the bake's constants filled in:
+
+```sh
+kiln billboard -mode octahedral -grid 8 -mesh out/tree-impostor/card.glb -shader unity-hlsl,godot tree.glb
+```
+
+| `-shader` | Files | Use |
+|---|---|---|
+| `unity-hlsl` | `KilnImpostor.hlsl` | Shader Graph Custom Function file, so one graph serves URP, HDRP and the Built-in pipeline: a vertex function for Vertex Position and a fragment function for Base Color, Alpha, Alpha Clip Threshold and an object-space Normal. |
+| `unreal-hlsl` | `KilnImpostorVertex.hlsl`, `KilnImpostorPixel.hlsl`, `KilnImpostorUnreal.md` | Code for two Custom expressions, one for World Position Offset and one for the pixel outputs, and the nodes to wire into them. |
+| `godot` | `kiln_impostor.gdshader` | Godot 4 spatial shader. |
+| `wgsl` | `kiln_impostor.wgsl` | NSGo Game custom material shader; other WGSL renderers bind the same camera, draw and texture names. |
+
+The files land in `<-o>/shaders` unless `-shader-out` names another directory, and each one's header says what to connect.
+
+## Drawing the card
+
+- The vertex stage rebuilds the card facing the camera and large enough to cover the bounding sphere, so any quad works and only its UVs matter. Place it where the model's origin was, scale it uniformly and draw both faces.
+- `albedo.png` is the lit render, so draw it unlit, or bake under flat lighting before an engine lights it again.
+- Import the atlases with mipmaps off and clamped edges, and `normal.png` and `depth.png` as linear data rather than normal maps. The frames abut without gutters, so a mip level would mix neighbouring views.
+- The shaders map Kiln's axes to the engine's the way its glTF importer does: Unity mirrors X, and Unreal swaps Y and Z and scales metres to centimetres. A card brought in another way needs the one-line `FromEngine` swizzle changed.
+
+Kiln's tests compile the WGSL shader with NSGo Game and, where glslang is installed, the HLSL and Godot frame mapping with its HLSL and GLSL front ends; Unity, Unreal and Godot themselves do not compile them in CI.

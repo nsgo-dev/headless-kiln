@@ -2869,6 +2869,8 @@ kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-normals` | `true` | bake a pixel-aligned normal atlas (normal.png in octahedral mode, or \<stem>\_normal.png + embedded NormalTexture in cross-card modes) |
 | `-o directory` |  | output directory for -mode octahedral (default out/\<name>-impostor) or output \`.glb\` file for -mode cross\|tri\|quad (default out/\<name>-billboard.glb) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-shader targets` |  | comma-separated runtime impostor shader targets to write for -mode octahedral, with the bake's constants filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader) |
+| `-shader-out directory` |  | output directory for -shader files (default \<-o>/shaders) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio` |  | override scene lighting with a studio lighting rig |
 | `-studio-preset preset` | `product` | studio lighting preset when -studio is enabled |

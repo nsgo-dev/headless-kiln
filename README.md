@@ -136,6 +136,7 @@ Read the docs at [nsgo.dev/kiln/docs](https://nsgo.dev/kiln/docs/); their source
 - [Free 3D assets](docs/public/en/assets.md): search, download and use library assets, their licences and API keys.
 - [Generated assets](docs/public/en/generate.md): concept images, turnarounds and 3D models from generative providers, their cost, cache and provenance.
 - [Vertex animation textures](docs/public/en/vat.md): soft and rigid VAT bundles, stacked clips, PNG and EXR formats, and the shader decoding maths.
+- [Octahedral impostors](docs/public/en/impostors.md): impostor atlases and the generated Unity, Unreal, Godot and WGSL shaders that draw them.
 - [The pelican example](apps/kiln/examples/pelican/README.md): walkthrough of the demo scene.
 - [The hop example](apps/kiln/examples/hop/README.md): a small 2D scene with a sprite atlas and a timeline cutscene.
 - [Architecture](ARCHITECTURE.md): package map, boundaries, core flows and design subjects.
