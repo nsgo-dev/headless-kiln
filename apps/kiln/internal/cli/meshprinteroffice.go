@@ -18,7 +18,7 @@ import (
 
 var meshprinterofficeCommand = &command{
 	name:    "meshprinteroffice",
-	summary: "Generate procedural office copier, wide-format blueprint plotter, and retro dot-matrix printer GLBs",
+	summary: "Generate procedural office copier, jammed copier, blueprint plotter, dot-matrix printer, desktop printer cart, and paper shredder GLBs",
 	define:  mprntDefine,
 }
 
@@ -86,14 +86,14 @@ func mprntDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "out", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mprntDefaultStyle, "printer `style`: copier, plotter, or dotmatrix")
+	fs.StringVar(&style, "style", mprntDefaultStyle, "printer `style`: copier, copier-jammed, plotter, dotmatrix, desktop, or shredder")
 	fs.StringVar(&material, "material", "", "material `preset`: office, charcoal, beige, industrial, or cleanroom (empty uses style default)")
 	fs.Float64Var(&width, "width", 0, "overall printer `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall printer `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall printer `height` in meters (0 uses style default)")
-	fs.BoolVar(&open, "open", mprntDefaultOpen, "articulate scanner lid or print-zone hood open and extend paper trays")
+	fs.BoolVar(&open, "open", mprntDefaultOpen, "articulate scanner lid or print-zone hood open, extend paper trays, and pull out the shredder bin")
 	fs.BoolVar(&lit, "lit", mprntDefaultLit, "enable emissive glowing LCD control panel and status indicator LEDs")
-	fs.BoolVar(&paper, "paper", mprntDefaultPaper, "include stacked paper trays, rolled blueprint media, or fanfold continuous paper")
+	fs.BoolVar(&paper, "paper", mprntDefaultPaper, "include stacked paper trays, rolled blueprint media, fanfold continuous paper, reams, or shredder waste")
 	fs.Int64Var(&seed, "seed", mprntDefaultSeed, "deterministic PRNG `seed` for printhead position and paper sheet variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -108,9 +108,9 @@ func mprntDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
 		switch styleNorm {
-		case "copier", "plotter", "dotmatrix":
+		case "copier", "copier-jammed", "plotter", "dotmatrix", "desktop", "shredder":
 		default:
-			return usagef("-style must be copier, plotter, or dotmatrix, got %q", style)
+			return usagef("-style must be copier, copier-jammed, plotter, dotmatrix, desktop, or shredder, got %q", style)
 		}
 
 		matNorm := strings.ToLower(strings.TrimSpace(material))
@@ -172,6 +172,10 @@ func mprntDefaultDims(style string) (float64, float64, float64) {
 		return 1.42, 0.68, 1.08
 	case "dotmatrix":
 		return 0.58, 0.42, 0.26
+	case "desktop":
+		return mprntDesktopRefW, mprntDesktopRefD, mprntDesktopRefH
+	case "shredder":
+		return mprntShredderRefW, mprntShredderRefD, mprntShredderRefH
 	default:
 		return 0.68, 0.70, 1.12
 	}
@@ -179,7 +183,7 @@ func mprntDefaultDims(style string) (float64, float64, float64) {
 
 func mprntDefaultMaterial(style string) string {
 	switch style {
-	case "plotter":
+	case "plotter", "shredder":
 		return "charcoal"
 	case "dotmatrix":
 		return "beige"
@@ -761,8 +765,8 @@ func (b *mprntBuilder) addCaster(x, z, casterH float64) {
 	b.metal.addBox(x, casterH-casterH*0.06, z, wheelR*1.6, casterH*0.12, wheelR*1.6)
 }
 
-// mprntBuildCopier constructs a standing multifunction office copier/printer.
-func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *mprntRNG) {
+// mprntBuildCopier constructs a standing multifunction office copier/printer. With jam set it stages a paper jam: the bottom cassette pulled out with a crumpled sheet, a messy spilling output stack, a sheet caught on the platen, the lid lifted, a warning-lamp signal tower, a jam banner on the screen and sheets scattered on the floor. Jam geometry only consumes seed values on the jammed path, so the plain copier output is unchanged.
+func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *mprntRNG, jam bool) {
 	casterH := math.Min(0.065, H*0.065)
 	plinthH := H * 0.045
 	plinthBot := casterH
@@ -807,7 +811,7 @@ func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *
 	for i := 0; i < trayCount; i++ {
 		ty := plinthTop + trayGap + trayH*0.5 + float64(i)*(trayH+trayGap)
 		pullOut := 0.0
-		if opts.Open && i == trayCount-1 {
+		if (opts.Open || jam) && i == trayCount-1 {
 			pullOut = D * 0.16
 		}
 		faceZ := D*0.46 + pullOut
@@ -831,6 +835,10 @@ func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *
 			b.metal.addBox(W*0.448, ty-trayH*0.12, trayBoxZ, W*0.014, trayH*0.16, trayBoxD*0.96)
 			if opts.Paper {
 				b.paper.addBox(0, ty-trayH*0.10, trayBoxZ+trayBoxD*0.06, W*0.78, trayH*0.52, trayBoxD*0.78)
+				if jam {
+					// Crumpled sheet bent up out of the misfed cassette
+					b.paper.addRotatedBox(W*0.06, ty+trayH*0.32, faceZ-trayBoxD*0.30, W*0.34, H*0.003, trayBoxD*0.70, -0.42, 0.25, 0.14)
+				}
 			}
 		}
 	}
@@ -879,12 +887,23 @@ func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *
 		stackD := D * 0.34
 		baseY := trayZoneTop + engH*0.14
 		b.paper.addBox(-W*0.05, baseY+engH*0.035, D*0.20, stackW, engH*0.065, stackD)
-		// Two slightly skewed top freshly printed sheets
-		for s := 0; s < 2; s++ {
-			yaw := rng.rangeF(-0.08, 0.08)
-			ox := rng.rangeF(-0.012, 0.012) * W
-			oz := rng.rangeF(-0.012, 0.012) * D
-			b.paper.addRotatedBox(-W*0.05+ox, baseY+engH*(0.078+0.018*float64(s)), D*0.20+oz, stackW, engH*0.012, stackD, 0, yaw, 0)
+		if jam {
+			// Messy pile of misprinted sheets and one spilling over the catch tray lip
+			for s := 0; s < 6; s++ {
+				yaw := rng.rangeF(-0.24, 0.24)
+				ox := rng.rangeF(-0.04, 0.04) * W
+				oz := rng.rangeF(-0.04, 0.05) * D
+				b.paper.addRotatedBox(-W*0.05+ox, baseY+engH*(0.078+0.016*float64(s)), D*0.20+oz, stackW, engH*0.010, stackD, 0, yaw, 0)
+			}
+			b.paper.addRotatedBox(-W*0.03, baseY+engH*0.20, D*0.46, stackW*0.9, H*0.003, stackD*1.1, 0.35, -0.18, 0.12)
+		} else {
+			// Two slightly skewed top freshly printed sheets
+			for s := 0; s < 2; s++ {
+				yaw := rng.rangeF(-0.08, 0.08)
+				ox := rng.rangeF(-0.012, 0.012) * W
+				oz := rng.rangeF(-0.012, 0.012) * D
+				b.paper.addRotatedBox(-W*0.05+ox, baseY+engH*(0.078+0.018*float64(s)), D*0.20+oz, stackW, engH*0.012, stackD, 0, yaw, 0)
+			}
 		}
 	}
 
@@ -909,6 +928,10 @@ func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *
 	scanBarX := rng.rangeF(-0.28, 0.24) * W
 	b.metal.addBox(scanBarX, scannerTop-scanH*0.10, 0, W*0.055, scanH*0.08, D*0.68)
 	b.lcd.addBox(scanBarX, scannerTop-scanH*0.055, 0, W*0.018, scanH*0.02, D*0.64)
+	if jam && opts.Paper {
+		// Sheet caught diagonally on the platen glass
+		b.paper.addRotatedBox(-W*0.06, scannerTop+H*0.004, D*0.06, W*0.36, H*0.003, D*0.45, 0.02, 0.34, -0.03)
+	}
 
 	// 8. Articulated scanner lid + Automatic Document Feeder (ADF).
 	hingeY := scannerTop
@@ -916,6 +939,13 @@ func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *
 	lidAngle := 0.0
 	if opts.Open {
 		lidAngle = -0.64 // Negative rx lifts +Z front edge upward around X axis
+	}
+	if jam {
+		// Left ajar on the jammed sheet, or raised wide when -open clears the jam
+		lidAngle = -0.30
+		if opts.Open {
+			lidAngle = -0.96
+		}
 	}
 	// Rear brushed-metal hinge knuckles (fixed)
 	b.metal.addCylinder(-W*0.34, hingeY, hingeZ, -W*0.24, hingeY, hingeZ, scanH*0.18, scanH*0.18, 10, true)
@@ -935,7 +965,7 @@ func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *
 	b.accent.addPivotedBox(-W*0.22, scannerTop+lidSlabH+adfH*0.90, -D*0.02, W*0.44, adfH*0.10, D*0.64, hingeY, hingeZ, lidAngle)
 	// ADF input tray on top-right of lid
 	b.accent.addPivotedBox(W*0.22, scannerTop+lidSlabH+adfH*0.28, -D*0.02, W*0.42, lidSlabH*0.24, D*0.60, hingeY, hingeZ, lidAngle)
-	if opts.Paper {
+	if opts.Paper && !jam {
 		b.paper.addPivotedBox(W*0.20, scannerTop+lidSlabH+adfH*0.40, -D*0.02, W*0.34, lidSlabH*0.22, D*0.50, hingeY, hingeZ, lidAngle)
 	}
 
@@ -973,6 +1003,38 @@ func mprntBuildCopier(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *
 	placeOnPanel(b.warn, panelW*0.22, panelD*0.22, panelW*0.08, panelH*0.16, panelD*0.16)
 	placeOnPanel(b.led, -panelW*0.38, -panelD*0.38, panelW*0.06, panelH*0.12, panelD*0.06)
 	placeOnPanel(b.warn, -panelW*0.28, -panelD*0.38, panelW*0.06, panelH*0.12, panelD*0.06)
+
+	if !jam {
+		return
+	}
+	// Paper-jam banner across the touchscreen
+	placeOnPanel(b.warn, -panelW*0.15, -panelD*0.22, panelW*0.46, panelH*0.16, panelD*0.10)
+
+	// Warning-lamp signal tower on a bracket off the right scanner wall, clear of the lid swing
+	towerX := W * 0.56
+	towerZ := -D * 0.30
+	towerR := math.Min(W, D) * 0.022
+	b.accent.addCylinder(W*0.50, scanCY, towerZ, towerX+towerR, scanCY, towerZ, towerR*0.7, towerR*0.7, 10, true)
+	b.accent.addCylinder(towerX, scanCY-scanH*0.4, towerZ, towerX, scannerTop+lidH*0.3, towerZ, towerR, towerR, 12, true)
+	b.warn.addCylinder(towerX, scannerTop+lidH*0.3, towerZ, towerX, scannerTop+lidH*0.9, towerZ, towerR*1.1, towerR*1.1, 12, true)
+	b.accent.addCylinder(towerX, scannerTop+lidH*0.9, towerZ, towerX, scannerTop+lidH*1.0, towerZ, towerR*1.15, towerR*1.15, 12, true)
+
+	// Misfed sheets scattered on the floor around the front and sides
+	if opts.Paper {
+		sheetT := H * 0.0018
+		for i := 0; i < 10; i++ {
+			angle := rng.rangeF(-0.9, 0.9) * math.Pi
+			dist := rng.rangeF(0.74, 1.26)
+			px := math.Sin(angle) * dist * W
+			pz := math.Abs(math.Cos(angle))*dist*D + D*0.19
+			if i%3 == 0 {
+				px = rng.rangeF(-0.84, 0.84) * W
+				pz = rng.rangeF(0.66, 1.19) * D
+			}
+			yaw := rng.rangeF(0, 2*math.Pi)
+			b.paper.addRotatedBox(px, sheetT*(0.5+0.22*float64(i)), pz, W*0.31, sheetT, D*0.41, 0, yaw, 0)
+		}
+	}
 }
 
 // mprntBuildPlotter constructs a wide-format architectural blueprint plotter on a wheeled stand.
@@ -1325,13 +1387,257 @@ func mprntBuildDotMatrix(b *mprntBuilder, W, D, H float64, opts mprntOptions, rn
 	}
 }
 
+// Reference footprints the desktop cart and shredder corner are laid out in; -width, -depth and -height scale each axis from them.
+const (
+	mprntDesktopRefW = 0.56
+	mprntDesktopRefD = 0.48
+	mprntDesktopRefH = 1.03
+
+	mprntShredderRefW = 0.88
+	mprntShredderRefD = 0.64
+	mprntShredderRefH = 0.98
+)
+
+// addReam adds a sealed paper ream with a wrapper band, resting on yBase.
+func (b *mprntBuilder) addReam(cx, yBase, cz, w, h, d, yaw float64) {
+	b.paper.addRotatedBox(cx, yBase+h*0.5, cz, w, h, d, 0, yaw, 0)
+	b.paperAcc.addRotatedBox(cx, yBase+h*0.5, cz, w*1.01, h*0.22, d*1.01, 0, yaw, 0)
+}
+
+// mprntBuildDesktop constructs a compact workgroup laser printer with a flatbed scanner on a two-shelf rolling cart.
+func mprntBuildDesktop(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *mprntRNG) {
+	sx, sy, sz := W/mprntDesktopRefW, H/mprntDesktopRefH, D/mprntDesktopRefD
+	sr := math.Min(sx, sz)
+
+	casterH := 0.046 * sy
+	cartH := 0.64 * sy
+
+	// 1. Four casters and tubular cart posts.
+	b.addCaster(-W*0.42, -D*0.40, casterH)
+	b.addCaster(W*0.42, -D*0.40, casterH)
+	b.addCaster(-W*0.42, D*0.40, casterH)
+	b.addCaster(W*0.42, D*0.40, casterH)
+	for _, px := range []float64{-1, 1} {
+		for _, pz := range []float64{-1, 1} {
+			b.metal.addCylinder(px*W*0.44, casterH, pz*D*0.42, px*W*0.44, casterH+cartH, pz*D*0.42, 0.014*sr, 0.014*sr, 10, true)
+		}
+	}
+
+	// 2. Lower storage shelf with side rails, and the top shelf.
+	lowShelfY := casterH + 0.06*sy
+	topShelfY := casterH + cartH
+	lowShelfH := 0.024 * sy
+	topShelfH := 0.026 * sy
+	b.accent.addBox(0, lowShelfY, 0, W, lowShelfH, D)
+	b.accent.addBox(0, topShelfY, 0, W, topShelfH, D)
+	b.metal.addBox(-W*0.46, lowShelfY+0.08*sy, 0, 0.010*sx, 0.010*sy, D*0.86)
+	b.metal.addBox(W*0.46, lowShelfY+0.08*sy, 0, 0.010*sx, 0.010*sy, D*0.86)
+
+	// Spare reams on the lower shelf.
+	if opts.Paper {
+		reamH := 0.052 * sy
+		reamW, reamD := W*0.39, D*0.62
+		floor := lowShelfY + lowShelfH*0.5
+		b.addReam(-W*0.21, floor, D*0.04, reamW, reamH, reamD, rng.rangeF(-0.04, 0.04))
+		b.addReam(-W*0.21, floor+reamH, D*0.04, reamW, reamH, reamD, rng.rangeF(-0.04, 0.04))
+		b.addReam(W*0.23, floor, -D*0.02, reamW, reamH, reamD, rng.rangeF(-0.05, 0.05))
+	}
+
+	// 3. Printer engine with a recessed front output bay.
+	pw, pd := W*0.82, D*0.83
+	pBase := topShelfY + topShelfH*0.5
+	lowH := 0.15 * sy
+	bayH := 0.07 * sy
+	b.body.addBox(0, pBase+lowH*0.5, 0, pw, lowH, pd)
+	b.body.addBox(0, pBase+lowH+bayH*0.5, -pd*0.225, pw, bayH, pd*0.55)
+	b.body.addBox(-pw*0.46, pBase+lowH+bayH*0.5, pd*0.275, pw*0.08, bayH, pd*0.45)
+	b.body.addBox(pw*0.46, pBase+lowH+bayH*0.5, pd*0.275, pw*0.08, bayH, pd*0.45)
+	b.accent.addBox(0, pBase+lowH+0.005*sy, pd*0.275, pw*0.84, 0.01*sy, pd*0.45)
+
+	// Front paper cassette, pulled out when open.
+	cassPull := 0.0
+	if opts.Open {
+		cassPull = pd * 0.24
+	}
+	cassY := pBase + 0.045*sy
+	cassH := 0.065 * sy
+	b.accent.addBox(0, cassY, pd*0.5+0.009*sz+cassPull, pw*0.78, cassH, 0.018*sz)
+	b.metal.addBox(0, cassY+cassH*0.18, pd*0.5+0.022*sz+cassPull, pw*0.24, cassH*0.14, 0.008*sz)
+	if cassPull > 0 {
+		b.accent.addBox(0, cassY-cassH*0.38, pd*0.5+cassPull*0.3, pw*0.74, cassH*0.12, cassPull*1.4)
+		if opts.Paper {
+			b.paper.addBox(0, cassY-cassH*0.10, pd*0.5+cassPull*0.25, pw*0.62, cassH*0.42, cassPull*1.1)
+		}
+	}
+
+	// Printed output resting in the bay.
+	if opts.Paper {
+		sheetT := 0.0022 * sy
+		floor := pBase + lowH + 0.01*sy
+		for i := 0; i < 5; i++ {
+			ox := rng.rangeF(-0.003, 0.003) * sx
+			oz := rng.rangeF(-0.003, 0.003) * sz
+			yaw := rng.rangeF(-0.02, 0.02)
+			b.paper.addRotatedBox(ox, floor+sheetT*(float64(i)+0.5), pd*0.26+oz, W*0.375, sheetT*0.92, D*0.54, 0, yaw, 0)
+		}
+	}
+
+	// 4. Flatbed scanner module with a recessed bed, scan carriage and glass platen.
+	scanY := pBase + lowH + bayH
+	scanBaseH := 0.06 * sy
+	rimH := 0.02 * sy
+	scanTop := scanY + scanBaseH + rimH
+	b.body.addBox(0, scanY+scanBaseH*0.5, 0, pw*1.02, scanBaseH, pd*1.02)
+	b.body.addBox(0, scanY+scanBaseH+rimH*0.5, -pd*0.45, pw*1.02, rimH, pd*0.12)
+	b.body.addBox(0, scanY+scanBaseH+rimH*0.5, pd*0.45, pw*1.02, rimH, pd*0.12)
+	b.body.addBox(-pw*0.45, scanY+scanBaseH+rimH*0.5, 0, pw*0.12, rimH, pd*0.78)
+	b.body.addBox(pw*0.45, scanY+scanBaseH+rimH*0.5, 0, pw*0.12, rimH, pd*0.78)
+	b.accent.addBox(0, scanY+scanBaseH+rimH*0.2, 0, pw*0.78, rimH*0.4, pd*0.78)
+	barX := rng.rangeF(-0.14, 0.14) * W
+	b.metal.addBox(barX, scanY+scanBaseH+rimH*0.55, 0, 0.028*sx, rimH*0.3, pd*0.72)
+	b.lcd.addBox(barX, scanY+scanBaseH+rimH*0.75, 0, 0.012*sx, rimH*0.1, pd*0.66)
+	b.glass.addBox(0, scanTop-0.003*sy, 0, pw*0.78, 0.006*sy, pd*0.78)
+
+	// 5. Front tilted control strip with LCD, start button and status LED.
+	stripW, stripH, stripD := pw*0.88, 0.024*sy, 0.075*sz
+	stripY := scanY + scanBaseH*0.5
+	stripZ := pd*0.5 + stripD*0.42
+	stripTilt := 0.55
+	b.accent.addRotatedBox(0, stripY, stripZ, stripW, stripH, stripD, stripTilt, 0, 0)
+	placeOnStrip := func(sm *mprntSubmesh, lx, lz, bx, by, bz float64) {
+		off := mprntRotateXYZ(mprntVec3{lx, stripH*0.5 + by*0.45, lz}, stripTilt, 0, 0)
+		sm.addRotatedBox(off.x, stripY+off.y, stripZ+off.z, bx, by, bz, stripTilt, 0, 0)
+	}
+	placeOnStrip(b.lcd, -stripW*0.14, 0, stripW*0.27, stripH*0.25, stripD*0.56)
+	placeOnStrip(b.led, stripW*0.30, 0, stripW*0.055, stripH*0.34, stripD*0.30)
+	placeOnStrip(b.warn, stripW*0.40, 0, stripW*0.03, stripH*0.30, stripD*0.18)
+
+	// 6. Hinged scanner lid with document backing pad.
+	hingeZ := -pd * 0.48
+	lidAngle := 0.0
+	if opts.Open {
+		lidAngle = -0.82
+	}
+	lidH := 0.032 * sy
+	b.metal.addCylinder(-pw*0.32, scanTop, hingeZ, -pw*0.22, scanTop, hingeZ, lidH*0.45, lidH*0.45, 8, true)
+	b.metal.addCylinder(pw*0.22, scanTop, hingeZ, pw*0.32, scanTop, hingeZ, lidH*0.45, lidH*0.45, 8, true)
+	b.body.addPivotedBox(0, scanTop+lidH*0.5, 0, pw, lidH, pd*0.96, scanTop, hingeZ, lidAngle)
+	b.paper.addPivotedBox(0, scanTop+0.002*sy, 0, pw*0.76, 0.004*sy, pd*0.72, scanTop, hingeZ, lidAngle)
+}
+
+// mprntBuildShredder constructs a heavy-duty office shredder on casters beside a recycling bin and a pallet of reams.
+func mprntBuildShredder(b *mprntBuilder, W, D, H float64, opts mprntOptions, rng *mprntRNG) {
+	sx, sy, sz := W/mprntShredderRefW, H/mprntShredderRefH, D/mprntShredderRefD
+	// Layout positions are in reference meters, centered on the footprint.
+	X := func(v float64) float64 { return v * sx }
+	Y := func(v float64) float64 { return v * sy }
+	Z := func(v float64) float64 { return (v - 0.15) * sz }
+
+	// 1. Shredder cabinet on four casters.
+	shX := -0.22
+	sw, sd := 0.42, 0.34
+	casterH := Y(0.046)
+	b.addCaster(X(shX-sw*0.38), Z(-sd*0.36), casterH)
+	b.addCaster(X(shX+sw*0.38), Z(-sd*0.36), casterH)
+	b.addCaster(X(shX-sw*0.38), Z(sd*0.36), casterH)
+	b.addCaster(X(shX+sw*0.38), Z(sd*0.36), casterH)
+
+	cabH := 0.60
+	baseY := 0.046
+	b.body.addBox(X(shX-sw*0.44), Y(baseY+cabH*0.5), Z(0), X(sw*0.12), Y(cabH), sd*sz)
+	b.body.addBox(X(shX+sw*0.44), Y(baseY+cabH*0.5), Z(0), X(sw*0.12), Y(cabH), sd*sz)
+	b.body.addBox(X(shX), Y(baseY+cabH*0.5), Z(-sd*0.44), X(sw*0.76), Y(cabH), sd*0.12*sz)
+	b.accent.addBox(X(shX), Y(baseY+0.015), Z(0), X(sw), Y(0.03), sd*sz)
+
+	// 2. Pull-out waste bin with a fill-level window.
+	binPull := 0.0
+	if opts.Open {
+		binPull = 0.16
+	}
+	binH := cabH - 0.06
+	binBot := baseY + 0.03
+	binFront := 0.02 + sd*0.42 + binPull
+	b.body.addBox(X(shX), Y(binBot+binH*0.5), Z(0.02+binPull), X(sw*0.74), Y(binH), sd*0.84*sz)
+	b.accent.addBox(X(shX), Y(binBot+binH-0.05), Z(binFront+0.01), X(sw*0.36), Y(0.024), 0.020*sz)
+	winZ := Z(binFront + 0.004)
+	winLo, winHi := binBot+binH*0.14, binBot+binH*0.78
+	if opts.Paper {
+		fillTop := binBot + binH*0.50
+		b.paper.addBox(X(shX), Y((winLo+fillTop)*0.5), winZ, X(0.065), Y(fillTop-winLo), 0.008*sz)
+		winLo = fillTop
+	}
+	b.glass.addBox(X(shX), Y((winLo+winHi)*0.5), winZ, X(0.065), Y(winHi-winLo), 0.008*sz)
+
+	// Shredded strips heaped on the exposed part of a pulled-out bin.
+	if opts.Paper && binPull > 0 {
+		for i := 0; i < 8; i++ {
+			px := shX + rng.rangeF(-0.11, 0.11)
+			pz := sd*0.5 + rng.rangeF(0.02, binFront-sd*0.5-0.03)
+			b.paper.addRotatedBox(X(px), Y(binBot+binH+0.004+0.003*float64(i)), Z(pz), X(0.008), Y(0.003), 0.11*sz, rng.rangeF(-0.3, 0.3), rng.rangeF(-1.2, 1.2), 0)
+		}
+	}
+
+	// 3. Cutter head with tilted feed deck, throat slot and status LEDs.
+	headY := baseY + cabH
+	headH := 0.14
+	b.accent.addBox(X(shX), Y(headY+headH*0.5), Z(0), X(sw*1.02), Y(headH), sd*1.02*sz)
+	deckTilt := 0.12
+	deckH := Y(0.024)
+	deckY := Y(headY + headH + 0.01)
+	deckZ := Z(-0.02)
+	b.body.addRotatedBox(X(shX), deckY, deckZ, X(sw*0.94), deckH, sd*0.86*sz, deckTilt, 0, 0)
+	placeOnDeck := func(sm *mprntSubmesh, lx, lz, bx, by, bz float64) {
+		off := mprntRotateXYZ(mprntVec3{lx, deckH*0.5 + by*0.3, lz}, deckTilt, 0, 0)
+		sm.addRotatedBox(X(shX)+off.x, deckY+off.y, deckZ+off.z, bx, by, bz, deckTilt, 0, 0)
+	}
+	placeOnDeck(b.rubber, 0, 0.04*sz, X(sw*0.72), Y(0.008), 0.022*sz)
+	placeOnDeck(b.led, X(sw*0.32), sd*0.30*sz, X(0.020), Y(0.008), 0.014*sz)
+	placeOnDeck(b.warn, X(sw*0.24), sd*0.30*sz, X(0.016), Y(0.008), 0.014*sz)
+
+	// Sheet feeding into the throat.
+	if opts.Paper {
+		b.paper.addRotatedBox(X(shX), Y(headY+headH+0.11), Z(0.01), X(0.21), Y(0.18), 0.003*sz, -0.18, rng.rangeF(-0.04, 0.04), 0)
+	}
+
+	// 4. Open-top recycling bin with discarded sheets.
+	rx := 0.26
+	rw, rd, rh := 0.34, 0.26, 0.44
+	b.paperAcc.addBox(X(rx), Y(0.015), Z(0), X(rw*0.88), Y(0.03), rd*0.88*sz)
+	b.paperAcc.addBox(X(rx-rw*0.44), Y(rh*0.5), Z(0), X(0.022), Y(rh), rd*sz)
+	b.paperAcc.addBox(X(rx+rw*0.44), Y(rh*0.5), Z(0), X(0.022), Y(rh), rd*sz)
+	b.paperAcc.addBox(X(rx), Y(rh*0.5), Z(-rd*0.44), X(rw), Y(rh), 0.022*sz)
+	b.paperAcc.addBox(X(rx), Y(rh*0.5), Z(rd*0.44), X(rw), Y(rh), 0.022*sz)
+	// Rolled rim frame, open in the middle.
+	b.accent.addBox(X(rx), Y(rh+0.012), Z(-rd*0.49), X(rw*1.06), Y(0.024), 0.04*sz)
+	b.accent.addBox(X(rx), Y(rh+0.012), Z(rd*0.49), X(rw*1.06), Y(0.024), 0.04*sz)
+	b.accent.addBox(X(rx-rw*0.49), Y(rh+0.012), Z(0), X(0.04), Y(0.024), rd*0.94*sz)
+	b.accent.addBox(X(rx+rw*0.49), Y(rh+0.012), Z(0), X(0.04), Y(0.024), rd*0.94*sz)
+	if opts.Paper {
+		for i := 0; i < 6; i++ {
+			px := rx + rng.rangeF(-0.05, 0.05)
+			pz := rng.rangeF(-0.03, 0.03)
+			py := 0.26 + float64(i)*0.032
+			b.paper.addRotatedBox(X(px), Y(py), Z(pz), X(0.15), Y(0.003), 0.13*sz, rng.rangeF(-0.35, 0.35), rng.rangeF(-0.3, 0.3), rng.rangeF(-0.35, 0.35))
+		}
+	}
+
+	// 5. Pallet of fresh reams beside the recycling bin.
+	if opts.Paper {
+		stackX, stackZ := 0.26, 0.30
+		b.accent.addBox(X(stackX), Y(0.008), Z(stackZ), X(0.26), Y(0.016), 0.34*sz)
+		for i := 0; i < 3; i++ {
+			b.addReam(X(stackX), Y(0.016+float64(i)*0.052), Z(stackZ), X(0.22), Y(0.052), 0.30*sz, rng.rangeF(-0.05, 0.05))
+		}
+	}
+}
+
 func mprntBuild(opts mprntOptions) (*scenemodel.Built, mprntReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if style == "" {
 		style = mprntDefaultStyle
 	}
 	switch style {
-	case "copier", "plotter", "dotmatrix":
+	case "copier", "copier-jammed", "plotter", "dotmatrix", "desktop", "shredder":
 	default:
 		return nil, mprntReport{}, fmt.Errorf("meshprinteroffice: unknown style %q", opts.Style)
 	}
@@ -1372,11 +1678,17 @@ func mprntBuild(opts mprntOptions) (*scenemodel.Built, mprntReport, error) {
 
 	switch style {
 	case "copier":
-		mprntBuildCopier(b, W, D, H, opts, rng)
+		mprntBuildCopier(b, W, D, H, opts, rng, false)
+	case "copier-jammed":
+		mprntBuildCopier(b, W, D, H, opts, rng, true)
 	case "plotter":
 		mprntBuildPlotter(b, W, D, H, opts, rng)
 	case "dotmatrix":
 		mprntBuildDotMatrix(b, W, D, H, opts, rng)
+	case "desktop":
+		mprntBuildDesktop(b, W, D, H, opts, rng)
+	case "shredder":
+		mprntBuildShredder(b, W, D, H, opts, rng)
 	}
 
 	// Ground mesh so minY == 0 exactly.

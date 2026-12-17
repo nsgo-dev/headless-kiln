@@ -19124,7 +19124,7 @@ kiln meshstasisvat [flags]
 
 ## kiln meshprinteroffice
 
-Generate procedural office copier, wide-format blueprint plotter, and retro dot-matrix printer GLBs.
+Generate procedural office copier, jammed copier, blueprint plotter, dot-matrix printer, desktop printer cart, and paper shredder GLBs.
 
 ```sh
 kiln meshprinteroffice [flags]
@@ -19137,11 +19137,11 @@ kiln meshprinteroffice [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glowing LCD control panel and status indicator LEDs |
 | `-material preset` |  | material preset: office, charcoal, beige, industrial, or cleanroom (empty uses style default) |
-| `-open` |  | articulate scanner lid or print-zone hood open and extend paper trays |
+| `-open` |  | articulate scanner lid or print-zone hood open, extend paper trays, and pull out the shredder bin |
 | `-out file` |  | output GLB file (required) |
-| `-paper` | `true` | include stacked paper trays, rolled blueprint media, or fanfold continuous paper |
+| `-paper` | `true` | include stacked paper trays, rolled blueprint media, fanfold continuous paper, reams, or shredder waste |
 | `-seed seed` | `1` | deterministic PRNG seed for printhead position and paper sheet variation |
-| `-style style` | `copier` | printer style: copier, plotter, or dotmatrix |
+| `-style style` | `copier` | printer style: copier, copier-jammed, plotter, dotmatrix, desktop, or shredder |
 | `-width width` |  | overall printer width in meters (0 uses style default) |
 
 ## kiln meshserverblade
