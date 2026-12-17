@@ -3204,6 +3204,25 @@ kiln portal [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-occluder .glb` |  | export greedy-meshed conservative occluder proxy .glb \`file\` |
 | `-shrink metres` | `0.05` | conservative inward erosion margin for the occluder proxy in metres |
 
+## kiln occluder
+
+Fit a conservative occluder inside each large object: an inscribed box, a clipped inner hull or a voxel mesh.
+
+```sh
+kiln occluder [flags] <model.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-cell-size metres` |  | voxel edge in metres for box and voxel modes (0 uses 1/32 of the object's largest side for box and 1/16 for voxel) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-size metres` | `2` | largest extent in metres below which an object gets no occluder |
+| `-mode shape` | `box` | occluder shape: box (largest box inside the object, in its own axes), inner-hull (convex hull shrunk inward and cut back to the inside) or voxel (greedy-meshed interior voxels) |
+| `-o path` |  | for a model, the path of the .glb written with the occluder as a child node; for a scene, the directory of the per-object occluder .glb files of inner-hull and voxel modes |
+| `-shrink metres` | `0.05` | clearance in metres kept between the occluder and the object's surface |
+| `-write-scene` |  | declare each occluder in the scene file: occluder {mode: box} on the object, or a child \<id>\_occluder drawing its -o model with occluder {mode: model} |
+
 ## kiln waterbody
 
 Generate procedural game river, waterfall or pond mesh with flow and foam data.
