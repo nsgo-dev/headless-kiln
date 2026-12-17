@@ -252,7 +252,7 @@ func aprpGenerateBytes(glb []byte, inPath, outPath string, opts AnimPropOptions)
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animprop: load glb: %w", err)
 	}
@@ -305,7 +305,7 @@ func aprpGenerateBytes(glb []byte, inPath, outPath string, opts AnimPropOptions)
 		return nil, rep, fmt.Errorf("animprop: repack glb: %w", err)
 	}
 
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animprop: verify output glb: %w", err)
 	}

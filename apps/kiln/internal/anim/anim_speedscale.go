@@ -112,7 +112,7 @@ func ScaleAnimSpeedGLBBytes(in []byte, opts AnimSpeedScaleOptions) ([]byte, Anim
 		return nil, rep, fmt.Errorf("animspeedscale: speed must be finite and >= 0, got %v", opts.Speed)
 	}
 
-	doc, err := gltf.Load(in, nil)
+	doc, err := loadGLB(in)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animspeedscale: load glb: %w", err)
 	}
@@ -206,14 +206,18 @@ func ScaleAnimSpeedGLBBytes(in []byte, opts AnimSpeedScaleOptions) ([]byte, Anim
 			}
 			return t, t >= -cevxTimeEps
 		}
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: []asliceEventSource{{Anim: ai, Map: retime}}})
+		from, to := 0.0, math.Inf(1)
+		if hasKeys && opts.Reverse {
+			from, to = tStart+rebase, tEnd+rebase
+		}
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: []asliceEventSource{{Anim: ai, Map: retime}}, Pointers: []pointerSpan{pointerSpanMap(ai, from, to, retime)}})
 	}
 
 	outGLB, err := asliceRepackGLB(in, entries)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animspeedscale: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return nil, rep, fmt.Errorf("animspeedscale: verify output glb: %w", err)
 	}
 

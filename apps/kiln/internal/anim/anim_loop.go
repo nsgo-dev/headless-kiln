@@ -89,7 +89,7 @@ func CloseAnimLoop(glb []byte, opts AnimLoopOptions) ([]byte, AnimLoopReport, er
 		return nil, rep, fmt.Errorf("animloop: fps must be finite and >= 0, got %v", opts.FPS)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animloop: load glb: %w", err)
 	}
@@ -141,14 +141,18 @@ func CloseAnimLoop(glb []byte, opts AnimLoopOptions) ([]byte, AnimLoopReport, er
 			continue
 		}
 		c := closed
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: aloopCycleEvents(ai, durBefore, cycles)})
+		entry := asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: aloopCycleEvents(ai, durBefore, cycles)}
+		for k := 0; cycles > 1 && k < cycles; k++ {
+			entry.Pointers = append(entry.Pointers, pointerSpan{Anim: ai, From: 0, To: durBefore, Scale: 1, At: float64(k) * durBefore})
+		}
+		entries = append(entries, entry)
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animloop: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return nil, rep, fmt.Errorf("animloop: verify output glb: %w", err)
 	}
 

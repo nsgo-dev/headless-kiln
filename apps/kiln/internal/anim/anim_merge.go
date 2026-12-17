@@ -316,7 +316,7 @@ func MergeGLBAnimations(baseGLB []byte, sources []AnimMergeSource, opts AnimMerg
 		return nil, rep, errors.New("animmerge: at least one source animation GLB is required")
 	}
 
-	baseDoc, err := gltf.Load(baseGLB, nil)
+	baseDoc, err := loadGLB(baseGLB)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animmerge: load base glb: %w", err)
 	}
@@ -360,7 +360,7 @@ func MergeGLBAnimations(baseGLB []byte, sources []AnimMergeSource, opts AnimMerg
 		}
 		sourceNames = append(sourceNames, srcLabel)
 
-		srcDoc, err := gltf.Load(src.GLB, nil)
+		srcDoc, err := loadGLB(src.GLB)
 		if err != nil {
 			return nil, rep, fmt.Errorf("animmerge: load source %q: %w", srcLabel, err)
 		}
@@ -395,7 +395,7 @@ func MergeGLBAnimations(baseGLB []byte, sources []AnimMergeSource, opts AnimMerg
 		return nil, rep, fmt.Errorf("animmerge: repack glb: %w", err)
 	}
 
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return nil, rep, fmt.Errorf("animmerge: verify output glb: %w", err)
 	}
 

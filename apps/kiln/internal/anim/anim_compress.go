@@ -225,7 +225,7 @@ func CompressGLBAnimations(glb []byte, opts AnimCompressOptions) ([]byte, AnimCo
 		}
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, AnimCompressReport{}, fmt.Errorf("animbake: load glb: %w", err)
 	}
@@ -1137,10 +1137,16 @@ func repackGLBAnimations(glb []byte, replaced map[int]compressedAnimation) ([]by
 	}
 
 	// Rewrite each replaced animation in deterministic index order, preserving extras and extensions.
+	var pointers asliceSourcePointers
 	for ai := range animations {
 		comp, ok := replaced[ai]
 		if !ok {
 			continue
+		}
+		// The rewrite keeps the clip's timing, so its pointer channels stay as they are.
+		ptrs, err := pointers.of(glb, ai)
+		if err != nil {
+			return nil, fmt.Errorf("pointer channels: %w", err)
 		}
 		samplers := make([]gltfSampler, 0, len(comp.Channels))
 		channels := make([]gltfChannel, 0, len(comp.Channels))
@@ -1165,8 +1171,7 @@ func repackGLBAnimations(glb []byte, replaced map[int]compressedAnimation) ([]by
 				Target:  gltfTarget{Node: ch.Node, Path: ch.Path},
 			})
 		}
-		animations[ai]["samplers"], _ = json.Marshal(samplers)
-		animations[ai]["channels"], _ = json.Marshal(channels)
+		animations[ai]["samplers"], animations[ai]["channels"] = marshalWithPointers(samplers, channels, ptrs, getTimeAccessor, addFloatAccessor)
 	}
 
 	// Trim trailing unused accessors and bufferViews so the JSON table shrinks cleanly.

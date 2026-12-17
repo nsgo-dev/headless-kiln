@@ -152,7 +152,7 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 	if err != nil {
 		return rep, fmt.Errorf("animblend: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animblend: load glb: %w", err)
 	}
@@ -223,7 +223,7 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 	if err != nil {
 		return rep, fmt.Errorf("animblend: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animblend: verify output glb: %w", err)
 	}

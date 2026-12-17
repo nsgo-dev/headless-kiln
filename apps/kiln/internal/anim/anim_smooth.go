@@ -170,7 +170,7 @@ func SmoothAnimGLB(inPath, outPath string, opts AnimSmoothOptions) (AnimSmoothRe
 	if err != nil {
 		return rep, fmt.Errorf("animsmooth: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animsmooth: load glb: %w", err)
 	}
@@ -237,7 +237,7 @@ func SmoothAnimGLB(inPath, outPath string, opts AnimSmoothOptions) (AnimSmoothRe
 	if err != nil {
 		return rep, fmt.Errorf("animsmooth: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animsmooth: verify output glb: %w", err)
 	}

@@ -123,7 +123,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: load glb: %w", err)
 	}
@@ -155,28 +155,30 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	built, totalDur, frameCount, repSegments := acncBuildConcatClip(doc, segments, outName, blendSec, fps)
 	// Each source clip's markers follow it to where its segment starts in the montage.
 	events := make([]asliceEventSource, len(segments))
+	pointers := make([]pointerSpan, len(segments))
 	for i, seg := range segments {
 		events[i] = asliceEventSource{Anim: segAnims[i], Map: cevxWindow(0, seg.duration, -seg.start)}
+		pointers[i] = pointerSpan{Anim: segAnims[i], From: 0, To: seg.duration, Scale: 1, At: seg.start}
 	}
 
 	var entries []asliceAnimEntry
 	if opts.Replace {
 		c := built
-		entries = []asliceAnimEntry{{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events}}
+		entries = []asliceAnimEntry{{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events, Pointers: pointers}}
 	} else {
 		entries = make([]asliceAnimEntry, 0, len(doc.Animations)+1)
 		for ai := range doc.Animations {
 			entries = append(entries, asliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 		}
 		c := built
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events, Pointers: pointers})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: verify output glb: %w", err)
 	}

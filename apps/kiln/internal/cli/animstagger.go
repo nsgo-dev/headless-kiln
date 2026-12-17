@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 var animstaggerCommand = &command{
@@ -102,6 +103,9 @@ func astgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc.AnimStaggerReport = &rep
+		for _, w := range rep.Warnings {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeModelDroppedContent, File: in, Message: w})
+		}
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "animstagger: order=%s reverse=%v wrap=%s step=%.4gs clips=%d/%d nodes=%d channels=%d maxDelay=%.4gs dur=%.3fs->%.3fs\n",
 				rep.Order, rep.Reverse, rep.Wrap, rep.Step,

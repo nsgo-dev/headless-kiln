@@ -123,7 +123,7 @@ func ExtractAnimRootMotionGLBBytes(glb []byte, opts AnimRootMotionOptions) ([]by
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animrootmotion: load glb: %w", err)
 	}
@@ -205,7 +205,7 @@ func ExtractAnimRootMotionGLBBytes(glb []byte, opts AnimRootMotionOptions) ([]by
 	if err != nil {
 		return nil, rep, fmt.Errorf("animrootmotion: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return nil, rep, fmt.Errorf("animrootmotion: verify output glb: %w", err)
 	}
 	return outGLB, rep, nil

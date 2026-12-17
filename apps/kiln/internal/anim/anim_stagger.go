@@ -73,6 +73,8 @@ type AnimStaggerReport struct {
 	OriginalDuration  float64 `json:"originalDuration"`
 	NewDuration       float64 `json:"newDuration"`
 	TotalAnimations   int     `json:"totalAnimations"`
+	// Warnings names the KHR_animation_pointer channels the staggered clips dropped; the CLI reports them as diagnostics.
+	Warnings []string `json:"-"`
 }
 
 type astgConfig struct {
@@ -147,7 +149,7 @@ func StaggerAnimGLB(inPath, outPath string, opts AnimStaggerOptions) (AnimStagge
 	if err != nil {
 		return rep, fmt.Errorf("animstagger: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animstagger: load glb: %w", err)
 	}
@@ -249,15 +251,16 @@ func StaggerAnimGLB(inPath, outPath string, opts AnimStaggerOptions) (AnimStagge
 				Name:     srcAnim.Name,
 				Channels: outChannels,
 			}
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+			// Pointer channels belong to no node rank, so no delay fits them.
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, DropPointers: "animstagger"})
 		}
 	}
 
-	outGLB, err := asliceRepackGLB(glb, entries)
+	outGLB, notes, err := asliceRepackGLBNotes(glb, entries)
 	if err != nil {
 		return rep, fmt.Errorf("animstagger: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animstagger: verify output glb: %w", err)
 	}
@@ -280,6 +283,7 @@ func StaggerAnimGLB(inPath, outPath string, opts AnimStaggerOptions) (AnimStagge
 		OriginalDuration:  r6(origDurationMax),
 		NewDuration:       r6(newDurationMax),
 		TotalAnimations:   len(outDoc.Animations),
+		Warnings:          notes,
 	}
 	return rep, nil
 }

@@ -145,7 +145,7 @@ func arespProcessGLB(glb []byte, opts AnimResampleOptions) ([]byte, AnimResample
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animresamp: load glb: %w", err)
 	}
@@ -204,7 +204,7 @@ func arespProcessGLB(glb []byte, opts AnimResampleOptions) ([]byte, AnimResample
 	if err != nil {
 		return nil, rep, fmt.Errorf("animresamp: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return nil, rep, fmt.Errorf("animresamp: verify output glb: %w", err)
 	}
 

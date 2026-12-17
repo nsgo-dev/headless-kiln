@@ -198,7 +198,7 @@ func BakeSpringBones(glb []byte, opts SpringBakeOptions) ([]byte, SpringBakeRepo
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("spring: load glb: %w", err)
 	}

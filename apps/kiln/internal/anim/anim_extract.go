@@ -54,7 +54,8 @@ type aextClipEntry struct {
 	unmodified bool
 	clip       asliceClip
 	// shift is how far ZeroStart moved the keys earlier; the clip's events move with them.
-	shift float64
+	shift    float64
+	pointers []pointerSpan
 }
 
 // events maps the source clip's events onto the extracted clip, nil when the keys kept their times.
@@ -92,7 +93,7 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 	if err != nil {
 		return rep, fmt.Errorf("animextract: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animextract: load glb: %w", err)
 	}
@@ -159,8 +160,17 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 		}
 
 		var shift float64
+		pointers := []pointerSpan(nil)
 		if opts.ZeroStart {
-			shift = aextShiftZeroStart(kept)
+			start := math.Inf(1)
+			for _, ch := range kept {
+				for _, t := range ch.Times {
+					start = min(start, float64(t))
+				}
+			}
+			if shift = aextShiftZeroStart(kept); shift != 0 {
+				pointers = []pointerSpan{{Anim: srcIdx, From: start, To: math.Inf(1), Scale: 1}}
+			}
 		}
 		shifted := shift != 0
 
@@ -183,6 +193,7 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 			unmodified: unmodified,
 			clip:       clip,
 			shift:      shift,
+			pointers:   pointers,
 		})
 	}
 
@@ -200,7 +211,7 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 				entries = append(entries, asliceAnimEntry{KeepIndex: extracted[i].srcIdx, ExtrasFrom: -1})
 			} else {
 				c := extracted[i].clip
-				entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: extracted[i].srcIdx, New: &c, Events: extracted[i].events()})
+				entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: extracted[i].srcIdx, New: &c, Events: extracted[i].events(), Pointers: extracted[i].pointers})
 			}
 		}
 		outGLB, err = asliceRepackGLB(glb, entries)
@@ -209,7 +220,7 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 		return rep, fmt.Errorf("animextract: repack glb: %w", err)
 	}
 
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animextract: verify output glb: %w", err)
 	}
@@ -611,8 +622,14 @@ func aextRepackStrippedGLB(glb []byte, clips []aextClipEntry) ([]byte, error) {
 		Target  aextGLTFTarget `json:"target"`
 	}
 
+	var pointers asliceSourcePointers
 	outAnimations := make([]map[string]json.RawMessage, 0, len(clips))
 	for _, entry := range clips {
+		// Pointer channels at the stripped materials go with them.
+		ptrs, _, err := pointers.forEntry(glb, doc, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: entry.srcIdx, New: &entry.clip, Pointers: entry.pointers})
+		if err != nil {
+			return nil, fmt.Errorf("pointer channels: %w", err)
+		}
 		animObj := map[string]json.RawMessage{}
 		if entry.srcIdx >= 0 && entry.srcIdx < len(oldAnimations) {
 			if raw, ok := oldAnimations[entry.srcIdx]["extras"]; ok {
@@ -659,8 +676,7 @@ func aextRepackStrippedGLB(glb []byte, clips []aextClipEntry) ([]byte, error) {
 				Target:  aextGLTFTarget{Node: ch.Node, Path: ch.Path},
 			})
 		}
-		animObj["samplers"] = aextMarshalRaw(samplers)
-		animObj["channels"] = aextMarshalRaw(channels)
+		animObj["samplers"], animObj["channels"] = marshalWithPointers(samplers, channels, ptrs, getTimeAccessor, addFloatAccessor)
 		outAnimations = append(outAnimations, animObj)
 	}
 

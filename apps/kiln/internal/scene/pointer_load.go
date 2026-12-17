@@ -21,8 +21,9 @@ import (
 
 // PointerChannel is a KHR_animation_pointer channel of a model's clip, which Kiln sets aside before NSGo Game loads the model: gltf.Load refuses any channel whose target path is "pointer" (https://github.com/nsgo-dev/nsgo-game/issues/4033). Drop this, pointerFS and PointerPlayer once NSGo Game loads and plays these channels itself.
 type PointerChannel struct {
-	// Clip is the name of the glTF animation the channel belongs to.
+	// Clip is the name of the glTF animation the channel belongs to, and Anim its index.
 	Clip string
+	Anim int
 	// Pointer is the JSON pointer the channel animates, such as /materials/0/emissiveFactor.
 	Pointer string
 	// Interpolation is LINEAR, STEP or CUBICSPLINE.
@@ -37,6 +38,7 @@ type PointerChannel struct {
 // pointerRef is a stripped channel as the JSON names it: its clip and the accessors of its sampler, read from the loaded document.
 type pointerRef struct {
 	clip          string
+	anim          int
 	pointer       string
 	interpolation string
 	input, output int
@@ -196,7 +198,7 @@ func splitPointerChannels(data []byte, glb bool) ([]byte, []pointerRef) {
 				if name == "" {
 					name = fmt.Sprintf("#%d", ai)
 				}
-				refs = append(refs, pointerRef{clip: name, pointer: target.Extensions.Pointer.Pointer, interpolation: interp, input: *samplers[si].Input, output: *samplers[si].Output})
+				refs = append(refs, pointerRef{clip: name, anim: ai, pointer: target.Extensions.Pointer.Pointer, interpolation: interp, input: *samplers[si].Input, output: *samplers[si].Output})
 			}
 		}
 		if len(kept) == len(channels) {
@@ -256,7 +258,7 @@ func loadPointerChannels(doc *gltf.Document, refs []pointerRef) []PointerChannel
 		if len(values) != len(times)*keyWidth {
 			continue
 		}
-		out = append(out, PointerChannel{Clip: r.clip, Pointer: r.pointer, Interpolation: r.interpolation, Times: times, Values: values, Width: width})
+		out = append(out, PointerChannel{Clip: r.clip, Anim: r.anim, Pointer: r.pointer, Interpolation: r.interpolation, Times: times, Values: values, Width: width})
 	}
 	return out
 }

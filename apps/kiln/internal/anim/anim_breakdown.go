@@ -122,7 +122,7 @@ func BreakdownAnimGLB(inPath, outPath string, opts AnimBreakdownOptions) (AnimBr
 	if err != nil {
 		return rep, fmt.Errorf("animbreakdown: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animbreakdown: load glb: %w", err)
 	}
@@ -198,7 +198,7 @@ func BreakdownAnimGLB(inPath, outPath string, opts AnimBreakdownOptions) (AnimBr
 	if err != nil {
 		return rep, fmt.Errorf("animbreakdown: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return rep, fmt.Errorf("animbreakdown: verify output glb: %w", err)
 	}
 	if err := asmtWriteFileAtomic(outPath, outGLB); err != nil {

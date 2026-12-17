@@ -147,7 +147,7 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animtrim: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animtrim: load glb: %w", err)
 	}
@@ -227,7 +227,8 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 				offset = 0
 			}
 			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c,
-				Events: []asliceEventSource{{Anim: ai, Map: cevxWindow(trimStart, trimEnd, offset)}}})
+				Events:   []asliceEventSource{{Anim: ai, Map: cevxWindow(trimStart, trimEnd, offset)}},
+				Pointers: []pointerSpan{{Anim: ai, From: trimStart, To: trimEnd, Scale: 1, At: trimStart - offset}}})
 		}
 
 		didTrim := !noOp || keysBefore != keysAfter
@@ -254,7 +255,7 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animtrim: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animtrim: verify output glb: %w", err)
 	}
