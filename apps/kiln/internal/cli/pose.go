@@ -18,8 +18,8 @@ import (
 
 var poseCommand = &command{
 	name:    "pose",
-	args:    "[bake]|save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll <rig.glb>",
-	summary: "Bake an animated/rigged pose snapshot to a static .glb, save and apply *.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll)",
+	args:    "[bake]|save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll|rescale <rig.glb>",
+	summary: "Bake an animated/rigged pose snapshot to a static .glb, save and apply *.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll, rescale with clips)",
 	define:  definePose,
 }
 
@@ -34,6 +34,7 @@ const (
 	poseOpReparent   = "reparent"
 	poseOpSymmetrize = "symmetrize"
 	poseOpAlignRoll  = "align-roll"
+	poseOpRescale    = "rescale"
 )
 
 var poseOpFlags = map[string][]string{
@@ -47,6 +48,7 @@ var poseOpFlags = map[string][]string{
 	poseOpReparent:   {"o", "bone", "parent", "json"},
 	poseOpSymmetrize: {"o", "dir", "json"},
 	poseOpAlignRoll:  {"o", "axis", "json"},
+	poseOpRescale:    {"o", "scale", "json"},
 }
 
 type poseResult struct {
@@ -65,6 +67,7 @@ type poseResult struct {
 	Reparent   *scene.ReparentBoneReport  `json:"reparent,omitempty"`
 	Symmetrize *scene.SymmetrizeRigReport `json:"symmetrize,omitempty"`
 	AlignRoll  *scene.AlignBoneRollReport `json:"alignRoll,omitempty"`
+	Rescale    *scene.RescaleRigReport    `json:"rescale,omitempty"`
 }
 
 // renameMapFlag parses repeatable or comma-separated old=new bone rename pairs.
@@ -109,13 +112,14 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 		boneName, dir, axis           string
 		renameMap                     renameMapFlag
 		tSec, timeSec, ratio, blend   float64
+		rescale                       float64
 		frame, fps                    int
 		maskChildren, mirror          bool
 		ground, centerXZ              bool
 		recalcTangents                bool
 		bakeRest, asJSON              bool
 	)
-	fs.StringVar(&out, "o", "", "output `file` (bake: <stem>.static.glb; save: <stem>.pose.yaml; apply: <stem>.posed.glb; rename: <stem>.renamed.glb; armature edits: <stem>.edited.glb)")
+	fs.StringVar(&out, "o", "", "output `file` (bake: <stem>.static.glb; save: <stem>.pose.yaml; apply: <stem>.posed.glb; rename: <stem>.renamed.glb; armature edits: <stem>.edited.glb; rescale: <stem>.rescaled.glb)")
 	fs.StringVar(&name, "name", "", "save: pose `name`; add-bone: new bone/socket `name`; delete-bone: bone `name` to remove")
 	fs.StringVar(&clipName, "clip", "", "bake/save: glTF clip `name` to sample (bake defaults to first clip or rest pose; save defaults to rest pose)")
 	fs.StringVar(&animName, "anim", "", "save: alias for -clip, naming the glTF clip to sample")
@@ -133,7 +137,7 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&maskChildren, "mask-children", true, "apply: expand explicit bone names in -mask to their hierarchy descendants")
 	fs.BoolVar(&mirror, "mirror", false, "apply: flip the pose left-to-right across the YZ plane (X=0) and swap L/R bone pairs")
 	fs.StringVar(&asClip, "as-clip", "", "apply: write the pose as a named 1-second hold glTF animation `clip` instead of modifying rest nodes; excludes -bake-rest")
-	fs.BoolVar(&bakeRest, "bake-rest", false, "apply: bake the pose into the model's rest pose, deforming skinned meshes and recomputing inverse bind matrices; excludes -as-clip")
+	fs.BoolVar(&bakeRest, "bake-rest", false, "apply: bake the pose into the model's rest pose, deforming skinned meshes, recomputing inverse bind matrices and keeping clips playing as before; excludes -as-clip")
 	fs.Var(&renameMap, "map", "rename: comma-separated `old=new` bone rename pairs (repeatable; overrides -preset)")
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("rename: built-in bone naming `preset` (%s or %s)", scene.RenamePresetMixamoToVRM, scene.RenamePresetVRMToUnity))
 	fs.StringVar(&parentName, "parent", "", "add-bone: parent bone `name` (defaults to skeleton root); reparent: new parent bone `name`")
@@ -142,12 +146,13 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&boneName, "bone", "", "reparent: bone `name` to re-parent")
 	fs.StringVar(&dir, "dir", "+to-", "symmetrize: mirror direction across X=0 (`+to-` or `-to+`)")
 	fs.StringVar(&axis, "axis", "+y", "align-roll: local bone primary axis aligned to head->tail (`+y` or `+z`)")
+	fs.Float64Var(&rescale, "scale", 0, "rescale: uniform `factor` for the model, its armature and clips (0.01 turns a centimetre rig into metres)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		ops := []string{
 			poseOpBake, poseOpSave, poseOpApply, poseOpRename, poseOpBones,
-			poseOpAddBone, poseOpDeleteBone, poseOpReparent, poseOpSymmetrize, poseOpAlignRoll,
+			poseOpAddBone, poseOpDeleteBone, poseOpReparent, poseOpSymmetrize, poseOpAlignRoll, poseOpRescale,
 		}
 		var op, inPath string
 		switch len(args) {
@@ -595,6 +600,35 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.AlignRoll = &rep
 			if !asJSON {
 				fmt.Fprintf(a.stdout, "%s (aligned %d bones to %s, %d skins updated)\n", out, len(rep.AlignedBones), rep.Axis, rep.AffectedSkins)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+
+		case poseOpRescale:
+			if math.IsNaN(rescale) || math.IsInf(rescale, 0) || rescale <= 0 {
+				return usagef("pose rescale needs -scale <factor> > 0, got %g", rescale)
+			}
+			if out == "" {
+				out = stem + ".rescaled.glb"
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".glb") {
+				return usagef("-o %q must end with .glb", out)
+			}
+			outGLB, rep, err := scene.RescaleRig(raw, scene.RescaleRigOptions{Scale: rescale})
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			for _, ext := range rep.UnscaledExtensions {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: inPath, Message: fmt.Sprintf("%s stores lengths that pose rescale leaves unscaled", ext)})
+			}
+			if err := media.WriteFile(out, outGLB); err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.Output = out
+			doc.Rescale = &rep
+			if !asJSON {
+				fmt.Fprintf(a.stdout, "%s (scaled x%g: %d nodes, %d meshes, %d morph targets, %d skins, %d translation channels)\n", out, rep.Scale, rep.Nodes, rep.PositionAccessors, rep.MorphTargets, rep.Skins, rep.TranslationChannels)
 			}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
