@@ -11,9 +11,10 @@ on:
 permissions:
   contents: read
 
+# A pull request's newer push cancels its older run. On main a running run always finishes and only the one waiting behind it is replaced by a newer push: main takes a push every few minutes, and cancelling in progress there left hundreds of commits without a single finished run.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   scope:
