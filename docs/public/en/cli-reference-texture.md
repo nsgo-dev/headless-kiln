@@ -7827,6 +7827,21 @@ kiln texwetconcrete [flags]
 | `-tint #RRGGBB` |  | optional base concrete #RRGGBB hex color \`override\` |
 | `-wear factor` | `0.35` | puddle coverage, wetness contrast, and surface wear factor (0..1) |
 
+## kiln texlayer
+
+Mix image-based PBR texture sets (Principled BSDF inputs as maps or constants) under masks from curvature, cavity, AO, height, noise or a file through a Color Ramp, as Blender Mix Shader stacks, into one glTF texture set and \*.material.yaml.
+
+```sh
+kiln texlayer [flags] <spec.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-masks` |  | also write each layer's final mix factor as mask-\<nn>-\<layer>.png |
+| `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png, height.png, emissive.png (when a layer glows) and \<name>.material.yaml (default out/\<name>-layered) |
+| `-size pixels` |  | square output pixels overriding the spec's size (16-4096) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
