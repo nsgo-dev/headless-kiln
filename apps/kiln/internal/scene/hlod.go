@@ -56,7 +56,7 @@ type HLODProxyReport struct {
 	ID    string `json:"id"`
 	Level int    `json:"level"`
 	// Cell is the proxy's XZ cell, in level 1 cells for level 1 and in 2x2 blocks of them for level 2.
-	Cell []int `json:"cell"`
+	Cell []int  `json:"cell"`
 	File string `json:"file,omitempty"`
 	// SourceObjects are the scene objects the proxy replaces: props for level 1, level 1 proxies for level 2.
 	SourceObjects   []string `json:"sourceObjects"`
