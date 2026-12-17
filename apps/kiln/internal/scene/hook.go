@@ -389,7 +389,23 @@ func Hook(b *scenemodel.Built, opts HookOptions) (HookReport, error) {
 		}
 		return rep, nil
 	}
-	if err := hkBakeClip(b, hooks, parts, opts, &rep); err != nil {
+	moving := make([]bool, len(hooks))
+	for i := range moving {
+		moving[i] = true
+	}
+	bake, err := bakeClipMorphs(b, parts, opts.Clip, opts.FPS, "hook", func() (clipFrameDeform, error) {
+		ds := make([]hkAffine, len(hooks))
+		for hi, h := range hooks {
+			cur := hkFromMat4(h.node.WorldMatrix())
+			off, _ := h.spec.offset(cur.t)
+			ds[hi] = off.mul(cur).mul(h.restInv)
+		}
+		return func(p *hkPart, cur hkAffine) [][3]float64 { return hkDeform(p, hooks, ds, moving, &cur) }, nil
+	})
+	rep.Frames, rep.Morphs, rep.Moved, rep.MaxDisplacement = bake.frames, bake.morphs, bake.moved, bake.maxDisplacement
+	rep.Warnings = append(rep.Warnings, bake.warnings...)
+	rep.Animations = bake.animations
+	if err != nil {
 		return rep, err
 	}
 	rep.MaxDisplacement = sdefRound(rep.MaxDisplacement)
@@ -594,19 +610,31 @@ func hkApplyStatic(p *hkPart, def [][3]float64, rep *HookReport) {
 	}
 }
 
-// hkBakeClip resamples the clip that moves the controllers at opts.FPS and its own key times, writes one morph target per frame onto every drawable it moves, and returns the model's clips with the baked one playing them.
-func hkBakeClip(b *scenemodel.Built, hooks []*hkHook, parts []*hkPart, opts HookOptions, rep *HookReport) error {
-	if opts.FPS <= 0 {
-		return fmt.Errorf("fps must be positive, got %d", opts.FPS)
+// clipFrameDeform deforms part p, whose current world matrix is cur, with the scene posed at one frame of a clip, returning its vertices in the part's own space.
+type clipFrameDeform func(p *hkPart, cur hkAffine) [][3]float64
+
+// clipBake is the outcome of bakeClipMorphs.
+type clipBake struct {
+	frames, morphs, moved int
+	maxDisplacement       float64
+	warnings              []string
+	animations            []scenemodel.GLBAnimation
+}
+
+// bakeClipMorphs resamples clip at fps and its own key times, poses the scene at each time, asks frame for that frame's deformer, writes one morph target per frame named <clip>_<tag>_<frame> onto every drawable it moves, and returns the model's clips with the baked one playing them.
+func bakeClipMorphs(b *scenemodel.Built, parts []*hkPart, clip string, fps int, tag string, frame func() (clipFrameDeform, error)) (clipBake, error) {
+	var rep clipBake
+	if fps <= 0 {
+		return rep, fmt.Errorf("fps must be positive, got %d", fps)
 	}
-	m, a, ok := findModelClip(b, opts.Clip)
+	m, a, ok := findModelClip(b, clip)
 	if !ok {
-		return fmt.Errorf("the model has no embedded clip %q", opts.Clip)
+		return rep, fmt.Errorf("the model has no embedded clip %q", clip)
 	}
-	dur, _ := GLTFClipDuration(b, opts.Clip)
+	dur, _ := GLTFClipDuration(b, clip)
 	set := map[float32]bool{}
-	for k := 0; float64(k)/float64(opts.FPS) < dur-1e-9; k++ {
-		set[float32(float64(k)/float64(opts.FPS))] = true
+	for k := 0; float64(k)/float64(fps) < dur-1e-9; k++ {
+		set[float32(float64(k)/float64(fps))] = true
 	}
 	set[float32(dur)] = true
 	for ci := range a.Channels {
@@ -625,38 +653,31 @@ func hkBakeClip(b *scenemodel.Built, hooks []*hkHook, parts []*hkPart, opts Hook
 
 	for _, p := range parts {
 		if p.skinned {
-			rep.Warnings = append(rep.Warnings, "the mesh is skinned: its frame morph targets add to its own skinning and its skeleton's motion is not followed")
+			rep.warnings = append(rep.warnings, "the mesh is skinned: its frame morph targets add to its own skinning and its skeleton's motion is not followed")
 			break
 		}
 	}
 
 	restore := SnapshotNodeLocals(b)
 	defer restore()
-	anim, err := hkResample(m, a, opts.Clip, times)
+	anim, err := hkResample(m, a, clip, times)
 	if err != nil {
-		return err
-	}
-	moving := make([]bool, len(hooks))
-	for i := range moving {
-		moving[i] = true
+		return rep, err
 	}
 	// outs[f][part] holds the per-vertex morph of frame f.
 	outs := make([][][]sdefMorphOut, frames)
 	maxPart := make([]float64, len(parts))
 	for f, t := range times {
-		if _, err := PoseGLTFClip(b, opts.Clip, float64(t)); err != nil {
-			return err
+		if _, err := PoseGLTFClip(b, clip, float64(t)); err != nil {
+			return rep, err
 		}
-		ds := make([]hkAffine, len(hooks))
-		for hi, h := range hooks {
-			cur := hkFromMat4(h.node.WorldMatrix())
-			off, _ := h.spec.offset(cur.t)
-			ds[hi] = off.mul(cur).mul(h.restInv)
+		deform, err := frame()
+		if err != nil {
+			return rep, err
 		}
 		outs[f] = make([][]sdefMorphOut, len(parts))
 		for pi, p := range parts {
-			cur := hkFromMat4(p.d.Node.WorldMatrix())
-			def := hkDeform(p, hooks, ds, moving, &cur)
+			def := deform(p, hkFromMat4(p.d.Node.WorldMatrix()))
 			o := make([]sdefMorphOut, len(def))
 			for v := range def {
 				o[v].pos = sdefF32(sub3(def[v], p.co[v]))
@@ -698,7 +719,7 @@ func hkBakeClip(b *scenemodel.Built, hooks []*hkHook, parts []*hkPart, opts Hook
 		}
 	}
 	for _, mc := range func() []ModelClip { c, _ := ModelClips(b, 30); return c }() {
-		if mc.Animation.Name != opts.Clip {
+		if mc.Animation.Name != clip {
 			continue
 		}
 		for _, ch := range mc.Animation.Channels {
@@ -707,7 +728,7 @@ func hkBakeClip(b *scenemodel.Built, hooks []*hkHook, parts []*hkPart, opts Hook
 			}
 			for _, d := range drawables {
 				if ch.Node == d.Node {
-					return fmt.Errorf("clip %q already animates the morph weights of %s", opts.Clip, drawableLabel(d))
+					return rep, fmt.Errorf("clip %q already animates the morph weights of %s", clip, drawableLabel(d))
 				}
 			}
 		}
@@ -720,17 +741,17 @@ func hkBakeClip(b *scenemodel.Built, hooks []*hkHook, parts []*hkPart, opts Hook
 		names := make([]string, frames)
 		targets := make([][]sdefMorphOut, frames)
 		for f := range frames {
-			names[f] = fmt.Sprintf("%s_hook_%03d", opts.Clip, f)
+			names[f] = fmt.Sprintf("%s_%s_%03d", clip, tag, f)
 			for _, pi := range keep {
 				targets[f] = append(targets[f], outs[f][pi]...)
 			}
 		}
 		morphs, maxD, err := sdefWriteMorphs(b, verts, names, targets)
 		if err != nil {
-			return err
+			return rep, err
 		}
-		rep.Morphs = len(morphs)
-		rep.MaxDisplacement = maxD
+		rep.morphs = len(morphs)
+		rep.maxDisplacement = maxD
 		for _, pi := range keep {
 			moved := 0
 			for v := range parts[pi].co {
@@ -741,12 +762,12 @@ func hkBakeClip(b *scenemodel.Built, hooks []*hkHook, parts []*hkPart, opts Hook
 					}
 				}
 			}
-			rep.Moved += moved
+			rep.moved += moved
 		}
 	} else {
-		rep.Warnings = append(rep.Warnings, fmt.Sprintf("clip %q moves no hooked vertex", opts.Clip))
+		rep.warnings = append(rep.warnings, fmt.Sprintf("clip %q moves no %sed vertex", clip, tag))
 	}
-	rep.Frames = frames
+	rep.frames = frames
 
 	for _, d := range drawables {
 		base := d.MorphWeights()
@@ -761,8 +782,8 @@ func hkBakeClip(b *scenemodel.Built, hooks []*hkHook, parts []*hkPart, opts Hook
 	}
 	clips, _ := ModelClips(b, 30)
 	for _, mc := range clips {
-		if mc.Animation.Name == opts.Clip {
-			rep.Animations = append(rep.Animations, anim)
+		if mc.Animation.Name == clip {
+			rep.animations = append(rep.animations, anim)
 			continue
 		}
 		// Other clips' weights of the drawables that gained morph targets keep the new ones at 0.
@@ -780,9 +801,9 @@ func hkBakeClip(b *scenemodel.Built, hooks []*hkHook, parts []*hkPart, opts Hook
 				}
 			}
 		}
-		rep.Animations = append(rep.Animations, mc.Animation)
+		rep.animations = append(rep.animations, mc.Animation)
 	}
-	return nil
+	return rep, nil
 }
 
 // hkResample samples the translation, rotation, scale and weights channels of a on model m's nodes at times.

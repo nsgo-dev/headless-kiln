@@ -2,6 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"math"
 	"os"
@@ -163,5 +166,46 @@ func TestHookCLIUsageErrors(t *testing.T) {
 	code := Run([]string{"hook", in, "-hook", "Nope", "-move", "0,1,0", "-o", filepath.Join(dir, "x.glb"), "-json"}, nil, &stdout, &stderr)
 	if code == ExitOK || !strings.Contains(stdout.String(), "no node named") {
 		t.Fatalf("missing controller: exit %d stdout %s", code, stdout.String())
+	}
+}
+
+// TestHookCLIClipBakeGolden pins the morph targets and weights of a baked hook clip bit for bit, as the hook bake wrote them before it moved onto the clip bake warp shares; amd64 and arm64 agree on them.
+func TestHookCLIClipBakeGolden(t *testing.T) {
+	const want = "c44453dee5f8149ddedc69471f26a77cc018490a6de4bafc0a13a9cc0b30c89d"
+	dir := t.TempDir()
+	in := hookFixture(t, dir)
+	out := filepath.Join(dir, "out.glb")
+	runHook(t, in, "-hook", "Empty", "-clip", "lift", "-fps", "24", "-falloff", "smooth", "-radius", "1", "-o", out)
+	sc, _, err := loadMeshInput(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := sha256.New()
+	put := func(fs ...float32) {
+		for _, f := range fs {
+			_ = binary.Write(h, binary.LittleEndian, math.Float32bits(f))
+		}
+	}
+	d := sc.Built.Drawables[0]
+	for i, mt := range d.MorphTargets(0) {
+		h.Write([]byte(d.MorphTargetNames()[i]))
+		for _, p := range mt.Positions {
+			put(p.X, p.Y, p.Z)
+		}
+		for _, n := range mt.Normals {
+			put(n.X, n.Y, n.Z)
+		}
+	}
+	clips, _ := scene.ModelClips(sc.Built, 30)
+	for _, mc := range clips {
+		put(mc.Animation.Times...)
+		for _, ch := range mc.Animation.Channels {
+			for _, w := range ch.Weights {
+				put(w...)
+			}
+		}
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); got != want {
+		t.Fatalf("baked hook clip digest %s, want %s", got, want)
 	}
 }

@@ -6,10 +6,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -95,5 +97,115 @@ func TestWarpCLIUsageErrors(t *testing.T) {
 	code := Run([]string{"warp", in, "-from", "Nope", "-to", "0,1,0", "-o", filepath.Join(dir, "x.glb"), "-json"}, nil, &stdout, &stderr)
 	if code == ExitOK || !strings.Contains(stdout.String(), "no node named") {
 		t.Fatalf("missing from node: exit %d stdout %s", code, stdout.String())
+	}
+}
+
+// warpClipFrames returns, per key of clip name in the baked file, its time and the positions its morph weights give the first part.
+func warpClipFrames(t *testing.T, path, name string) ([]float32, [][]math3d.Vec3) {
+	t.Helper()
+	sc, _, err := loadMeshInput(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := sc.Built.Drawables[0]
+	base, targets := d.Parts[0].Mesh.Positions, d.MorphTargets(0)
+	clips, _ := scene.ModelClips(sc.Built, 30)
+	for _, mc := range clips {
+		if mc.Animation.Name != name {
+			continue
+		}
+		for _, ch := range mc.Animation.Channels {
+			if ch.Path != scenemodel.GLBPathWeights || ch.Node != d.Node {
+				continue
+			}
+			out := make([][]math3d.Vec3, len(ch.Weights))
+			for k, w := range ch.Weights {
+				out[k] = slices.Clone(base)
+				for i, wi := range w {
+					for v := range out[k] {
+						out[k][v] = out[k][v].Add(targets[i].Positions[v].Scale(wi))
+					}
+				}
+			}
+			return mc.Animation.Times, out
+		}
+	}
+	t.Fatalf("%s: clip %q has no weights channel", path, name)
+	return nil, nil
+}
+
+func TestWarpCLIClipBake(t *testing.T) {
+	dir := t.TempDir()
+	in := hookFixture(t, dir)
+	for _, tc := range []struct {
+		name string
+		spec scene.WarpSpec
+		args []string
+	}{
+		// The clip lifts the to node 1 m.
+		{"to", scene.WarpSpec{From: &[3]float64{1, 0, 0}, ToNode: "Empty", Falloff: scene.HookFalloffSmooth, Radius: 1.5}, []string{"-from", "1,0,0", "-to", "Empty", "-falloff", "smooth", "-radius", "1.5"}},
+		// The clip lifts the from node, and the falloff origin with it, past the to point.
+		{"from", scene.WarpSpec{FromNode: "Empty", To: &[3]float64{1, 0.5, 0}, Falloff: scene.HookFalloffLinear, Radius: 1, Mode: scene.WarpTransform}, []string{"-from", "Empty", "-to", "1,0.5,0", "-falloff", "linear", "-radius", "1", "-mode", "transform"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := filepath.Join(dir, tc.name+".glb")
+			res := runWarp(t, append([]string{in, "-clip", "lift", "-fps", "10", "-o", out}, tc.args...)...)
+			if res.Clip != "lift" || res.Frames != 11 || res.Morphs != 11 || res.Moved == 0 || res.Weighted == 0 {
+				t.Fatalf("report %+v, want 11 baked frames moving vertices", res.WarpReport)
+			}
+			times, got := warpClipFrames(t, out, "lift")
+			if len(times) != 11 {
+				t.Fatalf("clip has %d keys, want 11", len(times))
+			}
+			for k, tm := range times {
+				sc, _, err := loadMeshInput(in)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := scene.PoseGLTFClip(sc.Built, "lift", float64(tm)); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := scene.Warp(sc.Built, scene.WarpOptions{Warp: tc.spec}); err != nil {
+					t.Fatal(err)
+				}
+				want := sc.Built.Drawables[0].Parts[0].Mesh.Positions
+				for v := range want {
+					if d := sdefDist(got[k][v], want[v]); d > 1e-5 {
+						t.Fatalf("t=%v vertex %d: morphs give %v, warp gives %v (off %g)", tm, v, got[k][v], want[v], d)
+					}
+				}
+			}
+			again := filepath.Join(dir, tc.name+"-again.glb")
+			runWarp(t, append([]string{in, "-clip", "lift", "-fps", "10", "-o", again}, tc.args...)...)
+			a, _ := os.ReadFile(out)
+			b, _ := os.ReadFile(again)
+			if !bytes.Equal(a, b) {
+				t.Fatal("two bakes differ")
+			}
+		})
+	}
+}
+
+func TestWarpCLIClipUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	in := hookFixture(t, dir)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-clip", "lift"}, "-clip needs -from or -to to name a node"},
+		{[]string{in, "-from", "0,0,0", "-to", "Empty", "-fps", "10"}, "-fps applies only to -clip"},
+		{[]string{in, "-from", "0,0,0", "-to", "Empty", "-clip", "lift", "-fps", "0"}, "-fps must be positive"},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := Run(append([]string{"warp"}, tc.args...), nil, &stdout, &stderr)
+		if code != ExitUsage || !strings.Contains(stderr.String(), tc.want) {
+			t.Fatalf("warp %v: exit %d stderr %q, want usage error containing %q", tc.args, code, stderr.String(), tc.want)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"warp", in, "-from", "0,0,0", "-to", "Empty", "-clip", "nope", "-o", filepath.Join(dir, "x.glb"), "-json"}, nil, &stdout, &stderr)
+	if code == ExitOK || !strings.Contains(stdout.String(), `no embedded clip \"nope\"`) {
+		t.Fatalf("missing clip: exit %d stdout %s", code, stdout.String())
 	}
 }
