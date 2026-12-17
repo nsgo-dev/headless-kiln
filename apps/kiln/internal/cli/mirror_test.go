@@ -191,6 +191,11 @@ func TestMirrorCLIUsageErrors(t *testing.T) {
 		{"bad side", []string{"mirror", "foo.glb", "-side", "left"}},
 		{"negative tol", []string{"mirror", "foo.glb", "-audit", "-tol", "-0.1"}},
 		{"audit with -o", []string{"mirror", "foo.glb", "-audit", "-o", "out.glb"}},
+		{"audit with -snap", []string{"mirror", "foo.glb", "-audit", "-snap"}},
+		{"audit with -mirror-groups", []string{"mirror", "foo.glb", "-audit", "-mirror-groups"}},
+		{"snap with -bisect", []string{"mirror", "foo.glb", "-snap", "-bisect"}},
+		{"snap with -mirror-groups", []string{"mirror", "foo.glb", "-snap", "-mirror-groups"}},
+		{"snap with -flip-u", []string{"mirror", "foo.glb", "-snap", "-flip-u"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

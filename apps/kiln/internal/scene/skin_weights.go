@@ -1688,3 +1688,8 @@ func TransferSkinWeights(src, dst *scenemodel.Built, opts TransferWeightsOptions
 	}
 	return out, rep, nil
 }
+
+// MirrorJointMap maps each joint index of sk to its opposite-side joint, or to itself for centre and unpaired joints, as MirrorSkinWeights pairs them, and returns the number of pairs; partners, when set, pairs joints before MirrorBoneName pairs the rest.
+func MirrorJointMap(sk *scenemodel.Skin, partners func(names []string) []int) ([]uint16, int) {
+	return buildMirrorBoneMap(sk, partners)
+}
