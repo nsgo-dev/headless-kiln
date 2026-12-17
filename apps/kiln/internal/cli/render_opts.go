@@ -93,6 +93,8 @@ type outputFlags struct {
 	colliders            bool
 	isolateStr           string
 	hideStr              string
+	holdoutStr           string
+	holdoutIDs           []string
 	isolateIDs           []string
 	hideIDs              []string
 	stereo               string
@@ -248,6 +250,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.Float64Var(&o.gamma, "gamma", 0, "display `gamma` override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value)")
 	fs.StringVar(&o.isolateStr, "isolate", "", "comma-separated object `ids` to isolate (render only these objects and descendants, keeping lights and cameras)")
 	fs.StringVar(&o.hideStr, "hide", "", "comma-separated object `ids` (and descendants) to hide from rendering")
+	fs.StringVar(&o.holdoutStr, "holdout", "", "comma-separated object `ids` (and descendants) rendered as Blender-style holdout mattes: they still occlude what is behind them but cut an anti-aliased hole in the beauty image and its alpha (needs -transparent, -bg-color or -bg-image)")
 	fs.StringVar(&o.stereo, "stereo", "", "stereoscopic 3D `mode`: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH)")
 	fs.Float64Var(&o.ipd, "ipd", render.DefaultIPD, "interocular distance in `metres` between left and right stereo cameras (default 0.065; needs -stereo)")
 	fs.Float64Var(&o.convergence, "convergence", 0, "stereo convergence distance in `metres` (0 keeps parallel eyes; needs -stereo)")
@@ -803,6 +806,9 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	if o.isolateIDs, verr = parseListFlag("-isolate", o.isolateStr); verr != nil {
 		return verr
 	}
+	if o.holdoutIDs, verr = parseListFlag("-holdout", o.holdoutStr); verr != nil {
+		return verr
+	}
 	if o.hideIDs, verr = parseListFlag("-hide", o.hideStr); verr != nil {
 		return verr
 	}
@@ -884,7 +890,36 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	} else if set["shadow-catcher-opacity"] {
 		return usagef("-shadow-catcher-opacity needs -shadow-catcher")
 	}
+	if len(o.holdoutIDs) > 0 {
+		if !o.transparent && !o.bgColorSet && o.bgImg == nil {
+			return usagef("-holdout needs -transparent, -bg-color or -bg-image")
+		}
+		if o.panorama != "" {
+			return usagef("-holdout cannot be used with -panorama")
+		}
+	}
 	return nil
+}
+
+// checkHoldout reports the first -holdout id that is not an object of b.
+func (o *outputFlags) checkHoldout(b *scenemodel.Built) error {
+	for _, id := range o.holdoutIDs {
+		if b.Objects[id] == nil {
+			return usagef("-holdout: unknown object id %q", id)
+		}
+	}
+	return nil
+}
+
+// holdoutNodes resolves -holdout against sc, which may be a worker's own copy of the scene.
+func (o *outputFlags) holdoutNodes(sc *scene.Scene) []*scene3d.Node {
+	nodes := make([]*scene3d.Node, 0, len(o.holdoutIDs))
+	for _, id := range o.holdoutIDs {
+		if n := sc.Built.Objects[id]; n != nil {
+			nodes = append(nodes, n)
+		}
+	}
+	return nodes
 }
 
 func parseListFlag(flagName, s string) ([]string, error) {
@@ -1143,7 +1178,7 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 		return
 	}
 	compOpts := o.compositorOptions()
-	needCopy := compOpts.Active() || o.shadowCatcher || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guidesActive() || o.lookdevBalls || o.stamp
+	needCopy := compOpts.Active() || len(o.holdoutIDs) > 0 || o.shadowCatcher || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guidesActive() || o.lookdevBalls || o.stamp
 	if !needCopy {
 		return
 	}
@@ -1178,6 +1213,13 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 				Region:  o.region,
 			})
 		})
+	}
+	if len(o.holdoutIDs) > 0 {
+		cov := render.HoldoutCoverage(sc.Built, sf.cam, c.size.W, c.size.H, o.region, o.holdoutNodes(sc))
+		drawBoth(func(dst image.Image) { render.ApplyHoldout(dst, cov) })
+		if sf.linear != nil {
+			render.ApplyHoldout(sf.linear, cov)
+		}
 	}
 	if o.bgColorSet {
 		drawBoth(func(dst image.Image) {
