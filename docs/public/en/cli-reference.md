@@ -784,6 +784,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-material-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -material-preset) |
 | `-material-seed seed` |  | procedural material random seed (needs -material-preset) |
 | `-max-ray-dist metres` |  | maximum inward ray distance beyond the low-poly surface in metres (0 auto-computes from cage offset and diagonal) |
+| `-normal-format convention` | `opengl` | green-channel convention of the tangent-space normal and bent-normal PNGs in -maps-dir: opengl (+Y, Blender, Unity, Godot) or directx (-Y, Unreal, CryEngine); the .glb keeps the OpenGL map glTF requires |
 | `-o file` |  | output baked .glb file (default out/\<name>-baked.glb, or out/\<name>-baked-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
 | `-preview file` |  | optional studio PBR preview PNG file rendered from the baked low-poly mesh |
 | `-protect regions` |  | with the auto low-poly mesh, semicolon-separated regions whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15 |

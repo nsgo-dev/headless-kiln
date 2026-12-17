@@ -86,3 +86,98 @@ func TestBakemapsCyclesFlagsAnd16BitPNG(t *testing.T) {
 		}
 	}
 }
+
+func TestBakemapsNormalFormatDirectX(t *testing.T) {
+	dir := t.TempDir()
+	cadPath := filepath.Join(dir, "panel.cad.yaml")
+	if err := os.WriteFile(cadPath, []byte(testBakeCADYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bake := func(format, bitDepth string) (bakemapsResult, []byte) {
+		t.Helper()
+		out := filepath.Join(dir, format+bitDepth+".glb")
+		args := []string{"bakemaps", cadPath, "-o", out, "-target-tris", "300", "-size", "64", "-maps", "normal,bent-normal,ao", "-ao-samples", "4", "-bit-depth", bitDepth, "-maps-dir", filepath.Join(dir, format+bitDepth), "-json"}
+		if format != "" {
+			args = append(args, "-normal-format", format)
+		}
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("bakemaps -normal-format %q failed (exit %d): %s %s", format, code, stderr.String(), stdout.String())
+		}
+		var doc bakemapsResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		glb, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc, glb
+	}
+	decode := func(p string) image.Image {
+		t.Helper()
+		f, err := os.Open(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		img, err := png.Decode(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+
+	for _, depth := range []string{"8", "16"} {
+		gl, glGLB := bake("", depth)
+		dx, dxGLB := bake("directx", depth)
+		if len(gl.DirectXMaps) != 0 {
+			t.Fatalf("default bake reported DirectX maps %v", gl.DirectXMaps)
+		}
+		if len(dx.DirectXMaps) != 2 || dx.DirectXMaps[0] != "normal" || dx.DirectXMaps[1] != "bent-normal" {
+			t.Fatalf("directxMaps = %v, want [normal bent-normal]", dx.DirectXMaps)
+		}
+		if !bytes.Equal(glGLB, dxGLB) {
+			t.Fatalf("bit depth %s: -normal-format directx changed the .glb, which must keep the OpenGL map", depth)
+		}
+		for _, name := range []string{"normal", "bent-normal", "ao"} {
+			a, b := decode(gl.MapFiles[name]), decode(dx.MapFiles[name])
+			flipped := 0
+			bounds := a.Bounds()
+			for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+				for x := bounds.Min.X; x < bounds.Max.X; x++ {
+					ar, ag, ab, aa := a.At(x, y).RGBA()
+					br, bg, bb, ba := b.At(x, y).RGBA()
+					if ar != br || ab != bb || aa != ba {
+						t.Fatalf("%s %s-bit (%d,%d): red, blue or alpha changed", name, depth, x, y)
+					}
+					want := ag
+					if name != "ao" {
+						want = 0xffff - ag
+					}
+					if bg != want {
+						t.Fatalf("%s %s-bit (%d,%d): green %d, want %d", name, depth, x, y, bg, want)
+					}
+					if ag != bg {
+						flipped++
+					}
+				}
+			}
+			if name != "ao" && flipped == 0 {
+				t.Fatalf("%s %s-bit: no texel's green channel changed", name, depth)
+			}
+		}
+	}
+
+	var stdout, stderr bytes.Buffer
+	for _, bad := range [][]string{
+		{"bakemaps", "-normal-format", "directx", cadPath, "-json"},
+		{"bakemaps", "-normal-format", "dx", "-maps-dir", dir, cadPath, "-json"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if c := Run(bad, nil, &stdout, &stderr); c != ExitUsage {
+			t.Errorf("args %v: got exit %d, want ExitUsage (%d)", bad, c, ExitUsage)
+		}
+	}
+}

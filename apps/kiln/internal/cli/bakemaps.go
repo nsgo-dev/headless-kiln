@@ -51,10 +51,12 @@ type bakemapsResult struct {
 	BitDepth       int                   `json:"bitDepth,omitempty"`
 	MaterialPreset string                `json:"materialPreset,omitempty"`
 	IDMode         string                `json:"idMode,omitempty"`
-	MapFiles       map[string]string     `json:"mapFiles,omitempty"`
-	LODs           []lodLevelResult      `json:"lods,omitempty"`
-	Preview        string                `json:"preview,omitempty"`
-	Fast           bool                  `json:"fast,omitempty"`
+	// DirectXMaps are the -maps-dir PNGs written with -normal-format directx's inverted green channel.
+	DirectXMaps []string          `json:"directxMaps,omitempty"`
+	MapFiles    map[string]string `json:"mapFiles,omitempty"`
+	LODs        []lodLevelResult  `json:"lods,omitempty"`
+	Preview     string            `json:"preview,omitempty"`
+	Fast        bool              `json:"fast,omitempty"`
 	// ImportSidecar is the NSGo Game import sidecar written beside a -lods chain.
 	ImportSidecar string `json:"importSidecar,omitempty"`
 }
@@ -116,6 +118,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		mapsSpec      string
 		mapsDir       string
 		idModeStr     string
+		normalFormat  string
 		cageOffset    float64
 		maxRayDist    float64
 		aa            int
@@ -147,6 +150,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..4096)")
 	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
 	fs.StringVar(&idModeStr, "id-mode", string(scene.BakeIDMaterial), "what each flat colour of the material-id map stands for: `mode` material, part (high-poly object) or island (high-poly UV island)")
+	fs.StringVar(&normalFormat, "normal-format", normalFormatOpenGL, "green-channel `convention` of the tangent-space normal and bent-normal PNGs in -maps-dir: opengl (+Y, Blender, Unity, Godot) or directx (-Y, Unreal, CryEngine); the .glb keeps the OpenGL map glTF requires")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also write standalone PNG files for every baked map")
 	fs.Float64Var(&cageOffset, "cage-offset", 0, "outward ray origin offset along smoothed low-poly normals in `metres` (0 auto-computes 2% of high-poly bounding-box diagonal)")
 	fs.Float64Var(&maxRayDist, "max-ray-dist", 0, "maximum inward ray distance beyond the low-poly surface in `metres` (0 auto-computes from cage offset and diagonal)")
@@ -231,6 +235,12 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if set["id-mode"] && !mapSet.MaterialID {
 			return usagef("-id-mode needs material-id in -maps")
+		}
+		if normalFormat != normalFormatOpenGL && normalFormat != normalFormatDirectX {
+			return usagef("-normal-format must be opengl or directx, got %q", normalFormat)
+		}
+		if normalFormat == normalFormatDirectX && mapsDir == "" {
+			return usagef("-normal-format directx needs -maps-dir, since the .glb keeps the OpenGL normal map glTF requires")
 		}
 		vcolMap, err := scene.ParseBakeVColorMap(bakeToVColor)
 		if err != nil {
@@ -547,6 +557,10 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 				if img == nil {
 					continue
 				}
+				if normalFormat == normalFormatDirectX && (name == "normal" || name == "bent-normal") {
+					img = flipNormalGreen(img)
+					doc.DirectXMaps = append(doc.DirectXMaps, name)
+				}
 				p := filepath.Join(mapsDir, fmt.Sprintf("%s_%s.png", sanitizeFilePart(stem), name))
 				if err := writePNGFile(p, img); err != nil {
 					return err
@@ -651,6 +665,34 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// Normal map green-channel conventions: OpenGL points +Y up the texture (glTF, Blender, Unity, Godot), DirectX points it down (Unreal, CryEngine), which inverts the green channel.
+const (
+	normalFormatOpenGL  = "opengl"
+	normalFormatDirectX = "directx"
+)
+
+// flipNormalGreen returns a copy of a baked normal map with its green channel inverted, converting between the OpenGL and DirectX conventions; the source stays untouched because the .glb material shares it.
+func flipNormalGreen(img image.Image) image.Image {
+	switch m := img.(type) {
+	case *image.NRGBA:
+		c := *m
+		c.Pix = append([]uint8(nil), m.Pix...)
+		for o := 1; o < len(c.Pix); o += 4 {
+			c.Pix[o] = 255 - c.Pix[o]
+		}
+		return &c
+	case *image.NRGBA64:
+		c := *m
+		c.Pix = append([]uint8(nil), m.Pix...)
+		for o := 2; o+1 < len(c.Pix); o += 8 {
+			g := 65535 - (uint16(c.Pix[o])<<8 | uint16(c.Pix[o+1]))
+			c.Pix[o], c.Pix[o+1] = uint8(g>>8), uint8(g)
+		}
+		return &c
+	}
+	return img
 }
 
 // minBakeUVCoverage is the share of the atlas the low-poly UV charts must cover before kiln bakemaps warns that most of the texture is wasted. Kiln's own unwrap of a plain capsule covers about 0.4 at 512 texels, so the threshold sits below that and catches atlases an order of magnitude emptier.
