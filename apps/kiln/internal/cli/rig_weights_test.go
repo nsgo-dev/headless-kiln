@@ -127,3 +127,85 @@ func TestRigWeightToolsFlagValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestRigWeightLocksAndLevels(t *testing.T) {
+	dir := t.TempDir()
+	srcGLB, srcRep := rigModel(t, dir, rigHuman)
+
+	outGLB := filepath.Join(dir, "levelled.glb")
+	code, st, stderr := runCapture(t, "rig", srcGLB,
+		"-lock-weights", "Hips",
+		"-levels-weights", "0,1.5",
+		"-levels-bones", "Spine",
+		"-smooth-weights", "2",
+		"-normalize-weights",
+		"-o", outGLB,
+		"-json",
+	)
+	var rr rigResult
+	decodeOne(t, st, &rr)
+	if code != ExitOK {
+		t.Fatalf("rig -lock-weights -levels-weights: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if rr.Weights == nil || rr.Weights.Levelled == 0 || rr.Weights.Normalized != srcRep.Vertices {
+		t.Fatalf("weights report = %+v, want levelled > 0 and normalized = %d", rr.Weights, srcRep.Vertices)
+	}
+
+	// Every vertex keeps the weight it gave the locked Hips, where the locks could hold.
+	hipsWeights := func(path string) []float64 {
+		sc := loadRestScene(t, path)
+		var out []float64
+		for _, d := range sc.Built.Drawables {
+			hips := -1
+			for k, j := range d.Skin.Joints {
+				if j.Name == "Hips" {
+					hips = k
+				}
+			}
+			for pi := range d.Parts {
+				ps := d.Parts[pi].Skin
+				if ps == nil || hips < 0 {
+					continue
+				}
+				for v, w := range ps.Weights {
+					s := 0.0
+					for k, c := range [4]float32{w.X, w.Y, w.Z, w.W} {
+						if int(ps.Joints[v][k]) == hips {
+							s += float64(c)
+						}
+					}
+					out = append(out, s)
+				}
+			}
+		}
+		return out
+	}
+	before, after := hipsWeights(srcGLB), hipsWeights(outGLB)
+	if len(before) != len(after) || len(before) == 0 {
+		t.Fatalf("hips weights: %d before, %d after", len(before), len(after))
+	}
+	moved := 0
+	for v := range before {
+		if math.Abs(before[v]-after[v]) > 1e-5 {
+			moved++
+		}
+	}
+	if moved > rr.Weights.LockConflicts {
+		t.Errorf("%d vertices changed their Hips weight, more than the %d lock conflicts", moved, rr.Weights.LockConflicts)
+	}
+
+	for _, args := range [][]string{
+		{"rig", srcGLB, "-lock-weights", "Hips"},
+		{"rig", srcGLB, "-levels-bones", "Spine"},
+		{"rig", srcGLB, "-levels-weights", "0.1"},
+		{"rig", srcGLB, "-levels-weights", "2,1"},
+		{"rig", srcGLB, "-levels-weights", "0,-1"},
+	} {
+		if code, _, _ := runCapture(t, args...); code != ExitUsage {
+			t.Errorf("%v: exit = %d, want %d", args, code, ExitUsage)
+		}
+	}
+	if code, _, _ := runCapture(t, "rig", srcGLB, "-lock-weights", "NoSuchBone", "-normalize-weights", "-o", filepath.Join(dir, "bad.glb")); code == ExitOK {
+		t.Error("-lock-weights naming no bone should fail")
+	}
+}

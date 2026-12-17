@@ -106,6 +106,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON, body, bodyKeep, normalizeWeights  bool
 		bodyHands                                 string
 		compactHair, compactFingers, compactSkirt bool
+		lockWeights, levelsWeights, levelsBones   string
 	)
 	prevSz := size{W: 480, H: 480}
 	fs.StringVar(&out, "o", "", "output `file` (.glb) (default out/<name>-rigged.glb)")
@@ -137,6 +138,9 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&normalizeWeights, "normalize-weights", false, "ensure every skinned vertex's weights sum strictly to 1.0, assigning zero-weight vertices to joint 0")
 	fs.IntVar(&smoothWeights, "smooth-weights", 0, "run `iterations` passes of Laplacian smoothing on vertex skin weights across mesh neighbors, keeping the top 4 influences normalized to 1.0")
 	fs.Float64Var(&smoothFactor, "smooth-factor", 0.5, "blend `factor` (0-1) per iteration for -smooth-weights")
+	fs.StringVar(&lockWeights, "lock-weights", "", "keep the skin weights of these `bones`, comma-separated, as Blender's vertex group locks do: -levels-weights, -smooth-weights, -clean-weights, -limit-weights and -normalize-weights leave them as they are and share only the rest among the other bones (-mirror-weights still rewrites them), and -json counts in lockConflicts the vertices where that could not hold")
+	fs.StringVar(&levelsWeights, "levels-weights", "", "run Blender's Levels on the skin weights, `offset,gain`: each influence of a -levels-bones bone becomes weight*gain + offset, clamped to [0, 1], on the vertices it already influences, before the other weight tools run")
+	fs.StringVar(&levelsBones, "levels-bones", "", "the `bones`, comma-separated, that -levels-weights changes, keeping their new weights while the other unlocked bones take up the rest (default every unlocked bone)")
 	fs.StringVar(&mirrorWeights, "mirror-weights", "", "symmetrize skin weights across `axis` (x, y or z), as Blender's Symmetrize with X-Mirror: each target vertex copies the source vertex at its mirrored rest position, else the nearest point of the source surface, with L/R bones swapped (humanoid roles, .L/.R, _L/_R, Left/Right); centre-line vertices average each bone with its partner, and -json lists the vertices without an exact mirror")
 	fs.StringVar(&mirrorDir, "mirror-dir", "+to-", "mirror `direction` for -mirror-weights: +to- copies from positive to negative side, -to+ from negative to positive")
 	fs.Float64Var(&mirrorTol, "mirror-tolerance", scene.DefaultMirrorTolerance, "with -mirror-weights, the `distance` in metres within which a mirrored position matches a source vertex, and the half-width of the centre line")
@@ -254,6 +258,34 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-mirror-weights must be x, y or z, got %q", mirrorWeights)
 			}
 		}
+		locked, err := parseListFlag("-lock-weights", lockWeights)
+		if err != nil {
+			return err
+		}
+		lvBones, err := parseListFlag("-levels-bones", levelsBones)
+		if err != nil {
+			return err
+		}
+		levelsOffset, levelsGain := 0.0, 1.0
+		if levelsWeights != "" {
+			parts := strings.Split(levelsWeights, ",")
+			var err1, err2 error
+			if len(parts) == 2 {
+				levelsOffset, err1 = strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+				levelsGain, err2 = strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+			}
+			if len(parts) != 2 || err1 != nil || err2 != nil {
+				return usagef("-levels-weights takes offset,gain, got %q", levelsWeights)
+			}
+			if math.IsNaN(levelsOffset) || levelsOffset < -1 || levelsOffset > 1 {
+				return usagef("-levels-weights offset must be in [-1, 1], got %g", levelsOffset)
+			}
+			if math.IsNaN(levelsGain) || math.IsInf(levelsGain, 0) || levelsGain < 0 {
+				return usagef("-levels-weights gain must be finite and >= 0, got %g", levelsGain)
+			}
+		} else if len(lvBones) > 0 {
+			return usagef("-levels-bones needs -levels-weights")
+		}
 		if mirrorDir != "+to-" && mirrorDir != "-to+" {
 			return usagef("-mirror-dir must be +to- or -to+, got %q", mirrorDir)
 		}
@@ -311,7 +343,10 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		hasWeightOp := transferWeights != "" || limitWeights > 0 || cleanWeights > 0 || normalizeWeights || smoothWeights > 0 || mirrorWeights != ""
+		hasWeightOp := transferWeights != "" || limitWeights > 0 || cleanWeights > 0 || normalizeWeights || smoothWeights > 0 || mirrorWeights != "" || levelsWeights != ""
+		if len(locked) > 0 && !hasWeightOp {
+			return usagef("-lock-weights needs a weight tool: -levels-weights, -smooth-weights, -clean-weights, -limit-weights or -normalize-weights")
+		}
 		var weightRep scene.SkinWeightReport
 		var rep scene.AutoRigReport
 		ranAutoRig := false
@@ -359,7 +394,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				fix := "set the landmarks the fit could not find with -landmark name=x,y,z"
 				if errors.Is(err, scene.ErrAlreadySkinned) {
-					fix = "kiln rig binds an unskinned mesh; retarget the model's own skeleton with kiln retarget, edit its weights with -smooth-weights/-clean-weights/-limit-weights/-mirror-weights/-normalize-weights, or write its rest pose with kiln mesh -o <file>.obj and rig that"
+					fix = "kiln rig binds an unskinned mesh; retarget the model's own skeleton with kiln retarget, edit its weights with -levels-weights/-smooth-weights/-clean-weights/-limit-weights/-mirror-weights/-normalize-weights, or write its rest pose with kiln mesh -o <file>.obj and rig that"
 				}
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: fix})
 				return a.finish(asJSON, &doc, &doc.result)
@@ -404,8 +439,16 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if hasWeightOp {
+			if levelsWeights != "" {
+				wr, err := scene.LevelSkinWeights(sc.Built, levelsOffset, levelsGain, lvBones, locked)
+				if err != nil {
+					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "name bones the model's skeleton has; -json lists them"})
+					return a.finish(asJSON, &doc, &doc.result)
+				}
+				weightRep.Merge(wr)
+			}
 			if smoothWeights > 0 {
-				wr, err := scene.SmoothSkinWeights(sc.Built, smoothWeights, smoothFactor)
+				wr, err := scene.SmoothSkinWeightsLocked(sc.Built, smoothWeights, smoothFactor, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -429,7 +472,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if cleanWeights > 0 {
-				wr, err := scene.CleanSkinWeights(sc.Built, cleanWeights)
+				wr, err := scene.CleanSkinWeightsLocked(sc.Built, cleanWeights, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -437,7 +480,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if limitWeights > 0 {
-				wr, err := scene.LimitSkinWeights(sc.Built, limitWeights)
+				wr, err := scene.LimitSkinWeightsLocked(sc.Built, limitWeights, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
@@ -445,7 +488,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				weightRep.Merge(wr)
 			}
 			if normalizeWeights {
-				wr, err := scene.NormalizeSkinWeights(sc.Built)
+				wr, err := scene.NormalizeSkinWeightsLocked(sc.Built, locked)
 				if err != nil {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error()})
 					return a.finish(asJSON, &doc, &doc.result)
