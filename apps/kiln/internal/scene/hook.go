@@ -783,6 +783,8 @@ func bakeClipMorphs(b *scenemodel.Built, parts []*hkPart, clip string, fps int, 
 	clips, _ := ModelClips(b, 30)
 	for _, mc := range clips {
 		if mc.Animation.Name == clip {
+			// The baked clip keeps the source clip's time base, so its events stay where they were.
+			anim.Events = mc.Animation.Events
 			rep.animations = append(rep.animations, anim)
 			continue
 		}
