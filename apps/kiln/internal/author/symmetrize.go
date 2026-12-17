@@ -97,6 +97,8 @@ type SymmetrizeOptions struct {
 	WeldTol        float64
 	MirrorUV       bool
 	RecalcTangents bool
+	// Bones selects whether the mirrored half of a skinned part binds to the opposite-side joints; the zero value rebinds a half mirrored across X.
+	Bones MirrorBones
 }
 
 // DefaultSymmetrizeOptions returns SymmetrizeOptions matching kiln symmetrize defaults.
@@ -139,6 +141,7 @@ type SymmetrizeReport struct {
 	SeamVerticesWelded int           `json:"seamVerticesWelded"`
 	BoundsMin          [3]float64    `json:"boundsMin"`
 	BoundsMax          [3]float64    `json:"boundsMax"`
+	MirrorBonesReport
 }
 
 // SymmetrizeGLB loads a GLB from inPath, clips and mirrors it across the symmetry plane with seam welding,
@@ -217,6 +220,7 @@ func SymmetrizeBuilt(b *scenemodel.Built, opts SymmetrizeOptions) (SymmetrizeRep
 		Direction: opts.Direction,
 		Offset:    opts.Offset,
 	}
+	bones := newMirrorBoneMaps(opts.Bones, &rep.MirrorBonesReport)
 
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !symmNodeVisible(d.Node) {
@@ -239,6 +243,7 @@ func SymmetrizeBuilt(b *scenemodel.Built, opts SymmetrizeOptions) (SymmetrizeRep
 				continue
 			}
 			sm := symmNewMesh(p.Mesh, p.VertexColors, p.Skin)
+			sm.jointMap = bones.part(d, p, axisIdx)
 			rep.VerticesBefore += len(sm.positions)
 			rep.TrianglesBefore += len(sm.tris)
 
@@ -252,6 +257,7 @@ func SymmetrizeBuilt(b *scenemodel.Built, opts SymmetrizeOptions) (SymmetrizeRep
 			rep.VerticesAfter += len(p.Mesh.Positions)
 			rep.TrianglesAfter += len(sm.tris)
 			rep.SeamVerticesWelded += welded
+			rep.RemappedVertices += sm.remappedVertices
 		}
 	}
 
@@ -273,6 +279,9 @@ type symmMesh struct {
 	vertexColors []math3d.Vec4
 	skin         *scenemodel.PartSkin
 	tris         [][3]uint32
+	// jointMap, when set, maps each joint to its opposite-side joint for the mirrored half's influences; remappedVertices counts the mirrored vertices it moved.
+	jointMap         []uint16
+	remappedVertices int
 }
 
 func symmNewMesh(m render3d.Mesh, vertexColors []math3d.Vec4, skin *scenemodel.PartSkin) symmMesh {
@@ -531,6 +540,10 @@ func symmMirrorAndWeld(sm *symmMesh, axisIdx int, opts SymmetrizeOptions, snapEp
 		mp := symmReflectLocalPos(p, axisIdx, opts.Offset, useTransform, wm, invWM)
 		mi := sm.symmAppendMirroredVertex(uint32(i), mp, axisIdx, hasUV, muv, opts.MirrorUV, useTransform, wm, invWM)
 		mirrorMap[i] = mi
+		// A seam vertex's copy keeps the original's joints, so the seam it shares with it does not tear.
+		if sm.jointMap != nil && sm.skin != nil && !onSeam && mirrorRemapJoints(&sm.skin.Joints[mi], sm.skin.Weights[mi], sm.jointMap) {
+			sm.remappedVertices++
+		}
 	}
 
 	for ti := range origTCount {

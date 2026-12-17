@@ -46,6 +46,8 @@ type MeshSymmetryOptions struct {
 	ShiftUV float64
 	// RecomputeNormals recomputes smooth area-weighted normals across the welded center seam.
 	RecomputeNormals bool
+	// Bones selects whether the mirrored half of a skinned part binds to the opposite-side joints; the zero value rebinds a half mirrored across X.
+	Bones MirrorBones
 }
 
 // DefaultMeshSymmetryOptions returns the default options for SymmetrizeMeshBuilt and SymmetrizeMeshGLB.
@@ -85,6 +87,7 @@ type MeshSymmetryReport struct {
 	CenterSnappedVerts  int        `json:"centerSnappedVerts"`
 	BoundsMin           [3]float64 `json:"boundsMin"`
 	BoundsMax           [3]float64 `json:"boundsMax"`
+	MirrorBonesReport
 }
 
 func msymDirectionAxisSign(dir string) (axis int, keepSign float64) {
@@ -133,6 +136,7 @@ func msymNormalizeOptions(o *MeshSymmetryOptions) error {
 
 type msymPrimRef struct {
 	part     *scenemodel.Part
+	jointMap []uint16
 	hasWM    bool
 	wm       math3d.Mat4
 	invWM    math3d.Mat4
@@ -161,6 +165,7 @@ type msymPartStats struct {
 	keptHalfTris  int
 	outputTris    int
 	centerSnapped int
+	remapped      int
 }
 
 // SymmetrizeMeshBuilt clips all mesh primitives in b to the kept half-space defined by
@@ -181,6 +186,7 @@ func SymmetrizeMeshBuilt(b *scenemodel.Built, opts MeshSymmetryOptions) (MeshSym
 		Offset:    msymCleanZero64(opts.Offset),
 	}
 
+	bones := newMirrorBoneMaps(opts.Bones, &rep.MirrorBonesReport)
 	ident := math3d.Mat4Identity()
 	prims := make([]msymPrimRef, 0)
 	for _, d := range b.Drawables {
@@ -208,6 +214,7 @@ func SymmetrizeMeshBuilt(b *scenemodel.Built, opts MeshSymmetryOptions) (MeshSym
 			}
 			prims = append(prims, msymPrimRef{
 				part:     p,
+				jointMap: bones.part(d, p, axis),
 				hasWM:    hasWM,
 				wm:       wm,
 				invWM:    invWM,
@@ -227,15 +234,16 @@ func SymmetrizeMeshBuilt(b *scenemodel.Built, opts MeshSymmetryOptions) (MeshSym
 	for pi := range prims {
 		pr := &prims[pi]
 		p := pr.part
-		stats := msymSymmetrizePart(p, axis, keepSign, opts, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
+		stats := msymSymmetrizePart(p, axis, keepSign, opts, pr.jointMap, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
 		rep.InputTriangles += stats.inputTris
 		rep.KeptHalfTriangles += stats.keptHalfTris
 		rep.OutputTriangles += stats.outputTris
 		rep.CenterSnappedVerts += stats.centerSnapped
+		rep.RemappedVertices += stats.remapped
 
 		for li := range p.LODs {
 			lodPart := scenemodel.Part{Mesh: p.LODs[li].Mesh}
-			msymSymmetrizePart(&lodPart, axis, keepSign, opts, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
+			msymSymmetrizePart(&lodPart, axis, keepSign, opts, nil, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
 			p.LODs[li].Mesh = lodPart.Mesh
 		}
 
@@ -323,6 +331,7 @@ func msymSymmetrizePart(
 	axis int,
 	keepSign float64,
 	opts MeshSymmetryOptions,
+	jointMap []uint16,
 	hasWM, hasInvWM bool,
 	wm, invWM math3d.Mat4,
 ) msymPartStats {
@@ -677,6 +686,10 @@ func msymSymmetrizePart(
 			outJoints[keptVCount+i] = kv.joints
 			outWeights[i] = kv.weights
 			outWeights[keptVCount+i] = kv.weights
+			// A centre-seam vertex's copy keeps the original's joints, so the seam it shares with it does not tear.
+			if jointMap != nil && math.Abs(kv.pos[axis]-opts.Offset) > opts.WeldEpsilon && mirrorRemapJoints(&outJoints[keptVCount+i], kv.weights, jointMap) {
+				stats.remapped++
+			}
 		}
 	}
 

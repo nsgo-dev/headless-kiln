@@ -557,6 +557,7 @@ kiln meshmirror [flags] <input.glb>
 | `-flip-v` |  | mirror TEXCOORD\_0.v -> 1 - v on mirrored copies |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-merge-threshold distance` | `0.001` | center-plane snap/clip distance in metres (>= 0) |
+| `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
 | `-o file` |  | output GLB file (required) |
 | `-plane offset` |  | mirror plane offset along the mirrored axis in metres |
 | `-recompute-normals` |  | recompute smooth normals across the center seam after mirroring |
@@ -1502,6 +1503,7 @@ kiln meshsymmetry [flags] <input.glb>
 | --- | --- | --- |
 | `-direction direction` | `+x-to--x` | symmetry direction: +x-to--x, -x-to-+x, +y-to--y, -y-to-+y, +z-to--z or -z-to-+z |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
 | `-mirror-uv` |  | mirror TEXCOORD\_0.u -> 1 - u on the mirrored half |
 | `-o file` |  | output GLB file (required) |
 | `-offset coordinate` |  | symmetry plane coordinate along the chosen axis in metres |

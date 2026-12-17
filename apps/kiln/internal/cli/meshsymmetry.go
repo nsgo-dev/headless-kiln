@@ -29,6 +29,7 @@ func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		mirrorUV         bool
 		shiftUV          float64
 		recomputeNormals bool
+		groups           bool
 		outPath          string
 		asJSON           bool
 	)
@@ -39,6 +40,7 @@ func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&mirrorUV, "mirror-uv", false, "mirror TEXCOORD_0.u -> 1 - u on the mirrored half")
 	fs.Float64Var(&shiftUV, "shift-uv", 0, "optional U `offset` added to the mirrored half UVs (e.g. 1.0 for UDIM+1 baking)")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "recompute smooth area-weighted normals across the welded center seam")
+	mirrorBonesFlag(fs, &groups)
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -72,6 +74,7 @@ func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		opts.MirrorUV = mirrorUV
 		opts.ShiftUV = shiftUV
 		opts.RecomputeNormals = recomputeNormals
+		opts.Bones, _ = mirrorBonesMode(fs, groups)
 
 		rep, err := author.SymmetrizeMeshGLB(args[0], outPath, opts)
 		if err != nil {
@@ -82,11 +85,12 @@ func msymDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			result:             result{Version: jsonVersion, Command: "meshsymmetry"},
 			MeshSymmetryReport: rep,
 		}
+		doc.Diagnostics = mirrorBonesDiagnostics(args[0], rep.MirrorBonesReport)
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "%s (direction=%s, offset=%.4g, tris=%d -> %d, snapped=%d)\n",
+			fmt.Fprintf(a.stdout, "%s (direction=%s, offset=%.4g, tris=%d -> %d, snapped=%d%s)\n",
 				rep.Output, rep.Direction, rep.Offset,
 				rep.InputTriangles, rep.OutputTriangles,
-				rep.CenterSnappedVerts)
+				rep.CenterSnappedVerts, mirrorBonesNote(rep.MirrorBonesReport))
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
