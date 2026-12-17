@@ -363,6 +363,7 @@ func PruneSkinWeightsGLB(data []byte, opts SkinPruneOptions) ([]byte, SkinPruneR
 				"count":         vertCount,
 				"type":          "VEC4",
 			}
+			// NSGo Game's scene exporter only writes float weights (https://github.com/nsgo-dev/nsgo-game/issues/4043), so integer weights exist only on this rewrite path.
 			switch weightSteps {
 			case math.MaxUint8:
 				wAcc["componentType"] = skprnCompUByte
