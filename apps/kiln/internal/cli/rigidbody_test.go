@@ -199,9 +199,30 @@ func TestRigidbodyUsageErrors(t *testing.T) {
 		{"rigidbody", scenePath, "-decimate", "-1"},
 		{"rigidbody", scenePath, "-o", filepath.Join(dir, "x.obj")},
 		{"rigidbody", scenePath, "-bodies", bad},
+		{"rigidbody", scenePath, "-collections", "0"},
+		{"rigidbody", scenePath, "-collections", "1,x"},
 	} {
 		if code, _, _ := runCapture(t, args...); code != ExitUsage {
 			t.Errorf("%v: want exit %d, got %d", args, ExitUsage, code)
 		}
 	}
+}
+
+func TestRigidbodyCollectionsAndCompoundFlags(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := filepath.Join(dir, "drop.scene.yaml")
+	writeFile(t, scenePath, rigidDropScene)
+	bodies := writeRigidBodies(t, dir, "bodies:\n  - match: floor\n    type: passive\n    collections: [3]\n")
+	doc := runRigidbody(t, scenePath, "-bodies", bodies, "-collections", "2", "-shape", "compound", "-ground", "-ground-y", "-2", "-frames", "60", "-o", filepath.Join(dir, "out.glb"))
+	for _, b := range doc.Bodies {
+		if b.Name != "crate" {
+			continue
+		}
+		// In collection 2 the crate misses the floor in collection 3 and lands on the ground below it.
+		if b.Shape != "compound" || b.Pieces != 1 || len(b.Collections) != 1 || b.Collections[0] != 2 || math.Abs(b.End[1]+1.5) > 0.05 {
+			t.Fatalf("want a one-piece compound crate in collection 2 resting on the ground at y -1.5, got %+v", b)
+		}
+		return
+	}
+	t.Fatalf("no crate in %+v", doc.Bodies)
 }

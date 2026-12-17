@@ -28,12 +28,17 @@ const (
 	RigidShapeCapsule = "capsule"
 	RigidShapeConvex  = "convex"
 	RigidShapeMesh    = "mesh"
+	// RigidShapeCompound fits one convex hull per drawing node beneath the body, as Blender's Compound Parent combines its children's shapes, so an L-shaped or hollow assembly does not collide as one hull.
+	RigidShapeCompound = "compound"
+
+	// RigidCollections is how many collision collections Blender's Rigid Body panel offers.
+	RigidCollections = 20
 )
 
 // RigidBodyTypes and RigidBodyShapes list the accepted type and shape names.
 var (
 	RigidBodyTypes  = []string{RigidBodyActive, RigidBodyPassive, RigidBodyNone}
-	RigidBodyShapes = []string{RigidShapeBox, RigidShapeSphere, RigidShapeCapsule, RigidShapeConvex, RigidShapeMesh}
+	RigidBodyShapes = []string{RigidShapeBox, RigidShapeSphere, RigidShapeCapsule, RigidShapeConvex, RigidShapeMesh, RigidShapeCompound}
 )
 
 // Blender's Rigid Body World and Rigid Body defaults.
@@ -69,6 +74,8 @@ type RigidBodySettings struct {
 	Animated bool
 	// Deactivation lets the body fall asleep once it rests.
 	Deactivation bool
+	// Collections are the 1-based collision collections the body is in; two bodies collide only when they share one, as in Blender. Empty means collection 1.
+	Collections []int
 }
 
 // RigidBodyRule overrides the settings of every node whose name matches the glob Match; later rules win.
@@ -85,6 +92,7 @@ type RigidBodyRule struct {
 	AngularVelocity *[3]float64 `yaml:"angularVelocity,omitempty" json:"angularVelocity,omitempty"`
 	Animated        *bool       `yaml:"animated,omitempty" json:"animated,omitempty"`
 	Deactivation    *bool       `yaml:"deactivation,omitempty" json:"deactivation,omitempty"`
+	Collections     []int       `yaml:"collections,omitempty" json:"collections,omitempty"`
 }
 
 // RigidBodySpec is a bodies file: per-node rules in order and the constraints between bodies.
@@ -168,7 +176,37 @@ func (r RigidBodyRule) validate() error {
 			return fmt.Errorf("velocity must be finite, got %v", *v)
 		}
 	}
+	if r.Collections != nil {
+		if err := ValidateRigidCollections(r.Collections); err != nil {
+			return fmt.Errorf("collections: %w", err)
+		}
+	}
 	return nil
+}
+
+// ValidateRigidCollections checks a non-empty list of collision collections, each in [1, RigidCollections].
+func ValidateRigidCollections(c []int) error {
+	if len(c) == 0 {
+		return errors.New("needs at least one collection")
+	}
+	for _, n := range c {
+		if n < 1 || n > RigidCollections {
+			return fmt.Errorf("collection %d is outside 1 to %d", n, RigidCollections)
+		}
+	}
+	return nil
+}
+
+// rigidLayer is the physics3d layer of collections; using it as both layer and mask makes two bodies collide exactly when they share a collection.
+func rigidLayer(c []int) physics3d.LayerMask {
+	if len(c) == 0 {
+		return physics3d.LayerBit(0)
+	}
+	var m physics3d.LayerMask
+	for _, n := range c {
+		m |= physics3d.LayerBit(uint(n - 1))
+	}
+	return m
 }
 
 func finite3(v [3]float64) bool {
@@ -209,6 +247,9 @@ func (r RigidBodyRule) apply(s *RigidBodySettings) {
 	if r.Deactivation != nil {
 		s.Deactivation = *r.Deactivation
 	}
+	if r.Collections != nil {
+		s.Collections = slices.Clone(r.Collections)
+	}
 }
 
 // RigidBodyOptions configures BakeRigidBodies: Defaults apply to every node before Rules.
@@ -240,17 +281,21 @@ type RigidBodyOptions struct {
 
 // RigidBodyReport is one simulated node.
 type RigidBodyReport struct {
-	Name     string     `json:"name"`
-	Type     string     `json:"type"`
-	Shape    string     `json:"shape"`
-	Mass     float64    `json:"mass,omitempty"`
-	Animated bool       `json:"animated,omitempty"`
-	Keyed    bool       `json:"keyed"`
-	Sleeping bool       `json:"sleeping,omitempty"`
-	SleptAt  int        `json:"sleptAtFrame,omitempty"`
-	Start    [3]float64 `json:"start"`
-	End      [3]float64 `json:"end"`
-	EndRot   [4]float64 `json:"endRotation"`
+	Name     string  `json:"name"`
+	Type     string  `json:"type"`
+	Shape    string  `json:"shape"`
+	Mass     float64 `json:"mass,omitempty"`
+	Animated bool    `json:"animated,omitempty"`
+	Keyed    bool    `json:"keyed"`
+	Sleeping bool    `json:"sleeping,omitempty"`
+	SleptAt  int     `json:"sleptAtFrame,omitempty"`
+	// Collections appear only when a body is not in collection 1 alone.
+	Collections []int `json:"collections,omitempty"`
+	// Pieces is how many convex hulls a compound shape has.
+	Pieces int        `json:"pieces,omitempty"`
+	Start  [3]float64 `json:"start"`
+	End    [3]float64 `json:"end"`
+	EndRot [4]float64 `json:"endRotation"`
 }
 
 // RigidBodyBake is a baked simulation: the clip with every active body's translation and rotation keys, and what each node did.
@@ -273,6 +318,8 @@ type rigidNode struct {
 	node  *scene3d.Node
 	verts [][3]float64 // world space
 	tris  [][3]uint32
+	// pieces are the [start, end) ranges of verts each drawing node beneath it contributed, in draw order; a compound shape fits one hull per piece.
+	pieces [][2]int
 }
 
 // rigidNodes returns the scene's candidate bodies in draw order: each drawing node with no drawing ancestor, so a model's glTF nodes and a scene's objects become bodies alike, and a drawing child moves with its parent.
@@ -311,6 +358,7 @@ func rigidNodes(b *scenemodel.Built) []*rigidNode {
 			byNode[top] = rn
 			out = append(out, rn)
 		}
+		start := len(rn.verts)
 		for pi := range d.Parts {
 			mesh := d.Parts[pi].Mesh
 			world := partWorldPositions(d, pi, &jm)
@@ -333,6 +381,9 @@ func rigidNodes(b *scenemodel.Built) []*rigidNode {
 				rn.tris = append(rn.tris, [3]uint32{base + uint32(i0), base + uint32(i1), base + uint32(i2)})
 			}
 		}
+		if end := len(rn.verts); end > start {
+			rn.pieces = append(rn.pieces, [2]int{start, end})
+		}
 	}
 	return out
 }
@@ -344,6 +395,7 @@ type rigidSim struct {
 	// shape is the resolved shape; offset is the body origin (its centre of mass) in the node's unscaled frame.
 	shape  string
 	offset physics3d.Vec3
+	pieces int
 	body   *physics3d.Body
 	// parent is the rest world transform of the node's parent, which local keys are relative to.
 	parent  math3d.Transform
@@ -408,6 +460,26 @@ func rigidShape(kind string, local []physics3d.Vec3) (physics3d.Shape, physics3d
 		half = physics3d.Vec3{X: max(half.X, rigidMinHalf), Y: max(half.Y, rigidMinHalf), Z: max(half.Z, rigidMinHalf)}
 		return physics3d.BoxShape(physics3d.Box{HalfExtents: half}), center, RigidShapeBox, nil
 	}
+}
+
+// rigidCompound fits one convex hull to each piece of local, points in the node's unscaled world frame, and returns them as a compound shape whose origin is its centre of mass, with that origin in the frame and the hull count. Pieces share the body's mass by volume.
+func rigidCompound(local []physics3d.Vec3, pieces [][2]int) (physics3d.Shape, physics3d.Vec3, int, error) {
+	children := make([]physics3d.CompoundChild, 0, len(pieces))
+	for _, pc := range pieces {
+		hull, off, _, err := rigidShape(RigidShapeConvex, local[pc[0]:pc[1]])
+		if err != nil {
+			return physics3d.Shape{}, physics3d.Vec3{}, 0, err
+		}
+		children = append(children, physics3d.CompoundChild{Shape: hull, Offset: off, Rot: physics3d.QuatIdentity()})
+	}
+	if len(children) == 0 {
+		return physics3d.Shape{}, physics3d.Vec3{}, 0, errors.New("compound shape needs geometry")
+	}
+	com := physics3d.ComputeCompoundMassProperties(children, 1).CenterOfMass
+	for i := range children {
+		children[i].Offset = children[i].Offset.Sub(com)
+	}
+	return physics3d.CompoundShape(children...), com, len(children), nil
 }
 
 // blenderDamping converts Blender's damping, the fraction of velocity lost per second, into physics3d's per-substep 1/(1+d*dt) factor at substep h.
@@ -493,6 +565,8 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	if opts.Ground {
 		g := physics3d.NewStaticBody(physics3d.BoxShape(physics3d.Box{HalfExtents: physics3d.Vec3{X: rigidGroundHalf, Y: 1, Z: rigidGroundHalf}}), physics3d.Vec3{Y: float32(opts.GroundY) - 1})
 		g.Tag = "ground"
+		// The ground stands in for the world's floor, so every collection lands on it.
+		g.Layer, g.Mask = physics3d.LayerAll, physics3d.LayerAll
 		g.Friction = float32(opts.Defaults.Friction)
 		g.Restitution = float32(opts.Defaults.Bounciness)
 		w.AddBody(g)
@@ -522,6 +596,8 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 			tm.Tag = s.rn.name
 			tm.Friction = float32(s.set.Friction)
 			tm.Restitution = float32(s.set.Bounciness)
+			tm.Layer = rigidLayer(s.set.Collections)
+			tm.Mask = tm.Layer
 			w.AddTriMesh(tm)
 			s.shape = RigidShapeMesh
 			bake.Passive++
@@ -531,7 +607,18 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 		for i, v := range s.rn.verts {
 			local[i] = inv.RotateVec(rigidVec(v).Sub(origin))
 		}
-		shape, off, kind, err := rigidShape(s.set.Shape, local)
+		var (
+			shape physics3d.Shape
+			off   physics3d.Vec3
+			kind  string
+			err   error
+		)
+		if s.set.Shape == RigidShapeCompound {
+			shape, off, s.pieces, err = rigidCompound(local, s.rn.pieces)
+			kind = RigidShapeCompound
+		} else {
+			shape, off, kind, err = rigidShape(s.set.Shape, local)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("scene: rigidbody %q: %w", s.rn.name, err)
 		}
@@ -558,6 +645,8 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 		b.Rot = rot
 		b.Friction = float32(s.set.Friction)
 		b.Restitution = float32(s.set.Bounciness)
+		b.Layer = rigidLayer(s.set.Collections)
+		b.Mask = b.Layer
 		s.body = w.AddBody(b)
 	}
 	if bake.Active == 0 {
@@ -673,7 +762,10 @@ func BakeRigidBodies(sc *Scene, opts RigidBodyOptions) (*RigidBodyBake, error) {
 	bake.Animation = scenemodel.GLBAnimation{Name: opts.ClipName, Times: times}
 	allAsleep := true
 	for _, s := range sims {
-		r := RigidBodyReport{Name: s.rn.name, Type: s.set.Type, Shape: s.shape, Animated: s.set.Animated}
+		r := RigidBodyReport{Name: s.rn.name, Type: s.set.Type, Shape: s.shape, Animated: s.set.Animated, Pieces: s.pieces}
+		if c := s.set.Collections; len(c) > 0 && !slices.Equal(c, []int{1}) {
+			r.Collections = c
+		}
 		wt := s.rn.node.WorldTransform()
 		r.Start = [3]float64{round6(float64(wt.Pos.X)), round6(float64(wt.Pos.Y)), round6(float64(wt.Pos.Z))}
 		r.End = r.Start
