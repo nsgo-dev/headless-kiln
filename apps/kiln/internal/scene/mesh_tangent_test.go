@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
-// TestModifiersKeepGLTFTangentHandedness builds a normal-mapped sphere through NSGo Game, which gives the part the tangents its renderer shades the normal map with (W negated from GenerateTangents' convention), and checks that a modifier that only moves the mesh regenerates the same tangents, W included, so kiln mesh exports TANGENT with glTF's handedness.
+// TestModifiersKeepGLTFTangentHandedness builds a normal-mapped sphere through NSGo Game, which gives the part the tangents its renderer shades the normal map with (W negated from GenerateTangents' convention), and checks that a modifier that only moves the mesh regenerates MikkTSpace tangents with the handedness NSGo Game shades with, so kiln mesh exports TANGENT with glTF's handedness.
 func TestModifiersKeepGLTFTangentHandedness(t *testing.T) {
 	dir := t.TempDir()
 	img := image.NewNRGBA(image.Rect(0, 0, 4, 4))
@@ -48,21 +48,28 @@ func TestModifiersKeepGLTFTangentHandedness(t *testing.T) {
 	if part < 0 || len(d.Parts[part].Mesh.Tangents) == 0 {
 		t.Fatal("the normal-mapped sphere has no tangents")
 	}
-	want := append([]math3d.Vec4(nil), d.Parts[part].Mesh.Tangents...)
+	built := append([]math3d.Vec4(nil), d.Parts[part].Mesh.Tangents...)
+	orig := d.Parts[part].Mesh
+	want, _ := MikkTSpace(orig.Positions, orig.Normals, orig.UVs, orig.Indices)
 	if _, err := ApplyMeshModifiers(s.Built, MeshProcessOptions{Ground: true}); err != nil {
 		t.Fatal(err)
 	}
-	got := s.Built.Drawables[0].Parts[part].Mesh.Tangents
+	m := s.Built.Drawables[0].Parts[part].Mesh
+	got := m.Tangents
 	if len(got) != len(want) {
 		t.Fatalf("%d tangents after -ground, want %d", len(got), len(want))
 	}
 	for i := range want {
 		g, w := got[i], want[i]
 		if g.W != w.W {
-			t.Fatalf("tangent %d W = %v after -ground, want %v as NSGo Game shades it", i, g.W, w.W)
+			t.Fatalf("tangent %d W = %v after -ground, want MikkTSpace's %v", i, g.W, w.W)
 		}
 		if dx, dy, dz := g.X-w.X, g.Y-w.Y, g.Z-w.Z; dx*dx+dy*dy+dz*dz > 1e-8 {
 			t.Fatalf("tangent %d = %v after -ground, want %v", i, g, w)
+		}
+		// Away from the poles, where NSGo Game's GenerateTangents flips the sign of the pole vertices, the handedness is the one NSGo Game shades with.
+		if n := m.Normals[i]; n.Y*n.Y < 0.998 && g.W != built[i].W {
+			t.Fatalf("tangent %d W = %v after -ground, want %v as NSGo Game shades it", i, g.W, built[i].W)
 		}
 	}
 }

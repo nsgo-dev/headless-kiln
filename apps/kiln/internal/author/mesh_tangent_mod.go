@@ -25,8 +25,7 @@ const (
 
 // MeshTangentOptions configures ComputeMeshTangentBuilt and ComputeMeshTangentGLB.
 type MeshTangentOptions struct {
-	// WeightMode selects per-triangle tangent/bitangent accumulation weighting:
-	// "angle" (default, corner angle), "area" (triangle area), or "uniform" (equal weight).
+	// WeightMode selects per-triangle tangent/bitangent accumulation weighting: "angle" (default, MikkTSpace), "area" (triangle area), or "uniform" (equal weight).
 	WeightMode string
 	// FlipHandedness negates the output handedness sign w (+1 <-> -1) for engines
 	// expecting the opposite bitangent sign convention.
@@ -43,8 +42,7 @@ type MeshTangentOptions struct {
 	SplitAngle float64
 }
 
-// DefaultMeshTangentOptions returns the default glTF 2.0 Lengyel/MikkTSpace-compatible
-// tangent-space generation options.
+// DefaultMeshTangentOptions returns the default options, which compute MikkTSpace tangents (see scene.MikkTSpace).
 func DefaultMeshTangentOptions() MeshTangentOptions {
 	return MeshTangentOptions{
 		WeightMode:       mtanModDefaultWeight,
@@ -95,8 +93,7 @@ func mtanModNormalizeOptions(opts *MeshTangentOptions) error {
 	return nil
 }
 
-// ComputeMeshTangentBuilt computes Gram-Schmidt orthogonalized per-vertex glTF 2.0
-// TANGENT (Vec4 with handedness w in {-1, +1}) attributes across every submesh of b in place.
+// ComputeMeshTangentBuilt computes per-vertex glTF 2.0 TANGENT (Vec4 with handedness w in {-1, +1}, +1 for UVs laid out as glTF reads an image) attributes across every submesh of b in place: MikkTSpace's with the default angle weighting and split angle, Gram-Schmidt orthogonalized UV-derivative tangents for the area and uniform weightings or a narrower split angle.
 func ComputeMeshTangentBuilt(b *scenemodel.Built, opts MeshTangentOptions) (MeshTangentReport, error) {
 	if b == nil {
 		return MeshTangentReport{}, errors.New("meshtangent: nil built scene")
@@ -223,6 +220,41 @@ func mtanModComputeMesh(m *render3d.Mesh, opts MeshTangentOptions, rep *MeshTang
 		uvs = m.UVs
 	}
 	hasUVs := len(uvs) == n
+
+	if opts.WeightMode == "angle" && opts.SplitAngle >= 180.0-1e-6 && hasUVs && m.Validate() == nil {
+		out, _ := scene.MikkTSpace(m.Positions, m.Normals, uvs, m.Indices)
+		for i := range out {
+			if opts.FlipHandedness {
+				out[i].W = -out[i].W
+			}
+			if rep != nil {
+				if out[i].W > 0 {
+					rep.RightHandedCount++
+				} else {
+					rep.LeftHandedCount++
+				}
+			}
+			if orthoSum != nil && orthoCount != nil {
+				n32, okN := mtanModNormalize3(mtanModVec3To64(m.Normals[i]))
+				t32, okT := mtanModNormalize3([3]float64{float64(out[i].X), float64(out[i].Y), float64(out[i].Z)})
+				if okN && okT {
+					*orthoSum += math.Abs(mtanModDot3(n32, t32))
+					*orthoCount++
+				}
+			}
+		}
+		if rep != nil {
+			for t := range tc {
+				i0, i1, i2 := mtanModTriIndices(m, t)
+				a, b, c := uvs[i0], uvs[i1], uvs[i2]
+				if det := float64(b.X-a.X)*float64(c.Y-a.Y) - float64(c.X-a.X)*float64(b.Y-a.Y); math.Abs(det) <= mtanModDetEps {
+					rep.DegenerateUVCount++
+				}
+			}
+		}
+		m.Tangents = out
+		return
+	}
 
 	tan1 := make([][3]float64, n)
 	tan2 := make([][3]float64, n)
@@ -372,10 +404,11 @@ func mtanModComputeMesh(m *render3d.Mesh, opts MeshTangentOptions, rep *MeshTang
 			w = 1.0
 		} else {
 			c := mtanModCross3(nv, tOrtho)
+			// glTF's bitangent, cross(N, T) * w, points up the image, against the accumulated +V direction.
 			if mtanModDot3(c, bAcc) < 0 {
-				w = -1.0
-			} else {
 				w = 1.0
+			} else {
+				w = -1.0
 			}
 		}
 		if opts.FlipHandedness {

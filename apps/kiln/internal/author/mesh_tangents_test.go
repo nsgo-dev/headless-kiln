@@ -17,18 +17,19 @@ import (
 )
 
 func mtanTestQuadMesh(mirroredUV bool) render3d.Mesh {
+	// glTF layout: V runs down the image, against +Y.
 	uvs := []math3d.Vec2{
-		{X: 0, Y: 0},
-		{X: 1, Y: 0},
-		{X: 1, Y: 1},
 		{X: 0, Y: 1},
+		{X: 1, Y: 1},
+		{X: 1, Y: 0},
+		{X: 0, Y: 0},
 	}
 	if mirroredUV {
 		uvs = []math3d.Vec2{
-			{X: 1, Y: 0},
-			{X: 0, Y: 0},
-			{X: 0, Y: 1},
 			{X: 1, Y: 1},
+			{X: 0, Y: 1},
+			{X: 0, Y: 0},
+			{X: 1, Y: 0},
 		}
 	}
 	return render3d.Mesh{

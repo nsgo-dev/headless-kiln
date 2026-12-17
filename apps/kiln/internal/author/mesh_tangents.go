@@ -24,9 +24,7 @@ const (
 
 // MeshTangentsOptions configures ComputeMeshTangentsBuilt and ComputeMeshTangentsGLB.
 type MeshTangentsOptions struct {
-	// AngleWeight weights each triangle's tangent and bitangent contribution by its
-	// vertex corner angle (default true), matching MikkTSpace smooth-surface behavior.
-	// When false, contributions are weighted by triangle area.
+	// AngleWeight computes MikkTSpace tangents (default true), the ones Blender, Substance, Unreal and Unity bake and shade normal maps with. When false, area-weighted UV-derivative tangents are Gram-Schmidt orthogonalized against each normal.
 	AngleWeight bool
 	// FlipHandedness negates the output w handedness sign (+1 <-> -1) for DirectX vs OpenGL conventions.
 	FlipHandedness bool
@@ -64,9 +62,7 @@ type MeshTangentsReport struct {
 	MaxOrthoError     float64 `json:"maxOrthoError"`
 }
 
-// ComputeMeshTangentsBuilt computes orthogonalized glTF 2.0 per-vertex TANGENT (Vec4)
-// attributes across every primitive of b in place using UV-derivative accumulation and
-// Gram-Schmidt orthogonalization against each vertex's normal.
+// ComputeMeshTangentsBuilt computes glTF 2.0 per-vertex TANGENT (Vec4) attributes across every primitive of b in place: MikkTSpace's by default (see scene.MikkTSpace), area-weighted Gram-Schmidt tangents when opts.AngleWeight is false. W follows glTF and NSGo Game: +1 for UVs laid out as glTF reads an image, -1 where they are mirrored.
 // All positions, UVs, vertex colors, materials, skinning weights/joints, and triangle
 // indices are preserved.
 func ComputeMeshTangentsBuilt(b *scenemodel.Built, opts MeshTangentsOptions) (MeshTangentsReport, error) {
@@ -290,9 +286,24 @@ func mtanComputeMeshTangents(m *render3d.Mesh, opts MeshTangentsOptions, rep *Me
 		mtanRecomputeNormals(m, tc)
 	}
 
+	hasUVs := len(m.UVs) == n
+	if opts.AngleWeight && hasUVs && m.Validate() == nil {
+		tangents, unassigned := scene.MikkTSpace(m.Positions, m.Normals, m.UVs, m.Indices)
+		if opts.FlipHandedness {
+			for i := range tangents {
+				tangents[i].W = -tangents[i].W
+			}
+		}
+		m.Tangents = tangents
+		if rep != nil {
+			rep.FallbackVertices += unassigned
+			mtanAccumExistingStats(m, rep)
+		}
+		return
+	}
+
 	tan1 := make([][3]float64, n)
 	tan2 := make([][3]float64, n)
-	hasUVs := len(m.UVs) == n
 
 	if hasUVs && tc > 0 {
 		for t := range tc {
@@ -400,10 +411,11 @@ func mtanComputeMeshTangents(m *render3d.Mesh, opts MeshTangentsOptions, rep *Me
 				rep.FallbackVertices++
 			}
 		} else {
+			// glTF's bitangent, cross(N, T) * w, points up the image, against the accumulated +V direction.
 			if mtanDot3(mtanCross3(nv, tUnit), bAccum) < 0 {
-				w = -1.0
-			} else {
 				w = 1.0
+			} else {
+				w = -1.0
 			}
 		}
 

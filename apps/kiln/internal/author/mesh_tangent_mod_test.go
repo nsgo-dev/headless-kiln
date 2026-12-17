@@ -54,10 +54,10 @@ func mtanModTestQuad(mirrored bool) render3d.Mesh {
 			{X: 0, Y: 0, Z: 1},
 		},
 		UVs: []math3d.Vec2{
-			{X: u0, Y: 0},
-			{X: u1, Y: 0},
-			{X: u1, Y: 1},
 			{X: u0, Y: 1},
+			{X: u1, Y: 1},
+			{X: u1, Y: 0},
+			{X: u0, Y: 0},
 		},
 		Indices: []uint32{0, 1, 2, 0, 2, 3},
 	}
@@ -76,7 +76,7 @@ func mtanModTestUnitCube() render3d.Mesh {
 		{n: math3d.Vec3{Y: 1}, p: [4]math3d.Vec3{{X: 0, Y: 1, Z: 1}, {X: 1, Y: 1, Z: 1}, {X: 1, Y: 1, Z: 0}, {X: 0, Y: 1, Z: 0}}},
 		{n: math3d.Vec3{Y: -1}, p: [4]math3d.Vec3{{X: 0, Y: 0, Z: 0}, {X: 1, Y: 0, Z: 0}, {X: 1, Y: 0, Z: 1}, {X: 0, Y: 0, Z: 1}}},
 	}
-	uvsQuad := [4]math3d.Vec2{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: 1}, {X: 0, Y: 1}}
+	uvsQuad := [4]math3d.Vec2{{X: 0, Y: 1}, {X: 1, Y: 1}, {X: 1, Y: 0}, {X: 0, Y: 0}} // glTF layout: V runs down the image, against +Y
 	var pos, norm []math3d.Vec3
 	var uvs []math3d.Vec2
 	var idx []uint32
