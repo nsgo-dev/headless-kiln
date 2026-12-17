@@ -8582,6 +8582,27 @@ kiln realize [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output .glb file (default out/\<name>-realized.glb) |
 
+## kiln animpropagate
+
+Copy the pose of selected joints at one time onto later keys of a clip (Blender's Propagate Pose), or clear keys to the rest pose (Clear Transforms).
+
+```sh
+kiln animpropagate [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-at times` |  | mode keys: comma-separated key times in seconds, like Blender's selected keyframes or markers |
+| `-channels paths` | `all` | comma-separated paths to edit: translation, rotation, scale, weights, or all |
+| `-clip name` |  | animation clip name to edit (required when the GLB has more than one clip) |
+| `-joints names` |  | comma-separated node names to edit (all nodes when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode string` | `held` | keys to edit after -time: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at) |
+| `-o file` |  | output file (.glb), required |
+| `-rest` |  | write the joints' rest transform and default morph weights instead of the pose at -time, on the key at -time and the selected keys |
+| `-time seconds` |  | source pose time in seconds; its key is inserted when missing so the pose holds there too (optional only for -rest -mode keys) |
+| `-to seconds` |  | mode to: last key time in seconds, inclusive |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
