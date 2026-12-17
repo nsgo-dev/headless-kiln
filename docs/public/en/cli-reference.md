@@ -3866,10 +3866,12 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-bisect` |  | clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles |
 | `-flip-u` |  | flip mirrored UV.u coordinate as 1 - u |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-mirror-groups` |  | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; without it the mirrored half follows the original side's bones |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-mirrored.glb) |
 | `-plane-offset offset` |  | symmetry plane offset along -axis in metres |
 | `-side side` | `+` | kept side of the symmetry plane when bisecting: + or - |
-| `-tol tolerance` | `0.001` | maximum vertex pairing asymmetry tolerance in metres for -audit |
+| `-snap` |  | Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tol, and vertices within -tol of the plane onto it, keeping topology and every other attribute |
+| `-tol tolerance` | `0.001` | maximum vertex pairing asymmetry tolerance in metres for -audit and -snap |
 | `-uv-offset-u offset` |  | add offset to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts) |
 | `-weld-eps eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
 

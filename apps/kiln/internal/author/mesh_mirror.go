@@ -11,6 +11,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const (
@@ -85,6 +88,8 @@ type MirrorOptions struct {
 	WeldEpsilon float64
 	FlipU       bool
 	UVOffsetU   float64
+	// MirrorGroups binds the mirrored copy of a skinned part to the opposite-side joints, as Blender's Mirror modifier Vertex Groups option, so a mirrored left arm follows the left arm bones.
+	MirrorGroups bool
 }
 
 func (o *MirrorOptions) normalize() error {
@@ -128,6 +133,13 @@ type MirrorReport struct {
 	DiscardedTriangles int         `json:"discardedTriangles"`
 	MirroredTriangles  int         `json:"mirroredTriangles"`
 	WeldedVertices     int         `json:"weldedVertices"`
+	MirrorGroups       bool        `json:"mirrorGroups,omitempty"`
+	// SkinnedParts counts the mirrored parts that carry joint influences.
+	SkinnedParts int `json:"skinnedParts,omitempty"`
+	// BonePairs counts the left/right joint pairs found across the distinct skins of the mirrored parts when MirrorGroups is set.
+	BonePairs int `json:"bonePairs,omitempty"`
+	// RemappedVertices counts the mirrored vertices whose influences moved to opposite-side joints.
+	RemappedVertices int `json:"remappedVertices,omitempty"`
 }
 
 // SymmetryAuditOptions configures AuditMeshSymmetry and AuditBuiltSymmetry.
@@ -174,7 +186,7 @@ func MirrorMesh(m render3d.Mesh, opts MirrorOptions) (render3d.Mesh, MirrorRepor
 		return render3d.Mesh{}, MirrorReport{}, err
 	}
 	sm := newSeamMesh(m, nil, nil)
-	rep := mirrorSeamMesh(&sm, opts)
+	rep := mirrorSeamMesh(&sm, opts, nil)
 	rep.Parts = 1
 	out, _, _ := sm.toMesh()
 	return out, rep, nil
@@ -189,14 +201,16 @@ func MirrorBuilt(b *scenemodel.Built, opts MirrorOptions) (MirrorReport, error) 
 		return MirrorReport{}, err
 	}
 	total := MirrorReport{
-		Axis:        opts.Axis,
-		Side:        opts.Side,
-		PlaneOffset: opts.PlaneOffset,
-		Bisect:      opts.Bisect,
-		WeldEpsilon: opts.WeldEpsilon,
-		FlipU:       opts.FlipU,
-		UVOffsetU:   opts.UVOffsetU,
+		Axis:         opts.Axis,
+		Side:         opts.Side,
+		PlaneOffset:  opts.PlaneOffset,
+		Bisect:       opts.Bisect,
+		WeldEpsilon:  opts.WeldEpsilon,
+		FlipU:        opts.FlipU,
+		UVOffsetU:    opts.UVOffsetU,
+		MirrorGroups: opts.MirrorGroups,
 	}
+	jointMaps := map[*scenemodel.Skin][]uint16{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !uvNodeChainVisible(d.Node) {
 			continue
@@ -206,8 +220,22 @@ func MirrorBuilt(b *scenemodel.Built, opts MirrorOptions) (MirrorReport, error) 
 			if len(p.Mesh.Positions) == 0 {
 				continue
 			}
+			var jointMap []uint16
+			if p.Skin != nil {
+				total.SkinnedParts++
+				if opts.MirrorGroups && d.Skin != nil {
+					jm, ok := jointMaps[d.Skin]
+					if !ok {
+						var pairs int
+						jm, pairs = scene.MirrorJointMap(d.Skin, mirrorJointPartners)
+						jointMaps[d.Skin] = jm
+						total.BonePairs += pairs
+					}
+					jointMap = jm
+				}
+			}
 			sm := newSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep := mirrorSeamMesh(&sm, opts)
+			rep := mirrorSeamMesh(&sm, opts, jointMap)
 			p.Mesh, p.VertexColors, p.Skin = sm.toMesh()
 
 			total.Parts++
@@ -223,12 +251,20 @@ func MirrorBuilt(b *scenemodel.Built, opts MirrorOptions) (MirrorReport, error) 
 			total.DiscardedTriangles += rep.DiscardedTriangles
 			total.MirroredTriangles += rep.MirroredTriangles
 			total.WeldedVertices += rep.WeldedVertices
+			total.RemappedVertices += rep.RemappedVertices
 		}
 	}
 	return total, nil
 }
 
-func mirrorSeamMesh(sm *seamMesh, opts MirrorOptions) MirrorReport {
+// mirrorJointPartners pairs a skin's joints by humanoid role before scene.MirrorJointMap falls back to side markers in their names.
+func mirrorJointPartners(names []string) []int {
+	p, _ := anim.MirrorJointPartners(names)
+	return p
+}
+
+// mirrorSeamMesh mirrors sm in place; jointMap, when set, maps each joint to its opposite-side joint for the mirrored copy's influences.
+func mirrorSeamMesh(sm *seamMesh, opts MirrorOptions, jointMap []uint16) MirrorReport {
 	rep := MirrorReport{
 		Axis:        opts.Axis,
 		Side:        opts.Side,
@@ -296,6 +332,9 @@ func mirrorSeamMesh(sm *seamMesh, opts MirrorOptions) MirrorReport {
 		mp := setVec3Axis(p, axisIdx, float32(2*opts.PlaneOffset-coord))
 		mi := sm.appendMirroredVertex(uint32(i), mp, axisIdx, hasUV, muv, opts.FlipU)
 		mirrorMap[i] = mi
+		if jointMap != nil && sm.skin != nil && mirrorRemapJoints(&sm.skin.Joints[mi], sm.skin.Weights[mi], jointMap) {
+			rep.RemappedVertices++
+		}
 	}
 
 	for ti := range origTCount {
@@ -316,6 +355,20 @@ func mirrorSeamMesh(sm *seamMesh, opts MirrorOptions) MirrorReport {
 
 	rep.After = measureSeamMetrics(sm)
 	return rep
+}
+
+// mirrorRemapJoints moves the weighted influences of j to their opposite-side joints and reports whether any moved; zero-weight slots and joints outside jointMap stay as they are.
+func mirrorRemapJoints(j *[4]uint16, w math3d.Vec4, jointMap []uint16) bool {
+	ws := [4]float32{w.X, w.Y, w.Z, w.W}
+	moved := false
+	for k, ji := range j {
+		if ws[k] == 0 || int(ji) >= len(jointMap) || jointMap[ji] == ji {
+			continue
+		}
+		j[k] = jointMap[ji]
+		moved = true
+	}
+	return moved
 }
 
 func (sm *seamMesh) appendMirroredVertex(src uint32, mirroredPos math3d.Vec3, axisIdx int, hasUV bool, mirroredUV math3d.Vec2, flipU bool) uint32 {
@@ -800,6 +853,7 @@ func auditPointSetSymmetry(pts [][3]float64, opts SymmetryAuditOptions) Symmetry
 // mirrorKDNode is a compact flat-array 3D KD-tree node for exact nearest-neighbor symmetry queries.
 type mirrorKDNode struct {
 	point [3]float64
+	index int
 	axis  int
 	left  int
 	right int
@@ -842,6 +896,7 @@ func buildMirrorKDTree(pts [][3]float64) mirrorKDTree {
 		nodeIdx := len(tree.nodes)
 		tree.nodes = append(tree.nodes, mirrorKDNode{
 			point: pts[sub[mid]],
+			index: sub[mid],
 			axis:  axis,
 			left:  -1,
 			right: -1,
@@ -854,6 +909,37 @@ func buildMirrorKDTree(pts [][3]float64) mirrorKDTree {
 	}
 	tree.root = build(indices, 0)
 	return tree
+}
+
+// nearest returns the index of the point closest to target, the lowest index among equally close points, and its squared distance, or -1 and +Inf for an empty tree.
+func (t *mirrorKDTree) nearest(target [3]float64) (int, float64) {
+	bestIdx, bestSq := -1, math.Inf(1)
+	var search func(idx int)
+	search = func(idx int) {
+		if idx < 0 {
+			return
+		}
+		n := &t.nodes[idx]
+		dx := target[0] - n.point[0]
+		dy := target[1] - n.point[1]
+		dz := target[2] - n.point[2]
+		dSq := dx*dx + dy*dy + dz*dz
+		if dSq < bestSq || (dSq == bestSq && n.index < bestIdx) {
+			bestIdx, bestSq = n.index, dSq
+		}
+		diff := target[n.axis] - n.point[n.axis]
+		near, far := n.left, n.right
+		if diff > 0 {
+			near, far = n.right, n.left
+		}
+		search(near)
+		// Equal distances may sit across the split, so search it too to keep the lowest index.
+		if diff*diff <= bestSq {
+			search(far)
+		}
+	}
+	search(t.root)
+	return bestIdx, bestSq
 }
 
 func (t *mirrorKDTree) nearestDistSq(target [3]float64) float64 {

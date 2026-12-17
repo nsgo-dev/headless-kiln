@@ -31,7 +31,8 @@ type mirrorOpResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
-	author.MirrorReport
+	*author.MirrorReport
+	Snap *author.SymmetrySnapReport `json:"snap,omitempty"`
 }
 
 type mirrorAuditResult struct {
@@ -50,6 +51,8 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		weldEps     float64
 		flipU       bool
 		uvOffsetU   float64
+		groups      bool
+		snap        bool
 		audit       bool
 		tol         float64
 		out         string
@@ -62,8 +65,10 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&weldEps, "weld-eps", author.DefaultMirrorWeldEpsilon, "weld centerline seam vertices within `eps` metres (negative disables centerline welding)")
 	fs.BoolVar(&flipU, "flip-u", false, "flip mirrored UV.u coordinate as 1 - u")
 	fs.Float64Var(&uvOffsetU, "uv-offset-u", 0, "add `offset` to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts)")
+	fs.BoolVar(&groups, "mirror-groups", false, "bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, _L/_R, Left/Right), as the Mirror modifier's Vertex Groups option; without it the mirrored half follows the original side's bones")
+	fs.BoolVar(&snap, "snap", false, "Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tol, and vertices within -tol of the plane onto it, keeping topology and every other attribute")
 	fs.BoolVar(&audit, "audit", false, "audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol")
-	fs.Float64Var(&tol, "tol", author.DefaultMirrorAuditTolerance, "maximum vertex pairing asymmetry `tolerance` in metres for -audit")
+	fs.Float64Var(&tol, "tol", author.DefaultMirrorAuditTolerance, "maximum vertex pairing asymmetry `tolerance` in metres for -audit and -snap")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-mirrored.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -90,6 +95,15 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(tol) || math.IsInf(tol, 0) || tol < 0 {
 			return usagef("-tol must be >= 0, got %v", tol)
+		}
+		if audit && snap {
+			return usagef("-snap cannot be combined with -audit")
+		}
+		if audit && groups {
+			return usagef("-mirror-groups cannot be combined with -audit")
+		}
+		if snap && (bisect || groups || flipU || uvOffsetU != 0) {
+			return usagef("-snap moves vertices without mirroring; drop -bisect, -mirror-groups, -flip-u and -uv-offset-u")
 		}
 		if audit && out != "" {
 			return usagef("-o cannot be combined with -audit")
@@ -147,8 +161,12 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !isMeshModel(inPath) {
 			stem = sceneBase(inPath)
 		}
+		mode, suffix := "mirror", "-mirrored.glb"
+		if snap {
+			mode, suffix = "snap", "-snapped.glb"
+		}
 		if out == "" {
-			out = filepath.Join("out", stem+"-mirrored.glb")
+			out = filepath.Join("out", stem+suffix)
 		}
 		format, ok := meshFormat(out)
 		if !ok {
@@ -158,7 +176,7 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc := mirrorOpResult{
 			result: result{Version: jsonVersion, Command: "mirror"},
 			Input:  inPath,
-			Mode:   "mirror",
+			Mode:   mode,
 			Format: format,
 		}
 
@@ -171,19 +189,33 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := author.MirrorBuilt(sc.Built, author.MirrorOptions{
-			Axis:        axis,
-			Side:        side,
-			PlaneOffset: planeOffset,
-			Bisect:      bisect,
-			WeldEpsilon: weldEps,
-			FlipU:       flipU,
-			UVOffsetU:   uvOffsetU,
-		})
-		if err != nil {
-			return err
+		if snap {
+			srep, err := author.SnapBuiltSymmetry(sc.Built, author.SymmetrySnapOptions{
+				Axis:        axis,
+				Side:        side,
+				PlaneOffset: planeOffset,
+				Tolerance:   tol,
+			})
+			if err != nil {
+				return err
+			}
+			doc.Snap = &srep
+		} else {
+			rep, err := author.MirrorBuilt(sc.Built, author.MirrorOptions{
+				Axis:         axis,
+				Side:         side,
+				PlaneOffset:  planeOffset,
+				Bisect:       bisect,
+				WeldEpsilon:  weldEps,
+				FlipU:        flipU,
+				UVOffsetU:    uvOffsetU,
+				MirrorGroups: groups,
+			})
+			if err != nil {
+				return err
+			}
+			doc.MirrorReport = &rep
 		}
-		doc.MirrorReport = rep
 
 		var outBytes []byte
 		var sidecars []scene.MeshFile
@@ -224,14 +256,24 @@ func defineMirror(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.File = out
 		doc.Bytes = len(outBytes)
 
-		if !asJSON {
+		if !asJSON && doc.Snap != nil {
+			sr := doc.Snap
 			fmt.Fprintf(a.stdout,
-				"%s (axis=%s side=%s bisect=%t, verts %d->%d, tris %d->%d, boundary %d->%d, clipped %d, discarded %d, mirrored %d, welded %d, %d bytes)\n",
+				"%s (axis=%s side=%s tol=%.6g, verts %d, snapped %d, centered %d, unmatched %d, max move %.6f m, %d bytes)\n",
+				out, sr.Axis, sr.Side, sr.Tolerance, sr.Vertices, sr.Snapped, sr.Centered, sr.Unmatched, sr.MaxMove, doc.Bytes)
+		} else if !asJSON {
+			rep := doc.MirrorReport
+			groupsNote := ""
+			if rep.MirrorGroups {
+				groupsNote = fmt.Sprintf(", bone pairs %d, remapped %d", rep.BonePairs, rep.RemappedVertices)
+			}
+			fmt.Fprintf(a.stdout,
+				"%s (axis=%s side=%s bisect=%t, verts %d->%d, tris %d->%d, boundary %d->%d, clipped %d, discarded %d, mirrored %d, welded %d%s, %d bytes)\n",
 				out, rep.Axis, rep.Side, rep.Bisect,
 				rep.Before.Vertices, rep.After.Vertices,
 				rep.Before.Triangles, rep.After.Triangles,
 				rep.Before.BoundaryEdges, rep.After.BoundaryEdges,
-				rep.ClippedTriangles, rep.DiscardedTriangles, rep.MirroredTriangles, rep.WeldedVertices, doc.Bytes)
+				rep.ClippedTriangles, rep.DiscardedTriangles, rep.MirroredTriangles, rep.WeldedVertices, groupsNote, doc.Bytes)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
