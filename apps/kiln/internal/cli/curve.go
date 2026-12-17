@@ -96,6 +96,7 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&rigidInstances, "rigid-instances", false, "place rigid unbent instances oriented along the curve tangent instead of bending vertices (with -deform)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fromMesh := defineCurveFromMesh(fs)
 
 	return func(args []string) error {
 		if len(args) > 1 {
@@ -127,8 +128,8 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 				base := filepath.Base(inputPath)
 				spec.Name = strings.TrimSuffix(strings.TrimSuffix(base, ".yaml"), ".curve")
 			}
-		} else if !set["points"] {
-			return usagef("curve needs either a curve YAML file or -points \"x,y,z;...\"")
+		} else if !set["points"] && !set["from-mesh"] {
+			return usagef("curve needs a curve YAML file, -points \"x,y,z;...\" or -from-mesh <model>")
 		}
 
 		if set["points"] {
@@ -143,6 +144,9 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		if set["spline"] || spec.Spline == "" {
 			spec.Spline = spline
+			if !set["spline"] && set["from-mesh"] {
+				spec.Spline = scene.CurveSplinePolyline
+			}
 		}
 		if set["radius"] {
 			spec.Radius = radius
@@ -202,6 +206,10 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		if set["color"] {
 			spec.Color = color
+		}
+
+		if handled, err := fromMesh.run(a, set, spec, inputPath, out, asJSON); handled || err != nil {
+			return err
 		}
 
 		if deformPath == "" {
