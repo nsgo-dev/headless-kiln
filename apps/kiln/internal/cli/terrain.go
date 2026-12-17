@@ -46,6 +46,10 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		resStr        string
 		erode         int
 		erodeRadius   int
+		thermal       int
+		talus         float64
+		flattenSpec   string
+		flattenBlend  float64
 		skirt         float64
 		uvScale       float64
 		splatmapOut   string
@@ -65,6 +69,10 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&resStr, "res", strconv.Itoa(scene.DefaultTerrainRes), fmt.Sprintf("grid vertex resolution `N` or `NxN` (%d-%d per axis)", scene.MinTerrainRes, scene.MaxTerrainRes))
 	fs.IntVar(&erode, "erode", 0, fmt.Sprintf("deterministic hydraulic erosion water droplets `N` (0-%d)", scene.MaxTerrainErodeDroplets))
 	fs.IntVar(&erodeRadius, "erode-radius", scene.DefaultTerrainErodeRadius, fmt.Sprintf("Gaussian hydraulic erosion brush radius in `cells` (1-%d)", scene.MaxTerrainErodeRadius))
+	fs.IntVar(&thermal, "thermal", 0, fmt.Sprintf("thermal erosion passes `N` (0-%d) that slump slopes steeper than -talus into scree", scene.MaxTerrainThermalIterations))
+	fs.Float64Var(&talus, "talus", scene.DefaultTerrainTalusAngle, fmt.Sprintf("steepest stable slope in `degrees` for -thermal (%g-%g)", scene.MinTerrainTalusAngle, scene.MaxTerrainTalusAngle))
+	fs.StringVar(&flattenSpec, "flatten", "", "level gameplay pads `x,z,radius[,height]` in metres, separated by ';' (no height = mean elevation inside the pad)")
+	fs.Float64Var(&flattenBlend, "flatten-blend", scene.DefaultTerrainFlattenBlend, "smoothstep blend ring width in `metres` (>= 0) around each -flatten pad")
 	fs.Float64Var(&skirt, "skirt", 0, "vertical border skirt wall depth in `metres` (>= 0) to hide chunk seams")
 	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultTerrainUVScale, "UV0 scale `factor` across the terrain (> 0; 1 maps [0,1] 1:1 to splatmap)")
 	fs.StringVar(&splatmapOut, "splatmap", "", "optional output RGBA splatmap `.png` (R=grass, G=rock, B=sand, A=snow)")
@@ -98,6 +106,11 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			return usagef("-size: %v", err)
 		}
 
+		pads, err := scene.ParseTerrainFlattenPads(flattenSpec)
+		if err != nil {
+			return usagef("-flatten: %v", err)
+		}
+
 		opts := scene.TerrainOptions{
 			Name:          strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
 			Preset:        scene.TerrainPreset(preset),
@@ -113,6 +126,11 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 			ErodeRadius:   erodeRadius,
 			SkirtDepth:    skirt,
 			UVScale:       uvScale,
+
+			ThermalIterations: thermal,
+			TalusAngle:        talus,
+			FlattenPads:       pads,
+			FlattenBlend:      flattenBlend,
 		}
 
 		if heightmapPath != "" {
@@ -177,6 +195,12 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 				res.Stats.Vertices, res.Stats.Triangles)
 			if res.Stats.ErodeDroplets > 0 {
 				fmt.Fprintf(w, ", %d droplets", res.Stats.ErodeDroplets)
+			}
+			if res.Stats.ThermalIterations > 0 {
+				fmt.Fprintf(w, ", %d thermal passes at %g°", res.Stats.ThermalIterations, res.Stats.TalusAngle)
+			}
+			if n := len(res.Stats.FlattenPads); n > 0 {
+				fmt.Fprintf(w, ", %d flatten pads", n)
 			}
 			if res.Stats.HasSkirt {
 				fmt.Fprintf(w, ", skirt %.1f m", res.Stats.SkirtDepth)
