@@ -186,11 +186,8 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if dropJoint != nil || minWeight > 0 {
-			envelope := scene.ApplyBoneLOD(sc.Built, chain, scene.BoneLODOptions{Drop: dropJoint, MinWeight: float32(minWeight)})
-			for _, obj := range envelope {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODSkipped, Stage: diag.StageMesh, File: inPath, Object: obj, Message: "an envelope skin keeps every joint on every level", Fix: "export the model to .glb and run kiln lodgen on that"})
-			}
-			if chain.Reports[0].Joints == 0 && len(envelope) == 0 {
+			scene.ApplyBoneLOD(sc.Built, chain, scene.BoneLODOptions{Drop: dropJoint, MinWeight: float32(minWeight)})
+			if chain.Reports[0].Joints == 0 {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODSkipped, Stage: diag.StageMesh, File: inPath, Message: "the model has no skin for -bone-lod or -bone-lod-min-weight to drop joints from"})
 			}
 		}

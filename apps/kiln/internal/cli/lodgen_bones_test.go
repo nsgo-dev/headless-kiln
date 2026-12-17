@@ -2,9 +2,12 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -19,8 +22,8 @@ import (
 
 var handRigFingers = []string{"index_01_l", "index_02_l", "thumb_01_l", "thumb_02_l"}
 
-// writeHandRigGLB writes a forearm, palm and two two-joint fingers as one grid up Y, skinned to lowerarm_l, a lowerarm_twist_01_l that weighs 0.02 on the forearm, hand_l, which alone poses the palm (1 <= y <= 2), and the index (x < 0.5) and thumb finger joints above it.
-func writeHandRigGLB(t *testing.T, path string) {
+// writeHandRigGLB writes a forearm, palm and two two-joint fingers as one grid up Y, skinned to lowerarm_l, a lowerarm_twist_01_l that weighs 0.02 on the forearm, hand_l, which alone poses the palm (1 <= y <= 2), and the index (x < 0.5) and thumb finger joints above it. With clip it also writes a "wave" clip that turns hand_l, index_01_l and thumb_01_l.
+func writeHandRigGLB(t *testing.T, path string, clip bool) {
 	t.Helper()
 	root := scene3d.NewNode("main")
 	model := scene3d.NewNode("hand_model")
@@ -93,7 +96,14 @@ func writeHandRigGLB(t *testing.T, path string) {
 		Meshes:    1,
 		Materials: 1,
 	}
-	data, _, err := scene.ExportGLB(b, nil)
+	var anims []scenemodel.GLBAnimation
+	if clip {
+		turn := func(n *scene3d.Node, angle float32) scenemodel.GLBChannel {
+			return scenemodel.GLBChannel{Node: n, Path: scenemodel.GLBPathRotation, Rotations: []math3d.Quat{math3d.QuatIdentity(), math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, angle)}}
+		}
+		anims = []scenemodel.GLBAnimation{{Name: "wave", Times: []float32{0, 1}, Channels: []scenemodel.GLBChannel{turn(hand, 0.4), turn(i1, 0.8), turn(t1, -0.8)}}}
+	}
+	data, _, err := scene.ExportGLB(b, anims)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +154,7 @@ func skinVertex(jm []math3d.Mat4, p math3d.Vec3, js [4]uint16, ws math3d.Vec4) m
 func TestLODGenBoneLOD(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "hand.glb")
-	writeHandRigGLB(t, in)
+	writeHandRigGLB(t, in, false)
 	run := func(out string, extra ...string) lodgenResult {
 		t.Helper()
 		args := append([]string{"lodgen", in, "-ratios", "1,0.6,0.35", "-o", out, "-json"}, extra...)
@@ -299,7 +309,7 @@ func TestLODGenBoneLOD(t *testing.T) {
 func TestLODGenBoneLODUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "hand.glb")
-	writeHandRigGLB(t, in)
+	writeHandRigGLB(t, in, false)
 	for _, extra := range [][]string{
 		{"-bone-lod", "3:fingers"},
 		{"-bone-lod", "0:fingers"},
@@ -313,6 +323,264 @@ func TestLODGenBoneLODUsageErrors(t *testing.T) {
 		args := append([]string{"lodgen", in, "-ratios", "1,0.6,0.35", "-o", filepath.Join(dir, "x.glb")}, extra...)
 		if code, _, stderr := runCapture(t, args...); code != ExitUsage {
 			t.Errorf("%v: exit %d, want %d\n%s", extra, code, ExitUsage, stderr)
+		}
+	}
+}
+
+// glbSkeleton returns the parent name of every node of the binary glTF at path by node name, and the target node names of each animation's channels.
+func glbSkeleton(t *testing.T, path string) (map[string]string, [][]string) {
+	t.Helper()
+	g, err := gltf.Load(mustRead(t, path), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parents := map[string]string{}
+	for _, n := range g.Nodes {
+		parents[n.Name] = ""
+	}
+	for _, n := range g.Nodes {
+		for _, c := range n.Children {
+			parents[g.Nodes[c].Name] = n.Name
+		}
+	}
+	var clips [][]string
+	for _, a := range g.Animations {
+		var targets []string
+		for _, ch := range a.Channels {
+			targets = append(targets, g.Nodes[ch.TargetNode].Name)
+		}
+		clips = append(clips, targets)
+	}
+	return parents, clips
+}
+
+func TestLODGenBoneLODOutDirKeepsSkeleton(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "hand.glb")
+	writeHandRigGLB(t, in, true)
+	lodgen := func(out string, extra ...string) {
+		t.Helper()
+		args := append([]string{"lodgen", in, "-ratios", "1,0.6,0.35", "-out-dir", out}, extra...)
+		if code, stdout, stderr := runCapture(t, args...); code != ExitOK {
+			t.Fatalf("%v: exit %d\n%s\n%s", args, code, stdout, stderr)
+		}
+	}
+	levels := filepath.Join(dir, "levels")
+	lodgen(levels, "-bone-lod", "2:fingers", "-bone-lod-min-weight", "0.05")
+
+	wantSkins := [][]string{
+		{"lowerarm_l", "lowerarm_twist_01_l", "hand_l", "index_01_l", "index_02_l", "thumb_01_l", "thumb_02_l"},
+		{"lowerarm_l", "hand_l", "index_01_l", "index_02_l", "thumb_01_l", "thumb_02_l"},
+		{"lowerarm_l", "hand_l"},
+	}
+	base, baseClips := glbSkeleton(t, filepath.Join(levels, "hand_LOD0.glb"))
+	for _, j := range wantSkins[0] {
+		if _, ok := base[j]; !ok {
+			t.Fatalf("hand_LOD0.glb has no node %q: %v", j, base)
+		}
+	}
+	baseBind := map[string]math3d.Mat4{}
+	if len(baseClips) != 1 || len(baseClips[0]) != 3 {
+		t.Fatalf("hand_LOD0.glb clips %v, want one clip of three channels", baseClips)
+	}
+	for i, want := range wantSkins {
+		file := filepath.Join(levels, fmt.Sprintf("hand_LOD%d.glb", i))
+		if skins, _ := glbLevelSkins(t, file); !slices.Equal(skins[0], want) {
+			t.Fatalf("%s skin %v, want %v", file, skins[0], want)
+		}
+		// Every level carries LOD0's skeleton and clip channels; only its skin binds fewer joints.
+		parents, clips := glbSkeleton(t, file)
+		if !maps.Equal(parents, base) {
+			t.Fatalf("%s nodes by parent %v, want LOD0's %v", file, parents, base)
+		}
+		if !reflect.DeepEqual(clips, baseClips) {
+			t.Fatalf("%s clip channels %v, want LOD0's %v", file, clips, baseClips)
+		}
+		// NSGo Game loads the level with its reduced skin and the clip.
+		sc, _, err := loadMeshInput(file)
+		if err != nil || sc == nil || sc.Built == nil {
+			t.Fatalf("load %s: %v", file, err)
+		}
+		var d *scenemodel.Drawable
+		for _, dd := range sc.Built.Drawables {
+			if dd.Skin != nil {
+				d = dd
+			}
+		}
+		if d == nil || len(d.Skin.Joints) != len(want) {
+			t.Fatalf("NSGo Game loaded %s without its %d-joint skin", file, len(want))
+		}
+		// Each kept joint keeps its inverse bind matrix.
+		for k, n := range d.Skin.Joints {
+			if i == 0 {
+				baseBind[n.Name] = d.Skin.InverseBind[k]
+			} else if d.Skin.InverseBind[k] != baseBind[n.Name] {
+				t.Fatalf("%s joint %q inverse bind %v, want LOD0's %v", file, n.Name, d.Skin.InverseBind[k], baseBind[n.Name])
+			}
+		}
+		clipsLoaded, drops := scene.ModelClips(sc.Built, 30)
+		if len(drops) != 0 || len(clipsLoaded) != 1 || len(clipsLoaded[0].Animation.Channels) != 3 {
+			t.Fatalf("NSGo Game read clips %+v (drops %v) from %s, want one clip of three channels", clipsLoaded, drops, file)
+		}
+	}
+
+	again := filepath.Join(dir, "again")
+	lodgen(again, "-bone-lod", "2:fingers", "-bone-lod-min-weight", "0.05")
+	for i := range wantSkins {
+		name := fmt.Sprintf("hand_LOD%d.glb", i)
+		if !bytes.Equal(mustRead(t, filepath.Join(levels, name)), mustRead(t, filepath.Join(again, name))) {
+			t.Fatalf("%s differs between runs", name)
+		}
+	}
+	plain := filepath.Join(dir, "plain")
+	lodgen(plain)
+	noop := filepath.Join(dir, "noop")
+	lodgen(noop, "-bone-lod", "2:face")
+	for i := range wantSkins {
+		name := fmt.Sprintf("hand_LOD%d.glb", i)
+		if !bytes.Equal(mustRead(t, filepath.Join(plain, name)), mustRead(t, filepath.Join(noop, name))) {
+			t.Fatalf("%s: -bone-lod that drops no joint changed the output", name)
+		}
+	}
+	if !bytes.Equal(mustRead(t, filepath.Join(plain, "hand_LOD0.glb")), mustRead(t, filepath.Join(levels, "hand_LOD0.glb"))) {
+		t.Fatal("-bone-lod changed the finest level's file")
+	}
+}
+
+// envelopeArmYAML is a capsule arm skinned by envelopes (ObjectDoc.Skin) to a forearm, hand and two-joint index finger chain.
+const envelopeArmYAML = `version: 4
+name: EnvelopeArm
+layers:
+  - name: main
+    objects:
+      - id: lowerarm_l
+        children:
+          - id: hand_l
+            "y": 0.8
+            children:
+              - id: index_01_l
+                "y": 0.5
+                children:
+                  - id: index_02_l
+                    "y": 0.4
+      - id: arm
+        "y": 0.85
+        scaleX: 0.3
+        scaleZ: 0.3
+        mesh: capsule
+        skin:
+          joints: [lowerarm_l, hand_l, index_01_l, index_02_l]
+`
+
+func TestLODGenBoneLODEnvelopeSkin(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "arm.scene.yaml")
+	if err := os.WriteFile(in, []byte(envelopeArmYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(extra ...string) lodgenResult {
+		t.Helper()
+		args := append([]string{"lodgen", in, "-ratios", "1,0.6,0.35", "-json"}, extra...)
+		code, stdout, stderr := runCapture(t, args...)
+		if code != ExitOK {
+			t.Fatalf("%v: exit %d\n%s\n%s", args, code, stdout, stderr)
+		}
+		var doc lodgenResult
+		decodeOne(t, stdout, &doc)
+		return doc
+	}
+
+	plain := filepath.Join(dir, "plain.glb")
+	run("-o", plain)
+	noop := filepath.Join(dir, "noop.glb")
+	run("-o", noop, "-bone-lod", "2:face")
+	if !bytes.Equal(mustRead(t, plain), mustRead(t, noop)) {
+		t.Fatal("-bone-lod that drops no joint changed the output")
+	}
+
+	out := filepath.Join(dir, "lod.glb")
+	doc := run("-o", out, "-bone-lod", "2:fingers")
+	if len(doc.Diagnostics) != 0 {
+		t.Fatalf("diagnostics %+v", doc.Diagnostics)
+	}
+	if got := []int{doc.Levels[0].Joints, doc.Levels[1].Joints, doc.Levels[2].Joints}; !slices.Equal(got, []int{4, 4, 2}) {
+		t.Fatalf("joints by level %v, want [4 4 2]", got)
+	}
+	if !slices.Equal(doc.Levels[2].DroppedJoints, []string{"index_01_l", "index_02_l"}) {
+		t.Fatalf("level 2 dropped %v, want the index joints", doc.Levels[2].DroppedJoints)
+	}
+	if skins, _ := glbLevelSkins(t, out); len(skins[0]) != 4 || len(skins[1]) != 4 || !slices.Equal(skins[2], []string{"lowerarm_l", "hand_l"}) {
+		t.Fatalf("skins by level %v", skins)
+	}
+
+	// NSGo Game binds level 2 to the finest skin, and with hand_l turned every vertex of level 2 poses as it does without -bone-lod: the finger joints, which follow the hand, carried part of its weight.
+	posed := func(file string) ([]math3d.Vec3, int) {
+		t.Helper()
+		sc, _, err := loadMeshInput(file)
+		if err != nil || sc == nil || sc.Built == nil {
+			t.Fatalf("load %s: %v", file, err)
+		}
+		var d *scenemodel.Drawable
+		for _, dd := range sc.Built.Drawables {
+			if dd.Skin != nil && len(dd.Parts) == 1 && len(dd.Parts[0].LODs) == 3 {
+				d = dd
+			}
+		}
+		if d == nil {
+			t.Fatalf("NSGo Game did not load the three-level skinned chain of %s", file)
+		}
+		hand := slices.IndexFunc(d.Skin.Joints, func(n *scene3d.Node) bool { return n.Name == "hand_l" })
+		if hand < 0 {
+			t.Fatalf("%s has no hand_l joint", file)
+		}
+		hn := d.Skin.Joints[hand]
+		pose := hn.Local
+		pose.Rot = math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, 0.6)
+		hn.SetLocal(pose)
+		jm := d.Skin.JointMatrices(nil, d.Node)
+		coarse := d.Parts[0].LODs[2]
+		var out []math3d.Vec3
+		onFingers := 0
+		for v, p := range coarse.Mesh.Positions {
+			js, ws := coarse.Skin.Joints[v], coarse.Skin.Weights[v]
+			for k, w := range [4]float32{ws.X, ws.Y, ws.Z, ws.W} {
+				if n := d.Skin.Joints[js[k]].Name; w > 0.01 && (n == "index_01_l" || n == "index_02_l") {
+					onFingers++
+					break
+				}
+			}
+			out = append(out, skinVertex(jm, p, js, ws))
+		}
+		return out, onFingers
+	}
+	got, gotFingers := posed(out)
+	want, wantFingers := posed(plain)
+	if len(got) != len(want) || gotFingers != 0 || wantFingers == 0 {
+		t.Fatalf("level 2 has %d vertices (%d on finger joints), %d without -bone-lod (%d on finger joints)", len(got), gotFingers, len(want), wantFingers)
+	}
+	for v := range got {
+		if got[v].Sub(want[v]).Len() > 1e-4 {
+			t.Fatalf("level 2 vertex %d poses to %v, %v without -bone-lod", v, got[v], want[v])
+		}
+	}
+
+	again := filepath.Join(dir, "again.glb")
+	run("-o", again, "-bone-lod", "2:fingers")
+	if !bytes.Equal(mustRead(t, out), mustRead(t, again)) {
+		t.Fatal("-bone-lod output differs between runs")
+	}
+
+	// The per-level files keep the whole skeleton; level 2's skin binds two joints.
+	levels := filepath.Join(dir, "levels")
+	run("-out-dir", levels, "-bone-lod", "2:fingers")
+	baseNodes, _ := glbSkeleton(t, filepath.Join(levels, "arm_LOD0.glb"))
+	for i, want := range []int{4, 4, 2} {
+		file := filepath.Join(levels, fmt.Sprintf("arm_LOD%d.glb", i))
+		if skins, _ := glbLevelSkins(t, file); len(skins[0]) != want {
+			t.Fatalf("%s skin %v, want %d joints", file, skins[0], want)
+		}
+		if nodes, _ := glbSkeleton(t, file); !maps.Equal(nodes, baseNodes) {
+			t.Fatalf("%s nodes by parent %v, want LOD0's %v", file, nodes, baseNodes)
 		}
 	}
 }
