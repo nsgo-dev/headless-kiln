@@ -20,6 +20,7 @@ const (
 	CurveSplineCatmullRom = "catmull-rom"
 	CurveSplineBezier     = "bezier"
 	CurveSplinePolyline   = "polyline"
+	CurveSplineNURBS      = "nurbs"
 )
 
 // Supported cross-section bevel profiles for BuildCurveMesh.
@@ -39,13 +40,15 @@ const (
 	DefaultCurveProfileSegments = 12
 	DefaultCurveRoughness       = 0.6
 	DefaultCurveColor           = "#b8b8b8"
+	DefaultCurveNURBSOrder      = 4
+	MaxCurveNURBSOrder          = 6
 )
 
-// CurveControlPoint is one control point along a 3D curve with optional per-point
-// radius multiplier, roll tilt in degrees, and cubic Bezier handles.
+// CurveControlPoint is one control point along a 3D curve with optional per-point radius multiplier, roll tilt in degrees, cubic Bezier handles and NURBS weight.
 type CurveControlPoint struct {
 	Pos       [3]float64  `yaml:"pos" json:"pos"`
 	Radius    *float64    `yaml:"radius,omitempty" json:"radius,omitempty"`
+	Weight    *float64    `yaml:"weight,omitempty" json:"weight,omitempty"`
 	TiltDeg   float64     `yaml:"tilt,omitempty" json:"tilt,omitempty"`
 	HandleIn  *[3]float64 `yaml:"handleIn,omitempty" json:"handleIn,omitempty"`
 	HandleOut *[3]float64 `yaml:"handleOut,omitempty" json:"handleOut,omitempty"`
@@ -88,7 +91,10 @@ type CurveMeshSpec struct {
 	Height          float64             `yaml:"height,omitempty" json:"height,omitempty"`
 	Segments        int                 `yaml:"segments,omitempty" json:"segments,omitempty"`
 	ProfileSegments int                 `yaml:"profileSegments,omitempty" json:"profileSegments,omitempty"`
+	Order           int                 `yaml:"order,omitempty" json:"order,omitempty"`
+	Endpoint        bool                `yaml:"endpoint,omitempty" json:"endpoint,omitempty"`
 	Taper           *float64            `yaml:"taper,omitempty" json:"taper,omitempty"`
+	TaperCurve      [][2]float64        `yaml:"taperCurve,omitempty" json:"taperCurve,omitempty"`
 	TwistDeg        float64             `yaml:"twist,omitempty" json:"twist,omitempty"`
 	Sag             float64             `yaml:"sag,omitempty" json:"sag,omitempty"`
 	Closed          bool                `yaml:"closed,omitempty" json:"closed,omitempty"`
@@ -107,6 +113,7 @@ type CurveMeshSpec struct {
 // CurveMeshStats summarizes the generated curve mesh.
 type CurveMeshStats struct {
 	Spline          string  `json:"spline"`
+	Order           int     `json:"order,omitempty"`
 	Profile         string  `json:"profile"`
 	ControlPoints   int     `json:"controlPoints"`
 	SamplePoints    int     `json:"samplePoints"`
@@ -216,7 +223,7 @@ func BuildCurveMesh(spec CurveMeshSpec) (*Scene, CurveMeshStats, error) {
 
 	useCaps := *norm.Caps && prof.closed && !norm.Closed
 	uvScale := *norm.UVScale
-	taper := *norm.Taper
+	scaleAt := curveScaleFunc(norm)
 
 	nSamples := len(samples)
 	nRing := len(prof.ring)
@@ -240,10 +247,7 @@ func BuildCurveMesh(spec CurveMeshSpec) (*Scene, CurveMeshStats, error) {
 	ringScale := make([]float64, nSamples)
 	for i, smp := range samples {
 		t := smp.arcLen / totalLen
-		scale := smp.radius * (1.0 + (taper-1.0)*t)
-		if scale < 0 {
-			scale = 0
-		}
+		scale := smp.radius * scaleAt(t)
 		ringScale[i] = scale
 		fr := frames[i]
 		vCoord := float32(smp.arcLen * uvScale)
@@ -355,6 +359,7 @@ func BuildCurveMesh(spec CurveMeshSpec) (*Scene, CurveMeshStats, error) {
 	}
 	stats := CurveMeshStats{
 		Spline:          norm.Spline,
+		Order:           norm.Order,
 		Profile:         norm.Profile,
 		ControlPoints:   len(norm.Points),
 		SamplePoints:    nSamples,
@@ -378,9 +383,9 @@ func normalizeCurveSpec(spec CurveMeshSpec) (CurveMeshSpec, error) {
 	}
 	spec.Spline = strings.ToLower(strings.TrimSpace(spec.Spline))
 	switch spec.Spline {
-	case CurveSplineCatmullRom, CurveSplineBezier, CurveSplinePolyline:
+	case CurveSplineCatmullRom, CurveSplineBezier, CurveSplinePolyline, CurveSplineNURBS:
 	default:
-		return spec, fmt.Errorf("scene: unsupported curve spline %q (want catmull-rom, bezier or polyline)", spec.Spline)
+		return spec, fmt.Errorf("scene: unsupported curve spline %q (want catmull-rom, bezier, polyline or nurbs)", spec.Spline)
 	}
 
 	if spec.Profile == "" {
@@ -410,6 +415,38 @@ func normalizeCurveSpec(spec CurveMeshSpec) (CurveMeshSpec, error) {
 		}
 		if math.IsNaN(pt.TiltDeg) || math.IsInf(pt.TiltDeg, 0) {
 			return spec, fmt.Errorf("scene: control point %d tilt must be finite, got %v", i, pt.TiltDeg)
+		}
+		if pt.Weight != nil {
+			if spec.Spline != CurveSplineNURBS {
+				return spec, fmt.Errorf("scene: control point %d weight needs spline nurbs", i)
+			}
+			if math.IsNaN(*pt.Weight) || math.IsInf(*pt.Weight, 0) || *pt.Weight <= 0 {
+				return spec, fmt.Errorf("scene: control point %d weight must be finite and > 0, got %v", i, *pt.Weight)
+			}
+		}
+	}
+	if spec.Spline == CurveSplineNURBS {
+		if spec.Order == 0 {
+			spec.Order = DefaultCurveNURBSOrder
+		}
+		if spec.Order < 2 || spec.Order > MaxCurveNURBSOrder {
+			return spec, fmt.Errorf("scene: nurbs order must be in [2, %d], got %d", MaxCurveNURBSOrder, spec.Order)
+		}
+		// Like Blender, an order above the point count drops to the point count.
+		spec.Order = min(spec.Order, len(spec.Points))
+		if spec.Endpoint && spec.Closed {
+			return spec, errors.New("scene: nurbs endpoint applies to open curves, not closed ones")
+		}
+		// Sag droops each span between control points, which a NURBS curve does not pass through.
+		if spec.Sag != 0 {
+			return spec, errors.New("scene: sag needs a curve through its control points, not nurbs")
+		}
+	} else {
+		if spec.Order != 0 {
+			return spec, fmt.Errorf("scene: order needs spline nurbs, got %s", spec.Spline)
+		}
+		if spec.Endpoint {
+			return spec, fmt.Errorf("scene: endpoint needs spline nurbs, got %s", spec.Spline)
 		}
 	}
 
@@ -456,6 +493,9 @@ func normalizeCurveSpec(spec CurveMeshSpec) (CurveMeshSpec, error) {
 	}
 	if math.IsNaN(*spec.Taper) || math.IsInf(*spec.Taper, 0) || *spec.Taper < 0 {
 		return spec, fmt.Errorf("scene: curve taper must be finite and >= 0, got %v", *spec.Taper)
+	}
+	if err := validateTaperCurve(spec.TaperCurve); err != nil {
+		return spec, err
 	}
 	if math.IsNaN(spec.TwistDeg) || math.IsInf(spec.TwistDeg, 0) {
 		return spec, fmt.Errorf("scene: curve twist must be finite, got %v", spec.TwistDeg)
@@ -556,6 +596,13 @@ func pointRadius(p CurveControlPoint) float64 {
 }
 
 func sampleCurveSpline(spec CurveMeshSpec) ([]curveSample, error) {
+	if spec.Spline == CurveSplineNURBS {
+		samples := sampleNURBSCurve(spec)
+		for i := 1; i < len(samples); i++ {
+			samples[i].arcLen = samples[i-1].arcLen + cVecDist(samples[i].pos, samples[i-1].pos)
+		}
+		return samples, nil
+	}
 	pts := spec.Points
 	n := len(pts)
 	spans := n - 1

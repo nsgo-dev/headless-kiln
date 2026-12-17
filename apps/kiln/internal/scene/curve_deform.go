@@ -107,16 +107,12 @@ type curveArcEvaluator struct {
 	closed   bool
 }
 
-func newCurveArcEvaluator(samples []curveSample, frames []curveFrame, taper float64, closed bool) *curveArcEvaluator {
+func newCurveArcEvaluator(samples []curveSample, frames []curveFrame, scaleAt func(float64) float64, closed bool) *curveArcEvaluator {
 	totalLen := samples[len(samples)-1].arcLen
 	scales := make([]float64, len(samples))
 	for i, smp := range samples {
 		t := smp.arcLen / totalLen
-		sc := smp.radius * (1.0 + (taper-1.0)*t)
-		if sc < 0 {
-			sc = 0
-		}
-		scales[i] = sc
+		scales[i] = smp.radius * scaleAt(t)
 	}
 	return &curveArcEvaluator{
 		samples:  samples,
@@ -371,7 +367,7 @@ func DeformMeshAlongCurve(src *Scene, spec CurveMeshSpec, opts CurveDeformOption
 	}
 
 	frames := computeBishopFrames(samples, norm.Closed, norm.TwistDeg, totalLen)
-	eval := newCurveArcEvaluator(samples, frames, *norm.Taper, norm.Closed)
+	eval := newCurveArcEvaluator(samples, frames, curveScaleFunc(norm), norm.Closed)
 
 	srcParts, minU, maxU := extractWorldDeformParts(src.Built, axis)
 	if len(srcParts) == 0 {
