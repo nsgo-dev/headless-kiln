@@ -410,6 +410,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&animPlatform, "anim-platform", "", "with -anim-contacts, measure sliding and penetration relative to a moving rigid mesh by object ID")
 	fs.StringVar(&animGround, "anim-ground", "", "with -anim-contacts, measure foot sliding and penetration against the upper surface of a static scene mesh by object ID")
 	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself, and on cloth3d folds that cross themselves at simulation ticks between or on output frames")
+	var lm lightmapGate
+	fs.IntVar(&lm.res, "lightmap-res", 0, "hold a model's meshes, or a scene's lightmap-static objects, to a lightmap of `N` texels per side (8-4096) in TEXCOORD_1: gutters, charts sharing texels, charts outside [0,1] and charts under a texel (0 disables)")
+	fs.IntVar(&lm.minGutter, "min-gutter-px", author.DefaultLightmapMinGutterPx, "with -lightmap-res, the fewest `texels` no chart samples bilinearly between two charts")
 	var colliderTol float64
 	fs.Float64Var(&colliderTol, "collider-tolerance", 0, "how far, in `metres`, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side)")
 	var sf spatialFlags
@@ -445,6 +448,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(colliderTol) || math.IsInf(colliderTol, 0) || colliderTol < 0 {
 			return usagef("-collider-tolerance must be a non-negative number of metres, got %v", colliderTol)
 		}
+		if err := lm.validate(fs); err != nil {
+			return err
+		}
 		if limits.Invalid() {
 			return usagef("budget limits (-max-tris, -max-verts, -max-materials, -max-draw-calls, -max-bones, -max-texture-size, -max-texture-mb, -max-texel-spread) must be non-negative")
 		}
@@ -479,6 +485,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				Palette:           sf.palette,
 				ColliderTolerance: colliderTol,
 				Budget:            bOpts,
+				LightmapRes:       lm.res,
+				MinGutterPx:       lm.minGutter,
 			})
 			if err != nil {
 				if ue, ok := errors.AsType[*author.UsageError](err); ok {
@@ -495,7 +503,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
 		}
 		if isModelFile(path) {
-			return checkModel(a, fs, c, path, sf, ps, bOpts, colliderTol)
+			return checkModel(a, fs, c, path, sf, ps, bOpts, colliderTol, lm)
 		}
 		if animContacts && c.anim == "" {
 			return usagef("-anim-contacts needs -anim, the cutscene to sweep")
@@ -533,6 +541,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Diagnostics, doc.Print = append(doc.Diagnostics, ds...), info
+			doc.Diagnostics = append(doc.Diagnostics, lm.findings(scenePath, in.sc, true)...)
 			cds, cr := colliderFindings(scenePath, in.sc, colliderTol)
 			doc.Diagnostics, doc.Collision = append(doc.Diagnostics, cds...), cr
 			diag.Sort(doc.Diagnostics)
@@ -552,6 +561,33 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return checkMany(a, c, files, checkOne)
 	}
+}
+
+// lightmapGate is kiln check -lightmap-res and -min-gutter-px.
+type lightmapGate struct{ res, minGutter int }
+
+func (g lightmapGate) validate(fs *flag.FlagSet) error {
+	if g.res != 0 && (g.res < 8 || g.res > author.MaxLightmapCheckResolution) {
+		return usagef("-lightmap-res must be between 8 and %d, got %d", author.MaxLightmapCheckResolution, g.res)
+	}
+	if g.minGutter < 0 {
+		return usagef("-min-gutter-px must be >= 0, got %d", g.minGutter)
+	}
+	if g.res == 0 && flagSet(fs, "min-gutter-px") {
+		return usagef("-min-gutter-px needs -lightmap-res")
+	}
+	return nil
+}
+
+// findings holds sc to the lightmap gate: a scene's lightmap-static objects, placed on their lines, or every mesh of a model.
+func (g lightmapGate) findings(path string, sc *scene.Scene, isScene bool) []diag.Diagnostic {
+	if g.res == 0 || sc == nil {
+		return nil
+	}
+	if !isScene {
+		return author.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, nil, nil)
+	}
+	return author.LightmapUVFindings(path, sc.Built, g.res, g.minGutter, author.LightmapStaticObjects(sc), func(o string) (string, int, int) { return sc.Locate(o, "") })
 }
 
 // finishReport ends inspect and check: with -json it writes doc, whose embedded result is r, as finish does; without it, it writes summary (when set) and then every diagnostic, one line each, to stdout, since the findings are the command's output. r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.

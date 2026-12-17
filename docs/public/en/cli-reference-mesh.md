@@ -1207,10 +1207,14 @@ kiln meshuvcheck [flags] <input.glb>
 | --- | --- | --- |
 | `-check-overlaps` | `true` | detect strictly interior-overlapping UV triangle pairs |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lightmap-res N` |  | measure each mesh's UVs as a lightmap of N texels per side (8-4096): gutters, overlaps, small charts, charts outside \[0,1\] and the smallest resolution that keeps -min-gutter-px; -uv-channel defaults to 1 (0 disables) |
+| `-min-chart-px texels` | `1` | with -lightmap-res, fail if a chart's bounding box is narrower than texels |
 | `-min-coverage fraction` |  | fail if UV coverage ratio is below this fraction in \[0, 1\] (0 disables) |
+| `-min-gutter-px texels` | `2` | with -lightmap-res, fail if fewer than texels that no chart samples bilinearly separate two charts |
 | `-no-degenerate` |  | fail if any UV triangles have near-zero area |
 | `-no-flipped` |  | fail if any UV triangles have negative signed area |
 | `-no-overlaps` |  | fail if any overlapping UV triangle pairs are detected |
+| `-require-texel-snap` |  | with -lightmap-res, fail if a chart's bounds are off Unreal Engine's lightmap texel grid (spacing 1/(N-2), one padding texel per side) |
 | `-require-unit-box` |  | fail if UVs are missing or any UV falls outside \[0,1\]x\[0,1\] |
 | `-tex-size pixels` | `1024` | reference square texture resolution in pixels (>= 16) for texel density |
 | `-uv-channel index` |  | UV channel index to inspect: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1 lightmap) |

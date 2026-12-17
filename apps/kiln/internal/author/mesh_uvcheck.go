@@ -48,6 +48,14 @@ type MeshUVCheckOptions struct {
 	NoDegenerate bool
 	// MinCoverage fails the check when > 0 and Coverage < MinCoverage (must be in [0, 1]).
 	MinCoverage float64
+	// LightmapRes, when > 0, measures each mesh's UVChannel as a lightmap of that many texels per side (8 to MaxLightmapCheckResolution): gutters, overlaps, small charts, charts outside [0,1] and the smallest resolution that keeps MinGutterPx, failing the check on any finding.
+	LightmapRes int
+	// MinGutterPx is the fewest texels no chart samples that must separate two charts in lightmap mode.
+	MinGutterPx int
+	// MinChartPx is the smallest chart side, in texels, lightmap mode accepts.
+	MinChartPx int
+	// RequireTexelSnap fails lightmap mode when a chart's bounds are off Unreal Engine's lightmap texel grid.
+	RequireTexelSnap bool
 }
 
 // DefaultMeshUVCheckOptions returns the default UV quality validation options.
@@ -56,6 +64,8 @@ func DefaultMeshUVCheckOptions() MeshUVCheckOptions {
 		UVChannel:     0,
 		TextureSize:   muvcDefaultTextureSize,
 		CheckOverlaps: true,
+		MinGutterPx:   DefaultLightmapMinGutterPx,
+		MinChartPx:    DefaultLightmapMinChartPx,
 	}
 }
 
@@ -79,8 +89,12 @@ type MeshUVCheckReport struct {
 	TexelDensityMax   float64    `json:"texelDensityMax"`
 	TexelDensityAvg   float64    `json:"texelDensityAvg"`
 	TexelDensityRatio float64    `json:"texelDensityRatio"`
-	Violations        []string   `json:"violations,omitempty"`
-	Pass              bool       `json:"pass"`
+	// LightmapRes, MinGutterPx and Lightmap are set in lightmap mode: one report per mesh.
+	LightmapRes int                    `json:"lightmapRes,omitempty"`
+	MinGutterPx int                    `json:"minGutterPx,omitempty"`
+	Lightmap    []MeshLightmapUVReport `json:"lightmap,omitempty"`
+	Violations  []string               `json:"violations,omitempty"`
+	Pass        bool                   `json:"pass"`
 }
 
 type muvcTri2D struct {
@@ -104,6 +118,14 @@ func muvcNormalizeOptions(o *MeshUVCheckOptions) error {
 	}
 	if !muvcIsFinite(o.MinCoverage) || o.MinCoverage < 0 || o.MinCoverage > 1 {
 		return fmt.Errorf("meshuvcheck: min-coverage must be finite and in [0, 1], got %v", o.MinCoverage)
+	}
+	if o.LightmapRes != 0 {
+		if o.LightmapRes < lmuvMinResolution || o.LightmapRes > MaxLightmapCheckResolution {
+			return fmt.Errorf("meshuvcheck: lightmap-res must be between %d and %d, got %d", lmuvMinResolution, MaxLightmapCheckResolution, o.LightmapRes)
+		}
+		if o.MinGutterPx < 0 || o.MinChartPx < 0 {
+			return fmt.Errorf("meshuvcheck: min-gutter-px and min-chart-px must be >= 0, got %d and %d", o.MinGutterPx, o.MinChartPx)
+		}
 	}
 	return nil
 }
@@ -324,6 +346,13 @@ func CheckMeshUVBuilt(b *scenemodel.Built, opts MeshUVCheckOptions) (MeshUVCheck
 	}
 
 	muvcEvaluateGates(&rep, opts)
+	if opts.LightmapRes > 0 {
+		var lv []string
+		rep.LightmapRes, rep.MinGutterPx = opts.LightmapRes, opts.MinGutterPx
+		rep.Lightmap, lv = checkLightmapUV(b, opts.UVChannel, opts, nil)
+		rep.Violations = append(rep.Violations, lv...)
+		rep.Pass = len(rep.Violations) == 0
+	}
 	return rep, nil
 }
 
