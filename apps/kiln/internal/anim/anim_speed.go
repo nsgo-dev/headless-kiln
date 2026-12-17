@@ -89,7 +89,7 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		return rep, fmt.Errorf("animspeed: read input: %w", err)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animspeed: load glb: %w", err)
 	}
@@ -205,14 +205,18 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 			}
 			return t, t >= -cevxTimeEps
 		}
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: []asliceEventSource{{Anim: ai, Map: retime}}})
+		from, to := 0.0, math.Inf(1)
+		if hasKeys && opts.Reverse {
+			from, to = tStart, tEnd
+		}
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: []asliceEventSource{{Anim: ai, Map: retime}}, Pointers: []pointerSpan{pointerSpanMap(ai, from, to, retime)}})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)
 	if err != nil {
 		return rep, fmt.Errorf("animspeed: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return rep, fmt.Errorf("animspeed: verify output glb: %w", err)
 	}
 	if err := aspdWriteFileAtomic(outPath, outGLB); err != nil {

@@ -113,7 +113,7 @@ func CropAnimGLBBytes(glb []byte, opts AnimCropOptions) ([]byte, AnimCropReport,
 		return nil, rep, fmt.Errorf("animcrop: end (%g) must be > start (%g)", opts.End, opts.Start)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animcrop: load glb: %w", err)
 	}
@@ -169,11 +169,14 @@ func CropAnimGLBBytes(glb []byte, opts AnimCropOptions) ([]byte, AnimCropReport,
 
 		c := cropped
 		offset := 0.0
+		at := winStart
 		if opts.RebaseZero {
 			offset = winStart
+			at = 0
 		}
 		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c,
-			Events: []asliceEventSource{{Anim: ai, Map: cevxWindow(winStart, winEnd, offset)}}})
+			Events:   []asliceEventSource{{Anim: ai, Map: cevxWindow(winStart, winEnd, offset)}},
+			Pointers: []pointerSpan{{Anim: ai, From: winStart, To: winEnd, Scale: 1, At: at}}})
 
 		outName := cropped.Name
 		if outName == "" {
@@ -193,7 +196,7 @@ func CropAnimGLBBytes(glb []byte, opts AnimCropOptions) ([]byte, AnimCropReport,
 	if err != nil {
 		return nil, rep, fmt.Errorf("animcrop: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animcrop: verify output glb: %w", err)
 	}

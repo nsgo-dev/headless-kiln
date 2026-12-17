@@ -70,7 +70,7 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 	if err != nil {
 		return rep, fmt.Errorf("animreverse: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animreverse: load glb: %w", err)
 	}
@@ -122,7 +122,9 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 		keysAfter := arevCountClipKeyframes(&outClip)
 		c := outClip
 		events := []asliceEventSource{{Anim: ai, Map: func(t float64) (float64, bool) { return max(0, origDur-t), true }}}
+		pointers := []pointerSpan{{Anim: ai, From: 0, To: origDur, Scale: -1, At: origDur}}
 		if opts.PingPong {
+			pointers = []pointerSpan{{Anim: ai, From: 0, To: origDur, Scale: 1}, {Anim: ai, From: 0, To: origDur, Scale: -1, At: 2 * origDur}}
 			// The forward half keeps each marker and the backward half mirrors it about the turnaround, except at the turnaround itself and the loop seam.
 			events = []asliceEventSource{
 				{Anim: ai, Map: func(t float64) (float64, bool) { return t, true }},
@@ -134,9 +136,9 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 
 		if opts.Append {
 			entries = append(entries, asliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
-			appendedEntries = append(appendedEntries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events})
+			appendedEntries = append(appendedEntries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events, Pointers: pointers})
 		} else {
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events})
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events, Pointers: pointers})
 		}
 
 		srcDisplay := arevClipDisplayName(srcAnim.Name, ai)
@@ -163,7 +165,7 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 	if err != nil {
 		return rep, fmt.Errorf("animreverse: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animreverse: verify output glb: %w", err)
 	}

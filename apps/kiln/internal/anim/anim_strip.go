@@ -91,7 +91,7 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 	if err != nil {
 		return rep, fmt.Errorf("animstrip: read input: %w", err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animstrip: load glb: %w", err)
 	}
@@ -168,7 +168,7 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 	if err != nil {
 		return rep, fmt.Errorf("animstrip: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return rep, fmt.Errorf("animstrip: verify output glb: %w", err)
 	}
 	if err := astrWriteFileAtomic(outPath, outGLB); err != nil {

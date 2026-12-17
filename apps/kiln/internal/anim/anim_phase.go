@@ -87,7 +87,7 @@ func ShiftAnimPhaseGLB(inPath, outPath string, opts AnimPhaseOptions) (AnimPhase
 		return rep, fmt.Errorf("animphase: read input: %w", err)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animphase: load glb: %w", err)
 	}
@@ -133,7 +133,7 @@ func ShiftAnimPhaseGLB(inPath, outPath string, opts AnimPhaseOptions) (AnimPhase
 			vName := fmt.Sprintf("%s_p%d", baseName, i)
 			shifted := aphsShiftClip(srcAnim, vName, duration, s, fps)
 			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: targetIdx, New: &shifted,
-				Events: cevxPhaseEvents(targetIdx, s, duration)})
+				Events: cevxPhaseEvents(targetIdx, s, duration), Pointers: pointerCycleSpans(targetIdx, duration, s)})
 			createdClips = append(createdClips, vName)
 		}
 		variantsCreated = opts.Variants
@@ -154,7 +154,7 @@ func ShiftAnimPhaseGLB(inPath, outPath string, opts AnimPhaseOptions) (AnimPhase
 			}
 			c := shifted
 			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c,
-				Events: cevxPhaseEvents(ai, normShiftSec, duration)})
+				Events: cevxPhaseEvents(ai, normShiftSec, duration), Pointers: pointerCycleSpans(ai, duration, normShiftSec)})
 		}
 		createdClips = []string{}
 	}
@@ -163,7 +163,7 @@ func ShiftAnimPhaseGLB(inPath, outPath string, opts AnimPhaseOptions) (AnimPhase
 	if err != nil {
 		return rep, fmt.Errorf("animphase: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return rep, fmt.Errorf("animphase: verify output glb: %w", err)
 	}
 	if err := aphsWriteFileAtomic(outPath, outGLB); err != nil {

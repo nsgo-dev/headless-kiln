@@ -274,7 +274,7 @@ func manmGenerateBytes(glb []byte, inPath, outPath string, opts MorphAnimOptions
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("morphanim: load glb: %w", err)
 	}
@@ -320,7 +320,7 @@ func manmGenerateBytes(glb []byte, inPath, outPath string, opts MorphAnimOptions
 		return nil, rep, fmt.Errorf("morphanim: repack glb: %w", err)
 	}
 
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return nil, rep, fmt.Errorf("morphanim: verify output glb: %w", err)
 	}

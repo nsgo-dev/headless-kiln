@@ -110,7 +110,7 @@ func ScaleAnimGLB(inPath, outPath string, opts AnimScaleOptions) (AnimScaleRepor
 	if err != nil {
 		return rep, fmt.Errorf("animscale: read input: %w", err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animscale: load glb: %w", err)
 	}
@@ -170,7 +170,7 @@ func ScaleAnimGLB(inPath, outPath string, opts AnimScaleOptions) (AnimScaleRepor
 	if err != nil {
 		return rep, fmt.Errorf("animscale: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return rep, fmt.Errorf("animscale: verify output glb: %w", err)
 	}
 	if err := asclWriteFileAtomic(outPath, outGLB); err != nil {

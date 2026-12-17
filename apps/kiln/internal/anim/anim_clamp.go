@@ -121,7 +121,7 @@ func ClampAnimGLB(inPath, outPath string, opts AnimClampOptions) (AnimClampRepor
 	if err != nil {
 		return rep, fmt.Errorf("animclamp: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animclamp: load glb: %w", err)
 	}
@@ -200,7 +200,7 @@ func ClampAnimGLB(inPath, outPath string, opts AnimClampOptions) (AnimClampRepor
 	if err != nil {
 		return rep, fmt.Errorf("animclamp: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animclamp: verify output glb: %w", err)
 	}

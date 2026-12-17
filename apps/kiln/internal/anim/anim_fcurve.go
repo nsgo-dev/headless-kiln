@@ -258,7 +258,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 	if err != nil {
 		return rep, fmt.Errorf("fcurve: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("fcurve: load glb: %w", err)
 	}
@@ -336,7 +336,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 	if err != nil {
 		return rep, fmt.Errorf("fcurve: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return rep, fmt.Errorf("fcurve: verify output glb: %w", err)
 	}
 	if err := asnpWriteFileAtomic(outPath, outGLB); err != nil {

@@ -167,7 +167,7 @@ func ExtractAnimPoseGLB(inPath, outPath string, opts AnimPoseOptions) (AnimPoseR
 	if err != nil {
 		return rep, fmt.Errorf("animpose: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animpose: load glb: %w", err)
 	}
@@ -243,7 +243,8 @@ func ExtractAnimPoseGLB(inPath, outPath string, opts AnimPoseOptions) (AnimPoseR
 		}
 		c := poseClip
 		// A held pose has no timeline for the source's events to fire on, so it keeps the other extras without them.
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: srcIdx, New: &c, Events: []asliceEventSource{}})
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: srcIdx, New: &c, Events: []asliceEventSource{},
+			Pointers: []pointerSpan{{Anim: srcIdx, From: sampleTime, To: sampleTime, Scale: 1}}})
 		outGLB, err = asliceRepackGLB(glb, entries)
 		if err != nil {
 			return rep, fmt.Errorf("animpose: repack glb: %w", err)
@@ -288,7 +289,7 @@ func ExtractAnimPoseGLB(inPath, outPath string, opts AnimPoseOptions) (AnimPoseR
 		}
 	}
 
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animpose: verify output glb: %w", err)
 	}

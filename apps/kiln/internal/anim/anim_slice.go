@@ -79,6 +79,10 @@ type asliceAnimEntry struct {
 	Events []asliceEventSource
 	// Extras, when ExtrasFrom is negative, is written as the clip's extras: a clip brought in from another file keeps its own.
 	Extras json.RawMessage
+	// Pointers places the KHR_animation_pointer channels of each source on New's timeline. Without it New keeps those of ExtrasFrom unchanged, except that an entry with Events or DropPointers drops them.
+	Pointers []pointerSpan
+	// DropPointers names the edit that changes New's timing in a way its pointer channels cannot follow, so they are dropped with a note.
+	DropPointers string
 }
 
 // ParseAnimSplitSpecs parses a comma-separated list of "name:start-end" clip ranges in seconds,
@@ -135,7 +139,7 @@ func ParseAnimSplitSpecs(spec string) ([]AnimSplitSpec, error) {
 
 // ListGLBAnimClips inspects a binary glTF (.glb) and returns metadata for every animation clip.
 func ListGLBAnimClips(glb []byte) (AnimClipReport, error) {
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return AnimClipReport{}, fmt.Errorf("animclip: load glb: %w", err)
 	}
@@ -175,7 +179,7 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 		}
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animclip: load glb: %w", err)
 	}
@@ -225,15 +229,18 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 				}
 				sliced := asliceSliceAnimation(srcAnim, sp.Name, sp.Start, sp.End)
 				win := cevxSplitWindow(splitStarts, sp.Start, sp.End, sp.Start)
+				span := pointerSpan{Anim: ai, From: sp.Start, To: sp.End, Scale: 1}
 				if speed != 1.0 {
 					asliceScaleSpeed(&sliced, speed)
+					span.Scale = 1 / speed
 				}
 				events := asliceEditEvents(ai, win, speed, opts.Reverse, asliceClipDuration(&sliced))
 				if opts.Reverse {
+					span = reversePointerSpan(span, asliceClipDuration(&sliced))
 					asliceReverseClip(&sliced)
 				}
 				c := sliced
-				entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
+				entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events, Pointers: []pointerSpan{span}})
 			}
 			continue
 		}
@@ -241,6 +248,7 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 		// Single-clip edit mode: trim -> speed -> reverse -> rename.
 		var edited asliceClip
 		var win func(float64) (float64, bool)
+		span := pointerSpan{Anim: ai, From: 0, To: math.Inf(1), Scale: 1}
 		if opts.HasStart || opts.HasEnd {
 			start := 0.0
 			if opts.HasStart {
@@ -258,12 +266,14 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 			}
 			edited = asliceSliceAnimation(srcAnim, srcAnim.Name, start, end)
 			win = cevxWindow(start, end, start)
+			span.From, span.To = start, end
 		} else {
 			edited = asliceExtractClip(srcAnim)
 		}
 
 		if speed != 1.0 {
 			asliceScaleSpeed(&edited, speed)
+			span.Scale = 1 / speed
 		}
 		var events []asliceEventSource
 		if win != nil || speed != 1.0 || opts.Reverse {
@@ -273,13 +283,14 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 			events = asliceEditEvents(ai, win, speed, opts.Reverse, asliceClipDuration(&edited))
 		}
 		if opts.Reverse {
+			span = reversePointerSpan(span, asliceClipDuration(&edited))
 			asliceReverseClip(&edited)
 		}
 		if newName := strings.TrimSpace(opts.Rename); newName != "" {
 			edited.Name = newName
 		}
 		c := edited
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events})
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events, Pointers: []pointerSpan{span}})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)
@@ -287,7 +298,7 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 		return nil, rep, fmt.Errorf("animclip: repack glb: %w", err)
 	}
 
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animclip: verify output glb: %w", err)
 	}
@@ -505,25 +516,31 @@ func asliceUnwrapQuats(vals []float32) {
 // bufferViews and accessors from the BIN chunk while preserving all non-animation data
 // (meshes, skins, materials, images, sockets, extensions, extras) with stable indices.
 func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
+	out, _, err := asliceRepackGLBNotes(glb, entries)
+	return out, err
+}
+
+// asliceRepackGLBNotes is asliceRepackGLB that also returns a note for each rewritten clip whose KHR_animation_pointer channels it dropped.
+func asliceRepackGLBNotes(glb []byte, entries []asliceAnimEntry) ([]byte, []string, error) {
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
-		return nil, errors.New("not a binary glTF with a JSON chunk")
+		return nil, nil, errors.New("not a binary glTF with a JSON chunk")
 	}
 	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
 	if 20+jLen > len(glb) {
-		return nil, errors.New("truncated JSON chunk")
+		return nil, nil, errors.New("truncated JSON chunk")
 	}
 	var oldBin []byte
 	if rest := glb[20+jLen:]; len(rest) >= 8 {
 		bLen := int(binary.LittleEndian.Uint32(rest[0:4]))
 		if 8+bLen > len(rest) || binary.LittleEndian.Uint32(rest[4:8]) != 0x004E4942 {
-			return nil, errors.New("malformed BIN chunk")
+			return nil, nil, errors.New("malformed BIN chunk")
 		}
 		oldBin = rest[8 : 8+bLen]
 	}
 
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	var (
@@ -540,14 +557,14 @@ func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
 	} {
 		if raw, ok := doc[key]; ok {
 			if err := json.Unmarshal(raw, dst); err != nil {
-				return nil, fmt.Errorf("%s: %w", key, err)
+				return nil, nil, fmt.Errorf("%s: %w", key, err)
 			}
 		}
 	}
 	if len(buffers) == 0 {
 		buffers = []map[string]json.RawMessage{{}}
 	} else if _, external := buffers[0]["uri"]; external {
-		return nil, errors.New("the first buffer has a uri, so it is not the GLB's BIN chunk")
+		return nil, nil, errors.New("the first buffer has a uri, so it is not the GLB's BIN chunk")
 	}
 
 	keptAcc := make([]bool, len(accessors))
@@ -690,7 +707,7 @@ func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
 			_ = json.Unmarshal(raw, &byteLen)
 		}
 		if byteOff < 0 || byteLen < 0 || byteOff+byteLen > len(oldBin) {
-			return nil, fmt.Errorf("bufferView %d out of BIN bounds", i)
+			return nil, nil, fmt.Errorf("bufferView %d out of BIN bounds", i)
 		}
 		for len(newBin)%4 != 0 {
 			newBin = append(newBin, 0)
@@ -799,6 +816,10 @@ func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
 		Target  asliceGLTFTarget `json:"target"`
 	}
 
+	var (
+		notes    []string
+		pointers asliceSourcePointers
+	)
 	outAnimations := make([]map[string]json.RawMessage, 0, len(entries))
 	for _, entry := range entries {
 		if entry.KeepIndex >= 0 {
@@ -821,7 +842,7 @@ func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
 		if entry.Events != nil {
 			extras, err := cevxRetimeExtras(animObj["extras"], animations, entry.Events)
 			if err != nil {
-				return nil, fmt.Errorf("clip events: %w", err)
+				return nil, nil, fmt.Errorf("clip events: %w", err)
 			}
 			if extras == nil {
 				delete(animObj, "extras")
@@ -855,8 +876,14 @@ func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
 				Target:  asliceGLTFTarget{Node: ch.Node, Path: ch.Path},
 			})
 		}
-		animObj["samplers"], _ = json.Marshal(samplers)
-		animObj["channels"], _ = json.Marshal(channels)
+		ptrs, note, err := pointers.forEntry(glb, doc, entry)
+		if err != nil {
+			return nil, nil, fmt.Errorf("pointer channels: %w", err)
+		}
+		if note != "" {
+			notes = append(notes, note)
+		}
+		animObj["samplers"], animObj["channels"] = marshalWithPointers(samplers, channels, ptrs, getTimeAccessor, addFloatAccessor)
 		outAnimations = append(outAnimations, animObj)
 	}
 
@@ -919,13 +946,13 @@ func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
 	} {
 		raw, err := json.Marshal(v)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		doc[key] = raw
 	}
 	jb, err := json.Marshal(doc)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return packAnimGLB(jb, newBin), nil
+	return packAnimGLB(jb, newBin), notes, nil
 }

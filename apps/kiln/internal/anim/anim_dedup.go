@@ -132,7 +132,7 @@ func DedupAnimGLB(inPath, outPath string, opts AnimDedupOptions) (AnimDedupRepor
 	if err != nil {
 		return rep, fmt.Errorf("animdedup: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animdedup: load glb: %w", err)
 	}
@@ -204,7 +204,7 @@ func DedupAnimGLB(inPath, outPath string, opts AnimDedupOptions) (AnimDedupRepor
 	if err != nil {
 		return rep, fmt.Errorf("animdedup: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return rep, fmt.Errorf("animdedup: verify output glb: %w", err)
 	}
 	if err := addpWriteFileAtomic(outPath, outGLB); err != nil {

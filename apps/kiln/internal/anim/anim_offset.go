@@ -113,7 +113,7 @@ func OffsetAnimGLB(inPath, outPath string, opts AnimOffsetOptions) (AnimOffsetRe
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: load glb: %w", err)
 	}
@@ -199,7 +199,7 @@ func OffsetAnimGLB(inPath, outPath string, opts AnimOffsetOptions) (AnimOffsetRe
 			frames = nFrames
 			chCount = len(shifted.Channels)
 			c := shifted
-			entry := asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: cevxPhaseEvents(ai, shiftSec, dur)}
+			entry := asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: cevxPhaseEvents(ai, shiftSec, dur), Pointers: pointerCycleSpans(ai, dur, shiftSec)}
 			if opts.Append {
 				appended = append(appended, entry)
 			} else {
@@ -236,7 +236,7 @@ func OffsetAnimGLB(inPath, outPath string, opts AnimOffsetOptions) (AnimOffsetRe
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: verify output glb: %w", err)
 	}

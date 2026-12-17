@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/nsgo-dev/game/pkg/gltf"
 )
 
 const (
@@ -127,7 +125,7 @@ func SnapAnimGLB(inPath, outPath string, opts AnimSnapOptions) (AnimSnapReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animsnap: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animsnap: load glb: %w", err)
 	}
@@ -214,7 +212,7 @@ func SnapAnimGLB(inPath, outPath string, opts AnimSnapOptions) (AnimSnapReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animsnap: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return rep, fmt.Errorf("animsnap: verify output glb: %w", err)
 	}
 	if err := asnpWriteFileAtomic(outPath, outGLB); err != nil {

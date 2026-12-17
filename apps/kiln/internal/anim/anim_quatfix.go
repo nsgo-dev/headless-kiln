@@ -116,7 +116,7 @@ func FixAnimQuatsGLBBytes(in []byte, opts AnimQuatFixOptions) ([]byte, AnimQuatF
 		return nil, rep, errors.New("animquatfix: input GLB is empty")
 	}
 
-	doc, err := gltf.Load(in, nil)
+	doc, err := loadGLB(in)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animquatfix: load glb: %w", err)
 	}
@@ -190,7 +190,7 @@ func FixAnimQuatsGLBBytes(in []byte, opts AnimQuatFixOptions) ([]byte, AnimQuatF
 	if err != nil {
 		return nil, rep, fmt.Errorf("animquatfix: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animquatfix: verify output glb: %w", err)
 	}

@@ -101,7 +101,7 @@ func DropAnimClipsGLBBytes(in []byte, opts AnimDropOptions) ([]byte, AnimDropRep
 		}
 	}
 
-	doc, err := gltf.Load(in, nil)
+	doc, err := loadGLB(in)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animdrop: load glb: %w", err)
 	}
@@ -136,7 +136,7 @@ func DropAnimClipsGLBBytes(in []byte, opts AnimDropOptions) ([]byte, AnimDropRep
 	if err != nil {
 		return nil, rep, fmt.Errorf("animdrop: compact glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return nil, rep, fmt.Errorf("animdrop: verify output glb: %w", err)
 	}
 

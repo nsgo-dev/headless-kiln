@@ -155,7 +155,7 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 		return rep, fmt.Errorf("animsplit: read %q: %w", inPath, err)
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: load glb: %w", err)
 	}
@@ -201,11 +201,14 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 			sliced := asplSliceAnimation(srcAnim, name, r.Start, r.End, opts.ZeroStart)
 			c := sliced
 			offset := 0.0
+			at := r.Start
 			if opts.ZeroStart {
 				offset = r.Start
+				at = 0
 			}
 			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c,
-				Events: []asliceEventSource{{Anim: ai, Map: cevxSplitWindow(starts, r.Start, r.End, offset)}}})
+				Events:   []asliceEventSource{{Anim: ai, Map: cevxSplitWindow(starts, r.Start, r.End, offset)}},
+				Pointers: []pointerSpan{{Anim: ai, From: r.Start, To: r.End, Scale: 1, At: at}}})
 			clipInfos = append(clipInfos, AnimSplitClipInfo{
 				Name:      name,
 				Start:     r6(r.Start),
@@ -221,7 +224,7 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: verify output glb: %w", err)
 	}

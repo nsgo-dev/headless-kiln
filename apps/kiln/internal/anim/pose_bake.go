@@ -129,7 +129,7 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 		return nil, PoseBakeReport{}, err
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, PoseBakeReport{}, fmt.Errorf("pose bake: load glb: %w", err)
 	}

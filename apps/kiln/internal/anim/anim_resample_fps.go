@@ -104,7 +104,7 @@ func ResampleAnimFPSGLBBytes(in []byte, opts AnimResampleFPSOptions) ([]byte, An
 		return nil, rep, err
 	}
 
-	doc, err := gltf.Load(in, nil)
+	doc, err := loadGLB(in)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animresample: load glb: %w", err)
 	}
@@ -154,7 +154,7 @@ func ResampleAnimFPSGLBBytes(in []byte, opts AnimResampleFPSOptions) ([]byte, An
 	if err != nil {
 		return nil, rep, fmt.Errorf("animresample: repack glb: %w", err)
 	}
-	if _, err := gltf.Load(outGLB, nil); err != nil {
+	if _, err := loadGLB(outGLB); err != nil {
 		return nil, rep, fmt.Errorf("animresample: verify output glb: %w", err)
 	}
 

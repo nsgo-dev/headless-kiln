@@ -127,7 +127,7 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		targetRootName = "Root"
 	}
 
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: load glb: %w", err)
 	}
@@ -157,7 +157,7 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		if err != nil {
 			return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: %w", err)
 		}
-		doc, err = gltf.Load(workGLB, nil)
+		doc, err = loadGLB(workGLB)
 		if err != nil {
 			return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: reload glb after root insert: %w", err)
 		}

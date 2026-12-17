@@ -89,7 +89,7 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animcopy: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return rep, fmt.Errorf("animcopy: load glb: %w", err)
 	}
@@ -221,7 +221,7 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animcopy: repack glb: %w", err)
 	}
-	outDoc, err := gltf.Load(outGLB, nil)
+	outDoc, err := loadGLB(outGLB)
 	if err != nil {
 		return rep, fmt.Errorf("animcopy: verify output glb: %w", err)
 	}

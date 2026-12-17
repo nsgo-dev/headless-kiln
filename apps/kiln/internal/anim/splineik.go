@@ -493,7 +493,7 @@ func ApplySplineIK(glb []byte, o SplineIKOptions) ([]byte, SplineIKReport, error
 	if o.FPS < 0 || o.FPS > MaxFPS {
 		return nil, rep, fmt.Errorf("fps must be 0..%d, got %d", MaxFPS, o.FPS)
 	}
-	doc, err := gltf.Load(glb, nil)
+	doc, err := loadGLB(glb)
 	if err != nil {
 		return nil, rep, fmt.Errorf("load glb: %w", err)
 	}
