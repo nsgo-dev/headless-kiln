@@ -179,6 +179,39 @@ func cevxWindow(start, end, offset float64) func(float64) (float64, bool) {
 	}
 }
 
+// cevxSplitWindow is cevxWindow for one range of a split: an event on the range's end that another range starts at belongs to that later range, so a marker on a cut fires once, at the start of the clip that follows it.
+func cevxSplitWindow(starts []float64, start, end, offset float64) func(float64) (float64, bool) {
+	win := cevxWindow(start, end, offset)
+	shared := slices.ContainsFunc(starts, func(s float64) bool { return math.Abs(s-end) <= cevxTimeEps })
+	return func(t float64) (float64, bool) {
+		if shared && t >= end-cevxTimeEps {
+			return 0, false
+		}
+		return win(t)
+	}
+}
+
+// cevxPhaseEvents maps the events of looping animation ai of length dur, whose output at t samples the source at t+shift, around the loop; a marker on the seam (0 or dur) lands at dur-shift. A shift of a whole number of loops moves nothing and returns nil, so the extras stay as written.
+func cevxPhaseEvents(ai int, shift, dur float64) []asliceEventSource {
+	if dur <= cevxTimeEps {
+		return nil
+	}
+	s := math.Mod(shift, dur)
+	if math.Abs(s) <= cevxTimeEps || math.Abs(math.Abs(s)-dur) <= cevxTimeEps {
+		return nil
+	}
+	return []asliceEventSource{{Anim: ai, Map: func(t float64) (float64, bool) {
+		r := math.Mod(t-s, dur)
+		if r < 0 {
+			r += dur
+		}
+		if dur-r <= cevxTimeEps {
+			r = 0
+		}
+		return r, true
+	}}}
+}
+
 // SetClipEventsGLB replaces the clip events of animation ai in glb with events, folding any "nsgo_events" into "events" and keeping the clip's other extras, its keys and every other part of the file as they are.
 func SetClipEventsGLB(glb []byte, ai int, events []scene.GLBClipEvent) ([]byte, error) {
 	doc, err := gltf.Load(glb, nil)

@@ -201,13 +201,14 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 	masks := ablnCleanPrefixes(opts.MaskPrefixes)
 
 	blended, totalDur := ablnBuildBlendedClip(doc, animA, animB, outName, mode, blendSec, weight, masks, fps)
+	events := ablnBlendEvents(mode, idxA, idxB, animA, animB, blendSec)
 
 	entries := make([]asliceAnimEntry, 0, len(doc.Animations)+1)
 	replaced := false
 	for ai, existing := range doc.Animations {
 		if opts.Replace && !replaced && existing.Name == outName {
 			c := blended
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
 			replaced = true
 			continue
 		}
@@ -215,7 +216,7 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 	}
 	if !replaced {
 		c := blended
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)
@@ -243,6 +244,18 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 		TotalAnimations: len(outDoc.Animations),
 	}
 	return rep, nil
+}
+
+// ablnBlendEvents places the source clips' events on the blended timeline, as animconcat does: a crossfade keeps A's events and B's offset to where B starts fading in, and a mix keeps A's, since A is the layer B is weighted onto and a masked mix leaves the rest of the body on A.
+func ablnBlendEvents(mode AnimBlendMode, idxA, idxB int, animA, animB gltf.Animation, blendSec float64) []asliceEventSource {
+	durA := ablnAnimDuration(animA)
+	events := []asliceEventSource{{Anim: idxA, Map: cevxWindow(0, durA, 0)}}
+	if mode != AnimBlendCrossfade {
+		return events
+	}
+	durB := ablnAnimDuration(animB)
+	overlap := max(0, math.Min(blendSec, math.Min(durA, durB)))
+	return append(events, asliceEventSource{Anim: idxB, Map: cevxWindow(0, durB, -(durA - overlap))})
 }
 
 func ablnBuildBlendedClip(

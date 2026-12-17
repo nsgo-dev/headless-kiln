@@ -132,7 +132,8 @@ func ShiftAnimPhaseGLB(inPath, outPath string, opts AnimPhaseOptions) (AnimPhase
 			s := p * duration
 			vName := fmt.Sprintf("%s_p%d", baseName, i)
 			shifted := aphsShiftClip(srcAnim, vName, duration, s, fps)
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: targetIdx, New: &shifted})
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: targetIdx, New: &shifted,
+				Events: cevxPhaseEvents(targetIdx, s, duration)})
 			createdClips = append(createdClips, vName)
 		}
 		variantsCreated = opts.Variants
@@ -152,7 +153,8 @@ func ShiftAnimPhaseGLB(inPath, outPath string, opts AnimPhaseOptions) (AnimPhase
 				continue
 			}
 			c := shifted
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c,
+				Events: cevxPhaseEvents(ai, normShiftSec, duration)})
 		}
 		createdClips = []string{}
 	}

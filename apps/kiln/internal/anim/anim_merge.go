@@ -378,7 +378,8 @@ func MergeGLBAnimations(baseGLB []byte, sources []AnimMergeSource, opts AnimMerg
 
 			mappedClip.Name = amergeResolveClipName(srcAnim.Name, stem, singleClip, opts.RenameFromFile, usedNames)
 			clipCopy := mappedClip
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &clipCopy})
+			// The clip keeps its keys' times, so its extras, events among them, come along as they are.
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &clipCopy, Extras: srcAnim.Extras})
 			clips = append(clips, AnimMergeClipInfo{
 				Name:     clipCopy.Name,
 				Source:   srcLabel,

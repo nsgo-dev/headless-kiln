@@ -242,7 +242,8 @@ func ExtractAnimPoseGLB(inPath, outPath string, opts AnimPoseOptions) (AnimPoseR
 			}
 		}
 		c := poseClip
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: srcIdx, New: &c})
+		// A held pose has no timeline for the source's events to fire on, so it keeps the other extras without them.
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: srcIdx, New: &c, Events: []asliceEventSource{}})
 		outGLB, err = asliceRepackGLB(glb, entries)
 		if err != nil {
 			return rep, fmt.Errorf("animpose: repack glb: %w", err)

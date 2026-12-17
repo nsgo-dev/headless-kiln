@@ -53,6 +53,16 @@ type aextClipEntry struct {
 	srcIdx     int
 	unmodified bool
 	clip       asliceClip
+	// shift is how far ZeroStart moved the keys earlier; the clip's events move with them.
+	shift float64
+}
+
+// events maps the source clip's events onto the extracted clip, nil when the keys kept their times.
+func (e aextClipEntry) events() []asliceEventSource {
+	if e.shift == 0 {
+		return nil
+	}
+	return []asliceEventSource{{Anim: e.srcIdx, Map: cevxWindow(e.shift, math.Inf(1), e.shift)}}
 }
 
 // ExtractAnimGLB extracts a named clip (or all clips) and/or a filtered bone/channel subset
@@ -148,10 +158,11 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 			continue
 		}
 
-		shifted := false
+		var shift float64
 		if opts.ZeroStart {
-			shifted = aextShiftZeroStart(kept)
+			shift = aextShiftZeroStart(kept)
 		}
+		shifted := shift != 0
 
 		outName := srcAnim.Name
 		if rename != "" {
@@ -171,6 +182,7 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 			srcIdx:     srcIdx,
 			unmodified: unmodified,
 			clip:       clip,
+			shift:      shift,
 		})
 	}
 
@@ -188,7 +200,7 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 				entries = append(entries, asliceAnimEntry{KeepIndex: extracted[i].srcIdx, ExtrasFrom: -1})
 			} else {
 				c := extracted[i].clip
-				entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: extracted[i].srcIdx, New: &c})
+				entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: extracted[i].srcIdx, New: &c, Events: extracted[i].events()})
 			}
 		}
 		outGLB, err = asliceRepackGLB(glb, entries)
@@ -345,7 +357,8 @@ func aextExtractChannel(ch gltf.AnimationChannel) asliceChannel {
 	}
 }
 
-func aextShiftZeroStart(channels []asliceChannel) bool {
+// aextShiftZeroStart moves the channels so the earliest key is at 0 and returns how far they moved, 0 when they already started there.
+func aextShiftZeroStart(channels []asliceChannel) float64 {
 	hasTime := false
 	var minT float32
 	for _, ch := range channels {
@@ -357,7 +370,7 @@ func aextShiftZeroStart(channels []asliceChannel) bool {
 		}
 	}
 	if !hasTime || minT == 0 {
-		return false
+		return 0
 	}
 	for i := range channels {
 		for j, t := range channels[i].Times {
@@ -368,7 +381,7 @@ func aextShiftZeroStart(channels []asliceChannel) bool {
 			channels[i].Times[j] = v
 		}
 	}
-	return true
+	return float64(minT)
 }
 
 // aextRepackStrippedGLB strips meshes, materials, textures, images, and texture samplers from glb,
@@ -607,6 +620,17 @@ func aextRepackStrippedGLB(glb []byte, clips []aextClipEntry) ([]byte, error) {
 			}
 			if raw, ok := oldAnimations[entry.srcIdx]["extensions"]; ok {
 				animObj["extensions"] = raw
+			}
+		}
+		if events := entry.events(); events != nil {
+			extras, err := cevxRetimeExtras(animObj["extras"], oldAnimations, events)
+			if err != nil {
+				return nil, fmt.Errorf("clip events: %w", err)
+			}
+			if extras == nil {
+				delete(animObj, "extras")
+			} else {
+				animObj["extras"] = extras
 			}
 		}
 		if entry.clip.Name != "" {

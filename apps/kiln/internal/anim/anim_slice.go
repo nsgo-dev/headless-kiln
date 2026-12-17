@@ -77,6 +77,8 @@ type asliceAnimEntry struct {
 	New        *asliceClip
 	// Events, when set, replaces the clip events in the copied extras with those of each source mapped onto New's timeline.
 	Events []asliceEventSource
+	// Extras, when ExtrasFrom is negative, is written as the clip's extras: a clip brought in from another file keeps its own.
+	Extras json.RawMessage
 }
 
 // ParseAnimSplitSpecs parses a comma-separated list of "name:start-end" clip ranges in seconds,
@@ -204,6 +206,10 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 			if opts.KeepSource {
 				entries = append(entries, asliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 			}
+			splitStarts := make([]float64, len(opts.Split))
+			for i, sp := range opts.Split {
+				splitStarts[i] = sp.Start
+			}
 			for _, sp := range opts.Split {
 				if sp.Name == "" {
 					return nil, rep, errors.New("animclip: split clip name must not be empty")
@@ -218,20 +224,23 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 					return nil, rep, fmt.Errorf("animclip: split %q end (%g) exceeds clip %q duration (%.6g)", sp.Name, sp.End, srcAnim.Name, srcDur)
 				}
 				sliced := asliceSliceAnimation(srcAnim, sp.Name, sp.Start, sp.End)
+				win := cevxSplitWindow(splitStarts, sp.Start, sp.End, sp.Start)
 				if speed != 1.0 {
 					asliceScaleSpeed(&sliced, speed)
 				}
+				events := asliceEditEvents(ai, win, speed, opts.Reverse, asliceClipDuration(&sliced))
 				if opts.Reverse {
 					asliceReverseClip(&sliced)
 				}
 				c := sliced
-				entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
+				entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
 			}
 			continue
 		}
 
 		// Single-clip edit mode: trim -> speed -> reverse -> rename.
 		var edited asliceClip
+		var win func(float64) (float64, bool)
 		if opts.HasStart || opts.HasEnd {
 			start := 0.0
 			if opts.HasStart {
@@ -248,12 +257,20 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 				return nil, rep, fmt.Errorf("animclip: end (%g) exceeds clip %q duration (%.6g)", end, srcAnim.Name, srcDur)
 			}
 			edited = asliceSliceAnimation(srcAnim, srcAnim.Name, start, end)
+			win = cevxWindow(start, end, start)
 		} else {
 			edited = asliceExtractClip(srcAnim)
 		}
 
 		if speed != 1.0 {
 			asliceScaleSpeed(&edited, speed)
+		}
+		var events []asliceEventSource
+		if win != nil || speed != 1.0 || opts.Reverse {
+			if win == nil {
+				win = func(t float64) (float64, bool) { return t, true }
+			}
+			events = asliceEditEvents(ai, win, speed, opts.Reverse, asliceClipDuration(&edited))
 		}
 		if opts.Reverse {
 			asliceReverseClip(&edited)
@@ -262,7 +279,7 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 			edited.Name = newName
 		}
 		c := edited
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: events})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)
@@ -281,6 +298,21 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 		Clips:       outClips,
 	}
 	return outGLB, rep, nil
+}
+
+// asliceEditEvents maps the events of animation ai through an animclip edit: the trim or split window, then the speed scale, then a reversal over the scaled clip's length dur.
+func asliceEditEvents(ai int, win func(float64) (float64, bool), speed float64, reverse bool, dur float64) []asliceEventSource {
+	return []asliceEventSource{{Anim: ai, Map: func(t float64) (float64, bool) {
+		t, ok := win(t)
+		if !ok {
+			return 0, false
+		}
+		t /= speed
+		if reverse {
+			t = max(0, dur-t)
+		}
+		return t, true
+	}}}
 }
 
 func asliceBuildReportClips(doc *gltf.Document) []AnimClipInfo {
@@ -782,6 +814,9 @@ func asliceRepackGLB(glb []byte, entries []asliceAnimEntry) ([]byte, error) {
 			if raw, ok := animations[entry.ExtrasFrom]["extensions"]; ok {
 				animObj["extensions"] = raw
 			}
+		}
+		if entry.ExtrasFrom < 0 && len(entry.Extras) > 0 {
+			animObj["extras"] = entry.Extras
 		}
 		if entry.Events != nil {
 			extras, err := cevxRetimeExtras(animObj["extras"], animations, entry.Events)

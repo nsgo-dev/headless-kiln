@@ -209,12 +209,17 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 		built, totalDur = aaddBuildApplyClip(doc, baseAnim, addAnim, opts.Weight, masks, outName, fps)
 	}
 
+	// Applying a layer keeps the base clip's events where they were; an extracted delta plays on top of another clip, so it carries none.
+	var events []asliceEventSource
+	if mode == AnimAddApply {
+		events = []asliceEventSource{{Anim: idxBase, Map: cevxWindow(math.Inf(-1), math.Inf(1), 0)}}
+	}
 	entries := make([]asliceAnimEntry, 0, len(doc.Animations)+1)
 	replaced := false
 	for ai, existing := range doc.Animations {
 		if opts.Replace && !replaced && existing.Name == outName {
 			c := built
-			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
 			replaced = true
 			continue
 		}
@@ -222,7 +227,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	}
 	if !replaced {
 		c := built
-		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c})
+		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events})
 	}
 
 	outGLB, err := asliceRepackGLB(glb, entries)
