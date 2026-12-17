@@ -35,7 +35,7 @@ type sculptResult struct {
 	Params map[string]float64 `json:"params,omitempty"`
 	Seed   int64              `json:"seed,omitempty"`
 	File   string             `json:"file,omitempty"`
-	// Sidecars are the files an .obj output references, written beside it: its material library and base colour maps.
+	// Sidecars are the files an .obj, .fbx or .usda output references, written beside it: an .obj's material library and base colour maps, and the baked maps of an .fbx or .usda.
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Preview  string   `json:"preview,omitempty"`
@@ -54,7 +54,7 @@ type sculptResult struct {
 	UVCharts        int                           `json:"uvCharts,omitempty"`
 	Bounds          *scene.Box                    `json:"bounds,omitempty"`
 	Topology        map[string]scene.TopologyInfo `json:"topology,omitempty"`
-	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while the other formats stay one mesh.
+	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, .fbx or USD file, while the other formats stay one mesh.
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
 	// Paints lists every paint primitive (op: paint) with the final vertices it colours.
 	Paints []scene.SculptPaintUse `json:"paints,omitempty"`
@@ -133,9 +133,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
 	fs.StringVar(&colorTexture, "color-texture", def.ColorTexture, "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 4096 (forces -unwrap-uv; bakes only when the colours differ)")
-	fs.StringVar(&normalMap, "normal-map", def.NormalMap, "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
-	fs.StringVar(&aoMap, "ao-map", def.AOMap, "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
-	fs.StringVar(&ormMap, "orm-map", def.ORMMap, "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&normalMap, "normal-map", def.NormalMap, "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb, .fbx or USD sculpt with a normal detail layer), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
+	fs.StringVar(&aoMap, "ao-map", def.AOMap, "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb or USD sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&ormMap, "orm-map", def.ORMMap, "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb or USD sculpt that sets curvatureRoughness), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
 	fs.Float64Var(&aoStrength, "ao-strength", def.AOStrength, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -411,7 +411,7 @@ func sculptMaterialNames(sc *scene.Scene, paint scene.SculptPaint) map[uint32]st
 	return names
 }
 
-// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials, the baked PBR settings and the skin a sculpt has that an .obj, .stl, .3mf or .step output cannot carry.
+// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials, the baked occlusion and ORM settings and the skin a sculpt has that a format other than .glb cannot carry.
 func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string, paint scene.SculptPaint) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	add := func(object, what string) {
@@ -435,10 +435,10 @@ func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string,
 		add(sc.Built.Drawables[0].Object, "the materials "+strings.Join(names, ", ")+"; the surface is written as one mesh")
 	}
 	var pbrMaps []string
-	if field != nil && field.HasAOSettings() {
+	if field != nil && !scene.FormatKeepsORMMaps(format) && field.HasAOSettings() {
 		pbrMaps = append(pbrMaps, "ambient occlusion")
 	}
-	if field != nil && field.HasORMSettings() {
+	if field != nil && !scene.FormatKeepsORMMaps(format) && field.HasORMSettings() {
 		pbrMaps = append(pbrMaps, "metallic-roughness (ORM)")
 	}
 	if len(pbrMaps) > 0 {

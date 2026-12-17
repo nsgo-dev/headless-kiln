@@ -34,7 +34,7 @@ type SculptOptions struct {
 	AOStrength   float64
 	Pose         string
 	PreviewShape string
-	// Format is the output's format; only a .glb carries baked maps and morph targets, and .glb, .fbx and USD keep the sculpt's materials.
+	// Format is the output's format: .glb, .fbx and USD keep the sculpt's materials, baked base colour and normal maps and morph targets, and .glb and USD its baked occlusion and ORM maps.
 	Format string
 	// UVAtlas is the texture size the UV charts are packed for when UnwrapUV is set and no map bakes; 0 leaves it to the unwrapper.
 	UVAtlas int
@@ -147,11 +147,22 @@ func (o SculptOptions) textureSizes() (sizes [4]int, explicit int, err error) {
 		explicitName, explicit = spec.name, sizes[i]
 	}
 	for i, spec := range specs {
-		if sizes[i] > 0 && o.Format != "glb" {
-			return sizes, 0, usageErrf("%s %s needs a .glb output; an .%s carries no materials", spec.name, spec.v, o.Format)
+		if sizes[i] == 0 {
+			continue
+		}
+		if i < 2 && !sculptKeepsNormalMaps(o.Format) {
+			return sizes, 0, usageErrf("%s %s needs a .glb, .fbx or USD output; an .%s keeps no baked maps", spec.name, spec.v, o.Format)
+		}
+		if i >= 2 && !scene.FormatKeepsORMMaps(o.Format) {
+			return sizes, 0, usageErrf("%s %s needs a .glb or USD output; an .%s keeps no occlusion or metallic-roughness map", spec.name, spec.v, o.Format)
 		}
 	}
 	return sizes, explicit, nil
+}
+
+// sculptKeepsNormalMaps reports whether a sculpt written as format keeps baked base colour and normal maps: one that keeps them and splits the sculpt into one part per material, which an .obj, kept welded by index, does not.
+func sculptKeepsNormalMaps(format string) bool {
+	return scene.FormatKeepsNormalMaps(format) && format != "obj"
 }
 
 // Validate checks the settings as kiln sculpt checks its flags.
@@ -298,9 +309,10 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 	doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
 
 	// Decide which PBR maps bake onto the shared UV atlas.
-	bakeORM := format == "glb" && (ormMapSize > 0 || (o.ORMMap == "auto" && field.HasORMSettings()))
-	bakeAO := format == "glb" && (aoMapSize > 0 || (o.AOMap == "auto" && (field.HasAOSettings() || bakeORM)))
-	aoDarkenColors := format == "glb" && (bakeAO || bakeORM) && field.HasAODarken() && o.ColorTexture != "off"
+	keepsORM := scene.FormatKeepsORMMaps(format)
+	bakeORM := keepsORM && (ormMapSize > 0 || (o.ORMMap == "auto" && field.HasORMSettings()))
+	bakeAO := keepsORM && (aoMapSize > 0 || (o.AOMap == "auto" && (field.HasAOSettings() || bakeORM)))
+	aoDarkenColors := (bakeAO || bakeORM) && field.HasAODarken() && o.ColorTexture != "off"
 
 	// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them only for aoDarken, since NSGo Game draws vertex colours on every part, skinned ones included.
 	bakeColors := false
@@ -320,7 +332,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		})
 	}
 	// The normal map bakes with an explicit size, or by default when a detail layer exists only for it.
-	bakeNormals := format == "glb" && (normalMapSize > 0 || (o.NormalMap == "auto" && field.HasNormalLayers()))
+	bakeNormals := sculptKeepsNormalMaps(format) && (normalMapSize > 0 || (o.NormalMap == "auto" && field.HasNormalLayers()))
 
 	// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, an explicit size is kept or refused.
 	bakeSize, bakeMax := 0, 0
@@ -458,8 +470,8 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		}
 	case field.HasNormalLayers():
 		why := "-normal-map off"
-		if format != "glb" {
-			why = "an ." + format + " carries no normal map"
+		if !sculptKeepsNormalMaps(format) {
+			why = "an ." + format + " keeps no normal map"
 		}
 		doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 			Severity: diag.Warning,
@@ -468,7 +480,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			File:     inPath,
 			Object:   sdoc.Name,
 			Message:  fmt.Sprintf("%s: the sculpt has detail layers with layer: normal, but %s, so the output shows none of them", sdoc.Name, why),
-			Fix:      "write a .glb with -normal-map auto or a size, or make the layers layer: mesh",
+			Fix:      "write a .glb, .fbx or USD file with -normal-map auto or a size, or make the layers layer: mesh",
 		})
 	}
 	// Once the maps are baked, the parts split by material may draw alike; merging them leaves one primitive per distinct material for the weights, shapes and owners below to read.
@@ -496,15 +508,15 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		shapeCrossings(sc, b.Morphs)
 		doc.Shapes = b.Morphs.Shapes
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptShapeDiagnostics(inPath, raw, b.Morphs.Shapes)...)
-		if format != "glb" {
+		if !scene.FormatKeepsMorphs(format) {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 				Severity: diag.Warning,
 				Code:     diag.CodeSculptShapeDropped,
 				Stage:    diag.StageExport,
 				File:     inPath,
 				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: an .%s carries no morph targets, so the file leaves out the sculpt's %d shapes", sdoc.Name, format, len(shapes)),
-				Fix:      "write a .glb to keep them",
+				Message:  fmt.Sprintf("%s: an .%s keeps no morph targets, so the file leaves out the sculpt's %d shapes", sdoc.Name, format, len(shapes)),
+				Fix:      "write a .glb, .fbx or USD file to keep them",
 			})
 		}
 	}

@@ -273,8 +273,9 @@ func TestSculptPBRUsageAndFormatDrops(t *testing.T) {
 		{[]string{"-orm-map", "100"}, "-orm-map must be auto, off or a power of two"},
 		{[]string{"-ao-map", "128", "-orm-map", "256"}, "must be the same size"},
 		{[]string{"-orm-map", "128", "-normal-map", "256"}, "must be the same size"},
-		{[]string{"-ao-map", "128", "-o", filepath.Join(dir, "totem.obj")}, "-ao-map 128 needs a .glb output"},
-		{[]string{"-orm-map", "128", "-o", filepath.Join(dir, "totem.stl")}, "-orm-map 128 needs a .glb output"},
+		{[]string{"-ao-map", "128", "-o", filepath.Join(dir, "totem.obj")}, "-ao-map 128 needs a .glb or USD output"},
+		{[]string{"-orm-map", "128", "-o", filepath.Join(dir, "totem.stl")}, "-orm-map 128 needs a .glb or USD output"},
+		{[]string{"-orm-map", "128", "-o", filepath.Join(dir, "totem.fbx")}, "an .fbx keeps no occlusion or metallic-roughness map"},
 		{[]string{"-ao-radius", "-0.1"}, "-ao-radius must be non-negative"},
 		{[]string{"-ao-strength", "1.5"}, "-ao-strength must be between 0 and 1"},
 	} {
