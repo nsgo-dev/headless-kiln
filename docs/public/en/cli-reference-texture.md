@@ -7412,6 +7412,41 @@ kiln texiceglacier [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint overriding style base ice tone |
 | `-wear wear` | `0.35` | surface frost, crack crazing, and wind-scour wear factor (0..1; uses style default when omitted) |
 
+## kiln texhaircard
+
+Render clumped, kinked hair strands into a tiled hair-card atlas with alpha, depth, root-to-tip, strand ID and flow maps.
+
+```sh
+kiln texhaircard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clump 0..1` | `0.6` | how far strand tips pull onto their clump centre, 0..1 |
+| `-clumps N` | `3` | clumps N per tile (1..16) |
+| `-dilate pixels` | `4` | albedo RGB bleed into transparent pixels against mipmap fringes (0..16) |
+| `-height height` | `1024` | atlas height in pixels (16..4096) |
+| `-jitter 0..1` | `0.12` | per-strand brightness variation, 0..1 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kink 0..1` | `0.08` | wave amplitude as a share of the tile width, 0..1 |
+| `-kink-freq N` | `2` | waves N along a strand (0..16) |
+| `-length-var 0..1` | `0.35` | random strand shortening, 0..1 of the full length |
+| `-o file` |  | output RGBA albedo PNG file (required) |
+| `-out-alpha file` |  | optional greyscale coverage PNG file |
+| `-out-depth file` |  | optional depth PNG file, white for the nearest strand |
+| `-out-flow file` |  | optional strand-direction flow PNG file (RG = 0.5 + 0.5 \* image-space direction) |
+| `-out-id file` |  | optional per-strand random grey ID PNG file |
+| `-out-root-tip file` |  | optional PNG file black at strand roots and white at tips |
+| `-root-color #rrggbb` | `#2b1a10` | strand root sRGB #rrggbb |
+| `-roughness 0..1` | `0.3` | per-strand frizz, 0..1 |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-strands N` | `96` | strands N per tile (1..2048) |
+| `-taper 0..1` | `0.25` | tip width as a share of the root width, 0..1 |
+| `-thickness pixels` | `1.6` | root strand width in pixels (0.3..16) |
+| `-tiles N` | `4` | equal-width strand tiles N side by side (1..16); pass the same N to haircard -atlas-tiles |
+| `-tip-color #rrggbb` | `#7a5236` | strand tip sRGB #rrggbb |
+| `-width width` | `1024` | atlas width in pixels (16..4096) |
+
 ## kiln texbevel
 
 Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
