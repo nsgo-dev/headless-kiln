@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -22,8 +23,8 @@ import (
 
 var shapeCommand = &command{
 	name:    "shape",
-	args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose <model.glb>",
-	summary: "Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies and save a pose as a shape",
+	args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|from-pose|from-poses <model.glb>",
+	summary: "Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, save a pose as a shape and bake a pose library into the ARKit or viseme set",
 	define:  defineShape,
 }
 
@@ -41,6 +42,7 @@ const (
 	shapeOpJoin       = "join"
 	shapeOpTransfer   = "transfer"
 	shapeOpFromPose   = "from-pose"
+	shapeOpFromPoses  = "from-poses"
 )
 
 // shapeFlags lists the flags each shape operation accepts besides -json.
@@ -58,6 +60,7 @@ var shapeFlags = map[string][]string{
 	shapeOpJoin:       {"from", "names", "match", "tolerance", "normals", "o"},
 	shapeOpTransfer:   {"source", "shapes", "bind-max-dist", "o"},
 	shapeOpFromPose:   {"clip", "time", "name", "relative-to", "o"},
+	shapeOpFromPoses:  {"poses", "set", "map", "strict", "drop-bones", "o"},
 }
 
 type shapeResult struct {
@@ -79,6 +82,7 @@ type shapeResult struct {
 	Join       *scene.JoinShapeReport       `json:"join,omitempty"`
 	Transfer   *scene.TransferShapeReport   `json:"transfer,omitempty"`
 	FromPose   *scene.FromPoseReport        `json:"fromPose,omitempty"`
+	FromPoses  *scene.FromPosesReport       `json:"fromPoses,omitempty"`
 }
 
 // jointRotationFlag parses repeatable -joint name=rx,ry,rz degree flags.
@@ -151,6 +155,9 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		poseTime  float64
 		relTo     string
 		shapeSet  string
+		poseSrc   string
+		strict    bool
+		dropBones bool
 		blendFrom string
 		factor    float64
 		add       bool
@@ -161,7 +168,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&name, "name", "", "mix, mirror, corrective, from-pose: output morph target `name` (from-pose default <clip>_<time>)")
 	fs.BoolVar(&bake, "bake", false, "mix: bake blended morph deltas into the base mesh instead of adding a new morph target")
 	fs.StringVar(&target, "target", "", "split, mirror: source morph target `name`; blend: morph target to change; normalize: optional comma-separated target names (empty affects all)")
-	fs.StringVar(&shapeSet, "set", "arkit", "check: shape `set` the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme_ shapes)")
+	fs.StringVar(&shapeSet, "set", "arkit", "check, from-poses: shape `set` the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme_ shapes)")
 	fs.StringVar(&blendFrom, "blend-from", "", "blend: morph target `name` blended into -target (Blender's Blend from Shape)")
 	fs.Float64Var(&factor, "factor", 1, "blend: blend `factor`; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away)")
 	fs.BoolVar(&add, "add", false, "blend: add -factor times -blend-from's offset to -target instead of interpolating toward it")
@@ -171,7 +178,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mode, "mode", "cosine", "split: midline falloff curve `mode`: cosine or linear")
 	fs.StringVar(&drop, "drop", "", "prune: comma-separated morph target `names` to remove")
 	fs.Float64Var(&threshold, "threshold", 0, "prune: remove morph targets whose max vertex delta is <= `metres`")
-	fs.StringVar(&renameMap, "map", "", "rename: comma-separated `old=new` target name mappings")
+	fs.StringVar(&renameMap, "map", "", "rename: comma-separated old=new target name `mappings`; from-poses: YAML file of set name: pose name entries for poses named differently from the set")
 	fs.Float64Var(&scale, "scale", 1, "normalize: multiply morph target deltas by `factor`")
 	fs.Float64Var(&maxDelta, "max-delta", 0, "normalize: clamp each vertex delta magnitude to at most `metres`")
 	fs.StringVar(&sculpt, "sculpt", "", "corrective: sculpted target mesh `file` (.glb, .gltf, .obj or .stl) in posed world space")
@@ -191,6 +198,9 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clip, "clip", "", "from-pose: embedded glTF animation `clip` to pose the rig with")
 	fs.Float64Var(&poseTime, "time", 0, "from-pose: pose time in `seconds` on -clip")
 	fs.StringVar(&relTo, "relative-to", "", "from-pose: `[clip@]seconds` of the pose the shape is relative to (default the rest pose; clip defaults to -clip)")
+	fs.StringVar(&poseSrc, "poses", "", "from-poses: pose `source`: a pose library directory of *.pose.yaml files named after their poses, or an embedded clip[@marker,...] whose markers name the poses (without markers, its key times name the set's shapes in order)")
+	fs.BoolVar(&strict, "strict", false, "from-poses: fail when a member of -set gets no shape")
+	fs.BoolVar(&dropBones, "drop-bones", false, "from-poses: remove from the skin the posed joints the shapes fully replace, folding their weights into their parent joint, so morphs alone drive the face")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -200,7 +210,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		op := strings.ToLower(strings.TrimSpace(args[0]))
 		allowed, ok := shapeFlags[op]
 		if !ok {
-			return usagef("unknown shape operation %q (want list, check, mix, blend, split, mirror, prune, rename, normalize, corrective, join, transfer or from-pose)", op)
+			return usagef("unknown shape operation %q (want list, check, mix, blend, split, mirror, prune, rename, normalize, corrective, join, transfer, from-pose or from-poses)", op)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -232,13 +242,17 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// Validate op-specific flags before loading the model.
 		var (
-			mixWeights []scene.ShapeWeight
-			dropNames  []string
-			renames    []scene.ShapeRename
-			normNames  []string
-			joinNames  []string
-			xferNames  []string
-			relPose    *scene.ShapePose
+			mixWeights  []scene.ShapeWeight
+			dropNames   []string
+			renames     []scene.ShapeRename
+			normNames   []string
+			joinNames   []string
+			xferNames   []string
+			relPose     *scene.ShapePose
+			poseLib     []scene.NamedPose
+			poseClip    string
+			poseMarkers []string
+			poseMap     map[string]string
 		)
 		switch op {
 		case shapeOpMix:
@@ -253,9 +267,41 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			if !bake && name == "" {
 				return usagef("shape mix requires -name <new> or -bake")
 			}
-		case shapeOpCheck:
+		case shapeOpCheck, shapeOpFromPoses:
 			if _, ok := scene.ShapeSetNames(shapeSet); !ok {
 				return usagef("-set must be arkit or visemes, got %q", shapeSet)
+			}
+			if op == shapeOpFromPoses {
+				if strings.TrimSpace(poseSrc) == "" {
+					return usagef("shape from-poses requires -poses <dir|clip[@marker,...]>")
+				}
+				var err error
+				if fi, serr := os.Stat(poseSrc); serr == nil && fi.IsDir() {
+					if poseLib, err = scene.LoadPoseLibrary(poseSrc); err != nil {
+						return usagef("-poses: %v", err)
+					}
+				} else {
+					c, ms, hasMarkers := strings.Cut(poseSrc, "@")
+					poseClip = strings.TrimSpace(c)
+					if hasMarkers {
+						if poseMarkers, err = parseListFlag("-poses markers", ms); err != nil {
+							return err
+						}
+					}
+				}
+				if set["map"] {
+					data, err := os.ReadFile(renameMap)
+					if err != nil {
+						return usagef("-map: %v", err)
+					}
+					var raw map[string]string
+					if err := yaml.Unmarshal(data, &raw); err != nil {
+						return usagef("-map %s: want set name: pose name entries: %v", renameMap, err)
+					}
+					if poseMap, err = scene.ResolvePoseMap(shapeSet, raw); err != nil {
+						return usagef("-map %s: %v", renameMap, err)
+					}
+				}
 			}
 		case shapeOpBlend:
 			if strings.TrimSpace(target) == "" || strings.TrimSpace(blendFrom) == "" {
@@ -674,6 +720,24 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.FromPose = &rep
+
+		case shapeOpFromPoses:
+			poses := poseLib
+			if poses == nil {
+				var err error
+				if poses, err = scene.ClipPoses(sc.Built, poseClip, poseMarkers, shapeSet); err != nil {
+					return usagef("-poses: %v", err)
+				}
+			}
+			rep, err := scene.ShapesFromPoses(sc.Built, poses, scene.FromPosesOptions{Set: shapeSet, Map: poseMap, DropBones: dropBones})
+			if err != nil {
+				return usagef("shape from-poses: %v", err)
+			}
+			doc.FromPoses = &rep
+			doc.Diagnostics = append(doc.Diagnostics, fromPosesDiagnostics(inputPath, rep, strict)...)
+			if diag.HasErrors(doc.Diagnostics) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
 		}
 
 		// Preserve embedded animations when writing the output GLB.
@@ -681,6 +745,9 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		clips, _ := scene.ModelClips(sc.Built, 30)
 		for _, mc := range clips {
 			modelAnims = append(modelAnims, mc.Animation)
+		}
+		if doc.FromPoses != nil {
+			modelAnims = doc.FromPoses.ExportAnims(modelAnims)
 		}
 		scene.PadMorphWeightChannels(sc.Built, modelAnims)
 		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
@@ -736,6 +803,15 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			case shapeOpFromPose:
 				fmt.Fprintf(a.stdout, "%s (shape %q from %s at %g s, %d vertices, max delta %.6g, %d bytes)\n",
 					out, doc.FromPose.Name, doc.FromPose.Pose.Clip, doc.FromPose.Pose.Time, doc.FromPose.Vertices, doc.FromPose.MaxDelta, doc.Bytes)
+			case shapeOpFromPoses:
+				fp := doc.FromPoses
+				for _, s := range fp.Shapes {
+					fmt.Fprintf(a.stdout, "baked %q from pose %q (%d vertices, max delta %.6g)\n", s.Name, s.Pose, s.Vertices, s.MaxDelta)
+				}
+				if len(fp.DroppedJoints) > 0 {
+					fmt.Fprintf(a.stdout, "dropped joints %s\n", strings.Join(fp.DroppedJoints, ", "))
+				}
+				fmt.Fprintf(a.stdout, "%s (%d/%d %s shapes, %d missing, %d bytes)\n", out, len(fp.Shapes), fp.Expected, fp.Set, len(fp.Missing), doc.Bytes)
 			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
@@ -798,6 +874,34 @@ func shapeSetDiagnostics(file string, rep scene.ShapeSetReport) []diag.Diagnosti
 			Severity: diag.Error, Code: diag.CodeShapeSetMissing, Stage: diag.StageInspect, File: file,
 			Message: fmt.Sprintf("%d of the %d %s shapes are missing: %s", len(rep.Missing), rep.Expected, rep.Set, strings.Join(rep.Missing, ", ")),
 			Fix:     "author them, carry them from another face with kiln shape transfer, or start from kiln mesh -add-shapes " + rep.Set,
+		})
+	}
+	return ds
+}
+
+// fromPosesDiagnostics reports the set members kiln shape from-poses baked no shape for, as errors under -strict, and the poses that name no member.
+func fromPosesDiagnostics(file string, rep scene.FromPosesReport, strict bool) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	if len(rep.Missing) > 0 {
+		sev := diag.Warning
+		if strict {
+			sev = diag.Error
+		}
+		msg := fmt.Sprintf("%d of the %d %s shapes have no pose: %s", len(rep.Missing), rep.Expected, rep.Set, strings.Join(rep.Missing, ", "))
+		if len(rep.Still) > 0 {
+			msg += fmt.Sprintf("; poses %s move no vertex", strings.Join(rep.Still, ", "))
+		}
+		ds = append(ds, diag.Diagnostic{
+			Severity: sev, Code: diag.CodeShapeSetMissing, Stage: diag.StageInspect, File: file,
+			Message: msg,
+			Fix:     "add a pose for each, or map differently named poses to them with -map",
+		})
+	}
+	if len(rep.Unused) > 0 {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning, Code: diag.CodeShapePoseUnused, Stage: diag.StageMesh, File: file,
+			Message: fmt.Sprintf("%d poses name no %s shape: %s", len(rep.Unused), rep.Set, strings.Join(rep.Unused, ", ")),
+			Fix:     "rename them after the set's shapes, or map them with -map",
 		})
 	}
 	return ds

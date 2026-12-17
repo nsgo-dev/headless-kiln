@@ -302,17 +302,54 @@ func ShapeFromPose(b *scenemodel.Built, name string, pose ShapePose, relativeTo 
 		ps.Time = min(ps.Time, dur)
 	}
 	rep.Pose = pose
-	rest := joinParts(b)
+	pb, err := bakePoseShape(b, name, clipPoser(b, &pose), clipPoser(b, relativeTo))
+	if err != nil {
+		return rep, err
+	}
+	if pb.vertices == 0 {
+		return rep, errors.New("the pose moves no vertex")
+	}
+	if err := pb.add(); err != nil {
+		return rep, err
+	}
+	rep.Vertices, rep.MaxDelta = pb.vertices, round6(pb.maxDelta)
+	return rep, nil
+}
+
+// clipPoser returns the poser that puts b's nodes at ps, or nil, the rest pose, for nil.
+func clipPoser(b *scenemodel.Built, ps *ShapePose) func() error {
+	if ps == nil {
+		return nil
+	}
+	return func() error {
+		_, err := PoseGLTFClip(b, ps.Clip, ps.Time)
+		return err
+	}
+}
+
+// poseBake is one pose baked by bakePoseShape and not yet added: the morph target it gives each visible part, how far it moves each vertex in world space, and how many vertices it moves.
+type poseBake struct {
+	rest     []joinPart
+	targets  []scenemodel.MorphTarget
+	moved    [][]float64
+	vertices int
+	maxDelta float64
+}
+
+// bakePoseShape computes the morph target named name that moves every visible vertex of b from where relativeTo skins it to where pose skins it, in each part's rest space, with NORMAL deltas where the mesh has normals. A poser sets node locals from rest; nil is the rest pose. b's pose is left at rest.
+func bakePoseShape(b *scenemodel.Built, name string, pose, relativeTo func() error) (poseBake, error) {
+	pb := poseBake{rest: joinParts(b)}
+	rest := pb.rest
 	if len(rest) == 0 {
-		return rep, errors.New("the model has no visible vertices")
+		return pb, errors.New("the model has no visible vertices")
 	}
 	restore := SnapshotNodeLocals(b)
 	defer restore()
-	// posed returns every rest part's vertices in world space and their unit world normals at ps, or at rest for nil.
-	posed := func(ps *ShapePose) ([][][3]float64, [][]math3d.Vec3, error) {
+	// posed returns every rest part's vertices in world space and their unit world normals under poser, or at rest for nil.
+	posed := func(poser func() error) ([][][3]float64, [][]math3d.Vec3, error) {
 		restore()
-		if ps != nil {
-			if _, err := PoseGLTFClip(b, ps.Clip, ps.Time); err != nil {
+		if poser != nil {
+			if err := poser(); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -322,7 +359,7 @@ func ShapeFromPose(b *scenemodel.Built, name string, pose ShapePose, relativeTo 
 		for i, jp := range rest {
 			p := &jp.dp.d.Parts[jp.dp.pi]
 			mf := posedVertexMatrices(jp.dp.d, jp.dp.pi, jms)
-			if ps == nil {
+			if poser == nil {
 				mf = func(v int) math3d.Mat4 { return jp.m[v] }
 			}
 			n := len(p.Mesh.Positions)
@@ -342,19 +379,18 @@ func ShapeFromPose(b *scenemodel.Built, name string, pose ShapePose, relativeTo 
 		}
 		return pos, nrm, nil
 	}
-	pp, pn, err := posed(&pose)
+	pp, pn, err := posed(pose)
 	if err != nil {
-		return rep, err
+		return pb, err
 	}
 	rp, rn, err := posed(relativeTo)
 	if err != nil {
-		return rep, err
+		return pb, err
 	}
 	restore()
 
-	byDrawable := map[*scenemodel.Drawable][][]scenemodel.MorphTarget{}
-	var order []*scenemodel.Drawable
-	moved := map[*scenemodel.Drawable]bool{}
+	pb.targets = make([]scenemodel.MorphTarget, len(rest))
+	pb.moved = make([][]float64, len(rest))
 	for i, jp := range rest {
 		p := &jp.dp.d.Parts[jp.dp.pi]
 		n := len(p.Mesh.Positions)
@@ -362,21 +398,24 @@ func ShapeFromPose(b *scenemodel.Built, name string, pose ShapePose, relativeTo 
 		if pn[i] != nil {
 			t.Normals = make([]math3d.Vec3, n)
 		}
+		pb.moved[i] = make([]float64, n)
 		for v := range n {
 			m := jp.m[v]
 			r3 := sdefMat3(m)
 			inv, ok := sdefInverse(r3)
 			if !ok {
-				return rep, fmt.Errorf("part %d of %s: vertex %d has a singular rest matrix", jp.dp.pi, drawableLabel(jp.dp.d), v)
+				return pb, fmt.Errorf("part %d of %s: vertex %d has a singular rest matrix", jp.dp.pi, drawableLabel(jp.dp.d), v)
 			}
 			// toRest takes a world point back through the vertex's rest matrix.
 			tr := [3]float64{float64(m[12]), float64(m[13]), float64(m[14])}
 			toRest := func(w [3]float64) [3]float64 { return sdefMulVec(inv, sub3(w, tr)) }
 			dl := sub3(toRest(pp[i][v]), toRest(rp[i][v]))
 			t.Positions[v] = sdefF32(dl)
-			if w := norm3(sub3(pp[i][v], rp[i][v])); w > 1e-9 {
-				rep.Vertices++
-				rep.MaxDelta = max(rep.MaxDelta, w)
+			w := norm3(sub3(pp[i][v], rp[i][v]))
+			pb.moved[i][v] = w
+			if w > 1e-9 {
+				pb.vertices++
+				pb.maxDelta = max(pb.maxDelta, w)
 			}
 			if t.Normals != nil {
 				// A world normal comes back to rest space by the transpose of the rest matrix.
@@ -389,29 +428,37 @@ func ShapeFromPose(b *scenemodel.Built, name string, pose ShapePose, relativeTo 
 				}
 			}
 		}
+		pb.targets[i] = t
+	}
+	return pb, nil
+}
+
+// add appends the baked target to every drawable it moves, after the targets the drawable already has.
+func (pb poseBake) add() error {
+	byDrawable := map[*scenemodel.Drawable][][]scenemodel.MorphTarget{}
+	var order []*scenemodel.Drawable
+	moved := map[*scenemodel.Drawable]bool{}
+	for i, jp := range pb.rest {
 		d := jp.dp.d
 		if _, ok := byDrawable[d]; !ok {
 			order = append(order, d)
 			byDrawable[d] = make([][]scenemodel.MorphTarget, len(d.Parts))
 		}
+		t := pb.targets[i]
 		byDrawable[d][jp.dp.pi] = []scenemodel.MorphTarget{t}
 		if slices.ContainsFunc(t.Positions, func(v math3d.Vec3) bool { return v != (math3d.Vec3{}) }) {
 			moved[d] = true
 		}
-	}
-	if rep.Vertices == 0 {
-		return rep, errors.New("the pose moves no vertex")
 	}
 	for _, d := range order {
 		if !moved[d] {
 			continue
 		}
 		if err := appendMorphTargets(d, byDrawable[d]); err != nil {
-			return rep, err
+			return err
 		}
 	}
-	rep.MaxDelta = round6(rep.MaxDelta)
-	return rep, nil
+	return nil
 }
 
 // PadMorphWeightChannels extends every weights key of anims whose node draws a drawable of b with zeros up to the drawable's morph target count, so clips written before targets were added keep them at 0.
