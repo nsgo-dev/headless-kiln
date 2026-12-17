@@ -3319,6 +3319,29 @@ kiln clothbake [flags] <cloth.glb|.gltf|.obj|.stl|scene.yaml>
 | `-warmup frames` | `24` | pre-capture settle frames (0-600) |
 | `-wind vx,vy,vz` | `2,0,0` | wind velocity vector vx,vy,vz in m/s |
 
+## kiln clothmask
+
+Derive engine cloth masks (MaxDistance from anchor joints, backstop against a body) as vertex attributes, with a Unity and Unreal sidecar, for runtime cloth.
+
+```sh
+kiln clothmask [flags] <garment.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anchor-joints joints` |  | comma-separated joints (such as Spine2,Hips) whose vertices are pinned: MaxDistance 0 where their summed skin weight reaches 0.5 |
+| `-backstop model` |  | body model (a closed mesh at rest) for the backstop channel and -pin-below |
+| `-backstop-offset metres` | `0.01` | metres the backstop keeps the cloth off the body |
+| `-engine engine` | `both` | engine the -sidecar describes: unity, unreal or both |
+| `-falloff curve` | `linear` | curve of the rise from the pinned region: linear or smooth |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-dist metres` | `0.15` | MaxDistance metres at the vertex farthest along the garment from the pinned region |
+| `-o .glb` |  | output .glb file (default out/\<name>-clothmask.glb) |
+| `-out-attr attribute` | `_CLOTH_MAXDIST` | underscore-prefixed vertex attribute for the MaxDistance mask |
+| `-pack-vcolor channels` |  | also pack masks into COLOR\_0 channels, such as r=maxdist,g=backstop, divided by -max-dist and clamped to \[0, 1\] |
+| `-pin-below metres` | `0.02` | with -backstop, also pin vertices within metres of the body or inside it |
+| `-sidecar .json` |  | write the per-engine mask description to this .json file (and, for Unreal, an editor script beside it) |
+
 ## kiln sign
 
 Generate procedural game signage, banners, billboards and wayfinding props.
