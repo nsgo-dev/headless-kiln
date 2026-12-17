@@ -20,7 +20,7 @@ import (
 var arrayCommand = &command{
 	name:    "array",
 	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental rotation/scale, UV offset, seam welding or separate nodes",
+	summary: "Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes",
 	define:  defineArray,
 }
 
@@ -49,6 +49,9 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 		gridStr       string
 		jitter        float64
 		seed          int64
+		offsetModeStr string
+		rotJitterStr  string
+		scaleJitter   float64
 		turns         float64
 		height        float64
 		uvOffsetStr   string
@@ -72,8 +75,11 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&sweepDeg, "sweep", author.DefaultArraySweepDeg, "total angular sweep in `degrees` for radial mode (360 distributes copies evenly around a full circle; partial arcs span [0, sweep])")
 	fs.BoolVar(&align, "align", true, "rotate each copy around -axis to face outward/tangent in radial and spiral modes")
 	fs.StringVar(&gridStr, "grid", "2,1,2", "2D/3D lattice counts `nx,ny,nz` for grid mode")
-	fs.Float64Var(&jitter, "jitter", 0, "random translation jitter amplitude in `metres` (>= 0) for grid mode")
-	fs.Int64Var(&seed, "seed", author.DefaultArraySeed, "deterministic PRNG `seed` for grid -jitter")
+	fs.Float64Var(&jitter, "jitter", 0, "seeded random per-copy translation amplitude in `metres` (>= 0); grid mode jitters only the axes it spans")
+	fs.Int64Var(&seed, "seed", author.DefaultArraySeed, "deterministic PRNG `seed` for -jitter, -rot-jitter and -scale-jitter")
+	fs.StringVar(&offsetModeStr, "offset-mode", string(author.ArrayOffsetIndependent), "linear `mode`: independent keeps copies on a line and turns each in place; object composes each copy's transform with the -offset/-relative, -rot-step and -scale-step step, so copies curl along an arc or spiral (Blender Object Offset)")
+	fs.StringVar(&rotJitterStr, "rot-jitter", "", "seeded random per-copy Euler rotation amplitude `rx,ry,rz` in degrees (>= 0)")
+	fs.Float64Var(&scaleJitter, "scale-jitter", 0, "seeded random per-copy uniform scale amplitude `f` in [0, 1): each copy scales by a factor in [1-f, 1+f]")
 	fs.Float64Var(&turns, "turns", author.DefaultArrayTurns, "number of full 360-degree `revolutions` for spiral mode")
 	fs.Float64Var(&height, "height", author.DefaultArrayHeight, "total axial displacement in `metres` for spiral mode")
 	fs.StringVar(&uvOffsetStr, "uv-offset", "", "per-copy UV shift `du,dv` added to TEXCOORD_0")
@@ -164,6 +170,28 @@ func defineArray(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.RotStep = v
 		}
+		offsetMode, err := author.ParseArrayOffsetMode(offsetModeStr)
+		if err != nil {
+			return usagef("-offset-mode: %v", err)
+		}
+		if offsetMode == author.ArrayOffsetObject && mode != author.ArrayModeLinear {
+			return usagef("-offset-mode object needs -mode linear, got %s", mode)
+		}
+		opts.OffsetMode = offsetMode
+		if visited["rot-jitter"] || strings.TrimSpace(rotJitterStr) != "" {
+			v, err := parseArrayVec3(rotJitterStr)
+			if err != nil {
+				return usagef("-rot-jitter: %v", err)
+			}
+			if v[0] < 0 || v[1] < 0 || v[2] < 0 {
+				return usagef("-rot-jitter must be >= 0, got %v", v)
+			}
+			opts.RotJitter = v
+		}
+		if math.IsNaN(scaleJitter) || math.IsInf(scaleJitter, 0) || scaleJitter < 0 || scaleJitter >= 1 {
+			return usagef("-scale-jitter must be finite and in [0, 1), got %v", scaleJitter)
+		}
+		opts.ScaleJitter = scaleJitter
 		if visited["scale-step"] || strings.TrimSpace(scaleStepStr) != "" {
 			v, err := parseArrayVec3(scaleStepStr)
 			if err != nil {

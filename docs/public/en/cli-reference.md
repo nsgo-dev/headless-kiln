@@ -3951,7 +3951,7 @@ kiln street [flags]
 
 ## kiln array
 
-Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental rotation/scale, UV offset, seam welding or separate nodes.
+Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes.
 
 ```sh
 kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -3966,17 +3966,20 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fit-length metres` |  | linear mode: make as many copies as fit metres from the first copy's origin to the last, replacing -count (Blender Fit Length) |
 | `-grid nx,ny,nz` | `2,1,2` | 2D/3D lattice counts nx,ny,nz for grid mode |
 | `-height metres` | `1` | total axial displacement in metres for spiral mode |
-| `-jitter metres` |  | random translation jitter amplitude in metres (>= 0) for grid mode |
+| `-jitter metres` |  | seeded random per-copy translation amplitude in metres (>= 0); grid mode jitters only the axes it spans |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-merge eps` |  | weld touching seam vertices between adjacent copies within eps metres (> 0, ignored with -separate-nodes) |
 | `-mode mode` | `linear` | array mode: linear, radial, grid or spiral |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-array.glb) |
 | `-offset dx,dy,dz` |  | constant translation step dx,dy,dz in metres for linear and grid modes |
+| `-offset-mode mode` | `independent` | linear mode: independent keeps copies on a line and turns each in place; object composes each copy's transform with the -offset/-relative, -rot-step and -scale-step step, so copies curl along an arc or spiral (Blender Object Offset) |
 | `-radius metres` |  | radial distance in metres from -axis for radial and spiral modes |
 | `-relative rx,ry,rz` |  | bounding-box-relative translation step rx,ry,rz for linear and grid modes (default 1,0,0 for linear and 1,1,1 for grid when neither -offset nor -relative is set) |
+| `-rot-jitter rx,ry,rz` |  | seeded random per-copy Euler rotation amplitude rx,ry,rz in degrees (>= 0) |
 | `-rot-step rx,ry,rz` |  | incremental Euler rotation rx,ry,rz in degrees applied per step |
+| `-scale-jitter f` |  | seeded random per-copy uniform scale amplitude f in \[0, 1): each copy scales by a factor in \[1-f, 1+f\] |
 | `-scale-step sx,sy,sz` |  | incremental scale multiplier sx,sy,sz applied per step (default 1,1,1) |
-| `-seed seed` | `1` | deterministic PRNG seed for grid -jitter |
+| `-seed seed` | `1` | deterministic PRNG seed for -jitter, -rot-jitter and -scale-jitter |
 | `-separate-nodes` |  | export each copy as a named glTF node (copy\_000, copy\_001, ...) instead of merging into one mesh |
 | `-start-cap file` |  | linear mode: mesh or scene file placed one step before the first copy, in its own coordinates |
 | `-sweep degrees` | `360` | total angular sweep in degrees for radial mode (360 distributes copies evenly around a full circle; partial arcs span \[0, sweep\]) |
