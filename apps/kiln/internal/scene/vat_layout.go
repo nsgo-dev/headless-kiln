@@ -100,7 +100,7 @@ func vatDecodeDoc(mode, format string, delta bool) VATDecode {
 	return d
 }
 
-// addVATPivotUV3 writes TEXCOORD_2 = (pivot.y, pivot.z) into every primitive of a rigid VAT mesh, looking each vertex's piece up from TEXCOORD_1.x. NSGo Game's scenemodel export writes only TEXCOORD_0 and TEXCOORD_1, so the third set is added to the exported file.
+// addVATPivotUV3 writes TEXCOORD_2 = (pivot.y, pivot.z) into every primitive of a rigid VAT mesh, looking each vertex's piece up from TEXCOORD_1.x. NSGo Game's scenemodel export writes only TEXCOORD_0 and TEXCOORD_1, so the third set is added to the exported file (https://github.com/nsgo-dev/nsgo-game/issues/4075).
 func addVATPivotUV3(glb []byte, pivots [][3]float64) ([]byte, error) {
 	ed, err := newGLBEditor(glb)
 	if err != nil {
