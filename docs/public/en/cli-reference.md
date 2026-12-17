@@ -8660,6 +8660,21 @@ kiln maskextract [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-thickness metres` | `0.03` | shell thickness in metres; 0 keeps the region as an open surface |
 | `-threshold value` | `0.5` | mask value in \[0, 1\] every vertex of a face must reach for the face to be extracted |
 
+## kiln enginenames
+
+Rename a GLB's collision meshes and sockets to a game engine's import naming convention: Unreal's UCX\_, UBX\_, USP\_ and UCP\_ collision meshes and SOCKET\_ sockets, or the -convcolonly, -boxcolonly, -spherecolonly and -capsulecolonly suffixes Godot and NSGo Game read.
+
+```sh
+kiln enginenames [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset name` |  | unreal: render mesh name every collision mesh is named after (UCX\_\<name>\_NN), the static mesh's name when Unreal combines the file's meshes into one (default each collider's own base name) |
+| `-engine convention` |  | target naming convention: unreal or godot (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (default out/\<name>-\<engine>.glb) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
