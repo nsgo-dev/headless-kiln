@@ -1,5 +1,5 @@
 type: material
 version: 1
-name: Eye
-baseColor: '#121214'
+name: Sea
+baseColor: '#3d84a6'
 roughness: 0.2

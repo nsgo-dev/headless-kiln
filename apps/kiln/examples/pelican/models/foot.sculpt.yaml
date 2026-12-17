@@ -1,0 +1,17 @@
+version: 1
+name: pelican-foot
+resolution: 128
+triangles: 4000
+smoothness: 0.006
+mirror: z
+color: '#bf7748'
+roughness: 0.5
+primitives:
+  # The ankle joint sits on the pedal's foot target; big webbed toes splay forward over the pedal.
+  - {name: ankle, shape: sphere, pos: [0, 0, 0], radius: 0.022}
+  - {name: heel, shape: capsule, a: [0, 0, 0], b: [0.035, -0.013, 0], radius: 0.018, k: 0.01}
+  - {name: toe_mid, shape: capsule, a: [0.03, -0.013, 0], b: [0.175, -0.015, 0], radius: 0.011, radiusB: 0.0065, k: 0.008}
+  - {name: toe_out, shape: capsule, a: [0.03, -0.013, 0.006], b: [0.15, -0.015, 0.072], radius: 0.01, radiusB: 0.006, k: 0.008}
+  - {name: web, shape: panel, color: '#a8643f', pos: [0.03, -0.015, 0], outline: [[0, 0], [0.14, -0.004], [0.118, 0.066], [0, 0.005]], thickness: 0.005, rot: [1.5708, 0, 0], k: 0.004}
+  - {name: claw_mid, shape: sphere, color: '#3a302c', op: paint, pos: [0.178, -0.015, 0], radius: 0.008}
+  - {name: claw_out, shape: sphere, color: '#3a302c', op: paint, pos: [0.153, -0.015, 0.073], radius: 0.008}

@@ -1,5 +1,5 @@
 type: material
 version: 1
 name: Ground
-baseColor: '#93a37a'
+baseColor: '#d9c9a6'
 roughness: 0.95

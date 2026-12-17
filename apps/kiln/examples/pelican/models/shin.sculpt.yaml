@@ -1,0 +1,14 @@
+version: 1
+name: pelican-shin
+resolution: 200
+triangles: 5000
+smoothness: 0.01
+colorBlend: 0.02
+color: '#bf7748'
+roughness: 0.5
+primitives:
+  # The tarsus, short and thick, tapers forward from the heel to the ankle on the pedal at (0.13, -0.27), its skin pebbled with scales.
+  - {name: heel, shape: sphere, pos: [0, 0, 0], radius: 0.031}
+  - {name: tarsus, shape: capsule, a: [0, 0, 0], b: [0.13, -0.27, 0], radius: 0.029, radiusB: 0.02, k: 0.012, detail: [{type: voronoi, amplitude: 0.0012, scale: 0.012}]}
+  - {name: heel_shade, shape: sphere, op: paint, color: '#97593a', pos: [-0.01, 0.005, 0], radius: 0.03}
+  - {name: scutes, shape: capsule, op: paint, color: '#a8643f', a: [0.04, -0.08, 0.02], b: [0.12, -0.25, 0.018], radius: 0.012}

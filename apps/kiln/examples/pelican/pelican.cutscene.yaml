@@ -20,7 +20,7 @@ tracks:
       - start: 0s
         duration: 2s
         animation: ride.animation.yaml
-  # Each leg follows its pedal. The poles, in front of and above the knees and in each leg's plane (z of the hip), keep both knees bending forward.
+  # Each leg follows its pedal. The poles, behind and below the hips in each leg's plane (z of the hip), keep both heels bending backwards like a bird's.
   - id: leg_r
     kind: ik
     upper: hip_r
@@ -30,7 +30,7 @@ tracks:
       - start: 0s
         duration: 2s
         target: pedal_r_foot
-        pole: [0.6, 1.2, 0.09]
+        pole: [-1.0, 0.2, 0.09]
   - id: leg_l
     kind: ik
     upper: hip_l
@@ -40,4 +40,15 @@ tracks:
       - start: 0s
         duration: 2s
         target: pedal_l_foot
-        pole: [0.6, 1.2, -0.09]
+        pole: [-1.0, 0.2, -0.09]
+  # Each foot copies its pedal's foot target, where the ankle is solved to, and keeps the pedal's level rotation while the shin swings.
+  - id: foot_r_on_pedal
+    kind: copy
+    target: foot_r
+    clips:
+      - {start: 0s, duration: 2s, target: pedal_r_foot, location: xyz, rotation: xyz}
+  - id: foot_l_on_pedal
+    kind: copy
+    target: foot_l
+    clips:
+      - {start: 0s, duration: 2s, target: pedal_l_foot, location: xyz, rotation: xyz}
