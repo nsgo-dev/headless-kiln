@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -60,6 +63,8 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		farLOD     string
 		farScreen  float64
 		farSize    int
+		boneLOD    string
+		minWeight  float64
 		asJSON     bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for per-level <stem>_LOD<n>.glb files and lods.json manifest (default out/<stem>-lods when -o is unset)")
@@ -72,6 +77,8 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material")
 	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize")
 	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize))
+	fs.StringVar(&boneLOD, "bone-lod", "", "skeleton LOD `spec` level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is "+strings.Join(anim.BoneGroups, ", ")+" or a glob on joint names such as *_twist*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor")
+	fs.Float64Var(&minWeight, "bone-lod-min-weight", 0, "drop from each coarser level's skin the joints whose largest influence on that level is below `weight` (0 keeps them), folding their weights into their nearest kept ancestor")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -115,15 +122,29 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var ratios []float64
+		nLevels := 0
 		if strings.TrimSpace(ratiosSpec) != "" {
 			var err error
 			ratios, err = parseLODGenRatios(ratiosSpec)
 			if err != nil {
 				return err
 			}
+			nLevels = len(ratios)
 		} else {
-			if _, err := scene.LODGenPresetRatios(preset); err != nil {
+			r, err := scene.LODGenPresetRatios(preset)
+			if err != nil {
 				return usagef("%v", err)
+			}
+			nLevels = len(r)
+		}
+		if math.IsNaN(minWeight) || minWeight < 0 || minWeight >= 1 {
+			return usagef("-bone-lod-min-weight must be at least 0 and below 1, got %v", minWeight)
+		}
+		var dropJoint func(level int, name string) bool
+		if strings.TrimSpace(boneLOD) != "" {
+			var err error
+			if dropJoint, err = parseBoneLOD(boneLOD, nLevels); err != nil {
+				return err
 			}
 		}
 
@@ -163,6 +184,15 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 		})
 		if err != nil {
 			return err
+		}
+		if dropJoint != nil || minWeight > 0 {
+			envelope := scene.ApplyBoneLOD(sc.Built, chain, scene.BoneLODOptions{Drop: dropJoint, MinWeight: float32(minWeight)})
+			for _, obj := range envelope {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODSkipped, Stage: diag.StageMesh, File: inPath, Object: obj, Message: "an envelope skin keeps every joint on every level", Fix: "export the model to .glb and run kiln lodgen on that"})
+			}
+			if chain.Reports[0].Joints == 0 && len(envelope) == 0 {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODSkipped, Stage: diag.StageMesh, File: inPath, Message: "the model has no skin for -bone-lod or -bone-lod-min-weight to drop joints from"})
+			}
 		}
 
 		var card *scene.Scene
@@ -269,8 +299,12 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 					fmt.Fprintf(a.stdout, "LOD%d (%s billboard): %d tris, %d verts, screenSize %.4f\n", lv.Level, lv.Billboard, lv.Triangles, lv.Vertices, lv.ScreenSize)
 					continue
 				}
-				fmt.Fprintf(a.stdout, "LOD%d (ratio %.2f): %d tris, %d verts, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f\n",
-					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize)
+				joints := ""
+				if lv.Joints > 0 {
+					joints = fmt.Sprintf(", %d joints", lv.Joints)
+				}
+				fmt.Fprintf(a.stdout, "LOD%d (ratio %.2f): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f\n",
+					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize)
 			}
 			if doc.Manifest != "" {
 				fmt.Fprintf(a.stdout, "%s\n", doc.Manifest)
@@ -303,6 +337,70 @@ func (a *app) lodgenFarCard(b *scenemodel.Built, stem, mode string, atlasSize in
 	name := stem + "_billboard"
 	sc, _, err := scene.BuildBillboardMesh(k.spec(name, name+"_albedo.png", name+"_normal.png", scene.DefaultBillboardAlphaCutoff, false))
 	return sc, err
+}
+
+// parseBoneLOD parses the -bone-lod spec of a chain of levels levels and returns whether a level drops a joint by name: when a group or glob of that level or a finer one names it.
+func parseBoneLOD(spec string, levels int) (func(level int, name string) bool, error) {
+	type rule struct {
+		level int
+		match func(name string) bool
+	}
+	var rules []rule
+	seen := map[int]bool{}
+	for _, entry := range strings.Split(spec, ";") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		lvText, list, ok := strings.Cut(entry, ":")
+		lv, err := strconv.Atoi(strings.TrimSpace(lvText))
+		if !ok || err != nil {
+			return nil, usagef("-bone-lod entry %q must be level:groups, such as 2:fingers,face", entry)
+		}
+		if lv < 1 || lv >= levels {
+			return nil, usagef("-bone-lod level %d must name a coarser level of the %d-level chain, 1 to %d", lv, levels, levels-1)
+		}
+		if seen[lv] {
+			return nil, usagef("-bone-lod names level %d twice", lv)
+		}
+		seen[lv] = true
+		n := len(rules)
+		for _, raw := range strings.Split(list, ",") {
+			g := strings.TrimSpace(raw)
+			switch {
+			case g == "":
+				continue
+			case slices.Contains(anim.BoneGroups, strings.ToLower(g)):
+				group := strings.ToLower(g)
+				rules = append(rules, rule{lv, func(name string) bool { return anim.BoneInGroup(name, group) }})
+			case strings.ContainsAny(g, "*?["):
+				pat := strings.ToLower(g)
+				if _, err := path.Match(pat, ""); err != nil {
+					return nil, usagef("-bone-lod pattern %q: %v", g, err)
+				}
+				rules = append(rules, rule{lv, func(name string) bool {
+					ok, _ := path.Match(pat, strings.ToLower(name))
+					return ok
+				}})
+			default:
+				return nil, usagef("-bone-lod group %q must be %s, or a glob on joint names such as *_twist*", g, strings.Join(anim.BoneGroups, ", "))
+			}
+		}
+		if len(rules) == n {
+			return nil, usagef("-bone-lod level %d lists no groups", lv)
+		}
+	}
+	if len(rules) == 0 {
+		return nil, usagef("-bone-lod must list level:groups, such as 2:fingers,face")
+	}
+	return func(level int, name string) bool {
+		for _, r := range rules {
+			if r.level <= level && r.match(name) {
+				return true
+			}
+		}
+		return false
+	}, nil
 }
 
 func parseLODGenRatios(s string) ([]float64, error) {

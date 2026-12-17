@@ -1065,6 +1065,8 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-bone-lod spec` |  | skeleton LOD spec level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is fingers, face, twist, helpers or a glob on joint names such as \*\_twist\*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor |
+| `-bone-lod-min-weight weight` |  | drop from each coarser level's skin the joints whose largest influence on that level is below weight (0 keeps them), folding their weights into their nearest kept ancestor |
 | `-cache-size N` | `16` | FIFO post-transform vertex cache size N for ACMR/ATVR reporting (1-128) |
 | `-far-lod layout` |  | append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: layout cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material |
 | `-far-screen fraction` | `0.02` | screen-height fraction below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize |
