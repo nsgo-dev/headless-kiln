@@ -213,7 +213,7 @@ const (
 	ktx2RGBA16FTexel           = 8
 )
 
-// EncodeReflectionProbeKTX2 writes a prefiltered cubemap as an uncompressed KTX2 cube texture in VK_FORMAT_R16G16B16A16_SFLOAT, one level per prefiltered mip with the faces in +X, -X, +Y, -Y, +Z, -Z order and alpha 1. NSGo Game's ktx2 encoder writes only 8-bit and block-compressed 2D images, so the container is assembled here.
+// EncodeReflectionProbeKTX2 writes a prefiltered cubemap as an uncompressed KTX2 cube texture in VK_FORMAT_R16G16B16A16_SFLOAT, one level per prefiltered mip with the faces in +X, -X, +Y, -Y, +Z, -Z order and alpha 1. NSGo Game's ktx2 encoder writes only 8-bit and block-compressed 2D images, so the container is assembled here (https://github.com/nsgo-dev/nsgo-game/issues/4085).
 func EncodeReflectionProbeKTX2(pref *render3d.HDRCubemap) ([]byte, error) {
 	if err := pref.Validate(); err != nil {
 		return nil, err
