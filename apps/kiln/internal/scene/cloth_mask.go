@@ -472,32 +472,44 @@ func ReadVertexAttributeGLB(glb []byte, name string) ([][]float32, int, error) {
 			if !ok {
 				continue
 			}
-			var typ string
-			_ = json.Unmarshal(ed.accessors[acc]["type"], &typ)
-			w := map[string]int{"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[typ]
-			off, stride, count, compType, err := ed.accessorLayout(acc)
+			vals, w, err := ed.readFloatAccessor(acc)
 			if err != nil {
-				return nil, 0, err
-			}
-			if compType != 5126 || w == 0 {
-				return nil, 0, fmt.Errorf("mesh %d primitive %d: %s is not a FLOAT SCALAR or VEC", mi, pi, name)
-			}
-			if stride == 0 {
-				stride = 4 * w
-			}
-			if count > 0 && off+(count-1)*stride+4*w > len(ed.bin) {
-				return nil, 0, errors.New("accessor exceeds BIN chunk")
-			}
-			vals := make([]float32, 0, count*w)
-			for i := range count {
-				for c := range w {
-					p := off + i*stride + 4*c
-					vals = append(vals, math.Float32frombits(binary.LittleEndian.Uint32(ed.bin[p:p+4])))
-				}
+				return nil, 0, fmt.Errorf("mesh %d primitive %d: %s: %w", mi, pi, name, err)
 			}
 			out = append(out, vals)
 			width = w
 		}
 	}
 	return out, width, nil
+}
+
+// readFloatAccessor returns the values of a FLOAT SCALAR or VEC accessor and its component count.
+func (ed *glbEditor) readFloatAccessor(acc int) ([]float32, int, error) {
+	if acc < 0 || acc >= len(ed.accessors) {
+		return nil, 0, fmt.Errorf("accessor %d out of range", acc)
+	}
+	var typ string
+	_ = json.Unmarshal(ed.accessors[acc]["type"], &typ)
+	w := map[string]int{"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[typ]
+	off, stride, count, compType, err := ed.accessorLayout(acc)
+	if err != nil {
+		return nil, 0, err
+	}
+	if compType != 5126 || w == 0 {
+		return nil, 0, errors.New("not a FLOAT SCALAR or VEC")
+	}
+	if stride == 0 {
+		stride = 4 * w
+	}
+	if count > 0 && off+(count-1)*stride+4*w > len(ed.bin) {
+		return nil, 0, errors.New("accessor exceeds BIN chunk")
+	}
+	vals := make([]float32, 0, count*w)
+	for i := range count {
+		for c := range w {
+			p := off + i*stride + 4*c
+			vals = append(vals, math.Float32frombits(binary.LittleEndian.Uint32(ed.bin[p:p+4])))
+		}
+	}
+	return vals, w, nil
 }
