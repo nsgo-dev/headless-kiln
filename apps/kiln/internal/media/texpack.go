@@ -27,6 +27,8 @@ const (
 	TexPackPresetRMA         = "rma"
 	TexPackPresetUnityMask   = "unity-mask"
 	TexPackPresetAlbedoAlpha = "albedo-alpha"
+	// TexPackPresetHDRPDetail is the Unity HDRP detail map: desaturated albedo in R, normal Y in G, smoothness in B and normal X in A (https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Mask-Map-and-Detail-Map.html), imported with sRGB off; 0.5 in every channel changes nothing.
+	TexPackPresetHDRPDetail = "hdrp-detail"
 )
 
 // ChannelSpec is a parsed channel specification from CLI flags: either a constant
