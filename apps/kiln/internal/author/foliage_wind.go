@@ -50,6 +50,8 @@ type FoliageWindOptions struct {
 	// Used when SphericalNormals is true; defaults to DefaultFoliageNormalBlend (0.75) when HasNormalBlend is false.
 	NormalBlend    float64
 	HasNormalBlend bool
+	// PivotPainter builds a Pivot Painter 2 hierarchy of the connected elements, stores each vertex's element texel in TEXCOORD_1 and returns the pivot and X-vector textures in FoliageWindReport.PivotPainter. It cannot be combined with BakePivot.
+	PivotPainter bool
 }
 
 // FoliageChannelStats summarizes min, mean and max values of one COLOR_0 channel.
@@ -76,6 +78,7 @@ type FoliageWindReport struct {
 	SphericalNormals bool                   `json:"sphericalNormals"`
 	NormalBlend      float64                `json:"normalBlend,omitempty"`
 	Channels         [4]FoliageChannelStats `json:"channels"`
+	PivotPainter     *PivotPainterReport    `json:"pivotPainter,omitempty"`
 }
 
 // ParseFoliagePivotMode validates and normalizes a pivot encoding mode string.
@@ -136,6 +139,10 @@ func BakeFoliageWind(built *scenemodel.Built, opts FoliageWindOptions) (FoliageW
 	pivotMode, err := ParseFoliagePivotMode(string(opts.PivotMode))
 	if err != nil {
 		return FoliageWindReport{}, fmt.Errorf("foliage: %w", err)
+	}
+
+	if opts.BakePivot && opts.PivotPainter {
+		return FoliageWindReport{}, errors.New("foliage: bake-pivot and pivot-painter both write TEXCOORD_1")
 	}
 
 	normalBlend := DefaultFoliageNormalBlend
@@ -247,6 +254,8 @@ func BakeFoliageWind(built *scenemodel.Built, opts FoliageWindOptions) (FoliageW
 	chMin := [4]float64{math.Inf(1), math.Inf(1), math.Inf(1), math.Inf(1)}
 	chMax := [4]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	var chSum [4]float64
+	var vertIslands [][]int
+	var islandBase []int
 
 	for pi := range parts {
 		pd := &parts[pi]
@@ -255,6 +264,7 @@ func BakeFoliageWind(built *scenemodel.Built, opts FoliageWindOptions) (FoliageW
 		n := len(m.Positions)
 
 		islands := extractFoliageIslands(m, pd.wPos, axisX, axisZ, rootY, opts.Seed, centroidBuckets)
+		islandBase = append(islandBase, totalIslands)
 		totalIslands += len(islands)
 
 		vertIsland := make([]int, n)
@@ -263,6 +273,7 @@ func BakeFoliageWind(built *scenemodel.Built, opts FoliageWindOptions) (FoliageW
 				vertIsland[vi] = ii
 			}
 		}
+		vertIslands = append(vertIslands, vertIsland)
 
 		dstColors := make([]math3d.Vec4, n)
 		var uv2s []math3d.Vec2
@@ -373,6 +384,13 @@ func BakeFoliageWind(built *scenemodel.Built, opts FoliageWindOptions) (FoliageW
 		}
 	}
 
+	var pp *PivotPainterReport
+	if opts.PivotPainter {
+		if pp, err = buildPivotPainter(parts, vertIslands, islandBase, totalIslands); err != nil {
+			return FoliageWindReport{}, err
+		}
+	}
+
 	var chStats [4]FoliageChannelStats
 	for k := range 4 {
 		chStats[k] = FoliageChannelStats{
@@ -396,6 +414,7 @@ func BakeFoliageWind(built *scenemodel.Built, opts FoliageWindOptions) (FoliageW
 		BakedPivot:       opts.BakePivot,
 		SphericalNormals: opts.SphericalNormals,
 		Channels:         chStats,
+		PivotPainter:     pp,
 	}
 	if opts.BakePivot {
 		rep.PivotMode = string(pivotMode)

@@ -31,6 +31,8 @@ type foliageResult struct {
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
+	// PivotTextures are the Pivot Painter 2 pivot-position and X-vector EXR files.
+	PivotTextures []string `json:"pivotTextures,omitempty"`
 	author.FoliageWindReport
 }
 
@@ -42,6 +44,7 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 		bakePivot        bool
 		pivotModeStr     string
 		sphericalNormals bool
+		pivotPainter     bool
 		normalBlend      float64
 		out              string
 		asJSON           bool
@@ -51,6 +54,7 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", 0, "deterministic `seed` for per-island phase offsets in COLOR_0.B")
 	fs.BoolVar(&bakePivot, "bake-pivot", false, "encode each connected leaf island's pivot position into TEXCOORD_1")
 	fs.StringVar(&pivotModeStr, "pivot-mode", string(author.FoliagePivotXZ), "TEXCOORD_1 pivot encoding `mode`: xz (normalized local XZ) or height-radius")
+	fs.BoolVar(&pivotPainter, "pivot-painter", false, "write Pivot Painter 2 textures (<out>-pivot-pos.exr, <out>-xvector.exr) for the trunk/branch/leaf hierarchy and each vertex's element texel in TEXCOORD_1; .glb only")
 	fs.BoolVar(&sphericalNormals, "spherical-normals", false, "blend vertex normals toward outward radial normals from the canopy center")
 	fs.Float64Var(&normalBlend, "normal-blend", author.DefaultFoliageNormalBlend, "blend weight `factor` (0-1) for -spherical-normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-foliage.glb)")
@@ -72,6 +76,9 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return usagef("-pivot-mode: %v", err)
 		}
+		if pivotPainter && bakePivot {
+			return usagef("-pivot-painter and -bake-pivot both write TEXCOORD_1; pick one")
+		}
 		if math.IsNaN(normalBlend) || math.IsInf(normalBlend, 0) || normalBlend < 0 || normalBlend > 1 {
 			return usagef("-normal-blend must be between 0 and 1, got %v", normalBlend)
 		}
@@ -86,6 +93,9 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 		format, ok := meshFormat(out)
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+		if pivotPainter && format != "glb" {
+			return usagef("-pivot-painter needs a .glb -o to keep TEXCOORD_1, got %q", out)
 		}
 
 		doc := foliageResult{
@@ -112,6 +122,7 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 			SphericalNormals: sphericalNormals,
 			NormalBlend:      normalBlend,
 			HasNormalBlend:   true,
+			PivotPainter:     pivotPainter,
 		})
 		if err != nil {
 			return err
@@ -130,6 +141,16 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 			rep.Channels[k].Min = sig6(rep.Channels[k].Min)
 			rep.Channels[k].Mean = sig6(rep.Channels[k].Mean)
 			rep.Channels[k].Max = sig6(rep.Channels[k].Max)
+		}
+		if pp := rep.PivotPainter; pp != nil {
+			for i := range pp.Elements {
+				el := &pp.Elements[i]
+				el.Extent = sig6(el.Extent)
+				for k := range 3 {
+					el.Pivot[k] = sig6(el.Pivot[k])
+					el.XAxis[k] = sig6(el.XAxis[k])
+				}
+			}
 		}
 		doc.FoliageWindReport = rep
 
@@ -168,6 +189,18 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
 			return err
 		}
+		if pp := rep.PivotPainter; pp != nil {
+			base := strings.TrimSuffix(out, filepath.Ext(out))
+			for _, tex := range []struct {
+				path string
+				img  *media.LinearImage
+			}{{base + "-pivot-pos.exr", pp.PivotPos}, {base + "-xvector.exr", pp.XVector}} {
+				if err := media.WriteEXR(tex.path, tex.img); err != nil {
+					return err
+				}
+				doc.PivotTextures = append(doc.PivotTextures, tex.path)
+			}
+		}
 
 		doc.File = out
 		doc.Bytes = len(outBytes)
@@ -179,6 +212,10 @@ func defineFoliage(a *app, fs *flag.FlagSet) func(args []string) error {
 			for k, name := range names {
 				st := rep.Channels[k]
 				fmt.Fprintf(w, "  %-10s min=%.3f mean=%.3f max=%.3f\n", name, st.Min, st.Mean, st.Max)
+			}
+			if pp := rep.PivotPainter; pp != nil {
+				fmt.Fprintf(w, "  pivot painter: %d elements, depth %d, %dx%d texels: %s\n",
+					len(pp.Elements), pp.MaxDepth, pp.Width, pp.Height, strings.Join(doc.PivotTextures, ", "))
 			}
 		})
 	}

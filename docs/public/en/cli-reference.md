@@ -2867,6 +2867,7 @@ kiln foliage [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-normal-blend factor` | `0.75` | blend weight factor (0-1) for -spherical-normals |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-foliage.glb) |
 | `-pivot-mode mode` | `xz` | TEXCOORD\_1 pivot encoding mode: xz (normalized local XZ) or height-radius |
+| `-pivot-painter` |  | write Pivot Painter 2 textures (\<out>-pivot-pos.exr, \<out>-xvector.exr) for the trunk/branch/leaf hierarchy and each vertex's element texel in TEXCOORD\_1; .glb only |
 | `-seed seed` |  | deterministic seed for per-island phase offsets in COLOR\_0.B |
 | `-spherical-normals` |  | blend vertex normals toward outward radial normals from the canopy center |
 | `-sway-power p` | `2` | vertical root-to-canopy sway exponent p for COLOR\_0.R (R = h^p) |
