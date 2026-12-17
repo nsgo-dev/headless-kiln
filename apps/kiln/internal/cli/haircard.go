@@ -49,6 +49,8 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 		color        string
 		layers       int
 		gravityDroop float64
+		atlas        string
+		atlasTiles   int
 		out          string
 		asJSON       bool
 	)
@@ -65,6 +67,8 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&color, "color", "", fmt.Sprintf("material base sRGB `#rrggbb` color (defaults to %s for cards; preserves source material for fur-shells)", scene.DefaultHairCardColor))
 	fs.IntVar(&layers, "layers", scene.DefaultFurShellLayers, fmt.Sprintf("concentric shell layer count `N` (%d-%d, -mode fur-shells)", scene.MinFurShellLayers, scene.MaxFurShellLayers))
 	fs.Float64Var(&gravityDroop, "gravity-droop", 0, "downward Y droop in `metres` at the outermost fur shell, scaling with h^2 (-mode fur-shells)")
+	fs.StringVar(&atlas, "atlas", "", "hair-card atlas `png` (from texhaircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards)")
+	fs.IntVar(&atlasTiles, "atlas-tiles", 0, fmt.Sprintf("map each strand's U onto one of `N` equal atlas tiles, matching texhaircard -tiles (0-%d, -mode cards)", scene.MaxHairCardAtlasTiles))
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,6 +104,9 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 				Segments: segments,
 				Seed:     seed,
 				Color:    color,
+
+				AtlasTiles: atlasTiles,
+				AtlasPath:  atlas,
 			}
 			if set["curl"] {
 				v := curl
@@ -148,7 +155,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			if len(args) != 1 {
 				return usagef("haircard -mode fur-shells needs one input mesh file, got %d", len(args))
 			}
-			for _, f := range []string{"style", "head", "strands", "width", "segments", "curl", "gravity", "seed"} {
+			for _, f := range []string{"style", "head", "strands", "width", "segments", "curl", "gravity", "seed", "atlas", "atlas-tiles"} {
 				if set[f] {
 					return usagef("-%s is only used with -mode cards", f)
 				}
