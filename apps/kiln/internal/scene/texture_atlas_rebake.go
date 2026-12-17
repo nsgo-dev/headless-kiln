@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -97,7 +98,10 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materi
 	}
 
 	// The unwrap gives a part new geometry without its levels, which come back once the atlas is baked.
-	var lodParts []rebakeLODPart
+	var (
+		lodParts  []rebakeLODPart
+		morphLODs []string
+	)
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
@@ -107,10 +111,25 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts MaterialAtlasOptions) (Materi
 			if len(p.LODs) == 0 {
 				continue
 			}
+			if len(d.MorphTargets(pi)) > 0 {
+				// The unwrap carries the part's morph targets onto its new vertices, but its finest level keeps its own copy of them, which kiln cannot reach (https://github.com/nsgo-dev/nsgo-game/issues/4080), so the part keeps its morph targets and drops its coarser levels rather than draw a level whose morph targets no longer fit its mesh.
+				morphLODs = append(morphLODs, d.Object)
+				p.LODs = nil
+				continue
+			}
 			if src, ok := srcFine[&p.LODs[0]]; ok {
 				lodParts = append(lodParts, rebakeLODPart{d: d, pi: pi, src: src, levels: p.LODs})
 			}
 		}
+	}
+	if len(morphLODs) > 0 {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeBakeInputIgnored,
+			Stage:    diag.StageBake,
+			Message:  fmt.Sprintf("%s keep only their finest detail level, as their morph targets cannot follow the rebaked mesh onto the levels", strings.Join(morphLODs, ", ")),
+			Fix:      "generate LODs from the atlased model with kiln lod",
+		})
 	}
 
 	if _, err := ApplyMeshModifiers(b, MeshProcessOptions{UnwrapUV: true}); err != nil {

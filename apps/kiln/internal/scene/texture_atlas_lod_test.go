@@ -233,3 +233,36 @@ func TestLODUVTransferPrefersSourceIsland(t *testing.T) {
 		}
 	}
 }
+
+// TestMaterialAtlasRebakeMorphLODs checks that a part with morph targets keeps them, fitted to its rebaked mesh, and drops its coarser levels with a warning rather than keep a finest level whose morph targets no longer fit it.
+func TestMaterialAtlasRebakeMorphLODs(t *testing.T) {
+	b := lodPlankScene()
+	d := b.Drawables[0]
+	n := len(d.Parts[0].Mesh.Positions)
+	deltas := make([]math3d.Vec3, n)
+	for i := range deltas {
+		deltas[i] = math3d.Vec3{Z: 0.1}
+	}
+	if err := d.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "bulge", Positions: deltas}}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := BuildMaterialAtlas(b, MaterialAtlasOptions{Size: 128, Margin: 2, Mode: MaterialAtlasRebake})
+	if err != nil {
+		t.Fatal(err)
+	}
+	warned := false
+	for _, dg := range res.Diagnostics {
+		warned = warned || strings.Contains(dg.Message, "Plank") && strings.Contains(dg.Message, "morph targets")
+	}
+	if !warned {
+		t.Errorf("no warning names the plank's dropped levels: %+v", res.Diagnostics)
+	}
+	p := d.Parts[0]
+	if len(p.LODs) != 0 {
+		t.Errorf("the morphed plank kept %d levels", len(p.LODs))
+	}
+	mt := d.MorphTargets(0)
+	if len(mt) != 1 || len(mt[0].Positions) != len(p.Mesh.Positions) {
+		t.Fatalf("morph targets do not fit the rebaked mesh of %d vertices", len(p.Mesh.Positions))
+	}
+}
