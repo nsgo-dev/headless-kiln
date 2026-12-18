@@ -494,3 +494,31 @@ func TestExportMaterialsDeterministic(t *testing.T) {
 		t.Errorf("report lists %d files, %d on disk", len(repA.Written), len(first))
 	}
 }
+
+// TestExportMaterialsUnityNoTextures parses the .mat of a material without textures, whose empty property lists Unity writes inline.
+func TestExportMaterialsUnityNoTextures(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out")
+	model := matxPackGLB(t, dir, "plain.glb", []matxImage{{"unused", color.NRGBA{255, 255, 255, 255}}}, map[string]any{
+		"materials": []any{map[string]any{"name": "plain", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{0.5, 0.5, 0.5, 1}, "metallicFactor": 0, "roughnessFactor": 0.6}}},
+	})
+	rep, err := ExportMaterials(model, MaterialExportOptions{Targets: []string{MatExportUnityURP, MatExportUnityHDRP}, OutDir: out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{MatExportUnityURP, MatExportUnityHDRP} {
+		mat, guids, _ := unityDoc(t, filepath.Join(out, matxAsset(t, rep, "plain", target).File))
+		if len(guids) != 0 {
+			t.Errorf("%s: textures %v, want none", target, guids)
+		}
+		saved := mat["m_SavedProperties"].(map[string]any)
+		for _, key := range []string{"m_TexEnvs", "m_Ints", "m_Floats", "m_Colors"} {
+			if _, ok := saved[key].([]any); !ok {
+				t.Errorf("%s: %s is %#v, want a sequence", target, key, saved[key])
+			}
+		}
+		if envs, _ := saved["m_TexEnvs"].([]any); len(envs) != 0 {
+			t.Errorf("%s: m_TexEnvs %v, want empty", target, envs)
+		}
+	}
+}
