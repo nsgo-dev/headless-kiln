@@ -4,12 +4,39 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"flag"
 	"image"
 	"image/color"
 	"os"
 	"reflect"
 	"testing"
 )
+
+var update = flag.Bool("update", false, "rewrite testdata/written.aseprite from Encode")
+
+// TestWrittenFixture pins the writer's bytes: testdata/written.aseprite is what Encode wrote for grayscaleFile (go test -run TestWrittenFixture -update rewrites it), and it decodes to that file again.
+func TestWrittenFixture(t *testing.T) {
+	data, err := Encode(grayscaleFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *update {
+		if err := os.WriteFile("testdata/written.aseprite", data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := readFixture(t, "written.aseprite")
+	if !bytes.Equal(data, want) {
+		t.Errorf("Encode wrote %d bytes that differ from testdata/written.aseprite (%d bytes); rerun with -update if the change is intended", len(data), len(want))
+	}
+	f, err := Decode(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(f, grayscaleFile()) {
+		t.Errorf("testdata/written.aseprite decodes to %+v", f)
+	}
+}
 
 func readFixture(t *testing.T, name string) []byte {
 	t.Helper()
@@ -286,7 +313,7 @@ func TestBlendModes(t *testing.T) {
 
 // TestDecodeMalformed feeds every truncation of the fixtures, every single-byte corruption of them and a set of targeted breakages to Decode, and renders whatever decodes: each must return an error or a usable file, never panic.
 func TestDecodeMalformed(t *testing.T) {
-	for _, name := range []string{"rgba.aseprite", "indexed.aseprite"} {
+	for _, name := range []string{"rgba.aseprite", "indexed.aseprite", "written.aseprite"} {
 		data := readFixture(t, name)
 		for n := range len(data) {
 			if _, err := Decode(data[:n]); err == nil {
@@ -330,14 +357,11 @@ func TestDecodeMalformed(t *testing.T) {
 }
 
 func FuzzDecode(f *testing.F) {
-	for _, name := range []string{"rgba.aseprite", "indexed.aseprite"} {
+	for _, name := range []string{"rgba.aseprite", "indexed.aseprite", "written.aseprite"} {
 		data, err := os.ReadFile("testdata/" + name)
 		if err != nil {
 			f.Fatal(err)
 		}
-		f.Add(data)
-	}
-	if data, err := Encode(grayscaleFile()); err == nil {
 		f.Add(data)
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {

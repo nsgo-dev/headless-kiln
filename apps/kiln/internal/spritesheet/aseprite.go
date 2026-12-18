@@ -36,7 +36,7 @@ func FromAseprite(f *aseprite.File, o AsepriteOptions) (*Atlas, *image.NRGBA, er
 	if len(f.Frames) == 0 {
 		return nil, nil, errors.New("aseprite: the file has no frames")
 	}
-	draw, err := asepriteDraw(f, o)
+	draw, err := AsepriteDrawn(f, o)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -150,8 +150,8 @@ func FromAseprite(f *aseprite.File, o AsepriteOptions) (*Atlas, *image.NRGBA, er
 	return at, &image.NRGBA{Pix: sheet.Pix, Stride: sheet.Stride, Rect: sheet.Rect}, nil
 }
 
-// asepriteDraw chooses the layers FromAseprite draws.
-func asepriteDraw(f *aseprite.File, o AsepriteOptions) ([]bool, error) {
+// AsepriteDrawn reports, for each of f's layers, whether FromAseprite draws it with o.
+func AsepriteDrawn(f *aseprite.File, o AsepriteOptions) ([]bool, error) {
 	switch {
 	case len(o.Layers) > 0:
 		parents := f.Parents()
