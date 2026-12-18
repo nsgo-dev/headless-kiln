@@ -1,2 +1,0 @@
-### Added
-- `kiln meshcargoplane` command to generate procedural tactical cargo aircraft GLBs (`military` 4-engine turboprop transport, `bush` twin-engine arctic freighter, and `dropship` sci-fi VTOL heavy lander) with configurable dimensions, lowered rear loading ramp (`-open`), high-mounted swept wings and nacelles, T-tail/cruciform empennage, glazed cockpit with avionics/navigation strobes (`-lit`), retractable tricycle landing gear pods, and livery material presets.

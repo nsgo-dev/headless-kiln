@@ -14,7 +14,7 @@ var (
 	GenerateDoc  = filepath.Join(RepoRoot, "docs", "public", "en", "generate.md")
 	PublicDocs   = filepath.Join(RepoRoot, "docs", "public")
 	ReadmeEN     = filepath.Join(RepoRoot, "README.md")
-	ReadmeZH     = filepath.Join(RepoRoot, "README.zh-CN.md")
+	ReadmeZH     = filepath.Join(RepoRoot, "docs", "readme", "README.zh-CN.md")
 	PelicanDoc   = filepath.Join(ModuleRoot, "examples", "pelican", "README.md")
 	HopDoc       = filepath.Join(ModuleRoot, "examples", "hop", "README.md")
 )

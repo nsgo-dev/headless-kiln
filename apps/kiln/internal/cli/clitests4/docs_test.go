@@ -419,8 +419,13 @@ func TestReadmesEquivalent(t *testing.T) {
 		var out []string
 		for _, re := range []*regexp.Regexp{mdLink, htmlLink} {
 			for _, m := range re.FindAllStringSubmatch(doc, -1) {
-				if m[1] != "README.md" && m[1] != "README.zh-CN.md" {
-					out = append(out, m[1])
+				// The translation sits two levels down; compare its targets from the root.
+				target := m[1]
+				if doc == zh {
+					target = strings.TrimPrefix(target, "../../")
+				}
+				if target != "README.md" && target != "docs/readme/README.zh-CN.md" {
+					out = append(out, target)
 				}
 			}
 		}
@@ -457,8 +462,8 @@ func TestReadmesEquivalent(t *testing.T) {
 			t.Errorf("README link %s: %v", target, err)
 		}
 	}
-	hasZH := strings.Contains(en, "[简体中文](README.zh-CN.md)") || strings.Contains(en, `href="README.zh-CN.md"`)
-	hasEN := strings.Contains(zh, "[English](README.md)") || strings.Contains(zh, `href="README.md"`)
+	hasZH := strings.Contains(en, "[简体中文](docs/readme/README.zh-CN.md)") || strings.Contains(en, `href="docs/readme/README.zh-CN.md"`)
+	hasEN := strings.Contains(zh, "[English](../../README.md)") || strings.Contains(zh, `href="../../README.md"`)
 	if !hasZH || !hasEN {
 		t.Error("the READMEs do not link to each other")
 	}
