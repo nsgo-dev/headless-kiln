@@ -38,7 +38,7 @@ type locomotionFlags struct {
 func (f *locomotionFlags) register(fs *flag.FlagSet) {
 	fs.StringVar(&f.angle, "angle", "90", "turn, pivot: comma-separated `degrees` to turn, positive to the character's left, up to 180 either way, one clip each named by side and angle (turn_l90, turn_r180, pivot_walk_l90)")
 	fs.StringVar(&f.steps, "steps", "auto", "turn, pivot: `steps` the turn takes, at least 2, or auto, two for each quarter turn or part of one")
-	fs.StringVar(&f.gait, "gait", anim.GaitWalk, "pivot: the `gait` it changes direction in, walk or run")
+	fs.StringVar(&f.gait, "gait", anim.GaitWalk, "pivot: the `gait` it changes direction in, walk or run; quadruped: walk, trot, canter, gallop (transverse, as a horse's), rotary_gallop (as a dog's), idle, or auto, the gait for -travel-speed")
 }
 
 // transitionReport is one transition clip and what generated it.
