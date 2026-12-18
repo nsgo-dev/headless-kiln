@@ -1,0 +1,116 @@
+package mesht
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+)
+
+func TestMeshTheaterCLIOperations(t *testing.T) {
+	dir := t.TempDir()
+	outOpera := filepath.Join(dir, "opera.glb")
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{
+		"meshtheater",
+		"-preset", "opera",
+		"-length", "24",
+		"-width", "18",
+		"-height", "16",
+		"-tiers", "3",
+		"-columns", "6",
+		"-curtain-open", "0.6",
+		"-segments", "20",
+		"-stone-color", "#dfd5c3",
+		"-roof-color", "#4d8c78",
+		"-curtain-color", "#8e1b26",
+		"-gold-color", "#d4a843",
+		"-light-color", "#ffd98a",
+		"-seed", "7",
+		"-json",
+		"-o", outOpera,
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshtheater opera exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc mthtResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "meshtheater" || doc.Output != outOpera ||
+		doc.Preset != "opera" || doc.Tiers != 3 || doc.Columns != 6 ||
+		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+	if math.Abs(doc.BoundsMin[1]) > 1e-3 || math.Abs(doc.BoundsMax[1]-16.0) > 0.25 {
+		t.Fatalf("unexpected bounds: min=%v max=%v", doc.BoundsMin, doc.BoundsMax)
+	}
+
+	data, err := os.ReadFile(outOpera)
+	if err != nil {
+		t.Fatalf("read output glb: %v", err)
+	}
+	g, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load failed: %v", err)
+	}
+	if len(g.Materials) != 5 {
+		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
+	}
+
+	// Plain text run for concert hall preset.
+	outConcert := filepath.Join(dir, "concert.glb")
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{
+		"meshtheater",
+		"-preset", "concert",
+		"-tiers", "4",
+		"-o", outConcert,
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshtheater concert exit %d, stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), outConcert) || !strings.Contains(stdout.String(), "preset=concert") || !strings.Contains(stdout.String(), "tiers=4") {
+		t.Fatalf("unexpected plain stdout: %q", stdout.String())
+	}
+}
+
+func TestMeshTheaterCLIUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "out.glb")
+
+	cases := [][]string{
+		{"meshtheater"},
+		{"meshtheater", "extra.glb", "-o", outPath},
+		{"meshtheater", "-preset", "unknown", "-o", outPath},
+		{"meshtheater", "-length", "0", "-o", outPath},
+		{"meshtheater", "-width", "-2", "-o", outPath},
+		{"meshtheater", "-height", "0", "-o", outPath},
+		{"meshtheater", "-tiers", "0", "-o", outPath},
+		{"meshtheater", "-tiers", "7", "-o", outPath},
+		{"meshtheater", "-columns", "1", "-o", outPath},
+		{"meshtheater", "-columns", "17", "-o", outPath},
+		{"meshtheater", "-curtain-open", "-0.1", "-o", outPath},
+		{"meshtheater", "-curtain-open", "1.5", "-o", outPath},
+		{"meshtheater", "-segments", "7", "-o", outPath},
+		{"meshtheater", "-segments", "65", "-o", outPath},
+	}
+
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshtheater", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	}
+}
