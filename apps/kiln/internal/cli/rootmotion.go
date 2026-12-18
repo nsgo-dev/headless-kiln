@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
@@ -42,6 +43,7 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 		velocity   string
 		yawRate    float64
 		curveOut   string
+		match      string
 		asJSON     bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb) for inplace, extract and bake modes (default <stem>.inplace.glb, <stem>.rootmotion.glb or <stem>.baked.glb)")
@@ -56,6 +58,7 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&velocity, "velocity", "", "bake: world travel `x,y,z` in m/s added to the clip, turning with -yaw-rate")
 	fs.Float64Var(&yawRate, "yaw-rate", 0, "bake: heading turn in `degrees` per second added around the hips' starting ground point")
 	fs.StringVar(&curveOut, "curve", "", "optional output `file` (.json) for the per-frame velocity and yaw-rate curve manifest")
+	fs.StringVar(&match, "match-curves", "", "comma-separated distance-matching `curves` the -curve manifest and -json add to each sample, for engines to match a transition by: distance-to-stop (the hips' ground travel before they come to rest, for stops), distance-from-start (their travel so far, for starts) and remaining-turn (the degrees they still turn, for turns and pivots)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -132,6 +135,13 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-fps must be in [0, %d], got %v", anim.MaxFPS, fps)
 		}
 
+		curves := splitClipList(match)
+		for _, c := range curves {
+			if !slices.Contains(anim.MatchCurveNames, c) {
+				return usagef("-match-curves %q: want %s", c, strings.Join(anim.MatchCurveNames, ", "))
+			}
+		}
+
 		doc := rootmotionResult{
 			result: result{Version: jsonVersion, Command: "rootmotion"},
 			Input:  in,
@@ -158,6 +168,7 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 
 			BakeVelocity:         bakeVel,
 			BakeYawRateDegPerSec: yawRate,
+			MatchCurves:          curves,
 		})
 		if err != nil {
 			return fail(err)

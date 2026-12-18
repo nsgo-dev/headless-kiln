@@ -41,7 +41,19 @@ type RootMotionExtOptions struct {
 	BakeYawRateDegPerSec float64
 	// FPS optionally resamples the clip uniformly in Hz; 0 preserves original keyframe timestamps.
 	FPS float64
+	// MatchCurves names the distance-matching curves to add to the samples, any of MatchCurveNames.
+	MatchCurves []string
 }
+
+// Distance-matching curves ProcessGLBRootMotion can add to its samples: the hips' ground travel still to come before they come to rest, the travel since the clip started, and the turn still to come.
+const (
+	MatchDistanceToStop    = "distance-to-stop"
+	MatchDistanceFromStart = "distance-from-start"
+	MatchRemainingTurn     = "remaining-turn"
+)
+
+// MatchCurveNames lists the distance-matching curves in the order help text gives them.
+var MatchCurveNames = []string{MatchDistanceToStop, MatchDistanceFromStart, MatchRemainingTurn}
 
 // DefaultRootMotionExtOptions returns the default root-motion processing options (in-place XZ lock, Y bounce preserved).
 func DefaultRootMotionExtOptions() RootMotionExtOptions {
@@ -64,6 +76,10 @@ type RootMotionSample struct {
 	SpeedXZ          float64    `json:"speedXZ"`
 	YawDeg           float64    `json:"yawDeg"`
 	YawRateDegPerSec float64    `json:"yawRateDegPerSec"`
+	// DistanceToStop, DistanceFromStart and RemainingTurnDeg are the distance-matching curves MatchCurves asks for, nil otherwise.
+	DistanceToStop    *float64 `json:"distanceToStop,omitempty"`
+	DistanceFromStart *float64 `json:"distanceFromStart,omitempty"`
+	RemainingTurnDeg  *float64 `json:"remainingTurnDeg,omitempty"`
 }
 
 // RootMotionCurveManifest is the JSON-serializable velocity and yaw-rate curve manifest and summary report.
@@ -117,6 +133,11 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 			if math.IsNaN(v) || math.IsInf(v, 0) {
 				return nil, RootMotionCurveManifest{}, errors.New("rootmotion: bake velocity and yaw rate must be finite")
 			}
+		}
+	}
+	for _, c := range opts.MatchCurves {
+		if !slices.Contains(MatchCurveNames, c) {
+			return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: unknown curve %q (want %s)", c, strings.Join(MatchCurveNames, ", "))
 		}
 	}
 	if opts.FPS < 0 || math.IsNaN(opts.FPS) || math.IsInf(opts.FPS, 0) || opts.FPS > float64(MaxFPS) {
@@ -277,6 +298,8 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 			YawRateDegPerSec: r6(yawRate),
 		}
 	}
+
+	addMatchCurves(samples, pos, yawsDeg, opts.MatchCurves)
 
 	dur := 0.0
 	if n > 1 {
@@ -927,4 +950,40 @@ func detectCyclicLoop(
 		}
 	}
 	return true
+}
+
+// addMatchCurves adds the distance-matching curves names asks for to samples, from the hips' positions and unwrapped yaw in degrees at each. The distances run along the hips' path on the ground, so they never turn back; the remaining turn is the most the hips still turn toward where they end, so a pelvis swaying about its heading cannot make it rise again.
+func addMatchCurves(samples []RootMotionSample, pos [][3]float64, yawDeg []float64, names []string) {
+	n := len(samples)
+	if n == 0 || len(names) == 0 {
+		return
+	}
+	travelled := make([]float64, n)
+	for k := 1; k < n; k++ {
+		travelled[k] = travelled[k-1] + math.Hypot(pos[k][0]-pos[k-1][0], pos[k][2]-pos[k-1][2])
+	}
+	sign := 1.0
+	if yawDeg[n-1] < yawDeg[0] {
+		sign = -1
+	}
+	remaining := make([]float64, n)
+	for k := n - 2; k >= 0; k-- {
+		remaining[k] = max(remaining[k+1], sign*(yawDeg[n-1]-yawDeg[k]))
+	}
+	for k := range samples {
+		for _, name := range names {
+			var v float64
+			var dst **float64
+			switch name {
+			case MatchDistanceToStop:
+				v, dst = travelled[n-1]-travelled[k], &samples[k].DistanceToStop
+			case MatchDistanceFromStart:
+				v, dst = travelled[k], &samples[k].DistanceFromStart
+			case MatchRemainingTurn:
+				v, dst = sign*remaining[k], &samples[k].RemainingTurnDeg
+			}
+			v = r6(v) + 0
+			*dst = &v
+		}
+	}
 }

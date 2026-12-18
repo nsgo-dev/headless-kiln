@@ -74,6 +74,11 @@ type GaitOptions struct {
 	Land string
 	// Height is how far in metres a jump lifts the hips above where they leave the ground, and Distance how far forward it lands; InPlace jumps straight up.
 	Height, Distance float64
+	// Angle is how far in degrees a turn or pivot turns, toward the character's left when positive, in Steps steps (0: two a quarter turn).
+	Angle float64
+	Steps int
+	// Stand is the standing pose a turn, start or stop leaves from or comes to rest in, GaitIdle (the default) or GaitIdleAlt, and Gait the walk or run a start, stop or pivot moves in, GaitWalk by default; both take the options above as Gait would generate them.
+	Stand, Gait string
 }
 
 // GaitEvent is a clip event Gait marks, a footstep, an attack's hit, a cast's release and a jump's takeoff and landing, or one EditClip carries over.
@@ -117,6 +122,11 @@ type GaitReport struct {
 	Height    float64 `json:"height,omitempty"`
 	Distance  float64 `json:"distance,omitempty"`
 	AirTime   float64 `json:"airTime,omitempty"`
+	// Stand, Gait, Angle and Steps are a transition's standing pose, gait, turn in degrees and steps after defaults; Distance is how far its hips' ground point travels, and Stride to Speed are the gait's.
+	Stand string  `json:"stand,omitempty"`
+	Gait  string  `json:"gait,omitempty"`
+	Angle float64 `json:"angle,omitempty"`
+	Steps int     `json:"steps,omitempty"`
 	// HipDrop is how far the hips sit below their rest height on average, so the legs reach every foot placement with the knees short of straight.
 	HipDrop float64 `json:"hipDrop"`
 	// PlantError is the largest distance in metres between a planted foot's contact (its heel, ankle or toe as it rolls) and the point it is planted on, over every frame the foot is down.
@@ -195,27 +205,40 @@ type gaitArm struct {
 
 // Gait generates a walk, run or idle clip for a humanoid rig: the hips carry the body forward (or, InPlace, hold still) with a bounce, sway and pelvis turn, the spine counters the pelvis, the arms swing opposite the legs, and two-bone IK keeps each foot flat and fixed on its plant point for the whole of its contact, then lifts it in an arc to the next. The rig faces +Z with its left on +X and stands on Y = 0, as glTF characters do; the feet keep their rest height and orientation while down. With Ground, the hips and soles follow the surface and the clip need not loop. On level ground the cycle starts at the left foot's contact and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
 func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport, error) {
+	if isTransition(o.Kind) {
+		return transitionClip(doc, o)
+	}
+	g, times, rep, err := prepareGait(doc, o)
+	if err != nil {
+		return scene.GLBNodeAnimation{}, rep, err
+	}
+	// The left foot strikes on frame zero. During a walk the right foot is still finishing its preceding stance.
+	return g.sample(times, o, rep, o.Kind == GaitWalk || o.Kind == GaitRun, [2]bool{false, true})
+}
+
+// prepareGait sets up the pose of the gait o asks for on doc's rig, with the hips lowered so every foot placement is in reach, and returns it with the clip's key times and the report so far.
+func prepareGait(doc *gltf.Document, o GaitOptions) (*gaitPose, []float64, GaitReport, error) {
 	rep := GaitReport{Kind: o.Kind}
-	var none scene.GLBNodeAnimation
+	var none *gaitPose
 	if o.Platform != nil && o.Ground == nil {
-		return none, rep, errors.New("clip: platform motion requires a support mesh")
+		return none, nil, rep, errors.New("clip: platform motion requires a support mesh")
 	}
 	if o.Ground != nil && (o.InPlace || (o.Kind != GaitWalk && o.Kind != GaitRun)) {
-		return none, rep, errors.New("clip: terrain requires a travelling walk or run")
+		return none, nil, rep, errors.New("clip: terrain requires a travelling walk or run")
 	}
 	if o.FPS <= 0 {
-		return none, rep, errors.New("clip: fps must be positive")
+		return none, nil, rep, errors.New("clip: fps must be positive")
 	}
 	if o.Cycles <= 0 {
 		o.Cycles = 1
 	}
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
-		return none, rep, fmt.Errorf("clip: %w", err)
+		return none, nil, rep, fmt.Errorf("clip: %w", err)
 	}
 	m, err := boneMap(doc, rig, o.Map, "rig")
 	if err != nil {
-		return none, rep, err
+		return none, nil, rep, err
 	}
 	idx := map[string]int{}
 	for _, role := range anim3d.HumanoidBones {
@@ -233,7 +256,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		}
 	}
 	if len(missing) > 0 {
-		return none, rep, fmt.Errorf("clip %s: the rig maps no bone to %s; a gait needs %s, so name them in a boneMap file passed with -map", o.Kind, strings.Join(missing, ", "), strings.Join(gaitRoles, ", "))
+		return none, nil, rep, fmt.Errorf("clip %s: the rig maps no bone to %s; a gait needs %s, so name them in a boneMap file passed with -map", o.Kind, strings.Join(missing, ", "), strings.Join(gaitRoles, ", "))
 	}
 	rp := newRigPose(rig)
 	hips := idx["Hips"]
@@ -241,7 +264,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	for i, side := range []string{"Left", "Right"} {
 		l := gaitLeg{side: 1 - 2*float64(i), upper: idx[side+"UpperLeg"], lower: idx[side+"LowerLeg"], foot: idx[side+"Foot"], phaseOffset: 0.5 * float64(i)}
 		if !rig.IsDescendant(hips, l.upper) || !rig.IsDescendant(l.upper, l.lower) || !rig.IsDescendant(l.lower, l.foot) {
-			return none, rep, fmt.Errorf("clip %s: %s, %s and %s must hang below Hips in a chain, each below the one before", o.Kind, m.Bones[side+"UpperLeg"], m.Bones[side+"LowerLeg"], m.Bones[side+"Foot"])
+			return none, nil, rep, fmt.Errorf("clip %s: %s, %s and %s must hang below Hips in a chain, each below the one before", o.Kind, m.Bones[side+"UpperLeg"], m.Bones[side+"LowerLeg"], m.Bones[side+"Foot"])
 		}
 		u, k, f := rp.restG[l.upper].Pos, rp.restG[l.lower].Pos, rp.restG[l.foot].Pos
 		l.length = float64(k.Sub(u).Len() + f.Sub(k).Len())
@@ -250,7 +273,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	}
 	S := (legs[0].length + legs[1].length) / 2
 	if S <= 1e-6 {
-		return none, rep, fmt.Errorf("clip %s: the legs have no length", o.Kind)
+		return none, nil, rep, fmt.Errorf("clip %s: the legs have no length", o.Kind)
 	}
 	rep.LegLength = r6(S)
 
@@ -313,11 +336,11 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	if p == nil && isAction(o.Kind) {
 		act, p, err = newAction(o, S, arms, legs)
 		if err != nil {
-			return none, rep, err
+			return none, nil, rep, err
 		}
 	}
 	if p == nil {
-		return none, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute or pickup_ground)", o.Kind)
+		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute or pickup_ground)", o.Kind)
 	}
 	fps := float64(o.FPS)
 	var total float64
@@ -377,7 +400,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 			// Derive distance after frame quantisation so the planted foot cancels external root motion.
 			p.stride = o.TravelSpeed * p.duration
 			if p.stride > 4*S || !(p.stride > 0) {
-				return none, rep, fmt.Errorf("clip %s: -travel-speed requires a shorter stride; raise -cadence or lower -travel-speed", o.Kind)
+				return none, nil, rep, fmt.Errorf("clip %s: -travel-speed requires a shorter stride; raise -cadence or lower -travel-speed", o.Kind)
 			}
 		}
 		total = p.duration * float64(o.Cycles)
@@ -397,10 +420,10 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	}
 	if o.Stairs {
 		if o.Ground == nil {
-			return none, rep, errors.New("clip: stairs require a ground mesh")
+			return none, nil, rep, errors.New("clip: stairs require a ground mesh")
 		}
 		if err := g.planStairs(o.Cycles); err != nil {
-			return none, rep, err
+			return none, nil, rep, err
 		}
 	}
 	// The hips sit low enough that every foot placement is in reach: the deepest any frame needs sets the drop for all, so the bounce keeps its shape.
@@ -408,7 +431,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	for _, t := range times {
 		local, feet, err := g.body(t, 0)
 		if err != nil {
-			return none, rep, err
+			return none, nil, rep, err
 		}
 		gl := rp.globals(local)
 		for i, l := range legs {
@@ -422,7 +445,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 				if o.TravelSpeed > 0 {
 					hint = "raise -cadence or lower -travel-speed"
 				}
-				return none, rep, fmt.Errorf("clip %s: a foot lands %.3g m from its hip, beyond the leg's %.3g m reach; %s", o.Kind, dh, reach, hint)
+				return none, nil, rep, fmt.Errorf("clip %s: a foot lands %.3g m from its hip, beyond the leg's %.3g m reach; %s", o.Kind, dh, reach, hint)
 			}
 			if need := -float64(d.Y) - math.Sqrt(reach*reach-dh*dh); need > g.drop {
 				g.drop = need
@@ -430,17 +453,21 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		}
 	}
 	if o.Platform != nil && o.Ground == nil {
-		return none, rep, errors.New("clip: platform motion requires a support mesh")
+		return none, nil, rep, errors.New("clip: platform motion requires a support mesh")
 	}
 	if o.Ground != nil && g.drop >= maxDrop {
-		return none, rep, fmt.Errorf("clip %s: terrain would put an ankle above its hip; shorten the stride or choose a gentler route", o.Kind)
+		return none, nil, rep, fmt.Errorf("clip %s: terrain would put an ankle above its hip; shorten the stride or choose a gentler route", o.Kind)
 	}
 	rep.HipDrop = r6(g.drop + p.kneeBend)
+	return g, times, rep, nil
+}
 
+// sample poses g at times, keying the legs by IK, and returns the clip with rep completed; with footsteps it marks a footstep event as each foot lands, wasDown saying which feet are down before frame zero.
+func (g *gaitPose) sample(times []float64, o GaitOptions, rep GaitReport, footsteps bool, wasDown [2]bool) (scene.GLBNodeAnimation, GaitReport, error) {
+	var none scene.GLBNodeAnimation
+	rp, legs := g.rp, g.legs
 	clip := sampledClip{times: times}
 	var states []detailState
-	// The left foot strikes on frame zero. During a walk the right foot is still finishing its preceding stance.
-	wasDown := [2]bool{false, true}
 	for frame, t := range times {
 		local, feet, err := g.body(t, g.drop)
 		if err != nil {
@@ -451,7 +478,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		states = append(states, g.state)
 		gl := rp.globals(local)
 		for i, l := range legs {
-			if (o.Kind == GaitWalk || o.Kind == GaitRun) && feet[i].down && !wasDown[i] && frame < len(times)-1 {
+			if footsteps && feet[i].down && !wasDown[i] && frame < len(times)-1 {
 				rep.Events = append(rep.Events, GaitEvent{Time: t, Name: "footstep", Payload: [2]string{"left", "right"}[i]})
 			}
 			wasDown[i] = feet[i].down
@@ -534,6 +561,8 @@ type gaitPose struct {
 	S       float64
 	// act is the action being posed, nil for a walk, run or idle.
 	act *action
+	// tr is the locomotion transition being posed, nil for anything else.
+	tr *transition
 	// det is the detail layer, upperChest the UpperChest joint or -1, and state the detail of the pose body last returned.
 	det        *detail
 	upperChest int
@@ -547,9 +576,11 @@ type footPose struct {
 	ankle         math3d.Vec3
 	pitch         float64
 	incline, bank float64 // Terrain rotation, applied after the foot's own roll.
-	down          bool
-	contact       math3d.Vec3
-	pivot         math3d.Vec3
+	// yaw turns the foot about the vertical, toward the rig's left, after its roll and the terrain's.
+	yaw     float64
+	down    bool
+	contact math3d.Vec3
+	pivot   math3d.Vec3
 }
 
 // bodyPose is the pose of everything above the legs: the hips' model-space position and turn, the absolute turns of the spine to the head, each arm's turn and elbow bend, and what sets the detail layer. upperChest turns the UpperChest of a rig that has one, which otherwise follows the chest; the zero quaternion leaves it following the chest.
@@ -572,9 +603,22 @@ func frac(x float64) float64 { return x - math.Floor(x) }
 
 // body returns the local transforms of the pose at t with the hips drop metres lower and the legs still at rest, and where each foot is.
 func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose, error) {
+	b, feet, err := g.pose(t, drop)
+	if err != nil {
+		return nil, feet, err
+	}
+	return g.apply(b), feet, nil
+}
+
+// pose returns the body and feet of the pose at t with the hips drop metres lower.
+func (g *gaitPose) pose(t, drop float64) (bodyPose, [2]footPose, error) {
+	if g.tr != nil {
+		b, feet := g.tr.pose(t)
+		return b, feet, nil
+	}
 	if g.act != nil {
 		b, feet := g.act.pose(g, t, drop)
-		return g.apply(b), feet, nil
+		return b, feet, nil
 	}
 	p, S := g.p, g.S
 	var feet [2]footPose
@@ -657,7 +701,7 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose, error
 			g.climb(t, &b, &feet)
 		} else if g.ground != nil {
 			if err := g.followTerrain(t, &b, &feet, travelZ); err != nil {
-				return nil, feet, err
+				return b, feet, err
 			}
 		}
 		// The pelvis turns its left side forward as the left foot lands and rises on the side of the planted foot; the chest counters the turn.
@@ -696,7 +740,7 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose, error
 			return p.elbow + p.elbowSwing*max(0, fwd)
 		}
 	}
-	return g.apply(b), feet, nil
+	return b, feet, nil
 }
 
 // followTerrain tilts the entire rolling pose about a fixed point under the resting ankle. Moving the reference with the rolling ankle instead would slide the planted heel and toe.
@@ -788,12 +832,27 @@ func (g *gaitPose) rollFoot(l gaitLeg, ph, plant, t float64) footPose {
 		return f
 	}
 	s := (ph - p.duty) / (1 - p.duty)
-	from, _, _ := l.rolled(-r.toe, math3d.Vec3{Z: float32(plant)})
-	to, _, _ := l.rolled(r.heel, math3d.Vec3{Z: float32(plant + p.stride)})
-	lift := p.stepH * (1 - math.Cos(2*math.Pi*math.Pow(s, math.Log(0.5)/math.Log(r.liftPeak)))) / 2
-	f.ankle = from.Add(to.Sub(from).Scale(float32(smoothCycle(s)))).Add(math3d.Vec3{Y: float32(lift)}).Add(shift)
-	f.pitch = -r.toe + (r.toe+r.heel)*ease(s)
+	var from, to footPose
+	from.ankle, _, _ = l.rolled(-r.toe, math3d.Vec3{Z: float32(plant)})
+	to.ankle, _, _ = l.rolled(r.heel, math3d.Vec3{Z: float32(plant + p.stride)})
+	from.pitch, to.pitch = -r.toe, r.heel
+	f = g.swing(from, to, s)
+	f.ankle = f.ankle.Add(shift)
 	return f
+}
+
+// swing is a swinging foot s of the way from its toe-off pose from to its landing pose to, lifting by the step height early in the swing with a rolling foot, midway with flat feet.
+func (g *gaitPose) swing(from, to footPose, s float64) footPose {
+	peak := 0.5
+	if g.p.foot != nil {
+		peak = g.p.foot.liftPeak
+	}
+	lift := g.p.stepH * (1 - math.Cos(2*math.Pi*math.Pow(s, math.Log(0.5)/math.Log(peak)))) / 2
+	return footPose{
+		ankle: from.ankle.Add(to.ankle.Sub(from.ankle).Scale(float32(smoothCycle(s)))).Add(math3d.Vec3{Y: float32(lift)}),
+		pitch: from.pitch + (to.pitch-from.pitch)*ease(s),
+		yaw:   from.yaw + (to.yaw-from.yaw)*ease(s),
+	}
 }
 
 // apply returns the local transforms of b with the legs at rest.
@@ -875,6 +934,9 @@ func (g *gaitPose) solveLegs(local []math3d.Transform, feet [2]footPose) {
 		}
 		if feet[i].incline != 0 || feet[i].bank != 0 {
 			footRot = feet[i].terrainRotation().Mul(footRot)
+		}
+		if feet[i].yaw != 0 {
+			footRot = rotY(feet[i].yaw).Mul(footRot)
 		}
 		local[l.foot].Rot = rp.parentG(gl, l.foot).Rot.Inverse().Mul(footRot).Norm()
 	}

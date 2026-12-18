@@ -123,7 +123,7 @@ func EngineClipsFromAnimations(anims []scenemodel.GLBAnimation) []EngineClip {
 	return clips
 }
 
-// AttachRootMotionCurves adds the per-frame root velocity, ground speed and yaw rate of each manifest, as rootmotion -curve writes it, to the clip it names.
+// AttachRootMotionCurves adds the per-frame root velocity, ground speed and yaw rate of each manifest, as rootmotion -curve writes it, and the distance-matching curves it carries, to the clip it names.
 func AttachRootMotionCurves(clips []EngineClip, manifests []RootMotionCurveManifest) error {
 	for _, m := range manifests {
 		i := slices.IndexFunc(clips, func(c EngineClip) bool { return c.Name == m.Clip })
@@ -145,6 +145,26 @@ func AttachRootMotionCurves(clips []EngineClip, manifests []RootMotionCurveManif
 				curves[k].Times = append(curves[k].Times, t)
 				curves[k].Values = append(curves[k].Values, v)
 			}
+		}
+		// The distance-matching curves a manifest carries go with them, under the names an engine's distance matching looks up.
+		for _, mc := range []struct {
+			name string
+			at   func(RootMotionSample) *float64
+		}{
+			{"distance_to_stop", func(s RootMotionSample) *float64 { return s.DistanceToStop }},
+			{"distance_from_start", func(s RootMotionSample) *float64 { return s.DistanceFromStart }},
+			{"remaining_turn", func(s RootMotionSample) *float64 { return s.RemainingTurnDeg }},
+		} {
+			if len(m.Samples) == 0 || mc.at(m.Samples[0]) == nil {
+				continue
+			}
+			c := EngineCurve{Name: mc.name}
+			for _, s := range m.Samples {
+				if v := mc.at(s); v != nil {
+					c.Times, c.Values = append(c.Times, s.Time-start), append(c.Values, *v)
+				}
+			}
+			curves = append(curves, c)
 		}
 		clips[i].Curves = slices.DeleteFunc(clips[i].Curves, func(c EngineCurve) bool {
 			return slices.ContainsFunc(curves, func(n EngineCurve) bool { return n.Name == c.Name })
