@@ -103,9 +103,6 @@ func (o *Options) Validate() error {
 		return fmt.Errorf("pressure iterations must be between 1 and %d, got %d", fluid3d.MaxPressureIterations, o.PressureIters)
 	case anyNotFinite(o.BuoyancyDensity, o.BuoyancyHeat, o.Turbulence, o.IgnitionTemp, o.MaxTemp):
 		return errors.New("buoyancy, turbulence and flame temperatures must be finite")
-	case o.BuoyancyDensity < 0 || o.BuoyancyHeat < 0:
-		// fluid3d's Config.Validate rejects a downward buoyancy.
-		return fmt.Errorf("buoyancy must be >= 0, got density %v and heat %v", o.BuoyancyDensity, o.BuoyancyHeat)
 	case o.Vorticity < 0 || anyNotFinite(o.Vorticity):
 		return fmt.Errorf("vorticity must be >= 0, got %v", o.Vorticity)
 	case o.Dissipation < 0 || anyNotFinite(o.Dissipation):
