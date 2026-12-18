@@ -1,0 +1,176 @@
+package cmds
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// scaffoldCommand generates procedural industrial factory, refinery, scaffolding,
+// pipeline, catwalk, and machinery props as game-ready glTF binaries.
+var ScaffoldCommand = &clikit.Command{
+	Name:    "scaffold",
+	Summary: "Generate procedural industrial factory, refinery, scaffolding, pipeline, and machinery props",
+	Define:  defineScaffold,
+}
+
+type scaffoldResult struct {
+	clikit.Result
+	Type        string     `json:"type"`
+	Width       float64    `json:"width"`
+	Depth       float64    `json:"depth"`
+	Height      float64    `json:"height"`
+	Tiers       int        `json:"tiers"`
+	Weathered   float64    `json:"weathered"`
+	Seed        int64      `json:"seed"`
+	Output      string     `json:"output"`
+	File        string     `json:"file"`
+	SceneFile   string     `json:"sceneFile,omitempty"`
+	Bytes       int        `json:"bytes"`
+	Meshes      int        `json:"meshes"`
+	Materials   []string   `json:"materials"`
+	Vertices    int        `json:"vertices"`
+	Triangles   int        `json:"triangles"`
+	Bounds      *scene.Box `json:"bounds"`
+	HasTangents bool       `json:"hasTangents"`
+}
+
+func defineScaffold(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	var (
+		assetType string
+		width     float64
+		depth     float64
+		height    float64
+		tiers     int
+		weathered float64
+		scenePath string
+		seed      int64
+		out       string
+		asJSON    bool
+	)
+
+	fs.StringVar(&assetType, "type", scene.DefaultIndustrialType,
+		fmt.Sprintf("industrial asset `preset`: %s", strings.Join(scene.IndustrialTypes(), ", ")))
+	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
+	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
+	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
+	fs.IntVar(&tiers, "tiers", scene.DefaultIndustrialTiers,
+		fmt.Sprintf("vertical tier count `N` for multi-tier presets (%d-%d)", scene.MinIndustrialTiers, scene.MaxIndustrialTiers))
+	fs.Float64Var(&weathered, "weathered", scene.DefaultIndustrialWeathered, "rust/grime weathering `factor` in [0, 1]")
+	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path showcasing the asset")
+	fs.Int64Var(&seed, "seed", scene.DefaultIndustrialSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return clikit.Usagef("scaffold takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return clikit.Usagef("scaffold needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return clikit.Usagef("-o must end in .glb, got %q", out)
+		}
+
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+		if set["width"] && width <= 0 {
+			return clikit.Usagef("-width must be positive, got %v", width)
+		}
+		if set["depth"] && depth <= 0 {
+			return clikit.Usagef("-depth must be positive, got %v", depth)
+		}
+		if set["height"] && height <= 0 {
+			return clikit.Usagef("-height must be positive, got %v", height)
+		}
+
+		wVal := weathered
+		spec := scene.IndustrialSpec{
+			Type:      assetType,
+			Width:     width,
+			Depth:     depth,
+			Height:    height,
+			Tiers:     tiers,
+			Weathered: &wVal,
+			Seed:      seed,
+		}
+		builtScene, stats, err := scene.BuildIndustrial(spec)
+		if err != nil {
+			return clikit.Usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		sceneOut := strings.TrimSpace(scenePath)
+		if sceneOut != "" {
+			relModel, relErr := filepath.Rel(filepath.Dir(sceneOut), out)
+			if relErr != nil || relModel == "" {
+				relModel = filepath.Base(out)
+			}
+			relModel = filepath.ToSlash(relModel)
+			_, sceneYAML, err := scene.BuildIndustrialSceneDoc(stats, relModel)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(sceneOut, sceneYAML); err != nil {
+				return err
+			}
+		}
+
+		bounds := stats.Bounds
+		doc := scaffoldResult{
+			Result: clikit.Result{
+				Version:     clikit.JSONVersion,
+				Command:     "scaffold",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Type:        stats.Type,
+			Width:       stats.Width,
+			Depth:       stats.Depth,
+			Height:      stats.Height,
+			Tiers:       stats.Tiers,
+			Weathered:   stats.Weathered,
+			Seed:        stats.Seed,
+			Output:      out,
+			File:        out,
+			SceneFile:   sceneOut,
+			Bytes:       len(glbBytes),
+			Meshes:      report.Meshes,
+			Materials:   stats.Materials,
+			Vertices:    stats.Vertices,
+			Triangles:   stats.Triangles,
+			Bounds:      &bounds,
+			HasTangents: stats.HasTangents,
+		}
+		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
+			if sceneOut != "" {
+				fmt.Fprintf(w, "generated industrial %s (tiers=%d, weathered=%.2f, seed=%d, %d tris, materials: %s) -> %s (%d bytes) + %s\n",
+					stats.Type, stats.Tiers, stats.Weathered, stats.Seed, stats.Triangles, strings.Join(stats.Materials, ","), out, len(glbBytes), sceneOut)
+				return
+			}
+			fmt.Fprintf(w, "generated industrial %s (tiers=%d, weathered=%.2f, seed=%d, %d tris, materials: %s) -> %s (%d bytes)\n",
+				stats.Type, stats.Tiers, stats.Weathered, stats.Seed, stats.Triangles, strings.Join(stats.Materials, ","), out, len(glbBytes))
+		})
+	}
+}
