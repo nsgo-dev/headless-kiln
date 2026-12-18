@@ -9457,6 +9457,7 @@ kiln smokesim [flags]
 | `-res int` | `64` | simulation cells along the domain's longest side (8-128) |
 | `-seed seed` |  | turbulence noise seed |
 | `-self-shadow` | `true` | shadow the smoke by its own density |
+| `-sixway` |  | also write six-way lightmaps for Unity VFX Graph's Six-way Smoke Lit and Unreal: \_sixway\_positive.png (light from the right, top and back, opacity in A) and \_sixway\_negative.png (left, bottom and front, flame emission in A), self-shadowed from each side, with a \_sixway.json of the channels and engine setup |
 | `-smoke-color #rrggbb` | `#b3b3b3` | smoke albedo #rrggbb |
 | `-substeps int` | `1` | simulation steps per frame |
 | `-temperature float` | `1` | heat the emitter sets (Blender's Temperature Difference) |
