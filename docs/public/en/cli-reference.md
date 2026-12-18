@@ -9459,6 +9459,48 @@ kiln tintmask [flags] <model>
 | `-tolerance units` | `0.1` | how far an ID colour may sit from a listed colour, or the blend of two, in sRGB units over the RGB cube |
 | `-variants` |  | also write each palette's recoloured base colour, \<model>\_\<preset>\_basecolor.png, for materials without a tint mask such as NSGo Game's |
 
+## kiln parallax
+
+Build 2D parallax background layers for side-scrollers from a 3D scene's depth bands or a painted backdrop and a depth image, with scroll factors, haze, wrapping tiles, Godot, Unity and Unreal setups and a scrolling preview.
+
+```sh
+kiln parallax [flags] [<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bands distances` |  | comma-separated camera distances between bands, nearest first, instead of -layers and -spacing; the outer edges stay the nearest and farthest depth |
+| `-bleed pixels` | `16` | for -image, pixels each layer extends its colours under nearer layers, so scrolling uncovers no holes; the farthest layer fills them all |
+| `-depth image` |  | depth or layer mask image for -image, brighter nearer, resampled to the backdrop's size |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-distance distance` |  | camera distance from the scene's centre (0 fits every object's height at its own distance) |
+| `-far distance` | `100` | camera distance -depth black maps to |
+| `-fov degrees` | `30` | vertical field of view in degrees for -projection perspective |
+| `-haze amount` | `0.5` | atmospheric tint amount of the farthest layer in \[0, 1\]; nearer layers get less, by exponential extinction |
+| `-haze-color colour` | `#b4c8dc` | haze and preview background colour as #rrggbb |
+| `-image PNG` |  | painted backdrop PNG to slice instead of rendering a scene; needs -depth |
+| `-invert-depth` |  | read -depth as brighter farther |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layers N` | `4` | N depth bands, one layer each (1-16) |
+| `-msaa N` | `4` | multisample count N, 1 or 4 |
+| `-near distance` | `10` | camera distance -depth white maps to |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-o directory` |  | output directory (default out/\<name>-parallax) |
+| `-overlap fraction` | `0.125` | -tile blend overlap as a fraction of the width in (0, 0.45\] |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-plane distance` |  | camera distance of the gameplay plane, which scrolls at factor 1 (0 is the nearest geometry, or for -image the nearest pixel) |
+| `-ppu unit` | `100` | Unity pixels per unit for parallax-unity.json |
+| `-preview-steps count` | `4` | count of camera positions in preview.png, panning one layer width (0 skips it) |
+| `-projection projection` | `perspective` | camera projection: perspective or ortho; scroll factors assume a panning perspective camera at the same place either way |
+| `-res-path directory` |  | Godot directory holding the layer PNGs, as parallax.tscn references them (default res://\<output directory name>) |
+| `-size WxH` | `1024x512` | layer size WxH in pixels |
+| `-spacing spacing` | `inverse` | band spacing: inverse (even steps of scroll factor) or linear (even steps of depth) |
+| `-split mode` | `object` | how scene geometry joins a band, by mode: object (each object whole, in the band of its bounds' centre) or depth (the camera's clip planes cut geometry at band edges, for terrain and other meshes that span bands) |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-tile mode` | `blend` | horizontal wrap mode: blend (crossfade an overlap strip across the seam so each layer repeats every W pixels) or none |
+| `-view side` | `front` | side the camera looks from: front, back, left or right |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
