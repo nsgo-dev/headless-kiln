@@ -601,27 +601,7 @@ func (g lightmapGate) findings(path string, sc *scene.Scene, isScene bool) []dia
 
 // finishReport ends inspect and check: with -json it writes doc, whose embedded result is r, as finish does; without it, it writes summary (when set) and then every diagnostic, one line each, to stdout, since the findings are the command's output. r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.
 func (a *app) finishReport(asJSON bool, doc any, r *result, summary func(io.Writer)) error {
-	if asJSON {
-		return a.finish(true, doc, r)
-	}
-	if r.Diagnostics == nil {
-		r.Diagnostics = []diag.Diagnostic{}
-	}
-	failed := diag.HasErrors(r.Diagnostics) || r.Error != ""
-	r.OK = !failed
-	if summary != nil {
-		summary(a.stdout)
-	}
-	for _, d := range r.Diagnostics {
-		fmt.Fprintln(a.stdout, d.String())
-	}
-	if r.Error != "" {
-		fmt.Fprintf(a.stderr, "kiln %s: %s\n", r.Command, r.Error)
-	}
-	if failed {
-		return errReported
-	}
-	return nil
+	return a.kitIO().FinishReport(asJSON, doc, r, summary)
 }
 
 // writeInspectSummary writes the text form of an inspect report: a few lines of facts before the diagnostics.

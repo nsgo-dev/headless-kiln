@@ -1,0 +1,328 @@
+// Package clikit is what a kiln subcommand needs to run outside package cli: the command and its streams, the JSON document every command starts with, usage errors, and running one command with kiln's flag parsing, exit codes and -json failure envelope. Package cli lists the commands; the generator packages under internal/meshgen define theirs with clikit, so cli no longer has to compile them as part of itself.
+package clikit
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// Exit codes a command run returns.
+const (
+	ExitOK      = 0 // success, or help that was asked for
+	ExitFailed  = 1 // the command failed or reported an error-severity diagnostic
+	ExitUsage   = 2 // the command was called wrongly
+	JSONVersion = 1 // version of every JSON document kiln writes to stdout
+)
+
+// IO holds the streams a command reads from and writes to.
+type IO struct {
+	Stdin          io.Reader
+	Stdout, Stderr io.Writer
+}
+
+// Command is one subcommand of kiln.
+type Command struct {
+	// Name is the word after kiln that runs it.
+	Name string
+	// Args is what follows [flags] in its usage line, if anything.
+	Args string
+	// Summary is the one line kiln help shows for it.
+	Summary string
+	// Define adds the command's flags to fs and returns what runs once they are parsed; args are the positional arguments, which may come before, between or after the flags.
+	Define func(io *IO, fs *flag.FlagSet) func(args []string) error
+	// NoStep is why kiln pipeline cannot run the command as a step, such as a server that never returns; empty when it can.
+	NoStep string
+}
+
+// BuildCacheUse says whether the .glb of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml argument came from the build cache.
+type BuildCacheUse string
+
+// Result is the smallest JSON document a command writes with -json: every document kiln writes starts with these fields.
+type Result struct {
+	Version int    `json:"version"`
+	Command string `json:"command"`
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	// BuildCache says whether the .glb of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml argument came from the build cache: hit, miss or off. It is absent when the command built no model.
+	BuildCache  BuildCacheUse     `json:"buildCache,omitempty"`
+	Diagnostics []diag.Diagnostic `json:"diagnostics"`
+}
+
+// UsageError is a mistake in how a command was called: it exits 2 and shows the command's usage.
+type UsageError struct{ Msg string }
+
+func (e *UsageError) Error() string { return e.Msg }
+
+// Usagef returns a UsageError with a formatted message.
+func Usagef(format string, args ...any) error {
+	return &UsageError{Msg: fmt.Sprintf(format, args...)}
+}
+
+// ErrReported is returned by a command that already wrote why it failed (its diagnostics, or a JSON document with ok false): the run exits 1 without adding a message.
+var ErrReported = errors.New("failure already reported")
+
+// ErrSeeStderr is the error of the -json failure envelope of a command that reported why it failed on stderr only.
+const ErrSeeStderr = "the command failed; see stderr"
+
+// WriteJSON writes v to w as one JSON document indented by two spaces with a trailing newline, without HTML escaping.
+func WriteJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	return enc.Encode(v)
+}
+
+// countingWriter counts the bytes a command writes to stdout, so Exec knows whether a JSON document is already there.
+type countingWriter struct {
+	w io.Writer
+	n int64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	c.n += int64(n)
+	return n, err
+}
+
+// Exec runs c with rest, the arguments after its name: it parses the flags, runs the command and returns the exit code, writing the usage on a mistake and, with -json, the failure envelope when the command wrote nothing to stdout.
+func Exec(c *Command, rest []string, streams IO) int {
+	out := &countingWriter{w: streams.Stdout}
+	cio := streams
+	cio.Stdout = out
+	fs := NewFlagSet(c, streams.Stderr)
+	exec := c.Define(&cio, fs)
+	// The flag package calls Usage on every parse error; the full flag list is kept for -h, and a mistake gets only a pointer to it.
+	fullUsage := fs.Usage
+	fs.Usage = func() {}
+	positional, err := ParseInterspersed(fs, rest)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			fullUsage()
+			return ExitOK
+		}
+		failJSON(c, fs, rest, false, out, err)
+		shortUsage(c, fs, rest, false, err, streams.Stderr)
+		return ExitUsage
+	}
+	if err := exec(positional); err != nil {
+		if errors.Is(err, ErrReported) {
+			failJSON(c, fs, rest, true, out, err)
+			return ExitFailed
+		}
+		fmt.Fprintf(streams.Stderr, "kiln %s: %v\n", c.Name, err)
+		failJSON(c, fs, rest, true, out, err)
+		if _, ok := errors.AsType[*UsageError](err); ok {
+			shortUsage(c, fs, rest, true, err, streams.Stderr)
+			return ExitUsage
+		}
+		return ExitFailed
+	}
+	return ExitOK
+}
+
+// Run runs the command of cmds that args[0] names with the rest of args, as kiln does, and "help <name>" as kiln help does; the generator packages' tests run their commands through it.
+func Run(cmds []*Command, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintln(stderr, "usage: kiln <command> [flags] [arguments]")
+		return ExitUsage
+	}
+	if args[0] == "help" && len(args) == 2 {
+		if c := lookup(cmds, args[1]); c != nil {
+			fs := NewFlagSet(c, stdout)
+			c.Define(&IO{Stdin: stdin, Stdout: stdout, Stderr: stderr}, fs)
+			fs.Usage()
+			return ExitOK
+		}
+	}
+	c := lookup(cmds, args[0])
+	if c == nil {
+		fmt.Fprintf(stderr, "kiln: unknown command %q\nRun 'kiln help' for the commands.\n", args[0])
+		return ExitUsage
+	}
+	return Exec(c, args[1:], IO{Stdin: stdin, Stdout: stdout, Stderr: stderr})
+}
+
+func lookup(cmds []*Command, name string) *Command {
+	for _, c := range cmds {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// shortUsage follows a usage error on stderr: the usage line, the description of the flag the error names, if any, and where the full flag list is. With -json the error is already in the JSON document, so it writes nothing.
+func shortUsage(c *Command, fs *flag.FlagSet, rest []string, parsed bool, err error, w io.Writer) {
+	if jsonRequested(fs, rest, parsed) {
+		return
+	}
+	fmt.Fprintf(w, "usage: %s\n", UsageLine(c, fs))
+	if f := fs.Lookup(flagNamed(err.Error())); f != nil {
+		name, usage := flag.UnquoteUsage(f)
+		fmt.Fprintf(w, "  -%s %s\n    \t%s\n", f.Name, name, usage)
+	}
+	fmt.Fprintf(w, "Run 'kiln help %s' for all its flags.\n", c.Name)
+}
+
+// flagNamed returns the name of the flag an error message from the flag package is about, such as size in `invalid value "big" for flag -size: ...`, or "" when it names none.
+func flagNamed(msg string) string {
+	for _, marker := range []string{" for flag -", " for -", "flag needs an argument: -"} {
+		if _, after, ok := strings.Cut(msg, marker); ok {
+			name, _, _ := strings.Cut(after, ":")
+			return name
+		}
+	}
+	return ""
+}
+
+// failJSON keeps the -json promise that stdout carries exactly one JSON document, also on failure: when the command has a -json flag that was asked for and the command wrote nothing to stdout, it writes a document with ok false and the error.
+func failJSON(c *Command, fs *flag.FlagSet, rest []string, parsed bool, out *countingWriter, err error) {
+	if out.n > 0 || !jsonRequested(fs, rest, parsed) {
+		return
+	}
+	msg := err.Error()
+	if errors.Is(err, ErrReported) {
+		msg = ErrSeeStderr
+	}
+	_ = WriteJSON(out, Result{Version: JSONVersion, Command: c.Name, OK: false, Error: msg, Diagnostics: []diag.Diagnostic{}})
+}
+
+// jsonRequested reports whether -json is on: from the parsed flag when parsing succeeded, otherwise by looking for it in the raw arguments, since a failed parse leaves later flags unset.
+func jsonRequested(fs *flag.FlagSet, rest []string, parsed bool) bool {
+	f := fs.Lookup("json")
+	if f == nil {
+		return false
+	}
+	if parsed {
+		on, _ := strconv.ParseBool(f.Value.String())
+		return on
+	}
+	on := false
+	for _, arg := range rest {
+		if arg == "--" {
+			break
+		}
+		name, value, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		if !strings.HasPrefix(arg, "-") || name != "json" {
+			continue
+		}
+		if !hasValue {
+			on = true
+			continue
+		}
+		if v, err := strconv.ParseBool(value); err == nil {
+			on = v
+		}
+	}
+	return on
+}
+
+// ParseInterspersed parses args with fs, allowing flags after positional arguments (kiln check scene.yaml -json), and returns the positional arguments in order. A "--" ends the flags: everything after it is positional.
+func ParseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
+	var positional []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		consumed := len(args) - fs.NArg()
+		rest := fs.Args()
+		if consumed > 0 && args[consumed-1] == "--" {
+			// The flag package stops at "--" and drops it; a flag whose value is "--" would also end here, which kiln's flags never need.
+			return append(positional, rest...), nil
+		}
+		if len(rest) == 0 {
+			return positional, nil
+		}
+		positional = append(positional, rest[0])
+		args = rest[1:]
+	}
+}
+
+// NewFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.
+func NewFlagSet(c *Command, w io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+	fs.SetOutput(w)
+	fs.Usage = func() {
+		fmt.Fprintf(w, "usage: %s\n\n%s.\n", UsageLine(c, fs), c.Summary)
+		hasFlags := false
+		fs.VisitAll(func(*flag.Flag) { hasFlags = true })
+		if hasFlags {
+			fmt.Fprint(w, "\nFlags:\n")
+			fs.PrintDefaults()
+		}
+	}
+	return fs
+}
+
+// UsageLine returns how c is called, its usage line without the "usage: " in front; fs holds the command's flags.
+func UsageLine(c *Command, fs *flag.FlagSet) string {
+	line := "kiln " + c.Name
+	hasFlags := false
+	fs.VisitAll(func(*flag.Flag) { hasFlags = true })
+	if hasFlags {
+		line += " [flags]"
+	}
+	if c.Args != "" {
+		line += " " + c.Args
+	}
+	return line
+}
+
+// Finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the warnings and errors to stderr, one line each; r.Error goes to stderr either way. It returns ErrReported when any diagnostic is an error or r.Error is set.
+func (s *IO) Finish(asJSON bool, doc any, r *Result) error {
+	if r.Diagnostics == nil {
+		r.Diagnostics = []diag.Diagnostic{}
+	}
+	failed := diag.HasErrors(r.Diagnostics) || r.Error != ""
+	r.OK = !failed
+	if asJSON {
+		if err := WriteJSON(s.Stdout, doc); err != nil {
+			return err
+		}
+	} else {
+		for _, d := range r.Diagnostics {
+			if d.Severity != diag.Info {
+				fmt.Fprintln(s.Stderr, d.String())
+			}
+		}
+	}
+	if r.Error != "" {
+		fmt.Fprintf(s.Stderr, "kiln %s: %s\n", r.Command, r.Error)
+	}
+	if failed {
+		return ErrReported
+	}
+	return nil
+}
+
+// FinishReport ends a command whose findings are its output, such as inspect and check: with -json it writes doc, whose embedded result is r, as Finish does; without it, it writes summary (when set) and then every diagnostic, one line each, to stdout. r.Error goes to stderr either way. It returns ErrReported when any diagnostic is an error or r.Error is set.
+func (s *IO) FinishReport(asJSON bool, doc any, r *Result, summary func(w io.Writer)) error {
+	if asJSON {
+		return s.Finish(true, doc, r)
+	}
+	if r.Diagnostics == nil {
+		r.Diagnostics = []diag.Diagnostic{}
+	}
+	failed := diag.HasErrors(r.Diagnostics) || r.Error != ""
+	r.OK = !failed
+	if summary != nil {
+		summary(s.Stdout)
+	}
+	for _, d := range r.Diagnostics {
+		fmt.Fprintln(s.Stdout, d.String())
+	}
+	if r.Error != "" {
+		fmt.Fprintf(s.Stderr, "kiln %s: %s\n", r.Command, r.Error)
+	}
+	if failed {
+		return ErrReported
+	}
+	return nil
+}
