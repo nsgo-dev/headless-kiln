@@ -1,0 +1,222 @@
+package meshwa
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+)
+
+func TestMeshWatchpostAllStylesAndValidity(t *testing.T) {
+	dir := t.TempDir()
+
+	styles := []struct {
+		name           string
+		minSubmeshes   int
+		expectedWidth  float64
+		expectedDepth  float64
+		expectedHeight float64
+	}{
+		{"lookout", 6, 5.2, 5.2, 13.5},
+		{"tollgate", 6, 9.0, 4.6, 4.8},
+		{"scrap", 6, 5.6, 5.0, 7.2},
+	}
+
+	for _, tc := range styles {
+		t.Run(tc.name, func(t *testing.T) {
+			outPath := filepath.Join(dir, tc.name+".glb")
+			var stdout, stderr bytes.Buffer
+			code := Run([]string{
+				"meshwatchpost",
+				"-style", tc.name,
+				"-seed", "42",
+				"-json",
+				"-o", outPath,
+			}, nil, &stdout, &stderr)
+			if code != ExitOK {
+				t.Fatalf("meshwatchpost %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+			}
+
+			var doc mwtchResult
+			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
+			}
+			if !doc.OK || doc.Command != "meshwatchpost" || doc.Output != outPath ||
+				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 {
+				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
+			}
+			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Submeshes < tc.minSubmeshes || len(doc.Materials) != doc.Submeshes {
+				t.Fatalf("unexpected mesh stats for %s: verts=%d tris=%d submeshes=%d mats=%v",
+					tc.name, doc.Vertices, doc.Triangles, doc.Submeshes, doc.Materials)
+			}
+			if math.Abs(doc.BoundsMin[1]) > 1e-4 {
+				t.Fatalf("%s not grounded at y=0: boundsMin=%v", tc.name, doc.BoundsMin)
+			}
+			gotW := doc.BoundsMax[0] - doc.BoundsMin[0]
+			gotH := doc.BoundsMax[1] - doc.BoundsMin[1]
+			gotD := doc.BoundsMax[2] - doc.BoundsMin[2]
+			if math.Abs(gotW-tc.expectedWidth) > 1e-2 || math.Abs(gotD-tc.expectedDepth) > 1e-2 || math.Abs(gotH-tc.expectedHeight) > 1e-2 {
+				t.Fatalf("%s bounds mismatch: got %.3fx%.3fx%.3f want %.3fx%.3fx%.3f",
+					tc.name, gotW, gotD, gotH, tc.expectedWidth, tc.expectedDepth, tc.expectedHeight)
+			}
+
+			raw, err := os.ReadFile(outPath)
+			if err != nil {
+				t.Fatalf("read %s glb: %v", tc.name, err)
+			}
+			g, err := gltf.Load(raw, nil)
+			if err != nil {
+				t.Fatalf("gltf.Load %s failed: %v", tc.name, err)
+			}
+			if len(g.Materials) != doc.Submeshes {
+				t.Fatalf("%s glTF material count %d != report submeshes %d", tc.name, len(g.Materials), doc.Submeshes)
+			}
+
+			// Verify mesh geometry validity directly via builder.
+			built, _, err := mwtchBuild(mwtchOptions{
+				Style: tc.name,
+				Lit:   true,
+				Seed:  42,
+			})
+			if err != nil {
+				t.Fatalf("mwtchBuild %s: %v", tc.name, err)
+			}
+			for _, d := range built.Drawables {
+				for _, part := range d.Parts {
+					nVerts := uint32(len(part.Mesh.Positions))
+					if len(part.Mesh.Normals) != int(nVerts) || len(part.Mesh.UVs) != int(nVerts) {
+						t.Fatalf("%s part %s attribute count mismatch", tc.name, part.Material.Name)
+					}
+					if len(part.Mesh.Indices)%3 != 0 {
+						t.Fatalf("%s part %s indices not multiple of 3", tc.name, part.Material.Name)
+					}
+					for _, idx := range part.Mesh.Indices {
+						if idx >= nVerts {
+							t.Fatalf("%s part %s index %d out of bounds (%d)", tc.name, part.Material.Name, idx, nVerts)
+						}
+					}
+					for _, v := range part.Mesh.Positions {
+						if math.IsNaN(float64(v.X)) || math.IsNaN(float64(v.Y)) || math.IsNaN(float64(v.Z)) ||
+							math.IsInf(float64(v.X), 0) || math.IsInf(float64(v.Y), 0) || math.IsInf(float64(v.Z), 0) {
+							t.Fatalf("%s part %s has non-finite vertex %v", tc.name, part.Material.Name, v)
+						}
+					}
+					for _, n := range part.Mesh.Normals {
+						nLen := math.Sqrt(float64(n.X*n.X + n.Y*n.Y + n.Z*n.Z))
+						if math.Abs(nLen-1.0) > 1e-3 {
+							t.Fatalf("%s part %s non-unit normal %v (len=%v)", tc.name, part.Material.Name, n, nLen)
+						}
+					}
+					for _, uv := range part.Mesh.UVs {
+						if math.IsNaN(float64(uv.X)) || math.IsNaN(float64(uv.Y)) ||
+							math.IsInf(float64(uv.X), 0) || math.IsInf(float64(uv.Y), 0) {
+							t.Fatalf("%s part %s has non-finite UV %v", tc.name, part.Material.Name, uv)
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestMeshWatchpostCustomDimsLitAndDeterminism(t *testing.T) {
+	dir := t.TempDir()
+
+	// Custom non-uniform dimensions must fit bounds and preserve unit normals.
+	built, rep, err := mwtchBuild(mwtchOptions{
+		Style:  "lookout",
+		Width:  7.5,
+		Depth:  6.0,
+		Height: 16.0,
+		Lit:    false,
+		Seed:   7,
+	})
+	if err != nil {
+		t.Fatalf("custom build: %v", err)
+	}
+	if math.Abs((rep.BoundsMax[0]-rep.BoundsMin[0])-7.5) > 1e-2 ||
+		math.Abs((rep.BoundsMax[2]-rep.BoundsMin[2])-6.0) > 1e-2 ||
+		math.Abs((rep.BoundsMax[1]-rep.BoundsMin[1])-16.0) > 1e-2 {
+		t.Fatalf("custom bounds mismatch: min=%v max=%v", rep.BoundsMin, rep.BoundsMax)
+	}
+	for _, d := range built.Drawables {
+		for _, part := range d.Parts {
+			if part.Material.Name == "watchpost_emissive" {
+				if part.Material.Emissive.X != 0 || part.Material.Emissive.Y != 0 || part.Material.Emissive.Z != 0 {
+					t.Fatalf("expected unlit emissive to be zero, got %v", part.Material.Emissive)
+				}
+			}
+			for _, n := range part.Mesh.Normals {
+				nLen := math.Sqrt(float64(n.X*n.X + n.Y*n.Y + n.Z*n.Z))
+				if math.Abs(nLen-1.0) > 1e-3 {
+					t.Fatalf("non-unit normal after non-uniform scale: %v (len=%v)", n, nLen)
+				}
+			}
+		}
+	}
+
+	// Determinism: identical seed produces byte-identical GLB; different seed differs.
+	p1 := filepath.Join(dir, "scrap_a.glb")
+	p2 := filepath.Join(dir, "scrap_b.glb")
+	p3 := filepath.Join(dir, "scrap_c.glb")
+	for _, item := range []struct {
+		path string
+		seed string
+	}{
+		{p1, "19"},
+		{p2, "19"},
+		{p3, "91"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run([]string{"meshwatchpost", "-style", "scrap", "-seed", item.seed, "-o", item.path}, nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("run %s failed (%d): %s", item.path, code, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), item.path) || !strings.Contains(stdout.String(), "style=scrap") {
+			t.Fatalf("unexpected text output: %q", stdout.String())
+		}
+	}
+	b1, err := os.ReadFile(p1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, err := os.ReadFile(p2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b3, err := os.ReadFile(p3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(b1, b2) {
+		t.Fatalf("expected identical GLB bytes for same seed")
+	}
+	if bytes.Equal(b1, b3) {
+		t.Fatalf("expected different GLB bytes for different seeds")
+	}
+}
+
+func TestMeshWatchpostUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "err.glb")
+
+	cases := [][]string{
+		{"meshwatchpost"},
+		{"meshwatchpost", "-o", out, "extra"},
+		{"meshwatchpost", "-o", out, "-style", "unknown"},
+		{"meshwatchpost", "-o", out, "-width", "0.5"},
+		{"meshwatchpost", "-o", out, "-depth", "99"},
+		{"meshwatchpost", "-o", out, "-height", "1.0"},
+	}
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		code := Run(args, nil, &stdout, &stderr)
+		if code != ExitUsage {
+			t.Fatalf("args %v: expected ExitUsage (%d), got %d (stderr=%s)", args, ExitUsage, code, stderr.String())
+		}
+	}
+}

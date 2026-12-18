@@ -1,4 +1,4 @@
-// Package cmdj holds kiln's other commands whose names start with j. Package cli lists them in its command table through Commands; a new one whose name starts with j goes here.
+// Package cmdj holds kiln's other commands whose names start with j. Package cli lists them in its command table through Commands; a new one goes in the package of this family whose name is the longest prefix of its own.
 package cmdj
 
 import "github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
