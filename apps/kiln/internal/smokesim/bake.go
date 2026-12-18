@@ -15,6 +15,8 @@ type BakeOptions struct {
 	// Loop simulates LoopFrames more frames and crossfades them into the first ones, so the last frame leads into the first.
 	Loop       bool
 	LoopFrames int
+	// Volume, when set, also keeps output frames as 3D grids; a loop crossfades them as it does the images.
+	Volume *VolumeOptions
 }
 
 // BakeResult is the rendered frames and what the run did.
@@ -28,6 +30,8 @@ type BakeResult struct {
 	PeakDensity float64
 	// PivotX and PivotY are the first emitter's centre in the frame, as fractions from its top left.
 	PivotX, PivotY float64
+	// Volumes are the frames BakeOptions.Volume keeps, in order.
+	Volumes []*Volume
 }
 
 // Bake simulates and renders o.Frames frames.
@@ -48,6 +52,17 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 		return nil, err
 	}
 	o.Render.FPS = o.FPS
+	var vdims [3]int
+	if v := o.Volume; v != nil {
+		vdims = v.Dims
+		if vdims == [3]int{} {
+			vdims = [3]int{s.NX, s.NY, s.NZ}
+		}
+		if v.Every < 1 || vdims[0] < 1 || vdims[1] < 1 || vdims[2] < 1 || vdims[0] > s.NX || vdims[1] > s.NY || vdims[2] > s.NZ {
+			return nil, fmt.Errorf("volume needs every >= 1 and a grid within the simulation's %dx%dx%d, got every %d and %v", s.NX, s.NY, s.NZ, v.Every, vdims)
+		}
+	}
+	var tails []*Volume
 	res := &BakeResult{Grid: [3]int{s.NX, s.NY, s.NZ}, DX: s.DX, PivotX: 0.5, PivotY: 1}
 	if len(o.Sim.Emitters) > 0 {
 		res.PivotX, res.PivotY = s.viewUV(o.Render.View, o.Sim.Emitters[0].Center)
@@ -70,6 +85,22 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 			res.PeakDensity = max(res.PeakDensity, float64(d))
 		}
 		res.Frames = append(res.Frames, fr)
+		if v := o.Volume; v != nil {
+			i := len(res.Frames) - 1
+			if j := i - o.Frames; j < 0 && i%v.Every == 0 || j >= 0 && j%v.Every == 0 {
+				vol := s.Volume(vdims, v.Velocity)
+				vol.Frame = i
+				if j < 0 {
+					res.Volumes = append(res.Volumes, vol)
+				} else {
+					vol.Frame = j
+					tails = append(tails, vol)
+				}
+			}
+		}
+	}
+	for _, tail := range tails {
+		res.Volumes[tail.Frame/o.Volume.Every].crossfade(tail, float64(tail.Frame+1)/float64(extra+1))
 	}
 	for j := range extra {
 		t := float64(j+1) / float64(extra+1)

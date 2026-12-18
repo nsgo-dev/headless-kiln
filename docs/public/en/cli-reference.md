@@ -2320,6 +2320,7 @@ kiln vectorfield [flags]
 | `-curl-scale metres` | `0.5` | size in metres of the coarsest curl noise cell |
 | `-falloff metres` |  | distance in metres over which the mesh's deflection fades (default a fifth of the mesh's longest side) |
 | `-format outputs` | `fga,vf,slices-png` | comma-separated outputs: fga, vf, slices-png, raw-half, raw-float |
+| `-from-smokesim directory` |  | bake the velocity of a kiln smokesim -volume directory (its first frame) or of one of its velocity files, at its own grid and bounds, instead of sampling sources |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mesh file` |  | obstacle file (.glb, .gltf, .obj, .stl or scene): the field flows around it, tangent at its surface and unchanged beyond -falloff, zero inside |
 | `-normalize` |  | scale the field so its largest speed is -strength |
@@ -9462,6 +9463,11 @@ kiln smokesim [flags]
 | `-turbulence float` | `0.3` | seeded noise added to the emitter's velocity in m/s (>= 0) |
 | `-type type` | `smoke` | flow type: smoke, fire, or both (Blender's Fire + Smoke) |
 | `-view view` | `front` | orthographic view: front (along -z), side (along -x) or top (down -y) |
+| `-volume directory` |  | also write every frame's density, temperature and, for fire, flame as 3D grids into directory, with a volume.json of their bounds, ranges and engine axes |
+| `-volume-every N` | `1` | write a volume every N frames of the sheet, from the first |
+| `-volume-format encodings` | `slices-png` | comma-separated volume encodings: slices-png, raw-half, raw-float; slices-png is one 16-bit atlas of the Z slices per channel and frame, in sdfbake's layout |
+| `-volume-res N` |  | box-filter the volumes down to N cells along the domain's longest side (default the simulation's) |
+| `-volume-velocity` |  | also write the velocity at cell centres in m/s, which kiln vectorfield -from-smokesim reads |
 | `-vorticity float` | `0.2` | vorticity confinement strength (>= 0) |
 | `-warmup int` |  | frames simulated before the first baked one |
 

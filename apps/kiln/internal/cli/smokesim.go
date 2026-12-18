@@ -56,6 +56,8 @@ type smokesimResult struct {
 	GOARCH      string  `json:"goarch"`
 	PixelSHA256 string  `json:"pixelSha256,omitempty"`
 	MS          int64   `json:"ms"`
+	// Volume reports the grids -volume wrote.
+	Volume *smokeVolumeReport `json:"volume,omitempty"`
 }
 
 func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
@@ -71,6 +73,9 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 		flameSmoke, burn, ignition, maxTemp     float64
 		turbulence, absorption, flameIntensity  float64
 		motionRange                             float64
+		volumeDir, volumeFormat                 string
+		volumeEvery, volumeRes                  int
+		volumeVelocity                          bool
 		seed                                    int64
 		selfShadow, normals, motion, loop       bool
 		asJSON                                  bool
@@ -117,6 +122,11 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&motionRange, "motion-range", motionvec.DefaultRange, "per-frame offset, as a fraction of the frame, at the edge of the motion encoding (> 0)")
 	fs.BoolVar(&loop, "loop", false, "simulate -loop-frames more frames and crossfade them into the first, so the sheet loops")
 	fs.IntVar(&loopN, "loop-frames", 0, "frames crossfaded by -loop (default a quarter of -frames)")
+	fs.StringVar(&volumeDir, "volume", "", "also write every frame's density, temperature and, for fire, flame as 3D grids into `directory`, with a volume.json of their bounds, ranges and engine axes")
+	fs.StringVar(&volumeFormat, "volume-format", "slices-png", "comma-separated volume `encodings`: "+strings.Join(smokeVolumeFormats, ", ")+"; slices-png is one 16-bit atlas of the Z slices per channel and frame, in sdfbake's layout")
+	fs.IntVar(&volumeEvery, "volume-every", 1, "write a volume every `N` frames of the sheet, from the first")
+	fs.IntVar(&volumeRes, "volume-res", 0, "box-filter the volumes down to `N` cells along the domain's longest side (default the simulation's)")
+	fs.BoolVar(&volumeVelocity, "volume-velocity", false, "also write the velocity at cell centres in m/s, which kiln vectorfield -from-smokesim reads")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -220,6 +230,23 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 		} else if emitter == smokesim.ShapeMesh {
 			return usagef("-emitter mesh needs a file, as mesh:<file.glb>")
 		}
+		var volume *smokesim.VolumeOptions
+		var volumeFormats []string
+		if volumeDir == "" {
+			set := false
+			fs.Visit(func(f *flag.Flag) { set = set || strings.HasPrefix(f.Name, "volume-") })
+			if set {
+				return usagef("-volume-format, -volume-every, -volume-res and -volume-velocity need -volume <dir>")
+			}
+		} else {
+			if volumeEvery < 1 {
+				return usagef("-volume-every must be >= 1, got %d", volumeEvery)
+			}
+			if volumeFormats, err = parseSmokeVolumeFormats(volumeFormat); err != nil {
+				return usagef("%v", err)
+			}
+			volume = &smokesim.VolumeOptions{Every: volumeEvery, Velocity: volumeVelocity}
+		}
 		simOpts := smokesim.Options{
 			Res: res, Domain: domain, DT: 1 / float64(fps*substeps), Flow: flow, Boundary: boundary, PressureIters: pressureIters,
 			BuoyancyDensity: buoyDensity, BuoyancyHeat: buoyHeat, Vorticity: vorticity, Dissipation: dissp,
@@ -233,6 +260,26 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return usagef("%v", err)
 		}
+		if volume != nil {
+			dims := smokesim.GridDims(simOpts)
+			if volumeRes != 0 {
+				if dims, err = smokesim.VolumeDims(simOpts, volumeRes); err != nil {
+					return usagef("-volume-res: %v", err)
+				}
+			}
+			volume.Dims = dims
+			channels := 2
+			if flow != smokesim.FlowSmoke {
+				channels++
+			}
+			if volumeVelocity {
+				channels += 3
+			}
+			count := (frames + volumeEvery - 1) / volumeEvery
+			if b := count * dims[0] * dims[1] * dims[2] * channels * 4; b > smokeVolumeMaxBytes {
+				return usagef("%d volumes of %dx%dx%d cells need %d MiB, more than %d MiB; raise -volume-every or lower -volume-res", count, dims[0], dims[1], dims[2], b>>20, smokeVolumeMaxBytes>>20)
+			}
+		}
 		baked, err := smokesim.Bake(smokesim.BakeOptions{
 			Sim: simOpts,
 			Render: smokesim.RenderOptions{
@@ -240,7 +287,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 				SmokeColor:     [3]float64{srgbToLinear(col.R), srgbToLinear(col.G), srgbToLinear(col.B)},
 				FlameIntensity: flameIntensity, Normals: normals, Motion: motion, MotionRange: motionRange,
 			},
-			Frames: frames, Warmup: warmup, Substeps: substeps, FPS: float64(fps), Loop: loop, LoopFrames: loopFrames,
+			Frames: frames, Warmup: warmup, Substeps: substeps, FPS: float64(fps), Loop: loop, LoopFrames: loopFrames, Volume: volume,
 		})
 		if err != nil {
 			return usagef("%v", err)
@@ -277,6 +324,11 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 			doc.MotionAtlas = spritesheet.MotionAtlasPath(out)
 			doc.MotionRange = motionRange
 		}
+		if volume != nil {
+			if doc.Volume, err = writeSmokeVolumes(volumeDir, baked, volumeFormats, volumeEvery, fps); err != nil {
+				return err
+			}
+		}
 		doc.MS = time.Since(t0).Milliseconds()
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 			fmt.Fprintf(w, "%s (%dx%d, %d frames of %dx%d, grid %dx%dx%d, %d steps)\n%s\n", out, doc.Width, doc.Height, frames, cw, ch,
@@ -285,6 +337,9 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 				if p != "" {
 					fmt.Fprintln(w, p)
 				}
+			}
+			if v := doc.Volume; v != nil {
+				fmt.Fprintf(w, "%s (%d volumes of %dx%dx%d cells, %d files)\n", v.Meta, v.Frames, v.Resolution[0], v.Resolution[1], v.Resolution[2], v.Files)
 			}
 		})
 	}

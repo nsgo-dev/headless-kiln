@@ -245,20 +245,27 @@ func encodeSDFVolume(vol *scene.SDFVolume, format string, band float64) ([]byte,
 	}
 
 	meta.Atlas = &sdfAtlas{Columns: vol.Columns, Rows: vol.Rows, TileWidth: nx, TileHeight: ny}
-	img := image.NewGray16(image.Rect(0, 0, vol.Columns*nx, vol.Rows*ny))
+	data, err := encodeGray16Atlas(vol.Distances, [3]int{nx, ny, nz}, vol.Columns, vol.Rows, quant)
+	return data, meta, err
+}
+
+// encodeGray16Atlas writes vals, X varying fastest, as one 16-bit grayscale PNG of its Z slices in a columns by rows tile grid: slice k at tile (k mod columns, k / columns) from the top left, X running right and Y up inside a tile. Unused tiles hold 0.
+func encodeGray16Atlas(vals []float32, dims [3]int, columns, rows int, quant func(float32) uint16) ([]byte, error) {
+	nx, ny, nz := dims[0], dims[1], dims[2]
+	img := image.NewGray16(image.Rect(0, 0, columns*nx, rows*ny))
 	for k := range nz {
-		tx, ty := (k%vol.Columns)*nx, (k/vol.Columns)*ny
+		tx, ty := (k%columns)*nx, (k/columns)*ny
 		for j := range ny {
 			// Image rows run down while Y runs up, so a slice reads as the model seen from +Z.
 			row := (ty+ny-1-j)*img.Stride + 2*tx
 			for i := range nx {
-				binary.BigEndian.PutUint16(img.Pix[row+2*i:], quant(vol.Distances[(k*ny+j)*nx+i]))
+				binary.BigEndian.PutUint16(img.Pix[row+2*i:], quant(vals[(k*ny+j)*nx+i]))
 			}
 		}
 	}
 	var buf bytes.Buffer
 	if err := media.EncodePNG(&buf, img); err != nil {
-		return nil, meta, err
+		return nil, err
 	}
-	return buf.Bytes(), meta, nil
+	return buf.Bytes(), nil
 }
