@@ -740,6 +740,7 @@ func buildTerrainTileLODScene(
 		addSkirtStrip(func(i int) int { return i*sideVerts + lodCells }, math3d.Vec3{X: 1}, false)
 	}
 
+	vcolors, splat := terrainSplatVertexData(vcolors)
 	mesh := render3d.Mesh{
 		Positions:    positions,
 		Normals:      meshNormals,
@@ -747,6 +748,7 @@ func buildTerrainTileLODScene(
 		UV2s:         uv2s,
 		Indices:      indices,
 		LinearColors: vcolors,
+		Custom:       splat,
 	}
 	if err := regeneratePartTangents(&mesh); err != nil {
 		return nil, math3d.AABB{}, 0, 0, nil, fmt.Errorf("terraintile: tangents for %s: %w", nodeName, err)
