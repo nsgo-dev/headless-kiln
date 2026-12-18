@@ -207,12 +207,8 @@ func erodeNavMesh(nm *NavMeshData, cfg NavMeshOptions) {
 		}
 	}
 
-	type erodedPoly struct {
-		old  int
-		loop [][2]float64
-	}
 	firstPiece := make([]int, len(nm.Polys)+1)
-	var kept []erodedPoly
+	var kept []navPiece
 	stamp := make([]int, len(walls))
 	var near []int
 	for pi := range nm.Polys {
@@ -258,11 +254,50 @@ func erodeNavMesh(nm *NavMeshData, cfg NavMeshOptions) {
 		}
 		firstPiece[pi] = len(kept)
 		for _, pc := range pieces {
-			kept = append(kept, erodedPoly{old: pi, loop: pc})
+			kept = append(kept, navPiece{old: pi, loop: pc})
 		}
 	}
 	firstPiece[len(nm.Polys)] = len(kept)
+	rebuildNavPieces(nm, kept, firstPiece, cfg.MinArea)
+}
 
+// navPiece is a convex XZ piece of polygon old that clipping left.
+type navPiece struct {
+	old  int
+	loop [][2]float64
+}
+
+// cutNavHoles removes holes[i], convex counter-clockwise XZ loops, from each polygon i of nm, as erodeNavMesh removes walls.
+func cutNavHoles(nm *NavMeshData, holes [][][][2]float64, minArea float64) {
+	firstPiece := make([]int, len(nm.Polys)+1)
+	var kept []navPiece
+	for pi := range nm.Polys {
+		p := &nm.Polys[pi]
+		loop := make([][2]float64, len(p.Vertices))
+		for k, vi := range p.Vertices {
+			loop[k] = [2]float64{nm.Vertices[vi][0], nm.Vertices[vi][2]}
+		}
+		pieces := [][][2]float64{loop}
+		for _, h := range holes[pi] {
+			var next [][][2]float64
+			for _, pc := range pieces {
+				next = append(next, subtractConvex(pc, h)...)
+			}
+			if pieces = next; len(pieces) == 0 {
+				break
+			}
+		}
+		firstPiece[pi] = len(kept)
+		for _, pc := range pieces {
+			kept = append(kept, navPiece{old: pi, loop: pc})
+		}
+	}
+	firstPiece[len(nm.Polys)] = len(kept)
+	rebuildNavPieces(nm, kept, firstPiece, minArea)
+}
+
+// rebuildNavPieces replaces nm's polygons with kept, the pieces of polygon i being kept[firstPiece[i]:firstPiece[i+1]]: pieces still touching are neighbours, and regions are regrouped, pruning those under minArea.
+func rebuildNavPieces(nm *NavMeshData, kept []navPiece, firstPiece []int, minArea float64) {
 	// Lift the clipped outlines back onto their polygons' planes and weld the vertices again.
 	weld := map[quantVert]int{}
 	var verts [][3]float64
@@ -344,7 +379,7 @@ func erodeNavMesh(nm *NavMeshData, cfg NavMeshOptions) {
 		slices.Sort(polys[i].Neighbors)
 		polys[i].Neighbors = slices.Compact(polys[i].Neighbors)
 	}
-	regroupNavMesh(nm, eroded, cfg.MinArea)
+	regroupNavMesh(nm, eroded, minArea)
 }
 
 // regroupNavMesh replaces nm's polygons, vertices and regions with those of src regrouped into connected regions: regions under minArea are pruned, the rest sorted largest first, polygons by region and centroid, and vertices compacted in polygon order.
@@ -511,6 +546,38 @@ const navCapsuleSides = 4
 // navMinPiece is the smallest piece in square metres erosion keeps.
 const navMinPiece = 1e-4
 
+// subtractConvex returns the convex pieces of the convex XZ loop poly that lie outside hole, a convex counter-clockwise loop; a hole that covers less than navMinPiece of poly leaves it whole.
+func subtractConvex(poly, hole [][2]float64) [][][2]float64 {
+	inside := poly
+	for i := range hole {
+		p, q := hole[i], hole[(i+1)%len(hole)]
+		// The inward normal of a counter-clockwise loop's edge (ex, ez) is (-ez, ex).
+		d := [2]float64{-(q[1] - p[1]), q[0] - p[0]}
+		if inside = clipLoopHalfPlane(inside, d, d[0]*p[0]+d[1]*p[1]); inside == nil {
+			break
+		}
+	}
+	if inside == nil || math.Abs(navLoopArea(inside)) < navMinPiece {
+		return [][][2]float64{poly}
+	}
+	return navPiecesOutside(poly, hole)
+}
+
+// navTriXZ returns t's XZ projection, counter-clockwise.
+func navTriXZ(t *[3][3]float64) [][2]float64 {
+	loop := [][2]float64{{t[0][0], t[0][2]}, {t[1][0], t[1][2]}, {t[2][0], t[2][2]}}
+	if navLoopArea(loop) < 0 {
+		loop[1], loop[2] = loop[2], loop[1]
+	}
+	return loop
+}
+
+// navPlaneY returns the plane of t, with normal n, as y = gx·x + gz·z + c.
+func navPlaneY(t *[3][3]float64, n [3]float64) (gx, gz, c float64) {
+	gx, gz = -n[0]/n[1], -n[2]/n[1]
+	return gx, gz, t[0][1] - gx*t[0][0] - gz*t[0][2]
+}
+
 // subtractCapsule returns the convex pieces of the convex XZ loop poly that lie outside the segment ab swept by a disc of radius r. The capsule's long sides are exact and its ends circumscribe the disc, so every point within r of ab is removed; the pieces are poly cut by one capsule side each, outside it and inside the sides before it.
 func subtractCapsule(poly [][2]float64, a, b [2]float64, r float64) [][][2]float64 {
 	if navLoopSegDist(poly, a, b) >= r-1e-9 {
@@ -541,10 +608,15 @@ func subtractCapsule(poly [][2]float64, a, b [2]float64, r float64) [][][2]float
 	end(b, -math.Pi/2)
 	end(a, math.Pi/2)
 
+	return navPiecesOutside(poly, caps)
+}
+
+// navPiecesOutside returns the convex pieces of the convex loop poly outside the convex counter-clockwise loop hole: poly cut by one side of hole each, outside it and inside the sides before it, dropping slivers under navMinPiece.
+func navPiecesOutside(poly, hole [][2]float64) [][][2]float64 {
 	var out [][][2]float64
 	rest := poly
-	for i := range caps {
-		p, q := caps[i], caps[(i+1)%len(caps)]
+	for i := range hole {
+		p, q := hole[i], hole[(i+1)%len(hole)]
 		ex, ez := q[0]-p[0], q[1]-p[1]
 		l := math.Hypot(ex, ez)
 		if l < 1e-12 {
