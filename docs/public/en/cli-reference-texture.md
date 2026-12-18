@@ -2927,6 +2927,55 @@ kiln texcubemap [flags]
 | `-prefix prefix` | `sky` | filename prefix for faces layout (\<prefix>\_px.png, ...) |
 | `-yaw degrees` |  | horizontal skybox rotation in degrees |
 
+## kiln texcookie
+
+Generate light cookies (gobos): window, blinds, bars, fan, flashlight, foliage, caustics and stained-glass patterns for spot lights or as point-light cubemaps.
+
+```sh
+kiln texcookie [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-border pixels` | `2` | black pixels along each edge of a spot cookie, so clamped sampling stays dark outside it |
+| `-count count` |  | preset repeat count: window panes across, slats, bars, blades, rings, or the foliage, caustics and stained-glass density (0 = the preset's own) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kind kind` | `spot` | light kind: spot (one square texture across the cone) or point (a cubemap around the light) |
+| `-layout layout` | `hcross` | point cookie layout: hcross, vcross, strip or faces, as texcubemap writes them |
+| `-linear` |  | write linear transmittance instead of sRGB-encoded values |
+| `-out file` |  | output PNG file: the spot cookie, or the cubemap in -layout hcross, vcross or strip |
+| `-out-dir directory` |  | output directory for -layout faces (\<prefix>\_px.png, ...) |
+| `-prefix prefix` | `cookie` | file name prefix for -layout faces |
+| `-preset preset` | `window` | cookie preset: window (window frame of count x rows panes with mullions), blinds (venetian blinds of count slats), bars (prison bars, count bars and two crossbars), fan (ceiling or vent fan of count swept blades behind a grille), flashlight (flashlight hot spot, falloff and count reflector rings), foliage (seeded dappled light through leaves, count sets leaf density), caustics (seeded water caustic network, count sets cell density), stained-glass (seeded coloured glass cells with lead came, count sets cell density) |
+| `-rows int` |  | window panes down (0 = the preset's own) |
+| `-seed seed` | `1` | random seed of the foliage, caustics and stained-glass patterns |
+| `-size pixels` |  | spot cookie or cubemap face side in pixels, 16..4096 (default 256 for spot, 128 for point) |
+| `-softness float` |  | edge softness, 0 (crisp) to 1 (very soft), as from a large or distant light |
+
+## kiln texies
+
+Turn an IES LM-63 photometric profile into engine textures (1D and lat-long profiles, spot and cubemap cookies), a floor and wall preview, and its peak candela and lumens.
+
+```sh
+kiln texies [flags] <file.ies>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-border pixels` | `2` | black pixels along each edge of the spot cookie |
+| `-cube-size pixels` | `128` | cubemap cookie face side in pixels |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-latlong WxH` | `256x128` | lat-long profile WxH in pixels |
+| `-layout layout` | `hcross` | cubemap cookie layout: hcross, vcross, strip or faces, as texcubemap writes them |
+| `-linear` |  | write the cookies' transmittance linear instead of sRGB-encoded; the profiles are always linear 16-bit |
+| `-name name` |  | base name of the output files (default: the IES file's name) |
+| `-out-dir directory` |  | output directory for \<name>\_\<output>.png (required) |
+| `-outputs outputs` | `all` | comma-separated outputs: profile (1D, vertical angle), latlong (horizontal by vertical angle), spot (spot cookie), cube (point cubemap cookie), preview (floor and wall lit by the profile), or all |
+| `-preview WxH` | `512x256` | preview WxH in pixels |
+| `-profile-width pixels` | `256` | 1D profile width in pixels |
+| `-spot-angle degrees` |  | spot cookie half angle in degrees, 1..85 (0 = the profile's 1% cutoff, kept within 5..80) |
+| `-spot-size pixels` | `256` | spot cookie side in pixels |
+
 ## kiln tex9slice
 
 Resize a 9-slice UI panel or button texture while keeping corners pixel-crisp and stretching or tiling edges and center.

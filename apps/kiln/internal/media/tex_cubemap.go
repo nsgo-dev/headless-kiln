@@ -144,41 +144,18 @@ func TexCubemapFromEquirect(eq image.Image, opts TexCubemapOptions) (*image.NRGB
 	var composite *image.NRGBA
 	var outW, outH int
 	var faceNames []string
-
-	switch cfg.layout {
-	case TexCubemapLayoutHCross:
-		outW, outH = 4*faceSize, 3*faceSize
-		composite = image.NewNRGBA(image.Rect(0, 0, outW, outH))
-		tcbmBlit(composite, faces["py"], 1*faceSize, 0*faceSize)
-		tcbmBlit(composite, faces["nx"], 0*faceSize, 1*faceSize)
-		tcbmBlit(composite, faces["pz"], 1*faceSize, 1*faceSize)
-		tcbmBlit(composite, faces["px"], 2*faceSize, 1*faceSize)
-		tcbmBlit(composite, faces["nz"], 3*faceSize, 1*faceSize)
-		tcbmBlit(composite, faces["ny"], 1*faceSize, 2*faceSize)
-
-	case TexCubemapLayoutVCross:
-		outW, outH = 3*faceSize, 4*faceSize
-		composite = image.NewNRGBA(image.Rect(0, 0, outW, outH))
-		tcbmBlit(composite, faces["py"], 1*faceSize, 0*faceSize)
-		tcbmBlit(composite, faces["nx"], 0*faceSize, 1*faceSize)
-		tcbmBlit(composite, faces["pz"], 1*faceSize, 1*faceSize)
-		tcbmBlit(composite, faces["px"], 2*faceSize, 1*faceSize)
-		tcbmBlit(composite, faces["ny"], 1*faceSize, 2*faceSize)
-		tcbmBlitRot180(composite, faces["nz"], 1*faceSize, 3*faceSize)
-
-	case TexCubemapLayoutStrip:
-		outW, outH = 6*faceSize, faceSize
-		composite = image.NewNRGBA(image.Rect(0, 0, outW, outH))
-		for i, name := range tcbmFaceOrder {
-			tcbmBlit(composite, faces[name], i*faceSize, 0)
-		}
-
-	case TexCubemapLayoutFaces:
+	if cfg.layout == TexCubemapLayoutFaces {
 		outW, outH = faceSize, faceSize
 		faceNames = make([]string, len(tcbmFaceOrder))
 		for i, name := range tcbmFaceOrder {
 			faceNames[i] = fmt.Sprintf("%s_%s.png", cfg.prefix, name)
 		}
+	} else {
+		composite, err = AssembleCubemap(faces, cfg.layout)
+		if err != nil {
+			return nil, nil, TexCubemapReport{}, err
+		}
+		outW, outH = composite.Bounds().Dx(), composite.Bounds().Dy()
 	}
 
 	report := TexCubemapReport{
@@ -335,6 +312,66 @@ func TexCubemapFile(inPath, outPath string, opts TexCubemapOptions) (TexCubemapR
 	report.Input = inPath
 	report.Output = outPath
 	return report, nil
+}
+
+// CubeFaceNames returns the cubemap faces in the order kiln writes them: px, nx, py, ny, pz, nz.
+func CubeFaceNames() []string {
+	return append([]string(nil), tcbmFaceOrder...)
+}
+
+// CubeFaceDir maps face-local (u, v) in [-1, 1], u left to right and v top to bottom, to the unnormalized direction it shows, in the OpenGL, glTF and Unity right-handed cubemap convention every kiln cubemap uses.
+func CubeFaceDir(face string, u, v float64) (x, y, z float64) {
+	return tcbmFaceUVToDir(face, u, v)
+}
+
+// CubeDirFace is the inverse of CubeFaceDir: the face a direction lands on and its face-local (u, v) in [-1, 1].
+func CubeDirFace(x, y, z float64) (face string, u, v float64) {
+	return tcbmDirToFaceUV(x, y, z)
+}
+
+// AssembleCubemap lays six equal square faces, keyed by CubeFaceNames, out as one image in layout hcross, vcross or strip, the way texcubemap writes them.
+func AssembleCubemap(faces map[string]*image.NRGBA, layout string) (*image.NRGBA, error) {
+	px := faces["px"]
+	if px == nil {
+		return nil, fmt.Errorf("media: cubemap face px is missing")
+	}
+	f := px.Bounds().Dx()
+	for _, name := range tcbmFaceOrder {
+		face := faces[name]
+		if face == nil {
+			return nil, fmt.Errorf("media: cubemap face %s is missing", name)
+		}
+		if face.Bounds().Dx() != f || face.Bounds().Dy() != f {
+			return nil, fmt.Errorf("media: cubemap face %s is %dx%d, want %dx%d", name, face.Bounds().Dx(), face.Bounds().Dy(), f, f)
+		}
+	}
+	var out *image.NRGBA
+	switch layout {
+	case TexCubemapLayoutHCross:
+		out = image.NewNRGBA(image.Rect(0, 0, 4*f, 3*f))
+		tcbmBlit(out, faces["py"], 1*f, 0*f)
+		tcbmBlit(out, faces["nx"], 0*f, 1*f)
+		tcbmBlit(out, faces["pz"], 1*f, 1*f)
+		tcbmBlit(out, faces["px"], 2*f, 1*f)
+		tcbmBlit(out, faces["nz"], 3*f, 1*f)
+		tcbmBlit(out, faces["ny"], 1*f, 2*f)
+	case TexCubemapLayoutVCross:
+		out = image.NewNRGBA(image.Rect(0, 0, 3*f, 4*f))
+		tcbmBlit(out, faces["py"], 1*f, 0*f)
+		tcbmBlit(out, faces["nx"], 0*f, 1*f)
+		tcbmBlit(out, faces["pz"], 1*f, 1*f)
+		tcbmBlit(out, faces["px"], 2*f, 1*f)
+		tcbmBlit(out, faces["ny"], 1*f, 2*f)
+		tcbmBlitRot180(out, faces["nz"], 1*f, 3*f)
+	case TexCubemapLayoutStrip:
+		out = image.NewNRGBA(image.Rect(0, 0, 6*f, f))
+		for i, name := range tcbmFaceOrder {
+			tcbmBlit(out, faces[name], i*f, 0)
+		}
+	default:
+		return nil, fmt.Errorf("media: cubemap layout must be hcross, vcross or strip, got %q", layout)
+	}
+	return out, nil
 }
 
 func tcbmResolveOptions(opts TexCubemapOptions) (tcbmResolved, error) {
