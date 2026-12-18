@@ -2049,6 +2049,19 @@ kiln surfacetype props.glb -auto -map 'Trim_*=metal' -engine unreal,unity,godot,
 - `-engine unreal` writes an editor script that creates `PhysicalMaterial` assets and assigns them to the imported materials and to the static meshes with `UCX_` collision. Unreal reads surface type names from project settings, so the `SurfaceType` lines at the top of the script go into `DefaultEngine.ini` by hand; each surface keeps its place in the set, so models processed apart agree.
 - `-engine unity` writes `.physicMaterial` assets, `godot` `PhysicsMaterial` resources and `nsgo` `*.physics.yaml` files, each with `<model>_surfaces.json` naming every material's and collider's surface. NSGo Game has no surface tag; `-scene` sets the model's dominant surface as the `physicsMaterial` of the `body3d` of each object that places it, since a scene body ignores its nodes' own friction.
 
+### Interaction anchors
+
+`kiln interact` reads a prop's triangles for where a character uses it, the smart-object slots game AI walks to, and writes each as a `socket_<kind>_<n>` empty node that `kiln socket` lists, with `<model>.interact.json` beside the model.
+
+```sh
+kiln interact bench.glb -height 1.8 -engine unity,unreal,godot -o out/bench.glb
+```
+
+- Kinds are `sit` (upward faces 0.38 to 0.55 m up with headroom and leg room, facing away from a backrest; a backless seat seats both long sides), `lean` (a wall unbroken from knee to hip height), `grab` (a handle or lever: a small separate mesh island standing out from a larger body) and `ladder_bottom` and `ladder_top` (three or more evenly stacked rungs; the exit stands on a floor past the top rung when there is one). Each records the `clip` kind to play there (`sit`, `interact`, `climb`), so a `kiln clip` of that kind lines up with it.
+- A node's position is the character's root on the floor and its +Z the way the character faces; `contact` is the point on the prop it touches. Every height and clearance scales with `-height`, which the sidecar records, so a prop checked for a child and an adult gives two sets.
+- A rerun replaces the anchors of an earlier run and keeps every other socket. Handles fused into the body's mesh are not found, since only their islands set them apart.
+- `-engine` writes `<model>.interact.<engine>.json` in each engine's axes and units. Unity and Godot import the empty nodes themselves; Unreal's static mesh import drops them, so `unreal` also writes a script that adds the anchors as static mesh sockets tagged with their kind.
+
 ### Game import sidecars
 
 Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a game imports, through NSGo Game's `importsettings`, keeping what is already in it.
