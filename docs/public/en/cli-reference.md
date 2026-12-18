@@ -8780,6 +8780,34 @@ kiln soundbake [flags] <input.glb>
 | `-target target` |  | target channel driven from -min to -max (repeatable): \<node>/translation.x\|y\|z, \<node>/rotation.x\|y\|z (degrees composed onto the rotation), \<node>/scale.x\|y\|z or \<node>/morph:\<name>; a node glob such as 'Bar\*' drives every match |
 | `-threshold amplitude` |  | amplitude below which the input counts as silence |
 
+## kiln audiobake
+
+Analyse a .wav's loudness, beat onsets and low, mid and high bands and bake one of them onto node channels, morph weights or emissive strength, with optional beat times as JSON, for speakers, music-reactive props and pulsing VFX.
+
+```sh
+kiln audiobake [flags] [input.glb]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-attack seconds` | `0.01` | envelope and band rise time in seconds to 90% of a step |
+| `-beats-out file` |  | write the onsets as JSON to file: {bpm, beats: \[{time, frame, strength}\]}; with no input model, only analyse |
+| `-clip clip` | `audio` | animation clip to key, rewritten in place when the model has it (keeping its other node channels), else appended |
+| `-fps rate` | `30` | key rate per second (1-240), also the frame numbers in -beats-out |
+| `-gain factor` | `1` | factor on the signal before it is clamped to 0..1 and mapped onto -min..-max |
+| `-high-hz Hz` | `4000` | Hz where the mid band ends and the high band starts |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-low-hz Hz` | `250` | Hz where the low band ends and the mid band starts |
+| `-max value` | `1` | value written where the signal times -gain reaches 1 |
+| `-min value` |  | value written for silence |
+| `-min-gap seconds` | `0.08` | shortest time in seconds between two onsets |
+| `-o file` |  | output file (.glb), required with an input model |
+| `-onset-threshold fraction` | `0.1` | how far the spectral flux must rise above its local mean to count as an onset, as a fraction of its peak; raise it to keep only strong beats |
+| `-release seconds` | `0.15` | envelope and band fall time, and onset pulse length, in seconds to 10% |
+| `-signal signal` | `envelope` | signal to key: envelope (RMS loudness), onset (a pulse on each beat onset, falling over -release), low, mid or high (band amplitude); each is 1 at its loudest |
+| `-sound file` |  | 16-bit PCM file (.wav), required; stereo is mixed to mono |
+| `-target target` |  | target keyed from -min to -max (repeatable): \<node>/translation.x\|y\|z, \<node>/rotation.x\|y\|z (degrees composed onto the rotation), \<node>/scale.x\|y\|z, \<node>/morph:\<name>, a node glob such as 'Bar\*' driving every match, or a single-value pointer such as material:\<name>.emissiveStrength or light:\<node>.intensity |
+
 ## kiln buildmod
 
 Apply a Blender-style Build modifier: faces or islands appear (or disappear) one by one, as a per-face build-time attribute for dissolve shaders and/or a baked morph-target clip.

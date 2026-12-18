@@ -1668,6 +1668,19 @@ kiln lip face.glb -audio line.wav -text "Welcome to the tavern." -set visemes -e
 - `-set` picks which shapes to drive when a face carries both the Oculus visemes and ARKit's set.
 - A rig with a jaw joint, such as the `Jaw` that [`kiln rig -face-bones jaw`](#rigging-a-mesh) fits or any jaw [`kiln retargetmap`](cli-reference.md#kiln-retargetmap) maps, talks without mouth shapes: `-jaw auto` (the default) turns it in the same clip, from the same co-articulated viseme weights as the shapes, so the two peak together. An open vowel (`aa`) opens it to `-jaw-max` degrees (18), `oh` to 0.7 of that, `ou` and `ee` to 0.45, `ih` and most consonants to 0.15 to 0.4, and silence, m/b/p and f/v shut it. Beside viseme shapes, which already open the lips, the default opening is halved to 9 degrees. It turns about the joint's local axis that lowers the chin, which `-jaw-axis` can name; a clip of the same name that already turns the jaw is refused unless `-jaw on` replaces it, and `-jaw off` leaves the jaw alone.
 
+#### Animation from music
+
+`kiln audiobake` keys a speaker cone, a music-reactive prop or a pulsing glow from a track. It analyses the `.wav` once and keys one `-signal`: `envelope`, the RMS loudness; `onset`, a pulse of 1 on the frame of each beat onset that falls to 10% over `-release`; or `low`, `mid` and `high`, the amplitude below `-low-hz` (250), up to `-high-hz` (4000) and above it. Each signal is 1 at its loudest in the track; `-gain` scales it before it is clamped to 0..1 and mapped onto `-min..-max`.
+
+```sh
+kiln audiobake speaker.glb -sound track.wav -signal low -target Cone/translation.z -min 0 -max 0.02 -o out/speaker.glb
+kiln audiobake rune.glb -sound track.wav -signal onset -target material:Rune.emissiveStrength -min 1 -max 8 -beats-out out/beats.json -o out/rune.glb
+```
+
+- Targets are those of [`kiln soundbake`](cli-reference.md#kiln-soundbake), node transforms and morph weights, plus single-value material, light and camera properties written as `KHR_animation_pointer` channels as [`kiln matanim`](cli-reference.md#kiln-matanim) writes them. Keying node targets into a clip the model already has drops that clip's pointer channels, and the report warns of each.
+- Onsets are peaks of the rectified spectral flux above its mean over 0.1 s either side by `-onset-threshold` of the track's strongest, at least `-min-gap` apart; they land within about 12 ms of a hit. `-beats-out` writes them with their frame at `-fps` and the tempo from their median spacing; with no model, `kiln audiobake -sound track.wav -beats-out beats.json` only analyses.
+- `kiln soundbake` remains the way to reproduce Blender's Sound to Samples or drive a bank of equalizer bars, one band per node.
+
 #### Body sliders
 
 `kiln mesh -add-shapes body` adds character-creator sliders to a skinned humanoid, a `.glb` or `.gltf` whose bones [`kiln retargetmap`](cli-reference.md#kiln-retargetmap) maps: `body_weight`, `body_muscle`, `body_chest`, `body_hips`, `body_waist` and `body_belly` change girth, `body_height_torso`, `body_shoulders`, `body_arm_length` and `body_leg_length` change bone lengths. Each target is the slider's far end at weight 1 and its near end at -1. A vertex moves by its skin weights on the bones a slider names (`bodyShapes.sliders[].region` in `-json`), so hands, feet, the head and every other bone's skin stay put; girth scales each bone's cross-section about its line, and a mirrored vertex moves as its mirror image does, even where the weights are slightly lopsided.
