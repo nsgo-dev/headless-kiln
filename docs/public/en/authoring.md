@@ -191,6 +191,18 @@ An object without `material` draws in a plain default material. `kiln spec mater
 - Cameras and lights look down their local -Z. An unrotated camera looks towards -Z with +Y up; `rotX: -0.25` tilts it down, `rotY: 0.6` turns it to the left.
 - `mesh:` names a built-in primitive (`box`, `sphere`, `plane`, `capsule`, `cylinder`) of unit size: scale the object to size it.
 
+### FBX models
+
+A scene's `model:` loads glTF, OBJ and STL, so kiln reads an `.fbx`, such as a Mixamo download, an asset-store pack or a DCC handoff, by converting it to a `.glb`: `kiln convert hero.fbx -o hero.glb` writes one, and `import`, `rig`, `retarget -from`, `lodgen`, `mesh` and the other commands that take a model file convert an `.fbx` input in memory, except `import`, which writes `hero.fbx.glb` beside it for its scene to load. `-json` reports what the file holds under `fbx` and lists what it left out under `dropped`.
+
+- Only binary FBX 7.x is read; an ASCII file is refused, so re-export it as binary.
+- The file's own axes and `UnitScaleFactor` are turned to metres with +Y up, right-handed, so `-unit` and `-up` do not apply.
+- Transforms keep pre- and post-rotation, rotation order and rotation and scaling pivots and offsets. An `InheritType` other than the default, which glTF cannot express, and the per-axis spherical rotation order are reported.
+- Polygons of any size are triangulated, and normals, UVs and vertex colours are read in every mapping and reference mode, keeping two UV sets and one colour set. Polygons pick their material per polygon.
+- Lambert and Phong materials become PBR as Blender's importer approximates them: base colour is `DiffuseColor` × `DiffuseFactor` and its map, roughness is 1 − √`ShininessExponent` / 10 (1 for Lambert), metallic is `ReflectionFactor` where `ReflectionColor` is not black, alpha is `Opacity` or 1 − `TransparencyFactor`, and the normal, emissive and diffuse maps are kept. Bump maps, other slots and UV transforms are reported. Textures are read from the file's embedded content or from their file name, relative to the `.fbx` and then by base name beside it.
+- A skin keeps each vertex's four strongest influences, renormalized, and reports vertices that had more or none. Blend shapes become morph targets; in-between shapes are reported and their full shape kept.
+- Each animation stack becomes one clip of its first layer, sampled at its keys or, for cubic and stepped keys, at the file's frame rate. `DeformPercent` curves drive the morph weights; extra layers and tangent weights are reported.
+
 ### Cameras
 
 A scene renders through its `current: true` camera, or the first camera in document order when none is current. `-camera <id>` on `render`, `frames`, `inspect` and `check`, and `camera` in a `kiln batch` job, pick another one by id. Besides the scene's camera objects, a model's glTF camera nodes are cameras too, named `<object>/<node name>`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/` or is shared by another camera node of the model. A model camera follows its node, so `frames -camera rig/shot -anim take.cutscene.yaml` with an animation track that plays a `gltfClip` on `rig` renders each frame from where that clip has moved the camera. `render -all-cameras` renders every camera, model cameras included, and an unknown id is a `camera-unknown` error that lists the ids there are.

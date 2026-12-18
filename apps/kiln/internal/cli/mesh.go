@@ -399,7 +399,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		inPath := args[0]
 		inExt := strings.ToLower(filepath.Ext(inPath))
 		stem := sceneBase(inPath)
-		if inExt == ".glb" || inExt == ".gltf" || inExt == ".obj" || inExt == ".stl" {
+		if isMeshModel(inPath) {
 			stem = strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		}
 
@@ -1064,10 +1064,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene.
+// isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene; an .fbx is converted as it loads (loadMeshInput).
 func isMeshModel(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".glb", ".gltf", ".obj", ".stl":
+	case ".glb", ".gltf", ".obj", ".stl", ".fbx":
 		return true
 	}
 	return false
@@ -1087,8 +1087,12 @@ func loadMeshInput(path string) (*scene.Scene, []diag.Diagnostic, error) {
 	}
 	mDir := filepath.Dir(absModel)
 	mStem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel)))
+	fsys, name, err := modelDirFS(absModel)
+	if err != nil {
+		return nil, nil, err
+	}
 	wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
+	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, name), scene.LoadOptions{FS: fsys})
 	return sc, scene.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 

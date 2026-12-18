@@ -217,18 +217,7 @@ func defineRetargetmap(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 func loadGLTFModel(path string) (*gltf.Document, error) {
-	if strings.EqualFold(filepath.Ext(path), ".glb") {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, err
-		}
-		doc, err := gltf.Load(data, nil)
-		if err != nil {
-			return nil, fmt.Errorf("load %s: %w", path, err)
-		}
-		return doc, nil
-	}
-	doc, err := gltf.LoadFS(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+	doc, err := loadGLTFDocument(path)
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", path, err)
 	}

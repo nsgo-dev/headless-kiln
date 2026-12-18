@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -574,7 +576,7 @@ func clearNodeLOD(node map[string]json.RawMessage) error {
 	return nil
 }
 
-// ReplaceFS serves files, by slash-separated name, in place of the files of fsys they replace, and everything else from fsys.
+// ReplaceFS serves files, by slash-separated name, in place of the files of fsys they replace or beside them, and everything else from fsys.
 func ReplaceFS(fsys fs.FS, files map[string][]byte) fs.FS { return replaceFS{fsys, files} }
 
 type replaceFS struct {
@@ -589,7 +591,8 @@ func (r replaceFS) Open(name string) (fs.File, error) {
 	}
 	info, err := fs.Stat(r.FS, name)
 	if err != nil {
-		return nil, err
+		// A file added beside the others, such as the .glb FBXModelFS converts, takes the information of a plain file.
+		info = addedInfo(path.Base(name))
 	}
 	return &memFile{Reader: bytes.NewReader(data), info: sizedInfo{info, int64(len(data))}}, nil
 }
@@ -609,3 +612,13 @@ type sizedInfo struct {
 }
 
 func (i sizedInfo) Size() int64 { return i.size }
+
+// addedInfo is the information of a read-only plain file named by it, served by ReplaceFS where the underlying file system has none.
+type addedInfo string
+
+func (a addedInfo) Name() string       { return string(a) }
+func (a addedInfo) Size() int64        { return 0 }
+func (a addedInfo) Mode() fs.FileMode  { return 0o444 }
+func (a addedInfo) ModTime() time.Time { return time.Time{} }
+func (a addedInfo) IsDir() bool        { return false }
+func (a addedInfo) Sys() any           { return nil }

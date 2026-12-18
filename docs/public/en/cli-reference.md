@@ -1047,10 +1047,10 @@ kiln character [flags] <file.character.yaml>
 
 ## kiln import
 
-Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading.
+Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading.
 
 ```sh
-kiln import [flags] <model.glb|.gltf|.obj|.stl>
+kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx>
 ```
 
 | Flag | Default | Description |
@@ -1064,8 +1064,21 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl>
 | `-o file` |  | output scene YAML file (default \<model dir>/\<model stem>.scene.yaml) |
 | `-preview file` |  | optional preview PNG file to render immediately after import |
 | `-size WxH` | `480x360` | preview PNG size WxH (used with -preview) |
-| `-unit unit` |  | length unit the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others) |
-| `-up axis` |  | the model's up axis, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others) |
+| `-unit unit` |  | length unit the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx states its own) |
+| `-up axis` |  | the model's up axis, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx states its own) |
+
+## kiln convert
+
+Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, reporting what it leaves out, or any other model kiln import reads.
+
+```sh
+kiln convert [flags] <model.fbx|.gltf|.obj|.stl|.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output .glb file (default \<input dir>/\<input stem>.glb) |
 
 ## kiln remesh
 
@@ -1127,7 +1140,7 @@ kiln optimize [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 Generate a calibrated, GPU-optimized game-engine LOD chain with surface deviation error and screen-size transition thresholds.
 
 ```sh
-kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -2293,7 +2306,7 @@ kiln export [flags] <scene.yaml>
 Transfer motion, clip events and named morph targets from glTF or motion from BVH onto another rig, by humanoid role or a direct bone map.
 
 ```sh
-kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
+kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.bvh> -to <rig.glb> -o <out.glb>
 ```
 
 | Flag | Default | Description |
@@ -2301,7 +2314,7 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 | `-bone-map map` |  | direct source-to-target bone map for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -map file |
 | `-clip names` |  | comma-separated source clip names (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
-| `-from file` |  | source model file (.glb or .gltf) whose animations to carry over, or a .bvh motion capture |
+| `-from file` |  | source model file (.glb, .gltf or .fbx, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
 | `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file |
 | `-hand-target target` | `source-relative` | with -ik hands, the target the hands keep hold of: source-relative moves the left hand to where the source's left hand is in its right hand's space, prop=\<joint> moves each hand not carrying the prop joint, which both models must have, to where the source's hand is in its space |
 | `-ik passes` |  | contact passes to run after retargeting with rigik's two-bone solver, comma-separated: feet pins each foot through the source's contacts to where the source foot stands, scaled by the hip scale; hands keeps the source's hand relationship given by -hand-target |
@@ -2491,7 +2504,7 @@ kiln clothsim [flags] [input]
 Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it.
 
 ```sh
-kiln rig [flags] <model.glb|.gltf|.obj|.stl>
+kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx>
 ```
 
 | Flag | Default | Description |
@@ -2530,7 +2543,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 | `-smooth-factor factor` | `0.5` | blend factor (0-1) per iteration for -smooth-weights |
 | `-smooth-weights iterations` |  | run iterations passes of Laplacian smoothing on vertex skin weights across mesh neighbors, keeping the top 4 influences normalized to 1.0 |
 | `-template template` | `humanoid` | skeleton template to fit: humanoid, standing in a T-, A- or I-pose, or quadruped, standing on four legs and facing the -front axis |
-| `-transfer-weights source.glb` |  | transfer skeleton and vertex skin weights from a rigged source.glb (.glb or .gltf) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging |
+| `-transfer-weights source.glb` |  | transfer skeleton and vertex skin weights from a rigged source.glb (.glb, .gltf or .fbx) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging |
 | `-up axis` | `+y` | axis the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y |
 | `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |
 | `-voxels N` | `160` | voxels N along the character's height that the fit and the weights work at (48-256) |

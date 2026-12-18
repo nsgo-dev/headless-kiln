@@ -16,8 +16,8 @@ import (
 
 var importCommand = &command{
 	name:    "import",
-	args:    "<model.glb|.gltf|.obj|.stl>",
-	summary: "Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading",
+	args:    "<model.glb|.gltf|.obj|.stl|.fbx>",
+	summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading",
 	define:  defineImport,
 }
 
@@ -34,6 +34,9 @@ type importResult struct {
 	Bounds     *scene.Box `json:"bounds,omitempty"`
 	Scale      float64    `json:"scale"`
 	Offset     scene.Vec  `json:"offset"`
+	// Converted is the .glb an .fbx model was converted to, which the scene draws, and FBX what the conversion read and left out.
+	Converted string           `json:"converted,omitempty"`
+	FBX       *scene.FBXReport `json:"fbx,omitempty"`
 	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
 	MaterialFiles []string `json:"materialFiles,omitempty"`
 }
@@ -59,19 +62,20 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml")
 	fs.StringVar(&lookName, "look", "", "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig, and is refused for a model whose materials carry toon looks; toon lights it for toon shading and, unless every material of the model carries a toon look of its own (as kiln mesh -toon writes), lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay (default toon for a model whose materials carry toon looks, else pbr)")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale the model so its largest dimension equals `metres` (0 keeps native size)")
-	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others)")
-	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others)")
+	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx states its own)")
+	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx states its own)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("import takes one model file (.glb, .gltf, .obj or .stl), got %d arguments", len(args))
+			return usagef("import takes one model file (.glb, .gltf, .obj, .stl or .fbx), got %d arguments", len(args))
 		}
 		modelPath := args[0]
 		ext := strings.ToLower(filepath.Ext(modelPath))
-		switch ext {
-		case ".glb", ".gltf", ".obj", ".stl":
-		default:
-			return usagef("model %q must end with .glb, .gltf, .obj or .stl", modelPath)
+		if !isMeshModel(modelPath) {
+			return usagef("model %q must end with .glb, .gltf, .obj, .stl or .fbx", modelPath)
+		}
+		if ext == ".fbx" && (unit != "" || up != "") {
+			return usagef("-unit and -up do not apply to an .fbx, which states its unit and axes in its GlobalSettings")
 		}
 		frame, err := scene.MeshFrame(ext, unit, up)
 		if err != nil {
@@ -92,8 +96,23 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if _, err := os.Stat(absModel); err != nil {
 			return err
 		}
-		modelDir := filepath.Dir(absModel)
 		stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
+		var converted string
+		var fbxRep *scene.FBXReport
+		if isFBX(absModel) {
+			// NSGo Game's scenes draw glTF, OBJ and STL, so the scene draws the .fbx converted to <model>.fbx.glb beside it.
+			glb, rep, err := convertFBXFile(absModel)
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := media.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			fbxRep = &rep
+		}
+		modelDir := filepath.Dir(absModel)
 		if out == "" {
 			out = filepath.Join(filepath.Dir(modelPath), stem+".scene.yaml")
 		}
@@ -124,9 +143,11 @@ layers:
 			return err
 		}
 		doc := importResult{
-			result: result{Version: jsonVersion, Command: "import", Diagnostics: ds},
-			Model:  modelPath,
-			Scale:  1,
+			result:    result{Version: jsonVersion, Command: "import", Diagnostics: ds},
+			Model:     modelPath,
+			Scale:     1,
+			Converted: converted,
+			FBX:       fbxRep,
 		}
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)

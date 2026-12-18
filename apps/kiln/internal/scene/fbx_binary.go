@@ -37,23 +37,36 @@ var (
 	fbxFootMagic = []byte{0xf8, 0x5a, 0x8c, 0x6a, 0xde, 0xf5, 0xd9, 0x7e, 0xec, 0xe9, 0x0c, 0xe3, 0x75, 0x8f, 0x29, 0x0b}
 )
 
-// fbxNullRecord is the 13-byte record that ends a list of child records in a 7.4 file.
+// fbxNullRecord is the 13-byte record that ends a list of child records in a 7.4 file; a 7.5 file, whose record headers hold 64-bit fields, ends them with 25 zero bytes.
 var fbxNullRecord = make([]byte, 13)
+
+// fbxWideVersion is the first FBX version whose record headers hold 64-bit end offsets and property counts.
+const fbxWideVersion = 7500
 
 // fbxAlwaysNull names the records that end with a null record even without children, as the FBX SDK writes them.
 var fbxAlwaysNull = map[string]bool{"AnimationStack": true, "AnimationLayer": true}
 
 // encodeFBXBinary writes the top-level records roots as a binary FBX 7.4 file: header, records, null record and footer.
 func encodeFBXBinary(roots []*fbxNode) ([]byte, error) {
+	return encodeFBXBinaryVersion(roots, fbxVersion)
+}
+
+// encodeFBXBinaryVersion is encodeFBXBinary writing version, with 64-bit record headers from 7.5 on; Kiln writes 7.4, and the reader's tests write 7.5.
+func encodeFBXBinaryVersion(roots []*fbxNode, version uint32) ([]byte, error) {
+	wide := version >= fbxWideVersion
+	null := fbxNullRecord
+	if wide {
+		null = make([]byte, 25)
+	}
 	var buf bytes.Buffer
 	buf.Write(fbxHeadMagic)
-	writeU32(&buf, fbxVersion)
+	writeU32(&buf, version)
 	for i, n := range roots {
-		if err := writeFBXNode(&buf, n, i == len(roots)-1); err != nil {
+		if err := writeFBXNode(&buf, n, i == len(roots)-1, wide); err != nil {
 			return nil, err
 		}
 	}
-	buf.Write(fbxNullRecord)
+	buf.Write(null)
 	buf.Write(fbxFootID)
 	buf.Write(make([]byte, 4))
 	pad := ((buf.Len() + 15) &^ 15) - buf.Len()
@@ -61,7 +74,7 @@ func encodeFBXBinary(roots []*fbxNode) ([]byte, error) {
 		pad = 16
 	}
 	buf.Write(make([]byte, pad))
-	writeU32(&buf, fbxVersion)
+	writeU32(&buf, version)
 	buf.Write(make([]byte, 120))
 	buf.Write(fbxFootMagic)
 	return buf.Bytes(), nil
@@ -73,13 +86,17 @@ func writeU32(buf *bytes.Buffer, v uint32) {
 	buf.Write(b[:])
 }
 
-// writeFBXNode writes n and its children; last tells whether n is the last record of its list, which decides, as in the FBX SDK, whether a record without properties or children ends with a null record.
-func writeFBXNode(buf *bytes.Buffer, n *fbxNode, last bool) error {
+// writeFBXNode writes n and its children; last tells whether n is the last record of its list, which decides, as in the FBX SDK, whether a record without properties or children ends with a null record, and wide whether its header holds 64-bit fields.
+func writeFBXNode(buf *bytes.Buffer, n *fbxNode, last, wide bool) error {
 	if len(n.name) > 255 {
 		return fmt.Errorf("scene: FBX record name %q is too long", n.name)
 	}
 	start := buf.Len()
-	buf.Write(make([]byte, 12))
+	field, null := 4, fbxNullRecord
+	if wide {
+		field, null = 8, make([]byte, 25)
+	}
+	buf.Write(make([]byte, 3*field))
 	buf.WriteByte(byte(len(n.name)))
 	buf.WriteString(n.name)
 	propStart := buf.Len()
@@ -90,17 +107,23 @@ func writeFBXNode(buf *bytes.Buffer, n *fbxNode, last bool) error {
 	}
 	propLen := buf.Len() - propStart
 	for i, c := range n.children {
-		if err := writeFBXNode(buf, c, i == len(n.children)-1); err != nil {
+		if err := writeFBXNode(buf, c, i == len(n.children)-1, wide); err != nil {
 			return err
 		}
 	}
 	if len(n.children) > 0 || (len(n.props) == 0 && !last) || fbxAlwaysNull[n.name] {
-		buf.Write(fbxNullRecord)
+		buf.Write(null)
+	}
+	b := buf.Bytes()
+	if wide {
+		binary.LittleEndian.PutUint64(b[start:], uint64(buf.Len()))
+		binary.LittleEndian.PutUint64(b[start+8:], uint64(len(n.props)))
+		binary.LittleEndian.PutUint64(b[start+16:], uint64(propLen))
+		return nil
 	}
 	if buf.Len() > math.MaxUint32 {
 		return fmt.Errorf("scene: FBX file exceeds 4 GiB, which a 7.4 file cannot address")
 	}
-	b := buf.Bytes()
 	binary.LittleEndian.PutUint32(b[start:], uint32(buf.Len()))
 	binary.LittleEndian.PutUint32(b[start+4:], uint32(len(n.props)))
 	binary.LittleEndian.PutUint32(b[start+8:], uint32(propLen))
@@ -178,11 +201,14 @@ func writeFBXProp(buf *bytes.Buffer, p any) error {
 	return nil
 }
 
-// writeFBXArray writes an array property, zlib-compressed (encoding 1) when its data is over 128 bytes, as Blender and the FBX converter do.
+// fbxCompressAbove is the size in bytes over which an array property is zlib-compressed, as Blender and the FBX converter do; the reader's tests change it to write the same arrays both ways.
+var fbxCompressAbove = 128
+
+// writeFBXArray writes an array property, zlib-compressed (encoding 1) when its data is over fbxCompressAbove bytes.
 func writeFBXArray(buf *bytes.Buffer, code byte, n int, raw []byte) error {
 	buf.WriteByte(code)
 	writeU32(buf, uint32(n))
-	if len(raw) <= 128 {
+	if len(raw) <= fbxCompressAbove {
 		writeU32(buf, 0)
 		writeU32(buf, uint32(len(raw)))
 		buf.Write(raw)
