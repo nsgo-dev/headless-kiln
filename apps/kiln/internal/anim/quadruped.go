@@ -416,7 +416,7 @@ func newQuadPose(rig *anim3d.Rig, m *anim3d.BoneMap, rep *QuadrupedReport) (*qua
 		if l.toe >= 0 {
 			l.contact = rp.restG[l.toe].Pos
 		}
-		l.reach = 0.985 * float64(k.Sub(u).Len()+f.Sub(k).Len())
+		l.reach = quadPlantReach * float64(k.Sub(u).Len()+f.Sub(k).Len())
 		if l.reach <= 1e-6 {
 			return nil, fmt.Errorf("clip quadruped: the %s leg has no length", strings.ReplaceAll(QuadrupedFeet[i], "_", " "))
 		}
@@ -619,6 +619,12 @@ func (q *quadPose) apply(set map[int]quadDelta, hipsPos math3d.Vec3) []math3d.Tr
 	return local
 }
 
+// quadPlantReach is the fraction of a leg's length a planted paw may be from its upper joint, and quadSwingReach the most any leg extends.
+const (
+	quadPlantReach = 0.985
+	quadSwingReach = 0.999
+)
+
 // solveLegs turns each leg's upper and lower joints so its foot joint reaches the paw's target, bending the middle joint the way it bends at rest, and sets the foot's and toe's orientation in model space.
 func (q *quadPose) solveLegs(local []math3d.Transform, feet [4]quadFoot) {
 	rp := q.rp
@@ -628,7 +634,12 @@ func (q *quadPose) solveLegs(local []math3d.Transform, feet [4]quadFoot) {
 		parent := rp.parents[l.upper]
 		turn := gl[parent].Rot.Mul(rp.restG[parent].Rot.Inverse())
 		pole := k.Add(turn.RotateVec3(l.bend).Scale(float32(l.reach)))
-		_, _, rootRot, midRot := anim3d.SolveTwoBoneIK(u, k, f, q.ankle(l, feet[i]), pole)
+		// A swinging paw trailing out of reach would straighten the leg, where the two-bone solve is singular and its float32 rounding differs between architectures, so the target stops just short of full extension.
+		target := q.ankle(l, feet[i])
+		if d, limit := target.Sub(u), float32(l.reach/quadPlantReach*quadSwingReach); d.Len() > limit {
+			target = u.Add(d.Scale(limit / d.Len()))
+		}
+		_, _, rootRot, midRot := anim3d.SolveTwoBoneIK(u, k, f, target, pole)
 		upperRot := rootRot.Mul(gl[l.upper].Rot).Norm()
 		lowerRot := midRot.Mul(rootRot).Mul(gl[l.lower].Rot).Norm()
 		local[l.upper].Rot = rp.parentG(gl, l.upper).Rot.Inverse().Mul(upperRot).Norm()
