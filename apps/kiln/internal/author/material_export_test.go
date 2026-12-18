@@ -456,7 +456,9 @@ func TestExportMaterialsDeterministic(t *testing.T) {
 			}
 			data, err := os.ReadFile(p)
 			rel, _ := filepath.Rel(out, p)
-			files[filepath.ToSlash(rel)] = strings.ReplaceAll(string(data), out, "<out>")
+			// materials.json carries the path JSON-encoded, which escapes the backslashes of a Windows path, so the path is replaced in that form too.
+			quoted, _ := json.Marshal(out)
+			files[filepath.ToSlash(rel)] = strings.ReplaceAll(strings.ReplaceAll(string(data), out, "<out>"), string(quoted[1:len(quoted)-1]), "<out>")
 			return err
 		})
 		if err != nil {
