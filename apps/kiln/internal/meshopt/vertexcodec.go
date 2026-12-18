@@ -1,6 +1,6 @@
 // Package meshopt encodes the meshoptimizer bitstreams of the EXT_meshopt_compression and KHR_meshopt_compression glTF extensions in pure Go: the attribute codec (versions 0 and 1), the triangle and index sequence codecs, and the octahedral, quaternion, exponential and color filters.
 //
-// It is a port of meshoptimizer's scalar encoders (MIT License; see the LICENSE file in this directory). NSGo Game decodes these streams but has no encoder; the package belongs there once it does: https://github.com/nsgo-dev/nsgo-game/issues/4049.
+// It is a port of meshoptimizer's scalar encoders (MIT License; see the LICENSE file in this directory). NSGo Game's encoders (https://github.com/nsgo-dev/nsgo-game/issues/4049) are internal to its gltf package, reachable only through gltf.CompressGLB, which quantizes float positions, normals and tangents lossily and has neither the COLOR filter nor a lossless mode, while Kiln's meshopt compression keeps float data exact and filters only data that is already quantized; Kiln keeps this package until the encoders are exported.
 //
 // Every encoder is integer or explicitly rounded float32 code, so its output is the same bytes on every architecture.
 package meshopt
