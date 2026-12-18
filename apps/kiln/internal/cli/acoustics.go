@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -125,6 +126,9 @@ func defineAcoustics(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			rep.Files = append(rep.Files, p)
 			return nil
+		}
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
 		}
 		levelPath := filepath.Join(outDir, stem+".acoustics.json")
 		if err := writeJSONFile(levelPath, lv); err != nil {
