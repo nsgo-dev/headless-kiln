@@ -8,7 +8,7 @@
 
 <p align="center">
   <strong>English</strong> |
-  <a href="README.zh-CN.md">简体中文</a>
+  <a href="docs/readme/README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -23,18 +23,19 @@
   <img src="docs/images/pelican.gif" alt="A pelican pedalling a bicycle, rendered by kiln">
 </p>
 
-An agent writes a scene as an NSGo Game scene file and its motion as a timeline cutscene. Kiln renders frames, GIFs or MP4s on the CPU with no window or GPU, and reports findings with file, line and suggested fixes so the agent can iterate in a closed loop.
+An agent writes a scene as an NSGo Game scene file and its motion as a timeline cutscene. Kiln renders frames, GIFs or MP4s without a window, on the GPU when there is one or bit-exact on the CPU, and reports findings with file, line and suggested fixes so the agent can iterate in a closed loop.
 
 ## Features
 
-- **Headless CPU rendering**: Rasterize with MSAA, FXAA, HDR/OpenEXR AOVs, shading modes, overlays, panoramas and motion blur, preview 200k–1M triangle models rapidly with the multi-core `-fast` tile rasterizer, or run offline CPU path tracing with denoising, which shades the rasterizer's materials (sheen and subsurface included), textures, alpha, area lights and animated poses, and warns about the anisotropy and depth of field it cannot draw. Render commands default to `-device auto`, which renders on the machine's GPU when there is one; `sprite` and `batch`, whose output ships as game assets, default to the bit-exact `-device cpu`.
+- **Headless rendering**: Rasterize with MSAA, HDR and OpenEXR AOVs, shading modes, overlays, panoramas and motion blur, preview million-triangle models with `-fast`, or path trace with denoising.
 - **Line-accurate diagnostics**: Catch wrong units, floating parts, out-of-reach IK, open loops and game-asset budget violations before rendering.
-- **Declarative SDF sculpting**: Extract watertight organic or hard-surface meshes from `*.sculpt.yaml` with smooth blends, sharp creases, detail layers, texture baking, auto-skinning and shape keys written as named morph targets.
-- **Reference comparison and fitting**: Measure orthographic silhouettes of scenes, sculpts, CAD models, hybrid assemblies and `.glb`/`.obj`/`.stl` assets against `*.reference.yaml` or direct `-ref-front`/`-ref-side` images, and fit sculpt or CAD parameters with bounded deterministic search, for a sculpt deriving what to vary from the mismatched regions (`compare -suggest`, `fit -auto`).
-- **Asset pipeline**: Scaffold projects, bake lightmaps, high-to-low PBR maps and spritesheets, synthesize tileable procedural PBR textures from presets or `*.texture.yaml` layer stacks, assemble hybrid sculpt + CAD assets, run mesh modifiers and LOD chains, auto-rig humanoid, quadruped, bird, serpent, hexapod and spider meshes and preview their skin weights, generate walk, run and idle clips with heel-to-toe planted feet and attack and jump clips with gameplay events for humanoid rigs, mirror, reverse, retime and loop clips, retarget humanoid clips and BVH motion capture between rigs, preview materials, import `.glb`, `.obj`, `.stl`, binary `.fbx`, USD `.usda`/`.usdz`, Collada `.dae` and MagicaVoxel `.vox`, and export all of them but `.dae` and `.vox`, or `.3mf` for printing and `.step` assemblies of B-rep solids with exact cylinders, cones, spheres and tori for CAD.
-- **2D scenes and game sprites**: Render NSGo Game 2D scenes (sprite layers, tilemaps, 2D cameras and timelines) with line-accurate diagnostics, and bake 3D assets into tightly framed spritesheets with TexturePacker atlases NSGo Game loads directly: several clips, mirrored directions, attachment points and hitboxes per frame, or many props in one atlas, optionally as trimmed pixel art with palettes, dithering and outlines, rendering cells in parallel.
-- **Free asset libraries**: Search Poly Haven, ambientCG, Sketchfab, Poly Pizza, the Smithsonian, NASA, Objaverse and Gazebo Fuel for CC0, CC-BY and public-domain models, materials and HDRIs, and download them with their licence, credit and file hashes, ready to import, assign or use as a sky.
-- **Embeddable Go library and NSGo component**: Check sources, read format specs, build draft or full assets from disk or `fs.FS` with cancellation and bounded caching, and render `*image.RGBA` frames via `pkg/kiln`, or embed interactive transparent 3D models directly in NSGo interfaces via `pkg/modelview`.
+- **Declarative modeling**: Build watertight SDF sculpts from `*.sculpt.yaml`, parametric parts from `*.cad.yaml` and hybrid assets from `*.assembly.yaml`.
+- **Reference fitting**: Compare silhouettes against a `*.reference.yaml` or reference images, and fit sculpt or CAD parameters to them.
+- **Asset pipeline**: Bake lightmaps and PBR maps, synthesize procedural textures, run mesh modifiers and LODs, import Collada, and import or export glTF, FBX, OBJ, STL, 3MF, STEP and USD.
+- **Rigging and animation**: Auto-rig humanoids and creatures, generate locomotion, combat and traversal clips, retarget motion capture and edit clips.
+- **2D scenes and game sprites**: Render NSGo Game 2D scenes, and bake 3D assets into spritesheets with TexturePacker atlases, optionally as pixel art.
+- **Free asset libraries**: Search and download CC0, CC-BY and public-domain models, materials and HDRIs with their licence and credit.
+- **Embeddable Go library and NSGo component**: Check, build and render assets in-process with `pkg/kiln`, or embed interactive 3D models in NSGo interfaces with `pkg/modelview`.
 
 ## Install
 
@@ -93,7 +94,11 @@ For a person to look at what an agent just wrote, `kiln preview` opens it in the
 kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml
 ```
 
-For an agent without a shell, add `kiln mcp` to the client's MCP configuration; it serves the author, look and compare loop, and every other command is CLI-only. Each tool takes a file `path` or inline YAML `text`, with `dir` as the working directory that relative paths resolve against, plus any other flags of the command in `args`, and returns the command's `-json` document; `render`, `views` and `compare` can also return the PNG itself and `build` its preview, and `views` and `compare` take a `path` but no `text`. Each format's `kiln spec` and `kiln schema` are resources at `kiln://spec/<format>` and `kiln://schema/<format>`.
+For an agent without a shell, add `kiln mcp` to the client's MCP configuration. It serves only the author, look and compare loop; every other command is CLI-only.
+
+- Each tool takes a file `path` or inline YAML `text` (`views` and `compare` take only `path`), `dir` for relative paths and the command's other flags in `args`, and returns the command's `-json` document.
+- `render`, `views` and `compare` can also return the PNG, and `build` its preview.
+- Each format's `kiln spec` and `kiln schema` are resources at `kiln://spec/<format>` and `kiln://schema/<format>`.
 
 ```json
 {
@@ -126,7 +131,11 @@ cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, 640.0/360.0)
 img, stats, err := sess.Render(cam)
 ```
 
-`pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`, returns structured `[]kiln.Diagnostic` findings, and keeps poses deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls. Use `kiln.Check`/`CheckFS`, `kiln.Spec`/`Specs`/`Schema`, and `kiln.Build`/`BuildFS` (with `context.Context`, `QualityDraft`, dependency tracking, and an optional bounded `CacheDir`) to run the same authoring loop in-process as the CLI. Sessions default to `kiln.DeviceAuto`, which renders on the GPU when the machine has one and the program links a GPU backend with `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` (NSGo apps link one already), and on the CPU otherwise; set `Device: kiln.DeviceCPU` for bit-exact pixels. For NSGo UI applications, `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview` embeds any Kiln source with transparent compositing, still-at-rest rendering (no GPU surface until spinning or dragged), background draft-to-full builds, off-thread CPU fallback, and windowless `RenderStill` (see `apps/kiln/examples/modelview`). A program that links Kiln can be the `kiln` command itself instead of shipping the executable, through `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kilncli`: `kilncli.Dispatch()` on the first line of `main` runs the CLI when the program is started as `kiln`, `kilncli.Link(dir)` keeps a `kiln` entry for it in a directory of its own to put on its agents' `PATH`, `kilncli.Run` runs one command in-process, and `kilncli.Skill()`, which `kiln skill` prints, is the agent skill that teaches the workflow. The program links a GPU backend itself.
+- `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`, returns structured `[]kiln.Diagnostic` findings, and keeps poses deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls.
+- `kiln.Check`, `kiln.Spec`, `kiln.Schema` and `kiln.Build` (with `context.Context`, draft quality and an optional bounded `CacheDir`) run the same authoring loop in-process as the CLI.
+- Sessions default to `kiln.DeviceAuto`, which renders on the GPU when the machine has one and the program links `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` (NSGo apps link one already); set `Device: kiln.DeviceCPU` for bit-exact pixels.
+- `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview` embeds any Kiln source in an NSGo interface with transparent compositing, rendering a still at rest and live frames while spinning or dragged (see `apps/kiln/examples/modelview`).
+- `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kilncli` lets a program that links Kiln serve as the `kiln` command, starting with `kilncli.Dispatch()` on the first line of `main`; the program links a GPU backend itself.
 
 ## Documentation
 

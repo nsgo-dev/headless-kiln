@@ -9,6 +9,6 @@ Add a kebab-case `.md` file here for each pull request or task with a user-visib
 ```
 
 - Use only `### Added`, `### Changed`, `### Deprecated`, `### Removed`, `### Fixed` and `### Security` headings.
-- Write one short clause per bullet starting with a verb (at most 160 characters before references).
+- Write one short clause per bullet starting with a verb (at most 120 characters before references).
 - Credit the pull request author or issue reporter in `(#12 by @alice)` when applicable.
 - Fold fragments into `CHANGELOG.md` at release time and delete the consumed files.
