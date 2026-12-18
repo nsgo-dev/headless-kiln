@@ -76,7 +76,7 @@ const (
 	dfdModelBC5     = 132
 	dfdChannelRed   = 0
 	dfdChannelGreen = 1
-	// dfdChannelETC2Color is KHR_DF_CHANNEL_ETC2_COLOR; NSGo Game's ktx2.DFDChannelETC2Color is 0, which the Khronos Data Format Specification assigns to KHR_DF_CHANNEL_ETC2_RED.
+	// dfdChannelETC2Color is KHR_DF_CHANNEL_ETC2_COLOR; NSGo Game's ktx2.DFDChannelETC2Color is 0, which the Khronos Data Format Specification assigns to KHR_DF_CHANNEL_ETC2_RED (https://github.com/nsgo-dev/nsgo-game/issues/4096).
 	dfdChannelETC2Color = 2
 )
 
