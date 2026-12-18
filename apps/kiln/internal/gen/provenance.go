@@ -33,6 +33,8 @@ type Provenance struct {
 	Inputs        []ProvenanceInput `yaml:"inputs,omitempty"`
 	RequestID     string            `yaml:"requestId,omitempty"`
 	JobID         string            `yaml:"jobId,omitempty"`
+	// Cost is what the provider says the result cost, when it says.
+	Cost string `yaml:"cost,omitempty"`
 	// RequestKey is the cache key of the request: equal keys mean the same request.
 	RequestKey string `yaml:"requestKey"`
 	Generated  string `yaml:"generated"`

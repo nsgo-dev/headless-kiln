@@ -5,7 +5,7 @@ group: Guides
 order: 40
 ---
 
-`kiln gen` asks generative providers for what Kiln cannot model itself: concept images and character turnarounds from an OpenAI-compatible images API, and textured 3D models from Tencent Hunyuan 3D on TokenHub. `kiln character` chains them from a `*.character.yaml`, or from a model and concept art already made, to a game-ready character. Every request is billed by the provider, so Kiln sends each one at most once and records how every file was made.
+`kiln gen` asks generative providers for what Kiln cannot model itself: concept images and character turnarounds from an OpenAI-compatible images API, and textured 3D models from Tencent Hunyuan 3D on TokenHub; `kiln tripo` makes 3D models with Tripo. `kiln character` chains them from a `*.character.yaml`, or from a model and concept art already made, to a game-ready character. Every request is billed by the provider, so Kiln sends each one at most once and records how every file was made.
 
 ## From a character to a game asset
 
@@ -91,6 +91,22 @@ kiln gen model out/mira/views -o out/mira/mira.glb
 ## Multi-view models
 
 Hunyuan's `multi_view_images` takes only public URLs, and Kiln has no image host of its own, since publishing unreleased concept art is the user's decision. Without one, `kiln gen model` sends only the front and says which views it left out. Pass `-view back=https://...` for images already online, or set `KILN_GEN_UPLOAD_CMD` to a command that publishes `{file}` and prints its URL; it runs through the shell with the path quoted.
+
+## Tripo
+
+```sh
+kiln tripo login
+kiln tripo text a weathered wooden treasure chest -o chest.glb
+kiln tripo image concept.png -model P2-20260801 -face-limit 8000 -o chest-low.glb
+kiln tripo multiview front.png left.png back.png right.png -o chest.glb
+kiln tripo balance
+```
+
+`kiln tripo` makes models with Tripo's v3 API from a prompt, one image, or two to four views given in the order front, left, back, right, with `-` for a view left out. Local images are uploaded first, PNG and JPEG through `/v3/files` and WebP through a presigned upload; URLs are sent as they are. The H series (`v3.1-20260211`, the default, and `v3.0-20250812`) makes detailed models and the P series (`P2-20260801`, `P1-20260311`) clean low-poly ones; options and face limits the chosen model does not take are refused before anything is uploaded or billed. Kiln loads each `.glb` back and `-json` reports its triangles and vertices; an H series `-quad` mesh comes as FBX and keeps that extension.
+
+Requests are cached and resumed as `kiln gen`'s are, for the 7 days Tripo keeps a task's files. A run that stops waiting (`-timeout`, 10 minutes by default) prints the task id; rerunning it, or `kiln tripo task <id> -wait -o chest.glb`, fetches the task without paying again. Tripo's download links expire, so the model is downloaded as soon as the task succeeds, and its `.gen.yaml` records the task id, model, inputs, Tripo's creation time and the task's cost.
+
+A Tripo key belongs to one of two sites: international (`ov`, `openapi.tripo3d.ai`) or China mainland (`cn`, `openapi.tripo3d.com`). `kiln tripo login` stores the key with its region, which `-region`, `KILN_TRIPO_REGION` or `TRIPO_REGION` override; kiln never guesses it. By default `login` signs in through the browser: it prints a link and a one-time code and stores the key once the code is approved, and with `-no-wait` it returns at once and the next `login` finishes. This sign-in follows Tripo's official CLI and is not part of Tripo's published API, so where Tripo has not turned it on, `kiln tripo login -key` reads a key made on the console's API keys page from the terminal or stdin. `KILN_TRIPO_API_KEY` or `TRIPO_API_KEY` in the environment come first, and `kiln tripo logout` forgets the stored key.
 
 ## Keys and endpoints
 

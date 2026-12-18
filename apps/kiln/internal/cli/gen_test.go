@@ -318,7 +318,7 @@ func TestGenKeys(t *testing.T) {
 		t.Fatalf("set: exit %d\n%s", code, stderr)
 	}
 	var list genKeysResult
-	if code := r.runJSON(&list, "gen", "keys", "list"); code != ExitOK || len(list.Keys) != 2 {
+	if code := r.runJSON(&list, "gen", "keys", "list"); code != ExitOK || len(list.Keys) != len(gen.Providers) {
 		t.Fatalf("list: exit %d %+v", code, list)
 	}
 	if h := list.Keys[1]; h.Provider != "hunyuan" || !h.Set || h.From != assets.FromKeychain || h.Masked != "****4321" {

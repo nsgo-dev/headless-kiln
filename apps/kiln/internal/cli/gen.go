@@ -178,7 +178,7 @@ func (a *app) genRunner(o *genOpts, provider string) (*gen.Runner, *assetsEnv) {
 func (a *app) genFail(doc *genResult, err error, asJSON bool) error {
 	if nk, ok := errors.AsType[*gen.NeedsKeyError](err); ok {
 		p := nk.Provider
-		doc.NeedsKey = &genNeedsKey{Provider: p.Name, Env: p.KeyEnv, KeyPage: p.KeyPage, Command: "kiln gen keys set " + p.Name}
+		doc.NeedsKey = &genNeedsKey{Provider: p.Name, Env: p.KeyEnv, KeyPage: p.KeyPage, Command: p.SetupCommand()}
 	}
 	doc.Error = err.Error()
 	return a.finish(asJSON, doc, &doc.result)

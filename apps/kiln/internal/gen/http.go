@@ -62,12 +62,18 @@ type Error struct {
 	Code      string
 	Message   string
 	RequestID string
+	// Reason, when set, names the failure in place of what the HTTP status implies, such as a 403 that means an empty balance rather than a refused key.
+	Reason string
+	// Suggestion is the provider's own advice, when it gives one.
+	Suggestion string
 }
 
 func (e *Error) Error() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: ", e.Provider)
 	switch {
+	case e.Reason != "":
+		b.WriteString(e.Reason)
 	case e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden:
 		b.WriteString("the key was refused")
 	case e.Status == http.StatusTooManyRequests:
@@ -89,21 +95,25 @@ func (e *Error) Error() string {
 	if e.Code != "" {
 		fmt.Fprintf(&b, " [%s]", e.Code)
 	}
+	if e.Suggestion != "" {
+		fmt.Fprintf(&b, "; %s", e.Suggestion)
+	}
 	if e.RequestID != "" {
 		fmt.Fprintf(&b, " (request id %s)", e.RequestID)
 	}
 	return b.String()
 }
 
-// IsAuth reports whether err is a provider refusing the key.
+// IsAuth reports whether err is a provider refusing the key; a 403 the provider explains otherwise, such as an empty balance, is not.
 func IsAuth(err error) bool {
 	e, ok := errors.AsType[*Error](err)
-	return ok && (e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden)
+	return ok && (e.Status == http.StatusUnauthorized || e.Status == http.StatusForbidden && e.Reason == "")
 }
 
-// call is one request: the URL, its bearer key and a body with its content type.
+// call is one request: the method (POST when empty), the URL, its bearer key and a body with its content type.
 type call struct {
 	provider    string
+	method      string
 	url         string
 	key         string
 	contentType string
@@ -112,12 +122,22 @@ type call struct {
 
 // do sends c and returns the response body and request id. A 429 is retried after its Retry-After; nothing else is.
 func (cl *Client) do(ctx context.Context, c call) ([]byte, string, error) {
+	method := c.method
+	if method == "" {
+		method = http.MethodPost
+	}
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, bytes.NewReader(c.body))
+		var body io.Reader
+		if c.body != nil {
+			body = bytes.NewReader(c.body)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, c.url, body)
 		if err != nil {
 			return nil, "", err
 		}
-		req.Header.Set("Content-Type", c.contentType)
+		if c.contentType != "" {
+			req.Header.Set("Content-Type", c.contentType)
+		}
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("User-Agent", assets.UserAgent)
 		if c.key != "" {
@@ -275,15 +295,20 @@ func requestID(h http.Header, body []byte) string {
 	return ""
 }
 
-// apiError reads the {"error": {"message", "code", "type"}} both providers answer with, or a short plain body.
+// apiError reads the {"error": {"message", "code", "type"}} OpenAI and TokenHub answer with, Tripo's {"code", "message", "suggestion"}, or a short plain body.
 func apiError(provider string, status int, body []byte, rid string) *Error {
 	e := &Error{Provider: provider, Status: status, RequestID: rid}
+	if provider == Tripo {
+		defer tripoReason(e)
+	}
 	var v struct {
-		Error   json.RawMessage `json:"error"`
-		Message string          `json:"message"`
-		Code    any             `json:"code"`
+		Error      json.RawMessage `json:"error"`
+		Message    string          `json:"message"`
+		Code       any             `json:"code"`
+		Suggestion string          `json:"suggestion"`
 	}
 	if json.Unmarshal(body, &v) == nil {
+		e.Suggestion = v.Suggestion
 		var inner struct {
 			Message string `json:"message"`
 			Code    any    `json:"code"`

@@ -5,7 +5,7 @@ group: 指南
 order: 40
 ---
 
-`kiln gen` 向生成式服务索取 Kiln 自己建不出来的东西：通过 OpenAI 兼容的图像 API 生成概念图和角色多视图，通过 TokenHub 上的腾讯混元 3D 生成带贴图的 3D 模型。`kiln character` 从一个 `*.character.yaml`，或从已有的模型和概念图出发，把它们串成可用于游戏的角色。每个请求都由服务商计费，因此 Kiln 每个请求最多发送一次，并记录每个文件是如何生成的。
+`kiln gen` 向生成式服务索取 Kiln 自己建不出来的东西：通过 OpenAI 兼容的图像 API 生成概念图和角色多视图，通过 TokenHub 上的腾讯混元 3D 生成带贴图的 3D 模型；`kiln tripo` 通过 Tripo 生成 3D 模型。`kiln character` 从一个 `*.character.yaml`，或从已有的模型和概念图出发，把它们串成可用于游戏的角色。每个请求都由服务商计费，因此 Kiln 每个请求最多发送一次，并记录每个文件是如何生成的。
 
 ## 从角色到游戏资产
 
@@ -91,6 +91,22 @@ kiln gen model out/mira/views -o out/mira/mira.glb
 ## 多视图模型
 
 混元的 `multi_view_images` 只接受公开 URL，而 Kiln 没有自己的图床，因为是否公开未发布的概念图由用户决定。没有图床时，`kiln gen model` 只发送正视图，并说明省略了哪些视图。对于已在网上的图片，传入 `-view back=https://...`；或者把 `KILN_GEN_UPLOAD_CMD` 设为一条发布 `{file}` 并打印其 URL 的命令，它通过 shell 运行，路径会加引号。
+
+## Tripo
+
+```sh
+kiln tripo login
+kiln tripo text a weathered wooden treasure chest -o chest.glb
+kiln tripo image concept.png -model P2-20260801 -face-limit 8000 -o chest-low.glb
+kiln tripo multiview front.png left.png back.png right.png -o chest.glb
+kiln tripo balance
+```
+
+`kiln tripo` 通过 Tripo 的 v3 API 生成模型：可以从提示词、一张图片，或按正面、左面、背面、右面顺序给出的两到四个视图出发，省略的视图写 `-`。本地图片会先上传，PNG 和 JPEG 走 `/v3/files`，WebP 走预签名上传；URL 原样发送。H 系列（默认的 `v3.1-20260211` 和 `v3.0-20250812`）生成细节丰富的模型，P 系列（`P2-20260801`、`P1-20260311`）生成拓扑干净的低模；所选模型不接受的选项和面数上限会在上传或计费之前被拒绝。Kiln 会把每个 `.glb` 重新加载一遍，`-json` 报告其三角形数和顶点数；H 系列的 `-quad` 网格以 FBX 返回，并保留该扩展名。
+
+请求的缓存与续跑方式与 `kiln gen` 相同，有效期为 Tripo 保留任务文件的 7 天。停止等待的运行（`-timeout`，默认 10 分钟）会打印任务 ID；重新运行同一命令，或运行 `kiln tripo task <id> -wait -o chest.glb`，即可取回该任务而无需再次付费。Tripo 的下载链接会过期，因此任务一成功就下载模型，其 `.gen.yaml` 记录任务 ID、模型、输入、Tripo 给出的创建时间和任务费用。
+
+Tripo 的密钥属于两个站点之一：国际站（`ov`，`openapi.tripo3d.ai`）或中国大陆站（`cn`，`openapi.tripo3d.com`）。`kiln tripo login` 把密钥连同其区域一起保存，`-region`、`KILN_TRIPO_REGION` 或 `TRIPO_REGION` 可覆盖该区域；kiln 从不猜测区域。`login` 默认通过浏览器登录：打印一个链接和一次性验证码，验证码获批后保存密钥；加 `-no-wait` 时立即返回，由下一次 `login` 完成。这种登录方式沿用 Tripo 官方 CLI 的协议，不属于 Tripo 公开的 API，因此在 Tripo 尚未开启它的地方，用 `kiln tripo login -key` 从终端或 stdin 读取在控制台 API 密钥页面创建的密钥。环境变量 `KILN_TRIPO_API_KEY` 或 `TRIPO_API_KEY` 优先，`kiln tripo logout` 会删除已保存的密钥。
 
 ## 密钥与端点
 
