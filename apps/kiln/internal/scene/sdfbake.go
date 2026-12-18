@@ -157,3 +157,49 @@ func BakeSDFVolume(src *scenemodel.Built, opts SDFBakeOptions) (*SDFVolume, erro
 	}
 	return v, nil
 }
+
+// MeshSDF is BakeSDFVolume's signed distance at any point rather than on its own grid, for fields sampled on grids of their own. It is read-only once built, so goroutines may query it together.
+type MeshSDF struct {
+	// Min and Max bound the triangles.
+	Min, Max [3]float64
+	// Triangles is the number of visible triangles.
+	Triangles int
+	bvh       *surfaceBVH
+	wn        *windingBVH
+}
+
+// NewMeshSDF indexes every visible triangle of src for Nearest.
+func NewMeshSDF(src *scenemodel.Built) (*MeshSDF, error) {
+	if src == nil {
+		return nil, errors.New("sdf: nil source scene")
+	}
+	tris, lo, hi, _, _, _ := collectRemeshSource(src)
+	if len(tris) == 0 {
+		return nil, errors.New("sdf: input mesh has no visible triangles")
+	}
+	bvh := newSurfaceBVH(tris)
+	return &MeshSDF{Min: lo, Max: hi, Triangles: len(tris), bvh: bvh, wn: newWindingBVH(bvh)}, nil
+}
+
+// Nearest returns the signed distance at p, negative inside, and the field's gradient there, the unit direction away from the closest surface point outward; the face normal stands in for it on the surface itself. Surfaces farther than limit are not searched: Nearest then returns ±limit and a zero gradient.
+func (s *MeshSDF) Nearest(p [3]float64, limit float64) (float64, [3]float64) {
+	sign := 1.0
+	if math.Abs(s.wn.eval(p)) >= 0.5 {
+		sign = -1
+	}
+	ti, d := s.bvh.closestWithin(p, nil, limit)
+	if ti < 0 {
+		return sign * d, [3]float64{}
+	}
+	t := &s.bvh.tris[ti]
+	q, _, _ := closestPointOnTri(p, t[0], t[1], t[2])
+	dir := sub3(p, q)
+	if l := norm3(dir); l > 1e-12 {
+		return sign * d, [3]float64{sign * dir[0] / l, sign * dir[1] / l, sign * dir[2] / l}
+	}
+	n := cross3(sub3(t[1], t[0]), sub3(t[2], t[0]))
+	if l := norm3(n); l > 0 {
+		return 0, [3]float64{n[0] / l, n[1] / l, n[2] / l}
+	}
+	return 0, [3]float64{}
+}

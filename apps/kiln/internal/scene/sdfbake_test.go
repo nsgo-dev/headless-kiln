@@ -140,3 +140,36 @@ func TestSDFAtlasGrid(t *testing.T) {
 		}
 	}
 }
+
+// TestMeshSDFMatchesBake holds Nearest to the baked volume at every voxel centre and its gradient to the sphere's radial direction.
+func TestMeshSDFMatchesBake(t *testing.T) {
+	const r = 0.5
+	src := makeSDFTestSphere(r)
+	v, err := BakeSDFVolume(src, SDFBakeOptions{Resolution: 12, Padding: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewMeshSDF(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k := range v.Dims[2] {
+		for j := range v.Dims[1] {
+			for i := range v.Dims[0] {
+				p := sdfVoxelCentre(v, i, j, k)
+				d, g := s.Nearest(p, math.Inf(1))
+				if want := v.Distances[(k*v.Dims[1]+j)*v.Dims[0]+i]; float32(d) != want {
+					t.Fatalf("voxel %d,%d,%d: Nearest %v, bake %v", i, j, k, d, want)
+				}
+				if l := norm3(p); l > 0.1 {
+					if c := dot3(g, [3]float64{p[0] / l, p[1] / l, p[2] / l}); c < 0.95 {
+						t.Fatalf("voxel %d,%d,%d at distance %v: gradient %v is not radial (cos %v)", i, j, k, d, g, c)
+					}
+				}
+			}
+		}
+	}
+	if d, g := s.Nearest([3]float64{3, 0, 0}, 0.1); d != 0.1 || g != ([3]float64{}) {
+		t.Errorf("beyond the limit: %v %v, want 0.1 and no gradient", d, g)
+	}
+}
