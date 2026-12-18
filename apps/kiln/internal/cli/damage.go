@@ -1,0 +1,197 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var damageCommand = &command{
+	name:    "damage",
+	args:    "<prop.glb|.gltf>",
+	summary: "Make progressive damage stages of a model (dents, scorch and crack decals, missing pieces) with a health swap manifest and engine sidecars",
+	define:  defineDamage,
+}
+
+type damageResult struct {
+	result
+	Input        string                `json:"input"`
+	OutDir       string                `json:"outDir"`
+	ManifestFile string                `json:"manifestFile"`
+	Files        []string              `json:"files"`
+	Manifest     author.DamageManifest `json:"manifest"`
+}
+
+func defineDamage(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		stages      int
+		names       string
+		thresholds  string
+		dent        string
+		dentFreq    float64
+		decals      int
+		decalStyles string
+		decalSize   string
+		texSize     int
+		chunks      int
+		missing     float64
+		missingFrom int
+		holes       string
+		material    string
+		impactStr   string
+		seed        int64
+		outDir      string
+		export      string
+		asJSON      bool
+	)
+	fs.IntVar(&stages, "stages", author.DefaultDamageStages, fmt.Sprintf("number of stages `N` in [2, %d], intact first", author.MaxDamageStages))
+	fs.StringVar(&names, "names", "", "stage `names` n1,n2,... naming each stage's .glb (default intact,scuffed,damaged,wrecked for 4 stages)")
+	fs.StringVar(&thresholds, "thresholds", "", "health `h1,h2,...` in [0, 1] at or below which each stage shows, falling strictly from 1 (default evenly spaced)")
+	fs.StringVar(&dent, "dent", "auto", "dent depth on the last stage: auto (1.2% of the bounds' diagonal) or `metres` (0 for none)")
+	fs.Float64Var(&dentFreq, "dent-freq", 0, "spatial `frequency` of the dent noise (default 3 over the bounds' diagonal)")
+	fs.IntVar(&decals, "decals", author.DefaultDamageDecals, fmt.Sprintf("scorch and crack decals on the last stage `N` in [0, %d]; earlier stages carry a share", author.MaxDamageDecals))
+	fs.StringVar(&decalStyles, "decal-styles", strings.Join(author.DefaultDamageDecalStyles, ","), "texdamage `styles` the decals cycle through: "+strings.Join(media.ListTexDamageStyles(), ", "))
+	fs.StringVar(&decalSize, "decal-size", "auto", "decal width: auto (25% of the bounds' diagonal) or `metres`")
+	fs.IntVar(&texSize, "tex-size", author.DefaultDamageTexSize, fmt.Sprintf("stamped base color texture `size` in [%d, %d]", author.MinDecalStampTexSize, author.MaxDecalStampTexSize))
+	fs.IntVar(&chunks, "chunks", author.DefaultDamageChunks, "Voronoi cells `N` of the partial fracture")
+	fs.Float64Var(&missing, "missing", author.DefaultDamageMissing, "`share` in [0, 1) of the cells gone on the last stage; 0 keeps every piece")
+	fs.IntVar(&missingFrom, "missing-from", 0, "first `stage` index with missing pieces (default the last two stages)")
+	fs.StringVar(&holes, "holes", "cap", "finish the holes of missing pieces: "+strings.Join(author.DamageHoleModes, " (close with cut faces) or ")+" (leave open)")
+	fs.StringVar(&material, "material", "wood", "destruct `preset` for the cut faces and the debris mass: "+strings.Join(author.DestructMaterialNames, ", "))
+	fs.StringVar(&impactStr, "impact", "", "point `x,y,z` damage spreads from (default a seeded point on the upper surface)")
+	fs.Int64Var(&seed, "seed", 1, "deterministic `seed` for decals, impact point, fracture and noise")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` (default out/<name>-damage)")
+	fs.StringVar(&export, "export", "", "write swap sidecars for the `engines` "+strings.Join(author.DamageExportEngines, ", ")+" (comma-separated)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("damage takes one input model, got %d arguments", len(args))
+		}
+		inPath := args[0]
+		if ext := strings.ToLower(filepath.Ext(inPath)); ext != ".glb" && ext != ".gltf" {
+			return usagef("damage reads a .glb or .gltf model, got %q", inPath)
+		}
+		opts := author.DamageOptions{
+			Stages:        stages,
+			DentFrequency: dentFreq,
+			Decals:        decals,
+			TexSize:       texSize,
+			Chunks:        chunks,
+			Missing:       missing,
+			MissingFrom:   missingFrom,
+			Holes:         holes,
+			Material:      material,
+			Seed:          seed,
+		}
+		if stages < 2 || stages > author.MaxDamageStages {
+			return usagef("-stages must be in [2, %d], got %d", author.MaxDamageStages, stages)
+		}
+		if s := strings.TrimSpace(names); s != "" {
+			for n := range strings.SplitSeq(s, ",") {
+				opts.StageNames = append(opts.StageNames, strings.TrimSpace(n))
+			}
+		}
+		if s := strings.TrimSpace(thresholds); s != "" {
+			ts, err := parseDestructList("-thresholds", s)
+			if err != nil {
+				return err
+			}
+			opts.Thresholds = ts
+		}
+		var err error
+		if opts.Dent, err = parseAutoMetres("-dent", dent, true); err != nil {
+			return err
+		}
+		if opts.DecalSize, err = parseAutoMetres("-decal-size", decalSize, false); err != nil {
+			return err
+		}
+		if opts.DecalSize < 0 {
+			opts.DecalSize = 0
+		}
+		for st := range strings.SplitSeq(decalStyles, ",") {
+			if st = strings.TrimSpace(st); st != "" {
+				opts.DecalStyles = append(opts.DecalStyles, st)
+			}
+		}
+		if s := strings.TrimSpace(impactStr); s != "" {
+			iv, err := parseVec3Flag("-impact", s)
+			if err != nil {
+				return err
+			}
+			opts.Impact = &cad.Vec3{X: float64(iv.X), Y: float64(iv.Y), Z: float64(iv.Z)}
+		}
+		if opts.Exports, err = parseExportEngines(export, author.DamageExportEngines); err != nil {
+			return err
+		}
+		stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
+		opts.Name = stem
+		if outDir == "" {
+			outDir = filepath.Join("out", stem+"-damage")
+		}
+
+		if err := opts.Normalize(); err != nil {
+			return usagef("%s", strings.TrimPrefix(err.Error(), "damage: "))
+		}
+		res, err := author.BuildDamageStates(inPath, opts)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+		doc := damageResult{
+			result:   result{Version: jsonVersion, Command: "damage", Diagnostics: []diag.Diagnostic{}},
+			Input:    inPath,
+			OutDir:   outDir,
+			Manifest: res.Manifest,
+		}
+		for _, f := range append(append([]author.DamageFile{}, res.Models...), res.Exports...) {
+			p := filepath.Join(outDir, f.Name)
+			if err := media.WriteFile(p, f.Data); err != nil {
+				return err
+			}
+			doc.Files = append(doc.Files, p)
+		}
+		doc.ManifestFile = filepath.Join(outDir, "damage.json")
+		if err := media.WriteFile(doc.ManifestFile, res.ManifestJSON); err != nil {
+			return err
+		}
+		if !asJSON {
+			for _, w := range res.Manifest.Warnings {
+				fmt.Fprintf(a.stderr, "kiln damage: warning: %s\n", w)
+			}
+			for _, st := range res.Manifest.Stages {
+				fmt.Fprintf(a.stdout, "%s (health<=%.3g, dent=%.4gm, decals=%d, missing=%d, tris=%d)\n",
+					filepath.Join(outDir, st.File), st.Health, st.Dent, st.Decals, len(st.Missing), st.Triangles)
+			}
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+// parseAutoMetres reads auto, returned as -1, or a length in metres, >= 0 when zeroOK and > 0 otherwise.
+func parseAutoMetres(flagName, s string, zeroOK bool) (float64, error) {
+	s = strings.TrimSpace(s)
+	if s == "auto" {
+		return -1, nil
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || (!zeroOK && v == 0) {
+		want := "> 0"
+		if zeroOK {
+			want = ">= 0"
+		}
+		return 0, usagef("%s wants auto or metres %s, got %q", flagName, want, s)
+	}
+	return v, nil
+}
