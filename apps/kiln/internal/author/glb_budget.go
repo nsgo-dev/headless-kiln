@@ -13,6 +13,8 @@ import (
 	"math"
 	"os"
 	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const (
@@ -23,97 +25,62 @@ const (
 	glbbMiB        int64  = 1024 * 1024
 )
 
-// GLBBudgetProfile selects a target game platform budget preset.
+// GLBBudgetProfile selects a target game platform budget preset, one of the platform profiles scene.PlatformBudgetFor defines.
 type GLBBudgetProfile string
 
 const (
-	GLBBudgetProfileMobile  GLBBudgetProfile = "mobile"
-	GLBBudgetProfileWeb     GLBBudgetProfile = "web"
-	GLBBudgetProfileDesktop GLBBudgetProfile = "desktop"
-	GLBBudgetProfileHero    GLBBudgetProfile = "hero"
+	GLBBudgetProfileMobile  GLBBudgetProfile = GLBBudgetProfile(scene.PlatformMobile)
+	GLBBudgetProfileWeb     GLBBudgetProfile = GLBBudgetProfile(scene.PlatformWeb)
+	GLBBudgetProfileDesktop GLBBudgetProfile = GLBBudgetProfile(scene.PlatformDesktop)
+	GLBBudgetProfileConsole GLBBudgetProfile = GLBBudgetProfile(scene.PlatformConsole)
+	GLBBudgetProfileHero    GLBBudgetProfile = GLBBudgetProfile(scene.PlatformHero)
 )
 
 // ParseGLBBudgetProfile parses a platform budget profile name.
 func ParseGLBBudgetProfile(s string) (GLBBudgetProfile, error) {
-	switch GLBBudgetProfile(strings.ToLower(strings.TrimSpace(s))) {
-	case GLBBudgetProfileMobile:
-		return GLBBudgetProfileMobile, nil
-	case GLBBudgetProfileWeb:
-		return GLBBudgetProfileWeb, nil
-	case GLBBudgetProfileDesktop:
-		return GLBBudgetProfileDesktop, nil
-	case GLBBudgetProfileHero:
-		return GLBBudgetProfileHero, nil
-	default:
-		return "", fmt.Errorf("unknown budget profile %q (want mobile, web, desktop or hero)", s)
+	p, err := scene.ParsePlatformProfile(s)
+	if err != nil {
+		return "", fmt.Errorf("unknown budget profile %q (want %s)", s, scene.PlatformProfileNames())
 	}
+	return GLBBudgetProfile(p), nil
 }
 
 // ListGLBBudgetProfiles returns all supported platform budget profiles in order.
 func ListGLBBudgetProfiles() []GLBBudgetProfile {
-	return []GLBBudgetProfile{
-		GLBBudgetProfileMobile,
-		GLBBudgetProfileWeb,
-		GLBBudgetProfileDesktop,
-		GLBBudgetProfileHero,
+	var out []GLBBudgetProfile
+	for _, p := range scene.PlatformProfiles() {
+		out = append(out, GLBBudgetProfile(p))
 	}
+	return out
 }
 
-// GLBBudgetLimits holds the maximum resource budgets for a platform profile.
+// GLBBudgetLimits holds the maximum resource budgets for a platform profile. A zero limit is no limit.
 type GLBBudgetLimits struct {
-	MaxFileBytes int64 `json:"maxFileBytes"`
-	MaxVRAMBytes int64 `json:"maxVramBytes"`
-	MaxTriangles int   `json:"maxTriangles"`
-	MaxDrawCalls int   `json:"maxDrawCalls"`
-	MaxMaterials int   `json:"maxMaterials"`
-	MaxBones     int   `json:"maxBones"`
-	MaxTexDim    int   `json:"maxTexDim"`
+	MaxFileBytes  int64 `json:"maxFileBytes"`
+	MaxVRAMBytes  int64 `json:"maxVramBytes"`
+	MaxTriangles  int   `json:"maxTriangles"`
+	MaxDrawCalls  int   `json:"maxDrawCalls"`
+	MaxMaterials  int   `json:"maxMaterials"`
+	MaxBones      int   `json:"maxBones"`
+	MaxInfluences int   `json:"maxInfluences"`
+	MaxTexDim     int   `json:"maxTexDim"`
 }
 
-// GLBBudgetLimitsForProfile returns the default budget limits for profile p.
-// Unrecognized profiles fall back to web.
+// GLBBudgetLimitsForProfile returns the default budget limits for profile p. Unrecognized profiles fall back to web.
 func GLBBudgetLimitsForProfile(p GLBBudgetProfile) GLBBudgetLimits {
-	switch p {
-	case GLBBudgetProfileMobile:
-		return GLBBudgetLimits{
-			MaxFileBytes: 5 * glbbMiB,
-			MaxVRAMBytes: 16 * glbbMiB,
-			MaxTriangles: 15000,
-			MaxDrawCalls: 8,
-			MaxMaterials: 8,
-			MaxBones:     64,
-			MaxTexDim:    1024,
-		}
-	case GLBBudgetProfileDesktop:
-		return GLBBudgetLimits{
-			MaxFileBytes: 50 * glbbMiB,
-			MaxVRAMBytes: 128 * glbbMiB,
-			MaxTriangles: 100000,
-			MaxDrawCalls: 32,
-			MaxMaterials: 32,
-			MaxBones:     128,
-			MaxTexDim:    4096,
-		}
-	case GLBBudgetProfileHero:
-		return GLBBudgetLimits{
-			MaxFileBytes: 100 * glbbMiB,
-			MaxVRAMBytes: 256 * glbbMiB,
-			MaxTriangles: 250000,
-			MaxDrawCalls: 64,
-			MaxMaterials: 64,
-			MaxBones:     256,
-			MaxTexDim:    4096,
-		}
-	default:
-		return GLBBudgetLimits{
-			MaxFileBytes: 10 * glbbMiB,
-			MaxVRAMBytes: 32 * glbbMiB,
-			MaxTriangles: 30000,
-			MaxDrawCalls: 16,
-			MaxMaterials: 16,
-			MaxBones:     75,
-			MaxTexDim:    2048,
-		}
+	pb, err := scene.PlatformBudgetFor(scene.PlatformProfile(p))
+	if err != nil {
+		pb, _ = scene.PlatformBudgetFor(scene.PlatformWeb)
+	}
+	return GLBBudgetLimits{
+		MaxFileBytes:  pb.MaxFileBytes,
+		MaxVRAMBytes:  pb.MaxVRAMBytes,
+		MaxTriangles:  pb.MaxTriangles,
+		MaxDrawCalls:  pb.MaxDrawCalls,
+		MaxMaterials:  pb.MaxMaterials,
+		MaxBones:      pb.MaxBones,
+		MaxInfluences: pb.MaxInfluences,
+		MaxTexDim:     pb.MaxTextureDim,
 	}
 }
 
@@ -125,9 +92,11 @@ type GLBBudgetOptions struct {
 	MaxDrawCalls int
 	MaxMaterials int
 	MaxBones     int
-	MaxTexDim    int
-	MaxFileMB    float64
-	MaxVRAMMB    float64
+	// MaxInfluences overrides the most bone influences one vertex may have.
+	MaxInfluences int
+	MaxTexDim     int
+	MaxFileMB     float64
+	MaxVRAMMB     float64
 }
 
 // GLBBudgetViolation records a single exceeded budget metric.
@@ -141,27 +110,29 @@ type GLBBudgetViolation struct {
 // GLBBudgetReport summarizes the file size, GPU VRAM, geometry, rigging, and
 // animation budget audit of a GLB asset.
 type GLBBudgetReport struct {
-	Input             string               `json:"input"`
-	Profile           GLBBudgetProfile     `json:"profile"`
-	FileBytes         int64                `json:"fileBytes"`
-	JSONChunkBytes    int64                `json:"jsonChunkBytes"`
-	BinChunkBytes     int64                `json:"binChunkBytes"`
-	GeometryVRAMBytes int64                `json:"geometryVramBytes"`
-	TextureVRAMBytes  int64                `json:"textureVramBytes"`
-	TotalVRAMBytes    int64                `json:"totalVramBytes"`
-	Triangles         int                  `json:"triangles"`
-	Vertices          int                  `json:"vertices"`
-	DrawCalls         int                  `json:"drawCalls"`
-	Meshes            int                  `json:"meshes"`
-	Materials         int                  `json:"materials"`
-	Textures          int                  `json:"textures"`
-	MaxTextureDim     int                  `json:"maxTextureDim"`
-	Skins             int                  `json:"skins"`
-	MaxSkinJoints     int                  `json:"maxSkinJoints"`
-	Animations        int                  `json:"animations"`
-	MorphTargets      int                  `json:"morphTargets"`
-	Violations        []GLBBudgetViolation `json:"violations"`
-	Pass              bool                 `json:"pass"`
+	Input             string           `json:"input"`
+	Profile           GLBBudgetProfile `json:"profile"`
+	FileBytes         int64            `json:"fileBytes"`
+	JSONChunkBytes    int64            `json:"jsonChunkBytes"`
+	BinChunkBytes     int64            `json:"binChunkBytes"`
+	GeometryVRAMBytes int64            `json:"geometryVramBytes"`
+	TextureVRAMBytes  int64            `json:"textureVramBytes"`
+	TotalVRAMBytes    int64            `json:"totalVramBytes"`
+	Triangles         int              `json:"triangles"`
+	Vertices          int              `json:"vertices"`
+	DrawCalls         int              `json:"drawCalls"`
+	Meshes            int              `json:"meshes"`
+	Materials         int              `json:"materials"`
+	Textures          int              `json:"textures"`
+	MaxTextureDim     int              `json:"maxTextureDim"`
+	Skins             int              `json:"skins"`
+	MaxSkinJoints     int              `json:"maxSkinJoints"`
+	Animations        int              `json:"animations"`
+	MorphTargets      int              `json:"morphTargets"`
+	// MaxInfluences is the most bone influences with a weight above zero one vertex has, across every JOINTS_n / WEIGHTS_n set.
+	MaxInfluences int                  `json:"maxInfluences"`
+	Violations    []GLBBudgetViolation `json:"violations"`
+	Pass          bool                 `json:"pass"`
 }
 
 type glbbBufferView struct {
@@ -255,17 +226,30 @@ func AuditGLBBudget(inPath string, opts GLBBudgetOptions) (GLBBudgetReport, erro
 		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-vram-mb must be >= 0, got %v", opts.MaxVRAMMB)
 	}
 
+	if opts.MaxInfluences < 0 {
+		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-influences must be >= 0, got %d", opts.MaxInfluences)
+	}
+
 	glbBytes, err := os.ReadFile(inPath)
 	if err != nil {
 		return GLBBudgetReport{}, fmt.Errorf("glbbudget: read %s: %w", inPath, err)
 	}
+	rep, err := MeasureGLBBudget(glbBytes)
+	if err != nil {
+		return GLBBudgetReport{}, err
+	}
+	rep.Input = inPath
+	rep.Profile = profile
+	CheckGLBBudget(&rep, glbbResolveLimits(profile, opts))
+	return rep, nil
+}
 
+// MeasureGLBBudget measures the binary glTF glb as AuditGLBBudget does, leaving Input and Profile empty and the report passing until CheckGLBBudget judges it.
+func MeasureGLBBudget(glbBytes []byte) (GLBBudgetReport, error) {
 	doc, jsonChunkBytes, binChunkBytes, binData, err := glbbParseGLB(glbBytes)
 	if err != nil {
 		return GLBBudgetReport{}, fmt.Errorf("glbbudget: %w", err)
 	}
-
-	limits := glbbResolveLimits(profile, opts)
 
 	var (
 		triangles     int
@@ -371,8 +355,6 @@ func AuditGLBBudget(inPath string, opts GLBBudgetOptions) (GLBBudgetReport, erro
 	}
 
 	rep := GLBBudgetReport{
-		Input:             inPath,
-		Profile:           profile,
 		FileBytes:         int64(len(glbBytes)),
 		JSONChunkBytes:    jsonChunkBytes,
 		BinChunkBytes:     binChunkBytes,
@@ -390,12 +372,114 @@ func AuditGLBBudget(inPath string, opts GLBBudgetOptions) (GLBBudgetReport, erro
 		MaxSkinJoints:     maxSkinJoints,
 		Animations:        len(doc.Animations),
 		MorphTargets:      morphTargets,
+		MaxInfluences:     glbbMaxInfluences(doc, binData),
 		Violations:        []GLBBudgetViolation{},
+		Pass:              true,
 	}
-
-	rep.Violations = glbbCheckLimits(rep, limits)
-	rep.Pass = len(rep.Violations) == 0
 	return rep, nil
+}
+
+// CheckGLBBudget sets the violations of rep, a measured report, against limits, and whether it passes.
+func CheckGLBBudget(rep *GLBBudgetReport, limits GLBBudgetLimits) {
+	rep.Violations = glbbCheckLimits(*rep, limits)
+	rep.Pass = len(rep.Violations) == 0
+}
+
+// GLBImage is one image a binary glTF embeds: its size in pixels and its encoded bytes.
+type GLBImage struct {
+	Width, Height int
+	Bytes         int
+}
+
+// GLBImages lists the decodable images the binary glTF glb embeds, in the order it holds them.
+func GLBImages(glbBytes []byte) ([]GLBImage, error) {
+	doc, _, _, binData, err := glbbParseGLB(glbBytes)
+	if err != nil {
+		return nil, fmt.Errorf("glbbudget: %w", err)
+	}
+	var out []GLBImage
+	for _, img := range doc.Images {
+		raw := glbbExtractImageBytes(img, doc.BufferViews, binData)
+		if len(raw) == 0 {
+			continue
+		}
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(raw))
+		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+			continue
+		}
+		out = append(out, GLBImage{Width: cfg.Width, Height: cfg.Height, Bytes: len(raw)})
+	}
+	return out, nil
+}
+
+// glbbMaxInfluences returns the most weights above zero one vertex of doc has across its WEIGHTS_n sets. Weights it cannot read count as none.
+func glbbMaxInfluences(doc glbbGLTFDoc, bin []byte) int {
+	most := 0
+	for _, mesh := range doc.Meshes {
+		for _, prim := range mesh.Primitives {
+			var counts []int
+			for set := 0; ; set++ {
+				acc, ok := prim.Attributes[fmt.Sprintf("WEIGHTS_%d", set)]
+				if !ok {
+					break
+				}
+				vals, n := glbbReadVec4(doc, bin, acc)
+				if counts == nil {
+					counts = make([]int, n)
+				}
+				for v := 0; v < n && v < len(counts); v++ {
+					for c := range 4 {
+						if vals[v*4+c] > 0 {
+							counts[v]++
+						}
+					}
+				}
+			}
+			for _, c := range counts {
+				most = max(most, c)
+			}
+		}
+	}
+	return most
+}
+
+// glbbReadVec4 reads the VEC4 accessor acc of doc as floats, positive where the stored value is, with its count; float, unsigned byte and unsigned short components are read, others give nothing.
+func glbbReadVec4(doc glbbGLTFDoc, bin []byte, acc int) ([]float32, int) {
+	if acc < 0 || acc >= len(doc.Accessors) {
+		return nil, 0
+	}
+	a := doc.Accessors[acc]
+	if a.Type != "VEC4" || a.BufferView == nil || *a.BufferView < 0 || *a.BufferView >= len(doc.BufferViews) {
+		return nil, 0
+	}
+	size := map[int]int{5126: 4, 5121: 1, 5123: 2}[a.ComponentType]
+	if size == 0 {
+		return nil, 0
+	}
+	bv := doc.BufferViews[*a.BufferView]
+	stride := bv.ByteStride
+	if stride == 0 {
+		stride = size * 4
+	}
+	base := bv.ByteOffset + a.ByteOffset
+	if bv.Buffer != 0 || a.Count <= 0 || base < 0 || base+(a.Count-1)*stride+size*4 > len(bin) {
+		return nil, 0
+	}
+	out := make([]float32, a.Count*4)
+	for v := range a.Count {
+		for c := range 4 {
+			off := base + v*stride + c*size
+			switch a.ComponentType {
+			case 5126:
+				out[v*4+c] = math.Float32frombits(binary.LittleEndian.Uint32(bin[off:]))
+			case 5121:
+				out[v*4+c] = float32(bin[off])
+			case 5123:
+				out[v*4+c] = float32(binary.LittleEndian.Uint16(bin[off:]))
+			}
+		}
+	}
+	return out, a.Count
 }
 
 func glbbResolveLimits(profile GLBBudgetProfile, opts GLBBudgetOptions) GLBBudgetLimits {
@@ -411,6 +495,9 @@ func glbbResolveLimits(profile GLBBudgetProfile, opts GLBBudgetOptions) GLBBudge
 	}
 	if opts.MaxBones > 0 {
 		limits.MaxBones = opts.MaxBones
+	}
+	if opts.MaxInfluences > 0 {
+		limits.MaxInfluences = opts.MaxInfluences
 	}
 	if opts.MaxTexDim > 0 {
 		limits.MaxTexDim = opts.MaxTexDim
@@ -472,6 +559,14 @@ func glbbCheckLimits(rep GLBBudgetReport, limits GLBBudgetLimits) []GLBBudgetVio
 			Actual:  int64(rep.MaxSkinJoints),
 			Limit:   int64(limits.MaxBones),
 			Message: fmt.Sprintf("max skin joints %d exceeds limit %d", rep.MaxSkinJoints, limits.MaxBones),
+		})
+	}
+	if limits.MaxInfluences > 0 && rep.MaxInfluences > limits.MaxInfluences {
+		violations = append(violations, GLBBudgetViolation{
+			Metric:  "max_influences",
+			Actual:  int64(rep.MaxInfluences),
+			Limit:   int64(limits.MaxInfluences),
+			Message: fmt.Sprintf("max bone influences per vertex %d exceeds limit %d", rep.MaxInfluences, limits.MaxInfluences),
 		})
 	}
 	if limits.MaxTexDim > 0 && rep.MaxTextureDim > limits.MaxTexDim {

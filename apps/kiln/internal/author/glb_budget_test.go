@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func glbbTestPackGLB(t *testing.T, doc map[string]any, bin []byte) []byte {
@@ -157,8 +159,8 @@ func glbbTestWriteBoxGLB(t *testing.T, dir, name string, primCount, texW, texH, 
 
 func TestGLBBudgetProfiles(t *testing.T) {
 	profiles := ListGLBBudgetProfiles()
-	if len(profiles) != 4 {
-		t.Fatalf("expected 4 profiles, got %d", len(profiles))
+	if len(profiles) != len(scene.PlatformProfiles()) {
+		t.Fatalf("expected %d profiles, got %d", len(scene.PlatformProfiles()), len(profiles))
 	}
 	for _, p := range profiles {
 		parsed, err := ParseGLBBudgetProfile(string(p))
