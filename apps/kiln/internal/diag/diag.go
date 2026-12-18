@@ -112,6 +112,8 @@ const (
 	CodeSkinSelfIntersect  = "skin-self-intersect"
 	CodeClothSelfIntersect = "cloth-self-intersect"
 	CodeClothIntersect     = "cloth-intersect"
+	// per-frame limb clearance of a rig's clips, opt-in through kiln check -anim-penetration
+	CodeAnimPenetration = "anim-penetration"
 
 	// render
 	CodeEmptyRender        = "empty-render"

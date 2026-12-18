@@ -23,8 +23,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|turn|start|stop|pivot|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face <model.glb>",
-	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|turn|start|stop|pivot|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate <model.glb>",
+	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -117,6 +117,8 @@ type clipResult struct {
 	Graph  *anim.GraphReport     `json:"graph,omitempty"`
 	// Springs is what the spring bake simulated, absent when the rig has no chains or -springs is off.
 	Springs *anim.SpringReport `json:"springs,omitempty"`
+	// Depenetrate is what clip depenetrate found and corrected in each clip.
+	Depenetrate *anim.PenetrationReport `json:"depenetrate,omitempty"`
 }
 
 func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -142,6 +144,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		aof                               aimOffsetFlags
 		lf                                locomotionFlags
 		importEngines                     string
+		penMargin                         float64
 		asJSON                            bool
 	)
 	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or alone with clip face")
@@ -206,7 +209,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&g.Sway, "sway", 0, "idle, and the idle turn, start, stop and pivot stand in: `metres` the hips shift side to side (default 0.025 leg lengths)")
 	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
 	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
-	fs.Float64Var(&e.Blend, "blend", 0, "loop or join: `seconds` to ease into the first pose or overlap with the next clip (default a quarter of the shorter length)")
+	fs.Float64Var(&e.Blend, "blend", 0, "loop or join: `seconds` to ease into the first pose or overlap with the next clip (default a quarter of the shorter length); depenetrate: whole frames to ease each correction in and out over (default 3)")
+	fs.Float64Var(&penMargin, "margin", anim.DefaultPenetrationMargin, "depenetrate: clearance in `metres` each forearm, hand and shin keeps from the capsules fitted around the body's rest skin")
 	fs.StringVar(&springs, "springs", anim.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them")
 	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle_alt, crouch, strafe_l, strafe_r, climb, sit, talk, sleep, patrol_look and loop as cycles, the one-shot actions not, and other clips by whether their last pose is their first")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -266,6 +270,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if op == clipAimOffset {
 			return aof.run(a, fs, in, out, mapFile, importEngines, asJSON)
+		}
+		if op == clipDepenetrate {
+			return runDepenetrate(a, fs, in, out, mapFile, mmf.clips, penMargin, e.Blend, fps, asJSON)
 		}
 		if op == anim.ClipEvents || op == anim.ClipBlend2D {
 			return evf.run(a, fs, op, in, out, name, src, mmf.clips, mapFile, fps, g.Duration, durationSet, asJSON)
