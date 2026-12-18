@@ -3,6 +3,7 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,14 +18,15 @@ import (
 
 var trimCommand = &command{
 	name:    "trim",
-	args:    "map <model.glb|scene.yaml> -sheet <file.trim.yaml> | guide <file.trim.yaml>",
-	summary: "Map modular mesh faces onto named trim-sheet UV bands with world-scale U tiling, and render labeled trim-sheet layout guides",
+	args:    "map|hotspot <model.glb|scene.yaml> -sheet <file.trim.yaml> | guide <file.trim.yaml>",
+	summary: "Map modular mesh faces onto named trim-sheet UV bands with world-scale U tiling, hotspot face islands onto the trim-sheet rects that best fit their aspect and texel density, and render labeled trim-sheet layout guides",
 	define:  defineTrim,
 }
 
 var trimFlags = map[string][]string{
-	"map":   {"sheet", "o", "object"},
-	"guide": {"o", "size"},
+	"map":     {"sheet", "o", "object"},
+	"hotspot": {"sheet", "o", "object", "islands", "tags", "margin"},
+	"guide":   {"o", "size"},
 }
 
 type trimMapResult struct {
@@ -36,6 +38,17 @@ type trimMapResult struct {
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
 	scene.TrimMapReport
+}
+
+type trimHotspotResult struct {
+	result
+	Operation string `json:"operation"`
+	Model     string `json:"model"`
+	Sheet     string `json:"sheet"`
+	Object    string `json:"object,omitempty"`
+	File      string `json:"file,omitempty"`
+	Bytes     int    `json:"bytes,omitempty"`
+	scene.HotspotReport
 }
 
 type trimGuideResult struct {
@@ -54,22 +67,28 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		objectID  string
 		sz        int
+		islands   string
+		tags      string
+		margin    float64
 		asJSON    bool
 	)
-	fs.StringVar(&sheetPath, "sheet", "", "map: declarative trim-sheet spec `file` (*.trim.yaml)")
-	fs.StringVar(&out, "o", "", "output GLB `file` for map (default out/<name>-trim.glb) or PNG `file` for guide (default out/<name>-trim-guide.png)")
-	fs.StringVar(&objectID, "object", "", "map: optional object `id` (and descendants) to map instead of the whole scene")
+	fs.StringVar(&sheetPath, "sheet", "", "map, hotspot: declarative trim-sheet spec `file` (*.trim.yaml)")
+	fs.StringVar(&out, "o", "", "output GLB `file` for map (default out/<name>-trim.glb) and hotspot (default out/<name>-hotspot.glb) or PNG `file` for guide (default out/<name>-trim-guide.png)")
+	fs.StringVar(&objectID, "object", "", "map, hotspot: optional object `id` (and descendants) to map instead of the whole scene")
+	fs.StringVar(&islands, "islands", string(scene.HotspotIslandsPlanar), "hotspot: island `source`: planar (faces grouped by normal and connectivity) or uv (the existing UV islands, moved whole)")
+	fs.StringVar(&tags, "tags", "", "hotspot: comma-separated rect `tags`; only rects carrying one of them take islands")
+	fs.Float64Var(&margin, "margin", -1, "hotspot: `texels` kept clear inside every rect edge; negative uses each strip's padding, else the sheet's")
 	fs.IntVar(&sz, "size", scene.DefaultTrimSheetSize, "guide: square output PNG image size in `pixels` (64-4096)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) < 1 {
-			return usagef("trim requires a subcommand: map or guide")
+			return usagef("trim requires a subcommand: map, hotspot or guide")
 		}
 		op := strings.ToLower(strings.TrimSpace(args[0]))
 		allowed, ok := trimFlags[op]
 		if !ok {
-			return usagef("unknown trim subcommand %q (want map or guide)", args[0])
+			return usagef("unknown trim subcommand %q (want map, hotspot or guide)", args[0])
 		}
 		var badFlags []string
 		fs.Visit(func(f *flag.Flag) {
@@ -155,6 +174,90 @@ func defineTrim(a *app, fs *flag.FlagSet) func(args []string) error {
 					fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%.4f\n", st.Name, st.Match, band, st.Triangles, st.Area)
 				}
 				_ = tw.Flush()
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+
+		case "hotspot":
+			if len(rest) != 1 {
+				return usagef("trim hotspot takes one model or scene file, got %d arguments", len(rest))
+			}
+			if strings.TrimSpace(sheetPath) == "" {
+				return usagef("trim hotspot requires -sheet <file.trim.yaml>")
+			}
+			source := scene.HotspotIslandSource(strings.ToLower(strings.TrimSpace(islands)))
+			if source != scene.HotspotIslandsPlanar && source != scene.HotspotIslandsUV {
+				return usagef("-islands must be planar or uv, got %q", islands)
+			}
+			if math.IsNaN(margin) || math.IsInf(margin, 0) {
+				return usagef("-margin must be finite, got %v", margin)
+			}
+			inputPath := rest[0]
+			if out == "" {
+				out = filepath.Join("out", sceneBase(inputPath)+"-hotspot.glb")
+			}
+			if strings.ToLower(filepath.Ext(out)) != ".glb" {
+				return usagef("trim hotspot -o must end in .glb, got %q", out)
+			}
+
+			spec, err := scene.LoadTrimSheetSpec(sheetPath)
+			if err != nil {
+				return err
+			}
+			sc, ds, err := loadMeshInput(inputPath)
+			if err != nil && sc == nil {
+				return err
+			}
+			doc := trimHotspotResult{
+				result:    result{Version: jsonVersion, Command: "trim", Diagnostics: ds},
+				Operation: "hotspot",
+				Model:     inputPath,
+				Sheet:     sheetPath,
+				Object:    objectID,
+			}
+			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			var tagList []string
+			for t := range strings.SplitSeq(tags, ",") {
+				if t = strings.TrimSpace(t); t != "" {
+					tagList = append(tagList, t)
+				}
+			}
+			rep, err := scene.MapBuiltHotspots(sc.Built, objectID, spec, scene.HotspotOptions{Islands: source, Tags: tagList, Margin: margin})
+			if err != nil {
+				return err
+			}
+			var modelAnims []scenemodel.GLBAnimation
+			modelClips, _ := scene.ModelClips(sc.Built, 30)
+			for _, mc := range modelClips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			glbBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+			if err != nil {
+				return fmt.Errorf("trim export: %w", err)
+			}
+			if err := writeBytesAtomic(out, glbBytes); err != nil {
+				return err
+			}
+			doc.File = out
+			doc.Bytes = len(glbBytes)
+			doc.HotspotReport = rep
+
+			if !asJSON {
+				fmt.Fprintln(a.stdout, out)
+				tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
+				fmt.Fprintln(tw, "PART\tISLAND\tRECT\tSIZE\tROT\tSCALE\tTEXELS/M")
+				for _, isl := range rep.Islands {
+					rect := isl.Rect
+					if rect == "" {
+						rect = "-"
+					} else if isl.Tiled != "" {
+						rect += " tile" + isl.Tiled
+					}
+					fmt.Fprintf(tw, "%s\t%d\t%s\t%gx%g\t%g\t%.3f\t%.1f\n", isl.Part, isl.Island, rect, isl.Length, isl.Breadth, isl.Rotation, isl.Scale, isl.Density)
+				}
+				_ = tw.Flush()
+				fmt.Fprintf(a.stdout, "%d/%d triangles mapped, target %.1f texels/m, scale error mean %.3f max %.3f\n", rep.MappedTriangles, rep.TotalTriangles, rep.TargetDensity, rep.MeanScaleError, rep.MaxScaleError)
 			}
 			return a.finish(asJSON, &doc, &doc.result)
 
