@@ -17,6 +17,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/ktx2"
 	"golang.org/x/image/draw"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // Texture formats CompactGLBTextures can write.
@@ -37,6 +39,8 @@ type TextureCompactOptions struct {
 	JPEGQuality int
 	// KTX2Mipmaps writes a full mip chain into each KTX2 image, which the extension expects of a texture sampled with mipmaps.
 	KTX2Mipmaps bool
+	// SpecularAA raises the roughness of each KTX2 metallic-roughness image's mips after the first by the variance of its material's normal map over each texel's footprint (media.ApplySpecularAA), so shiny normal-mapped surfaces stop shimmering at a distance. It needs Format TextureFormatKTX2 and KTX2Mipmaps.
+	SpecularAA bool
 }
 
 // Active reports whether opts changes anything.
@@ -67,38 +71,41 @@ type TextureSkip struct {
 	Reason string `json:"reason"`
 }
 
-// CompactGLBTextures downsizes and re-encodes the images embedded in the binary glTF glb as opts asks and repacks its binary chunk, leaving everything else in the file as it was. Images it cannot decode, such as KTX2, or that share a buffer view with geometry are reported in skips and kept. Normal maps are renormalised after resizing so their vectors stay unit length.
-func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, changes []TextureChange, skips []TextureSkip, err error) {
+// CompactGLBTextures downsizes and re-encodes the images embedded in the binary glTF glb as opts asks and repacks its binary chunk, leaving everything else in the file as it was. Images it cannot decode, such as KTX2, or that share a buffer view with geometry are reported in skips and kept. Normal maps are renormalised after resizing so their vectors stay unit length. With opts.SpecularAA, specAA lists every material with a metallic-roughness or normal texture and whether its roughness mips were raised.
+func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, changes []TextureChange, skips []TextureSkip, specAA []SpecularAAMaterial, err error) {
 	if !opts.Active() {
-		return glb, nil, nil, nil
+		return glb, nil, nil, nil, nil
+	}
+	if opts.SpecularAA && (opts.Format != TextureFormatKTX2 || !opts.KTX2Mipmaps) {
+		return nil, nil, nil, nil, errors.New("compact glb textures: specular anti-aliasing needs KTX2 textures with mipmaps")
 	}
 	switch opts.Format {
 	case "", TextureFormatKeep, TextureFormatPNG, TextureFormatJPEG, TextureFormatKTX2:
 	default:
-		return nil, nil, nil, fmt.Errorf("compact glb textures: unknown format %q", opts.Format)
+		return nil, nil, nil, nil, fmt.Errorf("compact glb textures: unknown format %q", opts.Format)
 	}
 	quality := opts.JPEGQuality
 	if quality == 0 {
 		quality = 90
 	}
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
-		return nil, nil, nil, errors.New("compact glb textures: not a binary glTF with a JSON chunk")
+		return nil, nil, nil, nil, errors.New("compact glb textures: not a binary glTF with a JSON chunk")
 	}
 	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
 	if 20+jLen > len(glb) {
-		return nil, nil, nil, errors.New("compact glb textures: truncated JSON chunk")
+		return nil, nil, nil, nil, errors.New("compact glb textures: truncated JSON chunk")
 	}
 	var bin []byte
 	if rest := glb[20+jLen:]; len(rest) >= 8 {
 		bLen := int(binary.LittleEndian.Uint32(rest[0:4]))
 		if 8+bLen > len(rest) || binary.LittleEndian.Uint32(rest[4:8]) != 0x004E4942 {
-			return nil, nil, nil, errors.New("compact glb textures: malformed BIN chunk")
+			return nil, nil, nil, nil, errors.New("compact glb textures: malformed BIN chunk")
 		}
 		bin = rest[8 : 8+bLen]
 	}
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
-		return nil, nil, nil, fmt.Errorf("compact glb textures: %w", err)
+		return nil, nil, nil, nil, fmt.Errorf("compact glb textures: %w", err)
 	}
 	var (
 		images      []map[string]json.RawMessage
@@ -111,15 +118,15 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 	for key, dst := range map[string]any{"images": &images, "bufferViews": &bufferViews, "buffers": &buffers, "accessors": &accessors} {
 		if raw, ok := doc[key]; ok {
 			if err := json.Unmarshal(raw, dst); err != nil {
-				return nil, nil, nil, fmt.Errorf("compact glb textures: %s: %w", key, err)
+				return nil, nil, nil, nil, fmt.Errorf("compact glb textures: %s: %w", key, err)
 			}
 		}
 	}
 	if len(images) == 0 {
-		return glb, nil, nil, nil
+		return glb, nil, nil, nil, nil
 	}
 	if len(buffers) != 1 || buffers[0]["uri"] != nil {
-		return nil, nil, nil, errors.New("compact glb textures: the file must keep all its data in the GLB binary chunk")
+		return nil, nil, nil, nil, errors.New("compact glb textures: the file must keep all its data in the GLB binary chunk")
 	}
 	roles := glbImageRoles(doc, len(images))
 	toKTX2 := opts.Format == TextureFormatKTX2
@@ -142,14 +149,14 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 		}
 		raw, _ := json.Marshal(bv)
 		if err := json.Unmarshal(raw, &v); err != nil {
-			return nil, nil, nil, fmt.Errorf("compact glb textures: bufferViews[%d]: %w", i, err)
+			return nil, nil, nil, nil, fmt.Errorf("compact glb textures: bufferViews[%d]: %w", i, err)
 		}
 		if v.Buffer != 0 || v.ByteOffset < 0 || v.ByteLength < 0 || v.ByteOffset+v.ByteLength > len(bin) {
-			return nil, nil, nil, fmt.Errorf("compact glb textures: bufferViews[%d] lies outside the binary chunk", i)
+			return nil, nil, nil, nil, fmt.Errorf("compact glb textures: bufferViews[%d] lies outside the binary chunk", i)
 		}
 		views[i] = view{v.Buffer, v.ByteOffset, v.ByteLength, len(v.Extensions) > 0}
 		if views[i].extensions {
-			return nil, nil, nil, fmt.Errorf("compact glb textures: bufferViews[%d] is compressed, which this rewrite would break", i)
+			return nil, nil, nil, nil, fmt.Errorf("compact glb textures: bufferViews[%d] is compressed, which this rewrite would break", i)
 		}
 	}
 	geometryViews := map[int]bool{}
@@ -175,6 +182,26 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 		from, to    [2]int
 		levels      int
 		skip        string
+		// aa reports that the roughness mips were raised from the paired normal map; aaSkip says why they were not.
+		aa     bool
+		aaSkip string
+	}
+	var aaPairs map[int]SpecularAAPair
+	if opts.SpecularAA {
+		aaPairs, specAA = GLBSpecularAAPairs(doc, len(images))
+	}
+	// decodeImage decodes image i from its buffer view for the variance of a normal map, or says why it cannot.
+	decodeImage := func(i int) (image.Image, string) {
+		var bv int
+		if raw, ok := images[i]["bufferView"]; !ok || json.Unmarshal(raw, &bv) != nil || bv < 0 || bv >= len(views) {
+			return nil, "its normal image is not embedded in a buffer view"
+		}
+		v := views[bv]
+		img, _, err := image.Decode(bytes.NewReader(bin[v.offset : v.offset+v.length]))
+		if err != nil {
+			return nil, "Kiln cannot decode its normal image"
+		}
+		return img, ""
 	}
 	var jobs []*job
 	for i, im := range images {
@@ -252,7 +279,13 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 				format = TextureFormatPNG
 			}
 			if toKTX2 {
-				data, err := encodeBasisKTX2(dst, srgb[j.image], opts.KTX2Mipmaps)
+				var data []byte
+				var err error
+				if pair, ok := aaPairs[j.image]; ok {
+					data, err = specularAAKTX2(dst, srgb[j.image], pair, decodeImage, &j.aa, &j.aaSkip)
+				} else {
+					data, err = media.EncodeBasisKTX2(dst, srgb[j.image], opts.KTX2Mipmaps)
+				}
 				if err != nil {
 					j.skip = err.Error()
 					return
@@ -284,6 +317,27 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 
 	replaced := map[int][]byte{}
 	basisImages := map[int]bool{}
+	if opts.SpecularAA {
+		applied, why := map[int]bool{}, map[int]string{}
+		for _, j := range jobs {
+			applied[j.image] = j.aa && j.result != nil
+			why[j.image] = j.aaSkip
+			if j.result == nil && j.skip != "" {
+				why[j.image] = "its metallic-roughness image was kept: " + j.skip
+			}
+		}
+		for _, s := range skips {
+			why[s.Image] = "its metallic-roughness image was kept: " + s.Reason
+		}
+		for i := range specAA {
+			if m := &specAA[i]; m.Reason == "" && !applied[m.Roughness] {
+				m.Reason = why[m.Roughness]
+				if m.Reason == "" {
+					m.Reason = "its metallic-roughness image was not rewritten"
+				}
+			}
+		}
+	}
 	for _, j := range jobs {
 		if j.result == nil {
 			if j.skip != "unchanged" {
@@ -308,11 +362,11 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 		changes = append(changes, change)
 	}
 	if len(replaced) == 0 {
-		return glb, changes, skips, nil
+		return glb, changes, skips, specAA, nil
 	}
 	if len(basisImages) > 0 {
 		if err := selectBasisImages(doc, basisImages); err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 	}
 
@@ -337,15 +391,15 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 	for key, v := range map[string]any{"images": images, "bufferViews": bufferViews, "buffers": buffers} {
 		raw, err := json.Marshal(v)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		doc[key] = raw
 	}
 	jb, err := json.Marshal(doc)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
-	return packGLB(jb, nb), changes, skips, nil
+	return packGLB(jb, nb), changes, skips, specAA, nil
 }
 
 // glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other. KHR_materials_clearcoat's normal map counts as a normal map, so a glb whose writer kept clearcoat is resized correctly; other extension maps do not count.
@@ -383,11 +437,6 @@ func multipleOf4(n, maxSize int) int {
 		m = maxSize / 4 * 4
 	}
 	return max(4, m)
-}
-
-// encodeBasisKTX2 writes img as an uncompressed UASTC KTX2 container for KHR_texture_basisu, whose loaders accept no supercompression but none, BasisLZ and Zstandard.
-func encodeBasisKTX2(img image.Image, srgb, mipmaps bool) ([]byte, error) {
-	return ktx2.Encode(img, ktx2.Options{Format: ktx2.FormatUASTC, Mipmaps: mipmaps, SRGB: srgb})
 }
 
 // selectBasisImages points every texture whose source is one of images at it through KHR_texture_basisu instead and declares the extension used and required, since core glTF loaders cannot read a KTX2 source.
@@ -562,4 +611,19 @@ func opaqueNRGBA(m *image.NRGBA) bool {
 		}
 	}
 	return true
+}
+
+// specularAAKTX2 encodes the metallic-roughness image mr as a KTX2 mip chain whose green (roughness) channel media.ApplySpecularAA raises from the paired normal map, setting *applied, or encodes it plainly with the reason in *skip when the normal map cannot be decoded.
+func specularAAKTX2(mr *image.NRGBA, srgb bool, pair SpecularAAPair, decode func(int) (image.Image, string), applied *bool, skip *string) ([]byte, error) {
+	normal, reason := decode(pair.Normal)
+	if normal == nil {
+		*skip = reason
+		return media.EncodeBasisKTX2(mr, srgb, true)
+	}
+	levels := ktx2.GenerateMipmaps(mr, srgb)
+	if _, err := media.ApplySpecularAA(levels, normal, media.SpecularAAOptions{Channel: 1, Strength: 1, NormalScale: pair.Scale, Wrap: true}); err != nil {
+		return nil, err
+	}
+	*applied = true
+	return media.EncodeBasisKTX2Levels(levels, srgb)
 }

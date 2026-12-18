@@ -59,14 +59,14 @@ func ktx2TestGLB(t *testing.T) ([]byte, []*image.NRGBA) {
 func TestCompactGLBTexturesKTX2(t *testing.T) {
 	glb, srcs := ktx2TestGLB(t)
 	opts := TextureCompactOptions{Format: TextureFormatKTX2, KTX2Mipmaps: true}
-	out, changes, skips, err := CompactGLBTextures(glb, opts)
+	out, changes, skips, _, err := CompactGLBTextures(glb, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(skips) != 0 || len(changes) != len(srcs) {
 		t.Fatalf("changes %+v, skips %+v, want every image converted", changes, skips)
 	}
-	again, _, _, err := CompactGLBTextures(glb, opts)
+	again, _, _, _, err := CompactGLBTextures(glb, opts)
 	if err != nil || !bytes.Equal(out, again) {
 		t.Fatalf("a second conversion differs (err %v)", err)
 	}
@@ -156,7 +156,7 @@ func TestCompactGLBTexturesKTX2(t *testing.T) {
 	}
 
 	// Without mips each image keeps its base level only.
-	flat, changes, _, err := CompactGLBTextures(glb, TextureCompactOptions{Format: TextureFormatKTX2})
+	flat, changes, _, _, err := CompactGLBTextures(glb, TextureCompactOptions{Format: TextureFormatKTX2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestCompactGLBTexturesKTX2(t *testing.T) {
 		t.Errorf("without mips: levels %d, %d bytes against %d with them", changes[0].Levels, len(flat), len(out))
 	}
 	// A converted file is not converted again.
-	if _, changes, skips, err := CompactGLBTextures(out, opts); err != nil || len(changes) != 0 || len(skips) != len(srcs) {
+	if _, changes, skips, _, err := CompactGLBTextures(out, opts); err != nil || len(changes) != 0 || len(skips) != len(srcs) {
 		t.Errorf("reconverting: changes %d, skips %d, err %v", len(changes), len(skips), err)
 	}
 }

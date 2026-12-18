@@ -2256,6 +2256,7 @@ kiln export [flags] <scene.yaml>
 | `-out-dir directory` |  | -level: output directory (default out/\<scene name>-level) |
 | `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16 |
 | `-quantize-anim` |  | store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float |
+| `-specular-aa` |  | with -texture-format ktx2, raise the roughness of each metallic-roughness image's mips by the variance of its material's normal map (Toksvig), so shiny normal-mapped surfaces stop shimmering at a distance; materials whose two textures use different UVs or share an image with other uses are reported and left alone |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
 | `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
 | `-unit unit` |  | length unit of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx) |
@@ -4542,6 +4543,7 @@ kiln glbopt [flags] <input.glb>
 | `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more but which fewer readers support |
 | `-o file` |  | output GLB file (default out/\<name>-optimized.glb) |
 | `-pos-eps metres` | `1e-05` | spatial position epsilon in metres for -dedup-verts |
+| `-specular-aa` |  | with -texture-format ktx2, raise the roughness of each metallic-roughness image's mips by the variance of its material's normal map (Toksvig), so shiny normal-mapped surfaces stop shimmering at a distance; materials whose two textures use different UVs or share an image with other uses are reported and left alone |
 | `-strip-colors` |  | strip vertex color attributes (COLOR\_0) |
 | `-strip-degen` | `true` | remove zero-area and index-degenerate triangles and unreferenced vertices |
 | `-strip-tangents` |  | strip vertex tangent attributes (TANGENT) |

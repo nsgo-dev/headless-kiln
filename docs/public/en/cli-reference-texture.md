@@ -138,6 +138,7 @@ kiln texsettings [flags] <model.glb|dir>...
 | `-engine engine` | `nsgo` | engine to write settings for: nsgo (\<tex>.import.yaml), unity (\<tex>.meta), unreal (\<model>\_texsettings.py) or godot (\<tex>.import) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-preview` |  | encode each texture in each target format with NSGo Game's KTX2 encoder and report the PSNR |
+| `-specular-aa` |  | turn on the engine's import-time specular anti-aliasing for each metallic-roughness texture with a normal map: Godot's roughness/mode and roughness/src\_normal (needs a project.godot above the textures), Unreal's composite texture (CompositeTexture, CompositeTextureMode); NSGo Game and Unity have none and get a note |
 | `-targets formats` | `desktop=bc7,mobile=astc4x4` | per-platform formats as name=format\[:maxSize\] pairs, names desktop and mobile, formats rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc |
 
 ## kiln texatlas
@@ -2449,15 +2450,20 @@ kiln texmip [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-alpha-cutout threshold` |  | preserve alpha-test coverage fraction at this threshold in \[0, 1\] (0 disables) |
+| `-channel channel` | `g` | channel holding roughness with -roughness-from-normal: r, g (glTF metallic-roughness and ORM), b or a |
 | `-filter filter` | `box` | downsampling filter: box, bilinear, or lanczos |
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-levels levels` |  | maximum number of mip levels to generate (0 = full chain) |
 | `-min-size pixels` | `1` | stop once both width and height are \<= pixels (>= 1) |
 | `-normal-map` |  | treat input as tangent-space normal map and renormalize each mip pixel to unit length |
-| `-out-dir directory` |  | output directory for generated mipmap PNG levels (required) |
+| `-o file` |  | output .ktx2 file holding the whole chain as Basis Universal UASTC, linear unless -srgb applies; needs the full chain (default -min-size and -max-levels) |
+| `-out-dir directory` |  | output directory for generated mipmap PNG levels (required without -o) |
 | `-prefix prefix` | `mip_` | filename prefix for output levels (\<prefix>0.png, \<prefix>1.png, ...) |
+| `-roughness-from-normal file` |  | tangent-space normal map file whose variance over each texel's footprint raises the roughness of every level after the first (Toksvig variance added to GGX alpha squared), so shiny normal-mapped surfaces stop shimmering at a distance; the input is filtered as linear data and its OpenGL or DirectX green convention gives the same result |
+| `-smoothness` |  | with -roughness-from-normal, the channel holds smoothness (1 - roughness), as Unity mask maps do |
 | `-srgb` | `true` | convert RGB from sRGB to linear light before downsampling and back to sRGB (ignored with -normal-map) |
+| `-strength k` | `1` | with -roughness-from-normal, scale of the variance added to alpha squared (k, >= 0) |
 | `-strip file` |  | optional output PNG file packing all mip levels side-by-side horizontally |
 | `-wrap` | `true` | wrap coordinates toroidally at texture borders for tileable textures |
 

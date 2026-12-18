@@ -157,7 +157,6 @@ func unrealTexScript(model string, texs []TexSettingsTexture, targets []TexTarge
 	b.WriteString("# Unreal derives each platform's compressed format from compression_settings; a smaller size on one platform belongs in that platform's device profile (TextureLODGroups).\n")
 	b.WriteString("import unreal\n\nROOT = \"/Game\"\n\nTEXTURES = {\n")
 	for _, t := range texs {
-		name := strings.TrimSuffix(filepath.Base(t.File), filepath.Ext(t.File))
 		size := 0
 		for _, s := range t.Targets {
 			if s.MaxSize == 0 {
@@ -171,15 +170,28 @@ func unrealTexScript(model string, texs []TexSettingsTexture, targets []TexTarge
 				fmt.Fprintf(&b, "    # %s: %d px\n", s.Name, s.MaxSize)
 			}
 		}
-		fmt.Fprintf(&b, "    %s: {\n", texJSONString(name))
+		fmt.Fprintf(&b, "    %s: {\n", texJSONString(unrealTexName(t.File)))
 		fmt.Fprintf(&b, "        \"compression_settings\": unreal.TextureCompressionSettings.%s,\n", unrealTexCompression(t, targets))
 		fmt.Fprintf(&b, "        \"srgb\": %s,\n", map[bool]string{true: "True", false: "False"}[t.SRGB])
 		fmt.Fprintf(&b, "        \"lod_group\": unreal.TextureGroup.%s,\n", unrealTexGroups[t.Role])
 		fmt.Fprintf(&b, "        \"max_texture_size\": %d,\n", size)
 		b.WriteString("        \"mip_gen_settings\": unreal.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP,\n    },\n")
 	}
-	b.WriteString(`}
-
+	b.WriteString("}\n")
+	var composites []TexSettingsTexture
+	for _, t := range texs {
+		if t.SpecularAANormal != "" && t.specAANormalSize[0] >= t.Width && t.specAANormalSize[1] >= t.Height {
+			composites = append(composites, t)
+		}
+	}
+	if len(composites) > 0 {
+		b.WriteString("\n# Roughness textures whose mips fold in the variance of a normal map (specular anti-aliasing), by asset name: CompositeTexture is the normal map and CompositeTextureMode writes into green, glTF's roughness channel.\nCOMPOSITES = {\n")
+		for _, t := range composites {
+			fmt.Fprintf(&b, "    %s: %s,\n", texJSONString(unrealTexName(t.File)), texJSONString(unrealTexName(t.SpecularAANormal)))
+		}
+		b.WriteString("}\n")
+	}
+	b.WriteString(`
 
 def apply(root=ROOT):
     changed = 0
@@ -199,7 +211,37 @@ def apply(root=ROOT):
 
 apply()
 `)
+	if len(composites) > 0 {
+		b.WriteString(`
+
+def apply_composites(root=ROOT):
+    paths = {p.rsplit("/", 1)[-1].split(".")[0]: p for p in unreal.EditorAssetLibrary.list_assets(root, recursive=True)}
+    changed = 0
+    for name, normal in COMPOSITES.items():
+        if name not in paths or normal not in paths:
+            unreal.log_warning("kiln texsettings: %s or %s is not under %s" % (name, normal, root))
+            continue
+        asset = unreal.EditorAssetLibrary.load_asset(paths[name])
+        normal_asset = unreal.EditorAssetLibrary.load_asset(paths[normal])
+        if not isinstance(asset, unreal.Texture2D) or not isinstance(normal_asset, unreal.Texture2D):
+            continue
+        asset.set_editor_property("composite_texture", normal_asset)
+        asset.set_editor_property("composite_texture_mode", unreal.CompositeTextureMode.CTM_NORMAL_ROUGHNESS_TO_GREEN)
+        asset.set_editor_property("composite_power", 1.0)
+        unreal.EditorAssetLibrary.save_loaded_asset(asset)
+        changed += 1
+    unreal.log("kiln texsettings: set the composite texture of %d roughness texture(s)" % changed)
+
+
+apply_composites()
+`)
+	}
 	return []byte(b.String())
+}
+
+// unrealTexName is the asset name the texsettings script matches a texture file by.
+func unrealTexName(file string) string {
+	return strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 }
 
 // ---- Godot ----
@@ -246,5 +288,64 @@ func godotTexImport(t TexSettingsTexture, targets []TexTarget) []byte {
 	b.WriteString("[remap]\n\nimporter=\"texture\"\ntype=\"CompressedTexture2D\"\n\n[params]\n\n")
 	fmt.Fprintf(&b, "compress/mode=2\ncompress/high_quality=%t\ncompress/normal_map=%d\ncompress/channel_pack=%d\n", godotHighQuality(targets), normal, pack)
 	fmt.Fprintf(&b, "mipmaps/generate=true\nprocess/size_limit=%d\ndetect_3d/compress_to=0\n", size)
+	if t.SpecularAANormal != "" {
+		if res, ok := godotResPath(t.SpecularAANormal); ok {
+			// roughness/mode 3 is Green, glTF's roughness channel.
+			fmt.Fprintf(&b, "roughness/mode=3\nroughness/src_normal=%s\n", texJSONString(res))
+		}
+	}
 	return []byte(b.String())
+}
+
+// godotResPath is the res:// path of file in the Godot project whose project.godot is in a directory above it, which roughness/src_normal needs: the importer looks the normal map up with FileAccess::exists, which resolves a relative path against the editor's working directory rather than the texture.
+func godotResPath(file string) (string, bool) {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return "", false
+	}
+	for dir := filepath.Dir(abs); ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, "project.godot")); err == nil {
+			rel, err := filepath.Rel(dir, abs)
+			if err != nil {
+				return "", false
+			}
+			return "res://" + filepath.ToSlash(rel), true
+		}
+		if filepath.Dir(dir) == dir {
+			return "", false
+		}
+	}
+}
+
+// texSpecularAANotes says, for -specular-aa, what the engine does natively and which pairs it could not express.
+func texSpecularAANotes(engine string, texs []TexSettingsTexture) []string {
+	var paired []TexSettingsTexture
+	for _, t := range texs {
+		if t.SpecularAANormal != "" {
+			paired = append(paired, t)
+		}
+	}
+	if len(paired) == 0 {
+		return []string{"specular AA: no metallic-roughness texture has a normal map to pair"}
+	}
+	var notes []string
+	switch engine {
+	case TexEngineNSGo:
+		notes = append(notes, "specular AA: NSGo Game's image import settings have no roughness-from-normal option; bake it with kiln texmip -roughness-from-normal or kiln export -texture-format ktx2 -specular-aa")
+	case TexEngineUnity:
+		notes = append(notes, "specular AA: Unity's TextureImporter cannot fold a normal map's variance into roughness mips; bake it with kiln texmip -roughness-from-normal, or use HDRP Lit's Geometric Specular AA, a per-material screen-space filter")
+	case TexEngineUnreal:
+		for _, t := range paired {
+			if t.specAANormalSize[0] < t.Width || t.specAANormalSize[1] < t.Height {
+				notes = append(notes, fmt.Sprintf("specular AA: %s is smaller than %s, and Unreal's composite texture needs a normal map at least as large, so it is left out", t.SpecularAANormal, t.File))
+			}
+		}
+	case TexEngineGodot:
+		for _, t := range paired {
+			if _, ok := godotResPath(t.SpecularAANormal); !ok {
+				notes = append(notes, fmt.Sprintf("specular AA: no project.godot above %s, so roughness/src_normal cannot name it and %s keeps roughness/mode Detect, which Godot switches on itself when a 3D material samples the texture with a normal map", t.SpecularAANormal, t.File))
+			}
+		}
+	}
+	return notes
 }

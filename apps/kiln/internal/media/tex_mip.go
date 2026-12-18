@@ -23,6 +23,11 @@ type TexMipOptions struct {
 	MaxLevels   int     // maximum number of mip levels to generate (0 = full chain)
 	Prefix      string  // filename prefix for written levels (default "mip_")
 	StripPath   string  // optional PNG path packing all levels side-by-side horizontally
+	KTX2Path    string  // optional KTX2 path holding the whole chain as UASTC, which must reach 1x1 (TexMipFile only)
+
+	// RoughnessFromNormal names a normal map whose variance raises the roughness channel of every level after the first (ApplySpecularAA); the input is then filtered as linear data, ignoring SRGB (TexMipFile only).
+	RoughnessFromNormal string
+	Roughness           SpecularAAOptions // channel, smoothness and strength for RoughnessFromNormal; Wrap follows Wrap
 }
 
 // DefaultTexMipOptions returns standard game-engine mipmap defaults.
@@ -46,20 +51,27 @@ type TexMipLevel struct {
 	Height        int     `json:"height"`
 	Filename      string  `json:"filename,omitempty"`
 	AlphaCoverage float64 `json:"alphaCoverage,omitempty"`
+	// RoughnessRaise is the mean and RoughnessRaiseMax the largest roughness increase over the level's texels with RoughnessFromNormal.
+	RoughnessRaise    float64 `json:"roughnessRaise,omitempty"`
+	RoughnessRaiseMax float64 `json:"roughnessRaiseMax,omitempty"`
 }
 
 // TexMipReport summarizes a generated mipmap chain.
 type TexMipReport struct {
-	Input      string        `json:"input,omitempty"`
-	OutDir     string        `json:"outDir,omitempty"`
-	Strip      string        `json:"strip,omitempty"`
-	SrcWidth   int           `json:"srcWidth"`
-	SrcHeight  int           `json:"srcHeight"`
-	Filter     string        `json:"filter"`
-	SRGB       bool          `json:"srgb"`
-	NormalMap  bool          `json:"normalMap"`
-	LevelCount int           `json:"levelCount"`
-	Levels     []TexMipLevel `json:"levels"`
+	Input     string `json:"input,omitempty"`
+	OutDir    string `json:"outDir,omitempty"`
+	Strip     string `json:"strip,omitempty"`
+	SrcWidth  int    `json:"srcWidth"`
+	SrcHeight int    `json:"srcHeight"`
+	Filter    string `json:"filter"`
+	SRGB      bool   `json:"srgb"`
+	NormalMap bool   `json:"normalMap"`
+	KTX2      string `json:"ktx2,omitempty"`
+	// RoughnessFromNormal and RoughnessChannel (r, g, b or a) echo the specular anti-aliasing inputs.
+	RoughnessFromNormal string        `json:"roughnessFromNormal,omitempty"`
+	RoughnessChannel    string        `json:"roughnessChannel,omitempty"`
+	LevelCount          int           `json:"levelCount"`
+	Levels              []TexMipLevel `json:"levels"`
 }
 
 type tmipResolved struct {
@@ -178,40 +190,73 @@ func TexMip(img image.Image, opts TexMipOptions) ([]*image.NRGBA, TexMipReport, 
 	return images, report, nil
 }
 
-// TexMipFile decodes inPath, generates its mipmap chain, writes each level PNG to outDir,
-// and optionally writes a horizontal preview strip PNG to opts.StripPath.
+// TexMipFile decodes inPath, generates its mipmap chain, writes each level PNG to outDir when it is not empty and the chain to opts.KTX2Path when that is not, and optionally writes a horizontal preview strip PNG to opts.StripPath. With opts.RoughnessFromNormal it raises the roughness of every level after the first from that normal map's variance first.
 func TexMipFile(inPath, outDir string, opts TexMipOptions) (TexMipReport, error) {
 	if strings.TrimSpace(inPath) == "" {
 		return TexMipReport{}, fmt.Errorf("media: input path is empty")
 	}
-	if strings.TrimSpace(outDir) == "" {
+	ktx2Path := strings.TrimSpace(opts.KTX2Path)
+	if strings.TrimSpace(outDir) == "" && ktx2Path == "" {
 		return TexMipReport{}, fmt.Errorf("media: output directory is empty")
 	}
-
-	f, err := os.Open(inPath)
-	if err != nil {
-		return TexMipReport{}, fmt.Errorf("media: open %s: %w", inPath, err)
+	normalPath := strings.TrimSpace(opts.RoughnessFromNormal)
+	if normalPath != "" {
+		if opts.NormalMap {
+			return TexMipReport{}, fmt.Errorf("media: the roughness map of roughness-from-normal is not a normal map")
+		}
+		if opts.AlphaCutout > 0 && opts.Roughness.Channel == 3 {
+			return TexMipReport{}, fmt.Errorf("media: alpha-cutout and a roughness channel of alpha both rewrite alpha")
+		}
+		opts.SRGB = false
 	}
-	defer f.Close()
 
-	img, _, err := image.Decode(f)
+	img, err := tmipDecodeFile(inPath)
 	if err != nil {
-		return TexMipReport{}, fmt.Errorf("media: decode %s: %w", inPath, err)
+		return TexMipReport{}, err
 	}
-
 	mips, report, err := TexMip(img, opts)
 	if err != nil {
 		return TexMipReport{}, err
 	}
-
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return TexMipReport{}, fmt.Errorf("media: create output directory %s: %w", outDir, err)
-	}
-	for i, mipImg := range mips {
-		dst := filepath.Join(outDir, report.Levels[i].Filename)
-		if err := WritePNG(dst, mipImg); err != nil {
+	if normalPath != "" {
+		normal, err := tmipDecodeFile(normalPath)
+		if err != nil {
 			return TexMipReport{}, err
 		}
+		aa := opts.Roughness
+		aa.Wrap = opts.Wrap
+		stats, err := ApplySpecularAA(mips, normal, aa)
+		if err != nil {
+			return TexMipReport{}, err
+		}
+		for _, st := range stats {
+			report.Levels[st.Level].RoughnessRaise = st.Mean
+			report.Levels[st.Level].RoughnessRaiseMax = st.Max
+		}
+		report.RoughnessFromNormal = normalPath
+		report.RoughnessChannel = string("rgba"[aa.Channel])
+	}
+
+	if outDir != "" {
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return TexMipReport{}, fmt.Errorf("media: create output directory %s: %w", outDir, err)
+		}
+		for i, mipImg := range mips {
+			dst := filepath.Join(outDir, report.Levels[i].Filename)
+			if err := WritePNG(dst, mipImg); err != nil {
+				return TexMipReport{}, err
+			}
+		}
+	}
+	if ktx2Path != "" {
+		data, err := EncodeBasisKTX2Levels(mips, report.SRGB)
+		if err != nil {
+			return TexMipReport{}, fmt.Errorf("media: %s: %w (KTX2 needs the full chain: min-size 1 and no max-levels)", ktx2Path, err)
+		}
+		if err := WriteFile(ktx2Path, data); err != nil {
+			return TexMipReport{}, err
+		}
+		report.KTX2 = ktx2Path
 	}
 
 	stripPath := strings.TrimSpace(opts.StripPath)
@@ -229,6 +274,19 @@ func TexMipFile(inPath, outDir string, opts TexMipOptions) (TexMipReport, error)
 	report.Input = inPath
 	report.OutDir = outDir
 	return report, nil
+}
+
+func tmipDecodeFile(path string) (image.Image, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("media: open %s: %w", path, err)
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("media: decode %s: %w", path, err)
+	}
+	return img, nil
 }
 
 func tmipResolveOptions(opts TexMipOptions) (tmipResolved, error) {
