@@ -23,7 +23,7 @@ import (
 // smokesimCommand bakes a Mantaflow-style smoke and fire simulation into a flipbook sprite sheet.
 var smokesimCommand = &command{
 	name:    "smokesim",
-	summary: "Simulate Blender-style smoke and fire (Mantaflow gas domain) and bake it into a flipbook sprite sheet with an atlas, normals and motion vectors",
+	summary: "Simulate Blender-style smoke and fire (Mantaflow gas domain) and bake it into a flipbook sprite sheet with an atlas, normals, motion vectors and six-way lightmaps",
 	define:  defineSmokesim,
 }
 
