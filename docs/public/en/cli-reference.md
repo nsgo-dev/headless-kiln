@@ -4471,6 +4471,27 @@ kiln physprop [flags] <model.glb>
 | `-o model.glb` |  | output model.glb (default out/\<name>-physprop.glb), with \<name>.physprop.json beside it |
 | `-out-dir directory` |  | directory for the engine files (default: the output model's directory) |
 
+## kiln acoustics
+
+Prepare a level for game audio: an acoustic mesh with Steam Audio materials, rooms with their RT60, reverb zones and doorway portals for Steam Audio, Wwise, Godot, Unity and Unreal.
+
+```sh
+kiln acoustics [flags] <level.scene.yaml|model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-cell-size metres` | `0.5` | voxel edge in metres the rooms and doorways are found at |
+| `-drop-smaller-than metres` | `0.3` | leave out of the acoustic mesh every connected piece whose bounds are under this many metres on all three axes (0 keeps all) |
+| `-engine engines` |  | engines, separated by commas, to write files for: steamaudio (the mesh as OBJ and its materials' absorption, scattering and transmission), wwise (AkRoom and AkPortal placements with reverb aux bus suggestions), godot (Area3D reverb zones and their audio bus layout), unity (AudioReverbZone settings and an editor script adding them) or unreal (ReverbEffect and AudioVolume settings and a script placing them) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material-map glob=preset` |  | glob=preset pairs separated by commas, such as 'Wall\*=plaster,Rug\*=carpet', that give the materials whose names match an acoustic preset (generic, brick, concrete, ceramic, gravel, carpet, glass, plaster, wood, metal, rock), ahead of their surface type |
+| `-max-error metres` | `0.1` | how far in metres simplifying the acoustic mesh may move a surface |
+| `-max-portal-width metres` | `4` | widest doorway in metres; a wider opening joins two spaces into one room |
+| `-min-portal-width metres` | `0.6` | narrowest doorway in metres |
+| `-out-dir directory` | `out` | output directory for \<level>.acoustics.json, the acoustic mesh \<level>.acoustics.glb, the debug model \<level>.acoustics-debug.glb and the engine files |
+
 ## kiln camp
 
 Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles.
