@@ -96,6 +96,7 @@ func defineTintmask(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&size, "size", 1024, "mask and base texture size `N` (power of two in 64..4096)")
 	fs.IntVar(&margin, "margin", 4, "how many `texels` (0..64) the regions grow into the UV padding, so mips do not bleed across seams")
 	fs.Var(&presets, "preset", "named `palette` name=#rrggbb,... giving the r, g, b and a colours in order (an empty entry keeps the default); repeatable")
+	// NSGo Game's PBR material has no tint mask yet: https://github.com/nsgo-dev/nsgo-game/issues/4100
 	fs.BoolVar(&variants, "variants", false, "also write each palette's recoloured base colour, <model>_<preset>_basecolor.png, for materials without a tint mask such as NSGo Game's")
 	fs.StringVar(&preview, "preview", "", "optional PNG `file` showing the original model, then the tinted model with the default palette and each preset, side by side, rendered on the CPU")
 	fs.StringVar(&out, "o", "", "output `directory` (default out/<model>-tint)")
