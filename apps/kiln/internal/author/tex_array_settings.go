@@ -79,6 +79,7 @@ func texArrayNotes(engine string, texs []TexSettingsTexture, targets []TexTarget
 	var notes []string
 	switch engine {
 	case TexEngineNSGo:
+		// https://github.com/nsgo-dev/nsgo-game/issues/4095
 		notes = append(notes, "NSGo Game has no texture arrays: its import settings have no array shape and its KTX2 loader rejects layerCount > 1, so the sidecar imports the sheet as one 2D texture")
 		notes = append(notes, texSettingsNotes(engine, texs, targets)...)
 	case TexEngineUnity:

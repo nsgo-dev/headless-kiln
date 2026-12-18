@@ -82,6 +82,7 @@ func defineTexArray(a *app, fs *flag.FlagSet) func([]string) error {
 		switch strings.ToLower(filepath.Ext(out)) {
 		case ".png":
 		case ".ktx2":
+			// NSGo Game's ktx2 package has no texture arrays: https://github.com/nsgo-dev/nsgo-game/issues/4095
 			return usagef("-o %s: NSGo Game's ktx2 package writes layerCount 0 and its loader rejects layerCount > 1 (pkg/ktx2 container.go), so kiln cannot write a KTX2 texture array; write a .png sheet instead", out)
 		default:
 			return usagef("-o must end in .png, got %q", out)
