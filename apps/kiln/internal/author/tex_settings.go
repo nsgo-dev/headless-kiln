@@ -113,6 +113,20 @@ type TexSettingsOptions struct {
 	Preview bool
 	// SpecularAA turns on each engine's import-time equivalent of kiln texmip -roughness-from-normal for every metallic-roughness texture with a normal map to pair (scene.GLBSpecularAAPairs), where the engine has one.
 	SpecularAA bool
+	// Array makes the paths PNG or JPEG sheets that each engine imports as a 2D texture array, instead of models.
+	Array *TexArray
+	// Role is the role of an array sheet: TexRoleColor when empty.
+	Role string
+	// NoMipmaps turns mipmap generation off; array sheets only.
+	NoMipmaps bool
+}
+
+// TexArray is the grid of slices in a texture array sheet, cut row by row from the top left.
+type TexArray struct {
+	Columns int `json:"columns"`
+	Rows    int `json:"rows"`
+	// LayerFiles are the image of each slice in order, the source textures Unreal builds a Texture2DArray from; without them no Unreal script is written.
+	LayerFiles []string `json:"layerFiles,omitempty"`
 }
 
 // TexSettingsReport is what TexSettings found and wrote.
@@ -150,6 +164,9 @@ type TexSettingsTexture struct {
 	// SpecularAANormal is the normal map file whose variance the engine is set to fold into this texture's roughness mips, with -specular-aa.
 	SpecularAANormal string `json:"specularAANormal,omitempty"`
 	specAANormalSize [2]int
+	// Array is the slice grid when the texture is a texture array sheet.
+	Array  *TexArray `json:"array,omitempty"`
+	noMips bool
 }
 
 // TexTargetSetting is a texture's format and size on one target.
@@ -186,6 +203,9 @@ func TexSettings(paths []string, opts TexSettingsOptions) (TexSettingsReport, er
 		if targets, err = ParseTexTargets(DefaultTexTargets); err != nil {
 			return TexSettingsReport{}, err
 		}
+	}
+	if opts.Array != nil {
+		return texArraySettings(paths, engine, targets, opts)
 	}
 	models, err := texSettingsModels(paths)
 	if err != nil {
@@ -461,6 +481,19 @@ func texSettingsPreview(t *TexSettingsTexture) error {
 // texSettingsWrite writes the engine's settings files for the textures of one model and returns their paths.
 func texSettingsWrite(engine, model string, texs []TexSettingsTexture, targets []TexTarget) ([]string, error) {
 	var written []string
+	if engine == TexEngineUnreal && len(texs) > 0 && texs[0].Array != nil {
+		for _, t := range texs {
+			if len(t.Array.LayerFiles) == 0 {
+				continue
+			}
+			p := strings.TrimSuffix(t.File, filepath.Ext(t.File)) + "_texarray.py"
+			if err := media.WriteFile(p, unrealTexArrayScript(t, targets)); err != nil {
+				return nil, err
+			}
+			written = append(written, p)
+		}
+		return written, nil
+	}
 	if engine == TexEngineUnreal {
 		if len(texs) == 0 {
 			return nil, nil
@@ -503,7 +536,7 @@ func nsgoTexImage(f *importsettings.File, t TexSettingsTexture, targets []TexTar
 		f.Image = &importsettings.Image{}
 	}
 	im := f.Image
-	srgb, mips := t.SRGB, true
+	srgb, mips := t.SRGB, !t.noMips
 	base := t.Targets[0]
 	im.Format, im.MaxSize, im.SRGB, im.Mipmaps = base.Format, base.MaxSize, &srgb, &mips
 	for _, tg := range texTargetPlatforms {

@@ -9,12 +9,15 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/world3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 const eightLayerRules = ",,,,e=0-0.3:0-1,f=0.3-0.6:0-1,g=0.6-1:0-0.5,h=0-1:0.5-1"
@@ -264,6 +267,72 @@ func TestTerrainExportKeepsOtherOutputsAndIsDeterministic(t *testing.T) {
 	for name, data := range a {
 		if !bytes.Equal(data, b[name]) {
 			t.Fatalf("%s differs between runs", name)
+		}
+	}
+}
+
+func TestTerrainExportLayerArrayMatchesWeightOrder(t *testing.T) {
+	dir := t.TempDir()
+	doc := runTerrainExport(t, "-res", "33", "-export", "unity", "-out-dir", dir, "-layer-biome", "desert", "-layer-array")
+	la := doc.Export.LayerArray
+	if la == nil || la.Columns != 4 || la.Rows != 1 || la.LayerSize != media.DefaultSplatLayerSize {
+		t.Fatalf("layer array report: %+v", la)
+	}
+	if !slices.Equal(la.Layers, doc.Export.Layers) || !slices.Equal(la.Layers, []string{"sand", "sandstone", "dry_clay", "gravel"}) {
+		t.Fatalf("array layers %v, weight layers %v", la.Layers, doc.Export.Layers)
+	}
+	mats, err := media.GenerateBiomeLayers(media.SplatBiomeDesert, media.DefaultSplatLayerSize, media.DefaultSplatSeed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []struct {
+		file string
+		pick func(media.SplatMaterialLayer) *image.NRGBA
+	}{
+		{la.Albedo, func(l media.SplatMaterialLayer) *image.NRGBA { return l.Albedo }},
+		{la.Normal, func(l media.SplatMaterialLayer) *image.NRGBA { return l.Normal }},
+		{la.ORM, func(l media.SplatMaterialLayer) *image.NRGBA { return l.ORM }},
+	} {
+		sheet := decodeExportPNG(t, filepath.Join(dir, s.file))
+		for i := range la.Layers {
+			got, err := media.TexArrayLayer(sheet, la.Columns, la.Rows, i)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := s.pick(mats[i])
+			b := got.Bounds()
+			for y := 0; y < b.Dy(); y++ {
+				for x := 0; x < b.Dx(); x++ {
+					if !sameRGBA(got.At(b.Min.X+x, b.Min.Y+y), want.At(x, y)) {
+						t.Fatalf("%s slice %d (%s) differs from the biome layer at (%d,%d)", s.file, i, la.Layers[i], x, y)
+					}
+				}
+			}
+		}
+	}
+	// Without -layer-array the export is unchanged.
+	plain := t.TempDir()
+	base := runTerrainExport(t, "-res", "33", "-export", "unity", "-out-dir", plain, "-layer-biome", "desert")
+	if base.Export.LayerArray != nil || len(doc.Export.Files) != len(base.Export.Files)+3 {
+		t.Fatalf("files with arrays %d, without %d", len(doc.Export.Files), len(base.Export.Files))
+	}
+	for _, f := range base.Export.Files {
+		if !bytes.Equal(readFile(t, filepath.Join(plain, f.Name)), readFile(t, filepath.Join(dir, f.Name))) {
+			t.Errorf("%s changed with -layer-array", f.Name)
+		}
+	}
+}
+
+func TestTerrainExportLayerArrayNeedsBiomeTextures(t *testing.T) {
+	dir := t.TempDir()
+	for _, args := range [][]string{
+		{"-export", "nsgo", "-out-dir", dir, "-layer-array"},
+		{"-export", "nsgo", "-out-dir", dir, "-layer-rules", eightLayerRules, "-layer-array"},
+		{"-o", filepath.Join(dir, "t.glb"), "-layer-array"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"terrain", "-res", "33"}, args...), nil, &stdout, &stderr); code != ExitUsage {
+			t.Errorf("%v: exit %d, want usage: %s", args, code, stderr.String())
 		}
 	}
 }
