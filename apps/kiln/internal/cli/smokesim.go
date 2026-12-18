@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
@@ -113,7 +114,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&flameIntensity, "flame-intensity", 5, "flame glow per metre (>= 0)")
 	fs.BoolVar(&normals, "normals", false, "also write a _normal.png sheet of view-space normals from the density gradient")
 	fs.BoolVar(&motion, "motion-vectors", false, "also write a _motion.png sheet of screen-space motion, R and G = 0.5 + offset right and down per frame / (2 * -motion-range)")
-	fs.Float64Var(&motionRange, "motion-range", 0.1, "per-frame offset, as a fraction of the frame, at the edge of the motion encoding (> 0)")
+	fs.Float64Var(&motionRange, "motion-range", motionvec.DefaultRange, "per-frame offset, as a fraction of the frame, at the edge of the motion encoding (> 0)")
 	fs.BoolVar(&loop, "loop", false, "simulate -loop-frames more frames and crossfade them into the first, so the sheet loops")
 	fs.IntVar(&loopN, "loop-frames", 0, "frames crossfaded by -loop (default a quarter of -frames)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -255,7 +256,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 		sheet := spritesheet.Flipbook(color, normal, mv, spritesheet.FlipbookOptions{
-			Name: "smoke", Image: filepath.Base(out), Cols: cols, FPS: fps, Loop: loop, PivotX: baked.PivotX, PivotY: baked.PivotY,
+			Name: "smoke", Image: filepath.Base(out), Cols: cols, FPS: fps, Loop: loop, PivotX: baked.PivotX, PivotY: baked.PivotY, MotionRange: motionRange,
 		})
 		doc := smokesimResult{
 			result:      result{Version: jsonVersion, Command: "smokesim", Diagnostics: []diag.Diagnostic{}},
