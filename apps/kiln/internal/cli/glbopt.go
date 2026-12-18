@@ -182,7 +182,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if outBytes, err = carryVariants(inPath, outBytes, &doc.Diagnostics); err != nil {
 			return fmt.Errorf("glbopt: %w", err)
 		}
-		outBytes, written, err := scene.RepackGLBLODs(outBytes, lods)
+		outBytes, _, err = scene.RepackGLBLODs(outBytes, lods)
 		if err != nil {
 			return err
 		}
@@ -203,7 +203,7 @@ func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		if doc.ImportSidecar, err = writeGLBOptLODSidecar(inPath, out, lods, written.FirstChain()); err != nil {
+		if doc.ImportSidecar, err = writeGLBOptLODSidecar(inPath, out, lods); err != nil {
 			return err
 		}
 		author.EvaluateGLBOptBudget(&rep, bytesBefore, len(outBytes), opts)

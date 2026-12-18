@@ -183,10 +183,8 @@ const (
 	// kiln mirror, meshmirror, symmetrize and meshsymmetry on a skinned mesh
 	CodeMirrorBonesUnpaired = "mirror-bones-unpaired"
 	// kiln mesh and kiln bakemaps -lods
-	CodeLODSkipped       = "lod-skipped"
-	CodeLODTargetMissed  = "lod-target-missed"
-	CodeLODFirstNodeOnly = "lod-first-node-only"
-	CodeLODSceneSiblings = "lod-scene-siblings"
+	CodeLODSkipped      = "lod-skipped"
+	CodeLODTargetMissed = "lod-target-missed"
 	// kiln rig
 	CodeRigFitFailed          = "rig-fit-failed"
 	CodeRigLandmarkEstimated  = "rig-landmark-estimated"

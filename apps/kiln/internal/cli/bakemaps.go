@@ -765,16 +765,15 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			outBytes, thresholds, chains, layoutDiags, err := layoutLODChain(lodPath, outBytes, sib.Nodes, len(lodRatios), lodLayout)
+			outBytes, thresholds, _, err := layoutLODChain(lodPath, outBytes, sib.Nodes, len(lodRatios), lodLayout)
 			if err != nil {
 				return err
 			}
 			doc.Diagnostics = append(doc.Diagnostics, lodSiblingDiagnostics(lodPath, sib)...)
-			doc.Diagnostics = append(doc.Diagnostics, layoutDiags...)
 			if err := media.WriteFile(lodPath, outBytes); err != nil {
 				return err
 			}
-			if err := finishLODChain(a, lodPath, len(outBytes), stats, thresholds, chains.FirstChain(), &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
+			if err := finishLODChain(a, lodPath, len(outBytes), stats, thresholds, &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
 				return err
 			}
 		} else {

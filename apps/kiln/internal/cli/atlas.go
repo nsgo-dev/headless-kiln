@@ -175,9 +175,8 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fmt.Errorf("atlas export: %w", err)
 		}
-		var written scene.GLBLODReport
 		if len(lods.Bases) > 0 {
-			if glbBytes, written, err = scene.RepackGLBLODs(glbBytes, lods); err != nil {
+			if glbBytes, _, err = scene.RepackGLBLODs(glbBytes, lods); err != nil {
 				return fmt.Errorf("atlas export: %w", err)
 			}
 		}
@@ -185,7 +184,7 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if len(lods.Bases) > 0 {
-			if doc.ImportSidecar, err = writeGLBOptLODSidecar(modelPath, out, lods, written.FirstChain()); err != nil {
+			if doc.ImportSidecar, err = writeGLBOptLODSidecar(modelPath, out, lods); err != nil {
 				return err
 			}
 		}
@@ -203,7 +202,7 @@ func defineAtlas(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// loadAtlasInput is loadMeshInput for kiln atlas. NSGo Game loads <node>_LOD<n> chains into Part.LODs, which BuildMaterialAtlas maps onto the atlas with their part, but not MSFT_lod alternates (https://github.com/nsgo-dev/nsgo-game/issues/3918): a .glb with those loads as kiln glbopt loads it, each level a drawable of its own, and its levels become Part.LODs again (scene.PackLODDrawables). It returns the chains the file held, whose MSFT_lod layout and screen coverage the written file keeps, with a warning for each chain whose levels could not follow their part.
+// loadAtlasInput is loadMeshInput for kiln atlas. NSGo Game loads <node>_LOD<n> chains and, since https://github.com/nsgo-dev/nsgo-game/issues/3918, MSFT_lod alternates into Part.LODs, which BuildMaterialAtlas maps onto the atlas with their part, pairing a level's parts with its finest node's by position whatever their materials: a .glb with MSFT_lod alternates loads as kiln glbopt loads it instead, each level a drawable of its own, and its levels become Part.LODs again (scene.PackLODDrawables) only where their parts use the same materials and skin. It returns the chains the file held, whose MSFT_lod layout and screen coverage the written file keeps, with a warning for each chain whose levels could not follow their part.
 func loadAtlasInput(path string) (*scene.Scene, []diag.Diagnostic, scene.GLBLODChains, error) {
 	var none scene.GLBLODChains
 	if !strings.EqualFold(filepath.Ext(path), ".glb") {
