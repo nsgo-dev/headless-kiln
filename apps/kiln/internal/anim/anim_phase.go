@@ -87,7 +87,7 @@ func ShiftAnimPhaseGLB(inPath, outPath string, opts AnimPhaseOptions) (AnimPhase
 		return rep, fmt.Errorf("animphase: read input: %w", err)
 	}
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animphase: load glb: %w", err)
 	}
@@ -163,7 +163,7 @@ func ShiftAnimPhaseGLB(inPath, outPath string, opts AnimPhaseOptions) (AnimPhase
 	if err != nil {
 		return rep, fmt.Errorf("animphase: repack glb: %w", err)
 	}
-	if _, err := loadGLB(outGLB); err != nil {
+	if _, err := gltf.Load(outGLB, nil); err != nil {
 		return rep, fmt.Errorf("animphase: verify output glb: %w", err)
 	}
 	if err := aphsWriteFileAtomic(outPath, outGLB); err != nil {

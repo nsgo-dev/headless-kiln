@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
@@ -626,7 +627,7 @@ func rigchkSeverityRank(s RigCheckSeverity) int {
 }
 
 func rigchkDetectHumanoid(rawData []byte, doc *rigchkDoc, uniqueJoints map[int]bool) *RigHumanoidCoverage {
-	if gdoc, err := loadGLB(rawData); err == nil {
+	if gdoc, err := gltf.Load(rawData, nil); err == nil {
 		if bm, err := DetectRigBoneMap(gdoc); err == nil {
 			return &RigHumanoidCoverage{
 				DetectedConvention: bm.DetectedConvention,

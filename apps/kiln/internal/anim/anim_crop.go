@@ -113,7 +113,7 @@ func CropAnimGLBBytes(glb []byte, opts AnimCropOptions) ([]byte, AnimCropReport,
 		return nil, rep, fmt.Errorf("animcrop: end (%g) must be > start (%g)", opts.End, opts.Start)
 	}
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animcrop: load glb: %w", err)
 	}
@@ -196,7 +196,7 @@ func CropAnimGLBBytes(glb []byte, opts AnimCropOptions) ([]byte, AnimCropReport,
 	if err != nil {
 		return nil, rep, fmt.Errorf("animcrop: repack glb: %w", err)
 	}
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animcrop: verify output glb: %w", err)
 	}

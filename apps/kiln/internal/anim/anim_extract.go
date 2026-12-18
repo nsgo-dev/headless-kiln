@@ -93,7 +93,7 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 	if err != nil {
 		return rep, fmt.Errorf("animextract: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animextract: load glb: %w", err)
 	}
@@ -220,7 +220,7 @@ func ExtractAnimGLB(inPath, outPath string, opts AnimExtractOptions) (AnimExtrac
 		return rep, fmt.Errorf("animextract: repack glb: %w", err)
 	}
 
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animextract: verify output glb: %w", err)
 	}

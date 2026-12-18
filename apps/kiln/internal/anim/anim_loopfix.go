@@ -115,7 +115,7 @@ func FixAnimLoopGLBBytes(glb []byte, opts AnimLoopFixOptions) ([]byte, AnimLoopF
 		return nil, rep, err
 	}
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animloopfix: load glb: %w", err)
 	}
@@ -194,7 +194,7 @@ func FixAnimLoopGLBBytes(glb []byte, opts AnimLoopFixOptions) ([]byte, AnimLoopF
 	if err != nil {
 		return nil, rep, fmt.Errorf("animloopfix: repack glb: %w", err)
 	}
-	if _, err := loadGLB(outGLB); err != nil {
+	if _, err := gltf.Load(outGLB, nil); err != nil {
 		return nil, rep, fmt.Errorf("animloopfix: verify output glb: %w", err)
 	}
 

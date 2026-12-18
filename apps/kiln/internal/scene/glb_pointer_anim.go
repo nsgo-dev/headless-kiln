@@ -164,7 +164,7 @@ type PointerAnimationReport struct {
 var accessorTypes = [...]string{1: "SCALAR", 2: "VEC2", 3: "VEC3", 4: "VEC4"}
 
 // WritePointerAnimationGLB adds tracks to the clip named clip of glb, creating it when the file has none by that name, as glTF channels whose target path is "pointer" with a KHR_animation_pointer JSON pointer, the way Blender's glTF exporter writes animated material, light and camera properties. A property the file leaves out is written with the value glTF assumes for it, and a texture transform or emissive strength adds its extension to the material, so every pointer resolves and the still model looks the same. The clip's other channels, the other clips and the rest of the file are kept; a channel the clip already has for the same pointer is replaced, its old accessors left unreferenced.
-// The pointer channels are patched into the JSON because NSGo Game can neither write nor load them; move to it once https://github.com/nsgo-dev/nsgo-game/issues/4033 lands. gltf.Load refuses any channel whose target path is not translation, rotation, scale or weights, so scenes load the file this returns through pointerFS, which sets the channels aside, and code calling gltf.Load on it directly fails.
+// The pointer channels are patched into the JSON because this edits an existing file in place: NSGo Game's ExportGLB rebuilds a file from a model, renumbering its materials, lights and cameras, and writes pointer channels with LINEAR interpolation only and never for lights.
 func WritePointerAnimationGLB(glb []byte, clip string, tracks []PointerTrack) ([]byte, PointerAnimationReport, error) {
 	rep := PointerAnimationReport{Clip: clip}
 	if strings.TrimSpace(clip) == "" {

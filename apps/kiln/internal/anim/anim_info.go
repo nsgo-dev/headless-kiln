@@ -93,7 +93,7 @@ func InspectAnimGLB(inPath string, opts AnimInfoOptions) (AnimInfoReport, error)
 	if err != nil {
 		return rep, fmt.Errorf("animinfo: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(raw)
+	doc, err := gltf.Load(raw, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animinfo: load glb: %w", err)
 	}

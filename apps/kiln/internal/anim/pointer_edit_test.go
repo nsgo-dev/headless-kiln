@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
 )
 
 // TestPointerSpansLeavePlainRepackUnchanged checks that the pointer spans and drops the edits pass to asliceRepackGLB change nothing in a GLB without pointer channels.
 func TestPointerSpansLeavePlainRepackUnchanged(t *testing.T) {
 	for _, cubic := range []bool{false, true} {
 		glb := arevBuildTestGLB(t, cubic, true)
-		doc, err := loadGLB(glb)
+		doc, err := gltf.Load(glb, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

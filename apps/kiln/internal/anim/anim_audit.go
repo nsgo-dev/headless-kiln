@@ -689,7 +689,7 @@ func aaudAvailableClipNames(doc *aaudDoc) []string {
 }
 
 func aaudLoadGLB(raw []byte) (*aaudDoc, error) {
-	gdoc, err := loadGLB(raw)
+	gdoc, err := gltf.Load(raw, nil)
 	if err == nil {
 		return aaudFromGLTFDoc(gdoc), nil
 	}

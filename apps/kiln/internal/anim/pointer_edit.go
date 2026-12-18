@@ -8,15 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/gltf"
-
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
-
-// loadGLB is gltf.Load for the GLBs the anim edits read and write, which may carry the KHR_animation_pointer channels kiln matanim writes: NSGo Game refuses those (https://github.com/nsgo-dev/nsgo-game/issues/4033), so they are set aside first and asliceRepackGLB carries them over. A GLB without them loads as it is. Use gltf.Load again once NSGo Game loads these channels.
-func loadGLB(glb []byte) (*gltf.Document, error) {
-	return gltf.Load(scene.StripPointerGLB(glb), nil)
-}
 
 // pointerSpan places the pointer channel keys of source animation Anim in [From, To] at At+Scale*(t-From) on a rewritten clip's timeline; a negative Scale reverses them.
 type pointerSpan struct {
@@ -34,7 +27,7 @@ type asliceSourcePointers struct {
 func (p *asliceSourcePointers) of(glb []byte, ai int) ([]scene.PointerChannel, error) {
 	if !p.read {
 		p.read = true
-		_, chans, err := scene.SplitPointerGLB(glb)
+		chans, err := scene.PointerChannelsGLB(glb)
 		if err != nil {
 			return nil, err
 		}
@@ -83,7 +76,7 @@ func (p *asliceSourcePointers) forEntry(glb []byte, doc map[string]json.RawMessa
 		if edit == "" {
 			edit = "this edit"
 		}
-		return nil, fmt.Sprintf("clip %q drops %s, which %s does not retime (nsgo-game#4033)", name, pointerCount(len(src)), edit), nil
+		return nil, fmt.Sprintf("clip %q drops %s, which %s does not retime", name, pointerCount(len(src)), edit), nil
 	}
 	var out []scene.PointerChannel
 	if entry.Pointers == nil {

@@ -88,7 +88,7 @@ func MirrorAnimXGLB(inPath, outPath string, opts AnimMirrorXOptions) (AnimMirror
 func MirrorAnimXGLBBytes(in []byte, opts AnimMirrorXOptions) ([]byte, AnimMirrorXReport, error) {
 	var rep AnimMirrorXReport
 
-	doc, err := loadGLB(in)
+	doc, err := gltf.Load(in, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animmirrorx: load glb: %w", err)
 	}
@@ -160,7 +160,7 @@ func MirrorAnimXGLBBytes(in []byte, opts AnimMirrorXOptions) ([]byte, AnimMirror
 	if err != nil {
 		return nil, rep, fmt.Errorf("animmirrorx: repack glb: %w", err)
 	}
-	if _, err := loadGLB(outGLB); err != nil {
+	if _, err := gltf.Load(outGLB, nil); err != nil {
 		return nil, rep, fmt.Errorf("animmirrorx: verify output glb: %w", err)
 	}
 

@@ -123,7 +123,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: load glb: %w", err)
 	}
@@ -178,7 +178,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: repack glb: %w", err)
 	}
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animconcat: verify output glb: %w", err)
 	}

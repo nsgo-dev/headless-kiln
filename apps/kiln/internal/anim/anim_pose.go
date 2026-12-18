@@ -167,7 +167,7 @@ func ExtractAnimPoseGLB(inPath, outPath string, opts AnimPoseOptions) (AnimPoseR
 	if err != nil {
 		return rep, fmt.Errorf("animpose: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animpose: load glb: %w", err)
 	}
@@ -289,7 +289,7 @@ func ExtractAnimPoseGLB(inPath, outPath string, opts AnimPoseOptions) (AnimPoseR
 		}
 	}
 
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animpose: verify output glb: %w", err)
 	}

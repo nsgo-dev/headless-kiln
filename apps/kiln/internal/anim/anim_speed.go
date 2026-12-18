@@ -89,7 +89,7 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		return rep, fmt.Errorf("animspeed: read input: %w", err)
 	}
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animspeed: load glb: %w", err)
 	}
@@ -216,7 +216,7 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 	if err != nil {
 		return rep, fmt.Errorf("animspeed: repack glb: %w", err)
 	}
-	if _, err := loadGLB(outGLB); err != nil {
+	if _, err := gltf.Load(outGLB, nil); err != nil {
 		return rep, fmt.Errorf("animspeed: verify output glb: %w", err)
 	}
 	if err := aspdWriteFileAtomic(outPath, outGLB); err != nil {

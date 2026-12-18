@@ -139,7 +139,7 @@ func ParseAnimSplitSpecs(spec string) ([]AnimSplitSpec, error) {
 
 // ListGLBAnimClips inspects a binary glTF (.glb) and returns metadata for every animation clip.
 func ListGLBAnimClips(glb []byte) (AnimClipReport, error) {
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return AnimClipReport{}, fmt.Errorf("animclip: load glb: %w", err)
 	}
@@ -179,7 +179,7 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 		}
 	}
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animclip: load glb: %w", err)
 	}
@@ -298,7 +298,7 @@ func ProcessGLBAnimClips(glb []byte, opts AnimClipOptions) ([]byte, AnimClipRepo
 		return nil, rep, fmt.Errorf("animclip: repack glb: %w", err)
 	}
 
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animclip: verify output glb: %w", err)
 	}

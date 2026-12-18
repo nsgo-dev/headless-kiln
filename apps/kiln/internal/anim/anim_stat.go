@@ -123,7 +123,7 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 	if err != nil {
 		return rep, fmt.Errorf("animstat: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animstat: load glb: %w", err)
 	}

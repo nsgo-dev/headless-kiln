@@ -70,7 +70,7 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 	if err != nil {
 		return rep, fmt.Errorf("animreverse: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animreverse: load glb: %w", err)
 	}
@@ -165,7 +165,7 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 	if err != nil {
 		return rep, fmt.Errorf("animreverse: repack glb: %w", err)
 	}
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animreverse: verify output glb: %w", err)
 	}
