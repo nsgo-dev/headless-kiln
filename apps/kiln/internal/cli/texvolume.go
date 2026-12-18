@@ -333,13 +333,13 @@ func encodeTexvolume(p texvolumePlan, format string) (texvolumeTexture, []byte, 
 	if err != nil {
 		return tex, nil, err
 	}
-	unrealComp := "Masks (no sRGB)"
+	unrealComp := "Masks"
 	if len(vals) == 1 {
 		unrealComp = "Grayscale"
 	}
 	if is2D {
 		tex.Unity = "A 2D texture: import with sRGB off, Wrap Mode Repeat and Compression None to keep 16 bits"
-		tex.Unreal = fmt.Sprintf("A 2D texture: import with sRGB off, Compression Settings %s (HDR keeps all 16 bits) and Tiling Wrap", unrealComp)
+		tex.Unreal = fmt.Sprintf("A 2D texture: import with sRGB off, Compression Settings %s, or HDR to keep all 16 bits, and Tiling Wrap", unrealComp)
 		return tex, data, nil
 	}
 	tex.Atlas = &sdfAtlas{Columns: columns, Rows: rows, TileWidth: p.dims[0], TileHeight: p.dims[1]}
@@ -347,7 +347,7 @@ func encodeTexvolume(p texvolumePlan, format string) (texvolumeTexture, []byte, 
 	if extra := columns*rows - p.dims[2]; extra > 0 {
 		tex.Unity += fmt.Sprintf("; the last %d tiles are empty and become slices, which breaks tiling along Z, so prefer a depth with a divisor near its square root", extra)
 	}
-	tex.Unreal = fmt.Sprintf("Import with sRGB off and Compression Settings %s (HDR keeps all 16 bits), then Create Volume Texture with Source 2D Tile Size %d x %d and set its Address Mode to Wrap", unrealComp, p.dims[0], p.dims[1])
+	tex.Unreal = fmt.Sprintf("Import with sRGB off and Compression Settings %s, or HDR to keep all 16 bits, then Create Volume Texture with Source 2D Tile Size %d x %d and set its Address Mode to Wrap", unrealComp, p.dims[0], p.dims[1])
 	return tex, data, nil
 }
 
