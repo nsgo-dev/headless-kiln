@@ -1,0 +1,62 @@
+{
+  "sequence": "shot",
+  "model": "shot.glb",
+  "clip": "shot",
+  "anim": "shot.sequence.anim",
+  "fps": 2,
+  "duration": 1,
+  "axes": "Unity, left-handed Y up, metres: X mirrored as Unity's FBX and glTF importers mirror it; cameras look down +Z",
+  "cameras": [
+    {
+      "name": "wide",
+      "track": "wide",
+      "sensor": [
+        36,
+        20.25
+      ],
+      "fstop": 2.8
+    },
+    {
+      "name": "close_up",
+      "track": "close.up",
+      "sensor": [
+        36,
+        20.25
+      ]
+    }
+  ],
+  "cuts": [
+    {
+      "camera": "wide",
+      "start": 0,
+      "end": 0.5
+    },
+    {
+      "camera": "close_up",
+      "start": 0.5,
+      "end": 1
+    }
+  ],
+  "bindings": [
+    {
+      "track": "walk",
+      "kind": "actor",
+      "objects": [
+        "hero"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "time": 0.25,
+      "name": "door_open",
+      "args": {
+        "speed": 2
+      }
+    },
+    {
+      "time": 0.75,
+      "name": "music_cue"
+    }
+  ]
+}
