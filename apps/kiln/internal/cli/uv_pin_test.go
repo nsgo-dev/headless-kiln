@@ -37,3 +37,31 @@ func TestUVPackPinAndTile(t *testing.T) {
 		}
 	}
 }
+
+// TestUVPackPinMaterialFile pins a part whose material file has no name by the file's path, the name an exported .glb gives the material.
+func TestUVPackPinMaterialFile(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "plain.material.yaml"), "type: material\nversion: 1\nbaseColor: '#808080'\n")
+	writeFile(t, filepath.Join(dir, "pin.scene.yaml"), `version: 4
+layers:
+  - name: main
+    objects:
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+        material: plain.material.yaml
+      - id: crate
+        "y": 1
+        mesh: box
+`)
+	code, stdout, stderr := runCapture(t, "uv", filepath.Join(dir, "pin.scene.yaml"), "-pack", "-pin-material", "plain.material.yaml", "-udim-tile", "1002", "-o", filepath.Join(dir, "pinned.glb"), "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln uv -pack -pin-material: exit %d, stderr=%s", code, stderr)
+	}
+	var doc uvResult
+	decodeOne(t, stdout, &doc)
+	if doc.PinnedIslands != 1 {
+		t.Errorf("pinned islands %d, want 1", doc.PinnedIslands)
+	}
+}

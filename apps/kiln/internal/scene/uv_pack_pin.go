@@ -24,7 +24,7 @@ func uvPackTileOffset(tile int) (float64, float64, error) {
 	return float64(u), float64(v), nil
 }
 
-// uvPinMatcher decides which parts PackBuiltUVs keeps in place: parts with a listed material, named as kiln parts list names it (its name, its source glTF material's name, else material_<id>, which always matches too), and parts of a listed object or its descendants.
+// uvPinMatcher decides which parts PackBuiltUVs keeps in place: parts with a listed material, named as kiln parts lists it (its name, its source glTF material's name, else material_<id>, which always matches too) or as an exported .glb names it (the path of its material file), and parts of a listed object or its descendants.
 type uvPinMatcher struct {
 	materials map[string]bool
 	partNames map[*scenemodel.Part]string
@@ -56,8 +56,7 @@ func newUVPinMatcher(b *scenemodel.Built, materials, objects []string) (*uvPinMa
 func (m *uvPinMatcher) match(d *scenemodel.Drawable, p *scenemodel.Part) bool {
 	pinned := false
 	if len(m.materials) > 0 {
-		// A part using a YAML material file matches as material_<id>, not by its file name, until nsgo-game#4038 (https://github.com/nsgo-dev/nsgo-game/issues/4038) exposes the name ExportGLB gives the material.
-		for _, name := range [2]string{resolvedPartMaterialName(p, m.partNames), fmt.Sprintf("material_%d", p.MaterialID)} {
+		for _, name := range [3]string{resolvedPartMaterialName(p, m.partNames), p.MaterialExportName(), fmt.Sprintf("material_%d", p.MaterialID)} {
 			if m.materials[name] {
 				m.seen[name] = true
 				pinned = true
