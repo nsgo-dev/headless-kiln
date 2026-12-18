@@ -199,6 +199,29 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 	bvh := newSurfaceBVH(validTris)
 	cosMaxSlope := math.Cos(cfg.MaxSlopeDeg * math.Pi / 180.0)
 	up := [3]float64{0, 1, 0}
+	headroomMax := cfg.AgentHeight - 1e-4
+	// headroomBlocked reports whether a surface other than skip lies less than an agent height above p. A walkable surface facing up less than a step above p is a ledge the agent steps onto through a step link, not a ceiling: p lies inside it, as a probe near a floor triangle's edge does under the skirting board where the floor meets a wall. The underside of anything over p still blocks, however low.
+	headroomBlocked := func(p [3]float64, skip int32) bool {
+		if cfg.AgentHeight <= 0 || headroomMax <= 1e-3 {
+			return false
+		}
+		hit := false
+		bvh.walk(p, up, 1e-3, headroomMax, func(ti int32) bool {
+			if ti == skip {
+				return true
+			}
+			t, ok := rayTri(p, up, &validTris[ti])
+			if !ok || t <= 1e-3 || t > headroomMax {
+				return true
+			}
+			if n := validNormals[ti]; t <= cfg.MaxStep && n[1] > 0 && n[1] >= cosMaxSlope-1e-6 {
+				return true
+			}
+			hit = true
+			return false
+		})
+		return hit
+	}
 
 	type walkTri struct {
 		srcIdx   int32
@@ -241,24 +264,14 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 
 		// Headroom clearance raycast at centroid and slightly inset vertices so vertical walls on exact boundaries do not false-trigger.
 		if cfg.AgentHeight > 0 {
-			tmax := cfg.AgentHeight - 1e-4
-			blocked := false
-			if tmax > 1e-3 {
-				if bvh.anyHit(cent, up, 1e-3, tmax, int32(ti)) {
-					blocked = true
-				} else {
-					for k := range 3 {
-						sample := [3]float64{
-							t[k][0]*0.95 + cent[0]*0.05,
-							t[k][1]*0.95 + cent[1]*0.05,
-							t[k][2]*0.95 + cent[2]*0.05,
-						}
-						if bvh.anyHit(sample, up, 1e-3, tmax, int32(ti)) {
-							blocked = true
-							break
-						}
-					}
+			blocked := headroomBlocked(cent, int32(ti))
+			for k := 0; k < 3 && !blocked; k++ {
+				sample := [3]float64{
+					t[k][0]*0.95 + cent[0]*0.05,
+					t[k][1]*0.95 + cent[1]*0.05,
+					t[k][2]*0.95 + cent[2]*0.05,
 				}
+				blocked = headroomBlocked(sample, int32(ti))
 			}
 			if blocked {
 				out.Stats.HeadroomRejected++
@@ -410,7 +423,7 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 					mx := ea.p0[0] + mid*uAx
 					mz := ea.p0[2] + mid*uAz
 					my := math.Max(yAtA(mid), yAtB(mid))
-					if cfg.AgentHeight-1e-4 > 1e-3 && bvh.anyHit([3]float64{mx, my, mz}, up, 1e-3, cfg.AgentHeight-1e-4, -1) {
+					if headroomBlocked([3]float64{mx, my, mz}, -1) {
 						continue
 					}
 				}

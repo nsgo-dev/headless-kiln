@@ -234,3 +234,73 @@ func TestNavMeshDeterminismAndGLBExport(t *testing.T) {
 		}
 	}
 }
+
+// navBoxTris returns the closed box [x0,x1] x [y0,y1] x [z0,z1] with outward-wound faces.
+func navBoxTris(x0, y0, z0, x1, y1, z1 float64) [][3][3]float64 {
+	tris := navQuadTris(x0, z0, x1, z1, y1)
+	for _, t := range navQuadTris(x0, z0, x1, z1, y0) {
+		tris = append(tris, [3][3]float64{t[0], t[2], t[1]})
+	}
+	tris = append(tris, navWallTris(x0, x1, z0, y0, y1)...)
+	tris = append(tris, navWallTris(x0, x1, z1, y0, y1)...)
+	for _, x := range []float64{x0, x1} {
+		a, b, c, d := [3]float64{x, y0, z0}, [3]float64{x, y0, z1}, [3]float64{x, y1, z1}, [3]float64{x, y1, z0}
+		tris = append(tris, [3][3]float64{a, b, c}, [3][3]float64{a, c, d})
+	}
+	return tris
+}
+
+func TestNavMeshHeadroomStepUpLedgesAndLowOverhangs(t *testing.T) {
+	var tris [][3][3]float64
+	// Floor [0,2] with a 4 cm skirting board along z=0, 14 cm tall: a ledge the agent steps onto, not a ceiling, so the floor keeps its headroom.
+	tris = append(tris, navQuadTris(0, 0, 2, 2, 0)...)
+	tris = append(tris, navBoxTris(0, 0, 0, 2, 0.14, 0.04)...)
+	// Floor [3,5] under a slab from 1.0 m to 1.3 m.
+	tris = append(tris, navQuadTris(3, 0, 5, 2, 0)...)
+	tris = append(tris, navBoxTris(3, 1.0, 0, 5, 1.3, 2)...)
+	// Floor [6,8] under a slab from 0.2 m to 0.35 m: its top is within a step, but its underside is a ceiling 0.2 m up.
+	tris = append(tris, navQuadTris(6, 0, 8, 2, 0)...)
+	tris = append(tris, navBoxTris(6, 0.2, 0, 8, 0.35, 2)...)
+
+	nm, err := BuildNavMeshTriangles(tris, DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var floorArea [3]float64
+	for _, p := range nm.Polys {
+		if math.Abs(p.Centroid[1]) < 1e-6 {
+			floorArea[int(p.Centroid[0]/3)] += p.Area
+		}
+	}
+	if math.Abs(floorArea[0]-4) > 1e-6 {
+		t.Errorf("floor beside the skirting board has %.3f m² walkable, want 4", floorArea[0])
+	}
+	if floorArea[1] != 0 || floorArea[2] != 0 {
+		t.Errorf("floor under low overhangs survived the headroom test: %.3f and %.3f m²", floorArea[1], floorArea[2])
+	}
+}
+
+func TestNavMeshDungeonDoorwaysConnectRooms(t *testing.T) {
+	sc, meta, err := BuildDungeon(DungeonSpec{Width: 20, Depth: 20, Rooms: 3, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(meta.Rooms) < 2 || len(meta.Doors) == 0 {
+		t.Fatalf("dungeon has %d rooms and %d doors, want rooms joined through doorways", len(meta.Rooms), len(meta.Doors))
+	}
+	nm, err := BuildNavMesh(sc, DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i < len(meta.Rooms); i++ {
+		a, b := meta.Rooms[0].Center, meta.Rooms[i].Center
+		if p := nm.FindPath(a, b); !p.Found {
+			t.Errorf("no path from room 1 at %v to room %d at %v", a, i+1, b)
+		}
+	}
+	for _, d := range meta.Doors {
+		if pi, at := nm.Locate(d.Position); pi < 0 || math.Abs(at[1]) > 1e-6 || math.Abs(at[0]-d.Position[0]) > 1e-6 || math.Abs(at[2]-d.Position[2]) > 1e-6 {
+			t.Errorf("doorway %d at %v has no floor polygon (nearest %v)", d.ID, d.Position, at)
+		}
+	}
+}
