@@ -1,0 +1,44 @@
+{
+  "level": "level",
+  "axes": "Unity, left-handed Y up, metres: glTF X mirrored (glTFast, UnityGLTF)",
+  "zones": [
+    {
+      "name": "room_0",
+      "position": [
+        -2,
+        1.5,
+        2
+      ],
+      "minDistance": 2,
+      "maxDistance": 3.201562,
+      "decayTime": 0.42,
+      "decayHFRatio": 0.880952,
+      "reflectionsDelay": 0.008746,
+      "lateDelay": 0.007068,
+      "rt60": [
+        1.1,
+        0.42,
+        0.37
+      ]
+    },
+    {
+      "name": "room_1",
+      "position": [
+        -6,
+        1.5,
+        2
+      ],
+      "minDistance": 2,
+      "maxDistance": 3.201562,
+      "decayTime": 1.6,
+      "decayHFRatio": 0.5625,
+      "reflectionsDelay": 0.008746,
+      "lateDelay": 0.007068,
+      "rt60": [
+        2.4,
+        1.6,
+        0.9
+      ]
+    }
+  ]
+}

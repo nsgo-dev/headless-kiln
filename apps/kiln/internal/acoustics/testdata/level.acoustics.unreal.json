@@ -1,0 +1,52 @@
+{
+  "level": "level",
+  "axes": "Unreal, left-handed Z up, centimetres: glTF Y and Z swapped (Unreal's glTF importer)",
+  "folder": "Kiln/level_acoustics",
+  "assets": "/Game/Kiln/Acoustics/level",
+  "volumes": [
+    {
+      "name": "level_room_0",
+      "location": [
+        200,
+        200,
+        150
+      ],
+      "extent": [
+        200,
+        200,
+        150
+      ],
+      "decayTime": 0.42,
+      "decayHFRatio": 0.880952,
+      "reflectionsDelay": 0.008746,
+      "lateDelay": 0.007068,
+      "rt60": [
+        1.1,
+        0.42,
+        0.37
+      ]
+    },
+    {
+      "name": "level_room_1",
+      "location": [
+        600,
+        200,
+        150
+      ],
+      "extent": [
+        200,
+        200,
+        150
+      ],
+      "decayTime": 1.6,
+      "decayHFRatio": 0.5625,
+      "reflectionsDelay": 0.008746,
+      "lateDelay": 0.007068,
+      "rt60": [
+        2.4,
+        1.6,
+        0.9
+      ]
+    }
+  ]
+}

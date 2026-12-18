@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_room_0"]
+size = Vector3(4, 3, 4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_room_1"]
+size = Vector3(4, 3, 4)
+
+[node name="level_acoustics" type="Node3D"]
+
+[node name="room_0" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.5, 2)
+reverb_bus_enabled = true
+reverb_bus_name = &"Kiln_level_room_0"
+reverb_bus_amount = 1.0
+metadata/kiln_rt60 = [1.1, 0.42, 0.37]
+metadata/kiln_volume = 48
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="room_0"]
+shape = SubResource("BoxShape3D_room_0")
+
+[node name="room_1" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1.5, 2)
+reverb_bus_enabled = true
+reverb_bus_name = &"Kiln_level_room_1"
+reverb_bus_amount = 1.0
+metadata/kiln_rt60 = [2.4, 1.6, 0.9]
+metadata/kiln_volume = 48
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="room_1"]
+shape = SubResource("BoxShape3D_room_1")

@@ -1,0 +1,31 @@
+{
+  "level": "level",
+  "axes": "glTF: right-handed, Y up, metres",
+  "mesh": "level.acoustics.glb",
+  "obj": "level.steamaudio.obj",
+  "source": "Steam Audio's built-in materials (ValveSoftware/steam-audio, Unity plugin Resources/Materials)",
+  "materials": [
+    {
+      "name": "concrete",
+      "lowFreqAbsorption": 0.05,
+      "midFreqAbsorption": 0.07,
+      "highFreqAbsorption": 0.08,
+      "scattering": 0.05,
+      "lowFreqTransmission": 0.015,
+      "midFreqTransmission": 0.002,
+      "highFreqTransmission": 0.001,
+      "triangles": 2
+    },
+    {
+      "name": "carpet",
+      "lowFreqAbsorption": 0.24,
+      "midFreqAbsorption": 0.69,
+      "highFreqAbsorption": 0.73,
+      "scattering": 0.05,
+      "lowFreqTransmission": 0.02,
+      "midFreqTransmission": 0.005,
+      "highFreqTransmission": 0.003,
+      "triangles": 2
+    }
+  ]
+}

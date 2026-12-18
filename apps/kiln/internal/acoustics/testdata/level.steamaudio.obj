@@ -1,0 +1,16 @@
+# Kiln acoustic mesh of level: one group per Steam Audio material
+mtllib level.steamaudio.mtl
+v 0 0 0
+v 8 0 0
+v 8 0 4
+v 0 0 4
+v 0 3 0
+v 8 3 0
+g concrete
+usemtl concrete
+f 1 2 6
+f 1 6 5
+g carpet
+usemtl carpet
+f 1 3 2
+f 1 4 3
