@@ -179,7 +179,7 @@ func Place(sc *scene.Scene, o Options) (*Result, error) {
 	}
 	nmo := scene.DefaultNavMeshOptions()
 	nmo.MaxSlopeDeg = tact.MaxSlopeDeg
-	// Headroom is held by the tactical floor sampling every candidate comes from. The navigation mesh's own headroom test rejects step connections whose test ray grazes a wall face at a floor seam, which splits rooms joined through doorways, so the mesh checks connectivity only.
+	// Headroom is held by the tactical floor sampling every candidate comes from, so the mesh checks connectivity only. Turning the mesh's own headroom test on would change which floor waypoints locate onto its main region, and so where markers go.
 	nmo.AgentHeight = 0
 	if o.Tactical.MaxStep > 0 {
 		nmo.MaxStep = o.Tactical.MaxStep
