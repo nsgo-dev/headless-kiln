@@ -1,6 +1,6 @@
 ---
-title: 伪室内
-description: 烘焙带家具的房间贴图集，并标记建筑的窗户，让游戏着色器在每扇窗后画出不同的房间。
+title: 室内
+description: 烘焙带家具的房间贴图集，让游戏着色器在每扇窗后画出不同的房间；或生成带房间、门洞和楼梯的可行走室内。
 group: 指南
 order: 47
 ---
@@ -44,3 +44,14 @@ float2 KilnInteriorUV(float2 uv, float3 dir, float cell, float cols, float rows,
 - **Godot**：一个 spatial 着色器，带 `uniform sampler2D rooms : source_color` 和浮点 uniform `cols`、`rows`、`depth`，`uv` 来自 `UV`，`cell` 和 `lit` 来自 `UV2`，`dir = vec3(-dot(VIEW, TANGENT), dot(VIEW, BINORMAL), dot(VIEW, NORMAL))`。
 
 以 sRGB 导入贴图集且不生成 mipmap，否则会混合相邻的房间。家具被烘焙在墙面上，所以它随墙面滑动，而不是立在房间里；这是该技术本身的局限。
+
+## 可行走的室内
+
+`kiln floorplan` 为玩家走进去的建筑建模出真正的房间。占地轮廓的每一层沿走廊分成房间，每个房间都有门洞，楼梯间贯穿所有楼层，并在楼板上开洞。窗户位于它所照亮房间的外墙内，所以玻璃后面不会有内墙碰到立面。
+
+```sh
+kiln floorplan -footprint l -floors 3 -furnish -o out/house.glb
+kiln navmesh out/house.glb -o out/house-nav.json
+```
+
+`-footprint` 接受预设 `rect`、`l`、`u` 或 `t`，或任意边与坐标轴平行、角点在 0.5 米网格上的轮廓角点。相同的 `-seed` 生成相同的建筑。模型旁边的 `house.rooms.json` 是房间图：每个房间的楼层、类型、净空多边形、面积，以及其可行走地面上的一个 `anchor` 点；门洞是房间之间的边，入口是通往 `outside` 的边；还有把楼梯间从一层连到下一层的梯段。加上 `-furnish` 时，房间按类型靠墙摆放家具，避开门洞；需要穿过才能到达其他房间的房间会留出一条通道。

@@ -356,21 +356,15 @@ func (r rect2i) center() (int, int) {
 	return r.x + r.w/2, r.z + r.h/2
 }
 
-func generateProceduralDungeon(cols, rows, targetRooms int, seed int64) (*dungeonGrid, []rect2i) {
-	rng := rand.New(rand.NewPCG(uint64(seed), uint64(seed)^0x9e3779b97f4a7c15))
-	g := newDungeonGrid(cols, rows, '#')
-
-	// Interior partitionable area leaves a 1-cell solid wall perimeter.
-	leaves := []rect2i{{x: 1, z: 1, w: cols - 2, h: rows - 2}}
-	const minLeaf = 5
-
-	// Iteratively split the largest splittable leaf until we reach targetRooms.
-	for len(leaves) < targetRooms {
+// splitBSPLeaves partitions root by repeatedly cutting its largest splittable leaf in two until there are target leaves or none can be cut. A cut leaves at least minLeaf cells on either side; splitX allows cuts across x (dividing w) and splitZ cuts across z.
+func splitBSPLeaves(root rect2i, target, minLeaf int, splitX, splitZ bool, rng *rand.Rand) []rect2i {
+	leaves := []rect2i{root}
+	for len(leaves) < target {
 		bestIdx := -1
 		bestArea := -1
 		for i, lf := range leaves {
-			canSplitX := lf.w >= minLeaf*2
-			canSplitZ := lf.h >= minLeaf*2
+			canSplitX := splitX && lf.w >= minLeaf*2
+			canSplitZ := splitZ && lf.h >= minLeaf*2
 			if !canSplitX && !canSplitZ {
 				continue
 			}
@@ -385,8 +379,8 @@ func generateProceduralDungeon(cols, rows, targetRooms int, seed int64) (*dungeo
 		}
 
 		lf := leaves[bestIdx]
-		canSplitX := lf.w >= minLeaf*2
-		canSplitZ := lf.h >= minLeaf*2
+		canSplitX := splitX && lf.w >= minLeaf*2
+		canSplitZ := splitZ && lf.h >= minLeaf*2
 		var splitVert bool
 		switch {
 		case canSplitX && !canSplitZ:
@@ -427,6 +421,15 @@ func generateProceduralDungeon(cols, rows, targetRooms int, seed int64) (*dungeo
 		leaves[bestIdx] = a
 		leaves = append(leaves, b)
 	}
+	return leaves
+}
+
+func generateProceduralDungeon(cols, rows, targetRooms int, seed int64) (*dungeonGrid, []rect2i) {
+	rng := rand.New(rand.NewPCG(uint64(seed), uint64(seed)^0x9e3779b97f4a7c15))
+	g := newDungeonGrid(cols, rows, '#')
+
+	// Interior partitionable area leaves a 1-cell solid wall perimeter.
+	leaves := splitBSPLeaves(rect2i{x: 1, z: 1, w: cols - 2, h: rows - 2}, targetRooms, 5, true, true, rng)
 
 	// Carve one rectangular room inside each leaf with a 1-cell margin where possible
 	// so neighboring rooms never merge accidentally without a wall between them.
