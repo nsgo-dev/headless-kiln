@@ -9,12 +9,13 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 var driverCommand = &command{
 	name:    "driver",
 	args:    "<input.glb>",
-	summary: "Bake Blender-style drivers into a .glb clip: drive morph weights or node channels from expressions over other channels",
+	summary: "Bake Blender-style drivers and RBF pose drivers into a .glb clip: drive morph weights or node channels from expressions over other channels or from target poses of joints",
 	define:  driverDefine,
 }
 
@@ -34,6 +35,9 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		export bool
 		bake   bool
 		side   string
+		rbf    string
+		rbfOut string
+		ue     string
 	)
 	fs.StringVar(&file, "drivers", "", "YAML or JSON `file` listing drivers (without it or -driver, the drivers the input stores in extras.kiln_drivers), evaluated in order each frame: {target: {node, channel, rotationMode}, type: scripted|average|sum|min|max, expression, variables: [{name, type: single_prop|transform|rotation_diff|distance, node, channel, nodes, space: world|local, rotationMode}]}; channels are loc_x..loc_z, rot_x..rot_z (radians), scale_x..scale_z and morph:<target>, and transform reads rot_w with rotationMode quaternion or swing and twist with swing_twist_x..z")
 	fs.Var(&rules, "driver", "inline `driver` (repeatable, evaluated after the -drivers file), e.g. 'Body/morph:fix = clamp(bend / radians(90), 0, 1); bend = rotation_diff:UpperArm,Forearm'")
@@ -44,6 +48,9 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&export, "export", false, "also store the drivers in each target node's extras.kiln_drivers for an engine to evaluate at runtime, replacing stored drivers of the same target and keeping the others")
 	fs.BoolVar(&bake, "bake", true, "bake the drivers into the clip; -bake=false with -export only stores them, and needs no clip")
 	fs.StringVar(&side, "export-json", "", "also write the exported drivers to this JSON sidecar `file` (implies -export)")
+	fs.StringVar(&rbf, "rbf", "", "YAML or JSON `file` of RBF pose drivers, evaluated before the drivers each frame: {rbf: [{name, sources: [joint], distance: quaternion|swing|twist, twistAxis: auto|x|y|z, radius (degrees, 0 is the mean pose distance), normalize, regularization, outputs: [<node>/<channel>], poses: [{name, clip, time, rotations: {joint: [x, y, z] degrees}, quaternions: {joint: [x, y, z, w]}, values: [one per output]}]}]}; -export stores them in the first source's extras.kiln_rbf")
+	fs.StringVar(&rbfOut, "rbf-json", "", "write the RBF drivers' solver data (poses, Gaussian kernel coefficients and Unreal Pose Driver settings) to this JSON `file`")
+	fs.StringVar(&ue, "unreal", "", "write an Unreal Editor Python `file` that makes a PoseAsset of each RBF driver's poses clip, which this also adds to the output")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -62,8 +69,11 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if side != "" {
 			export = true
 		}
-		if !bake && !export {
-			return usagef("-bake=false needs -export or -export-json")
+		if !bake && !export && ue == "" && rbfOut == "" {
+			return usagef("-bake=false needs -export, -export-json, -rbf-json or -unreal")
+		}
+		if ue != "" && !strings.EqualFold(filepath.Ext(ue), ".py") {
+			return usagef("-unreal %q must end with .py", ue)
 		}
 		var drivers []anim.Driver
 		if file != "" {
@@ -85,12 +95,59 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			drivers = append(drivers, d)
 		}
 
+		var rbfs []anim.RBFDriver
+		if rbf != "" {
+			data, err := os.ReadFile(rbf)
+			if err != nil {
+				return usagef("-rbf: %v", err)
+			}
+			if rbfs, err = anim.ParseRBFYAML(data); err != nil {
+				return usagef("%s: %v", rbf, err)
+			}
+		}
+		if (rbfOut != "" || ue != "") && len(rbfs) == 0 && (file != "" || len(rules) > 0) {
+			return usagef("-rbf-json and -unreal need -rbf, or neither -drivers nor -driver so the stored RBF drivers are read")
+		}
+
 		doc := driverResult{result: result{Version: jsonVersion, Command: "driver"}}
-		rep, err := anim.ApplyDriversFile(in, out, anim.DriverOptions{Clip: clip, FPS: fps, Drivers: drivers, Export: export, NoBake: !bake})
+		opts := anim.DriverOptions{Clip: clip, FPS: fps, Drivers: drivers, RBF: rbfs, Export: export, NoBake: !bake, PoseClips: ue != ""}
+		if len(drivers) == 0 && len(rbfs) == 0 && (rbfOut != "" || ue != "") {
+			glb, err := os.ReadFile(in)
+			if err != nil {
+				return usagef("%v", err)
+			}
+			stored, err := anim.ReadRBF(glb)
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if len(stored) == 0 {
+				return usagef("-rbf-json and -unreal need -rbf or RBF drivers stored in %s", in)
+			}
+			storedDrivers, err := anim.ReadDrivers(glb)
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			opts.RBF, opts.Drivers = stored, storedDrivers
+		}
+		rep, err := anim.ApplyDriversFile(in, out, opts)
 		if err == nil && side != "" {
 			var data []byte
 			if data, err = json.MarshalIndent(rep.Exported, "", "  "); err == nil {
 				err = os.WriteFile(side, append(data, '\n'), 0o644)
+			}
+		}
+		if err == nil && (rbfOut != "" || ue != "") {
+			var solvers anim.RBFExport
+			if solvers, err = rbfSolverData(in, opts.RBF, rep.RBFExported); err == nil && rbfOut != "" {
+				var data []byte
+				if data, err = json.MarshalIndent(solvers, "", "  "); err == nil {
+					err = media.WriteFile(rbfOut, append(data, '\n'))
+				}
+			}
+			if err == nil && ue != "" {
+				err = media.WriteFile(ue, anim.RBFUnrealScript(solvers))
 			}
 		}
 		if err != nil {
@@ -100,9 +157,26 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.DriverReport = &rep
 		if !asJSON {
 			if bake {
-				fmt.Fprintf(a.stdout, "driver: clip=%q drivers=%d frames=%d duration=%.3fs\n", rep.Clip, len(rep.Outputs), rep.Frames, rep.Duration)
+				fmt.Fprintf(a.stdout, "driver: clip=%q drivers=%d rbf=%d frames=%d duration=%.3fs\n", rep.Clip, len(rep.Outputs), len(rep.RBF), rep.Frames, rep.Duration)
+				for _, r := range rep.RBF {
+					fmt.Fprintf(a.stdout, "  rbf %s: %d poses, radius %.4g deg, target error %.2g\n", r.Name, r.Poses, r.Radius, r.TargetError)
+					for _, o := range r.Outputs {
+						fmt.Fprintf(a.stdout, "    %s/%s: %.4g..%.4g\n", o.Node, o.Channel, o.Min, o.Max)
+					}
+				}
 				for _, o := range rep.Outputs {
 					fmt.Fprintf(a.stdout, "  %s/%s: %.4g..%.4g\n", o.Node, o.Channel, o.Min, o.Max)
+				}
+			}
+			if rep.RBFExported != nil {
+				fmt.Fprintf(a.stdout, "exported %d RBF driver(s) to extras.%s\n", len(rep.RBFExported.Solvers), anim.RBFExtrasKey)
+			}
+			for _, c := range rep.PoseClips {
+				fmt.Fprintf(a.stdout, "added poses clip %s\n", c)
+			}
+			for _, f := range []string{rbfOut, ue} {
+				if f != "" {
+					fmt.Fprintf(a.stdout, "wrote %s\n", f)
 				}
 			}
 			if rep.Exported != nil {
@@ -115,4 +189,16 @@ func driverDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// rbfSolverData is the solver data of the RBF drivers driver ran with: what -export stored, else rbfs resolved against the input.
+func rbfSolverData(in string, rbfs []anim.RBFDriver, exported *anim.RBFExport) (anim.RBFExport, error) {
+	if exported != nil {
+		return *exported, nil
+	}
+	glb, err := os.ReadFile(in)
+	if err != nil {
+		return anim.RBFExport{}, err
+	}
+	return anim.DescribeRBF(glb, rbfs)
 }

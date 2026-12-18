@@ -8393,7 +8393,7 @@ kiln fcurve [flags] <input.glb>
 
 ## kiln driver
 
-Bake Blender-style drivers into a .glb clip: drive morph weights or node channels from expressions over other channels.
+Bake Blender-style drivers and RBF pose drivers into a .glb clip: drive morph weights or node channels from expressions over other channels or from target poses of joints.
 
 ```sh
 kiln driver [flags] <input.glb>
@@ -8410,6 +8410,9 @@ kiln driver [flags] <input.glb>
 | `-fps rate` |  | sample at this rate instead of the clip's key times (0 uses its key times) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
+| `-rbf file` |  | YAML or JSON file of RBF pose drivers, evaluated before the drivers each frame: {rbf: \[{name, sources: \[joint\], distance: quaternion\|swing\|twist, twistAxis: auto\|x\|y\|z, radius (degrees, 0 is the mean pose distance), normalize, regularization, outputs: \[\<node>/\<channel>\], poses: \[{name, clip, time, rotations: {joint: \[x, y, z\] degrees}, quaternions: {joint: \[x, y, z, w\]}, values: \[one per output\]}\]}\]}; -export stores them in the first source's extras.kiln\_rbf |
+| `-rbf-json file` |  | write the RBF drivers' solver data (poses, Gaussian kernel coefficients and Unreal Pose Driver settings) to this JSON file |
+| `-unreal file` |  | write an Unreal Editor Python file that makes a PoseAsset of each RBF driver's poses clip, which this also adds to the output |
 
 ## kiln dirtyvc
 
