@@ -268,8 +268,23 @@ type gltfMatRef struct {
 func resolveGLTFMaterials(b *scenemodel.Built) (partNames map[*scenemodel.Part]string, usedGLTF map[string]map[int]bool) {
 	partNames = map[*scenemodel.Part]string{}
 	usedGLTF = map[string]map[int]bool{}
+	walkGLTFPartMaterials(b, func(modelKey string) {
+		usedGLTF[modelKey] = map[int]bool{}
+	}, func(modelKey string, p *scenemodel.Part, mi int, mat *gltf.Material) {
+		usedGLTF[modelKey][mi] = true
+		name := mat.Name
+		if name == "" {
+			name = fmt.Sprintf("material_%d", mi)
+		}
+		partNames[p] = name
+	})
+	return partNames, usedGLTF
+}
+
+// walkGLTFPartMaterials calls part for every built part drawn from a glTF primitive with its source material, after model for the model it comes from, in model key order.
+func walkGLTFPartMaterials(b *scenemodel.Built, model func(modelKey string), part func(modelKey string, p *scenemodel.Part, mi int, mat *gltf.Material)) {
 	if b == nil || len(b.Models) == 0 {
-		return partNames, usedGLTF
+		return
 	}
 	byNode := make(map[*scene3d.Node]*scenemodel.Drawable, len(b.Drawables))
 	for _, d := range b.Drawables {
@@ -287,8 +302,7 @@ func resolveGLTFMaterials(b *scenemodel.Built) (partNames map[*scenemodel.Part]s
 		if m == nil || m.Doc == nil {
 			continue
 		}
-		used := map[int]bool{}
-		usedGLTF[mk] = used
+		model(mk)
 		for ni, n := range m.Nodes {
 			if n == nil || ni >= len(m.Doc.Nodes) {
 				continue
@@ -314,16 +328,10 @@ func resolveGLTFMaterials(b *scenemodel.Built) (partNames map[*scenemodel.Part]s
 				if mi < 0 || mi >= len(m.Doc.Materials) {
 					continue
 				}
-				used[mi] = true
-				name := m.Doc.Materials[mi].Name
-				if name == "" {
-					name = fmt.Sprintf("material_%d", mi)
-				}
-				partNames[&d.Parts[pi]] = name
+				part(mk, &d.Parts[pi], mi, &m.Doc.Materials[mi])
 			}
 		}
 	}
-	return partNames, usedGLTF
 }
 
 // hydrateMaterialNames ensures every part in b has a non-empty Material.Name resolved

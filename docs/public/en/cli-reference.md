@@ -1204,7 +1204,7 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln navmesh
 
-Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons) and export its pathfinding graph or overlay .glb.
+Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity and Unreal navigation.
 
 ```sh
 kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
@@ -1213,7 +1213,12 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-agent-height metres` | `1.8` | minimum vertical headroom clearance in metres (0 disables headroom raycasts) |
+| `-agent-radius metres` |  | erode the walkable area by the agent radius in metres away from walls, drops and unwalkable areas (0 keeps the boundary) |
+| `-area-cost pairs` |  | area=cost pairs overriding the cost per metre (walk 1, road 0.8, rough 1.5, water 3, hazard 5, new areas 1), such as 'road=0.5,hazard=5' (implies -areas) |
+| `-area-map pairs` |  | glob=area pairs separated by commas, such as 'Road\*=road,Lava\*=hazard,Pond\*=unwalkable', matched against material names ignoring case; they win over surfaces, and a new name adds an area (implies -areas) |
+| `-areas` |  | tag each polygon with an area from its material's kiln surfacetype tag, else its name: walk, road (concrete, gravel), rough (sand, snow), hazard (ice), unwalkable (water); paths weigh each metre by its area's cost |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-engine engines` |  | engines, separated by commas, to write navigation for: godot (\<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas) or unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas) |
 | `-glb .glb` |  | export a translucent visual walkable NavMesh .glb lifted by 0.02 m |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
@@ -1221,6 +1226,7 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-min-area m2` | `0.5` | minimum connected walkable region area in m2; smaller islands are pruned |
 | `-no-merge` |  | keep raw walkable triangles instead of merging coplanar faces into convex polygons |
 | `-o file` |  | output navigation polygon and adjacency graph JSON file |
+| `-out-dir directory` |  | directory for the -engine files (default: the -o file's directory) |
 
 ## kiln navcollide
 

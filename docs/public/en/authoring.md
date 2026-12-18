@@ -254,6 +254,16 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 - `checks.balanceSpread` is the spread of the teams' mean spawn walking distance to the objectives, held to `-tolerance`.
 - A rerun, or a level from `kiln arena`, has its spawn, respawn, pickup and objective sockets replaced rather than added to; other sockets, such as `socket_boss`, stay. The same level, flags and `-seed` always give the same markers.
 
+### Navigation meshes
+
+`kiln navmesh level.glb -areas -area-cost road=0.5 -agent-radius 0.3 -engine godot,unity,unreal -o out/level.json` builds the walkable mesh with area types and writes it for each engine.
+
+- An area comes from the surface `kiln surfacetype` tagged a material with, or, untagged, the surface its name reads as: concrete and gravel are `road` (cost 0.8), sand and snow `rough` (1.5), ice `hazard` (5), water `unwalkable` and everything else `walk` (1). Water is left out because a water plane usually lies over a bed an agent would otherwise cross on top of; `-area-map 'Water*=water'` makes it a `water` area (3) to wade through. `-area-map` globs on material names win over surfaces, and a name of their own adds an area.
+- A cost multiplies each metre walked in the area, so a path takes a longer road over a shorter field once the road is cheap enough. Polygons never span two areas; the report's `materials` says which area each material took and why.
+- `-agent-radius` keeps every polygon that far from walls, drops and left-out areas, splitting polygons around corners and doorways. A passage narrower than twice the radius closes, and the regions on either side become separate.
+- Godot gets a `NavigationMesh` resource of every polygon and, with areas, a scene of one `NavigationRegion3D` per area whose `travel_cost` is its cost. Unity gets a menu command that bakes `NavMeshData` from the polygons with each area in its navigation areas. Unreal, which bakes its own mesh, gets a script placing a `NavModifierVolume` box over each non-walk polygon and left-out surface, with a `NavArea` Blueprint per area; a box fits a rectangular patch exactly and spills past the corners of other shapes. Engine costs are scaled so the cheapest area costs 1, as Unity requires.
+- Without the area and radius flags the mesh is the plain walkable one.
+
 ## Animation
 
 kiln animates a scene with NSGo Game's timeline cutscenes (`*.cutscene.yaml`, version 2, `kind: timeline`) and the animation resources they play (`*.animation.yaml`): the same files an NSGo Game project plays at run time, read by NSGo Game's own parsers and posed by its timeline player. A file NSGo Game does not accept is an error with its line (`anim-parse`, `keys-invalid`). Lengths are durations such as `2s` or `500ms` in the cutscene and seconds in an animation file; angles are **radians**, as in the scene.
