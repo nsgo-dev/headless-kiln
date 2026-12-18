@@ -9828,6 +9828,27 @@ kiln framedata [flags] <rig.glb>
 | `-sprite file` |  | kiln sprite atlas file (-atlas-format kiln) whose clips of the same name get each frame's phase and invulnerability and the clip's windows in its frames, rewritten in place |
 | `-volume names` |  | comma-separated hitbox volume names to sweep (default: the hitbox-role volumes, or else the hand, forearm or upper arm on the side the hit event's payload names, right unless left) |
 
+## kiln smear
+
+Bake smear frames into a fast clip: on frames where a limb or weapon moves faster than a threshold, stretch its trailing side back along its path or trail it with fading ghost copies, as per-frame morph targets the clip's weights play in any engine and kiln sprite.
+
+```sh
+kiln smear [flags] <rig.glb|.gltf|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bones names` |  | comma-separated bone or node names whose vertices may smear, with their descendants (default every vertex) |
+| `-clip clip` |  | embedded glTF clip to smear (default the model's only clip) |
+| `-fps rate` | `30` | frame rate velocities are measured and smear targets baked at, 1 to 240; match the sprite sheet's or the game's animation rate |
+| `-ghost-opacity opacity` | `0.5` | -style ghosts: opacity of the nearest copy, in (0, 1\]; each further copy fades by 1/-ghosts of it |
+| `-ghosts copies` | `3` | -style ghosts: number of copies, 1 to 8, spread evenly over -length |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length frames` | `2` | how far back a full smear reaches, in frames of -fps (above 0, at most 16) |
+| `-o .glb` |  | output .glb file (default out/\<name>-smear.glb) |
+| `-style style` | `stretch` | smear style: stretch pulls the trailing side of fast vertices back along their path; ghosts trails fast triangles with fading translucent copies of where they were |
+| `-threshold speed` | `2` | speed in metres per second above which a vertex smears; the smear is full at twice it |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
