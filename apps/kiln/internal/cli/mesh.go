@@ -1064,10 +1064,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene; an .fbx is converted as it loads (loadMeshInput).
+// isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene; an .fbx or .vox is converted as it loads (loadMeshInput).
 func isMeshModel(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".glb", ".gltf", ".obj", ".stl", ".fbx":
+	case ".glb", ".gltf", ".obj", ".stl", ".fbx", ".vox":
 		return true
 	}
 	return false

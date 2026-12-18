@@ -23,7 +23,7 @@ Kiln builds 3D models from YAML files you write, renders them to PNG so you can 
 - Organic shapes (creatures, characters, rocks): write a `*.sculpt.yaml` (`kiln spec sculpt`) and build it with `kiln sculpt`.
 - Hard-surface and mechanical parts: write a `*.cad.yaml` (`kiln spec cad`) and build it with `kiln cad`; `kiln draw` gives a dimensioned drawing to check measurements.
 - Combine sculpted and CAD parts with procedural materials in a `*.assembly.yaml` (`kiln spec assembly`), built with `kiln assemble`.
-- Existing models: `kiln import` turns a .glb, .gltf, .obj, .stl or binary .fbx into a ready-to-render scene, `kiln convert` turns an .fbx into a .glb for a scene's `model:`, and `rig`, `retarget -from` and `mesh` read an .fbx directly; `kiln assets` searches free model, material and HDRI libraries and downloads with the licence. Repair, decimate, unwrap or make LODs with `kiln mesh`.
+- Existing models: `kiln import` turns a .glb, .gltf, .obj, .stl, binary .fbx or MagicaVoxel .vox into a ready-to-render scene, `kiln convert` turns an .fbx or .vox into a .glb for a scene's `model:`, and `rig`, `retarget -from` and `mesh` read an .fbx directly (`mesh` a .vox too); `kiln assets` searches free model, material and HDRI libraries and downloads with the licence. Repair, decimate, unwrap or make LODs with `kiln mesh`.
 - Materials and textures: `kiln texture` synthesises tileable PBR maps, `kiln material` previews a material on a shader ball.
 
 ### 2. Check
