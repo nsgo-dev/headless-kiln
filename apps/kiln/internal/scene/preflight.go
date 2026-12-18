@@ -69,87 +69,38 @@ type PreflightFixReport struct {
 	AppliedFixes []string         `json:"appliedFixes,omitempty"`
 }
 
-// ParsePreflightProfile parses a target profile name (empty defaults to nsgo).
+// ParsePreflightProfile parses a target profile name, one of the platform profiles (PlatformProfiles); empty defaults to nsgo.
 func ParsePreflightProfile(s string) (PreflightProfile, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "", string(PreflightProfileNSGo):
+	if strings.TrimSpace(s) == "" {
 		return PreflightProfileNSGo, nil
-	case string(PreflightProfileMobile):
-		return PreflightProfileMobile, nil
-	case string(PreflightProfileDesktop):
-		return PreflightProfileDesktop, nil
-	case string(PreflightProfileVR):
-		return PreflightProfileVR, nil
-	case string(PreflightProfileWeb):
-		return PreflightProfileWeb, nil
-	default:
-		return "", fmt.Errorf("unknown preflight profile %q (want mobile, desktop, vr, web or nsgo)", s)
 	}
+	p, err := ParsePlatformProfile(s)
+	if err != nil {
+		return "", fmt.Errorf("unknown preflight profile %q (want %s)", s, PlatformProfileNames())
+	}
+	return PreflightProfile(p), nil
 }
 
-// PreflightProfileBudget returns the calibrated engine budget for profile.
+// PreflightProfileBudget returns the engine budget for profile: the limits of its platform budget (PlatformBudgetFor) with the mesh-quality thresholds every profile shares.
 func PreflightProfileBudget(profile PreflightProfile) (PreflightBudget, error) {
 	p, err := ParsePreflightProfile(string(profile))
 	if err != nil {
 		return PreflightBudget{}, err
 	}
-	switch p {
-	case PreflightProfileMobile:
-		return PreflightBudget{
-			Profile:        p,
-			MaxTriangles:   15000,
-			MaxDrawCalls:   4,
-			MaxTextureSize: 2048,
-			MaxBones:       64,
-			MaxInfluences:  4,
-			MaxACMR:        1.5,
-			GroundEps:      0.02,
-		}, nil
-	case PreflightProfileDesktop:
-		return PreflightBudget{
-			Profile:        p,
-			MaxTriangles:   100000,
-			MaxDrawCalls:   16,
-			MaxTextureSize: 4096,
-			MaxBones:       128,
-			MaxInfluences:  4,
-			MaxACMR:        1.5,
-			GroundEps:      0.02,
-		}, nil
-	case PreflightProfileVR:
-		return PreflightBudget{
-			Profile:        p,
-			MaxTriangles:   30000,
-			MaxDrawCalls:   4,
-			MaxTextureSize: 2048,
-			MaxBones:       64,
-			MaxInfluences:  4,
-			MaxACMR:        1.5,
-			GroundEps:      0.02,
-		}, nil
-	case PreflightProfileWeb:
-		return PreflightBudget{
-			Profile:        p,
-			MaxTriangles:   35000,
-			MaxDrawCalls:   8,
-			MaxTextureSize: 2048,
-			MaxBones:       64,
-			MaxInfluences:  4,
-			MaxACMR:        1.5,
-			GroundEps:      0.02,
-		}, nil
-	default:
-		return PreflightBudget{
-			Profile:        PreflightProfileNSGo,
-			MaxTriangles:   50000,
-			MaxDrawCalls:   8,
-			MaxTextureSize: 2048,
-			MaxBones:       64,
-			MaxInfluences:  4,
-			MaxACMR:        1.5,
-			GroundEps:      0.02,
-		}, nil
+	pb, err := PlatformBudgetFor(PlatformProfile(p))
+	if err != nil {
+		return PreflightBudget{}, err
 	}
+	return PreflightBudget{
+		Profile:        p,
+		MaxTriangles:   pb.MaxTriangles,
+		MaxDrawCalls:   pb.MaxDrawCalls,
+		MaxTextureSize: pb.MaxTextureDim,
+		MaxBones:       pb.MaxBones,
+		MaxInfluences:  pb.MaxInfluences,
+		MaxACMR:        1.5,
+		GroundEps:      0.02,
+	}, nil
 }
 
 // RunPreflight evaluates every game-readiness check on b against the given target profile.

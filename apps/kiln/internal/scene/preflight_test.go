@@ -107,10 +107,12 @@ func TestPreflightProfiles(t *testing.T) {
 		wantTex  int
 		wantBone int
 	}{
-		{"mobile", 15000, 4, 2048, 64},
-		{"desktop", 100000, 16, 4096, 128},
+		{"mobile", 15000, 8, 1024, 64},
+		{"desktop", 100000, 32, 4096, 128},
 		{"vr", 30000, 4, 2048, 64},
-		{"web", 35000, 8, 2048, 64},
+		{"web", 30000, 16, 2048, 75},
+		{"console", 150000, 48, 4096, 192},
+		{"hero", 250000, 64, 4096, 256},
 		{"nsgo", 50000, 8, 2048, 64},
 		{"", 50000, 8, 2048, 64},
 	}
@@ -163,7 +165,7 @@ func TestPreflightBudgetsExceeded(t *testing.T) {
 		Name:  "huge.png",
 		Image: image.NewRGBA(image.Rect(0, 0, 4096, 4096)),
 	}
-	parts := make([]scenemodel.Part, 5)
+	parts := make([]scenemodel.Part, 9)
 	for i := range parts {
 		parts[i] = scenemodel.Part{
 			MeshID:     uint32(i + 1),

@@ -8,6 +8,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 var glbbudgetCommand = &command{
@@ -29,17 +30,19 @@ func glbbDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxDrawCalls int
 		maxMaterials int
 		maxBones     int
+		maxInfl      int
 		maxTexDim    int
 		maxFileMB    float64
 		maxVRAMMB    float64
 		strict       bool
 		asJSON       bool
 	)
-	fs.StringVar(&profileStr, "profile", string(author.GLBBudgetProfileWeb), "target platform budget `profile`: mobile, web, desktop or hero")
+	fs.StringVar(&profileStr, "profile", string(author.GLBBudgetProfileWeb), "target platform budget `profile`: "+scene.PlatformProfileNames())
 	fs.IntVar(&maxTris, "max-tris", 0, "override maximum triangle `count` (0 uses profile)")
 	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "override maximum draw call `count` (0 uses profile)")
 	fs.IntVar(&maxMaterials, "max-materials", 0, "override maximum material `count` (0 uses profile)")
 	fs.IntVar(&maxBones, "max-bones", 0, "override maximum skin joint `count` (0 uses profile)")
+	fs.IntVar(&maxInfl, "max-influences", 0, "override maximum bone influences per vertex `count` (0 uses profile)")
 	fs.IntVar(&maxTexDim, "max-tex-dim", 0, "override maximum texture dimension in `pixels` (0 uses profile)")
 	fs.Float64Var(&maxFileMB, "max-file-mb", 0, "override maximum GLB file size in `MB` (0 uses profile)")
 	fs.Float64Var(&maxVRAMMB, "max-vram-mb", 0, "override maximum total VRAM budget in `MB` (0 uses profile)")
@@ -66,6 +69,9 @@ func glbbDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if maxBones < 0 {
 			return usagef("-max-bones must be >= 0, got %d", maxBones)
 		}
+		if maxInfl < 0 {
+			return usagef("-max-influences must be >= 0, got %d", maxInfl)
+		}
 		if maxTexDim < 0 {
 			return usagef("-max-tex-dim must be >= 0, got %d", maxTexDim)
 		}
@@ -77,14 +83,15 @@ func glbbDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		rep, err := author.AuditGLBBudget(args[0], author.GLBBudgetOptions{
-			Profile:      profile,
-			MaxTriangles: maxTris,
-			MaxDrawCalls: maxDrawCalls,
-			MaxMaterials: maxMaterials,
-			MaxBones:     maxBones,
-			MaxTexDim:    maxTexDim,
-			MaxFileMB:    maxFileMB,
-			MaxVRAMMB:    maxVRAMMB,
+			Profile:       profile,
+			MaxTriangles:  maxTris,
+			MaxDrawCalls:  maxDrawCalls,
+			MaxMaterials:  maxMaterials,
+			MaxBones:      maxBones,
+			MaxInfluences: maxInfl,
+			MaxTexDim:     maxTexDim,
+			MaxFileMB:     maxFileMB,
+			MaxVRAMMB:     maxVRAMMB,
 		})
 		if err != nil {
 			return err
@@ -122,8 +129,8 @@ func glbbPrintReport(a *app, rep author.GLBBudgetReport) {
 		float64(rep.TotalVRAMBytes)/mib, float64(rep.GeometryVRAMBytes)/mib, float64(rep.TextureVRAMBytes)/mib)
 	fmt.Fprintf(a.stdout, "  geometry:  %d tris, %d verts, %d draw calls, %d meshes, %d morph targets\n",
 		rep.Triangles, rep.Vertices, rep.DrawCalls, rep.Meshes, rep.MorphTargets)
-	fmt.Fprintf(a.stdout, "  assets:    %d materials, %d textures (max dim %dpx), %d skins (max %d joints), %d animations\n",
-		rep.Materials, rep.Textures, rep.MaxTextureDim, rep.Skins, rep.MaxSkinJoints, rep.Animations)
+	fmt.Fprintf(a.stdout, "  assets:    %d materials, %d textures (max dim %dpx), %d skins (max %d joints, %d influences), %d animations\n",
+		rep.Materials, rep.Textures, rep.MaxTextureDim, rep.Skins, rep.MaxSkinJoints, rep.MaxInfluences, rep.Animations)
 
 	if len(rep.Violations) > 0 {
 		tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)

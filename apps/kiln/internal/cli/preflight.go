@@ -47,7 +47,7 @@ func definePreflight(a *app, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&profileStr, "profile", string(scene.PreflightProfileNSGo), "target engine budget `profile`: mobile, desktop, vr, web or nsgo")
+	fs.StringVar(&profileStr, "profile", string(scene.PreflightProfileNSGo), "target engine budget `profile`: "+scene.PlatformProfileNames())
 	fs.BoolVar(&fix, "fix", false, "repair auto-fixable issues (transforms, duplicate materials, skin weights, missing UV0) and write the fixed model to -o")
 	fs.StringVar(&out, "o", "", "output GLB `file` when -fix is set (default out/<name>-preflight.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
