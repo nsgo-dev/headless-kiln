@@ -644,10 +644,10 @@ kiln probes [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 
 ## kiln material
 
-Render a standalone Blender-style shader ball preview of a \*.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting.
+Render a standalone Blender-style shader ball preview of a \*.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting, or export a model's materials as engine-native assets.
 
 ```sh
-kiln material [flags] [file.material.yaml]
+kiln material [flags] [file.material.yaml | -export engines model.glb]
 ```
 
 | Flag | Default | Description |
@@ -659,10 +659,12 @@ kiln material [flags] [file.material.yaml]
 | `-denoise` |  | apply edge-stopping denoiser (needs -renderer pathtrace) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-edge-wear float` | `-1` | optional edge wear intensity in \[0, 1\] (needs -preset) |
+| `-export engines` |  | export the materials of a .glb as native assets for the engines unity-urp, unity-hdrp, godot, unreal (comma-separated) instead of rendering a preview |
 | `-exposure EV` |  | color management exposure compensation in stops EV |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-o file` |  | output PNG file (default out/\<material name>-preview.png) |
+| `-out-dir directory` |  | output directory for -export: textures/, one directory per engine and materials.json (default out/\<model>-materials) |
 | `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon) |
 | `-renderer backend` | `raster` | renderer backend: raster or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
 | `-root dir` |  | project root dir for resolving textures inside the material file (default auto-detected) |

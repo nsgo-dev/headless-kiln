@@ -23,6 +23,7 @@ func (x *matxExport) writeGodot() ([]MatExportAsset, error) {
 			props    []string
 			exts     []string
 			bindings []MatExportBinding
+			ids      = map[string]string{}
 		)
 		set := func(k, v string) { props = append(props, k+" = "+v) }
 		ref := func(prop, file string, channel int) error {
@@ -30,8 +31,12 @@ func (x *matxExport) writeGodot() ([]MatExportAsset, error) {
 			if err != nil {
 				return err
 			}
-			id := fmt.Sprintf("%d_%s", len(exts)+1, strings.TrimSuffix(prop, "_texture"))
-			exts = append(exts, fmt.Sprintf("[ext_resource type=\"Texture2D\" path=%s id=%s]", texJSONString(filepath.ToSlash(rel)), texJSONString(id)))
+			id, ok := ids[file]
+			if !ok {
+				id = fmt.Sprintf("%d_%s", len(exts)+1, strings.TrimSuffix(prop, "_texture"))
+				ids[file] = id
+				exts = append(exts, fmt.Sprintf("[ext_resource type=\"Texture2D\" path=%s id=%s]", texJSONString(filepath.ToSlash(rel)), texJSONString(id)))
+			}
 			set(prop, fmt.Sprintf("ExtResource(%s)", texJSONString(id)))
 			b := MatExportBinding{Property: prop, File: x.rel(file)}
 			if channel >= 0 {
