@@ -1,0 +1,230 @@
+package cli
+
+import (
+	"bytes"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smear"
+)
+
+func runSmear(t *testing.T, args ...string) smearResult {
+	t.Helper()
+	code, stdout, stderr := runCapture(t, append([]string{"smear", "-json"}, args...)...)
+	var r smearResult
+	decodeOne(t, stdout, &r)
+	if code != ExitOK || !r.OK {
+		t.Fatalf("smear %v: exit %d %s\n%s", args, code, r.Error, stderr)
+	}
+	return r
+}
+
+// smearRig makes the skinned template's rig with a one-second attack and returns the directory, the rig and a threshold a third of the clip's fastest vertex speed, at which its fastest frames smear fully.
+func smearRig(t *testing.T) (string, string, float64) {
+	t.Helper()
+	dir := clipRig(t)
+	clipRun(t, dir, "attack", "-duration", "1")
+	rig := filepath.Join(dir, "rig.glb")
+	calm := filepath.Join(dir, "calm.glb")
+	r := runSmear(t, rig, "-threshold", "1000", "-o", calm)
+	if r.Clip != "attack" || len(r.Smeared) != 0 || r.Morphs != 0 || !(r.MaxSpeed > 0) || len(r.Warnings) != 1 {
+		t.Fatalf("below the threshold: %+v", r.Report)
+	}
+	sc, _, err := loadMeshInput(calm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range sc.Built.Drawables {
+		if len(d.MorphTargetNames()) != 0 {
+			t.Fatalf("below the threshold %s gained targets %q", d.Object, d.MorphTargetNames())
+		}
+	}
+	return dir, rig, r.MaxSpeed / 3
+}
+
+func TestSmearCLIStretchRoundTrip(t *testing.T) {
+	dir, rig, thr := smearRig(t)
+	out := filepath.Join(dir, "stretch.glb")
+	r := runSmear(t, rig, "-threshold", ftoa(thr), "-fps", "12", "-o", out)
+	if len(r.Smeared) == 0 || r.Morphs != len(r.Smeared) || len(r.Drawables) == 0 || r.Smeared[0].Frame == 0 {
+		t.Fatalf("report %+v", r.Report)
+	}
+
+	// The file carries the targets Apply writes and its clip turns each frame's on at that frame.
+	want, _, err := loadMeshInput(rig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := smear.Apply(want.Built, smear.Options{Clip: "attack", FPS: 12, Threshold: thr}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := loadMeshInput(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clips, _ := scene.ModelClips(got.Built, 12)
+	byName := map[string]*scenemodel.Drawable{}
+	for _, d := range got.Built.Drawables {
+		byName[d.Node.Name] = d
+	}
+	checked := 0
+	for _, wd := range want.Built.Drawables {
+		names := wd.MorphTargetNames()
+		if len(names) == 0 {
+			continue
+		}
+		gd := byName[wd.Node.Name]
+		if gd == nil {
+			t.Fatalf("the file has no %s", wd.Node.Name)
+		}
+		if !slices.Equal(gd.MorphTargetNames(), names) {
+			t.Fatalf("%s: targets %q, want %q", wd.Object, gd.MorphTargetNames(), names)
+		}
+		for pi := range wd.Parts {
+			wt, gt := wd.MorphTargets(pi), gd.MorphTargets(pi)
+			for ti := range wt {
+				for v := range wt[ti].Positions {
+					if d := wt[ti].Positions[v].Sub(gt[ti].Positions[v]).Len(); d > 1e-5 {
+						t.Fatalf("%s part %d target %s vertex %d: %v, want %v", wd.Object, pi, names[ti], v, gt[ti].Positions[v], wt[ti].Positions[v])
+					}
+				}
+			}
+		}
+		first := len(names) - r.Morphs
+		var ch *scenemodel.GLBChannel
+		var times []float32
+		for _, mc := range clips {
+			for ci := range mc.Animation.Channels {
+				c := &mc.Animation.Channels[ci]
+				if mc.Animation.Name == "attack" && c.Path == scenemodel.GLBPathWeights && c.Node == gd.Node {
+					ch, times = c, mc.Animation.Times
+				}
+			}
+		}
+		if ch == nil {
+			t.Fatalf("%s: attack has no weights channel", wd.Object)
+		}
+		for i, f := range r.Smeared {
+			k := slices.IndexFunc(times, func(x float32) bool { return math.Abs(float64(x)-f.Time) < 1e-5 })
+			if k < 0 {
+				t.Fatalf("no key at frame %d (%v s)", f.Frame, f.Time)
+			}
+			for j, w := range ch.Weights[k][first:] {
+				if (j == i) != (w == 1) || (j != i && w != 0) {
+					t.Fatalf("%s at %v s: smear weights %v, want target %d on", wd.Object, f.Time, ch.Weights[k][first:], i)
+				}
+			}
+		}
+		checked++
+	}
+	if checked == 0 {
+		t.Fatal("no drawable gained targets")
+	}
+
+	again := filepath.Join(dir, "again.glb")
+	runSmear(t, rig, "-threshold", ftoa(thr), "-fps", "12", "-o", again)
+	a, _ := os.ReadFile(out)
+	b, _ := os.ReadFile(again)
+	if !bytes.Equal(a, b) {
+		t.Fatal("two bakes differ")
+	}
+
+	arm := runSmear(t, rig, "-threshold", ftoa(thr), "-fps", "12", "-bones", "upperarm_r", "-o", filepath.Join(dir, "arm.glb"))
+	if arm.Vertices == 0 || arm.Vertices >= r.Vertices {
+		t.Fatalf("-bones upperarm_r lets %d of %d vertices smear", arm.Vertices, r.Vertices)
+	}
+}
+
+func TestSmearCLIGhostsGolden(t *testing.T) {
+	dir, rig, thr := smearRig(t)
+	out := filepath.Join(dir, "smeared.glb")
+	r := runSmear(t, rig, "-style", "ghosts", "-ghosts", "3", "-ghost-opacity", "0.7", "-threshold", ftoa(thr), "-fps", "12", "-o", out)
+	if r.GhostNode != "attack_smear_ghosts" || r.Triangles == 0 || len(r.Smeared) == 0 || len(r.Drawables) != 0 {
+		t.Fatalf("report %+v", r.Report)
+	}
+	sc, _, err := loadMeshInput(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ghost *scenemodel.Drawable
+	for _, d := range sc.Built.Drawables {
+		if d.Node.Name == r.GhostNode {
+			ghost = d
+		}
+	}
+	if ghost == nil || len(ghost.Parts) == 0 || len(ghost.Parts)%3 != 0 || len(ghost.MorphTargetNames()) != r.Morphs {
+		t.Fatalf("ghost drawable %+v", ghost)
+	}
+
+	// The frame with the most smeared triangles, rendered with and without its ghosts.
+	best := r.Smeared[0]
+	for _, f := range r.Smeared {
+		if f.Vertices > best.Vertices {
+			best = f
+		}
+	}
+	base, err := os.ReadFile(filepath.Join(dir, "skinned.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The camera looks from the rig's right side, across the arc the arm swings.
+	front := "        x: 1.6\n        \"y\": 1.1\n        posZ: 2.6\n        rotX: -0.1\n        rotY: 0.55\n"
+	side := "        x: 2.6\n        \"y\": 1.2\n        posZ: 0\n        rotX: -0.05\n        rotY: 1.5708\n"
+	if !strings.Contains(string(base), "model: rig.glb") || !strings.Contains(string(base), front) {
+		t.Fatalf("the template scene changed its model or camera:\n%s", base)
+	}
+	plainScene := strings.Replace(string(base), front, side, 1)
+	writeTestFile(t, filepath.Join(dir, "plain.scene.yaml"), plainScene)
+	writeTestFile(t, filepath.Join(dir, "smeared.scene.yaml"), strings.Replace(plainScene, "model: rig.glb", "model: smeared.glb", 1))
+	render := func(sceneFile string) string {
+		cut := filepath.Join(dir, strings.TrimSuffix(sceneFile, ".scene.yaml")+".cutscene.yaml")
+		writeTestFile(t, cut, fmt.Sprintf("version: 2\nkind: timeline\nscene: %s\nlength: 1s\ntracks:\n  - id: play\n    kind: animation\n    target: hero\n    clips:\n      - {start: 0s, duration: 1s, gltfClip: attack}\n", sceneFile))
+		png := strings.TrimSuffix(cut, ".cutscene.yaml") + ".png"
+		if code, _, stderr := runCapture(t, "render", filepath.Join(dir, sceneFile), "-anim", cut, "-t", ftoa(best.Time), "-size", "64x36", "-device", "cpu", "-o", png); code != ExitOK {
+			t.Fatalf("render %s: exit %d\n%s", sceneFile, code, stderr)
+		}
+		return png
+	}
+	plain, got := readPNG(t, render("plain.scene.yaml")), readPNG(t, render("smeared.scene.yaml"))
+	if bytes.Equal(plain.Pix, got.Pix) {
+		t.Fatalf("the ghosts at %v s change no pixel", best.Time)
+	}
+	golden := filepath.Join("testdata", "golden", "smear-ghosts.png")
+	if *update {
+		if err := gametest.WritePNG(golden, got); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gametest.AssertGoldenTolerant(t, golden, got, pixelTolerance)
+}
+
+func TestSmearCLIUsageErrors(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{}, "one model"},
+		{[]string{"a.glb", "-style", "blur"}, "-style"},
+		{[]string{"a.glb", "-ghosts", "2"}, "-style ghosts"},
+		{[]string{"a.glb", "-threshold", "0"}, "-threshold"},
+		{[]string{"a.glb", "-length", "17"}, "-length"},
+		{[]string{"a.glb", "-fps", "0"}, "-fps"},
+		{[]string{"a.glb", "-style", "ghosts", "-ghosts", "9"}, "-ghosts"},
+		{[]string{"a.glb", "-style", "ghosts", "-ghost-opacity", "1.5"}, "-ghost-opacity"},
+		{[]string{"a.glb", "-o", "x.fbx"}, ".glb"},
+	} {
+		code, _, stderr := runCapture(t, append([]string{"smear"}, tc.args...)...)
+		if code != ExitUsage || !strings.Contains(stderr, tc.want) {
+			t.Errorf("smear %v: exit %d stderr %q, want usage error containing %q", tc.args, code, stderr, tc.want)
+		}
+	}
+}
