@@ -180,15 +180,11 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.DamageThresholds = ds
 		}
-		for e := range strings.SplitSeq(export, ",") {
-			if e = strings.TrimSpace(e); e == "" {
-				continue
-			}
-			if !slices.Contains(author.DestructExportEngines, e) {
-				return usagef("-export %q: want one of %s", e, strings.Join(author.DestructExportEngines, ", "))
-			}
-			opts.Exports = append(opts.Exports, e)
+		exports, err := parseExportEngines(export, author.DestructExportEngines)
+		if err != nil {
+			return err
 		}
+		opts.Exports = exports
 		depth := max(levels, len(opts.LevelPieces), 1)
 		if len(opts.DamageThresholds) > 0 && len(opts.DamageThresholds) != depth {
 			return usagef("-damage-thresholds has %d values for %d levels", len(opts.DamageThresholds), depth)
@@ -269,6 +265,21 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// parseExportEngines parses a comma-separated -export list of engines, each one of allowed.
+func parseExportEngines(list string, allowed []string) ([]string, error) {
+	var out []string
+	for e := range strings.SplitSeq(list, ",") {
+		if e = strings.TrimSpace(e); e == "" {
+			continue
+		}
+		if !slices.Contains(allowed, e) {
+			return nil, usagef("-export %q: want one of %s", e, strings.Join(allowed, ", "))
+		}
+		out = append(out, e)
+	}
+	return out, nil
 }
 
 // parseDestructList parses a comma-separated list of numbers.

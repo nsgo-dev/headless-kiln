@@ -1121,11 +1121,13 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-export engines` |  | write physics assets of the -ragdoll fit for the engines unreal, unity, godot, nsgo (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo |
 | `-glb .glb` |  | optional .glb \`file\` to write with fitted ragdoll bone colliders embedded as collision-only nodes |
 | `-json` |  | write a JSON report to stdout |
 | `-mass kg` | `70` | total character mass in kg for \`-ragdoll\` segment mass distribution |
 | `-mode mode` |  | collider mode for \`.glb\` export: hull, box, capsule, decompose\[:N\] or bones\[:capsule\|box\] |
 | `-o file` |  | output file (\`\*.ragdoll.yaml\` with \`-ragdoll\`, or \`.glb\` with \`-mode\`) |
+| `-out-dir directory` |  | output directory for -export |
 | `-ragdoll` |  | generate per-bone ragdoll colliders, mass distribution and anatomical joint limits for a rigged character |
 
 ## kiln navmesh
