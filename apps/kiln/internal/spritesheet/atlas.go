@@ -40,6 +40,9 @@ type Frame struct {
 	Points map[string][2]float64 `json:"points,omitempty"`
 	// Boxes are the -hitboxes, [x, y, w, h] in pixels of the untrimmed cell.
 	Boxes map[string][4]float64 `json:"boxes,omitempty"`
+	// Phase and Invulnerable are what kiln framedata -sprite wrote: startup, active or recovery, and whether the frame is in an invulnerability window.
+	Phase        string `json:"phase,omitempty"`
+	Invulnerable bool   `json:"invulnerable,omitempty"`
 
 	// source is the index of the frame a FlipX frame draws, -1 for a rendered frame.
 	source int
@@ -101,6 +104,17 @@ type ClipInfo struct {
 	Name   string `json:"name,omitempty"`
 	Frames int    `json:"frames"`
 	Loop   bool   `json:"loop,omitempty"`
+	// FrameData is what kiln framedata -sprite wrote for the clip.
+	FrameData *ClipFrameData `json:"frameData,omitempty"`
+}
+
+// ClipFrameData is a clip's frame data counted in the atlas's frames, numbered from 1 as Frame.Frame is: the startup, active and recovery frame counts and the active and invulnerable windows as [first, last] frames.
+type ClipFrameData struct {
+	Startup      int      `json:"startup"`
+	Active       int      `json:"active"`
+	Recovery     int      `json:"recovery"`
+	Windows      [][2]int `json:"activeWindows"`
+	Invulnerable [][2]int `json:"invulnerable"`
 }
 
 // SubjectInfo is one -subjects entry in the atlas, with the scale -fit drew it at.
