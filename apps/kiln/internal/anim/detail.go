@@ -30,15 +30,17 @@ type detail struct {
 	face, targets, blink int
 }
 
-// handRig is one hand's wrist and fingers, lower its forearm and hang the arm's rest correction, whose frame the wrist swings in.
+// handRig is one hand's wrist and fingers, lower its forearm and hang the arm's rest correction, whose frame the wrist swings in. along runs from the wrist to the middle finger's knuckle, across from the little finger's knuckle to the index finger's, and palm out of the palm, all unit and in rest model space; they are zero when the hand has no fingers.
 type handRig struct {
-	hand, lower int
-	hang        math3d.Quat
-	fingers     []fingerRig
+	hand, lower         int
+	hang                math3d.Quat
+	along, across, palm math3d.Vec3
+	fingers             []fingerRig
 }
 
-// fingerRig is one finger's joints from the hand out, the rest model-space axis each turns about to curl toward the palm, how far in radians each turns in a fist, and the axis and angle its first joint fans out by when the hand opens.
+// fingerRig is one finger's name (one of detailFingers) and its joints from the hand out, the rest model-space axis each turns about to curl toward the palm, how far in radians each turns in a fist, and the axis and angle its first joint fans out by when the hand opens.
 type fingerRig struct {
+	name   string
 	joints []int
 	axes   []math3d.Vec3
 	fist   []float64
@@ -102,12 +104,13 @@ func newDetail(doc *gltf.Document, rp *rigPose, arms []gaitArm) *detail {
 		}
 		// The four fingers curl about one axis, in parallel planes, so neighbours fold beside each other instead of converging; the thumb folds toward the palm about its own.
 		curl := along.Cross(palm).Norm()
+		d.hands[i].along, d.hands[i].across, d.hands[i].palm = along, across, palm
 		for f, name := range detailFingers {
 			segs, fist := detailFingerJoint, fingerFist
 			if f == 0 {
 				segs, fist = detailThumbJoint, thumbFist
 			}
-			var fr fingerRig
+			fr := fingerRig{name: name}
 			for _, s := range segs {
 				j := bone(side + name + s)
 				if j < 0 {

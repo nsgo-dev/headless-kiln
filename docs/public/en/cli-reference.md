@@ -2653,6 +2653,28 @@ kiln pose [flags] [bake]|save|apply|rename|bones|add-bone|delete-bone|reparent|s
 | `-t seconds` |  | save: sample time in seconds within -clip; excludes -frame |
 | `-time seconds` |  | bake: sample time in seconds clamped to \[0, clipDuration\] |
 
+## kiln grip
+
+Pose a humanoid's fingers as a \*.pose.yaml hand pose: curl them round a held prop (a .glb, put in the palm by its socket\_grip node, or a node of the rig) until they touch it, or set a preset (fist, relaxed, point, pinch, pistol, rifle\_foregrip, sword, torch); optionally hold the pose over a clip as an override layer.
+
+```sh
+kiln grip [flags] <rig.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip clip` |  | also hold the hand pose over the rig's clip, replacing its finger curves, and write the rig to -glb |
+| `-glb file` |  | output file (.glb) of -clip (default \<stem>.grip.glb) |
+| `-hand hand` | `right` | the hand to pose: left, right, or both (presets only) |
+| `-in-place` |  | keep a prop .glb where it is instead of putting its socket\_grip node in the palm |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-curl factor` | `1` | scale each finger joint's range of curl by factor (0-2\] |
+| `-name name` |  | the pose's name (default the preset, or grip) |
+| `-o file` |  | output file (.pose.yaml) (default \<stem>.\<preset or grip>-\<hand>.pose.yaml) |
+| `-preset name` |  | a hand shape without a prop, by name: fist, relaxed, point, pinch, pistol, rifle\_foregrip, sword, torch |
+| `-prop prop` |  | the held prop: a .glb file, put in the palm by its socket\_grip node or else kept in the rig's model space, or the name of a node of the rig |
+| `-skin metres` | `0.002` | the gap in metres the fingers stop at from the prop |
+
 ## kiln vrm
 
 Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose.
