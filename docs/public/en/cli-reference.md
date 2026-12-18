@@ -9414,7 +9414,7 @@ kiln warp [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln smokesim
 
-Simulate Blender-style smoke and fire (Mantaflow gas domain) and bake it into a flipbook sprite sheet with an atlas, normals and motion vectors.
+Simulate Blender-style smoke and fire (Mantaflow gas domain) and bake it into a flipbook sprite sheet with an atlas, normals, motion vectors and six-way lightmaps.
 
 ```sh
 kiln smokesim [flags]
