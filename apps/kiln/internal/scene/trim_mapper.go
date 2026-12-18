@@ -45,15 +45,19 @@ type TrimSheetSpec struct {
 
 // TrimStripSpec defines one named UV band/region in a trim sheet and the face matcher rule that routes geometry onto it.
 type TrimStripSpec struct {
-	Name    string      `yaml:"name" json:"name"`
-	U0      float64     `yaml:"u0,omitempty" json:"u0"`
-	V0      float64     `yaml:"v0,omitempty" json:"v0"`
-	U1      float64     `yaml:"u1,omitempty" json:"u1"`
-	V1      float64     `yaml:"v1,omitempty" json:"v1"`
-	Rect    *[4]float64 `yaml:"rect,omitempty" json:"-"`
-	TileU   bool        `yaml:"tileU,omitempty" json:"tileU,omitempty"`
-	Padding *float64    `yaml:"padding,omitempty" json:"padding,omitempty"`
-	Match   string      `yaml:"match,omitempty" json:"match"`
+	Name  string      `yaml:"name" json:"name"`
+	U0    float64     `yaml:"u0,omitempty" json:"u0"`
+	V0    float64     `yaml:"v0,omitempty" json:"v0"`
+	U1    float64     `yaml:"u1,omitempty" json:"u1"`
+	V1    float64     `yaml:"v1,omitempty" json:"v1"`
+	Rect  *[4]float64 `yaml:"rect,omitempty" json:"-"`
+	TileU bool        `yaml:"tileU,omitempty" json:"tileU,omitempty"`
+	// TileV lets trim hotspot overflow a rect along V; trim map tiles along U only.
+	TileV bool `yaml:"tileV,omitempty" json:"tileV,omitempty"`
+	// Tags label a rect for trim hotspot -tags; "tileable-u" and "tileable-v" also set TileU and TileV.
+	Tags    []string `yaml:"tags,omitempty" json:"tags,omitempty"`
+	Padding *float64 `yaml:"padding,omitempty" json:"padding,omitempty"`
+	Match   string   `yaml:"match,omitempty" json:"match"`
 
 	// compiled holds parsed matcher clauses populated by ParseTrimSheetSpec / normalizeTrimSheetSpec.
 	compiled []trimMatcherClause
@@ -195,6 +199,20 @@ func normalizeTrimSheetSpec(spec *TrimSheetSpec) error {
 				return fmt.Errorf("strip %q: padding must be >= 0, got %v", st.Name, p)
 			}
 		}
+		st.Tags = slices.Clone(st.Tags)
+		for j, tag := range st.Tags {
+			tag = strings.ToLower(strings.TrimSpace(tag))
+			if tag == "" {
+				return fmt.Errorf("strip %q: tag %d is empty", st.Name, j)
+			}
+			st.Tags[j] = tag
+			switch tag {
+			case "tileable-u":
+				st.TileU = true
+			case "tileable-v":
+				st.TileV = true
+			}
+		}
 		clauses, normMatch, err := parseTrimMatcher(st.Match)
 		if err != nil {
 			return fmt.Errorf("strip %q: %w", st.Name, err)
@@ -306,87 +324,17 @@ func MapBuiltTrimSheet(b *scenemodel.Built, objectID string, spec *TrimSheetSpec
 		return TrimMapReport{}, fmt.Errorf("trim map: %w", err)
 	}
 
-	var root *scene3d.Node
-	if objectID != "" {
-		root = b.Objects[objectID]
-		if root == nil {
-			return TrimMapReport{}, fmt.Errorf("trim map: unknown object id %q", objectID)
-		}
-	}
-
-	hydrateMaterialNames(b)
-
-	type partRef struct {
-		d         *scenemodel.Drawable
-		pi        int
-		nodeName  string
-		partLabel string
-		matName   string
-		wm        math3d.Mat4
-	}
-	var refs []partRef
-	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
-			continue
-		}
-		if root != nil && !isDescendantOrSelf(d.Node, root) {
-			continue
-		}
-		nodeName := d.Object
-		if d.Node.Name != "" {
-			nodeName = d.Node.Name
-		}
-		wm := d.Node.WorldMatrix()
-		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			if len(p.Mesh.Positions) < 3 {
-				continue
-			}
-			partLabel := nodeName
-			if len(d.Parts) > 1 {
-				partLabel = fmt.Sprintf("%s[%d]", nodeName, pi)
-			}
-			refs = append(refs, partRef{
-				d:         d,
-				pi:        pi,
-				nodeName:  nodeName,
-				partLabel: partLabel,
-				matName:   p.Material.Name,
-				wm:        wm,
-			})
-		}
-	}
-	if len(refs) == 0 {
-		return TrimMapReport{}, errors.New("trim map: no visible mesh parts to map")
+	refs, err := collectTrimParts(b, objectID)
+	if err != nil {
+		return TrimMapReport{}, fmt.Errorf("trim map: %w", err)
 	}
 
 	// Compute overall world bounding extent across target parts for relative narrow detection.
-	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	var bbMin, bbMax [3]float64
 	hasBB := false
-	partMeshes := make([]render3d.Mesh, len(refs))
-	partWMs := make([]math3d.Mat4, len(refs))
-	for i, ref := range refs {
-		p := &ref.d.Parts[ref.pi]
-		src, srcWM := p.Mesh, ref.wm
-		if partSkinned(ref.d, p) {
-			srcWM = math3d.Mat4Identity()
-			if !ref.d.Skin.WorldSpace {
-				jm, ok := jms[ref.d.Skin]
-				if !ok {
-					jm = skinRestJointMatrices(ref.d.Skin)
-					jms[ref.d.Skin] = jm
-				}
-				src = cloneMesh(p.Mesh)
-				for v, pos := range src.Positions {
-					src.Positions[v] = blendRestMatrix(p.Skin.Joints[v], p.Skin.Weights[v], jm).TransformPoint(pos)
-				}
-			}
-		}
-		partMeshes[i] = src
-		partWMs[i] = srcWM
-		for _, pos := range src.Positions {
-			wp := srcWM.TransformPoint(pos)
+	for _, ref := range refs {
+		for _, pos := range ref.src.Positions {
+			wp := ref.srcWM.TransformPoint(pos)
 			x, y, z := float64(wp.X), float64(wp.Y), float64(wp.Z)
 			if !hasBB {
 				bbMin = [3]float64{x, y, z}
@@ -420,98 +368,22 @@ func MapBuiltTrimSheet(b *scenemodel.Built, objectID string, spec *TrimSheetSpec
 		}
 	}
 
-	cosCoplanar := math.Cos(trimCoplanarAngleDeg * math.Pi / 180.0)
 	stripAreas := make([]float64, len(norm.Strips))
 	totalArea := 0.0
 
-	for i, ref := range refs {
+	for _, ref := range refs {
 		p := &ref.d.Parts[ref.pi]
-		src := partMeshes[i]
-		srcWM := partWMs[i]
+		src := ref.src
 
-		pos, tri, normals, areas, edges := extractWeldedMesh(src, srcWM)
+		pos, tri, normals, areas, edges := extractWeldedMesh(src, ref.srcWM)
 		triCount := len(tri)
 		if triCount == 0 {
 			continue
 		}
 
-		// Cluster adjacent coplanar triangles into charts deterministically (largest seed first).
-		order := make([]int, triCount)
-		for t := range order {
-			order[t] = t
-		}
-		slices.SortStableFunc(order, func(a, b int) int {
-			if c := cmp.Compare(areas[b], areas[a]); c != 0 {
-				return c
-			}
-			return cmp.Compare(a, b)
-		})
-
-		triChart := make([]int, triCount)
-		for t := range triChart {
-			triChart[t] = -1
-		}
-		var chartTris [][]int
-		var chartNormals [][3]float64
-		queue := make([]int, 0, triCount)
-
-		for _, seed := range order {
-			if triChart[seed] >= 0 {
-				continue
-			}
-			ci := len(chartTris)
-			triChart[seed] = ci
-			tris := []int{seed}
-			w0 := max(areas[seed], 1e-12)
-			sumN := uvScale3(normals[seed], w0)
-			avgN := uvNorm3(sumN, [3]float64{0, 1, 0})
-
-			queue = append(queue[:0], seed)
-			for len(queue) > 0 {
-				cur := queue[0]
-				queue = queue[1:]
-				for k := range 3 {
-					a, bIdx := tri[cur][k], tri[cur][(k+1)%3]
-					e := [2]int{min(a, bIdx), max(a, bIdx)}
-					for _, nb := range edges[e] {
-						if nb == cur || triChart[nb] >= 0 {
-							continue
-						}
-						if areas[nb] > 1e-18 {
-							if uvDot3(normals[nb], avgN) < cosCoplanar || uvDot3(normals[nb], normals[cur]) < cosCoplanar {
-								continue
-							}
-						}
-						triChart[nb] = ci
-						tris = append(tris, nb)
-						queue = append(queue, nb)
-						if areas[nb] > 1e-18 {
-							sumN = uvAdd3(sumN, uvScale3(normals[nb], areas[nb]))
-							avgN = uvNorm3(sumN, avgN)
-						}
-					}
-				}
-			}
-			chartTris = append(chartTris, tris)
-			chartNormals = append(chartNormals, avgN)
-		}
-
+		chartTris, chartNormals := trimPlanarCharts(tri, normals, areas, edges)
 		indexed := len(src.Indices) >= 3
-		cornerUV := make([][2]float64, triCount*3)
-		// Preserve existing UVs for any unmatched triangles.
-		if len(p.Mesh.UVs) == len(p.Mesh.Positions) {
-			for t := range triCount {
-				for k := range 3 {
-					vi := t*3 + k
-					if indexed {
-						vi = int(src.Indices[vi])
-					}
-					if vi < len(p.Mesh.UVs) {
-						cornerUV[t*3+k] = [2]float64{float64(p.Mesh.UVs[vi].X), float64(p.Mesh.UVs[vi].Y)}
-					}
-				}
-			}
-		}
+		cornerUV := trimExistingCornerUVs(p, src, triCount)
 
 		// Encode both chart index and strip index in triChart so vertices split cleanly across strip boundaries.
 		finalTriGroup := make([]int, triCount)
@@ -638,22 +510,8 @@ func MapBuiltTrimSheet(b *scenemodel.Built, objectID string, spec *TrimSheetSpec
 			}
 		}
 
-		outMesh, srcIdx, _ := applyProjectedUV(p.Mesh, cornerUV, finalTriGroup)
-		p.Mesh = outMesh
-		if srcIdx != nil {
-			p.VertexColors = expandVec4(p.VertexColors, srcIdx, len(src.Positions))
-			if p.Skin != nil {
-				p.Skin = expandSkin(p.Skin, srcIdx)
-			}
-			if targets := ref.d.MorphTargets(ref.pi); len(targets) > 0 {
-				expanded := expandMorphTargets(targets, srcIdx, len(src.Positions))
-				if err := ref.d.SetMorphTargets(ref.pi, expanded); err != nil {
-					return TrimMapReport{}, fmt.Errorf("trim map: %s part %d morph targets: %w", ref.d.Object, ref.pi, err)
-				}
-			}
-		}
-		if err := regeneratePartTangents(&p.Mesh); err != nil {
-			return TrimMapReport{}, fmt.Errorf("trim map: %s part %d tangents: %w", ref.d.Object, ref.pi, err)
+		if err := ref.writeUV(cornerUV, finalTriGroup); err != nil {
+			return TrimMapReport{}, fmt.Errorf("trim map: %w", err)
 		}
 	}
 
@@ -1034,4 +892,188 @@ func trimDrawLabel(dst *image.RGBA, at image.Point, s string, scale int, fg, bg 
 		}
 		x += (trimGlyphW + trimGlyphGap) * scale
 	}
+}
+
+// trimPart is one visible mesh part a trim-sheet mapping rewrites, with its source mesh at rest pose and the matrix taking it to world space.
+type trimPart struct {
+	d         *scenemodel.Drawable
+	pi        int
+	nodeName  string
+	partLabel string
+	matName   string
+	src       render3d.Mesh
+	srcWM     math3d.Mat4
+}
+
+// collectTrimParts returns the visible mesh parts of b, or of objectID and its descendants when non-empty, with skinned parts posed at rest.
+func collectTrimParts(b *scenemodel.Built, objectID string) ([]trimPart, error) {
+	var root *scene3d.Node
+	if objectID != "" {
+		root = b.Objects[objectID]
+		if root == nil {
+			return nil, fmt.Errorf("unknown object id %q", objectID)
+		}
+	}
+	hydrateMaterialNames(b)
+
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
+	var refs []trimPart
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		if root != nil && !isDescendantOrSelf(d.Node, root) {
+			continue
+		}
+		nodeName := d.Object
+		if d.Node.Name != "" {
+			nodeName = d.Node.Name
+		}
+		wm := d.Node.WorldMatrix()
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if len(p.Mesh.Positions) < 3 {
+				continue
+			}
+			partLabel := nodeName
+			if len(d.Parts) > 1 {
+				partLabel = fmt.Sprintf("%s[%d]", nodeName, pi)
+			}
+			src, srcWM := p.Mesh, wm
+			if partSkinned(d, p) {
+				srcWM = math3d.Mat4Identity()
+				if !d.Skin.WorldSpace {
+					jm, ok := jms[d.Skin]
+					if !ok {
+						jm = skinRestJointMatrices(d.Skin)
+						jms[d.Skin] = jm
+					}
+					src = cloneMesh(p.Mesh)
+					for v, pos := range src.Positions {
+						src.Positions[v] = blendRestMatrix(p.Skin.Joints[v], p.Skin.Weights[v], jm).TransformPoint(pos)
+					}
+				}
+			}
+			refs = append(refs, trimPart{
+				d:         d,
+				pi:        pi,
+				nodeName:  nodeName,
+				partLabel: partLabel,
+				matName:   p.Material.Name,
+				src:       src,
+				srcWM:     srcWM,
+			})
+		}
+	}
+	if len(refs) == 0 {
+		return nil, errors.New("no visible mesh parts to map")
+	}
+	return refs, nil
+}
+
+// trimPlanarCharts clusters adjacent coplanar triangles into charts deterministically (largest seed first), returning each chart's triangles and area-weighted normal.
+func trimPlanarCharts(tri [][3]int, normals [][3]float64, areas []float64, edges map[[2]int][]int) (chartTris [][]int, chartNormals [][3]float64) {
+	triCount := len(tri)
+	cosCoplanar := math.Cos(trimCoplanarAngleDeg * math.Pi / 180.0)
+	order := make([]int, triCount)
+	for t := range order {
+		order[t] = t
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		if c := cmp.Compare(areas[b], areas[a]); c != 0 {
+			return c
+		}
+		return cmp.Compare(a, b)
+	})
+
+	triChart := make([]int, triCount)
+	for t := range triChart {
+		triChart[t] = -1
+	}
+	queue := make([]int, 0, triCount)
+	for _, seed := range order {
+		if triChart[seed] >= 0 {
+			continue
+		}
+		ci := len(chartTris)
+		triChart[seed] = ci
+		tris := []int{seed}
+		w0 := max(areas[seed], 1e-12)
+		sumN := uvScale3(normals[seed], w0)
+		avgN := uvNorm3(sumN, [3]float64{0, 1, 0})
+
+		queue = append(queue[:0], seed)
+		for len(queue) > 0 {
+			cur := queue[0]
+			queue = queue[1:]
+			for k := range 3 {
+				a, bIdx := tri[cur][k], tri[cur][(k+1)%3]
+				e := [2]int{min(a, bIdx), max(a, bIdx)}
+				for _, nb := range edges[e] {
+					if nb == cur || triChart[nb] >= 0 {
+						continue
+					}
+					if areas[nb] > 1e-18 {
+						if uvDot3(normals[nb], avgN) < cosCoplanar || uvDot3(normals[nb], normals[cur]) < cosCoplanar {
+							continue
+						}
+					}
+					triChart[nb] = ci
+					tris = append(tris, nb)
+					queue = append(queue, nb)
+					if areas[nb] > 1e-18 {
+						sumN = uvAdd3(sumN, uvScale3(normals[nb], areas[nb]))
+						avgN = uvNorm3(sumN, avgN)
+					}
+				}
+			}
+		}
+		chartTris = append(chartTris, tris)
+		chartNormals = append(chartNormals, avgN)
+	}
+	return chartTris, chartNormals
+}
+
+// trimExistingCornerUVs returns p's current UV at every triangle corner, so triangles a mapping leaves alone keep their UVs.
+func trimExistingCornerUVs(p *scenemodel.Part, src render3d.Mesh, triCount int) [][2]float64 {
+	indexed := len(src.Indices) >= 3
+	cornerUV := make([][2]float64, triCount*3)
+	if len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+		return cornerUV
+	}
+	for t := range triCount {
+		for k := range 3 {
+			vi := t*3 + k
+			if indexed {
+				vi = int(src.Indices[vi])
+			}
+			if vi < len(p.Mesh.UVs) {
+				cornerUV[t*3+k] = [2]float64{float64(p.Mesh.UVs[vi].X), float64(p.Mesh.UVs[vi].Y)}
+			}
+		}
+	}
+	return cornerUV
+}
+
+// writeUV replaces the part's mesh with one carrying cornerUV, splitting vertices between triangle groups, carrying vertex colours, skin and morph targets along and regenerating tangents.
+func (ref trimPart) writeUV(cornerUV [][2]float64, triGroup []int) error {
+	p := &ref.d.Parts[ref.pi]
+	outMesh, srcIdx, _ := applyProjectedUV(p.Mesh, cornerUV, triGroup)
+	p.Mesh = outMesh
+	if srcIdx != nil {
+		p.VertexColors = expandVec4(p.VertexColors, srcIdx, len(ref.src.Positions))
+		if p.Skin != nil {
+			p.Skin = expandSkin(p.Skin, srcIdx)
+		}
+		if targets := ref.d.MorphTargets(ref.pi); len(targets) > 0 {
+			expanded := expandMorphTargets(targets, srcIdx, len(ref.src.Positions))
+			if err := ref.d.SetMorphTargets(ref.pi, expanded); err != nil {
+				return fmt.Errorf("%s part %d morph targets: %w", ref.d.Object, ref.pi, err)
+			}
+		}
+	}
+	if err := regeneratePartTangents(&p.Mesh); err != nil {
+		return fmt.Errorf("%s part %d tangents: %w", ref.d.Object, ref.pi, err)
+	}
+	return nil
 }

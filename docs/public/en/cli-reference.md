@@ -2680,19 +2680,22 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 
 ## kiln trim
 
-Map modular mesh faces onto named trim-sheet UV bands with world-scale U tiling, and render labeled trim-sheet layout guides.
+Map modular mesh faces onto named trim-sheet UV bands with world-scale U tiling, hotspot face islands onto the trim-sheet rects that best fit their aspect and texel density, and render labeled trim-sheet layout guides.
 
 ```sh
-kiln trim [flags] map <model.glb|scene.yaml> -sheet <file.trim.yaml> | guide <file.trim.yaml>
+kiln trim [flags] map|hotspot <model.glb|scene.yaml> -sheet <file.trim.yaml> | guide <file.trim.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-islands source` | `planar` | hotspot: island source: planar (faces grouped by normal and connectivity) or uv (the existing UV islands, moved whole) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file for map (default out/\<name>-trim.glb) or PNG \`file\` for guide (default out/\<name>-trim-guide.png) |
-| `-object id` |  | map: optional object id (and descendants) to map instead of the whole scene |
-| `-sheet file` |  | map: declarative trim-sheet spec file (\*.trim.yaml) |
+| `-margin texels` | `-1` | hotspot: texels kept clear inside every rect edge; negative uses each strip's padding, else the sheet's |
+| `-o file` |  | output GLB file for map (default out/\<name>-trim.glb) and hotspot (default out/\<name>-hotspot.glb) or PNG \`file\` for guide (default out/\<name>-trim-guide.png) |
+| `-object id` |  | map, hotspot: optional object id (and descendants) to map instead of the whole scene |
+| `-sheet file` |  | map, hotspot: declarative trim-sheet spec file (\*.trim.yaml) |
 | `-size pixels` | `1024` | guide: square output PNG image size in pixels (64-4096) |
+| `-tags tags` |  | hotspot: comma-separated rect tags; only rects carrying one of them take islands |
 
 ## kiln scopes
 

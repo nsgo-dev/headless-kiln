@@ -186,11 +186,68 @@ func TestTrimCLIUsageErrors(t *testing.T) {
 		{"trim", "map", "wall.glb"},
 		{"trim", "guide", "arch.trim.yaml", "-size", "16"},
 		{"trim", "guide", "arch.trim.yaml", "-sheet", "other.trim.yaml"},
+		{"trim", "hotspot", "wall.glb"},
+		{"trim", "hotspot", "wall.glb", "-sheet", "arch.trim.yaml", "-islands", "box"},
+		{"trim", "map", "wall.glb", "-sheet", "arch.trim.yaml", "-tags", "edge"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
 			t.Errorf("Run(%v) = %d, want %d (stderr=%s)", args, code, ExitUsage, stderr.String())
 		}
+	}
+}
+
+func TestTrimHotspotCLI(t *testing.T) {
+	dir := t.TempDir()
+	inGLB := writeTrimTestWallGLB(t, dir)
+	sheet := filepath.Join(dir, "hotspot.trim.yaml")
+	spec := `width: 4
+size: 256
+padding: 2
+strips:
+  - {name: wall, rect: [0, 0, 1, 0.5], tags: [panel]}
+  - {name: cap, rect: [0, 0.5, 1, 0.625], tags: [edge, tileable-u]}
+  - {name: end, rect: [0, 0.625, 0.125, 1], tags: [panel]}
+`
+	if err := os.WriteFile(sheet, []byte(spec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outGLB := filepath.Join(dir, "wall-hotspot.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"trim", "hotspot", inGLB, "-sheet", sheet, "-o", outGLB, "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("kiln trim hotspot exited %d: stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc trimHotspotResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\nraw=%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Operation != "hotspot" || doc.File != outGLB || doc.MappedTriangles != 12 || doc.TargetDensity != 64 {
+		t.Fatalf("unexpected result: %+v", doc)
+	}
+	// The 4 x 2 m faces fill the 4 x 2 m wall rect, the 4 x 0.5 m caps tile along the cap strip and the 0.5 x 2 m ends stand in the tall end rect.
+	want := map[[2]float64]string{{4, 2}: "wall", {4, 0.5}: "cap", {2, 0.5}: "end"}
+	for _, isl := range doc.Islands {
+		if got := want[[2]float64{isl.Length, isl.Breadth}]; isl.Rect != got {
+			t.Errorf("island %+v, want rect %q", isl, got)
+		}
+	}
+	if doc.Rects[0].Islands != 2 || doc.Rects[1].Islands != 2 || doc.Rects[2].Islands != 2 {
+		t.Errorf("rect counts %+v", doc.Rects)
+	}
+	reloaded, ds, err := loadMeshInput(outGLB)
+	if err != nil || reloaded == nil || reloaded.Built == nil {
+		t.Fatalf("reload exported GLB failed: err=%v diags=%v", err, ds)
+	}
+	if p := reloaded.Built.Drawables[0].Parts[0]; len(p.Mesh.UVs) != len(p.Mesh.Positions) || len(p.Mesh.Positions) < 24 {
+		t.Fatalf("exported mesh has %d UVs for %d positions", len(p.Mesh.UVs), len(p.Mesh.Positions))
+	}
+
+	stdout.Reset()
+	if code := Run([]string{"trim", "hotspot", inGLB, "-sheet", sheet, "-o", outGLB, "-tags", "edge"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("kiln trim hotspot -tags exited %d: %s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "cap tileu") || strings.Contains(stdout.String(), " wall ") {
+		t.Errorf("-tags edge output:\n%s", stdout.String())
 	}
 }
