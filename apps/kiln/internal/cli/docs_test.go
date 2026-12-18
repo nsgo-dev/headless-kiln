@@ -204,6 +204,20 @@ func TestAuthoringSnippets(t *testing.T) {
 				}
 			}
 			continue
+		case strings.HasSuffix(s.file, ".rules.yaml"):
+			// A kiln scatter -rules file is parsed strictly; the assets and zone files it names need not exist.
+			if s.scene != "" || s.flags != nil || s.expect != nil {
+				t.Fatalf("authoring.md:%d: rules file %s takes no scene, flags or expect", s.line, s.file)
+			}
+			checked++
+			data, err := os.ReadFile(s.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := scene.ParseScatterRules(data); err != nil {
+				t.Errorf("authoring.md:%d: %s: %v", s.line, s.file, err)
+			}
+			continue
 		default:
 			if s.scene != "" || s.flags != nil || s.expect != nil {
 				t.Fatalf("authoring.md:%d: %s is not checked, so its marker takes no scene, flags or expect", s.line, s.file)

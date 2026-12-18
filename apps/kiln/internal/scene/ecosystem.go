@@ -176,19 +176,6 @@ type EcosystemResult struct {
 	Instances    []EcosystemInstance
 }
 
-type ecosystemLayerRule struct {
-	per100M2       float64 // base target instances per 100 m^2 at density 1.0
-	minSpacing     float64 // Poisson-disk minimum XZ spacing in metres
-	minNormH       float64 // minimum normalized elevation [0, 1]
-	maxNormH       float64 // maximum normalized elevation [0, 1]
-	minSlopeDeg    float64 // minimum slope angle from +Y in degrees
-	maxSlopeDeg    float64 // maximum slope angle from +Y in degrees
-	waterClearance float64 // minimum vertical clearance above water level in metres
-	scaleMin       float64
-	scaleMax       float64
-	normalAlign    float64 // 0 = upright (+Y), 1 = full terrain surface normal
-}
-
 type ecosystemPresetConfig struct {
 	moodPreset     string
 	moodOpts       MoodOptions
@@ -200,10 +187,10 @@ type ecosystemPresetConfig struct {
 	rockSpec       RockSpec
 	rockFootprint  float64 // base boulder exclusion footprint radius for grass at scale 1.0
 	grassSpec      GrassSpec
-	canopyRule     ecosystemLayerRule
-	shrubRule      ecosystemLayerRule
-	rockRule       ecosystemLayerRule
-	grassRule      ecosystemLayerRule
+	canopyRule     scatterLayerRule
+	shrubRule      scatterLayerRule
+	rockRule       scatterLayerRule
+	grassRule      scatterLayerRule
 }
 
 func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
@@ -224,22 +211,22 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			rockSpec:       RockSpec{Preset: RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#7c8085"},
 			rockFootprint:  1.35,
 			grassSpec:      GrassSpec{Preset: GrassPresetFlower, Height: 0.46, Color: "#4c7d34", FlowerColor: "#e6c844"},
-			canopyRule: ecosystemLayerRule{
+			canopyRule: scatterLayerRule{
 				per100M2: 0.9, minSpacing: 4.8, minNormH: 0.05, maxNormH: 0.72,
 				minSlopeDeg: 0, maxSlopeDeg: 26, waterClearance: 0.25,
 				scaleMin: 0.80, scaleMax: 1.25, normalAlign: 0.04,
 			},
-			shrubRule: ecosystemLayerRule{
+			shrubRule: scatterLayerRule{
 				per100M2: 1.8, minSpacing: 2.0, minNormH: 0.04, maxNormH: 0.78,
 				minSlopeDeg: 0, maxSlopeDeg: 32, waterClearance: 0.15,
 				scaleMin: 0.75, scaleMax: 1.20, normalAlign: 0.25,
 			},
-			rockRule: ecosystemLayerRule{
+			rockRule: scatterLayerRule{
 				per100M2: 1.6, minSpacing: 2.6, minNormH: 0.10, maxNormH: 1.0,
 				minSlopeDeg: 15, maxSlopeDeg: 55, waterClearance: 0.10,
 				scaleMin: 0.75, scaleMax: 1.55, normalAlign: 0.75,
 			},
-			grassRule: ecosystemLayerRule{
+			grassRule: scatterLayerRule{
 				per100M2: 7.5, minSpacing: 1.1, minNormH: 0.02, maxNormH: 0.80,
 				minSlopeDeg: 0, maxSlopeDeg: 30, waterClearance: 0.10,
 				scaleMin: 0.75, scaleMax: 1.30, normalAlign: 0.50,
@@ -258,22 +245,22 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			rockSpec:       RockSpec{Preset: RockPresetSlab, Strata: &strataHigh, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#b58656"},
 			rockFootprint:  1.45,
 			grassSpec:      GrassSpec{Preset: GrassPresetWheat, Height: 0.58, Color: "#bda052"},
-			canopyRule: ecosystemLayerRule{
+			canopyRule: scatterLayerRule{
 				per100M2: 0.5, minSpacing: 6.5, minNormH: 0.04, maxNormH: 0.85,
 				minSlopeDeg: 0, maxSlopeDeg: 24, waterClearance: 0.20,
 				scaleMin: 0.80, scaleMax: 1.20, normalAlign: 0.05,
 			},
-			shrubRule: ecosystemLayerRule{
+			shrubRule: scatterLayerRule{
 				per100M2: 1.5, minSpacing: 2.4, minNormH: 0.02, maxNormH: 0.88,
 				minSlopeDeg: 0, maxSlopeDeg: 30, waterClearance: 0.12,
 				scaleMin: 0.75, scaleMax: 1.25, normalAlign: 0.20,
 			},
-			rockRule: ecosystemLayerRule{
+			rockRule: scatterLayerRule{
 				per100M2: 1.8, minSpacing: 2.8, minNormH: 0.02, maxNormH: 1.0,
 				minSlopeDeg: 15, maxSlopeDeg: 55, waterClearance: 0.08,
 				scaleMin: 0.80, scaleMax: 1.65, normalAlign: 0.80,
 			},
-			grassRule: ecosystemLayerRule{
+			grassRule: scatterLayerRule{
 				per100M2: 4.5, minSpacing: 1.4, minNormH: 0.02, maxNormH: 0.82,
 				minSlopeDeg: 0, maxSlopeDeg: 28, waterClearance: 0.08,
 				scaleMin: 0.75, scaleMax: 1.25, normalAlign: 0.45,
@@ -292,22 +279,22 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			rockSpec:       RockSpec{Preset: RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#596152"},
 			rockFootprint:  1.25,
 			grassSpec:      GrassSpec{Preset: GrassPresetFern, Height: 0.56, Color: "#2f5e28"},
-			canopyRule: ecosystemLayerRule{
+			canopyRule: scatterLayerRule{
 				per100M2: 1.2, minSpacing: 4.5, minNormH: 0.02, maxNormH: 0.90,
 				minSlopeDeg: 0, maxSlopeDeg: 25, waterClearance: 0.15,
 				scaleMin: 0.82, scaleMax: 1.24, normalAlign: 0.03,
 			},
-			shrubRule: ecosystemLayerRule{
+			shrubRule: scatterLayerRule{
 				per100M2: 2.6, minSpacing: 1.8, minNormH: 0.01, maxNormH: 0.92,
 				minSlopeDeg: 0, maxSlopeDeg: 32, waterClearance: 0.08,
 				scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.30,
 			},
-			rockRule: ecosystemLayerRule{
+			rockRule: scatterLayerRule{
 				per100M2: 1.1, minSpacing: 2.8, minNormH: 0.02, maxNormH: 1.0,
 				minSlopeDeg: 15, maxSlopeDeg: 55, waterClearance: 0.08,
 				scaleMin: 0.70, scaleMax: 1.45, normalAlign: 0.72,
 			},
-			grassRule: ecosystemLayerRule{
+			grassRule: scatterLayerRule{
 				per100M2: 7.0, minSpacing: 1.1, minNormH: 0.01, maxNormH: 0.90,
 				minSlopeDeg: 0, maxSlopeDeg: 30, waterClearance: 0.06,
 				scaleMin: 0.80, scaleMax: 1.35, normalAlign: 0.50,
@@ -326,22 +313,22 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			rockSpec:       RockSpec{Preset: RockPresetCliff, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#666b70"},
 			rockFootprint:  1.40,
 			grassSpec:      GrassSpec{Preset: GrassPresetMoss, Height: 0.20, Color: "#3d632a"},
-			canopyRule: ecosystemLayerRule{
+			canopyRule: scatterLayerRule{
 				per100M2: 1.5, minSpacing: 4.0, minNormH: 0.04, maxNormH: 0.86,
 				minSlopeDeg: 0, maxSlopeDeg: 28, waterClearance: 0.22,
 				scaleMin: 0.82, scaleMax: 1.28, normalAlign: 0.02,
 			},
-			shrubRule: ecosystemLayerRule{
+			shrubRule: scatterLayerRule{
 				per100M2: 2.0, minSpacing: 1.9, minNormH: 0.03, maxNormH: 0.86,
 				minSlopeDeg: 0, maxSlopeDeg: 32, waterClearance: 0.14,
 				scaleMin: 0.75, scaleMax: 1.20, normalAlign: 0.25,
 			},
-			rockRule: ecosystemLayerRule{
+			rockRule: scatterLayerRule{
 				per100M2: 1.5, minSpacing: 2.6, minNormH: 0.06, maxNormH: 1.0,
 				minSlopeDeg: 15, maxSlopeDeg: 55, waterClearance: 0.10,
 				scaleMin: 0.72, scaleMax: 1.55, normalAlign: 0.78,
 			},
-			grassRule: ecosystemLayerRule{
+			grassRule: scatterLayerRule{
 				per100M2: 6.5, minSpacing: 1.2, minNormH: 0.02, maxNormH: 0.84,
 				minSlopeDeg: 0, maxSlopeDeg: 30, waterClearance: 0.10,
 				scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.50,
@@ -360,22 +347,22 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			rockSpec:       RockSpec{Preset: RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#5e6456"},
 			rockFootprint:  1.30,
 			grassSpec:      GrassSpec{Preset: GrassPresetFern, Height: 0.65, Color: "#2b7028"},
-			canopyRule: ecosystemLayerRule{
+			canopyRule: scatterLayerRule{
 				per100M2: 1.6, minSpacing: 4.2, minNormH: 0.02, maxNormH: 0.88,
 				minSlopeDeg: 0, maxSlopeDeg: 28, waterClearance: 0.18,
 				scaleMin: 0.85, scaleMax: 1.30, normalAlign: 0.03,
 			},
-			shrubRule: ecosystemLayerRule{
+			shrubRule: scatterLayerRule{
 				per100M2: 3.0, minSpacing: 1.6, minNormH: 0.01, maxNormH: 0.92,
 				minSlopeDeg: 0, maxSlopeDeg: 34, waterClearance: 0.10,
 				scaleMin: 0.80, scaleMax: 1.35, normalAlign: 0.30,
 			},
-			rockRule: ecosystemLayerRule{
+			rockRule: scatterLayerRule{
 				per100M2: 1.2, minSpacing: 2.8, minNormH: 0.04, maxNormH: 1.0,
 				minSlopeDeg: 15, maxSlopeDeg: 55, waterClearance: 0.10,
 				scaleMin: 0.72, scaleMax: 1.50, normalAlign: 0.75,
 			},
-			grassRule: ecosystemLayerRule{
+			grassRule: scatterLayerRule{
 				per100M2: 8.5, minSpacing: 1.0, minNormH: 0.01, maxNormH: 0.90,
 				minSlopeDeg: 0, maxSlopeDeg: 32, waterClearance: 0.08,
 				scaleMin: 0.85, scaleMax: 1.40, normalAlign: 0.55,
@@ -394,22 +381,22 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			rockSpec:       RockSpec{Preset: RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#75736c"},
 			rockFootprint:  1.35,
 			grassSpec:      GrassSpec{Preset: GrassPresetTuft, Height: 0.45, Color: "#4a7d2e"},
-			canopyRule: ecosystemLayerRule{
+			canopyRule: scatterLayerRule{
 				per100M2: 1.3, minSpacing: 4.5, minNormH: 0.04, maxNormH: 0.84,
 				minSlopeDeg: 0, maxSlopeDeg: 28, waterClearance: 0.20,
 				scaleMin: 0.82, scaleMax: 1.24, normalAlign: 0.03,
 			},
-			shrubRule: ecosystemLayerRule{
+			shrubRule: scatterLayerRule{
 				per100M2: 2.2, minSpacing: 1.8, minNormH: 0.03, maxNormH: 0.88,
 				minSlopeDeg: 0, maxSlopeDeg: 32, waterClearance: 0.12,
 				scaleMin: 0.78, scaleMax: 1.25, normalAlign: 0.25,
 			},
-			rockRule: ecosystemLayerRule{
+			rockRule: scatterLayerRule{
 				per100M2: 1.4, minSpacing: 2.7, minNormH: 0.04, maxNormH: 1.0,
 				minSlopeDeg: 15, maxSlopeDeg: 55, waterClearance: 0.10,
 				scaleMin: 0.75, scaleMax: 1.55, normalAlign: 0.75,
 			},
-			grassRule: ecosystemLayerRule{
+			grassRule: scatterLayerRule{
 				per100M2: 7.5, minSpacing: 1.1, minNormH: 0.02, maxNormH: 0.88,
 				minSlopeDeg: 0, maxSlopeDeg: 30, waterClearance: 0.10,
 				scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.50,
@@ -681,14 +668,8 @@ func (g *ecoPoissonGrid) add(x, z float64) {
 }
 
 type canopyRecord struct {
-	x, z           float64
-	trunkClearance float64
-	canopyRadius   float64
-}
-
-type rockRecord struct {
-	x, z            float64
-	footprintRadius float64
+	trunk        scatterDisc
+	canopyRadius float64
 }
 
 func evaluateCanopyShade(x, z float64, trees []canopyRecord) (shade float64, inTrunk bool) {
@@ -697,12 +678,12 @@ func evaluateCanopyShade(x, z float64, trees []canopyRecord) (shade float64, inT
 	}
 	transmittance := 1.0
 	for _, t := range trees {
-		dx := x - t.x
-		dz := z - t.z
-		dSq := dx*dx + dz*dz
-		if dSq < t.trunkClearance*t.trunkClearance {
+		if t.trunk.within(x, z, 0) {
 			return 1.0, true
 		}
+		dx := x - t.trunk.x
+		dz := z - t.trunk.z
+		dSq := dx*dx + dz*dz
 		outer := t.canopyRadius * 1.45
 		if dSq >= outer*outer {
 			continue
@@ -719,17 +700,6 @@ func evaluateCanopyShade(x, z float64, trees []canopyRecord) (shade float64, inT
 		transmittance *= (1.0 - 0.85*s)
 	}
 	return clampF64(1.0-transmittance, 0, 1), false
-}
-
-func inRockFootprint(x, z float64, rocks []rockRecord) bool {
-	for _, r := range rocks {
-		dx := x - r.x
-		dz := z - r.z
-		if dx*dx+dz*dz < r.footprintRadius*r.footprintRadius {
-			return true
-		}
-	}
-	return false
 }
 
 func computeEcosystemTargets(eligibleArea float64, density float64, maxInstances int, cfg ecosystemPresetConfig) (canopyT, shrubT, rockT, grassT int) {
@@ -959,10 +929,8 @@ func BuildEcosystem(terrain *Scene, opts EcosystemOptions) (*EcosystemResult, er
 			tClear := cfg.trunkClearance * scale
 			canopyGrid.add(x, z)
 			canopyTrees = append(canopyTrees, canopyRecord{
-				x:              x,
-				z:              z,
-				trunkClearance: tClear,
-				canopyRadius:   cRadius,
+				trunk:        scatterDisc{x: x, z: z, radius: tClear},
+				canopyRadius: cRadius,
 			})
 			id := fmt.Sprintf("canopy_%04d", len(canopyInsts)+1)
 			canopyInsts = append(canopyInsts, makeInstance(
@@ -986,11 +954,11 @@ func BuildEcosystem(terrain *Scene, opts EcosystemOptions) (*EcosystemResult, er
 			if len(canopyTrees) > 0 && rng.Float64() < cfg.shrubShadeBias {
 				t := canopyTrees[rng.IntN(len(canopyTrees))]
 				angle := rng.Float64() * 2.0 * math.Pi
-				minR := math.Max(t.trunkClearance*1.12, t.canopyRadius*0.55)
+				minR := math.Max(t.trunk.radius*1.12, t.canopyRadius*0.55)
 				maxR := math.Max(minR+0.5, t.canopyRadius*1.38)
 				r := minR + rng.Float64()*(maxR-minR)
-				x = t.x + math.Cos(angle)*r
-				z = t.z + math.Sin(angle)*r
+				x = t.trunk.x + math.Cos(angle)*r
+				z = t.trunk.z + math.Sin(angle)*r
 				if x < sampler.xMin || x > sampler.xMax || z < sampler.zMin || z > sampler.zMax {
 					continue
 				}
@@ -1044,7 +1012,7 @@ func BuildEcosystem(terrain *Scene, opts EcosystemOptions) (*EcosystemResult, er
 	rockTarget := min(rockT, remaining)
 	rockGrid := newEcoPoissonGrid(cfg.rockRule.minSpacing)
 	var rockInsts []EcosystemInstance
-	var rockFootprints []rockRecord
+	var rockFootprints []scatterDisc
 	if rockTarget > 0 {
 		placeRocks := func(minSlope float64, attempts int, requireRidgeBias bool) {
 			for attempt := 0; attempt < attempts && len(rockInsts) < rockTarget; attempt++ {
@@ -1082,11 +1050,7 @@ func BuildEcosystem(terrain *Scene, opts EcosystemOptions) (*EcosystemResult, er
 
 				scale := cfg.rockRule.scaleMin + rng.Float64()*(cfg.rockRule.scaleMax-cfg.rockRule.scaleMin)
 				rockGrid.add(x, z)
-				rockFootprints = append(rockFootprints, rockRecord{
-					x:               x,
-					z:               z,
-					footprintRadius: cfg.rockFootprint * scale,
-				})
+				rockFootprints = append(rockFootprints, scatterDisc{x: x, z: z, radius: cfg.rockFootprint * scale})
 				id := fmt.Sprintf("rock_%04d", len(rockInsts)+1)
 				rockInsts = append(rockInsts, makeInstance(
 					id, EcosystemLayerRock, "rock.glb",
@@ -1132,7 +1096,7 @@ func BuildEcosystem(terrain *Scene, opts EcosystemOptions) (*EcosystemResult, er
 			if inTrunk {
 				continue
 			}
-			if inRockFootprint(x, z, rockFootprints) {
+			if insideAnyDisc(x, z, rockFootprints) {
 				continue
 			}
 			if grassGrid.conflicts(x, z, cfg.grassRule.minSpacing) {

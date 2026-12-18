@@ -1,0 +1,158 @@
+package cli
+
+import (
+	"fmt"
+	"image"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// scatterLayerFlags are the scatter flags a -rules file sets per layer instead.
+var scatterLayerFlags = []string{"instance", "weights", "count", "density", "min-dist", "density-attr", "density-texture", "density-threshold", "max-slope", "min-height", "max-height", "normal-align", "scale-range", "yaw-random", "tilt-max", "sink"}
+
+// runScatterRules places a rules file's layers on the surface and exports every layer's assets into one .glb.
+func (a *app) runScatterRules(surfPath, rulesPath, out string, seed int64, includeSurface, pointsOnly, asJSON bool) error {
+	if !pointsOnly {
+		if out == "" {
+			return usagef("scatter needs -o <out.glb> (or -points-only)")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+	}
+	data, err := os.ReadFile(rulesPath)
+	if err != nil {
+		return err
+	}
+	rules, err := scene.ParseScatterRules(data)
+	if err != nil {
+		return usagef("-rules %s: %v", rulesPath, err)
+	}
+	dir := filepath.Dir(rulesPath)
+	resolve := func(p string) string {
+		if filepath.IsAbs(p) {
+			return p
+		}
+		return filepath.Join(dir, p)
+	}
+	if !pointsOnly {
+		for _, l := range rules.Layers {
+			if len(l.Assets) == 0 {
+				return usagef("-rules %s: layer %q needs assets (or -points-only)", rulesPath, l.Name)
+			}
+		}
+	}
+
+	surfScene, ds, surfStem, err := loadBakeInput(surfPath)
+	if err != nil {
+		return err
+	}
+	doc := scatterResult{
+		result:         result{Version: jsonVersion, Command: "scatter", Diagnostics: ds},
+		Surface:        surfPath,
+		Rules:          rulesPath,
+		IncludeSurface: includeSurface,
+		PointsOnly:     pointsOnly,
+		Points:         []scene.ScatterPoint{},
+	}
+	if diag.HasErrors(ds) {
+		return a.finishReport(asJSON, &doc, &doc.result, nil)
+	}
+
+	loader := scene.ScatterRuleLoader{
+		Mesh: func(p string) (*scene.Scene, error) {
+			sc, mds, _, err := loadBakeInput(resolve(p))
+			doc.Diagnostics = append(doc.Diagnostics, mds...)
+			if err == nil && diag.HasErrors(mds) {
+				err = fmt.Errorf("%s has errors", p)
+			}
+			return sc, err
+		},
+		Image: func(p string) (image.Image, error) { return decodeImageFile(resolve(p)) },
+		File:  func(p string) ([]byte, error) { return os.ReadFile(resolve(p)) },
+	}
+	layers, err := scene.ScatterByRules(surfScene, rules, seed, loader)
+	if err != nil {
+		return err
+	}
+
+	// Each asset file is loaded once, however many layers list it, so the export shares its mesh.
+	assetIndex := map[string]int{}
+	for li := range layers {
+		for k := range layers[li].Points {
+			pt := &layers[li].Points[k]
+			if len(layers[li].Assets) > 0 {
+				p := resolve(layers[li].Assets[pt.InstanceIndex])
+				idx, ok := assetIndex[p]
+				if !ok {
+					idx = len(doc.Instances)
+					assetIndex[p] = idx
+					doc.Instances = append(doc.Instances, p)
+				}
+				pt.InstanceIndex = idx
+			}
+			doc.Points = append(doc.Points, *pt)
+		}
+		st := layers[li].Stats
+		if li == 0 {
+			doc.Stats.SurfaceTriangles, doc.Stats.SurfaceArea = st.SurfaceTriangles, st.SurfaceArea
+		}
+		doc.Stats.TargetCount += st.TargetCount
+		doc.Stats.Attempts += st.Attempts
+		doc.Stats.PlacedCount += st.PlacedCount
+	}
+	doc.Layers = layers
+	stats := doc.Stats
+	if pointsOnly {
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			for _, l := range layers {
+				fmt.Fprintf(w, "%s: placed %d/%d\n", l.Name, l.Stats.PlacedCount, l.Stats.TargetCount)
+			}
+			fmt.Fprintf(w, "placed %d/%d points in %d layers on %s\n", stats.PlacedCount, stats.TargetCount, len(layers), surfPath)
+		})
+	}
+
+	instScenes := make([]*scene.Scene, 0, len(doc.Instances))
+	for _, ip := range doc.Instances {
+		isc, ids, _, ierr := loadBakeInput(ip)
+		doc.Diagnostics = append(doc.Diagnostics, ids...)
+		if ierr != nil {
+			return ierr
+		}
+		if diag.HasErrors(ids) {
+			return a.finishReport(asJSON, &doc, &doc.result, nil)
+		}
+		instScenes = append(instScenes, isc)
+	}
+	built, err := scene.BuildScatteredScene(surfStem, surfScene, instScenes, doc.Points, includeSurface)
+	if err != nil {
+		return err
+	}
+	glbBytes, report, err := scene.ExportGLB(built.Built, nil)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	if err := media.WriteFile(out, glbBytes); err != nil {
+		return err
+	}
+	doc.File = out
+	doc.Bytes = len(glbBytes)
+	doc.Meshes = report.Meshes
+	doc.Materials = report.Materials
+	return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+		for _, l := range layers {
+			fmt.Fprintf(w, "%s: placed %d/%d\n", l.Name, l.Stats.PlacedCount, l.Stats.TargetCount)
+		}
+		fmt.Fprintf(w, "placed %d/%d instances in %d layers -> %s (%d bytes, %d shared meshes)\n",
+			stats.PlacedCount, stats.TargetCount, len(layers), out, len(glbBytes), report.Meshes)
+	})
+}

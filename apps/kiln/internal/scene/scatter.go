@@ -29,6 +29,8 @@ type ScatterOptions struct {
 	MaxSlopeDeg float64
 	// MaxSlopeSet distinguishes an explicit MaxSlopeDeg == 0 (flat faces only) from an unset default (90 deg).
 	MaxSlopeSet bool
+	// MinSlopeDeg rejects faces flatter than MinSlopeDeg degrees from world +Y (0 accepts every face MaxSlopeDeg allows).
+	MinSlopeDeg float64
 	// HasMinHeight / MinHeight reject points with Y < MinHeight.
 	HasMinHeight bool
 	MinHeight    float64
@@ -56,6 +58,8 @@ type ScatterOptions struct {
 	DensityField *ScatterDensityField
 	// DensityAttr makes ScatterPointsFromScene build DensityField from a surface attribute.
 	DensityAttr *ScatterDensityAttr
+	// Reject, when set, drops candidate positions (after Sink) for which it returns true, such as keep-out zones; Density then spreads over the share of the eligible area it accepts.
+	Reject func(p [3]float64) bool
 }
 
 // ScatterPoint is one placed instance transform on a surface mesh.
@@ -67,6 +71,8 @@ type ScatterPoint struct {
 	Scale         float64    `json:"scale"`
 	InstanceIndex int        `json:"instanceIndex"`
 	Density       float64    `json:"density,omitempty"`
+	// Layer names the kiln scatter -rules layer that placed the point.
+	Layer string `json:"layer,omitempty"`
 }
 
 // ScatterStats summarizes surface eligibility and placement results.
@@ -78,6 +84,8 @@ type ScatterStats struct {
 	TargetCount      int     `json:"targetCount"`
 	Attempts         int     `json:"attempts"`
 	PlacedCount      int     `json:"placedCount"`
+	// AllowedArea estimates the eligible (or weighted) area Reject accepts, set only with Reject.
+	AllowedArea float64 `json:"allowedArea,omitempty"`
 }
 
 type scatterTri struct {
@@ -114,6 +122,7 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 		maxSlope = 90
 	}
 	cosMaxSlope := math.Cos(maxSlope * math.Pi / 180)
+	cosMinSlope := math.Cos(opts.MinSlopeDeg * math.Pi / 180)
 
 	eligible := make([]scatterTri, 0, len(tris))
 	cdf := make([]float64, 0, len(tris))
@@ -139,6 +148,9 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 
 		// Slope filter: angle between face normal and world +Y.
 		if n[1] < cosMaxSlope-1e-9 {
+			continue
+		}
+		if opts.MinSlopeDeg > 0 && n[1] > cosMinSlope+1e-9 {
 			continue
 		}
 
@@ -181,6 +193,13 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 	if field != nil {
 		stats.WeightedArea = round6(weightedArea)
 		effectiveArea = weightedArea
+	}
+	// The share of samples Reject accepts scales the area Density spreads over and the attempt budget.
+	acceptShare := 1.0
+	if opts.Reject != nil && len(eligible) > 0 {
+		acceptShare = scatterAcceptShare(eligible, cdf, samplingArea, opts)
+		effectiveArea *= acceptShare
+		stats.AllowedArea = round6(effectiveArea)
 	}
 
 	target := opts.Count
@@ -230,6 +249,9 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 			}
 		} else if eligibleArea > 0 && samplingArea > eligibleArea {
 			ratio = min(samplingArea/eligibleArea, 20.0)
+		}
+		if opts.Reject != nil {
+			ratio = min(ratio/max(acceptShare, 0.01), 100.0)
 		}
 		maxAttempts = max(int(math.Ceil(float64(target)*30*ratio)), 1000)
 	}
@@ -299,6 +321,11 @@ func ScatterPoints(verts [][3]float64, tris [][3]int32, opts ScatterOptions) ([]
 			p[0] - alignedUp[0]*opts.Sink,
 			p[1] - alignedUp[1]*opts.Sink,
 			p[2] - alignedUp[2]*opts.Sink,
+		}
+
+		// Rejected zones are expected, like density rejections, so they do not count toward the stall limit.
+		if opts.Reject != nil && opts.Reject(finalPos) {
+			continue
 		}
 
 		if usePoisson {
@@ -587,6 +614,34 @@ func cloneNodeSubtree(src *scene3d.Node, nodeMap map[*scene3d.Node]*scene3d.Node
 	return dst
 }
 
+// scatterAcceptShare estimates the share of area-weighted surface samples opts.Reject accepts, from a fixed number of samples drawn by their own PRNG so the placement sequence is unchanged.
+func scatterAcceptShare(eligible []scatterTri, cdf []float64, samplingArea float64, opts ScatterOptions) float64 {
+	const samples = 4096
+	rng := rand.New(rand.NewPCG(uint64(opts.Seed)^0x6b6565706f7574, uint64(opts.Seed)+0x2545f4914f6cdd1d))
+	accepted := 0
+	for range samples {
+		ti := sort.SearchFloat64s(cdf, rng.Float64()*samplingArea)
+		if ti >= len(eligible) {
+			ti = len(eligible) - 1
+		}
+		tri := eligible[ti]
+		sq := math.Sqrt(rng.Float64())
+		r2 := rng.Float64()
+		b0, b1, b2 := 1-sq, sq*(1-r2), sq*r2
+		p := [3]float64{
+			b0*tri.a[0] + b1*tri.b[0] + b2*tri.c[0],
+			b0*tri.a[1] + b1*tri.b[1] + b2*tri.c[1],
+			b0*tri.a[2] + b1*tri.b[2] + b2*tri.c[2],
+		}
+		up := quatRotateVec(alignUpQuat(tri.normal, opts.NormalAlign), [3]float64{0, 1, 0})
+		p = [3]float64{p[0] - up[0]*opts.Sink, p[1] - up[1]*opts.Sink, p[2] - up[2]*opts.Sink}
+		if !opts.Reject(p) {
+			accepted++
+		}
+	}
+	return float64(accepted) / samples
+}
+
 func validateScatterOptions(opts *ScatterOptions) error {
 	if opts.Count < 0 {
 		return fmt.Errorf("scene: scatter count must be >= 0, got %d", opts.Count)
@@ -602,6 +657,9 @@ func validateScatterOptions(opts *ScatterOptions) error {
 	}
 	if math.IsNaN(opts.MaxSlopeDeg) || math.IsInf(opts.MaxSlopeDeg, 0) || opts.MaxSlopeDeg < 0 || opts.MaxSlopeDeg > 180 {
 		return fmt.Errorf("scene: scatter max-slope must be in [0, 180], got %v", opts.MaxSlopeDeg)
+	}
+	if math.IsNaN(opts.MinSlopeDeg) || math.IsInf(opts.MinSlopeDeg, 0) || opts.MinSlopeDeg < 0 || opts.MinSlopeDeg > 180 {
+		return fmt.Errorf("scene: scatter min-slope must be in [0, 180], got %v", opts.MinSlopeDeg)
 	}
 	if opts.HasMinHeight && (math.IsNaN(opts.MinHeight) || math.IsInf(opts.MinHeight, 0)) {
 		return fmt.Errorf("scene: scatter min-height must be finite, got %v", opts.MinHeight)

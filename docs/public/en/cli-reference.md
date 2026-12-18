@@ -1607,6 +1607,7 @@ kiln scatter [flags] <surface>
 | `-normal-align float` |  | blend instance up-axis from world +Y (0) to surface normal (1) |
 | `-o .glb` |  | output .glb file (required unless -points-only) |
 | `-points-only` |  | compute and report placed transforms without exporting a .glb |
+| `-rules file` |  | place the ordered layers, dependencies and keep-out zones of a rules file (.yaml) instead of the per-layer flags |
 | `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.8,1.3) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-sink metres` |  | embed each instance into the surface by metres along its negative aligned up-axis |
