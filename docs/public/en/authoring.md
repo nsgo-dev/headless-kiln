@@ -212,6 +212,16 @@ A scene's `model:` loads glTF, OBJ and STL, so kiln reads an `.fbx`, such as a M
 - Every transform of the scene graph becomes a node with its first frame's rotation and translation, Z up turned to Y up; mirroring rotations are folded into the meshes. Hidden nodes and layers, later animation frames and render settings are left out.
 - Palette colours without a material, or with a diffuse one, share one rough material. Metal, glass and emissive `MATL` entries each get a PBR material: metallic and roughness, transmission and index of refraction, or an emissive colour scaled by emission and power.
 
+### PLY meshes and Gaussian splats
+
+The commands that take a model file read a Stanford `.ply` mesh, ASCII or binary, as they read an `.fbx`, and `kiln convert scan.ply -o scan.glb` writes the `.glb`. Faces are fanned into triangles, and normals, vertex colours (as sRGB) and `s`/`t` or `u`/`v` coordinates are kept; a file without normals is smooth-shaded with a 60 degree crease. Coordinates are read as metres with Y up, so `kiln import` takes `-unit` and `-up` for scans in other frames. A `.ply` without faces is a point cloud and is refused.
+
+`kiln gsplat` works on 3D Gaussian splat captures: the INRIA `.ply` that 3DGS training writes, with its spherical harmonics, and antimatter15's 32-byte `.splat`, which keeps only the base colour. It reports the cloud and, in this order, turns it upright (`-up`, rotating the spherical harmonics with it), crops it to a box, drops floaters that are faint (`-min-opacity`), stretched (`-max-scale`) or far from their neighbours (`-outliers`), decimates it to `-target` splats by opacity times volume and recentres it (`-center`). `-o` writes the result as either format; `-mesh` turns it into a closed, vertex-coloured `.glb` by marching cubes over the splats' summed opacity, at `-mesh-res` cells along the longest side, so clean the floaters first.
+
+```sh
+kiln gsplat capture.ply -up=-y -min-opacity 0.05 -outliers 2 -target 500000 -center -o capture-clean.splat -mesh capture.glb
+```
+
 ### Cameras
 
 A scene renders through its `current: true` camera, or the first camera in document order when none is current. `-camera <id>` on `render`, `frames`, `inspect` and `check`, and `camera` in a `kiln batch` job, pick another one by id. Besides the scene's camera objects, a model's glTF camera nodes are cameras too, named `<object>/<node name>`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/` or is shared by another camera node of the model. A model camera follows its node, so `frames -camera rig/shot -anim take.cutscene.yaml` with an animation track that plays a `gltfClip` on `rig` renders each frame from where that clip has moved the camera. `render -all-cameras` renders every camera, model cameras included, and an unknown id is a `camera-unknown` error that lists the ids there are.
