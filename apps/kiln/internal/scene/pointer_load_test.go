@@ -24,8 +24,9 @@ func TestSplitPointerChannels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := gltf.Load(glb, nil); err == nil {
-		t.Fatal("gltf.Load accepts pointer channels now; drop the workaround for nsgo-game#4033")
+	// nsgo-game#4033 is fixed: gltf.Load accepts pointer channels, so the split below is the remaining workaround to drop.
+	if _, err := gltf.Load(glb, nil); err != nil {
+		t.Fatalf("gltf.Load rejects pointer channels again (nsgo-game#4033): %v", err)
 	}
 	out, refs := splitPointerChannels(glb, true)
 	doc, err := gltf.Load(out, nil)

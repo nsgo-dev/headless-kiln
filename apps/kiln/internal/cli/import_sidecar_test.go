@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets. With -lod-layout msft the coarser levels are MSFT_lod alternates outside the scene, so other importers draw the finest level alone; NSGo Game attaches the first object's levels, which the sidecar names, with its thresholds, draws neither coarser node on its own, and stores the texture once. By default, since msft would leave the second object at one level in NSGo Game, the levels stay in the scene and both objects get them there.
+// TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets. With -lod-layout msft the coarser levels are MSFT_lod alternates outside the scene, so other importers draw the finest level alone; NSGo Game switches both objects' levels (it reads MSFT_lod since nsgo-game#3918), draws neither coarser node on its own, and stores the texture once. By default the levels stay in the scene and both objects get them there.
 func TestMeshLODChainEngineLoads(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "textures"), 0o755); err != nil {
@@ -121,8 +121,9 @@ layers:
 		t.Fatalf("sidecar model = %+v, want 3 lods naming rock's levels", f.Model)
 	}
 
-	if got := engineLODLevels(t, game, "props.glb", f.Model.LODs); got["rock"] != 3 || got["pebble"] != 1 || len(got) != 2 {
-		t.Errorf("NSGo Game draws %v levels per node, want rock 3 and pebble 1", got)
+	// NSGo Game reads MSFT_lod since nsgo-game#3918, so pebble switches its own levels too; the first-node-only diagnostic below is the remaining workaround to drop.
+	if got := engineLODLevels(t, game, "props.glb", f.Model.LODs); got["rock"] != 3 || got["pebble"] != 3 || len(got) != 2 {
+		t.Errorf("NSGo Game draws %v levels per node, want 3 each", got)
 	}
 	if !hasDiagCode(mr.Diagnostics, diag.CodeLODFirstNodeOnly) {
 		t.Errorf("-lod-layout msft: no %s for pebble in %+v", diag.CodeLODFirstNodeOnly, mr.Diagnostics)
