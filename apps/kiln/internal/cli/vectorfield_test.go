@@ -1,0 +1,152 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func runVectorfield(t *testing.T, args ...string) vectorfieldResult {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if code := Run(append([]string{"vectorfield"}, append(args, "-json")...), nil, &stdout, &stderr); code != 0 {
+		t.Fatalf("vectorfield %v exited %d: %s%s", args, code, stdout.String(), stderr.String())
+	}
+	var res vectorfieldResult
+	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+		t.Fatalf("decode result: %v\n%s", err, stdout.String())
+	}
+	return res
+}
+
+// TestVectorfieldCLIAroundMesh flows wind around the test cube and checks every output against field.json: zero inside the cube, the wind untouched far from it, the engine files' axes and sizes, and identical bytes on a second run.
+func TestVectorfieldCLIAroundMesh(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "cube.glb")
+	writeRemeshTestGLB(t, in, false)
+	out := filepath.Join(dir, "vf")
+	args := []string{"-mesh", in, "-wind", "1,0,0.5", "-resolution", "16,12,8", "-format", "fga,vf,slices-png,raw-float,raw-half", "-o", out}
+	res := runVectorfield(t, args...)
+	if !res.OK || res.Resolution != [3]int{16, 12, 8} || res.Triangles == 0 || len(res.Files) != 5 || res.Preview == "" {
+		t.Fatalf("result = %+v", res)
+	}
+	// The cube spans ±0.5 m; the default falloff is a fifth of that and the box grows by a quarter more.
+	if math.Abs(res.Bounds.Max[0]-0.95) > 1e-6 || math.Abs(res.Bounds.Min[1]+0.95) > 1e-6 {
+		t.Errorf("bounds = %+v, want ±0.95", res.Bounds)
+	}
+	if math.Abs(res.MaxMagnitude-math.Hypot(1, 0.5)) > 1e-5 {
+		t.Errorf("max magnitude %v, want the wind's", res.MaxMagnitude)
+	}
+	var meta vfMeta
+	data, err := os.ReadFile(filepath.Join(out, "field.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &meta); err != nil {
+		t.Fatal(err)
+	}
+	if len(meta.Outputs) != 5 {
+		t.Fatalf("outputs = %+v", meta.Outputs)
+	}
+	byFormat := map[string]vfOutput{}
+	for _, o := range meta.Outputs {
+		byFormat[o.Format] = o
+	}
+	if o := byFormat["fga"]; o.Frame.Name != "unreal" || o.Resolution != [3]int{16, 8, 12} || o.Frame.Units != "cm" || math.Abs(o.Bounds.Max[2]-95) > 1e-4 || math.Abs(o.MaxMagnitude-100*res.MaxMagnitude) > 1e-3 {
+		t.Errorf("fga = %+v", o)
+	}
+	if o := byFormat["vf"]; o.Frame.Name != "unity" || o.Resolution != [3]int{16, 12, 8} {
+		t.Errorf("vf = %+v", o)
+	}
+	if o := byFormat["slices-png"]; o.Atlas == nil || o.Atlas.Columns != 3 || o.Atlas.TileWidth != 16 || o.Encoding == nil {
+		t.Errorf("slices-png = %+v", o)
+	}
+
+	raw, err := os.ReadFile(filepath.Join(out, "field.raw"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != 12*16*12*8 {
+		t.Fatalf("raw is %d bytes", len(raw))
+	}
+	vel := func(i, j, k int) [3]float32 {
+		o := 12 * (i + 16*(j+12*k))
+		var v [3]float32
+		for c := range 3 {
+			v[c] = math.Float32frombits(binary.LittleEndian.Uint32(raw[o+4*c:]))
+		}
+		return v
+	}
+	if v := vel(8, 6, 4); v != ([3]float32{}) {
+		t.Errorf("centre cell inside the cube = %v, want 0", v)
+	}
+	if v := vel(0, 0, 0); v != ([3]float32{1, 0, 0.5}) {
+		t.Errorf("corner cell far from the cube = %v, want the wind", v)
+	}
+	// Beside the +Y face, the wind is already parallel to it and passes unchanged; the normal component is zero there.
+	if v := vel(8, 9, 4); math.Abs(float64(v[1])) > 1e-6 {
+		t.Errorf("cell above the cube = %v, want no vertical flow", v)
+	}
+
+	fga, err := os.ReadFile(filepath.Join(out, "field.fga"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(fga), "16,8,12,\n-95,-95,-95,\n95,95,95,\n") {
+		t.Errorf("fga header %q", fga[:min(len(fga), 40)])
+	}
+	vf, err := os.ReadFile(filepath.Join(out, "field.vf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(vf[:4]) != "VF_V" || binary.LittleEndian.Uint16(vf[4:]) != 16 || len(vf) != 10+12*16*12*8 {
+		t.Errorf("vf header %q, %d bytes", vf[:10], len(vf))
+	}
+	// Unity mirrors X: its first cell is glTF's last along X, with X negated.
+	first := [3]float32{math.Float32frombits(binary.LittleEndian.Uint32(vf[10:])), math.Float32frombits(binary.LittleEndian.Uint32(vf[14:])), math.Float32frombits(binary.LittleEndian.Uint32(vf[18:]))}
+	if g := vel(15, 0, 0); first != [3]float32{-g[0], g[1], g[2]} {
+		t.Errorf("vf first cell %v, glTF cell (15,0,0) %v", first, g)
+	}
+
+	again := runVectorfield(t, append(args[:len(args)-1], filepath.Join(dir, "vf2"))...)
+	for i, f := range res.Files {
+		a, _ := os.ReadFile(f)
+		b, _ := os.ReadFile(again.Files[i])
+		if !bytes.Equal(a, b) {
+			t.Errorf("%s differs between runs", filepath.Base(f))
+		}
+	}
+}
+
+func TestVectorfieldCLISourcesAndNormalize(t *testing.T) {
+	out := t.TempDir()
+	res := runVectorfield(t, "-curl", "1", "-vortex", "0,0,0,0,1,0,2,0.5", "-attractor", "0.5,0,0,1,0.3", "-repulsor", "-0.5,0,0,1,0.3", "-normalize", "-strength", "3", "-resolution", "12", "-format", "vf", "-preview", "z", "-o", out)
+	if math.Abs(res.MaxMagnitude-3) > 1e-5 || res.Resolution != [3]int{12, 12, 12} {
+		t.Errorf("result = %+v", res)
+	}
+	if _, err := os.Stat(filepath.Join(out, "preview.png")); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestVectorfieldCLIUsage(t *testing.T) {
+	for _, args := range [][]string{
+		{},
+		{"-curl", "1", "-format", "vdb"},
+		{"-curl", "1", "-resolution", "1"},
+		{"-curl", "1", "-bounds", "1,1,1,0,0,0"},
+		{"-vortex", "0,0,0,0,0,0,1,1"},
+		{"-attractor", "0,0,0,1"},
+		{"-curl", "1", "-preview", "w"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"vectorfield", "-o", t.TempDir()}, args...), nil, &stdout, &stderr); code != 2 {
+			t.Errorf("%v exited %d, want 2: %s", args, code, stderr.String())
+		}
+	}
+}

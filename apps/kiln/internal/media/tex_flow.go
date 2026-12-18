@@ -604,3 +604,60 @@ func tflwClamp01(v float64) float64 {
 func tflwQuantizeU8(v float64) uint8 {
 	return uint8(math.Round(tflwClamp01(v) * 255.0))
 }
+
+// CurlNoise3D is the 3D counterpart of the texflow curl mode, for volumes: the curl of a vector potential whose three components are independent multi-octave gradient Perlin noises, so the velocity is divergence-free analytically. (x, y, z) are in noise cells, octaves halve the cell and the amplitude, and the result is scaled as tflwCurl2D's is, so most speeds stay within 1.
+func CurlNoise3D(x, y, z float64, octaves int, seed int64) (vx, vy, vz float64) {
+	var grad [3][3]float64 // grad[c] is the gradient of potential component c
+	amp, freq, norm := 1.0, 1.0, 0.0
+	for o := range octaves {
+		for c := range 3 {
+			g := tflwPerlin3DGrad(x*freq, y*freq, z*freq, seed+int64(o)*1009+int64(c)*7919)
+			// d/dx of noise(freq·x) is freq·g; weighting each octave's potential by amp/freq leaves its velocity amp.
+			for a := range 3 {
+				grad[c][a] += amp * g[a]
+			}
+		}
+		norm += amp
+		amp *= 0.5
+		freq *= 2
+	}
+	if norm == 0 {
+		return 0, 0, 0
+	}
+	const gain = 0.65
+	s := gain / norm
+	return (grad[2][1] - grad[1][2]) * s, (grad[0][2] - grad[2][0]) * s, (grad[1][0] - grad[0][1]) * s
+}
+
+// tflwPerlin3DGrad is the analytic gradient of unbounded 3D gradient Perlin noise with quintic fades, over Perlin's twelve cube-edge gradients.
+func tflwPerlin3DGrad(x, y, z float64, seed int64) [3]float64 {
+	cell := [3]float64{math.Floor(x), math.Floor(y), math.Floor(z)}
+	t := [3]float64{x - cell[0], y - cell[1], z - cell[2]}
+	var w, dw [3][2]float64
+	for a := range 3 {
+		s := t[a] * t[a] * t[a] * (t[a]*(t[a]*6-15) + 10)
+		ds := 30 * t[a] * t[a] * (t[a] - 1) * (t[a] - 1)
+		w[a] = [2]float64{1 - s, s}
+		dw[a] = [2]float64{-ds, ds}
+	}
+	var out [3]float64
+	for c := range 8 {
+		i, j, k := c&1, c>>1&1, c>>2&1
+		g := tflwGrad3(int(cell[0])+i, int(cell[1])+j, int(cell[2])+k, seed)
+		d := [3]float64{t[0] - float64(i), t[1] - float64(j), t[2] - float64(k)}
+		n := g[0]*d[0] + g[1]*d[1] + g[2]*d[2]
+		wx, wy, wz := w[0][i], w[1][j], w[2][k]
+		out[0] += dw[0][i]*wy*wz*n + wx*wy*wz*g[0]
+		out[1] += wx*dw[1][j]*wz*n + wx*wy*wz*g[1]
+		out[2] += wx*wy*dw[2][k]*n + wx*wy*wz*g[2]
+	}
+	return out
+}
+
+// tflwEdgeGrads are the twelve cube-edge midpoints of Perlin's improved noise.
+var tflwEdgeGrads = [12][3]float64{{1, 1, 0}, {-1, 1, 0}, {1, -1, 0}, {-1, -1, 0}, {1, 0, 1}, {-1, 0, 1}, {1, 0, -1}, {-1, 0, -1}, {0, 1, 1}, {0, -1, 1}, {0, 1, -1}, {0, -1, -1}}
+
+func tflwGrad3(x, y, z int, seed int64) [3]float64 {
+	h := tflwHash2F(x, y^z*0x632be5ab, seed^int64(z)*0x5851f42d)
+	return tflwEdgeGrads[int(h*12)%12]
+}

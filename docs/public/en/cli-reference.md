@@ -2281,6 +2281,35 @@ kiln vfx [flags]
 | `-type type` |  | VFX primitive type: slash, shockwave, beam, vortex or aura (required) |
 | `-width metres` |  | blade or ring radial width in metres (slash default 0.35, shockwave default 0.3) |
 
+## kiln vectorfield
+
+Bake a 3D vector field for GPU particles from curl noise, vortices, attractors and wind deflected around a mesh, as Unreal .fga, Unity VFX Graph .vf, raw or slice-atlas volumes.
+
+```sh
+kiln vectorfield [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-attractor cx,cy,cz,speed,radius` |  | attractor cx,cy,cz,speed,radius: pulls toward the centre at speed m/s at radius metres, less nearer and farther; repeatable |
+| `-bounds minX,minY,minZ,maxX,maxY,maxZ` |  | box minX,minY,minZ,maxX,maxY,maxZ in metres (default the mesh's bounds grown by a quarter of its longest side and the falloff, else -1,-1,-1,1,1,1) |
+| `-curl speed` |  | curl noise speed in m/s, divergence-free; 0 leaves it out |
+| `-curl-scale metres` | `0.5` | size in metres of the coarsest curl noise cell |
+| `-falloff metres` |  | distance in metres over which the mesh's deflection fades (default a fifth of the mesh's longest side) |
+| `-format outputs` | `fga,vf,slices-png` | comma-separated outputs: fga, vf, slices-png, raw-half, raw-float |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mesh file` |  | obstacle file (.glb, .gltf, .obj, .stl or scene): the field flows around it, tangent at its surface and unchanged beyond -falloff, zero inside |
+| `-normalize` |  | scale the field so its largest speed is -strength |
+| `-o directory` |  | output directory (default out/vectorfield, or out/\<mesh>-vectorfield) |
+| `-octaves octaves` | `3` | curl noise octaves (1-8), each half the size and speed of the last |
+| `-preview axis` | `y` | middle slice drawn to preview.png with speed and arrows, across axis x, y or z, or none |
+| `-repulsor cx,cy,cz,speed,radius` |  | repulsor cx,cy,cz,speed,radius: an attractor pushing away; repeatable |
+| `-resolution N` | `32` | cells N along the longest side of the box (the others in proportion), or X,Y,Z; at most 256 a side |
+| `-seed seed` | `1` | curl noise seed |
+| `-strength factor` | `1` | factor multiplying the whole field, or with -normalize its largest speed |
+| `-vortex cx,cy,cz,ax,ay,az,speed,radius` |  | vortex cx,cy,cz,ax,ay,az,speed,radius: counterclockwise about the axis seen from its tip, speed m/s at radius metres from it; repeatable |
+| `-wind x,y,z` | `0,0,0` | uniform base velocity x,y,z in m/s |
+
 ## kiln flipbook
 
 Generate procedural animated game VFX flipbook sprite sheets and companion normal maps.
