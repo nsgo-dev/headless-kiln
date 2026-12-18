@@ -1049,19 +1049,20 @@ kiln character [flags] <file.character.yaml>
 
 ## kiln import
 
-Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, MagicaVoxel .vox or .ply mesh converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading.
+Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, MagicaVoxel .vox, .ply mesh or Quake/Valve 220 .map level converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o \<file>.map writes back.
 
 ```sh
-kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply>
+kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-center` | `true` | center the imported model horizontally at X=0, Z=0 |
-| `-floor` | `true` | add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in \<scene stem>.floor.material.yaml |
-| `-ground` | `true` | place the bottom of the imported model at Y=0 |
+| `-center` | `true` | center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level) |
+| `-floor` | `true` | add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in \<scene stem>.floor.material.yaml (default false for a .map, which has floors of its own) |
+| `-ground` | `true` | place the bottom of the imported model at Y=0 (default false for a .map) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-look look` |  | look of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig, and is refused for a model whose materials carry toon looks; toon lights it for toon shading and, unless every material of the model carries a toon look of its own (as kiln mesh -toon writes), lays \<scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay (default toon for a model whose materials carry toon looks, else pbr) |
+| `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
 | `-normalize-size metres` |  | uniformly scale the model so its largest dimension equals metres (0 keeps native size) |
 | `-o file` |  | output scene YAML file (default \<model dir>/\<model stem>.scene.yaml) |
 | `-preview file` |  | optional preview PNG file to render immediately after import |
@@ -1071,15 +1072,16 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply>
 
 ## kiln convert
 
-Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, reporting what each leaves out, or any other model kiln import reads.
+Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, reporting what each leaves out, or any other model kiln import reads.
 
 ```sh
-kiln convert [flags] <model.fbx|.vox|.ply|.gltf|.obj|.stl|.glb>
+kiln convert [flags] <model.fbx|.vox|.ply|.map|.gltf|.obj|.stl|.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
 | `-o file` |  | output .glb file (default \<input dir>/\<input stem>.glb) |
 | `-voxel-colors string` | `vertex` | how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into |
 | `-voxel-pivot string` | `bottom-center` | where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's |
@@ -2445,7 +2447,7 @@ kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene
 
 ## kiln export
 
-Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes.
+Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes.
 
 ```sh
 kiln export [flags] <scene.yaml>
@@ -2456,6 +2458,7 @@ kiln export [flags] <scene.yaml>
 | `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame |
 | `-cameras` |  | write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (\<stem>.lens.yaml, written by camtrack) or the point the camera looks at |
 | `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (default the first) |
+| `-decompose` |  | with a .map output, split a mesh that is not one closed convex solid into convex brushes by voxel-guided convex decomposition (kiln collision -mode decompose), which approximates its shape; without it such a mesh is an error |
 | `-deform-only` |  | strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion |
 | `-events-curves files` |  | -events-sidecar: comma-separated rootmotion -curve files whose velocity, speed and yaw-rate curves go with their clips as float curves |
 | `-events-sidecar unity` |  | also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -export does: unity (\<stem>.events.unity.yaml), unreal (\<stem>.events.unreal.json and .py) or godot (\<stem>.events.tres) |
@@ -2469,12 +2472,13 @@ kiln export [flags] <scene.yaml>
 | `-keep-bones names` |  | comma-separated bone names -deform-only keeps although nothing is weighted to them, such as sockets |
 | `-ktx2-mips` | `true` | with -texture-format ktx2, write a full mip chain into each image |
 | `-level engines` |  | write the scene as an engine level in -out-dir instead of one file: each distinct prototype once as a .glb with its import settings, placed by comma-separated engines: unity (\<name>.unity.json and the editor script \<name>.unity.cs), unreal (\<name>.unreal.json and \<name>.unreal.py), godot (\<name>.tscn), nsgo (\<name>.scene.yaml) or usd (\<name>.level.usda referencing a \<prototype>.usda layer of each prototype, instanceable where it is placed more than once) |
+| `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
 | `-meshopt` |  | compress a .glb's geometry, skin and animation buffers with EXT\_meshopt\_compression after every other pass, which the file then lists as required: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter |
 | `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support |
 | `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out |
 | `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -usd-material materialx or both: openpbr or standard\_surface |
-| `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz or .abc (default out/\<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres |
+| `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz, .abc or .map (default out/\<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres; a .map is a Valve 220 map of the scene's convex meshes as brushes, textured with their materials' names and UVs, and the objects whose properties carry a classname, as kiln import writes a .map's entities, as entities |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-out-dir directory` |  | -level: output directory (default out/\<scene name>-level) |
 | `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16, and morph target deltas within \[-1, 1\] int16 positions and int8 normals and tangents |

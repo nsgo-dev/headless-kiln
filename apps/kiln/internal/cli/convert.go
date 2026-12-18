@@ -14,8 +14,8 @@ import (
 
 var convertCommand = &command{
 	name:    "convert",
-	args:    "<model.fbx|.vox|.ply|.gltf|.obj|.stl|.glb>",
-	summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, reporting what each leaves out, or any other model kiln import reads",
+	args:    "<model.fbx|.vox|.ply|.map|.gltf|.obj|.stl|.glb>",
+	summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, reporting what each leaves out, or any other model kiln import reads",
 	define:  defineConvert,
 }
 
@@ -30,6 +30,8 @@ type convertResult struct {
 	Vox *scene.VoxReport `json:"vox,omitempty"`
 	// PLY is what the conversion of a .ply read and left out.
 	PLY *scene.PLYReport `json:"ply,omitempty"`
+	// Map is what the conversion of a .map read and left out.
+	Map *scene.MapReport `json:"map,omitempty"`
 }
 
 func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -39,19 +41,25 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 		voxelSize float64
 		pivot     string
 		colors    string
+		mapScale  float64
 	)
 	fs.StringVar(&out, "o", "", "output .glb `file` (default <input dir>/<input stem>.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.Float64Var(&voxelSize, "voxel-size", scene.DefaultVoxelSize, "edge of one voxel of a .vox in `metres`")
 	fs.StringVar(&pivot, "voxel-pivot", string(scene.VoxPivotBottomCenter), "where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's")
 	fs.StringVar(&colors, "voxel-colors", string(scene.VoxColorsVertex), "how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into")
+	defineMapScale(fs, &mapScale)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("convert takes one model file, got %d arguments", len(args))
 		}
 		in := args[0]
 		if !isMeshModel(in) {
-			return usagef("convert reads a .fbx, .vox, .ply, .gltf, .obj, .stl or .glb model, got %q", in)
+			return usagef("convert reads a .fbx, .vox, .ply, .map, .gltf, .obj, .stl or .glb model, got %q", in)
+		}
+		mapOpts, err := mapScaleOptions(fs, in, mapScale)
+		if err != nil {
+			return err
 		}
 		voxOpts := scene.VoxOptions{VoxelSize: voxelSize, Pivot: scene.VoxPivot(pivot), Colors: scene.VoxColors(colors)}
 		if isVox(in) {
@@ -91,7 +99,14 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		var glb []byte
-		if isVox(in) {
+		if isMap(in) {
+			data, rep, err := convertMapFile(in, mapOpts)
+			doc.Map = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
+		} else if isVox(in) {
 			data, rep, err := convertVoxFile(in, voxOpts)
 			doc.Vox = &rep
 			if err != nil {
@@ -144,6 +159,9 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 				if len(r.Ignored) > 0 {
 					fmt.Fprintf(a.stdout, "  left out %s\n", strings.Join(r.Ignored, ", "))
 				}
+			}
+			if r := doc.Map; r != nil {
+				printMapReport(a, r)
 			}
 			if r := doc.Vox; r != nil {
 				fmt.Fprintf(a.stdout, "  vox %d: %d models, %d placed, %d voxels, %d triangles, %d materials, %.3g x %.3g x %.3g m\n", r.Version, r.Models, r.Instances, r.Voxels, r.Triangles, r.Materials, r.Size[0], r.Size[1], r.Size[2])

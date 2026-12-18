@@ -16,8 +16,8 @@ import (
 
 var importCommand = &command{
 	name:    "import",
-	args:    "<model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply>",
-	summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, MagicaVoxel .vox or .ply mesh converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading",
+	args:    "<model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply|.map>",
+	summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, MagicaVoxel .vox, .ply mesh or Quake/Valve 220 .map level converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back",
 	define:  defineImport,
 }
 
@@ -34,11 +34,12 @@ type importResult struct {
 	Bounds     *scene.Box `json:"bounds,omitempty"`
 	Scale      float64    `json:"scale"`
 	Offset     scene.Vec  `json:"offset"`
-	// Converted is the .glb an .fbx, .vox or .ply model was converted to, which the scene draws, and FBX, Vox or PLY what the conversion read and left out.
+	// Converted is the .glb an .fbx, .vox, .ply or .map model was converted to, which the scene draws, and FBX, Vox, PLY or Map what the conversion read and left out.
 	Converted string           `json:"converted,omitempty"`
 	FBX       *scene.FBXReport `json:"fbx,omitempty"`
 	Vox       *scene.VoxReport `json:"vox,omitempty"`
 	PLY       *scene.PLYReport `json:"ply,omitempty"`
+	Map       *scene.MapReport `json:"map,omitempty"`
 	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
 	MaterialFiles []string `json:"materialFiles,omitempty"`
 }
@@ -55,26 +56,41 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		unit, up      string
 		lookName      string
 		asJSON        bool
+		mapScale      float64
 	)
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <model dir>/<model stem>.scene.yaml)")
 	fs.StringVar(&preview, "preview", "", "optional preview PNG `file` to render immediately after import")
 	fs.Var(&previewSz, "size", "preview PNG size `WxH` (used with -preview)")
-	fs.BoolVar(&center, "center", true, "center the imported model horizontally at X=0, Z=0")
-	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0")
-	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml")
+	fs.BoolVar(&center, "center", true, "center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level)")
+	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0 (default false for a .map)")
+	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml (default false for a .map, which has floors of its own)")
 	fs.StringVar(&lookName, "look", "", "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig, and is refused for a model whose materials carry toon looks; toon lights it for toon shading and, unless every material of the model carries a toon look of its own (as kiln mesh -toon writes), lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay (default toon for a model whose materials carry toon looks, else pbr)")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale the model so its largest dimension equals `metres` (0 keeps native size)")
 	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx states its own)")
 	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx states its own)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	defineMapScale(fs, &mapScale)
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .vox or .ply), got %d arguments", len(args))
+			return usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .vox, .ply or .map), got %d arguments", len(args))
 		}
 		modelPath := args[0]
 		ext := strings.ToLower(filepath.Ext(modelPath))
 		if !isMeshModel(modelPath) {
-			return usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .vox or .ply", modelPath)
+			return usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .vox, .ply or .map", modelPath)
+		}
+		mapOpts, err := mapScaleOptions(fs, modelPath, mapScale)
+		if err != nil {
+			return err
+		}
+		if ext == ".map" {
+			if unit != "" || up != "" {
+				return usagef("-unit and -up do not apply to a .map, which is converted Y-up at -map-scale metres per unit")
+			}
+			// A level keeps its origin and needs no floor of import's, unless asked for.
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			center, ground, floor = center && set["center"], ground && set["ground"], floor && set["floor"]
 		}
 		if ext == ".fbx" && (unit != "" || up != "") {
 			return usagef("-unit and -up do not apply to an .fbx, which states its unit and axes in its GlobalSettings")
@@ -106,7 +122,20 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		var fbxRep *scene.FBXReport
 		var voxRep *scene.VoxReport
 		var plyRep *scene.PLYReport
-		if isVox(absModel) {
+		var mapRep *scene.MapReport
+		if isMap(absModel) {
+			// As for a .vox, the scene draws the .map converted to <model>.map.glb beside it.
+			glb, rep, err := convertMapFile(absModel, mapOpts)
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := media.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			mapRep = &rep
+		} else if isVox(absModel) {
 			// As for an .fbx, the scene draws the .vox converted to <model>.vox.glb beside it.
 			glb, rep, err := convertVoxFile(absModel, scene.VoxOptions{})
 			if err != nil {
@@ -181,6 +210,7 @@ layers:
 			FBX:       fbxRep,
 			Vox:       voxRep,
 			PLY:       plyRep,
+			Map:       mapRep,
 		}
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
@@ -313,19 +343,31 @@ layers:
 		if floor {
 			fmt.Fprintf(&b, "      - id: ground\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n        material: %q\n", floorSize, floorSize, floorMat)
 		}
-		fmt.Fprintf(&b, "      - id: %s\n", sanitizeFilePart(stem))
+		var place strings.Builder
 		if math.Abs(offset[0]) > 1e-4 {
-			fmt.Fprintf(&b, "        x: %.4g\n", round4(float32(offset[0])))
+			fmt.Fprintf(&place, "        x: %.4g\n", round4(float32(offset[0])))
 		}
 		if math.Abs(offset[1]) > 1e-4 {
-			fmt.Fprintf(&b, "        \"y\": %.4g\n", round4(float32(offset[1])))
+			fmt.Fprintf(&place, "        \"y\": %.4g\n", round4(float32(offset[1])))
 		}
 		if math.Abs(offset[2]) > 1e-4 {
-			fmt.Fprintf(&b, "        posZ: %.4g\n", round4(float32(offset[2])))
+			fmt.Fprintf(&place, "        posZ: %.4g\n", round4(float32(offset[2])))
 		}
-		b.WriteString(frame.ObjectYAML("        ", scale))
-		fmt.Fprintf(&b, "        model: %q\n", relModel)
-		b.WriteString(look.materialRef(modelMat))
+		place.WriteString(frame.ObjectYAML("        ", scale))
+		if mapRep != nil {
+			used := map[string]bool{}
+			for _, line := range strings.Split(b.String(), "\n") {
+				if id, ok := strings.CutPrefix(strings.TrimSpace(line), "- id: "); ok {
+					used[id] = true
+				}
+			}
+			b.WriteString(mapImportYAML(mapRep, sanitizeFilePart(stem), place.String(), relModel, look.materialRef(modelMat), used))
+		} else {
+			fmt.Fprintf(&b, "      - id: %s\n", sanitizeFilePart(stem))
+			b.WriteString(place.String())
+			fmt.Fprintf(&b, "        model: %q\n", relModel)
+			b.WriteString(look.materialRef(modelMat))
+		}
 
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
