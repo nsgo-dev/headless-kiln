@@ -364,3 +364,29 @@ func tslRectCmp(a, b image.Rectangle) int {
 	}
 	return a.Min.X - b.Min.X
 }
+
+func TestSpriteAtlasFrames(t *testing.T) {
+	tp := `{"frames":{"b":{"frame":{"x":16,"y":0,"w":10,"h":12},"rotated":false,"trimmed":true,"spriteSourceSize":{"x":3,"y":2,"w":10,"h":12},"sourceSize":{"w":16,"h":16},"pivot":{"x":0.5,"y":1}},
+		"a":{"frame":{"x":0,"y":0,"w":16,"h":16},"rotated":false,"spriteSourceSize":{"x":0,"y":0,"w":16,"h":16},"sourceSize":{"w":16,"h":16}}}}`
+	kiln := `{"version":1,"width":32,"height":16,"cellWidth":16,"cellHeight":16,"trimmed":true,"frames":[
+		{"name":"a","frame":0,"x":0,"y":0,"w":16,"h":16,"pivotX":0.5,"pivotY":0.5,"trim":[0,0,16,16]},
+		{"name":"b","frame":1,"x":16,"y":0,"w":10,"h":12,"pivotX":0.5,"pivotY":1,"trim":[3,2,10,12]}]}`
+	want := []SpriteAtlasFrame{
+		{Name: "a", Rect: image.Rect(0, 0, 16, 16), SourceW: 16, SourceH: 16},
+		{Name: "b", Rect: image.Rect(16, 0, 26, 12), OffsetX: 3, OffsetY: 2, SourceW: 16, SourceH: 16, PivotX: 0.5, PivotY: 1, HasPivot: true},
+	}
+	got, err := SpriteAtlasFrames([]byte(tp), 32, 16)
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("texturepacker: %+v %v", got, err)
+	}
+	want[0].PivotX, want[0].PivotY, want[0].HasPivot = 0.5, 0.5, true
+	if got, err := SpriteAtlasFrames([]byte(kiln), 32, 16); err != nil || !slices.Equal(got, want) {
+		t.Fatalf("kiln: %+v %v", got, err)
+	}
+	// kiln texatlas's unity metadata: the sprite is its rectangle, the pivot a fraction of it from the bottom left.
+	unity := `{"texture":"s.png","width":32,"height":16,"origin":"bottom-left","sprites":[{"name":"a","rect":{"x":0,"y":4,"width":16,"height":12},"pivot":{"x":0.25,"y":0}}]}`
+	got, err = SpriteAtlasFrames([]byte(unity), 32, 16)
+	if err != nil || len(got) != 1 || got[0] != (SpriteAtlasFrame{Name: "a", Rect: image.Rect(0, 0, 16, 12), SourceW: 16, SourceH: 12, PivotX: 0.25, PivotY: 1, HasPivot: true}) {
+		t.Fatalf("unity: %+v %v", got, err)
+	}
+}

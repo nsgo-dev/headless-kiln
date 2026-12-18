@@ -437,18 +437,58 @@ func tslCheckFrames(frames []image.Rectangle, w, h int) error {
 
 // SpriteFrameRects reads the frame rectangles, top-left origin, of a sprite sheet of sheetW x sheetH pixels from its atlas JSON: kiln sprite's Kiln and TexturePacker (JSON Hash or Array) atlases and kiln texatlas's json, phaser and unity metadata. Frames that share a rectangle, such as kiln sprite's -mirror frames, are listed once; rotated frames are refused, since their pixels' axes are not the sheet's.
 func SpriteFrameRects(data []byte, sheetW, sheetH int) ([]image.Rectangle, error) {
+	frames, err := SpriteAtlasFrames(data, sheetW, sheetH)
+	if err != nil {
+		return nil, err
+	}
+	rects := make([]image.Rectangle, len(frames))
+	for i, f := range frames {
+		rects[i] = f.Rect
+	}
+	return rects, nil
+}
+
+// SpriteAtlasFrame is one frame SpriteAtlasFrames read: its name ("" when the atlas gives none), its rectangle on the sheet, where that rectangle sits in the untrimmed frame (OffsetX, OffsetY in a SourceW x SourceH frame; the rectangle itself when the atlas records no trim), and the pivot as a fraction of the untrimmed frame from its top left, y down, when HasPivot.
+type SpriteAtlasFrame struct {
+	Name             string
+	Rect             image.Rectangle
+	OffsetX, OffsetY int
+	SourceW, SourceH int
+	PivotX, PivotY   float64
+	HasPivot         bool
+}
+
+// SpriteAtlasFrames reads the frames SpriteFrameRects does, in the same order, with their names, trim and pivots: TexturePacker's spriteSourceSize, sourceSize and pivot, Kiln's trim, cellWidth, cellHeight, pivotX and pivotY, and kiln texatlas unity's pivot, which is relative to the rectangle and y up.
+func SpriteAtlasFrames(data []byte, sheetW, sheetH int) ([]SpriteAtlasFrame, error) {
 	type xywh struct {
 		X, Y, W, H *int
 	}
+	type xy struct {
+		X float64 `json:"x"`
+		Y float64 `json:"y"`
+	}
 	type entry struct {
-		X *int `json:"x"`
-		Y *int `json:"y"`
-		W *int `json:"w"`
-		H *int `json:"h"`
+		Name     string `json:"name"`
+		Filename string `json:"filename"`
+		X        *int   `json:"x"`
+		Y        *int   `json:"y"`
+		W        *int   `json:"w"`
+		H        *int   `json:"h"`
 		// Frame is TexturePacker's packed rectangle; Kiln's atlas uses the key for the frame's number.
-		Frame   json.RawMessage `json:"frame"`
-		Rotated bool            `json:"rotated"`
-		Rect    *struct {
+		Frame            json.RawMessage `json:"frame"`
+		Rotated          bool            `json:"rotated"`
+		SpriteSourceSize *struct {
+			X, Y, W, H int
+		} `json:"spriteSourceSize"`
+		SourceSize *struct {
+			W int `json:"w"`
+			H int `json:"h"`
+		} `json:"sourceSize"`
+		Pivot  *xy      `json:"pivot"`
+		PivotX *float64 `json:"pivotX"`
+		PivotY *float64 `json:"pivotY"`
+		Trim   []int    `json:"trim"`
+		Rect   *struct {
 			X      int `json:"x"`
 			Y      int `json:"y"`
 			Width  int `json:"width"`
@@ -456,9 +496,12 @@ func SpriteFrameRects(data []byte, sheetW, sheetH int) ([]image.Rectangle, error
 		} `json:"rect"`
 	}
 	var doc struct {
-		Frames  json.RawMessage `json:"frames"`
-		Sprites []entry         `json:"sprites"`
-		Origin  string          `json:"origin"`
+		Frames     json.RawMessage `json:"frames"`
+		Sprites    []entry         `json:"sprites"`
+		Origin     string          `json:"origin"`
+		Trimmed    bool            `json:"trimmed"`
+		CellWidth  int             `json:"cellWidth"`
+		CellHeight int             `json:"cellHeight"`
 	}
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("media: atlas: %w", err)
@@ -476,7 +519,9 @@ func SpriteFrameRects(data []byte, sheetW, sheetH int) ([]image.Rectangle, error
 		}
 		slices.Sort(names)
 		for _, name := range names {
-			entries = append(entries, hash[name])
+			e := hash[name]
+			e.Name = name
+			entries = append(entries, e)
 		}
 	} else if strings.HasPrefix(trimmed, "[") {
 		if err := json.Unmarshal(doc.Frames, &entries); err != nil {
@@ -488,7 +533,7 @@ func SpriteFrameRects(data []byte, sheetW, sheetH int) ([]image.Rectangle, error
 		return nil, fmt.Errorf("media: atlas lists no frames (want frames or sprites)")
 	}
 
-	var rects []image.Rectangle
+	var frames []SpriteAtlasFrame
 	for i, e := range entries {
 		var fr xywh
 		if strings.HasPrefix(strings.TrimSpace(string(e.Frame)), "{") {
@@ -497,6 +542,7 @@ func SpriteFrameRects(data []byte, sheetW, sheetH int) ([]image.Rectangle, error
 			}
 		}
 		var r image.Rectangle
+		var unityPivot bool
 		switch {
 		case fr.X != nil && fr.Y != nil && fr.W != nil && fr.H != nil:
 			r = image.Rect(*fr.X, *fr.Y, *fr.X+*fr.W, *fr.Y+*fr.H)
@@ -506,6 +552,7 @@ func SpriteFrameRects(data []byte, sheetW, sheetH int) ([]image.Rectangle, error
 				y = sheetH - e.Rect.Y - e.Rect.Height
 			}
 			r = image.Rect(e.Rect.X, y, e.Rect.X+e.Rect.Width, y+e.Rect.Height)
+			unityPivot = true
 		case e.X != nil && e.Y != nil && e.W != nil && e.H != nil:
 			r = image.Rect(*e.X, *e.Y, *e.X+*e.W, *e.Y+*e.H)
 		default:
@@ -514,14 +561,44 @@ func SpriteFrameRects(data []byte, sheetW, sheetH int) ([]image.Rectangle, error
 		if e.Rotated {
 			return nil, fmt.Errorf("media: atlas frame %d is rotated; pack the sheet without rotation", i)
 		}
-		if !slices.Contains(rects, r) {
-			rects = append(rects, r)
+		if slices.ContainsFunc(frames, func(f SpriteAtlasFrame) bool { return f.Rect == r }) {
+			continue
 		}
+		f := SpriteAtlasFrame{Name: e.Name, Rect: r, SourceW: r.Dx(), SourceH: r.Dy()}
+		if f.Name == "" {
+			f.Name = e.Filename
+		}
+		switch {
+		case unityPivot:
+			// Unity's sprite is the rectangle itself, its pivot a fraction of it from the bottom left.
+			if e.Pivot != nil {
+				f.PivotX, f.PivotY, f.HasPivot = e.Pivot.X, 1-e.Pivot.Y, true
+			}
+		case e.SpriteSourceSize != nil && e.SourceSize != nil:
+			f.OffsetX, f.OffsetY, f.SourceW, f.SourceH = e.SpriteSourceSize.X, e.SpriteSourceSize.Y, e.SourceSize.W, e.SourceSize.H
+		case doc.Trimmed && len(e.Trim) == 4 && doc.CellWidth > 0 && doc.CellHeight > 0:
+			f.OffsetX, f.OffsetY, f.SourceW, f.SourceH = e.Trim[0], e.Trim[1], doc.CellWidth, doc.CellHeight
+		}
+		if f.OffsetX < 0 || f.OffsetY < 0 || f.OffsetX+r.Dx() > f.SourceW || f.OffsetY+r.Dy() > f.SourceH {
+			f.OffsetX, f.OffsetY, f.SourceW, f.SourceH = 0, 0, r.Dx(), r.Dy()
+		}
+		switch {
+		case unityPivot:
+		case e.Pivot != nil:
+			f.PivotX, f.PivotY, f.HasPivot = e.Pivot.X, e.Pivot.Y, true
+		case e.PivotX != nil && e.PivotY != nil:
+			f.PivotX, f.PivotY, f.HasPivot = *e.PivotX, *e.PivotY, true
+		}
+		frames = append(frames, f)
+	}
+	rects := make([]image.Rectangle, len(frames))
+	for i, f := range frames {
+		rects[i] = f.Rect
 	}
 	if err := tslCheckFrames(rects, sheetW, sheetH); err != nil {
 		return nil, err
 	}
-	return rects, nil
+	return frames, nil
 }
 
 // TexSpriteLightFiles names TexSpriteLightFile's inputs and outputs.
