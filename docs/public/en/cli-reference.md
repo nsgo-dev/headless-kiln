@@ -3258,32 +3258,6 @@ kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-style style` | `tactical` | minimap visual style: tactical, topo, radar or height |
 | `-walkable-mask file` |  | optional binary walkable floor vs impassable wall/void mask PNG file |
 
-## kiln tileset
-
-Render a 2D autotile sheet (blob 47, Wang corner or edge 16) from a 3D kit's center, edge, outer and inner pieces, with Godot 4 and Tiled terrain files.
-
-```sh
-kiln tileset [flags] <kit dir>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cell metres` | `1` | the kit's cell edge in metres: each piece covers -cell/2..cell/2 in X and Z around its origin, its floor at y = 0 |
-| `-columns int` |  | tiles per sheet row (default 8 for blob, 4 for the Wang layouts) |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
-| `-godot file` |  | also write a Godot 4 TileSet file (.tres) with terrain peering bits |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `blob` | autotile layout: blob (47 tiles matching sides and corners), wang-corner (16 tiles matching corners) or wang-edge (16 tiles matching sides) |
-| `-msaa N` |  | multisample count N, 0 (scene default), 1 or 4 |
-| `-o file` |  | output sheet PNG file (default out/\<kit>-tileset.png); the tile metadata is written beside it as .json |
-| `-size WxH` |  | cell WxH in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width |
-| `-ss N` | `2` | supersampling factor N (1-3); it smooths edges without letting the transparent background into a tile's border pixels |
-| `-studio-preset preset` | `outdoor` | studio lighting preset, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
-| `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
-| `-terrain name` | `ground` | terrain name in the Godot and Tiled files |
-| `-tiled file` |  | also write a Tiled tileset file (.tsx) with a wangset |
-| `-view view` | `top` | camera view: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell) |
-
 ## kiln trimpack
 
 Generate horizontally tileable procedural PBR trim-sheet maps and UV band manifest for kiln trim.
@@ -9283,6 +9257,32 @@ kiln hlod [flags] <level.scene.yaml>
 | `-screen fraction` | `0.05` | screen-height fraction a proxy's bounding sphere covers where it replaces its objects, for the first perspective camera's field of view or 60 degrees |
 | `-tex-size pixels` | `2048` | width and height in pixels of each proxy's textures, a power of two from 64 to 4096 |
 | `-write-scene` |  | add to the scene one object per proxy drawing its .glb, and give each object it replaces the visibility range that hands it over, replacing what an earlier run wrote |
+
+## kiln tileset
+
+Render a 2D autotile sheet (blob 47, Wang corner or edge 16) from a 3D kit's center, edge, outer and inner pieces, with Godot 4 and Tiled terrain files.
+
+```sh
+kiln tileset [flags] <kit dir>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cell metres` | `1` | the kit's cell edge in metres: each piece covers -cell/2..cell/2 in X and Z around its origin, its floor at y = 0 |
+| `-columns int` |  | tiles per sheet row (default 8 for blob, 4 for the Wang layouts) |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-godot file` |  | also write a Godot 4 TileSet file (.tres) with terrain peering bits |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `blob` | autotile layout: blob (47 tiles matching sides and corners), wang-corner (16 tiles matching corners) or wang-edge (16 tiles matching sides) |
+| `-msaa N` |  | multisample count N, 0 (scene default), 1 or 4 |
+| `-o file` |  | output sheet PNG file (default out/\<kit>-tileset.png); the tile metadata is written beside it as .json |
+| `-size WxH` |  | cell WxH in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width |
+| `-ss N` | `2` | supersampling factor N (1-3); it smooths edges without letting the transparent background into a tile's border pixels |
+| `-studio-preset preset` | `outdoor` | studio lighting preset, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
+| `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
+| `-terrain name` | `ground` | terrain name in the Godot and Tiled files |
+| `-tiled file` |  | also write a Tiled tileset file (.tsx) with a wangset |
+| `-view view` | `top` | camera view: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell) |
 
 ## kiln skill
 
