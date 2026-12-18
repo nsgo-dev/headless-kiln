@@ -341,6 +341,15 @@ func ExportDrivers(glb []byte, drivers []Driver) ([]byte, DriverExport, error) {
 
 // drvSetNodeExtras rewrites extras.kiln_drivers of every node in the GLB's JSON chunk: nodes in byNode get theirs, the others lose the key, and a node's other extras stay as they are.
 func drvSetNodeExtras(glb []byte, nodeCount int, byNode map[int][]ExportedDriver) ([]byte, error) {
+	values := make(map[int]any, len(byNode))
+	for i, list := range byNode {
+		values[i] = DriverExport{Version: DriverExportVersion, Drivers: list}
+	}
+	return setNodeExtrasKey(glb, nodeCount, DriverExtrasKey, values)
+}
+
+// setNodeExtrasKey rewrites extras.<key> of every node in the GLB's JSON chunk: nodes in byNode get their value, the others lose the key, and a node's other extras stay as they are. The BIN chunk is kept as it is.
+func setNodeExtrasKey(glb []byte, nodeCount int, key string, byNode map[int]any) ([]byte, error) {
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
 		return nil, errors.New("not a binary glTF with a JSON chunk")
 	}
@@ -373,7 +382,7 @@ func drvSetNodeExtras(glb []byte, nodeCount int, byNode map[int][]ExportedDriver
 		if t := bytes.TrimSpace(raw); has && len(t) > 0 && !bytes.Equal(t, []byte("null")) {
 			if t[0] != '{' {
 				if _, want := byNode[i]; want {
-					return nil, fmt.Errorf("node %d has extras that are not a JSON object, so drivers cannot be stored beside them", i)
+					return nil, fmt.Errorf("node %d has extras that are not a JSON object, so extras.%s cannot be stored beside them", i, key)
 				}
 				continue
 			}
@@ -381,18 +390,18 @@ func drvSetNodeExtras(glb []byte, nodeCount int, byNode map[int][]ExportedDriver
 				return nil, fmt.Errorf("node %d extras: %w", i, err)
 			}
 		}
-		_, had := obj[DriverExtrasKey]
-		list, want := byNode[i]
+		_, had := obj[key]
+		value, want := byNode[i]
 		if !had && !want {
 			continue
 		}
-		delete(obj, DriverExtrasKey)
+		delete(obj, key)
 		if want {
-			v, err := json.Marshal(DriverExport{Version: DriverExportVersion, Drivers: list})
+			v, err := json.Marshal(value)
 			if err != nil {
 				return nil, err
 			}
-			obj[DriverExtrasKey] = v
+			obj[key] = v
 		}
 		if len(obj) == 0 {
 			delete(n, "extras")

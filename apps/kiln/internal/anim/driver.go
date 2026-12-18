@@ -78,8 +78,12 @@ type DriverOptions struct {
 	Clip string
 	// FPS samples the clip at this rate; 0 samples at its key times.
 	FPS int
-	// Drivers are evaluated in order; ApplyDriversFile uses the drivers stored in the file when it is empty.
+	// Drivers are evaluated in order, after the RBF drivers; ApplyDriversFile uses the drivers and RBF drivers stored in the file when both are empty.
 	Drivers []Driver
+	// RBF are RBF pose drivers, evaluated in order before Drivers, each adding its outputs to the posed channels.
+	RBF []RBFDriver
+	// PoseClips also writes each RBF driver's poses clip (see AddRBFPoseClips).
+	PoseClips bool
 	// Export also stores the drivers in the target nodes' extras.kiln_drivers (see ExportDrivers), and NoBake leaves the clip as it is.
 	Export, NoBake bool
 }
@@ -103,6 +107,11 @@ type DriverReport struct {
 	TotalAnimations int      `json:"totalAnimations"`
 	// Exported is what Export stored, in evaluation order, stored drivers kept beside the new ones included.
 	Exported *DriverExport `json:"exported,omitempty"`
+	// RBF reports each RBF driver baked, and RBFExported what Export stored of them.
+	RBF         []RBFReport `json:"rbf,omitempty"`
+	RBFExported *RBFExport  `json:"rbfExported,omitempty"`
+	// PoseClips names the poses clips written.
+	PoseClips []string `json:"poseClips,omitempty"`
 }
 
 // driverFuncs adds radians and degrees, the names Blender driver expressions use, to expr's functions, whose deg converts degrees to radians and rad radians to degrees.
@@ -533,16 +542,19 @@ func ApplyDriversFile(in, out string, o DriverOptions) (DriverReport, error) {
 	if err != nil {
 		return DriverReport{}, err
 	}
-	if len(o.Drivers) == 0 {
+	if len(o.Drivers) == 0 && len(o.RBF) == 0 {
 		if o.Drivers, err = ReadDrivers(glb); err != nil {
 			return DriverReport{}, err
 		}
-		if len(o.Drivers) == 0 {
-			return DriverReport{}, fmt.Errorf("no drivers given and %s stores none in extras.%s", in, DriverExtrasKey)
+		if o.RBF, err = ReadRBF(glb); err != nil {
+			return DriverReport{}, err
+		}
+		if len(o.Drivers) == 0 && len(o.RBF) == 0 {
+			return DriverReport{}, fmt.Errorf("no drivers given and %s stores none in extras.%s or extras.%s", in, DriverExtrasKey, RBFExtrasKey)
 		}
 	}
-	if o.NoBake && !o.Export {
-		return DriverReport{}, errors.New("nothing to do: NoBake without Export")
+	if o.NoBake && !o.Export && !o.PoseClips {
+		return DriverReport{}, errors.New("nothing to do: NoBake without Export or PoseClips")
 	}
 	res, rep := glb, DriverReport{}
 	if !o.NoBake {
@@ -550,12 +562,24 @@ func ApplyDriversFile(in, out string, o DriverOptions) (DriverReport, error) {
 			return rep, err
 		}
 	}
-	if o.Export {
+	if o.Export && len(o.Drivers) > 0 {
 		var exp DriverExport
 		if res, exp, err = ExportDrivers(res, o.Drivers); err != nil {
 			return rep, err
 		}
 		rep.Exported = &exp
+	}
+	if o.Export && len(o.RBF) > 0 {
+		var exp RBFExport
+		if res, exp, err = ExportRBF(res, o.RBF); err != nil {
+			return rep, err
+		}
+		rep.RBFExported = &exp
+	}
+	if o.PoseClips && len(o.RBF) > 0 {
+		if res, rep.PoseClips, err = AddRBFPoseClips(res, o.RBF); err != nil {
+			return rep, err
+		}
 	}
 	return rep, manmWriteFileAtomic(out, res)
 }
@@ -563,7 +587,7 @@ func ApplyDriversFile(in, out string, o DriverOptions) (DriverReport, error) {
 // ApplyDrivers samples the clip of glb at its key times (or o.FPS), evaluates o.Drivers in order on each sample, each seeing the values the ones before it wrote, and rewrites the driven channels of the clip; its other channels, clips and data are kept.
 func ApplyDrivers(glb []byte, o DriverOptions) ([]byte, DriverReport, error) {
 	var rep DriverReport
-	if len(o.Drivers) == 0 {
+	if len(o.Drivers) == 0 && len(o.RBF) == 0 {
 		return nil, rep, errors.New("no drivers")
 	}
 	if o.FPS < 0 {
@@ -591,6 +615,12 @@ func ApplyDrivers(glb []byte, o DriverOptions) ([]byte, DriverReport, error) {
 			return nil, rep, fmt.Errorf("drivers[%d]: %w", i, err)
 		}
 	}
+	rbfs := make([]rbfResolved, len(o.RBF))
+	for i, d := range o.RBF {
+		if rbfs[i], err = rbfResolve(doc, d); err != nil {
+			return nil, rep, fmt.Errorf("rbf[%d] (%s): %w", i, d.Name, err)
+		}
+	}
 
 	dur := asliceAnimDuration(src)
 	var times []float64
@@ -614,6 +644,13 @@ func ApplyDrivers(glb []byte, o DriverOptions) ([]byte, DriverReport, error) {
 		path gltf.TargetPath
 	}
 	var driven []key
+	for _, r := range rbfs {
+		for _, d := range r.outputs {
+			if k := (key{d.node, drvPath(d.ch)}); !slices.Contains(driven, k) {
+				driven = append(driven, k)
+			}
+		}
+	}
 	for _, d := range drivers {
 		k := key{d.node, drvPath(d.ch)}
 		if !slices.Contains(driven, k) {
@@ -630,6 +667,9 @@ func ApplyDrivers(glb []byte, o DriverOptions) ([]byte, DriverReport, error) {
 				continue
 			}
 			pose.set(ch.TargetNode, ch.Path, sampleOrigChannelFlat(ch, float32(t)))
+		}
+		for i := range rbfs {
+			rbfs[i].apply(pose)
 		}
 		for i := range drivers {
 			d := &drivers[i]
@@ -692,6 +732,9 @@ func ApplyDrivers(glb []byte, o DriverOptions) ([]byte, DriverReport, error) {
 	rep.Duration, rep.Frames, rep.TotalAnimations = r6(dur), len(times), len(doc.Animations)
 	for _, d := range drivers {
 		rep.Outputs = append(rep.Outputs, DriverOutput{Node: aprpNodeDisplayName(doc, d.node), Channel: d.src.Target.Channel, Min: r6(d.lo), Max: r6(d.hi)})
+	}
+	for i := range rbfs {
+		rep.RBF = append(rep.RBF, rbfs[i].report(doc))
 	}
 	for _, k := range driven {
 		rep.Channels = append(rep.Channels, aprpNodeDisplayName(doc, k.node)+"/"+string(k.path))

@@ -1770,6 +1770,36 @@ A node ref's `index` holds while the node at that index still has its `name`; ot
 
 The value is written unclamped: to morph weight `index` for `weights`, to component `index` for `translation` and `scale`, and for `rotation` to Euler angle `index` in `rotationMode` of the node's local rotation, decomposed as above and composed back, of the two decompositions (e and its mirror e_i + π, π − e_j, e_k + π) taking the one whose angles, shifted by whole turns, lie nearest the previous frame's, and e itself on the first frame.
 
+#### RBF pose drivers
+
+A shoulder's correctives depend on where the arm points, not on one angle, so an expression over one rotation channel cannot hold them. An RBF pose driver lists target poses of its source joints and what its outputs add at each, morph weights or a helper bone's channels, and interpolates between them with a Gaussian kernel: at a target it gives exactly that target's values, between targets it blends them, and far from all of them it adds nothing. `-rbf` reads the drivers from a file kept beside the model:
+
+<!-- kiln: arm.rbf.yaml -->
+```yaml
+rbf:
+  - name: shoulder_l
+    sources: [upper_arm_l]
+    distance: swing        # quaternion (default), swing or twist
+    radius: 50             # degrees; 0 is the mean distance between the poses
+    outputs: [Body/morph:shoulder_up, Body/morph:shoulder_fwd, shoulder_helper_l/loc_y]
+    poses:
+      - {name: up, rotations: {upper_arm_l: [0, 0, 90]}, values: [1, 0, 0.02]}
+      - {name: forward, clip: reach, time: 1, values: [0, 1, 0]}
+```
+
+```sh
+kiln driver hero.glb -rbf arm.rbf.yaml -clip walk -export -rbf-json shoulder.json -unreal hero.rbf.py -o hero-rig.glb
+```
+
+- A pose takes its sources' rotations relative to rest from `clip` at `time`, then from `rotations`, XYZ Euler degrees, or `quaternions`; sources it does not set stay at rest. Kiln adds a pose named `rest` with zero values unless one sits at rest already.
+- Outputs use `kiln driver`'s channels, `rot_*` as XYZ Euler radians, and add to the animated value, so a helper's values are offsets from its pose. RBF drivers run each frame before the expression drivers, which can read what they wrote.
+- `twistAxis` (default `auto`, the local axis nearest the direction to the source's first child) is the bone axis `swing` and `twist` measure about. `normalize` scales the pose weights down to sum to 1 wherever they sum above 1. `regularization` (default 1e−10) is added to the kernel matrix's diagonal, keeping close poses solvable; `-json` reports each driver's `targetError` at its targets, which a larger regularization or a wide radius over close poses raises.
+- `-export` stores the drivers in their first source joint's `extras.kiln_rbf`, replacing a stored one of the same name, and a run with no driver flags bakes them. `-rbf-json` writes the same document.
+
+For each solver the document holds `sources` (node and `twistAxis`), `distance`, `kernel` (`gaussian`), `radius` in degrees, `normalize`, `outputs` (node, `channel`, `path` and `index` as in `kiln_drivers`), `poses` (each source's `rotations` relative to rest as x, y, z, w, the same as XYZ `euler` degrees, and `values`) and `coefficients`. Each frame an engine measures d_i, the root sum square over the sources of the angle between the source's rotation relative to rest, q = rest⁻¹·local, and pose i's: for `quaternion` `2·atan2(|e.xyz|, |e.w|)` with e = a⁻¹·b, for `swing` the angle between the twist axis rotated by each, for `twist` the difference of their twists (as in `swing_twist_<a>` above) wrapped to [−π, π]. With k_i = exp(−(d_i / radius)²), pose j weighs w_j = Σ_i coefficients[j][i]·k_i, divided by Σ w where `normalize` is set and that sum is above 1, and each output adds Σ_j w_j·values_j[output] to its value.
+
+`unreal` holds the same solver in the terms of Unreal's Pose Driver node: source bones, `Rotation` drive source, `Interpolative` Gaussian solver, distance method, twist axis, radius and normalize method. `-unreal` also adds a clip `rbf_<name>_poses` to the output, stepping through the poses one frame apart at 30 frames per second, and writes an Unreal Editor Python script that makes a PoseAsset of that clip once the model is imported with its animations; Python cannot add AnimGraph nodes, so add the Pose Driver node by hand, choose the PoseAsset, click Copy All From Pose Asset and copy the settings the script logs. Unreal's kernel width may not match Kiln's, so compare the node against the baked clip and tune its radius.
+
 ### Rigging a sculpt
 
 With `bones`, `kiln sculpt` writes a skinned `.glb`: a joint node per bone, named by the bone, under the mesh's root, and a glTF skin binding every vertex to at most four bones.
