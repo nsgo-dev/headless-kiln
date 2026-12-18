@@ -254,6 +254,21 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 - `checks.balanceSpread` is the spread of the teams' mean spawn walking distance to the objectives, held to `-tolerance`.
 - A rerun, or a level from `kiln arena`, has its spawn, respawn, pickup and objective sockets replaced rather than added to; other sockets, such as `socket_boss`, stay. The same level, flags and `-seed` always give the same markers.
 
+### Levels from a modular kit
+
+`kiln wfc` lays out a level from a modular kit by wave function collapse, as Houdini's WFC or Unity's Tessera do: each cell of a `-size` grid (the kit's `grid` along X and Z, its `wallHeight` per storey up Y) holds one piece, turned by a quarter turn about Y, or nothing. The output is a scene placing the kit's own `.glb` files, so `kiln export -level` turns it into an engine level.
+
+```sh
+kiln modular -theme castle -out-dir out/kit
+kiln wfc -kit out/kit -size 12x1x12 -seed 7 -fixed 0,0,5=wall_door@90 -weights wall=4,corner_outer=2,floor=0 -o out/keep.scene.yaml
+kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
+```
+
+- Pieces meet across a face when they carry the same connectors of `kit.json` at the same places on it, so a face with none meets only faces with none, the empty cell's among them. A connector counts on the face its normal points out of when it lies on that face, so a door frame inside its wall's cell does not. A kit whose connectors say too little learns from an example instead: `-example level.scene.yaml`, a scene placing the kit's pieces on its grid, allows exactly the neighbours it shows, the space around it counting as empty, and draws each piece and turn as often as it appears there.
+- `-weights` sets how often a piece is drawn relative to the others, `empty` included, and 0 leaves it out unless pinned; `-rotations wall=0/90` limits a piece's turns. `-fixed x,y,z=piece@rot` pins a cell, such as an entrance and an exit; without `@rot` any turn will do. `-border empty` lets only faces that may meet nothing face out past the X and Z edges.
+- The search takes the cell with the least weighted entropy, draws one of its pieces and propagates what that rules out, taking back its latest choice when a cell is left with nothing. The same kit, flags and `-seed` always give the same level. When no layout exists, or none turns up within `-budget` choices taken back, nothing is written and the JSON's `contradictions` list the cells left with nothing, their pins and what each neighbour could still hold.
+- A scene names its models by path from its own directory, so `-o` must be in or above the kit's directory.
+
 ### Navigation meshes
 
 `kiln navmesh level.glb -areas -area-cost road=0.5 -agent-radius 0.3 -engine godot,unity,unreal -o out/level.json` builds the walkable mesh with area types and writes it for each engine.
