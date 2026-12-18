@@ -1,0 +1,213 @@
+package cli
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var cardfitCommand = &command{
+	name:    "cardfit",
+	summary: "Fit tight convex polygons (4, 6 or 8 vertices) around the opaque pixels of sprite and flipbook frames, or re-cut the quad cards of a foliage, hair-card or billboard GLB, to cut alpha overdraw",
+	define:  defineCardfit,
+}
+
+type cardfitResult struct {
+	result
+	Input  string `json:"input"`
+	Output string `json:"output"`
+	// Engine lists the engine sidecars written beside the output.
+	Engine []string `json:"engine,omitempty"`
+	// Sheet mode: the frames, their total frame, trim and polygon areas in pixels, and the polygon over the other two.
+	Frames      int     `json:"frames,omitempty"`
+	Mode        string  `json:"mode,omitempty"`
+	FrameArea   float64 `json:"frameArea,omitempty"`
+	TrimArea    float64 `json:"trimArea,omitempty"`
+	Area        float64 `json:"area,omitempty"`
+	AreaVsTrim  float64 `json:"areaVsTrim,omitempty"`
+	AreaVsFrame float64 `json:"areaVsFrame,omitempty"`
+	// Cards is the GLB mode's report.
+	Cards *author.CardfitGLBReport `json:"cards,omitempty"`
+}
+
+func defineCardfit(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		in, grid, framesPath, out, engine, dilateArg string
+		verts                                        int
+		threshold                                    float64
+		perFrame, union, asJSON                      bool
+	)
+	fs.StringVar(&in, "in", "", "input sprite sheet or flipbook `PNG`, or a model `.glb`/`.gltf` of quad cards (required)")
+	fs.StringVar(&grid, "grid", "", "sheet grid `CxR` of equal frames, named <image>_<index> row by row as Unity's grid slicing names them (default the whole image as one frame)")
+	fs.StringVar(&framesPath, "frames", "", "sprite atlas JSON `file` listing the frames: TexturePacker JSON Hash or Array, as kiln sprite writes, or Kiln's atlas format")
+	fs.IntVar(&verts, "verts", media.DefaultCardfitVerts, "most polygon `vertices`: 4, 6 or 8 (Unreal's SubUV cutouts take 4 or 8)")
+	fs.Float64Var(&threshold, "threshold", media.DefaultCardfitThreshold, "alpha `fraction` (0-1) a pixel must exceed to count as opaque")
+	fs.StringVar(&dilateArg, "dilate", "1px", fmt.Sprintf("grow the opaque area by this many `pixels` (0-%d) before fitting, so filtering and mipmaps keep their edge texels", media.MaxCardfitDilate))
+	fs.BoolVar(&perFrame, "per-frame", false, "fit one polygon per frame (the default)")
+	fs.BoolVar(&union, "union", false, "fit one polygon around the opaque pixels of every frame, for engines that use one shape for a whole sheet")
+	fs.StringVar(&out, "o", "", "output cutout `file`: JSON for a sheet (default out/<image>-cutout.json), GLB for a model (default out/<model>-cardfit.glb)")
+	fs.StringVar(&engine, "engine", "", "sheet only: also write an engine `sidecar` beside -o: unreal (Python setting up a SubUV Animation asset; needs -grid), unity (JSON and KilnCardfit.cs for Sprite.OverrideGeometry), godot (a .tscn of Polygon2D) or texturepacker (polygon JSON Hash)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("cardfit takes its input as -in, got %d arguments", len(args))
+		}
+		in = strings.TrimSpace(in)
+		if in == "" {
+			return usagef("cardfit needs -in <sheet.png|cards.glb>")
+		}
+		if !media.CardfitVertsValid(verts) {
+			return usagef("-verts must be 4, 6 or 8, got %d", verts)
+		}
+		if !(threshold >= 0 && threshold < 1) {
+			return usagef("-threshold must be from 0 up to 1, got %v", threshold)
+		}
+		dilate, err := media.ParseCardfitDilate(dilateArg)
+		if err != nil {
+			return usagef("-dilate: %v", err)
+		}
+		if perFrame && union {
+			return usagef("-per-frame and -union exclude each other")
+		}
+		if grid != "" && framesPath != "" {
+			return usagef("-grid and -frames exclude each other")
+		}
+		engine = strings.ToLower(strings.TrimSpace(engine))
+		if engine != "" && !slices.Contains(media.CardfitEngines(), engine) {
+			return usagef("-engine must be one of %s, got %q", strings.Join(media.CardfitEngines(), ", "), engine)
+		}
+		stem := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
+		doc := cardfitResult{result: result{Version: jsonVersion, Command: "cardfit"}, Input: in}
+
+		if ext := strings.ToLower(filepath.Ext(in)); ext == ".glb" || ext == ".gltf" {
+			if grid != "" || framesPath != "" || union || engine != "" {
+				return usagef("-grid, -frames, -union and -engine apply to sprite sheets, not to %s", in)
+			}
+			if out == "" {
+				out = filepath.Join("out", stem+"-cardfit.glb")
+			}
+			rep, err := author.CardfitGLB(in, out, author.CardfitGLBOptions{Verts: verts, Threshold: threshold, Dilate: dilate})
+			if err != nil {
+				return err
+			}
+			doc.Output, doc.Cards = out, &rep
+			if !asJSON {
+				fmt.Fprintf(a.stdout, "%s (%d of %d cards re-cut, area %.4g -> %.4g, x%.3f, triangles %d -> %d)\n", out, rep.Fitted, rep.Cards, rep.AreaBefore, rep.AreaAfter, rep.Ratio, rep.TrianglesBefore, rep.TrianglesAfter)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		img, err := decodeImageFile(in)
+		if err != nil {
+			return err
+		}
+		w, h := img.Bounds().Dx(), img.Bounds().Dy()
+		cols, rows := 0, 0
+		var frames []media.CardfitFrame
+		switch {
+		case grid != "":
+			if cols, rows, err = media.ParseFlipbookGrid(grid); err != nil {
+				return usagef("-grid: %v", err)
+			}
+			if frames, err = media.CardfitGridFrames(stem, w, h, cols, rows); err != nil {
+				return usagef("-grid: %v", err)
+			}
+		case framesPath != "":
+			data, err := os.ReadFile(framesPath)
+			if err != nil {
+				return err
+			}
+			if frames, err = media.ParseCardfitFrames(data); err != nil {
+				return usagef("-frames %s: %v", framesPath, err)
+			}
+		default:
+			frames = []media.CardfitFrame{{Name: stem, W: w, H: h, SourceW: w, SourceH: h}}
+			cols, rows = 1, 1
+		}
+		if engine == media.CardfitEngineUnreal && (cols == 0 || verts == 6) {
+			return usagef("-engine unreal needs -grid and -verts 4 or 8: SubUV cutouts are per grid cell with 4 or 8 vertices")
+		}
+		sheet, err := media.FitCardfitSheet(img, filepath.Base(in), frames, media.CardfitOptions{Verts: verts, Threshold: threshold, Dilate: dilate, Union: union})
+		if err != nil {
+			return usagef("%v", err)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-cutout.json")
+		}
+		if dir := filepath.Dir(out); dir != "" {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return err
+			}
+		}
+		body, err := marshalCardfit(sheet)
+		if err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, body); err != nil {
+			return err
+		}
+		base := strings.TrimSuffix(out, filepath.Ext(out))
+		write := func(path string, data []byte) error {
+			doc.Engine = append(doc.Engine, path)
+			return media.WriteFile(path, data)
+		}
+		switch engine {
+		case media.CardfitEngineTexturePacker:
+			data, err := media.EncodeCardfitTexturePacker(sheet)
+			if err == nil {
+				err = write(base+".texturepacker.json", data)
+			}
+			if err != nil {
+				return err
+			}
+		case media.CardfitEngineUnity:
+			data, err := media.EncodeCardfitUnity(sheet)
+			if err == nil {
+				err = write(base+".unity.json", data)
+			}
+			if err == nil {
+				err = write(filepath.Join(filepath.Dir(out), "KilnCardfit.cs"), []byte(media.CardfitUnityScript))
+			}
+			if err != nil {
+				return err
+			}
+		case media.CardfitEngineGodot:
+			if err := write(base+".tscn", media.EncodeCardfitGodot(sheet)); err != nil {
+				return err
+			}
+		case media.CardfitEngineUnreal:
+			data, err := media.EncodeCardfitUnreal(sheet, cols, rows)
+			if err == nil {
+				err = write(base+".unreal.py", data)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		doc.Output = out
+		doc.Frames = len(sheet.Frames)
+		doc.Mode = sheet.Mode
+		doc.FrameArea, doc.TrimArea, doc.Area = sheet.FrameArea, sheet.TrimArea, sheet.Area
+		doc.AreaVsTrim, doc.AreaVsFrame = sheet.AreaVsTrim, sheet.AreaVsFrame
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d frames, %s, area %.0f px: %.1f%% of trim, %.1f%% of frames)\n", out, doc.Frames, doc.Mode, doc.Area, 100*doc.AreaVsTrim, 100*doc.AreaVsFrame)
+			for _, p := range doc.Engine {
+				fmt.Fprintln(a.stdout, p)
+			}
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func marshalCardfit(s *media.CardfitSheet) ([]byte, error) {
+	b, err := json.MarshalIndent(s, "", "  ")
+	return append(b, '\n'), err
+}

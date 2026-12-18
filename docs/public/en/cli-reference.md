@@ -2179,6 +2179,28 @@ kiln flipbook [flags]
 | `-o .png` |  | output RGBA sprite sheet .png file (required) |
 | `-seed seed` |  | deterministic integer seed for procedural turbulence and particles |
 
+## kiln cardfit
+
+Fit tight convex polygons (4, 6 or 8 vertices) around the opaque pixels of sprite and flipbook frames, or re-cut the quad cards of a foliage, hair-card or billboard GLB, to cut alpha overdraw.
+
+```sh
+kiln cardfit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-dilate pixels` | `1px` | grow the opaque area by this many pixels (0-64) before fitting, so filtering and mipmaps keep their edge texels |
+| `-engine sidecar` |  | sheet only: also write an engine sidecar beside -o: unreal (Python setting up a SubUV Animation asset; needs -grid), unity (JSON and KilnCardfit.cs for Sprite.OverrideGeometry), godot (a .tscn of Polygon2D) or texturepacker (polygon JSON Hash) |
+| `-frames file` |  | sprite atlas JSON file listing the frames: TexturePacker JSON Hash or Array, as kiln sprite writes, or Kiln's atlas format |
+| `-grid CxR` |  | sheet grid CxR of equal frames, named \<image>\_\<index> row by row as Unity's grid slicing names them (default the whole image as one frame) |
+| `-in PNG` |  | input sprite sheet or flipbook PNG, or a model \`.glb\`/\`.gltf\` of quad cards (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output cutout file: JSON for a sheet (default out/\<image>-cutout.json), GLB for a model (default out/\<model>-cardfit.glb) |
+| `-per-frame` |  | fit one polygon per frame (the default) |
+| `-threshold fraction` | `0.02` | alpha fraction (0-1) a pixel must exceed to count as opaque |
+| `-union` |  | fit one polygon around the opaque pixels of every frame, for engines that use one shape for a whole sheet |
+| `-verts vertices` | `8` | most polygon vertices: 4, 6 or 8 (Unreal's SubUV cutouts take 4 or 8) |
+
 ## kiln noise
 
 Generate seamless tileable procedural game shader noise textures and 4-channel RGBA masks.
