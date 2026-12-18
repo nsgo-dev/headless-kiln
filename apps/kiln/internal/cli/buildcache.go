@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"bufio"
-	"bytes"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -15,8 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"go.yaml.in/yaml/v3"
-
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
@@ -235,7 +232,8 @@ func buildDeps(abs string) (map[string]string, bool) {
 		sum := sha256.Sum256(data)
 		deps[p] = hex.EncodeToString(sum[:])
 		dir := filepath.Dir(p)
-		for _, ref := range fileRefs(p, data) {
+		for _, r := range assetgraph.FileRefs(p, data) {
+			ref := r.Value
 			if filepath.IsAbs(ref) {
 				queue = append(queue, filepath.Clean(ref))
 			} else {
@@ -244,75 +242,4 @@ func buildDeps(abs string) (map[string]string, bool) {
 		}
 	}
 	return deps, true
-}
-
-// fileRefs returns what the file at p, whose content is data, may reference as files.
-func fileRefs(p string, data []byte) []string {
-	var refs []string
-	switch strings.ToLower(filepath.Ext(p)) {
-	case ".yaml", ".yml":
-		var root yaml.Node
-		if yaml.Unmarshal(data, &root) != nil {
-			return nil
-		}
-		var walk func(n *yaml.Node)
-		walk = func(n *yaml.Node) {
-			switch n.Kind {
-			case yaml.MappingNode:
-				for i := 1; i < len(n.Content); i += 2 {
-					walk(n.Content[i])
-				}
-			case yaml.DocumentNode, yaml.SequenceNode:
-				for _, c := range n.Content {
-					walk(c)
-				}
-			case yaml.ScalarNode:
-				if n.Tag == "!!str" && looksLikeFile(n.Value) {
-					refs = append(refs, n.Value)
-				}
-			}
-		}
-		walk(&root)
-	case ".gltf":
-		var doc struct {
-			Buffers []struct{ URI string } `json:"buffers"`
-			Images  []struct{ URI string } `json:"images"`
-		}
-		if json.Unmarshal(data, &doc) != nil {
-			return nil
-		}
-		for _, b := range doc.Buffers {
-			if b.URI != "" && !strings.HasPrefix(b.URI, "data:") {
-				refs = append(refs, b.URI)
-			}
-		}
-		for _, im := range doc.Images {
-			if im.URI != "" && !strings.HasPrefix(im.URI, "data:") {
-				refs = append(refs, im.URI)
-			}
-		}
-	case ".obj", ".mtl":
-		sc := bufio.NewScanner(bytes.NewReader(data))
-		sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
-		for sc.Scan() {
-			f := strings.Fields(sc.Text())
-			if len(f) < 2 {
-				continue
-			}
-			switch k := strings.ToLower(f[0]); {
-			case k == "mtllib", strings.HasPrefix(k, "map_"), k == "bump", k == "disp", k == "decal", k == "norm", k == "refl":
-				refs = append(refs, f[len(f)-1])
-			}
-		}
-	}
-	return refs
-}
-
-// looksLikeFile reports whether a YAML string value may name a file: one line with a file extension and no URL scheme.
-func looksLikeFile(s string) bool {
-	if s == "" || len(s) > 1024 || strings.ContainsAny(s, "\n\r") || strings.Contains(s, "://") || strings.HasPrefix(s, "data:") {
-		return false
-	}
-	ext := filepath.Ext(s)
-	return len(ext) >= 2 && len(ext) <= 8 && !strings.ContainsAny(ext, " /\\")
 }
