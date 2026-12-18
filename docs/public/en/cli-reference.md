@@ -1432,10 +1432,10 @@ kiln sculpt [flags] <file.sculpt.yaml>
 
 ## kiln shape
 
-Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, propagate body sliders to outfits, save a pose as a shape and bake a pose library into the ARKit or viseme set.
+Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, propagate body sliders to outfits, save a pose as a shape, bake a pose library into the ARKit or viseme set and store morph deltas as sparse, optionally quantized, accessors.
 
 ```sh
-kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses <model.glb>
+kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses|compress <model.glb>
 ```
 
 | Flag | Default | Description |
@@ -1461,10 +1461,12 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-mode mode` | `cosine` | split: midline falloff curve mode: cosine or linear |
 | `-name name` |  | mix, mirror, corrective, from-pose: output morph target name (from-pose default \<clip>\_\<time>) |
 | `-names names` |  | join: comma-separated morph target names, one per -from (default each file's name); propagate: comma-separated name patterns, path.Match globs, of the body's morph targets to carry (default body\_\*) |
+| `-normal-tolerance lengths` | `0.01` | compress: the same for normal and tangent deltas, in unit lengths |
 | `-normals` |  | join: also write NORMAL deltas |
 | `-o file` |  | output GLB file (default out/\<name>-\<op>.glb) |
 | `-o-dir directory` | `out` | propagate: directory the outfits are written to, each as \<name>.glb |
 | `-poses source` |  | from-poses: pose source: a pose library directory of \*.pose.yaml files named after their poses, or an embedded clip\[@marker,...\] whose markers name the poses (without markers, its key times name the set's shapes in order) |
+| `-quantize type` | `float` | compress: smallest type deltas may take: float, int16 or int8 (KHR\_mesh\_quantization normalized integers, used where their rounding stays within the tolerance) |
 | `-relative-to [clip@]seconds` |  | from-pose: \[clip@\]seconds of the pose the shape is relative to (default the rest pose; clip defaults to -clip) |
 | `-scale factor` | `1` | normalize: multiply morph target deltas by factor |
 | `-sculpt file` |  | corrective: sculpted target mesh file (.glb, .gltf, .obj or .stl) in posed world space |
@@ -1479,7 +1481,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-threshold metres` |  | prune: remove morph targets whose max vertex delta is \<= metres |
 | `-time seconds` |  | from-pose: pose time in seconds on -clip |
 | `-to models` |  | propagate: comma-separated outfit models (.glb, .gltf, .obj, .stl or \*.scene.yaml) at the body's rest pose that receive the body's morph targets |
-| `-tolerance metres` | `0.0001` | join -match position: farthest a model vertex may lie from its source vertex, in metres |
+| `-tolerance metres` | `0.0001` | join -match position: farthest a model vertex may lie from its source vertex; compress: most a decoded position delta may differ from the source, so shorter deltas are dropped, in metres |
 | `-weights name=weight` |  | mix: comma-separated name=weight pairs to blend (e.g. smile=0.6,browUp=0.4) |
 
 ## kiln morph
@@ -2326,7 +2328,7 @@ kiln export [flags] <scene.yaml>
 | `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz or .abc (default out/\<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-out-dir directory` |  | -level: output directory (default out/\<scene name>-level) |
-| `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16 |
+| `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16, and morph target deltas within \[-1, 1\] int16 positions and int8 normals and tangents |
 | `-quantize-anim` |  | store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float |
 | `-specular-aa` |  | with -texture-format ktx2, raise the roughness of each metallic-roughness image's mips by the variance of its material's normal map (Toksvig), so shiny normal-mapped surfaces stop shimmering at a distance; materials whose two textures use different UVs or share an image with other uses are reported and left alone |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
