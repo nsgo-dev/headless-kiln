@@ -1645,6 +1645,7 @@ kiln haircard [flags] [input.glb]
 | `-curl factor` |  | helical wave curl amplitude factor (>= 0; omit for style default, -mode cards) |
 | `-gravity factor` |  | gravity droop strength factor (omit for style default, -mode cards) |
 | `-gravity-droop metres` |  | downward Y droop in metres at the outermost fur shell, scaling with h^2 (-mode fur-shells) |
+| `-groom file` |  | also write the cards' centrelines as an Alembic groom file .abc for Unreal's groom importer: one linear curve per card with the card's width at each point and a root UV projected about the head's centre, and with -children the guides as guide curves; Y up in metres, so import it at scale 100 (-mode cards) |
 | `-guides file` |  | guide curves YAML file (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards) |
 | `-head file` |  | custom head mesh file (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -2169,7 +2170,7 @@ kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene
 
 ## kiln export
 
-Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz.
+Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache.
 
 ```sh
 kiln export [flags] <scene.yaml>
@@ -2179,13 +2180,13 @@ kiln export [flags] <scene.yaml>
 | --- | --- | --- |
 | `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame |
 | `-cameras` |  | write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (\<stem>.lens.yaml, written by camtrack) or the point the camera looks at |
-| `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples (default the first) |
+| `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (default the first) |
 | `-deform-only` |  | strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion |
 | `-events-curves files` |  | -events-sidecar: comma-separated rootmotion -curve files whose velocity, speed and yaw-rate curves go with their clips as float curves |
 | `-events-sidecar unity` |  | also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -export does: unity (\<stem>.events.unity.yaml), unreal (\<stem>.events.unreal.json and .py) or godot (\<stem>.events.tres) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-focus-target id` |  | -cameras: object id every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point |
-| `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
+| `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim, except for an .abc, which samples a model clip at it too) |
 | `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-import-sidecar engines` |  | also write the .glb or .fbx's import settings, each clip's loop and root motion and a humanoid's avatar, as clip import-settings does, for comma-separated engines: unity (\<stem>.import.unity.yaml, a ModelImporter fragment for the model's .meta), unreal (\<stem>.import.unreal.json and the editor .py that applies it), godot (the model's .import, and \<stem>.import.gd when a ground root bone carries travel) or nsgo (the model's NSGo Game import sidecar); nsgo needs a .glb |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -2196,7 +2197,7 @@ kiln export [flags] <scene.yaml>
 | `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support |
 | `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out |
 | `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -usd-material materialx or both: openpbr or standard\_surface |
-| `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<scene name>.glb) |
+| `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz or .abc (default out/\<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16 |
 | `-quantize-anim` |  | store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float |
@@ -3365,7 +3366,7 @@ kiln waterbody [flags]
 
 ## kiln clothbake
 
-Bake deterministic wind-cloth simulation into morph-target animation GLB or Vertex Animation Texture (VAT) bundle.
+Bake deterministic wind-cloth simulation into morph-target animation GLB, Vertex Animation Texture (VAT) bundle or Alembic geometry cache.
 
 ```sh
 kiln clothbake [flags] <cloth.glb|.gltf|.obj|.stl|scene.yaml>
@@ -3374,13 +3375,13 @@ kiln clothbake [flags] <cloth.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0, 0.99\] |
-| `-format format` | `morph` | export format: morph, vat |
+| `-format format` | `morph` | export format: morph, vat, or abc, an Alembic geometry cache sampled from the morph bake's clip at -fps |
 | `-fps fps` | `24` | simulation and playback fps (1-120) |
 | `-frames frames` | `24` | captured animation frames (2-600) |
 | `-gravity gravity` | `-9.81` | vertical gravity acceleration in m/s^2 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | cross-fade tail frames smoothly into frame 0 for a seamless cycle |
-| `-o .glb` |  | output .glb file (required for -format morph unless -out-dir is set) |
+| `-o file` |  | output file: the .glb -format morph writes (required unless -out-dir is set), or the .abc -format abc writes (required) |
 | `-out-dir directory` |  | output directory for -format vat bundle (vat\_pos.png, vat\_norm.png, clothbake.json and base .glb) |
 | `-pin mode` | `auto` | vertex pinning mode: auto, vcolor, top, bottom, left, right, corners (auto uses COLOR\_0.R==0 pins when present, else top) |
 | `-seed seed` |  | deterministic integer seed for wind turbulence |

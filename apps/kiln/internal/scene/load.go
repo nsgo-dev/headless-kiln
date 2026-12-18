@@ -70,6 +70,9 @@ type Scene struct {
 	sculptShellCarrier bool
 	sculptShellTags    [][]int32
 
+	// hairGroom is the strands a hair-card build traced (haircard_groom.go).
+	hairGroom *HairGroom
+
 	// colliders are the collision nodes of the scene's models (colliders.go).
 	colliders []ModelCollider
 

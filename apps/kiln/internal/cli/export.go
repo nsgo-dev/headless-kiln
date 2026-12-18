@@ -15,15 +15,16 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz.
+// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz or an Alembic .abc geometry cache.
 var exportCommand = &command{
 	name:    "export",
 	args:    "<scene.yaml>",
-	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz",
+	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache",
 	define:  defineExport,
 }
 
@@ -54,6 +55,8 @@ type exportResult struct {
 	Cameras []string `json:"cameras,omitempty"`
 	// Import is what -import-sidecar found and wrote.
 	Import *importSettingsReport `json:"import,omitempty"`
+	// Alembic is what an .abc output sampled.
+	Alembic *author.AlembicExportReport `json:"alembic,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -143,17 +146,17 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		usdMat     string
 		mtlxShader string
 	)
-	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
+	fs.StringVar(&out, "o", "", "output `file` ending in "+exportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
-	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
+	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim, except for an .abc, which samples a model clip at it too)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
 	axes.define(fs)
 	textures.define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out")
-	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples (default the first)")
+	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (default the first)")
 	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16")
@@ -177,6 +180,13 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if strings.EqualFold(filepath.Ext(out), ".abc") {
+			onlyIDs, err := parseListFlag("-only", onlyStr)
+			if err != nil {
+				return err
+			}
+			return runExportAlembic(a, exportAlembicOptions{set: set, scenePath: args[0], out: out, anims: animList.items, only: onlyIDs, fps: fps, clip: clipName, clipMode: clipMode, asJSON: asJSON})
+		}
 		hasAnim := len(animList.items) > 0
 		if set["fps"] && !hasAnim {
 			return usagef("-fps needs -anim, the cutscene it samples")
@@ -229,7 +239,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		format, ok := meshFormat(out)
 		if !ok {
-			return usagef("-o %q must end with %s", out, meshFormatExts)
+			return usagef("-o %q must end with %s", out, exportFormatExts)
 		}
 		if err := axes.check(format); err != nil {
 			return err
@@ -256,7 +266,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-cameras needs a .fbx, .usda or .usdz output, not .%s", format)
 		}
 		if set["clip"] && !isUSD(format) {
-			return usagef("-clip applies only to .usda and .usdz outputs, got a .%s output", format)
+			return usagef("-clip applies only to .usda, .usdz and .abc outputs, got a .%s output", format)
 		}
 		if (set["usd-material"] || set["mtlx-shader"]) && !isUSD(format) {
 			return usagef("-usd-material and -mtlx-shader apply only to .usda and .usdz outputs, got a .%s output", format)
@@ -717,6 +727,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		return a.finish(asJSON, &doc, &doc.result)
 	}
 }
+
+// exportFormatExts lists the extensions export writes, the mesh formats and .abc.
+const exportFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz or .abc"
 
 // meshDropDiagnostics is an export-attribute-dropped warning for each thing scene.MeshFormatDrops says a format output of b leaves out.
 func meshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagnostic {

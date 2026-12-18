@@ -18,7 +18,7 @@ import (
 var clothbakeCommand = &command{
 	name:    "clothbake",
 	args:    "<cloth.glb|.gltf|.obj|.stl|scene.yaml>",
-	summary: "Bake deterministic wind-cloth simulation into morph-target animation GLB or Vertex Animation Texture (VAT) bundle",
+	summary: "Bake deterministic wind-cloth simulation into morph-target animation GLB, Vertex Animation Texture (VAT) bundle or Alembic geometry cache",
 	define:  defineClothBake,
 }
 
@@ -34,6 +34,7 @@ type clothBakeResult struct {
 	Bytes        int                          `json:"bytes,omitempty"`
 	Stats        *author.ClothBakeStats       `json:"stats,omitempty"`
 	VAT          *author.ClothBakeVATMetadata `json:"vat,omitempty"`
+	Alembic      *author.AlembicExportReport  `json:"alembic,omitempty"`
 }
 
 func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
@@ -65,15 +66,20 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&fps, "fps", author.DefaultClothBakeFPS, fmt.Sprintf("simulation and playback `fps` (%d-%d)", author.MinClothBakeFPS, author.MaxClothBakeFPS))
 	fs.IntVar(&warmup, "warmup", author.DefaultClothBakeWarmup, fmt.Sprintf("pre-capture settle `frames` (0-%d)", author.MaxClothBakeWarmup))
 	fs.BoolVar(&loop, "loop", false, "cross-fade tail frames smoothly into frame 0 for a seamless cycle")
-	fs.StringVar(&format, "format", string(author.ClothBakeFormatMorph), fmt.Sprintf("export `format`: %s", strings.Join(author.ClothBakeFormats(), ", ")))
+	fs.StringVar(&format, "format", string(author.ClothBakeFormatMorph), fmt.Sprintf("export `format`: %s, or abc, an Alembic geometry cache sampled from the morph bake's clip at -fps", strings.Join(author.ClothBakeFormats(), ", ")))
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for wind turbulence")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required for -format morph unless -out-dir is set)")
+	fs.StringVar(&out, "o", "", "output `file`: the .glb -format morph writes (required unless -out-dir is set), or the .abc -format abc writes (required)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -format vat bundle (vat_pos.png, vat_norm.png, clothbake.json and base .glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("clothbake takes one input cloth mesh file, got %d", len(args))
+		}
+		// -format abc bakes the morph clip and samples it into an Alembic archive.
+		asABC := strings.EqualFold(strings.TrimSpace(format), "abc")
+		if asABC {
+			format = string(author.ClothBakeFormatMorph)
 		}
 		fmtMode, err := author.ParseClothBakeFormat(format)
 		if err != nil {
@@ -87,7 +93,14 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return usagef("-wind: %v", err)
 		}
-		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
+		if asABC {
+			if out == "" || !strings.EqualFold(filepath.Ext(out), ".abc") {
+				return usagef("clothbake -format abc needs -o <out.abc>")
+			}
+			if outDir != "" {
+				return usagef("-out-dir does not apply to -format abc")
+			}
+		} else if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o must end in .glb, got %q", out)
 		}
 		if fmtMode == author.ClothBakeFormatMorph && out == "" && outDir == "" {
@@ -164,6 +177,28 @@ func defineClothBake(a *app, fs *flag.FlagSet) func([]string) error {
 		})
 		if err != nil {
 			return err
+		}
+
+		if asABC {
+			msc, err := loadGLBBytes(res.GLB, stem)
+			if err != nil {
+				return fmt.Errorf("clothbake: read the morph bake back: %w", err)
+			}
+			data, rep, err := author.ExportAlembic(msc.Built, author.AlembicExportOptions{FPS: fps, Space: "object"})
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(out, data); err != nil {
+				return err
+			}
+			statsCopy := res.Stats
+			doc.Format, doc.File, doc.Bytes, doc.Stats, doc.Alembic = "abc", out, len(data), &statsCopy, &rep
+			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+				fmt.Fprintf(w, "clothbake: wrote %s (%d bytes, abc, %d frames @ %d fps, %d verts, pin=%s)\n", out, len(data), rep.Frames, rep.FPS, rep.Vertices, res.Stats.Pin)
+			})
 		}
 
 		if fmtMode == author.ClothBakeFormatMorph {

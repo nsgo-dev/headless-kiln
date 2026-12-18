@@ -147,7 +147,9 @@ func BuildHairCardsFromGuides(spec HairGuideSpec) (*Scene, HairCardStats, HairGu
 	indices := make([]uint32, 0, len(strands)*norm.Segments*(acrossVerts-1)*6)
 	boundsMin := Vec{math.Inf(1), math.Inf(1), math.Inf(1)}
 	boundsMax := Vec{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	groom := &HairGroom{Strands: make([]HairStrand, 0, len(strands))}
 	for i, s := range strands {
+		groom.Strands = append(groom.Strands, newHairStrand(s.spine, width, 0.1, scalp.center))
 		plan := strandPlan{rootPos: s.spine[0], rootNormal: s.normal}
 		if len(strands) > 1 {
 			plan.strandID = float64(i) / float64(len(strands)-1)
@@ -181,7 +183,12 @@ func BuildHairCardsFromGuides(spec HairGuideSpec) (*Scene, HairCardStats, HairGu
 		Meshes:    1,
 		Materials: 1,
 	}
-	sc := &Scene{Path: nodeName + ".glb", Built: built, MaterialNames: map[uint32]string{1: nodeName + "_mat"}}
+	if norm.Children > 0 {
+		for _, g := range guides.points {
+			groom.Guides = append(groom.Guides, newHairStrand(g, width, 0.1, scalp.center))
+		}
+	}
+	sc := &Scene{Path: nodeName + ".glb", Built: built, MaterialNames: map[uint32]string{1: nodeName + "_mat"}, hairGroom: groom}
 
 	meanLen := 0.0
 	for _, l := range guides.lengths {

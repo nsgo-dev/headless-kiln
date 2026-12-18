@@ -18579,7 +18579,7 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln meshcache
 
-Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2 or MDD.
+Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2, MDD or an Alembic geometry cache.
 
 ```sh
 kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -18593,13 +18593,13 @@ kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-eval-frame frame` |  | apply: cache frame custom play mode evaluates, fractional between frames |
 | `-factor factor` | `1` | apply: blend factor from the mesh (0) to the cached result (1) |
 | `-flip-axis axes` |  | Kiln axes (any of x, y, z) negated after the axis conversion |
-| `-forward-axis axis` | `-z` | the cache's forward axis (x, y, z, -x, -y, -z), which maps to Kiln's -z; y with -up-axis z reads Blender object space |
+| `-forward-axis axis` | `-z` | the cache's forward axis (x, y, z, -x, -y, -z), which maps to Kiln's -z; y with -up-axis z reads Blender object space; an .abc keeps Kiln's axes |
 | `-fps N` | `30` | frames per second N of the applied clip or the exported samples (1-240) |
 | `-frame-scale scale` | `1` | apply: cache frames per scene frame, the scale scene frame f reads cache frame scale\*f - frame-start at |
 | `-frame-start frame` |  | apply: scene frame the cache's frame 0 plays at (scene play mode) |
 | `-interpolation mode` | `linear` | apply: mode none reads the nearest cache frame, linear blends the two around it |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | apply: output file .glb (default out/\<name>-meshcache.glb); export: the .pc2 or .mdd file to write (required) |
+| `-o file` |  | apply: output file .glb (default out/\<name>-meshcache.glb); export: the .pc2, .mdd or .abc file to write (required); an .abc holds an Xform and a PolyMesh with normals and texture coordinates for each mesh part, Y up in metres |
 | `-play-mode mode` | `scene` | apply: mode scene keys a clip over the cache, custom bakes the frame -eval-frame into the mesh |
 | `-space space` | `object` | space of the cache positions: object (each mesh's node space) or world (against the rest-pose transforms) |
 | `-up-axis axis` | `y` | the cache's up axis, which maps to Kiln's y |

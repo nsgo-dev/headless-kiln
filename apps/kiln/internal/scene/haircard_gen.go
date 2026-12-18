@@ -502,8 +502,10 @@ func BuildHairCards(spec HairCardSpec) (*Scene, HairCardStats, error) {
 	boundsMin := Vec{math.Inf(1), math.Inf(1), math.Inf(1)}
 	boundsMax := Vec{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 
+	groom := &HairGroom{Strands: make([]HairStrand, 0, len(plans))}
 	for _, plan := range plans {
 		spine := traceHairStrand(plan, style, scalp, length*plan.lengthScale, segments, curl, gravity, rng)
+		groom.Strands = append(groom.Strands, newHairStrand(spine, width*plan.widthScale, defs.tipTaper, scalp.center))
 		emitHairRibbon(
 			spine, plan, scalp, width*plan.widthScale, defs.tipTaper,
 			&positions, &normals, &uvs, &vcolors, &indices,
@@ -586,6 +588,7 @@ func BuildHairCards(spec HairCardSpec) (*Scene, HairCardStats, error) {
 		Path:          nodeName + ".glb",
 		Built:         built,
 		MaterialNames: map[uint32]string{1: nodeName + "_mat"},
+		hairGroom:     groom,
 	}
 	stats := HairCardStats{
 		Mode:            HairCardModeCards,
