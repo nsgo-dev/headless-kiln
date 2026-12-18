@@ -46,7 +46,8 @@ type cacheBlobMeta struct {
 	Deps        []DepRecord       `json:"deps"`
 }
 
-func kilnBuildVersion() string {
+// BuildVersion identifies the running kiln build: its module version, its VCS revision and whether the tree was modified, and the NSGo Game version it links.
+func BuildVersion() string {
 	var parts []string
 	if info, ok := debug.ReadBuildInfo(); ok {
 		if info.Main.Version != "" {
@@ -87,7 +88,7 @@ func computeBaseKey(kind Kind, opts BuildOptions, entryPath string, entryBytes [
 	}
 
 	writeStr(cacheSchemaVersion)
-	writeStr(kilnBuildVersion())
+	writeStr(BuildVersion())
 	writeStr(string(kind))
 	writeStr(string(normalizeQuality(opts.Quality)))
 	writeStr(path.Base(filepath.ToSlash(entryPath)))
