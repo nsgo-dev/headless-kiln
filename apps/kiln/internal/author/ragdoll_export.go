@@ -304,7 +304,7 @@ func ragdollUnrealLimits(e ragdollEngine, t, s1 cad.Vec3, tmin, tmax, sw1, sw2 f
 	return l
 }
 
-// ragdollNSGoScene writes rag as an NSGo Game scene in Kiln's model space: a dynamic body per bone, turned and placed as its fitted collider, and a joint per bone at its anchor, a hinge within its bend range or a swing-twist within its twist range and swing ellipse. Joined bodies never collide, and nor do the ignore pairs, each joined by a sixDof joint with every axis free, since a scene has no other way to keep two bodies from colliding without project collision layers.
+// ragdollNSGoScene writes rag as an NSGo Game scene in Kiln's model space: a dynamic body per bone, turned and placed as its fitted collider, and a joint per bone at its anchor, a hinge within its bend range or a swing-twist within its twist range and swing ellipse. Joined bodies never collide, and nor do the ignore pairs, each joined by a sixDof joint with every axis free, since a scene has no other way to keep two bodies from colliding without project collision layers (https://github.com/nsgo-dev/nsgo-game/issues/4090).
 func ragdollNSGoScene(name string, rag *collision.Ragdoll, ignore [][2]string) ([]byte, error) {
 	bodyRot := make(map[string][4]float64, len(rag.Bodies))
 	objs := make([]sceneformat.ObjectDoc, 0, len(rag.Bodies)+len(rag.Joints))
@@ -359,7 +359,7 @@ func ragdollNSGoScene(name string, rag *collision.Ragdoll, ignore [][2]string) (
 			joint["max"] = tmax * rad
 		} else {
 			joint["kind"] = "swingTwist"
-			// joint3d cannot name the swing1 axis: the joint takes its plane axis from the twist axis in the parent body's frame, so each swing goes to the plane axis nearer the one it limits.
+			// joint3d cannot name the swing1 axis: the joint takes its plane axis from the twist axis in the parent body's frame, so each swing goes to the plane axis nearer the one it limits (https://github.com/nsgo-dev/nsgo-game/issues/4089).
 			a1, a2 := sw1, sw2
 			if p1 := ragdollNSGoPlaneAxis(bodyRot[j.Parent], t); math.Abs(p1.Dot(s1)) < math.Abs(p1.Dot(t.Cross(s1))) {
 				a1, a2 = sw2, sw1
