@@ -1,0 +1,264 @@
+{
+  "gravity": {
+    "x": 0,
+    "y": -10
+  },
+  "allowSleep": true,
+  "autoClearForces": true,
+  "continuousPhysics": true,
+  "warmStarting": true,
+  "subStepping": false,
+  "positionIterations": 3,
+  "velocityIterations": 8,
+  "stepsPerSecond": 60,
+  "body": [
+    {
+      "name": "a",
+      "type": 2,
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "angle": 0,
+      "awake": true,
+      "fixture": [
+        {
+          "name": "a_1",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0.035,
+                0.04,
+                0.04,
+                0.035,
+                0.005,
+                0,
+                0,
+                0.005
+              ],
+              "y": [
+                -0.02,
+                -0.015,
+                0.015,
+                0.02,
+                0.02,
+                0.015,
+                -0.015,
+                -0.02
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "b",
+      "type": 2,
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "angle": 0,
+      "awake": true,
+      "fixture": [
+        {
+          "name": "b_1",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0.015,
+                0.02,
+                0.04
+              ],
+              "y": [
+                0.06,
+                0.055,
+                0.075
+              ]
+            }
+          }
+        },
+        {
+          "name": "b_2",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0.04,
+                0.04,
+                0.02,
+                0.02
+              ],
+              "y": [
+                0.025,
+                0.075,
+                0.055,
+                0.045
+              ]
+            }
+          }
+        },
+        {
+          "name": "b_3",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0.015,
+                0.04,
+                0.035,
+                -0.015,
+                -0.02,
+                0.005
+              ],
+              "y": [
+                0.06,
+                0.075,
+                0.08,
+                0.08,
+                0.075,
+                0.06
+              ]
+            }
+          }
+        },
+        {
+          "name": "b_4",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0,
+                0.005,
+                -0.02
+              ],
+              "y": [
+                0.055,
+                0.06,
+                0.075
+              ]
+            }
+          }
+        },
+        {
+          "name": "b_5",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0.04,
+                0.02,
+                0.015,
+                0.035
+              ],
+              "y": [
+                0.025,
+                0.045,
+                0.04,
+                0.02
+              ]
+            }
+          }
+        },
+        {
+          "name": "b_6",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0.005,
+                -0.02,
+                -0.015,
+                0.035,
+                0.015
+              ],
+              "y": [
+                0.04,
+                0.025,
+                0.02,
+                0.02,
+                0.04
+              ]
+            }
+          }
+        },
+        {
+          "name": "b_7",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0,
+                -0.02,
+                -0.02,
+                0
+              ],
+              "y": [
+                0.055,
+                0.075,
+                0.025,
+                0.045
+              ]
+            }
+          }
+        },
+        {
+          "name": "b_8",
+          "density": 1,
+          "friction": 0.2,
+          "restitution": 0,
+          "filter-categoryBits": 1,
+          "filter-maskBits": 65535,
+          "polygon": {
+            "vertices": {
+              "x": [
+                0.005,
+                0,
+                -0.02
+              ],
+              "y": [
+                0.04,
+                0.045,
+                0.025
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

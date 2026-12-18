@@ -2639,6 +2639,22 @@ kiln spriteslice -in props.png -o sprites/props.json -min-area 64 -merge-gap 6
 - Every frame stays where it is on the sheet, listed as trimmed from one cell all frames share, with its anchor on the cell's pivot. `bottom-center` anchors each frame under the middle of its lowest pixels, which a weapon held out does not move; `baseline` lowers that anchor to the bottom of the frame's row, so a jump keeps its height above the ground; `centroid` takes the alpha-weighted centre, for effects.
 - `-overlay` writes the sheet with each frame's box in its row's colour and its anchor marked, to check the slicing before importing it.
 
+### Sprite collision shapes
+
+`kiln spritephysics` gives a sprite the collision shapes a 2D physics engine needs, as CodeAndWeb's PhysicsEditor does: it outlines the opaque pixels, holes and separate islands included, simplifies the outlines and cuts them into convex pieces, and writes them for Godot, Unity, Phaser and Box2D.
+
+```sh
+kiln spritephysics -in crate.png -engine godot,box2d -ppu 32 -overlay check.png
+kiln spritephysics -in hero.png -atlas hero.json -tolerance 1.5 -engine unity,phaser
+```
+
+- A pixel is solid above `-threshold` alpha, after `-dilate` grows the solid area; outlines run through the midpoints between solid and empty pixel centres (marching squares), so a diagonal touch joins two pixels as kiln's other masks do. Islands and holes under `-min-area` square pixels are dropped.
+- `-tolerance` is the farthest a simplified outline may stray from the traced one (Douglas–Peucker); `-max-verts` caps each outline and wins over the tolerance. Outlines that would cross after simplifying get vertices back until they do not, so pieces never come from a self-intersecting outline.
+- Pieces come from triangulating each island with its holes and merging triangles while the result stays convex and within `-piece-verts` (8, Box2D's limit). They never overlap and cover the island exactly, though they are not the fewest possible.
+- With `-atlas` (kiln sprite's, kiln spriteslice's, kiln texatlas's or TexturePacker's JSON), every frame is traced alone and its shapes are placed in the untrimmed frame. The shapes JSON (`-o`) holds every frame's outlines, holes and pieces in pixels of that frame from its top left, y down.
+- Each engine gets its own axes: Godot a `.tscn` whose body holds a `CollisionPolygon2D` per outline (pieces for islands with holes, which its solid build mode cannot take, or for all with `-convex`), in pixels from the pivot, y down, the frames after the first disabled for an AnimationPlayer to switch; Unity a `.unity.json` and `KilnSpritePhysics.cs`, an editor script that sets the paths as each sprite's Custom Physics Shape through the Sprite Editor's data provider (package `com.unity.2d.sprite`; holes are paths of their own); Phaser PhysicsEditor's Matter.js JSON for `this.matter.add.sprite(x, y, key, frame, { shape })`, in pixels from the frame's top left, which Phaser positions by the centre of mass; Box2D a RUBE scene with a body per frame, in metres (`-ppu` pixels each) from the pivot, y up, counter-clockwise.
+- The pivot is the atlas's, or the frame's centre (where a centred Sprite2D draws), unless `-pivot x,y` gives fractions of the untrimmed frame from its top left.
+
 ### Tilesets
 
 `kiln tileset` renders a 2D autotile sheet from a modular kit's four base pieces, so one kit gives the 47-tile blob set (`-layout blob`) or the 16-tile Wang corner or edge set, top-down or 2:1 isometric, with a Godot 4 TileSet (`-godot`) and a Tiled wangset (`-tiled`) that paint it.
