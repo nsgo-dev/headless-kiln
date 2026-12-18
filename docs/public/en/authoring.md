@@ -2683,6 +2683,23 @@ kiln spriteslice -in props.png -o sprites/props.json -min-area 64 -merge-gap 6
 - Every frame stays where it is on the sheet, listed as trimmed from one cell all frames share, with its anchor on the cell's pivot. `bottom-center` anchors each frame under the middle of its lowest pixels, which a weapon held out does not move; `baseline` lowers that anchor to the bottom of the frame's row, so a jump keeps its height above the ground; `centroid` takes the alpha-weighted centre, for effects.
 - `-overlay` writes the sheet with each frame's box in its row's colour and its anchor marked, to check the slicing before importing it.
 
+### Aseprite files
+
+`kiln aseprite import` reads an `.ase` or `.aseprite` file without Aseprite installed and writes the atlas and sheet Aseprite's own sprite sheet export would, which `sprite.LoadAtlas`, `kiln spritephysics`, `kiln texspritelight -atlas` and engines read; `kiln aseprite export` writes any sprite atlas back as an `.aseprite` file a pixel artist can open, so a sheet goes back and forth between Kiln and Aseprite.
+
+```sh
+kiln aseprite import hero.aseprite -o sprites/hero.json -layers visible
+kiln aseprite import hero.aseprite -o sprites/hero-parts.json -split-layers -layers body,arm
+kiln sprite hero.scene.yaml -anim walk=walk.cutscene.yaml -size 64x64 -o out/hero.png
+kiln aseprite export out/hero.json -o hero.aseprite
+```
+
+- Every frame is flattened as Aseprite draws it: back to front in layer order adjusted by each cel's z-index, at each layer's blend mode and its opacity times the cel's, with groups composited on their own when the file says so, all 19 blend modes following Aseprite's new blenders. Indexed pixels take their palette colour, the transparent index clear except on the background layer; grayscale becomes grey. Reference layers are never drawn.
+- `-layers visible` draws what Aseprite shows, `all` the hidden layers too, and names draw only those layers and the layers inside those groups. `-split-layers` packs each drawn layer's frames on their own, named `<file>_<layer>_<NNNN>`, with every tag repeated as `<tag>_<layer>`.
+- Frames keep their own durations; tags keep their direction (forward, reverse, ping-pong and ping-pong reverse), repeat count, colour and user data text, and a tag that does not say how often it repeats loops. Slices keep every key, 9-slice centre and pivot, which `sprite.LoadAtlas` turns into insets and named points; layers are listed in `meta.layers`. User data properties are kept in an exported file but not in the atlas.
+- Raw, compressed and linked cels are read, and tilemap cels from a tileset kept in the file, flips included; a tileset in an external file is refused by name.
+- Export rebuilds each frame's untrimmed cell, mirroring `-mirror` frames, as a cel of one layer trimmed to its opaque pixels, links a frame whose picture repeats an earlier one, and gives a sprite of at most 256 colours its palette. Tags are the atlas's own, or one per clip and direction as `kiln sprite` tags them, played once unless the clip loops; `-points` become one-pixel slices pivoted on their pixel and `-hitboxes` slices of their bounds.
+
 ### Sprite collision shapes
 
 `kiln spritephysics` gives a sprite the collision shapes a 2D physics engine needs, as CodeAndWeb's PhysicsEditor does: it outlines the opaque pixels, holes and separate islands included, simplifies the outlines and cuts them into convex pieces, and writes them for Godot, Unity, Phaser and Box2D.
