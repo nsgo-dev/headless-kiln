@@ -36,7 +36,7 @@ func isAction(kind string) bool {
 	case GaitAttack, GaitAttack1, GaitAttack2, GaitJump, GaitHit, GaitCast, GaitIdleAlt:
 		return true
 	}
-	return isCombatAction(kind) || isAmbientAction(kind)
+	return isCombatAction(kind) || isAmbientAction(kind) || isTraversal(kind)
 }
 
 // GaitOptions configures Gait. A zero stride, cadence, step height, bounce, arm swing, foot roll, duration, sway, intensity, height or distance takes the kind's default, scaled to the rig's leg length.
@@ -74,6 +74,8 @@ type GaitOptions struct {
 	Land string
 	// Height is how far in metres a jump lifts the hips above where they leave the ground, and Distance how far forward it lands; InPlace jumps straight up.
 	Height, Distance float64
+	// ObstacleHeight and ObstacleDepth are a traversal's obstacle: how far its top is above the ground and how deep it is along +Z, in metres.
+	ObstacleHeight, ObstacleDepth float64
 	// Angle is how far in degrees a turn or pivot turns, toward the character's left when positive, in Steps steps (0: two a quarter turn).
 	Angle float64
 	Steps int
@@ -127,6 +129,13 @@ type GaitReport struct {
 	Gait  string  `json:"gait,omitempty"`
 	Angle float64 `json:"angle,omitempty"`
 	Steps int     `json:"steps,omitempty"`
+	// ObstacleHeight, ObstacleDepth and ObstacleFront are a traversal's obstacle after defaults, a box across X whose near face is ObstacleFront metres ahead of the rig's origin; Variant is a mantle's, low or high; Rise is how far the hips end above where they start; HandError is the largest distance in metres between a hand holding the obstacle and the point it holds.
+	ObstacleHeight float64 `json:"obstacleHeight,omitempty"`
+	ObstacleDepth  float64 `json:"obstacleDepth,omitempty"`
+	ObstacleFront  float64 `json:"obstacleFront,omitempty"`
+	Variant        string  `json:"variant,omitempty"`
+	Rise           float64 `json:"rise,omitempty"`
+	HandError      float64 `json:"handError,omitempty"`
 	// HipDrop is how far the hips sit below their rest height on average, so the legs reach every foot placement with the knees short of straight.
 	HipDrop float64 `json:"hipDrop"`
 	// PlantError is the largest distance in metres between a planted foot's contact (its heel, ankle or toe as it rolls) and the point it is planted on, over every frame the foot is down.
@@ -200,7 +209,10 @@ type gaitArm struct {
 	shoulder     int
 	side         float64
 	upper, lower int // lower is -1 when the rig has no LowerArm
-	hang         math3d.Quat
+	hand         int // -1 when the rig has no Hand
+	// length is the rest distance from the upper arm's joint through the elbow to the hand's, 0 without a lower arm and hand.
+	length float64
+	hang   math3d.Quat
 }
 
 // Gait generates a walk, run or idle clip for a humanoid rig: the hips carry the body forward (or, InPlace, hold still) with a bounce, sway and pelvis turn, the spine counters the pelvis, the arms swing opposite the legs, and two-bone IK keeps each foot flat and fixed on its plant point for the whole of its contact, then lifts it in an arc to the next. The rig faces +Z with its left on +X and stands on Y = 0, as glTF characters do; the feet keep their rest height and orientation while down. With Ground, the hips and soles follow the surface and the clip need not loop. On level ground the cycle starts at the left foot's contact and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
@@ -294,7 +306,7 @@ func prepareGait(doc *gltf.Document, o GaitOptions) (*gaitPose, []float64, GaitR
 		if !ok {
 			continue
 		}
-		a := gaitArm{side: 1, upper: up, shoulder: -1, lower: -1, hang: math3d.QuatIdentity()}
+		a := gaitArm{side: 1, upper: up, shoulder: -1, lower: -1, hand: -1, hang: math3d.QuatIdentity()}
 		if p := rp.parents[up]; p >= 0 && rp.rig.BoneName(p) == side+"Shoulder" {
 			a.shoulder = p
 		}
@@ -306,6 +318,10 @@ func prepareGait(doc *gltf.Document, o GaitOptions) (*gaitPose, []float64, GaitR
 			a.lower, aim = j, j
 		} else if j, ok := idx[side+"Hand"]; ok {
 			aim = j
+		}
+		if j, ok := idx[side+"Hand"]; ok && a.lower >= 0 && rig.IsDescendant(a.lower, j) {
+			a.hand = j
+			a.length = float64(rp.restG[a.lower].Pos.Sub(rp.restG[up].Pos).Len() + rp.restG[j].Pos.Sub(rp.restG[a.lower].Pos).Len())
 		}
 		if aim >= 0 {
 			dir := rp.restG[aim].Pos.Sub(rp.restG[up].Pos)
@@ -338,9 +354,14 @@ func prepareGait(doc *gltf.Document, o GaitOptions) (*gaitPose, []float64, GaitR
 		if err != nil {
 			return none, nil, rep, err
 		}
+		if isTraversal(o.Kind) {
+			if err := act.planTraversal(&gaitPose{rp: rp, legs: legs, arms: arms, S: S, hips: hips, act: act}, o); err != nil {
+				return none, nil, rep, err
+			}
+		}
 	}
 	if p == nil {
-		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute or pickup_ground)", o.Kind)
+		return none, nil, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground, vault, mantle, ledge_hang or shimmy)", o.Kind)
 	}
 	fps := float64(o.FPS)
 	var total float64
@@ -426,9 +447,12 @@ func prepareGait(doc *gltf.Document, o GaitOptions) (*gaitPose, []float64, GaitR
 			return none, nil, rep, err
 		}
 	}
-	// The hips sit low enough that every foot placement is in reach: the deepest any frame needs sets the drop for all, so the bounce keeps its shape.
+	// The hips sit low enough that every foot placement is in reach: the deepest any frame needs sets the drop for all, so the bounce keeps its shape. A traversal plans its hips to reach each held contact and lets the feet in the air tuck.
 	maxDrop := math.Inf(1)
 	for _, t := range times {
+		if act != nil && act.trav != nil {
+			break
+		}
 		local, feet, err := g.body(t, 0)
 		if err != nil {
 			return none, nil, rep, err
@@ -475,6 +499,9 @@ func (g *gaitPose) sample(times []float64, o GaitOptions, rep GaitReport, footst
 		}
 		g.solveLegs(local, feet)
 		g.det.apply(local, g.state)
+		if g.act != nil && g.act.trav != nil {
+			rep.HandError = max(rep.HandError, g.solveHands(local, t))
+		}
 		states = append(states, g.state)
 		gl := rp.globals(local)
 		for i, l := range legs {
@@ -505,7 +532,7 @@ func (g *gaitPose) sample(times []float64, o GaitOptions, rep GaitReport, footst
 		}
 		clip.frames = append(clip.frames, local)
 	}
-	rep.PlantError = r6(rep.PlantError)
+	rep.PlantError, rep.HandError = r6(rep.PlantError), r6(rep.HandError)
 	an := rp.animation("", clip)
 	if ch := g.det.weights(states); ch != nil {
 		an.Channels = append(an.Channels, *ch)

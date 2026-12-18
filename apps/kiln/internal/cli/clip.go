@@ -23,8 +23,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|turn|start|stop|pivot|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate <model.glb>",
-	summary: "Bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|turn|start|stop|pivot|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate <model.glb>",
+	summary: "Bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its vault, mantle, ledge_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -118,6 +118,8 @@ type clipResult struct {
 	AimOffset    *aimOffsetReport           `json:"aimOffset,omitempty"`
 	// Transitions are the turn, start, stop or pivot clips generated, in the order -angle gives them.
 	Transitions []transitionReport `json:"transitions,omitempty"`
+	// Traversals are the vault or mantle clips -from-navlink generated, one per height, with the links each serves.
+	Traversals []traversalReport `json:"traversals,omitempty"`
 	// Import is what clip import-settings found and wrote.
 	Import *importSettingsReport `json:"import,omitempty"`
 	Graph  *anim.GraphReport     `json:"graph,omitempty"`
@@ -153,6 +155,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		evf                               clipEventsFlags
 		aof                               aimOffsetFlags
 		lf                                locomotionFlags
+		trf                               traversalFlags
 		importEngines                     string
 		penMargin                         float64
 		asJSON                            bool
@@ -190,6 +193,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	evf.register(fs)
 	aof.register(fs)
 	lf.register(fs)
+	trf.register(fs, &g)
 	fs.StringVar(&importEngines, "engine", "", "import-settings: "+importEnginesUsage+"; aimoffset: the one engine the clips and blend space are written for: nsgo (default, <stem>.aimoffset.animgraph.yaml), unreal (<stem>.aimoffset.py, building an Aim Offset), unity (<stem>.aimoffset.unity.yaml, an additive layer's 2D Freeform Cartesian blend tree) or godot (<stem>.aimoffset.tres, an AnimationNodeBlendSpace2D)")
 	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing")
 	fs.Float64Var(&e.Match, "match", 0, "join: search up to `seconds` into the next clip for the closest pose and motion, trimming earlier keys and events")
@@ -210,12 +214,12 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&g.FootRoll, "foot-roll", 0, "walk, run, and the gait of start, stop and pivot: `degrees` the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running)")
 	fs.BoolVar(&g.FlatFeet, "flat-feet", false, "walk, run, and the gait of start, stop and pivot: keep each foot flat for its whole contact instead of rolling it heel to toe")
 	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run, strafe_l, strafe_r, quadruped, creature: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump, dodge: stay at the origin")
-	fs.Float64Var(&g.Duration, "duration", 4, "idle, quadruped and creature -gait idle: `seconds`, holding two breaths and one weight shift; creature -gait glide: seconds; idle_alt, crouch, sit, talk, sleep, patrol_look: loop seconds; attack, attack1, attack2, hit, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute, pickup_ground: seconds (scaled with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays")
+	fs.Float64Var(&g.Duration, "duration", 4, "idle, quadruped and creature -gait idle: `seconds`, holding two breaths and one weight shift; creature -gait glide: seconds; idle_alt, crouch, sit, talk, sleep, patrol_look: loop seconds; attack, attack1, attack2, hit, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute, pickup_ground, vault, mantle, ledge_hang, shimmy: seconds (scaled with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays")
 	fs.Float64Var(&g.Intensity, "intensity", 1, "attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute, pickup_ground: `factor` scaling how far the body moves from standing")
-	fs.StringVar(&g.Side, "side", "", "attack, attack1, attack2, dodge, block, interact, wave, guard_salute, pickup_ground: `left` or right (default right, left for attack2's overhead chop); quadruped: the leading side of a canter or gallop, whose fore paw lands last (default right); jump -land one: the foot that lands first (default right)")
+	fs.StringVar(&g.Side, "side", "", "attack, attack1, attack2, dodge, block, interact, wave, guard_salute, pickup_ground: `left` or right (default right, left for attack2's overhead chop); shimmy: the way it moves along the ledge (default right); quadruped: the leading side of a canter or gallop, whose fore paw lands last (default right); jump -land one: the foot that lands first (default right)")
 	fs.StringVar(&g.Land, "land", "both", "jump: `both` feet land together, or one, the -side foot first and the other a few frames later")
 	fs.Float64Var(&g.Height, "height", 0, "jump: `metres` the hips rise above where they leave the ground (default 0.35 leg lengths), setting the time in the air")
-	fs.Float64Var(&g.Distance, "distance", 0, "jump, dodge: `metres` forward the motion travels (default 0.8 leg lengths jumping, 0.9 dodging)")
+	fs.Float64Var(&g.Distance, "distance", 0, "jump, dodge: `metres` forward the motion travels (default 0.8 leg lengths jumping, 0.9 dodging); shimmy: metres along the ledge one hand-over-hand move takes (default 0.3 leg lengths)")
 	fs.StringVar(&graphFile, "graph", "", "graph: the NSGo Game animation graph `file` (*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it")
 	fs.StringVar(&state, "state", "", "graph: start every machine layer that has the state `name` in it, instead of at its entry")
 	fs.Var(&sets, "set", "graph: give a parameter a value, `name=value`, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires")
@@ -520,6 +524,12 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-trim must be start,end seconds with 0 <= start < end, got %q", trim)
 			}
 		}
+		if err := trf.validate(fs, op, name); err != nil {
+			return err
+		}
+		if trf.fromNavlink != "" {
+			return trf.run(a, fs, op, in, out, mapFile, fps, g, springs, springLoop, asJSON)
+		}
 		if slices.Contains(clipLocomotion, op) {
 			return lf.run(a, fs, op, in, out, name, mapFile, fps, g, mmf.from, mmf.to, springs, springLoop, asJSON)
 		}
@@ -701,6 +711,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if op == anim.GaitJump {
 				summary += fmt.Sprintf(", %.4g m high, %.4g m forward", rep.Height, rep.Distance)
 			}
+			if rep.ObstacleHeight > 0 {
+				summary += traversalSummary(rep)
+			}
 			if op == anim.GaitWalk || op == anim.GaitRun {
 				summary += fmt.Sprintf(", stride %.4g m, %.4g steps/min", rep.Stride, rep.Cadence)
 				if !rep.InPlace {
@@ -783,9 +796,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			loop := springLoop == "yes"
 			if springLoop == "auto" {
 				switch op {
-				case clipQuadruped, clipCreature, anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.GaitIdleAlt, anim.GaitCrouch, anim.GaitStrafeL, anim.GaitStrafeR, anim.GaitClimb, anim.GaitSit, anim.GaitTalk, anim.GaitSleep, anim.GaitPatrolLook, anim.EditLoop:
+				case clipQuadruped, clipCreature, anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.GaitIdleAlt, anim.GaitCrouch, anim.GaitStrafeL, anim.GaitStrafeR, anim.GaitClimb, anim.GaitSit, anim.GaitTalk, anim.GaitSleep, anim.GaitPatrolLook, anim.GaitShimmy, anim.EditLoop:
 					loop = g.Ground == nil
-				case anim.GaitAttack, anim.GaitAttack1, anim.GaitAttack2, anim.GaitJump, anim.GaitHit, anim.GaitCast, anim.GaitDodge, anim.GaitBlock, anim.GaitDeath, anim.GaitInteract, anim.GaitWave, anim.GaitCheer, anim.GaitGuardSalute, anim.GaitPickupGround:
+				case anim.GaitAttack, anim.GaitAttack1, anim.GaitAttack2, anim.GaitJump, anim.GaitHit, anim.GaitCast, anim.GaitDodge, anim.GaitBlock, anim.GaitDeath, anim.GaitInteract, anim.GaitWave, anim.GaitCheer, anim.GaitGuardSalute, anim.GaitPickupGround, anim.GaitVault, anim.GaitMantle, anim.GaitLedgeHang:
 				default:
 					loop = anim.ClipLoops(model, an)
 				}

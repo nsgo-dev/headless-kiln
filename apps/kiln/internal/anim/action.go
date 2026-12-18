@@ -28,6 +28,9 @@ type action struct {
 	// steps move a foot while it is in the air; outside them each foot stands where its last step put it.
 	steps []actionStep
 
+	// trav is a traversal's plan against its obstacle, nil for any other action.
+	trav *traversal
+
 	// side is the swinging arm, +1 left and -1 right, and sideName its name or that of a one-footed jump's leading foot.
 	side     float64
 	sideName string
@@ -281,6 +284,11 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 		if isAmbientAction(o.Kind) {
 			return newAmbientAction(a, p, o, S, froude, arms, legs)
 		}
+		if o.Kind == GaitShimmy {
+			if err := setActionSide(a, o.Kind, o.Side, "right"); err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	return a, p, nil
 }
@@ -310,6 +318,9 @@ func (a *action) quantize(fps float64) float64 {
 				at = snap(ev.frac * a.duration)
 			}
 			a.events = append(a.events, GaitEvent{Time: r6(at), Name: ev.name, Payload: ev.payload})
+		}
+		if a.trav != nil {
+			a.events = append(a.events, a.trav.scale(a.duration, snap)...)
 		}
 		return a.duration
 	}
@@ -354,6 +365,10 @@ func (a *action) quantize(fps float64) float64 {
 func (a *action) report(rep *GaitReport) {
 	rep.Intensity = r6(a.intensity)
 	rep.Events = a.events
+	if a.trav != nil {
+		a.trav.report(a, rep)
+		return
+	}
 	if a.kind != GaitJump {
 		if !a.both && a.sideName != "" && a.kind != GaitIdleAlt {
 			rep.Side = a.sideName
@@ -477,7 +492,7 @@ func (a *action) poseKeyedBody(g *gaitPose, t float64) (bodyPose, [2]footPose) {
 	var b bodyPose
 	var feet [2]footPose
 	swinging := func(arm gaitArm) bool { return a.both || arm.side == a.side }
-	if a.kind == GaitJump || a.kind == GaitWave || a.kind == GaitCheer {
+	if a.kind == GaitJump || a.kind == GaitWave || a.kind == GaitCheer || isTraversal(a.kind) {
 		rise := smoothstep(math.Pi/6, 2*math.Pi/3, k.flex)
 		b.shoulderRot = func(arm gaitArm) math3d.Quat {
 			if !swinging(arm) {
@@ -534,6 +549,9 @@ func (a *action) pose(g *gaitPose, t, drop float64) (bodyPose, [2]footPose) {
 	}
 	if isAmbientPose(a.kind) {
 		return a.poseAmbient(g, t, drop)
+	}
+	if a.trav != nil {
+		return a.poseTraversal(g, t, drop)
 	}
 	k := a.at(t)
 	b, feet := a.poseKeyedBody(g, t)

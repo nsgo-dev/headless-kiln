@@ -1,0 +1,20 @@
+{
+  "cellSize": 0.25,
+  "maxDrop": 2,
+  "maxJumpDist": 2.5,
+  "maxJumpHeight": 0.5,
+  "maxClimb": 2.5,
+  "minSpacing": 0.75,
+  "bounds": {"min": [-3, 0, -3], "max": [3, 2.4, 3]},
+  "links": [
+    {"id": 1, "type": "vault", "start": [0, 0, -1], "end": [0, 0, 1], "bidirectional": true, "horizontalDist": 2, "verticalDelta": 0, "arcApex": [0, 0.95, 0], "costMultiplier": 1.53},
+    {"id": 2, "type": "vault", "start": [1, 0, -1], "end": [1, 0.04, 1], "bidirectional": true, "horizontalDist": 2, "verticalDelta": 0.04, "arcApex": [1, 1.01, 0], "costMultiplier": 1.54},
+    {"id": 3, "type": "vault", "start": [2, 0, -1], "end": [2, 0, 1], "bidirectional": true, "horizontalDist": 2, "verticalDelta": 0, "arcApex": [2, 1.25, 0], "costMultiplier": 1.6},
+    {"id": 4, "type": "climb-up", "start": [-2, 0, -1], "end": [-2, 1, 0], "bidirectional": false, "horizontalDist": 1, "verticalDelta": 1, "arcApex": [-2, 1.35, -0.5], "costMultiplier": 2.4},
+    {"id": 5, "type": "climb-up", "start": [-1, 0, -1], "end": [-1, 1.04, 0], "bidirectional": false, "horizontalDist": 1, "verticalDelta": 1.04, "arcApex": [-1, 1.39, -0.5], "costMultiplier": 2.4},
+    {"id": 6, "type": "climb-up", "start": [-3, 0, -1], "end": [-3, 1.5, 0], "bidirectional": false, "horizontalDist": 1, "verticalDelta": 1.5, "arcApex": [-3, 1.85, -0.5], "costMultiplier": 2.6},
+    {"id": 7, "type": "climb-up", "start": [3, 0, -1], "end": [3, 2.4, 0], "bidirectional": false, "horizontalDist": 1, "verticalDelta": 2.4, "arcApex": [3, 2.75, -0.5], "costMultiplier": 2.98},
+    {"id": 8, "type": "jump-gap", "start": [0, 0, 2], "end": [0, 0, 4], "bidirectional": true, "horizontalDist": 2, "verticalDelta": 0, "arcApex": [0, 0.6, 3], "costMultiplier": 1.2}
+  ],
+  "stats": {"inputTriangles": 0, "walkableCells": 0, "ledgeCells": 0, "regions": 0, "jumpGap": 1, "dropDown": 0, "vault": 3, "climbUp": 4, "totalLinks": 8}
+}
