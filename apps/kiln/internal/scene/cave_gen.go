@@ -1068,6 +1068,18 @@ func extractMarchingCubes(
 		}
 	}
 
+	positions, indices = MarchingCubesGrid(grid, [3]int{nx, ny, nz}, minB, [3]float64{stepX, stepY, stepZ})
+	return positions, indices, [3]int{nx, ny, nz}, nil
+}
+
+// MarchingCubesGrid extracts the welded, watertight triangle surface of a field sampled on a grid of dims vertices, x fastest, whose vertex (i, j, k) lies at origin + (i, j, k)·step. Samples of at least 0 are solid and below 0 empty; triangles face out of the solid, and a field that is empty on the grid's border gives a closed surface.
+func MarchingCubesGrid(grid []float64, dims [3]int, origin, step [3]float64) (positions []math3d.Vec3, indices []uint32) {
+	nx, ny, nz := dims[0], dims[1], dims[2]
+	minB := origin
+	stepX, stepY, stepZ := step[0], step[1], step[2]
+	strideY := nx
+	strideZ := nx * ny
+
 	type edgeKey struct {
 		x, y, z int32
 		axis    uint8 // 0=X, 1=Y, 2=Z
@@ -1153,7 +1165,7 @@ func extractMarchingCubes(
 		}
 	}
 
-	return positions, indices, [3]int{nx, ny, nz}, nil
+	return positions, indices
 }
 
 // buildTriplanarCaveMesh splits vertices only at triplanar projection axis boundaries

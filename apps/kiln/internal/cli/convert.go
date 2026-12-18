@@ -14,8 +14,8 @@ import (
 
 var convertCommand = &command{
 	name:    "convert",
-	args:    "<model.fbx|.vox|.gltf|.obj|.stl|.glb>",
-	summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, reporting what either leaves out, or any other model kiln import reads",
+	args:    "<model.fbx|.vox|.ply|.gltf|.obj|.stl|.glb>",
+	summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, reporting what each leaves out, or any other model kiln import reads",
 	define:  defineConvert,
 }
 
@@ -28,6 +28,8 @@ type convertResult struct {
 	FBX *scene.FBXReport `json:"fbx,omitempty"`
 	// Vox is what the conversion of a .vox read and left out.
 	Vox *scene.VoxReport `json:"vox,omitempty"`
+	// PLY is what the conversion of a .ply read and left out.
+	PLY *scene.PLYReport `json:"ply,omitempty"`
 }
 
 func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -49,7 +51,7 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		in := args[0]
 		if !isMeshModel(in) {
-			return usagef("convert reads a .fbx, .vox, .gltf, .obj, .stl or .glb model, got %q", in)
+			return usagef("convert reads a .fbx, .vox, .ply, .gltf, .obj, .stl or .glb model, got %q", in)
 		}
 		voxOpts := scene.VoxOptions{VoxelSize: voxelSize, Pivot: scene.VoxPivot(pivot), Colors: scene.VoxColors(colors)}
 		if isVox(in) {
@@ -96,6 +98,13 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fail(err)
 			}
 			glb = data
+		} else if isPLY(in) {
+			data, rep, err := convertPLYFile(in)
+			doc.PLY = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
 		} else if isFBX(in) {
 			data, rep, err := convertFBXFile(in)
 			doc.FBX = &rep
@@ -128,6 +137,12 @@ func defineConvert(a *app, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprintf(a.stdout, "  FBX %d, %s up, %g m per unit: %d meshes, %d triangles, %d materials, %d skins, %d morph targets, clips %s\n", r.Version, r.Up, r.UnitScale, r.Meshes, r.Triangles, r.Materials, r.Skins, r.MorphTargets, strings.Join(r.Clips, ", "))
 				for _, d := range r.Dropped {
 					fmt.Fprintf(a.stdout, "  left out %s on %s: %s\n", d.Kind, d.Target, d.Detail)
+				}
+			}
+			if r := doc.PLY; r != nil {
+				fmt.Fprintf(a.stdout, "  PLY %s: %d vertices, %d faces, %d triangles, normals %t, colours %t, UVs %t\n", r.Format, r.Vertices, r.Faces, r.Triangles, r.Normals, r.Colors, r.UVs)
+				if len(r.Ignored) > 0 {
+					fmt.Fprintf(a.stdout, "  left out %s\n", strings.Join(r.Ignored, ", "))
 				}
 			}
 			if r := doc.Vox; r != nil {
