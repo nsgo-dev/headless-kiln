@@ -19,6 +19,9 @@ import (
 const (
 	rigIKMaxLookYawDeg   = 65.0
 	rigIKMaxLookPitchDeg = 40.0
+	// An eye turns about as far as a person's comfortably do before the head follows.
+	rigIKMaxEyeYawDeg   = 30.0
+	rigIKMaxEyePitchDeg = 25.0
 )
 
 // RigIKOptions configures ApplyRigIK.
@@ -66,6 +69,8 @@ type RigIKReport struct {
 	SlideReductionPercent  float64          `json:"slideReductionPercent"`
 	FloorPenetrationsFixed int              `json:"floorPenetrationsFixed"`
 	LookAtApplied          bool             `json:"lookAtApplied,omitempty"`
+	// EyesAimed names the eye joints the look-at turned toward the target after the head, as kiln rig -face-bones adds them.
+	EyesAimed []string `json:"eyesAimed,omitempty"`
 }
 
 type rigIKLeg struct {
@@ -244,6 +249,17 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scene.GLBNodeAnimation, Rig
 			applyLookAtAimIK(rp, c.frames[k], aimChain, target, o.LookWeight)
 		}
 		rep.LookAtApplied = true
+		// The eyes then take up what the head's limits and weight left of the turn.
+		for _, slot := range []string{"eye_l", "eye_r"} {
+			eye := resolveSlot(slot)
+			if eye < 0 || !rig.IsDescendant(aimChain[len(aimChain)-1].joint, eye) {
+				continue
+			}
+			for k := range nFrames {
+				aimEye(rp, c.frames[k], eye, target, o.LookWeight)
+			}
+			rep.EyesAimed = append(rep.EyesAimed, boneMap.Bones[slot])
+		}
 	}
 
 	// Measure post-IK foot slide over the same detected contact windows.
@@ -560,6 +576,21 @@ func applyLookAtAimIK(rp *rigPose, local []math3d.Transform, chain []rigIKAimBon
 	turnAimChain(rp, local, chain, nil, func(share float64) math3d.Quat {
 		return aimTurn(baseAnimRot, yaw*weight*share, pitch*weight*share)
 	})
+}
+
+// aimEye turns an eye joint, whose +Z looks out of the pupil at rest, toward target within the eyes' limits, blended by weight.
+func aimEye(rp *rigPose, local []math3d.Transform, eye int, target math3d.Vec3, weight float64) {
+	gl := rp.globals(local)
+	to := target.Sub(gl[eye].Pos)
+	if to.LenSq() < 1e-10 {
+		return
+	}
+	base := rp.parentG(gl, eye).Rot.Mul(rp.restLocal[eye].Rot).Norm()
+	d := base.Inverse().RotateVec3(to.Norm())
+	const deg2rad = math.Pi / 180.0
+	yaw := min(rigIKMaxEyeYawDeg*deg2rad, max(-rigIKMaxEyeYawDeg*deg2rad, math.Atan2(float64(d.X), float64(d.Z))))
+	pitch := min(rigIKMaxEyePitchDeg*deg2rad, max(-rigIKMaxEyePitchDeg*deg2rad, math.Atan2(float64(d.Y), math.Hypot(float64(d.X), float64(d.Z)))))
+	local[eye].Rot = rp.restLocal[eye].Rot.Mul(rotY(yaw * weight).Mul(rotX(-pitch * weight))).Norm()
 }
 
 // aimChainBase is the torso frame an aim chain turns in: the rotation of the bone below the chain away from its rest, the identity when the chain starts at a root.

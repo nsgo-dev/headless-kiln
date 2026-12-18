@@ -45,6 +45,8 @@ type rigResult struct {
 	Body *scene.TemplateBodyReport `json:"body,omitempty"`
 	// SpringBones is the chains' springs as the VRMC_springBone extension written into the output, joints and colliders by node index.
 	SpringBones json.RawMessage `json:"springBones,omitempty"`
+	// FaceBones is what -face-bones added to the head and what it skipped.
+	FaceBones *scene.FaceBonesReport `json:"faceBones,omitempty"`
 }
 
 // landmarkFlag is the repeatable -landmark name=x,y,z flag.
@@ -97,6 +99,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, template, up, front, orient          string
 		preview, view, chains                     string
+		faceBones, mouthLine                      string
 		bodyFront, bodyBack, bodyOverlay          string
 		outfit, outfitFit, clothFrom              string
 		transferWeights, mirrorWeights, mirrorDir string
@@ -116,6 +119,8 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
 	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<k>_0 to _2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, the locks either side of the face only where kiln mesh -toon named the face and skin parts, and Hair9_0 to _2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, each under a helper Skirt<n>_root under Hips that kiln clip turns to follow the thighs; -outfit skirt supplies missing sectors from the fitted tiers), for spring tracks to swing; the output carries them as the VRMC_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders")
+	fs.StringVar(&faceBones, "face-bones", "", "add face bone `kinds` to a humanoid's own head, comma-separated, rigging it or on a model already rigged with Hips and Head: eyes (LeftEye and RightEye at the centres of loose, roughly spherical eyeballs in the front of the head, +Z toward the pupil, each eyeball and the parts lying on it bound wholly to its eye; skipped on a head with its eyes fused into it), jaw (Jaw at the jaw hinge behind and above the mouth's corners, taking Head's weight below the mouth line, fading at the corners and a little under the chin) and lids (LeftUpperEyelid to RightLowerEyelid at the eye centres, taking the skin hugging each eyeball above and below it; needs eyes). What the head does not show is skipped with a rig-face-bone-skipped warning; kiln vrm maps Jaw and the eyes to its humanoid and aims the eyes by bone, and kiln rigik -look-at turns them")
+	fs.StringVar(&mouthLine, "mouth-line", "auto", "with -face-bones jaw, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or `y=<h>` gives its height in metres in the output's frame")
 	fs.StringVar(&orient, "orient", "world", "joint rest `axes`: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone")
 	fs.StringVar(&preview, "preview", "", "also render the skin weights to PNG `file`: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows")
 	fs.Var(&prevSz, "size", "-preview size `WxH`")
@@ -172,6 +177,35 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 					chainKinds = append(chainKinds, k)
 				}
 			}
+		}
+		var faceKinds []string
+		var mouthY *float64
+		if faceBones != "" {
+			if template != autorig.TemplateHumanoid {
+				return usagef("-face-bones needs -template humanoid")
+			}
+			for _, k := range strings.Split(faceBones, ",") {
+				k = strings.TrimSpace(k)
+				if !slices.Contains(scene.FaceBoneKinds, k) {
+					return usagef("-face-bones takes %s, got %q", strings.Join(scene.FaceBoneKinds, ", "), k)
+				}
+				if !slices.Contains(faceKinds, k) {
+					faceKinds = append(faceKinds, k)
+				}
+			}
+			if slices.Contains(faceKinds, scene.FaceBoneLids) && !slices.Contains(faceKinds, scene.FaceBoneEyes) {
+				return usagef("-face-bones lids pivot at the eyes, so they need eyes too")
+			}
+		}
+		if mouthLine != "auto" {
+			if !slices.Contains(faceKinds, scene.FaceBoneJaw) {
+				return usagef("-mouth-line places the jaw, so it needs -face-bones jaw")
+			}
+			v, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimPrefix(mouthLine, "y=")), 64)
+			if !strings.HasPrefix(mouthLine, "y=") || err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+				return usagef("-mouth-line takes auto or y=<height>, got %q", mouthLine)
+			}
+			mouthY = &v
 		}
 		if orient != "world" && orient != "bone" {
 			return usagef("-orient must be world or bone, got %q", orient)
@@ -380,8 +414,8 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			sc.Built = transferred
 			weightRep.Merge(wrep)
 			doc.Template = ""
-		case scene.HasSkin(sc.Built) && hasWeightOp:
-			// Input is already skinned and weight tools were requested: edit weights in place.
+		case scene.HasSkin(sc.Built) && (hasWeightOp || len(faceKinds) > 0):
+			// Input is already skinned and weight tools or face bones were requested: edit it in place.
 			doc.Template = ""
 		default:
 			// A replacement skirt needs chains fitted to its own hem, not to the discarded source garment.
@@ -436,6 +470,29 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				}
 				doc.AutoRigReport.Bones = appendBodyBones(doc.AutoRigReport.Bones, sc)
+			}
+		}
+		if len(faceKinds) > 0 {
+			fr, err := scene.AddFaceBones(sc.Built, scene.FaceBonesOptions{Kinds: faceKinds, MouthLine: mouthY})
+			if err != nil {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "rig the model as a humanoid with kiln rig first, and rename any node a face joint takes"})
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.FaceBones = fr
+			for _, sk := range fr.Skipped {
+				fix := "add the part the head lacks, or leave the kind out of -face-bones"
+				switch sk.Kind {
+				case scene.FaceBoneJaw:
+					fix = "give the mouth line with -mouth-line y=<height>"
+				case scene.FaceBoneEyes:
+					fix = "model the eyeballs as separate closed spheres, or aim the eyes by expression"
+				}
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeRigFaceBoneSkipped, Stage: diag.StageMesh, File: inPath, Field: "face-bones." + sk.Kind, Message: fmt.Sprintf("%s skipped: %s", sk.Kind, sk.Reason), Fix: fix})
+			}
+			if ranAutoRig {
+				doc.AutoRigReport.Bones = appendBodyBones(doc.AutoRigReport.Bones, sc)
+			} else {
+				doc.Bones = scene.SkinBonesSummary(sc.Built)
 			}
 		}
 		if hasWeightOp {
@@ -570,6 +627,17 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 						how = "kept, nothing on the source side"
 					}
 					fmt.Fprintf(a.stdout, "  %s part %d vertex %d at %.4g,%.4g,%.4g: no exact mirror, %s\n", v.Node, v.Part, v.Vertex, v.Position[0], v.Position[1], v.Position[2], how)
+				}
+			}
+			if fb := doc.FaceBones; fb != nil {
+				if fb.Jaw != nil {
+					fmt.Fprintf(a.stdout, "  %s at %v, mouth line %.4g (%s), %d vertices\n", fb.Jaw.Joint, fb.Jaw.Pivot, fb.Jaw.MouthY, fb.Jaw.Mouth, fb.Jaw.Vertices)
+				}
+				for _, e := range fb.Eyes {
+					fmt.Fprintf(a.stdout, "  %s at %v, radius %.4g, looking along %v (%s), %d vertices\n", e.Joint, e.Center, e.Radius, e.Forward, e.Pupil, e.Vertices)
+				}
+				for _, l := range fb.Lids {
+					fmt.Fprintf(a.stdout, "  %s, %d vertices\n", l.Joint, l.Vertices)
 				}
 			}
 			if doc.Preview != "" {

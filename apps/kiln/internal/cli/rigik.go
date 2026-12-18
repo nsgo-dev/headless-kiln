@@ -58,7 +58,7 @@ func defineRigIK(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&floorY, "floor-y", 0.0, "floor plane Y coordinate in `metres`")
 	fs.IntVar(&blendFrames, "blend-frames", 3, "Hermite ease-in/out blend width in `frames` around each foot-lock window")
 	fs.BoolVar(&clampFloor, "clamp-floor", true, "clamp both feet at or above -floor-y on every frame")
-	fs.StringVar(&lookAtStr, "look-at", "", "world-space `x,y,z` target point for head (70%) and neck/chest (30%) aim-IK within ±65 deg yaw and ±40 deg pitch")
+	fs.StringVar(&lookAtStr, "look-at", "", "world-space `x,y,z` target point for head (70%) and neck/chest (30%) aim-IK within ±65 deg yaw and ±40 deg pitch, then the eye joints (LeftEye, RightEye, as kiln rig -face-bones eyes adds) within ±30 deg yaw and ±25 deg pitch")
 	fs.Float64Var(&lookWeight, "look-weight", 0.8, "look-at aim-IK blend weight in `0..1`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

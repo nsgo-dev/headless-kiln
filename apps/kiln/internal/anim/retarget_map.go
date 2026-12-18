@@ -78,6 +78,12 @@ var FingerHumanoidSlots = []string{
 // AllHumanoidSlots is CoreHumanoidSlots followed by FingerHumanoidSlots.
 var AllHumanoidSlots = append(slices.Clone(CoreHumanoidSlots), FingerHumanoidSlots...)
 
+// FaceHumanoidSlots lists the optional face bone slots, the jaw and eyes Unity's and VRM's humanoids name. Retargeting pairs only AllHumanoidSlots; detection, renaming and engine import settings map these too.
+var FaceHumanoidSlots = []string{"jaw", "eye_l", "eye_r"}
+
+// mappedHumanoidSlots is every slot DetectRigBoneMap maps: AllHumanoidSlots followed by FaceHumanoidSlots.
+var mappedHumanoidSlots = append(slices.Clone(AllHumanoidSlots), FaceHumanoidSlots...)
+
 // RigBoneMap is the canonical humanoid bone mapping detected for a rigged glTF document.
 type RigBoneMap struct {
 	DetectedConvention string            `json:"detectedConvention"`
@@ -272,6 +278,9 @@ var conventionTables = map[string]map[string]string{
 		"pinky_proximal_r":      "pinky_01_r",
 		"pinky_intermediate_r":  "pinky_02_r",
 		"pinky_distal_r":        "pinky_03_r",
+		"jaw":                   "FACIAL_C_Jaw",
+		"eye_l":                 "FACIAL_L_Eye",
+		"eye_r":                 "FACIAL_R_Eye",
 	},
 	RigConventionUnity: {
 		"hips":                  "Hips",
@@ -326,6 +335,9 @@ var conventionTables = map[string]map[string]string{
 		"pinky_proximal_r":      "RightLittleProximal",
 		"pinky_intermediate_r":  "RightLittleIntermediate",
 		"pinky_distal_r":        "RightLittleDistal",
+		"jaw":                   "Jaw",
+		"eye_l":                 "LeftEye",
+		"eye_r":                 "RightEye",
 	},
 	RigConventionRigify: {
 		"hips":                  "DEF-spine",
@@ -434,6 +446,8 @@ var conventionTables = map[string]map[string]string{
 		"pinky_proximal_r":      "J_Bip_R_Little1",
 		"pinky_intermediate_r":  "J_Bip_R_Little2",
 		"pinky_distal_r":        "J_Bip_R_Little3",
+		"eye_l":                 "J_Adj_L_FaceEye",
+		"eye_r":                 "J_Adj_R_FaceEye",
 	},
 }
 
@@ -445,6 +459,9 @@ var vrmBoneToSlot = map[string]string{
 	"upperChest":              "upper_chest",
 	"neck":                    "neck",
 	"head":                    "head",
+	"jaw":                     "jaw",
+	"leftEye":                 "eye_l",
+	"rightEye":                "eye_r",
 	"leftShoulder":            "shoulder_l",
 	"rightShoulder":           "shoulder_r",
 	"leftUpperArm":            "upper_arm_l",
@@ -625,7 +642,7 @@ func detectRigBoneMapWithNodes(doc *gltf.Document) (RigBoneMap, map[string]int, 
 	}
 
 	bones := make(map[string]string, len(slotToNode))
-	for _, slot := range AllHumanoidSlots {
+	for _, slot := range mappedHumanoidSlots {
 		if node, ok := slotToNode[slot]; ok {
 			bones[slot] = g.names[node]
 		}
@@ -827,7 +844,7 @@ func applyConventionExact(g *skeletonGraph, conv string, assign func(string, int
 	tbl := conventionTables[conv]
 	// Map lowercase target name -> slot.
 	rev := make(map[string]string, len(tbl))
-	for _, slot := range AllHumanoidSlots {
+	for _, slot := range mappedHumanoidSlots {
 		if name, ok := tbl[slot]; ok {
 			rev[strings.ToLower(name)] = slot
 		}
@@ -978,6 +995,8 @@ func classifyTokens(tokens []string) string {
 			return "neck"
 		case "head", "skull", "cranium", "spine_6", "spine_06":
 			return "head"
+		case "jaw", "jaw_01", "lower_jaw", "mandible":
+			return "jaw"
 		}
 		return ""
 	}
@@ -1000,6 +1019,8 @@ func classifyTokens(tokens []string) string {
 		return "foot_" + side
 	case "toe", "toes", "toe_base", "toebase", "ball", "foot_toe", "foot_ball":
 		return "toe_" + side
+	case "eye", "eyeball", "eye_ball":
+		return "eye_" + side
 	}
 	return ""
 }
@@ -1384,7 +1405,7 @@ func RenameRigGLB(glb []byte, targetConvention string) ([]byte, RigRenameReport,
 	nodeRenames := make(map[int]string, len(slotToNode))
 	var renames []RigBoneRename
 	unchanged := 0
-	for _, slot := range AllHumanoidSlots {
+	for _, slot := range mappedHumanoidSlots {
 		nodeIdx, mapped := slotToNode[slot]
 		if !mapped {
 			continue
