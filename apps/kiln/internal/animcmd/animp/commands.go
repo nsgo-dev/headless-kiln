@@ -1,0 +1,10 @@
+// Package animp holds kiln's animation commands whose names start with animp. Package cli lists them in its command table through Commands; a new one whose name starts with animp goes here.
+package animp
+
+import "github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+
+// Commands are the package's commands.
+var Commands = []*clikit.Command{
+	AnimphaseCommand,
+	AnimpropCommand,
+}

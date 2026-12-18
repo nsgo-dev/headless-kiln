@@ -1,4 +1,4 @@
-package cli
+package animr
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
 func writeAnimRootMotionTestGLB(t *testing.T, path string) {
@@ -251,7 +252,7 @@ func TestAnimRootMotionCLIErrors(t *testing.T) {
 	if code != ExitFailed {
 		t.Fatalf("unknown root-node: expected ExitFailed, got %d", code)
 	}
-	var env result
+	var env clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal failure json: %v\nraw: %s", err, stdout.String())
 	}

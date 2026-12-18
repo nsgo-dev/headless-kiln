@@ -1,4 +1,4 @@
-package cli
+package anims
 
 import (
 	"flag"
@@ -8,22 +8,23 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-var animstaggerCommand = &command{
-	name:    "animstagger",
-	args:    "<input.glb>",
-	summary: "Stagger glTF/GLB bone-chain or node animation tracks by incremental delay or cyclic phase shift",
-	define:  astgDefine,
+var AnimstaggerCommand = &clikit.Command{
+	Name:    "animstagger",
+	Args:    "<input.glb>",
+	Summary: "Stagger glTF/GLB bone-chain or node animation tracks by incremental delay or cyclic phase shift",
+	Define:  astgDefine,
 }
 
 type astgResult struct {
-	result
+	clikit.Result
 	*anim.AnimStaggerReport
 }
 
-func astgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		clip     string
 		step     float64
@@ -47,46 +48,46 @@ func astgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("animstagger takes one .glb file, got %d argument(s)", len(args))
+			return clikit.Usagef("animstagger takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return usagef("animstagger input %q must be a .glb file", in)
+			return clikit.Usagef("animstagger input %q must be a .glb file", in)
 		}
 		if strings.TrimSpace(out) == "" {
-			return usagef("animstagger requires -o <output.glb>")
+			return clikit.Usagef("animstagger requires -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return usagef("-o %q must end with .glb", out)
+			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 		if math.IsNaN(step) || math.IsInf(step, 0) {
-			return usagef("-step must be finite, got %v", step)
+			return clikit.Usagef("-step must be finite, got %v", step)
 		}
 
 		ord := strings.ToLower(strings.TrimSpace(order))
 		switch ord {
 		case "hierarchy", "name", "index":
 		default:
-			return usagef("-order must be hierarchy, name, or index, got %q", order)
+			return clikit.Usagef("-order must be hierarchy, name, or index, got %q", order)
 		}
 
 		wr := strings.ToLower(strings.TrimSpace(wrap))
 		switch wr {
 		case "loop", "shift":
 		default:
-			return usagef("-wrap must be loop or shift, got %q", wrap)
+			return clikit.Usagef("-wrap must be loop or shift, got %q", wrap)
 		}
 
 		if _, err := anim.ParseAnimStaggerChannels(channels); err != nil {
-			return usagef("%v", err)
+			return clikit.Usagef("%v", err)
 		}
 
 		doc := astgResult{
-			result: result{Version: jsonVersion, Command: "animstagger"},
+			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animstagger"},
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
-			return a.finish(asJSON, &doc, &doc.result)
+			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
 		rep, err := anim.StaggerAnimGLB(in, out, anim.AnimStaggerOptions{
@@ -107,13 +108,13 @@ func astgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeModelDroppedContent, File: in, Message: w})
 		}
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "animstagger: order=%s reverse=%v wrap=%s step=%.4gs clips=%d/%d nodes=%d channels=%d maxDelay=%.4gs dur=%.3fs->%.3fs\n",
+			fmt.Fprintf(a.Stdout, "animstagger: order=%s reverse=%v wrap=%s step=%.4gs clips=%d/%d nodes=%d channels=%d maxDelay=%.4gs dur=%.3fs->%.3fs\n",
 				rep.Order, rep.Reverse, rep.Wrap, rep.Step,
 				rep.ClipsProcessed, rep.TotalAnimations,
 				rep.NodesStaggered, rep.ChannelsStaggered,
 				rep.MaxDelaySec, rep.OriginalDuration, rep.NewDuration)
-			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}
-		return a.finish(asJSON, &doc, &doc.result)
+		return a.Finish(asJSON, &doc, &doc.Result)
 	}
 }
