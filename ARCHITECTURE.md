@@ -4,6 +4,8 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 ## Code map
 
+The larger `internal` areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) are directories of subpackages split by topic, named after their area (`cadcore`, `rendercore`, ...), so that no directory lists more than 50 entries; the row for an area covers all of its subpackages. `internal/cli`'s tests live in test-only packages `clitests<N>` with shared helpers in `clitest<N>`, and run from `internal/cli` so their `testdata` paths stay the same.
+
 | Path | Responsibility |
 | --- | --- |
 | `apps/kiln/cmd/kiln` | CLI entry point: `pkg/kilncli.Main` and the hardware GPU backend. |
@@ -62,7 +64,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/internal/author` | Shared checking, format spec/schema rendering, cancellable asset building (draft and full quality), `fs.FS` confinement, dependency tracking and bounded disk caching used by both `pkg/kiln` and `internal/cli`, and the Roblox and VRChat rules `kiln ugc` checks a model against and the fixes it writes, each limit citing the platform page it comes from. |
 | `apps/kiln/internal/cli` | Command dispatch, shared flags, `-json` contract, `compare`/`fit` orchestration, `kiln mcp` server and documentation tests; delegates `check`, `spec`, `schema` and asset building to `internal/author`. |
 | `apps/kiln/internal/clikit` | What a command needs outside `internal/cli`: the command and its streams, the `-json` result envelope, usage errors, and running one command with kiln's flag parsing and exit codes. |
-| `apps/kiln/internal/meshgen/mesh<letter>` | The self-contained `mesh*` generator commands, one package per first letter after `mesh`, so no single package has to compile all of them; `internal/cli` lists them in its command table. |
+| `apps/kiln/internal/meshgen/<letter>/mesh<prefix>` | The self-contained `mesh*` generator commands, grouped by the first letter after `mesh` and split by name prefix, so no single package has to compile all of them; `internal/cli` lists them in its command table. |
 | `apps/kiln/examples` | Reference scenes and sculpts (`pelican`, `sculpt`) and the 2D scene `hop`, exercised by CLI tests. |
 | `apps/preview` | Independent NSGo desktop viewer (`kiln-preview`) embedding `apps/kiln/pkg/modelview` with inspection controls, file watching and the preview endpoint so `kiln preview` reuses its window. |
 | `docs` | Reader docs in `public/<lang>/` ([entry](docs/public/en/index.md)), which nsgo.dev renders, and internal architecture subjects. |

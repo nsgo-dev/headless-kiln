@@ -36,4 +36,4 @@ The cutscene animates it:
 - The ik tracks `leg_r` and `leg_l` put each ankle on its pedal's foot target, with the heel bending towards a pole behind and below the hip, in the leg's plane.
 - The copy tracks `foot_r_on_pedal` and `foot_l_on_pedal` put each foot on the same target with the pedal's level rotation. A foot under the pedal pivot would make the pedal's geometry off its spin axis, and under the ankle the IK would tilt it with the shin.
 
-Every track ends where it starts, a whole number of turns or cycles into the 2 s loop, so `check -loop` finds no seam. The example's tests in `internal/cli/examples_test.go` hold `check` clean, keep each ankle within 1 mm of its pedal and each pedal level at every frame, and compare world poses (at 1e-4) and two 64x36 frames with goldens.
+Every track ends where it starts, a whole number of turns or cycles into the 2 s loop, so `check -loop` finds no seam. The example's tests in `internal/cli/clitests4/examples_test.go` hold `check` clean, keep each ankle within 1 mm of its pedal and each pedal level at every frame, and compare world poses (at 1e-4) and two 64x36 frames with goldens.

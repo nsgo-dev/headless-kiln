@@ -7,7 +7,8 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 - Keep each app under `apps/`: the Kiln CLI and Go library live in `apps/kiln`; run Go commands there.
 - The website and docs are served by [nsgo.dev](https://nsgo.dev/kiln/) ([nsgo-dev/nsgo-website](https://github.com/nsgo-dev/nsgo-website)), which builds from `main` and renders the reader docs under `docs/public/<lang>/`; every page there starts with `title`, `description`, `group` and `order` front matter.
 - Keep internal documentation at the repository root and architecture subjects under `docs/architecture/`.
-- Put a new `mesh*` generator command in `apps/kiln/internal/meshgen/mesh<letter>` (the first letter after `mesh`), defined with `internal/clikit` and listed in that package's `Commands`, wrapped in `internal/cli/meshgen_commands.go` and added to the command table in `internal/cli/cli.go`; never in `internal/cli` itself: Go compiles a package as one unit, and when `internal/cli` held every generator the hosted macOS and Windows runners could no longer build it.
+- Put a new `mesh*` generator command in `apps/kiln/internal/meshgen/<letter>/mesh<prefix>` (the first letter after `mesh`, then the package of that letter whose name is the longest prefix of the command's name), defined with `internal/clikit` and listed in that package's `Commands`, wrapped in `internal/cli/clipose/meshgen_commands.go` and added to the command table in `internal/cli/cliassetgraph/cli.go`; never in `internal/cli` itself: Go compiles a package as one unit, and when `internal/cli` held every generator the hosted macOS and Windows runners could no longer build it.
+- Keep every directory under `apps/kiln` at 50 entries or fewer (files and subdirectories; `changelog.d` does not count). When a package outgrows that, split it into subpackages by topic, and nest those in group directories when one directory would list too many; never let a package grow back past it. GitHub truncates directory listings, and one huge package also has to compile as one unit.
 - Scenes are NSGo Game scene files; Kiln adds rendering, animation and diagnostics without forking the format.
 - Keep `-device cpu` output deterministic within each `GOARCH` (recorded in `manifest.json`); the default, `auto`, renders on the GPU where there is one, except for `sprite` and `batch`, which ship assets and default to `cpu`. Hold cross-architecture guarantees with pose goldens at `1e-4`, and keep pixel goldens at most 64x36 using `gametest.AssertGoldenTolerant` (within 3 per channel, at most 0.5% pixels off).
 - Report NSGo issues to [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo/issues) and NSGo Game issues to [nsgo-dev/nsgo-game](https://github.com/nsgo-dev/nsgo-game/issues), and link the issue from any workaround.
@@ -20,7 +21,7 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 ## Verification
 
 - Run the vet and test commands in [README.md](README.md#development) from `apps/kiln`. CI runs them on macOS, Windows and Linux (on pull requests, macOS and Windows only when `.github/scripts/desktop-scope.sh` says so), so render tests must hold on all three.
-- After changing a CLI command or flag, regenerate the [command reference](docs/public/en/cli-reference.md) pages, `docs/public/en/cli-reference*.md`, with `go test ./internal/cli -run TestReference -update`; a command's name prefix picks its page.
+- After changing a CLI command or flag, regenerate the [command reference](docs/public/en/cli-reference.md) pages, `docs/public/en/cli-reference*.md`, with `go test ./internal/cli/clitests8 -run TestReference -update`; a command's name prefix picks its page.
 
 ## Documentation
 
