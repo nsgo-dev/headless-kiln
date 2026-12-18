@@ -245,6 +245,11 @@ const (
 	CodeCADNonManifold  = "cad-non-manifold"
 	CodeCADNoEffect     = "cad-no-effect"
 	CodeCADBevelClamped = "cad-bevel-clamped"
+
+	// localized text
+	CodeLocalizeOverflow      = "localize-overflow"
+	CodeLocalizeMissingString = "localize-missing-string"
+	CodeLocalizeMissingGlyph  = "localize-missing-glyph"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
