@@ -201,15 +201,6 @@ func BuildInstancerFromScene(sc *Scene, opts InstancerOptions) (*InstancerResult
 		opts.Source = sc.Path
 	}
 
-	docByID := map[string]*sceneformat.ObjectDoc{}
-	if sc.Doc != nil {
-		walkDoc(sc.Doc, func(o, _ *sceneformat.ObjectDoc, _ string) {
-			if o.ID != "" {
-				docByID[o.ID] = o
-			}
-		})
-	}
-
 	type protoGroup struct {
 		id              string
 		uri             string
@@ -234,79 +225,13 @@ func BuildInstancerFromScene(sc *Scene, opts InstancerOptions) (*InstancerResult
 		return g
 	}
 
-	partNames, _ := resolveGLTFMaterials(sc.Built)
-	texCache := map[*scenemodel.Texture][32]byte{}
-
+	classify := newPrototypeClassifier(sc)
 	for di, d := range sc.Built.Drawables {
-		if d == nil || (d.Node != nil && !nodeChainVisible(d.Node)) {
+		p, ok := classify.drawable(di, d)
+		if !ok {
 			continue
 		}
-		if !drawableHasGeometry(d) {
-			continue
-		}
-
-		var key, protoID, protoURI string
-		var instNode *scene3d.Node
-		var objName string
-
-		if od, ok := docByID[d.Object]; ok && (od.Model != "" || od.Mesh != "") {
-			if od.Model != "" {
-				protoURI = path.Clean(strings.ReplaceAll(od.Model, "\\", "/"))
-				if od.ModelNode != "" {
-					protoURI += "#node=" + od.ModelNode
-				} else if od.ModelMesh != "" {
-					protoURI += "#mesh=" + od.ModelMesh
-				}
-				if od.Material != "" {
-					protoURI += "@" + od.Material
-				}
-				protoID = protoURI
-				key = "model:" + protoURI
-			} else {
-				protoURI = "primitive:" + od.Mesh
-				if od.Material != "" {
-					protoURI += "@" + od.Material
-				}
-				protoID = protoURI
-				key = "prim:" + protoURI
-			}
-
-			if od.Array != nil {
-				instNode = findArrayCopyNode(d.Node, od.ID)
-				if instNode != nil {
-					objName = instNode.Name
-				}
-			}
-			if instNode == nil {
-				if n, ok := sc.Built.Objects[od.ID]; ok && n != nil {
-					instNode = n
-				} else {
-					instNode = d.Node
-				}
-				objName = od.ID
-			}
-		} else {
-			sig := drawableGeometrySignature(d, partNames, texCache)
-			key = "mesh:" + sig
-			if d.Object != "" {
-				protoID = d.Object
-			} else {
-				protoID = "mesh_" + sig[:8]
-			}
-			protoURI = "mesh:" + sig[:12]
-			instNode = d.Node
-			objName = d.Object
-			if objName == "" && d.Node != nil {
-				objName = d.Node.Name
-			}
-			if objName == "" {
-				objName = fmt.Sprintf("drawable_%04d", di)
-			}
-		}
-
-		if instNode == nil {
-			instNode = scene3d.NewNode(objName)
-		}
+		key, protoID, protoURI, instNode, objName := p.key, p.id, p.uri, p.node, p.name
 
 		g := getGroup(key, protoID, protoURI)
 		if _, seen := g.instanceDrawers[instNode]; !seen {
@@ -346,7 +271,7 @@ func BuildInstancerFromScene(sc *Scene, opts InstancerOptions) (*InstancerResult
 
 		// Extract local-space prototype parts from the first instance.
 		firstNode := g.instanceOrder[0]
-		localParts, localAABB, hasLocal := extractPrototypeLocalParts(firstNode, g.instanceDrawers[firstNode], partNames)
+		localParts, localAABB, hasLocal := extractPrototypeLocalParts(firstNode, g.instanceDrawers[firstNode], classify.partNames)
 
 		insts := make([]InstanceTransform, 0, len(g.instanceOrder))
 		for _, node := range g.instanceOrder {
@@ -377,6 +302,108 @@ func BuildInstancerFromScene(sc *Scene, opts InstancerOptions) (*InstancerResult
 	}
 
 	return finalizeInstancer(protos, opts)
+}
+
+// drawablePrototype is the prototype a drawable draws a placement of: key groups it with the drawables of the other placements of the same model or primitive (for any other geometry, of the same geometry), id and uri name the prototype, node places it and name names that placement.
+type drawablePrototype struct {
+	key, id, uri string
+	node         *scene3d.Node
+	name         string
+}
+
+// prototypeClassifier sorts the drawables of one built scene into prototypes.
+type prototypeClassifier struct {
+	built     *scenemodel.Built
+	docByID   map[string]*sceneformat.ObjectDoc
+	partNames map[*scenemodel.Part]string
+	texCache  map[*scenemodel.Texture][32]byte
+}
+
+func newPrototypeClassifier(sc *Scene) *prototypeClassifier {
+	c := &prototypeClassifier{built: sc.Built, docByID: map[string]*sceneformat.ObjectDoc{}, texCache: map[*scenemodel.Texture][32]byte{}}
+	if sc.Doc != nil {
+		walkDoc(sc.Doc, func(o, _ *sceneformat.ObjectDoc, _ string) {
+			if o.ID != "" {
+				c.docByID[o.ID] = o
+			}
+		})
+	}
+	c.partNames, _ = resolveGLTFMaterials(sc.Built)
+	return c
+}
+
+// drawable classifies d, the di-th drawable, reporting false for a hidden drawable or one without geometry.
+func (c *prototypeClassifier) drawable(di int, d *scenemodel.Drawable) (drawablePrototype, bool) {
+	if d == nil || (d.Node != nil && !nodeChainVisible(d.Node)) {
+		return drawablePrototype{}, false
+	}
+	if !drawableHasGeometry(d) {
+		return drawablePrototype{}, false
+	}
+
+	var key, protoID, protoURI string
+	var instNode *scene3d.Node
+	var objName string
+
+	if od, ok := c.docByID[d.Object]; ok && (od.Model != "" || od.Mesh != "") {
+		if od.Model != "" {
+			protoURI = path.Clean(strings.ReplaceAll(od.Model, "\\", "/"))
+			if od.ModelNode != "" {
+				protoURI += "#node=" + od.ModelNode
+			} else if od.ModelMesh != "" {
+				protoURI += "#mesh=" + od.ModelMesh
+			}
+			if od.Material != "" {
+				protoURI += "@" + od.Material
+			}
+			protoID = protoURI
+			key = "model:" + protoURI
+		} else {
+			protoURI = "primitive:" + od.Mesh
+			if od.Material != "" {
+				protoURI += "@" + od.Material
+			}
+			protoID = protoURI
+			key = "prim:" + protoURI
+		}
+
+		if od.Array != nil {
+			instNode = findArrayCopyNode(d.Node, od.ID)
+			if instNode != nil {
+				objName = instNode.Name
+			}
+		}
+		if instNode == nil {
+			if n, ok := c.built.Objects[od.ID]; ok && n != nil {
+				instNode = n
+			} else {
+				instNode = d.Node
+			}
+			objName = od.ID
+		}
+	} else {
+		sig := drawableGeometrySignature(d, c.partNames, c.texCache)
+		key = "mesh:" + sig
+		if d.Object != "" {
+			protoID = d.Object
+		} else {
+			protoID = "mesh_" + sig[:8]
+		}
+		protoURI = "mesh:" + sig[:12]
+		instNode = d.Node
+		objName = d.Object
+		if objName == "" && d.Node != nil {
+			objName = d.Node.Name
+		}
+		if objName == "" {
+			objName = fmt.Sprintf("drawable_%04d", di)
+		}
+	}
+
+	if instNode == nil {
+		instNode = scene3d.NewNode(objName)
+	}
+	return drawablePrototype{key: key, id: protoID, uri: protoURI, node: instNode, name: objName}, true
 }
 
 // BuildInstancerProcedural generates deterministic procedural scatter instances for a prototype

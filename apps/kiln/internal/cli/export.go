@@ -24,7 +24,7 @@ import (
 var exportCommand = &command{
 	name:    "export",
 	args:    "<scene.yaml>",
-	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache",
+	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
 	define:  defineExport,
 }
 
@@ -145,6 +145,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		focusOn    string
 		usdMat     string
 		mtlxShader string
+		level      levelFlags
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+exportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres")
 	fbxSmoothing := defineFBXSmoothing(fs)
@@ -170,16 +171,26 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&focusOn, "focus-target", "", "-cameras: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
 	fs.StringVar(&usdMat, "usd-material", scene.USDMaterialPreview, "`mode` of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX")
 	fs.StringVar(&mtlxShader, "mtlx-shader", scene.MtlxOpenPBR, "MaterialX surface `shader` of -usd-material materialx or both: "+strings.Join(scene.MtlxShaders, " or "))
+	level.define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["level"] {
+			if len(args) != 1 {
+				return usagef("export takes one scene file, got %d arguments", len(args))
+			}
+			return runExportLevel(a, level, set, args[0], asJSON)
+		}
+		if set["out-dir"] || set["instance-threshold"] {
+			return usagef("-out-dir and -instance-threshold need -level")
+		}
 		if clipMode != "keep" && clipMode != "drop" {
 			return usagef("-model-clips must be keep or drop, got %q", clipMode)
 		}
 		if len(args) != 1 {
 			return usagef("export takes one scene file, got %d arguments", len(args))
 		}
-		set := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		if strings.EqualFold(filepath.Ext(out), ".abc") {
 			onlyIDs, err := parseListFlag("-only", onlyStr)
 			if err != nil {
