@@ -207,7 +207,9 @@ func (x *matxExport) writeUnreal(model string) ([]MatExportAsset, error) {
 	for _, m := range x.materials {
 		var bindings []MatExportBinding
 		var texs, scalars, vectors []string
-		scalar := func(k string, v float64) { scalars = append(scalars, fmt.Sprintf("%s: %s", texJSONString(k), matxFloat(v))) }
+		scalar := func(k string, v float64) {
+			scalars = append(scalars, fmt.Sprintf("%s: %s", texJSONString(k), matxFloat(v)))
+		}
 		vector := func(k string, c [4]float64) {
 			vectors = append(vectors, fmt.Sprintf("%s: (%s, %s, %s, %s)", texJSONString(k), matxFloat(c[0]), matxFloat(c[1]), matxFloat(c[2]), matxFloat(c[3])))
 		}
