@@ -205,7 +205,14 @@ func TestMeshUVCheckCLIOutputUnchanged(t *testing.T) {
 		if code := Run(append(append([]string{"meshuvcheck"}, tc.args...), path), nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("%v: exit %d: %s", tc.args, code, stderr.String())
 		}
-		if got := strings.ReplaceAll(stdout.String(), path, "quad.glb"); got != tc.want {
+		// The JSON report escapes the backslashes of a Windows path, so the path is replaced in that form too.
+		quoted, err := json.Marshal(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := strings.ReplaceAll(stdout.String(), path, "quad.glb")
+		got = strings.ReplaceAll(got, string(quoted[1:len(quoted)-1]), "quad.glb")
+		if got != tc.want {
 			t.Errorf("%v output changed:\n%s\nwant\n%s", tc.args, got, tc.want)
 		}
 	}
