@@ -1,4 +1,4 @@
-package cli
+package animp
 
 import (
 	"flag"
@@ -8,21 +8,22 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
-var animphaseCommand = &command{
-	name:    "animphase",
-	args:    "<input.glb>",
-	summary: "Cyclically phase-shift a looping animation clip or generate staggered-phase crowd variants in a .glb",
-	define:  aphsDefine,
+var AnimphaseCommand = &clikit.Command{
+	Name:    "animphase",
+	Args:    "<input.glb>",
+	Summary: "Cyclically phase-shift a looping animation clip or generate staggered-phase crowd variants in a .glb",
+	Define:  aphsDefine,
 }
 
 type aphsResult struct {
-	result
+	clikit.Result
 	*anim.AnimPhaseReport
 }
 
-func aphsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+func aphsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		clipName string
 		phase    float64
@@ -42,43 +43,43 @@ func aphsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("animphase takes one .glb file, got %d argument(s)", len(args))
+			return clikit.Usagef("animphase takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return usagef("animphase input %q must be a .glb file", in)
+			return clikit.Usagef("animphase input %q must be a .glb file", in)
 		}
 		if out == "" {
-			return usagef("animphase requires -o <output.glb>")
+			return clikit.Usagef("animphase requires -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return usagef("-o %q must end with .glb", out)
+			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
-			return usagef("-phase must be finite, got %g", phase)
+			return clikit.Usagef("-phase must be finite, got %g", phase)
 		}
 		if math.IsNaN(shiftSec) || math.IsInf(shiftSec, 0) {
-			return usagef("-shift-sec must be finite, got %g", shiftSec)
+			return clikit.Usagef("-shift-sec must be finite, got %g", shiftSec)
 		}
 		if phase != 0 && shiftSec != 0 {
-			return usagef("-phase and -shift-sec are mutually exclusive")
+			return clikit.Usagef("-phase and -shift-sec are mutually exclusive")
 		}
 		if variants < 0 || variants == 1 {
-			return usagef("-variants must be 0 or >= 2, got %d", variants)
+			return clikit.Usagef("-variants must be 0 or >= 2, got %d", variants)
 		}
 		if variants >= 2 && (phase != 0 || shiftSec != 0) {
-			return usagef("-variants cannot be combined with non-zero -phase or -shift-sec")
+			return clikit.Usagef("-variants cannot be combined with non-zero -phase or -shift-sec")
 		}
 		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps <= 0 {
-			return usagef("-fps must be finite and > 0, got %g", fps)
+			return clikit.Usagef("-fps must be finite and > 0, got %g", fps)
 		}
 
 		doc := aphsResult{
-			result: result{Version: jsonVersion, Command: "animphase"},
+			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animphase"},
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
-			return a.finish(asJSON, &doc, &doc.result)
+			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
 		rep, err := anim.ShiftAnimPhaseGLB(in, out, anim.AnimPhaseOptions{
@@ -95,14 +96,14 @@ func aphsDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.AnimPhaseReport = &rep
 		if !asJSON {
 			if rep.VariantsCreated > 0 {
-				fmt.Fprintf(a.stdout, "animphase: clip=%q duration=%.3fs variants=%d total=%d (%s)\n",
+				fmt.Fprintf(a.Stdout, "animphase: clip=%q duration=%.3fs variants=%d total=%d (%s)\n",
 					rep.Clip, rep.Duration, rep.VariantsCreated, rep.TotalAnimations, strings.Join(rep.CreatedClips, ", "))
 			} else {
-				fmt.Fprintf(a.stdout, "animphase: clip=%q duration=%.3fs phase=%.4f shift=%.4fs total=%d\n",
+				fmt.Fprintf(a.Stdout, "animphase: clip=%q duration=%.3fs phase=%.4f shift=%.4fs total=%d\n",
 					rep.Clip, rep.Duration, rep.Phase, rep.ShiftSec, rep.TotalAnimations)
 			}
-			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}
-		return a.finish(asJSON, &doc, &doc.result)
+		return a.Finish(asJSON, &doc, &doc.Result)
 	}
 }

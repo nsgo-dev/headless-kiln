@@ -1,4 +1,4 @@
-package cli
+package animr
 
 import (
 	"flag"
@@ -8,21 +8,22 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
-var animrootmotionCommand = &command{
-	name:    "animrootmotion",
-	args:    "<input.glb>",
-	summary: "Extract root-motion translation trajectories and speed metrics from glTF animations and optionally bake clips in-place",
-	define:  armtDefine,
+var AnimrootmotionCommand = &clikit.Command{
+	Name:    "animrootmotion",
+	Args:    "<input.glb>",
+	Summary: "Extract root-motion translation trajectories and speed metrics from glTF animations and optionally bake clips in-place",
+	Define:  armtDefine,
 }
 
 type armtResult struct {
-	result
+	clikit.Result
 	*anim.AnimRootMotionReport
 }
 
-func armtDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+func armtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out       string
 		rootNode  string
@@ -42,37 +43,37 @@ func armtDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("animrootmotion takes one .glb file, got %d argument(s)", len(args))
+			return clikit.Usagef("animrootmotion takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return usagef("animrootmotion input %q must be a .glb file", in)
+			return clikit.Usagef("animrootmotion input %q must be a .glb file", in)
 		}
 
 		axesNorm := strings.ToLower(strings.TrimSpace(axes))
 		switch axesNorm {
 		case "xz", "xyz", "x", "z":
 		default:
-			return usagef("-axes must be xz, xyz, x, or z, got %q", axes)
+			return clikit.Usagef("-axes must be xz, xyz, x, or z, got %q", axes)
 		}
 
 		if inPlace {
 			if strings.TrimSpace(out) == "" {
-				return usagef("animrootmotion requires -o <output.glb> when -in-place is true")
+				return clikit.Usagef("animrootmotion requires -o <output.glb> when -in-place is true")
 			}
 			if !strings.EqualFold(filepath.Ext(out), ".glb") {
-				return usagef("-o %q must end with .glb", out)
+				return clikit.Usagef("-o %q must end with .glb", out)
 			}
 		} else if strings.TrimSpace(out) != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return usagef("-o %q must end with .glb", out)
+			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 
 		doc := armtResult{
-			result: result{Version: jsonVersion, Command: "animrootmotion"},
+			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animrootmotion"},
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
-			return a.finish(asJSON, &doc, &doc.result)
+			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
 		rep, err := anim.ExtractAnimRootMotionGLB(in, out, anim.AnimRootMotionOptions{
@@ -90,13 +91,13 @@ func armtDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !asJSON {
 			armtPrintReport(a, rep)
 		}
-		return a.finish(asJSON, &doc, &doc.result)
+		return a.Finish(asJSON, &doc, &doc.Result)
 	}
 }
 
-func armtPrintReport(a *app, rep anim.AnimRootMotionReport) {
+func armtPrintReport(a *clikit.IO, rep anim.AnimRootMotionReport) {
 	if len(rep.Clips) > 0 {
-		tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
+		tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "CLIP\tROOT_NODE\tDURATION\tKEYS\tDISPLACEMENT\tDISTANCE\tAVG_SPEED")
 		for _, c := range rep.Clips {
 			name := c.Name
@@ -110,11 +111,11 @@ func armtPrintReport(a *app, rep anim.AnimRootMotionReport) {
 		}
 		_ = tw.Flush()
 	}
-	fmt.Fprintf(a.stdout, "animrootmotion: axes=%s inPlace=%t clips=%d\n", rep.Axes, rep.InPlace, rep.ProcessedClips)
+	fmt.Fprintf(a.Stdout, "animrootmotion: axes=%s inPlace=%t clips=%d\n", rep.Axes, rep.InPlace, rep.ProcessedClips)
 	if rep.Output != "" {
-		fmt.Fprintf(a.stdout, "wrote %s\n", rep.Output)
+		fmt.Fprintf(a.Stdout, "wrote %s\n", rep.Output)
 	}
 	if rep.CurvePath != "" {
-		fmt.Fprintf(a.stdout, "wrote %s\n", rep.CurvePath)
+		fmt.Fprintf(a.Stdout, "wrote %s\n", rep.CurvePath)
 	}
 }

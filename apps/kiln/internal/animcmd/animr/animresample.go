@@ -1,4 +1,4 @@
-package cli
+package animr
 
 import (
 	"flag"
@@ -8,21 +8,22 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
-var animresampleCommand = &command{
-	name:    "animresample",
-	args:    "<input.glb>",
-	summary: "Bake and resample glTF animation tracks onto a uniform game framerate",
-	define:  arsmDefineCommand,
+var AnimresampleCommand = &clikit.Command{
+	Name:    "animresample",
+	Args:    "<input.glb>",
+	Summary: "Bake and resample glTF animation tracks onto a uniform game framerate",
+	Define:  arsmDefineCommand,
 }
 
 type arsmResult struct {
-	result
+	clikit.Result
 	*anim.AnimResampleFPSReport
 }
 
-func arsmDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
+func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out        string
 		fps        float64
@@ -41,28 +42,28 @@ func arsmDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("animresample takes one .glb file, got %d argument(s)", len(args))
+			return clikit.Usagef("animresample takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return usagef("animresample input %q must be a .glb file", in)
+			return clikit.Usagef("animresample input %q must be a .glb file", in)
 		}
 		if strings.TrimSpace(out) == "" {
-			return usagef("animresample requires -o <output.glb>")
+			return clikit.Usagef("animresample requires -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return usagef("-o %q must end with .glb", out)
+			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < 1 || fps > 240 {
-			return usagef("-fps must be finite and in [1, 240], got %g", fps)
+			return clikit.Usagef("-fps must be finite and in [1, 240], got %g", fps)
 		}
 
 		doc := arsmResult{
-			result: result{Version: jsonVersion, Command: "animresample"},
+			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animresample"},
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
-			return a.finish(asJSON, &doc, &doc.result)
+			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
 		rep, err := anim.ResampleAnimFPSGLB(in, out, anim.AnimResampleFPSOptions{
@@ -77,14 +78,14 @@ func arsmDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		doc.AnimResampleFPSReport = &rep
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "animresample: fps=%g clips=%d keys=%d->%d\n",
+			fmt.Fprintf(a.Stdout, "animresample: fps=%g clips=%d keys=%d->%d\n",
 				rep.FPS, rep.ProcessedClips, rep.InputKeyframes, rep.OutputKeyframes)
 			for _, c := range rep.Clips {
-				fmt.Fprintf(a.stdout, "  %q duration=%.3fs channels=%d keys=%d->%d samples=%d\n",
+				fmt.Fprintf(a.Stdout, "  %q duration=%.3fs channels=%d keys=%d->%d samples=%d\n",
 					c.Name, c.Duration, c.Channels, c.InputKeyframes, c.OutputKeyframes, c.SamplesPerChannel)
 			}
-			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}
-		return a.finish(asJSON, &doc, &doc.result)
+		return a.Finish(asJSON, &doc, &doc.Result)
 	}
 }

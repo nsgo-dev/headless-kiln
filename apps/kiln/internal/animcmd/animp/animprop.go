@@ -1,4 +1,4 @@
-package cli
+package animp
 
 import (
 	"flag"
@@ -8,21 +8,22 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
-var animpropCommand = &command{
-	name:    "animprop",
-	args:    "<input.glb>",
-	summary: "Attach a looping procedural glTF node animation preset onto a static .glb prop",
-	define:  aprpDefine,
+var AnimpropCommand = &clikit.Command{
+	Name:    "animprop",
+	Args:    "<input.glb>",
+	Summary: "Attach a looping procedural glTF node animation preset onto a static .glb prop",
+	Define:  aprpDefine,
 }
 
 type aprpResult struct {
-	result
+	clikit.Result
 	*anim.AnimPropReport
 }
 
-func aprpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+func aprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		propType string
 		clip     string
@@ -50,46 +51,46 @@ func aprpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("animprop takes one .glb file, got %d argument(s)", len(args))
+			return clikit.Usagef("animprop takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return usagef("animprop input %q must be a .glb file", in)
+			return clikit.Usagef("animprop input %q must be a .glb file", in)
 		}
 		if out == "" {
-			return usagef("animprop requires -o <output.glb>")
+			return clikit.Usagef("animprop requires -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return usagef("-o %q must end with .glb", out)
+			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 
 		parsedType, err := anim.ParseAnimPropType(propType)
 		if err != nil {
-			return usagef("%v", err)
+			return clikit.Usagef("%v", err)
 		}
 		if math.IsNaN(duration) || math.IsInf(duration, 0) || duration <= 0 {
-			return usagef("-duration must be finite and > 0, got %v", duration)
+			return clikit.Usagef("-duration must be finite and > 0, got %v", duration)
 		}
 		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < anim.MinAnimPropFPS || fps > anim.MaxAnimPropFPS {
-			return usagef("-fps must be between %.0f and %.0f, got %v", anim.MinAnimPropFPS, anim.MaxAnimPropFPS, fps)
+			return clikit.Usagef("-fps must be between %.0f and %.0f, got %v", anim.MinAnimPropFPS, anim.MaxAnimPropFPS, fps)
 		}
 		normAxis := strings.ToLower(strings.TrimSpace(axis))
 		if normAxis != "x" && normAxis != "y" && normAxis != "z" {
-			return usagef("-axis must be x, y, or z, got %q", axis)
+			return clikit.Usagef("-axis must be x, y, or z, got %q", axis)
 		}
 		if math.IsNaN(amp) || math.IsInf(amp, 0) {
-			return usagef("-amp must be finite, got %v", amp)
+			return clikit.Usagef("-amp must be finite, got %v", amp)
 		}
 		if turns < 1 {
-			return usagef("-turns must be >= 1, got %d", turns)
+			return clikit.Usagef("-turns must be >= 1, got %d", turns)
 		}
 
 		doc := aprpResult{
-			result: result{Version: jsonVersion, Command: "animprop"},
+			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animprop"},
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
-			return a.finish(asJSON, &doc, &doc.result)
+			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
 		rep, err := anim.GeneratePropAnimGLB(in, out, anim.AnimPropOptions{
@@ -109,10 +110,10 @@ func aprpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		doc.AnimPropReport = &rep
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "animprop: type=%s clip=%q node=%q(#%d) duration=%.3fs fps=%.1f channels=%d keyframes=%d animations=%d\n",
+			fmt.Fprintf(a.Stdout, "animprop: type=%s clip=%q node=%q(#%d) duration=%.3fs fps=%.1f channels=%d keyframes=%d animations=%d\n",
 				rep.Type, rep.Clip, rep.NodeName, rep.NodeIndex, rep.Duration, rep.FPS, rep.Channels, rep.Keyframes, rep.TotalAnimations)
-			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}
-		return a.finish(asJSON, &doc, &doc.result)
+		return a.Finish(asJSON, &doc, &doc.Result)
 	}
 }

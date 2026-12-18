@@ -1,4 +1,4 @@
-package cli
+package animq
 
 import (
 	"flag"
@@ -7,21 +7,22 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
-var animquatfixCommand = &command{
-	name:    "animquatfix",
-	args:    "<input.glb>",
-	summary: "Repair non-unit or invalid rotation quaternions and fix antipodal sign-flip spins in GLB animations",
-	define:  aqfxDefine,
+var AnimquatfixCommand = &clikit.Command{
+	Name:    "animquatfix",
+	Args:    "<input.glb>",
+	Summary: "Repair non-unit or invalid rotation quaternions and fix antipodal sign-flip spins in GLB animations",
+	Define:  aqfxDefine,
 }
 
 type aqfxResult struct {
-	result
+	clikit.Result
 	*anim.AnimQuatFixReport
 }
 
-func aqfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+func aqfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	defaults := anim.DefaultAnimQuatFixOptions()
 	var (
 		out            string
@@ -40,17 +41,17 @@ func aqfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("animquatfix takes one .glb file, got %d argument(s)", len(args))
+			return clikit.Usagef("animquatfix takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return usagef("animquatfix input %q must be a .glb file", in)
+			return clikit.Usagef("animquatfix input %q must be a .glb file", in)
 		}
 		if strings.TrimSpace(out) == "" {
-			return usagef("animquatfix requires -o <output.glb>")
+			return clikit.Usagef("animquatfix requires -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return usagef("-o %q must end with .glb", out)
+			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 
 		opts := anim.AnimQuatFixOptions{
@@ -61,11 +62,11 @@ func aqfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := aqfxResult{
-			result: result{Version: jsonVersion, Command: "animquatfix"},
+			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animquatfix"},
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
-			return a.finish(asJSON, &doc, &doc.result)
+			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
 		rep, err := anim.FixAnimQuatsGLB(in, out, opts)
@@ -75,11 +76,11 @@ func aqfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		doc.AnimQuatFixReport = &rep
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "animquatfix: clips=%d/%d rotChannels=%d quats=%d flipped=%d renormalized=%d repaired=%d\n",
+			fmt.Fprintf(a.Stdout, "animquatfix: clips=%d/%d rotChannels=%d quats=%d flipped=%d renormalized=%d repaired=%d\n",
 				rep.ProcessedClips, rep.TotalAnimations, rep.RotationChannels, rep.TotalQuaternions,
 				rep.FlippedSignCount, rep.RenormalizedCount, rep.RepairedInvalidCount)
-			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}
-		return a.finish(asJSON, &doc, &doc.result)
+		return a.Finish(asJSON, &doc, &doc.Result)
 	}
 }

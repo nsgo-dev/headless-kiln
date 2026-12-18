@@ -1,4 +1,4 @@
-package cli
+package animc
 
 import (
 	"flag"
@@ -8,21 +8,22 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
-var animclampCommand = &command{
-	name:    "animclamp",
-	args:    "<input.glb>",
-	summary: "Clamp glTF/GLB animation translations, bone rotation angles, scales, and morph weights within limits",
-	define:  aclpDefine,
+var AnimclampCommand = &clikit.Command{
+	Name:    "animclamp",
+	Args:    "<input.glb>",
+	Summary: "Clamp glTF/GLB animation translations, bone rotation angles, scales, and morph weights within limits",
+	Define:  aclpDefine,
 }
 
 type aclpResult struct {
-	result
+	clikit.Result
 	*anim.AnimClampReport
 }
 
-func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+func aclpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		clip         string
 		mask         string
@@ -53,17 +54,17 @@ func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("animclamp takes one .glb file, got %d argument(s)", len(args))
+			return clikit.Usagef("animclamp takes one .glb file, got %d argument(s)", len(args))
 		}
 		in := args[0]
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
-			return usagef("animclamp input %q must be a .glb file", in)
+			return clikit.Usagef("animclamp input %q must be a .glb file", in)
 		}
 		if strings.TrimSpace(out) == "" {
-			return usagef("animclamp requires -o <output.glb>")
+			return clikit.Usagef("animclamp requires -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return usagef("-o %q must end with .glb", out)
+			return clikit.Usagef("-o %q must end with .glb", out)
 		}
 
 		set := make(map[string]bool)
@@ -97,7 +98,7 @@ func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		checkFinite := func(name string, v float64) error {
 			if math.IsNaN(v) || math.IsInf(v, 0) {
-				return usagef("-%s must be finite, got %v", name, v)
+				return clikit.Usagef("-%s must be finite, got %v", name, v)
 			}
 			return nil
 		}
@@ -112,7 +113,7 @@ func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if opts.UseMinX && opts.UseMaxX && opts.MinX > opts.MaxX {
-			return usagef("-min-x (%v) must be <= -max-x (%v)", opts.MinX, opts.MaxX)
+			return clikit.Usagef("-min-x (%v) must be <= -max-x (%v)", opts.MinX, opts.MaxX)
 		}
 		if opts.UseMinY {
 			if err := checkFinite("min-y", opts.MinY); err != nil {
@@ -125,7 +126,7 @@ func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if opts.UseMinY && opts.UseMaxY && opts.MinY > opts.MaxY {
-			return usagef("-min-y (%v) must be <= -max-y (%v)", opts.MinY, opts.MaxY)
+			return clikit.Usagef("-min-y (%v) must be <= -max-y (%v)", opts.MinY, opts.MaxY)
 		}
 		if opts.UseMinZ {
 			if err := checkFinite("min-z", opts.MinZ); err != nil {
@@ -138,14 +139,14 @@ func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if opts.UseMinZ && opts.UseMaxZ && opts.MinZ > opts.MaxZ {
-			return usagef("-min-z (%v) must be <= -max-z (%v)", opts.MinZ, opts.MaxZ)
+			return clikit.Usagef("-min-z (%v) must be <= -max-z (%v)", opts.MinZ, opts.MaxZ)
 		}
 		if opts.UseMaxRot {
 			if err := checkFinite("max-rot", opts.MaxRotDeg); err != nil {
 				return err
 			}
 			if opts.MaxRotDeg <= 0 {
-				return usagef("-max-rot must be > 0, got %v", opts.MaxRotDeg)
+				return clikit.Usagef("-max-rot must be > 0, got %v", opts.MaxRotDeg)
 			}
 		}
 		if opts.UseMinScale {
@@ -153,7 +154,7 @@ func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if opts.MinScale <= 0 {
-				return usagef("-min-scale must be > 0, got %v", opts.MinScale)
+				return clikit.Usagef("-min-scale must be > 0, got %v", opts.MinScale)
 			}
 		}
 		if opts.UseMaxScale {
@@ -161,23 +162,23 @@ func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if opts.MaxScale <= 0 {
-				return usagef("-max-scale must be > 0, got %v", opts.MaxScale)
+				return clikit.Usagef("-max-scale must be > 0, got %v", opts.MaxScale)
 			}
 		}
 		if opts.UseMinScale && opts.UseMaxScale && opts.MinScale > opts.MaxScale {
-			return usagef("-min-scale (%v) must be <= -max-scale (%v)", opts.MinScale, opts.MaxScale)
+			return clikit.Usagef("-min-scale (%v) must be <= -max-scale (%v)", opts.MinScale, opts.MaxScale)
 		}
 		if !opts.UseMinX && !opts.UseMaxX && !opts.UseMinY && !opts.UseMaxY && !opts.UseMinZ && !opts.UseMaxZ &&
 			!opts.UseMaxRot && !opts.UseMinScale && !opts.UseMaxScale && !opts.ClampWeights {
-			return usagef("animclamp requires at least one limit flag (-min-x/-max-x/-min-y/-max-y/-min-z/-max-z, -max-rot, -min-scale/-max-scale, or -clamp-weights)")
+			return clikit.Usagef("animclamp requires at least one limit flag (-min-x/-max-x/-min-y/-max-y/-min-z/-max-z, -max-rot, -min-scale/-max-scale, or -clamp-weights)")
 		}
 
 		doc := aclpResult{
-			result: result{Version: jsonVersion, Command: "animclamp"},
+			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animclamp"},
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
-			return a.finish(asJSON, &doc, &doc.result)
+			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
 		rep, err := anim.ClampAnimGLB(in, out, opts)
@@ -187,12 +188,12 @@ func aclpDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		doc.AnimClampReport = &rep
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "animclamp: clips=%d/%d channels=%d clamped=%d (pos=%d rot=%d scale=%d weights=%d) maxCorr=%.4g\n",
+			fmt.Fprintf(a.Stdout, "animclamp: clips=%d/%d channels=%d clamped=%d (pos=%d rot=%d scale=%d weights=%d) maxCorr=%.4g\n",
 				rep.ClipsProcessed, rep.TotalAnimations, rep.ChannelsInspected, rep.KeyframesClamped,
 				rep.TranslationsClamped, rep.RotationsClamped, rep.ScalesClamped, rep.WeightsClamped,
 				rep.MaxCorrection)
-			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}
-		return a.finish(asJSON, &doc, &doc.result)
+		return a.Finish(asJSON, &doc, &doc.Result)
 	}
 }
