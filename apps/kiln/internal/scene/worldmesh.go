@@ -26,6 +26,8 @@ type WorldMesh struct {
 type worldMeshBuilder struct {
 	m     WorldMesh
 	index map[quantVert]int32
+	// triParts, when non-nil, receives the part each triangle of m comes from.
+	triParts *[]*scenemodel.Part
 }
 
 func (b *worldMeshBuilder) add(d *scenemodel.Drawable) {
@@ -63,6 +65,9 @@ func (b *worldMeshBuilder) add(d *scenemodel.Drawable) {
 				continue
 			}
 			b.m.Tris = append(b.m.Tris, [3]int32{v0, v1, v2})
+			if b.triParts != nil {
+				*b.triParts = append(*b.triParts, &d.Parts[pi])
+			}
 		}
 	}
 }
@@ -102,8 +107,14 @@ func ObjectWorldMesh(s *Scene, id string) WorldMesh {
 }
 
 func worldMeshes(s *Scene, only string) []WorldMesh {
+	meshes, _ := worldMeshesParts(s, only, false)
+	return meshes
+}
+
+// worldMeshesParts is worldMeshes with, when parts is set, the part each mesh's triangles come from, one slice per mesh.
+func worldMeshesParts(s *Scene, only string, parts bool) ([]WorldMesh, [][]*scenemodel.Part) {
 	if s == nil || s.Built == nil {
-		return nil
+		return nil, nil
 	}
 	var order []string
 	byObj := make(map[string]*worldMeshBuilder)
@@ -121,18 +132,25 @@ func worldMeshes(s *Scene, only string) []WorldMesh {
 		b := byObj[id]
 		if b == nil {
 			b = &worldMeshBuilder{m: WorldMesh{Object: id}}
+			if parts {
+				b.triParts = new([]*scenemodel.Part)
+			}
 			byObj[id] = b
 			order = append(order, id)
 		}
 		b.add(d)
 	}
 	out := make([]WorldMesh, 0, len(order))
+	var outParts [][]*scenemodel.Part
 	for _, id := range order {
 		if m := byObj[id].m; len(m.Tris) > 0 {
 			out = append(out, m)
+			if parts {
+				outParts = append(outParts, *byObj[id].triParts)
+			}
 		}
 	}
-	return out
+	return out, outParts
 }
 
 // SubtreeMesh returns the visible triangles of object id and every object under it, and the object's world position, which stands in for an empty pivot that draws nothing.

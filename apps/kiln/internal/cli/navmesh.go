@@ -7,18 +7,21 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/navarea"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 var navmeshCommand = &command{
 	name:    "navmesh",
 	args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
-	summary: "Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons) and export its pathfinding graph or overlay .glb",
+	summary: "Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity and Unreal navigation",
 	define:  defineNavmesh,
 }
 
@@ -32,6 +35,9 @@ type navmeshResult struct {
 	Regions   int                `json:"regions"`
 	TotalArea float64            `json:"totalArea"`
 	Stats     scene.NavMeshStats `json:"stats"`
+	// Materials is each material's area, on a mesh built with areas.
+	Materials []navarea.Material `json:"materials,omitempty"`
+	Written   []string           `json:"written,omitempty"`
 	NavMesh   *scene.NavMeshData `json:"navmesh,omitempty"`
 }
 
@@ -44,6 +50,12 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxStep     float64
 		minArea     float64
 		noMerge     bool
+		agentRadius float64
+		areas       bool
+		areaMap     string
+		areaCost    string
+		engineStr   string
+		outDir      string
 		assetRoot   string
 		jsonOut     bool
 	)
@@ -54,6 +66,12 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&maxStep, "max-step", scene.DefaultNavMaxStep, "maximum vertical step height between adjacent walkable ledges in `metres`")
 	fs.Float64Var(&minArea, "min-area", scene.DefaultNavMinArea, "minimum connected walkable region area in `m2`; smaller islands are pruned")
 	fs.BoolVar(&noMerge, "no-merge", false, "keep raw walkable triangles instead of merging coplanar faces into convex polygons")
+	fs.Float64Var(&agentRadius, "agent-radius", 0, "erode the walkable area by the agent radius in `metres` away from walls, drops and unwalkable areas (0 keeps the boundary)")
+	fs.BoolVar(&areas, "areas", false, "tag each polygon with an area from its material's kiln surfacetype tag, else its name: walk, road (concrete, gravel), rough (sand, snow), hazard (ice), unwalkable (water); paths weigh each metre by its area's cost")
+	fs.StringVar(&areaMap, "area-map", "", "glob=area `pairs` separated by commas, such as 'Road*=road,Lava*=hazard,Pond*=unwalkable', matched against material names ignoring case; they win over surfaces, and a new name adds an area (implies -areas)")
+	fs.StringVar(&areaCost, "area-cost", "", "area=cost `pairs` overriding the cost per metre (walk 1, road 0.8, rough 1.5, water 3, hazard 5, new areas 1), such as 'road=0.5,hazard=5' (implies -areas)")
+	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write navigation for: godot (<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas) or unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas)")
+	fs.StringVar(&outDir, "out-dir", "", "`directory` for the -engine files (default: the -o file's directory)")
 	fs.StringVar(&assetRoot, "asset-root", "", assetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -75,6 +93,43 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if glbPath != "" && !strings.EqualFold(filepath.Ext(glbPath), ".glb") {
 			return usagef("-glb expects a .glb output path, got %q", glbPath)
+		}
+		if math.IsNaN(agentRadius) || math.IsInf(agentRadius, 0) || agentRadius < 0 {
+			return usagef("-agent-radius must be >= 0, got %v", agentRadius)
+		}
+		var areaOpts navarea.Options
+		if areaMap != "" {
+			rules, err := navarea.ParseMap(areaMap)
+			if err != nil {
+				return usagef("-area-map: %v", err)
+			}
+			areaOpts.Map, areas = rules, true
+		}
+		if areaCost != "" {
+			costs, err := navarea.ParseCosts(areaCost)
+			if err != nil {
+				return usagef("-area-cost: %v", err)
+			}
+			areaOpts.Costs, areas = costs, true
+		}
+		var engines []string
+		for e := range strings.SplitSeq(engineStr, ",") {
+			if e = strings.ToLower(strings.TrimSpace(e)); e == "" || slices.Contains(engines, e) {
+				continue
+			}
+			if !slices.Contains(navarea.Engines, e) {
+				return usagef("-engine %q: want %s", e, strings.Join(navarea.Engines, ", "))
+			}
+			if e == "unreal" && !areas {
+				return usagef("-engine unreal places area volumes over Unreal's own navmesh: give -areas, -area-map or -area-cost")
+			}
+			engines = append(engines, e)
+		}
+		if len(engines) > 0 && outDir == "" {
+			if outPath == "" {
+				return usagef("-engine needs -o or -out-dir")
+			}
+			outDir = filepath.Dir(outPath)
 		}
 
 		inPath := args[0]
@@ -112,9 +167,23 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			NoMerge:          noMerge,
 			MaxPolyVerts:     scene.DefaultNavMaxPolyVerts,
 			MergeMaxAngleDeg: scene.DefaultNavMergeMaxAngleDeg,
+			AgentRadius:      agentRadius,
 		}
-		nm, err := scene.BuildNavMesh(sc, opts)
-		if err != nil {
+		var nm *scene.NavMeshData
+		if areas {
+			in, err := scene.NavMeshInputOf(sc)
+			if err != nil {
+				return err
+			}
+			tags, mats, err := navarea.Resolve(in, areaOpts)
+			if err != nil {
+				return usagef("%v", err)
+			}
+			rep.Materials = mats
+			if nm, err = scene.BuildNavMeshAreas(in.Tris, tags, opts); err != nil {
+				return err
+			}
+		} else if nm, err = scene.BuildNavMesh(sc, opts); err != nil {
 			return err
 		}
 
@@ -141,6 +210,33 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		if len(engines) > 0 {
+			stem := filepath.Base(inPath)
+			if outPath != "" {
+				stem = filepath.Base(outPath)
+			}
+			for _, ext := range []string{".json", ".glb", ".gltf", ".obj", ".stl", ".yaml", ".yml", ".scene"} {
+				stem = strings.TrimSuffix(stem, ext)
+			}
+			agent := navarea.Agent{Radius: agentRadius, Height: agentHeight, MaxClimb: maxStep, MaxSlope: maxSlope}
+			if err := os.MkdirAll(outDir, 0o755); err != nil {
+				return err
+			}
+			for _, e := range engines {
+				files, err := navarea.EngineFiles(nm, agent, stem, e)
+				if err != nil {
+					return err
+				}
+				for _, f := range files {
+					p := filepath.Join(outDir, f.Name)
+					if err := media.WriteFile(p, f.Data); err != nil {
+						return err
+					}
+					rep.Written = append(rep.Written, p)
+				}
+			}
+		}
+
 		rep.Polys = len(nm.Polys)
 		rep.Vertices = len(nm.Vertices)
 		rep.Regions = len(nm.Regions)
@@ -154,8 +250,20 @@ func defineNavmesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			if outPath != "" {
 				fmt.Fprintf(w, "wrote %s\n", outPath)
 			}
+			if nm.AgentRadius > 0 {
+				fmt.Fprintf(w, "eroded by a %.2f m agent radius\n", nm.AgentRadius)
+			}
+			for _, ar := range nm.Areas {
+				fmt.Fprintf(w, "area %s: cost %g, %d polys, %.2f m^2\n", ar.Name, ar.Cost, ar.Polys, ar.Area)
+			}
+			if nm.Stats.AreaExcluded > 0 {
+				fmt.Fprintf(w, "unwalkable: %d triangles left out\n", nm.Stats.AreaExcluded)
+			}
 			if glbPath != "" {
 				fmt.Fprintf(w, "wrote %s\n", glbPath)
+			}
+			for _, p := range rep.Written {
+				fmt.Fprintf(w, "wrote %s\n", p)
 			}
 		})
 	}

@@ -551,6 +551,12 @@ func assignSurface(i int, m map[string]json.RawMessage, opts SurfaceTypeOptions,
 	return sm
 }
 
+// InferSurface is the surface `kiln surfacetype -auto` reads from a material's name alone, SurfaceDefault when the name says nothing.
+func InferSurface(name string) string {
+	raw, _ := json.Marshal(name)
+	return assignSurface(0, map[string]json.RawMessage{"name": raw}, SurfaceTypeOptions{Auto: true}, BuiltinSurfaceTypes()).Surface
+}
+
 // surfaceFromPBR is the weak fallback: transmission reads as glass and a fully metallic surface as metal.
 func surfaceFromPBR(m map[string]json.RawMessage) (string, string) {
 	var mat struct {

@@ -40,6 +40,26 @@ type NavMeshOptions struct {
 	NoMerge          bool
 	MaxPolyVerts     int
 	MergeMaxAngleDeg float64
+	// AgentRadius erodes the walkable area by this many metres in XZ away from walls, drops and unwalkable areas; 0 keeps the walkable boundary.
+	AgentRadius float64
+}
+
+// NavAreaUnwalkable in NavAreaTags.Tri leaves a triangle out of the navigation mesh.
+const NavAreaUnwalkable = -1
+
+// NavArea is a navigation area type and its traversal cost per metre, relative to 1 for plain walking.
+type NavArea struct {
+	Name string  `json:"name"`
+	Cost float64 `json:"cost"`
+	// Polys and Area count the polygons and square metres of the built mesh in this area.
+	Polys int     `json:"polys"`
+	Area  float64 `json:"area"`
+}
+
+// NavAreaTags assigns BuildNavMeshAreas' input triangles their areas: Tri[i] indexes Areas, or is NavAreaUnwalkable.
+type NavAreaTags struct {
+	Areas []NavArea
+	Tri   []int
 }
 
 // DefaultNavMeshOptions returns the default Recast-style navigation mesh extraction settings.
@@ -63,6 +83,9 @@ type NavPoly struct {
 	Area      float64    `json:"area"`
 	RegionID  int        `json:"regionId"`
 	Neighbors []int      `json:"neighbors"`
+	// AreaType and Cost are the polygon's NavArea, set only on a mesh built with areas.
+	AreaType string  `json:"areaType,omitempty"`
+	Cost     float64 `json:"cost,omitempty"`
 }
 
 // NavRegion summarizes one connected walkable navigation region.
@@ -83,6 +106,8 @@ type NavMeshStats struct {
 	PrunedTriangles  int `json:"prunedTriangles"`
 	MergedPolys      int `json:"mergedPolys"`
 	StepConnections  int `json:"stepConnections"`
+	// AreaExcluded counts walkable-slope triangles left out as unwalkable areas.
+	AreaExcluded int `json:"areaExcluded,omitempty"`
 }
 
 // NavMeshData is the extracted walkable navigation mesh and polygon neighbor graph.
@@ -92,6 +117,12 @@ type NavMeshData struct {
 	TotalArea float64      `json:"totalArea"`
 	Regions   []NavRegion  `json:"regions"`
 	Stats     NavMeshStats `json:"stats"`
+	// AgentRadius is the erosion the polygons were built with.
+	AgentRadius float64 `json:"agentRadius,omitempty"`
+	// Areas is the area table of a mesh built with areas, in NavAreaTags order.
+	Areas []NavArea `json:"areas,omitempty"`
+	// Excluded holds the convex outlines of the walkable-slope surfaces left out as unwalkable areas, for engines that bake their own mesh and need to block them.
+	Excluded [][][3]float64 `json:"excluded,omitempty"`
 }
 
 // NavPath is the result of an A* pathfinding query over a NavMeshData polygon graph.
@@ -156,11 +187,44 @@ func normalizeNavMeshOptions(opts NavMeshOptions) (NavMeshOptions, error) {
 	if math.IsNaN(opts.MergeMaxAngleDeg) || math.IsInf(opts.MergeMaxAngleDeg, 0) || opts.MergeMaxAngleDeg < 0 || opts.MergeMaxAngleDeg > 90 {
 		return opts, fmt.Errorf("navmesh: merge max angle must be in [0, 90], got %v", opts.MergeMaxAngleDeg)
 	}
+	if math.IsNaN(opts.AgentRadius) || math.IsInf(opts.AgentRadius, 0) || opts.AgentRadius < 0 {
+		return opts, fmt.Errorf("navmesh: agent radius must be >= 0, got %v", opts.AgentRadius)
+	}
 	return opts, nil
 }
 
 // BuildNavMeshTriangles extracts a deterministic walkable navigation mesh from world-space triangles.
 func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*NavMeshData, error) {
+	return buildNavMesh(inputTris, nil, opts)
+}
+
+// BuildNavMeshAreas is BuildNavMeshTriangles with each triangle in an area: polygons never merge across areas, carry their area's name and cost, and unwalkable triangles stay out of the mesh, though they still block headroom.
+func BuildNavMeshAreas(inputTris [][3][3]float64, tags NavAreaTags, opts NavMeshOptions) (*NavMeshData, error) {
+	if len(tags.Tri) != len(inputTris) {
+		return nil, fmt.Errorf("navmesh: %d area tags for %d triangles", len(tags.Tri), len(inputTris))
+	}
+	if len(tags.Areas) == 0 {
+		return nil, errors.New("navmesh: no areas")
+	}
+	for i, a := range tags.Areas {
+		if math.IsNaN(a.Cost) || math.IsInf(a.Cost, 0) || a.Cost <= 0 {
+			return nil, fmt.Errorf("navmesh: area %q cost must be > 0, got %v", a.Name, a.Cost)
+		}
+		for _, b := range tags.Areas[:i] {
+			if b.Name == a.Name {
+				return nil, fmt.Errorf("navmesh: area %q listed twice", a.Name)
+			}
+		}
+	}
+	for i, t := range tags.Tri {
+		if t != NavAreaUnwalkable && (t < 0 || t >= len(tags.Areas)) {
+			return nil, fmt.Errorf("navmesh: triangle %d has area %d of %d", i, t, len(tags.Areas))
+		}
+	}
+	return buildNavMesh(inputTris, &tags, opts)
+}
+
+func buildNavMesh(inputTris [][3][3]float64, tags *NavAreaTags, opts NavMeshOptions) (*NavMeshData, error) {
 	cfg, err := normalizeNavMeshOptions(opts)
 	if err != nil {
 		return nil, err
@@ -172,6 +236,12 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 		Regions:  make([]NavRegion, 0),
 		Stats:    NavMeshStats{InputTriangles: len(inputTris)},
 	}
+	if tags != nil {
+		out.Areas = make([]NavArea, len(tags.Areas))
+		for i, a := range tags.Areas {
+			out.Areas[i] = NavArea{Name: a.Name, Cost: a.Cost}
+		}
+	}
 	if len(inputTris) == 0 {
 		return out, nil
 	}
@@ -180,7 +250,11 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 	validTris := make([][3][3]float64, 0, len(inputTris))
 	validNormals := make([][3]float64, 0, len(inputTris))
 	validAreas := make([]float64, 0, len(inputTris))
-	for _, t := range inputTris {
+	var validSrc []int
+	if tags != nil {
+		validSrc = make([]int, 0, len(inputTris))
+	}
+	for i, t := range inputTris {
 		e1 := qSub3(t[1], t[0])
 		e2 := qSub3(t[2], t[0])
 		cr := qCross3(e1, e2)
@@ -191,6 +265,9 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 		validTris = append(validTris, t)
 		validNormals = append(validNormals, [3]float64{cr[0] / nLen, cr[1] / nLen, cr[2] / nLen})
 		validAreas = append(validAreas, 0.5*nLen)
+		if tags != nil {
+			validSrc = append(validSrc, i)
+		}
 	}
 	if len(validTris) == 0 {
 		return out, nil
@@ -229,6 +306,7 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 		normal   [3]float64
 		centroid [3]float64
 		area     float64
+		navArea  int
 	}
 
 	weldMap := make(map[quantVert]int)
@@ -249,12 +327,21 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 	}
 
 	var walkTris []walkTri
+	var excluded [][3][3]float64
 	for ti, t := range validTris {
 		n := validNormals[ti]
 		if n[1] <= 0 || n[1] < cosMaxSlope-1e-6 {
 			continue
 		}
 		out.Stats.SlopeWalkable++
+		navArea := 0
+		if tags != nil {
+			if navArea = tags.Tri[validSrc[ti]]; navArea == NavAreaUnwalkable {
+				out.Stats.AreaExcluded++
+				excluded = append(excluded, t)
+				continue
+			}
+		}
 
 		cent := [3]float64{
 			(t[0][0] + t[1][0] + t[2][0]) / 3.0,
@@ -289,9 +376,26 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 			normal:   n,
 			centroid: cent,
 			area:     validAreas[ti],
+			navArea:  navArea,
 		})
 	}
 
+	if len(excluded) > 0 {
+		// The outlines only mark the left-out surfaces, so they skip headroom, pruning and erosion.
+		eo := cfg
+		eo.AgentHeight, eo.MinArea, eo.AgentRadius = 0, 0, 0
+		ex, err := buildNavMesh(excluded, nil, eo)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range ex.Polys {
+			loop := make([][3]float64, len(p.Vertices))
+			for k, vi := range p.Vertices {
+				loop[k] = ex.Vertices[vi]
+			}
+			out.Excluded = append(out.Excluded, loop)
+		}
+	}
 	if len(walkTris) == 0 {
 		return out, nil
 	}
@@ -530,6 +634,7 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 		normal   [3]float64
 		area     float64
 		regionID int
+		navArea  int
 		alive    bool
 		members  []int // original walkTri indices merged into this polygon
 	}
@@ -551,6 +656,7 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 			normal:   wt.normal,
 			area:     wt.area,
 			regionID: rid,
+			navArea:  wt.navArea,
 			alive:    true,
 			members:  []int{wi},
 		})
@@ -602,7 +708,7 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 					continue
 				}
 				pA, pB := &polys[u0.poly], &polys[u1.poly]
-				if pA.regionID != pB.regionID {
+				if pA.regionID != pB.regionID || pA.navArea != pB.navArea {
 					continue
 				}
 				if len(pA.verts)+len(pB.verts)-2 > cfg.MaxPolyVerts {
@@ -685,6 +791,7 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 		centroid [3]float64
 		area     float64
 		regionID int
+		navArea  int
 	}
 	var alivePolys []finalPolyRec
 	for pi := range polys {
@@ -709,6 +816,7 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 			centroid: cent,
 			area:     p.area,
 			regionID: p.regionID,
+			navArea:  p.navArea,
 		})
 	}
 
@@ -755,6 +863,9 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 			Area:      ap.area,
 			RegionID:  ap.regionID,
 			Neighbors: make([]int, 0),
+		}
+		if tags != nil {
+			out.Polys[fi].AreaType, out.Polys[fi].Cost = tags.Areas[ap.navArea].Name, tags.Areas[ap.navArea].Cost
 		}
 		out.TotalArea += ap.area
 	}
@@ -814,41 +925,12 @@ func BuildNavMeshTriangles(inputTris [][3][3]float64, opts NavMeshOptions) (*Nav
 		slices.Sort(out.Polys[fi].Neighbors)
 	}
 
-	// Build region summaries.
 	out.Regions = make([]NavRegion, len(keptRegions))
-	regionInit := make([]bool, len(keptRegions))
-	regionWeightedCent := make([][3]float64, len(keptRegions))
-	for rid := range out.Regions {
-		out.Regions[rid].ID = rid
+	summarizeNavRegions(out)
+	if cfg.AgentRadius > 0 {
+		erodeNavMesh(out, cfg)
 	}
-	for _, p := range out.Polys {
-		r := &out.Regions[p.RegionID]
-		r.PolyCount++
-		r.Area += p.Area
-		for k := range 3 {
-			regionWeightedCent[p.RegionID][k] += p.Centroid[k] * p.Area
-		}
-		for _, vi := range p.Vertices {
-			v := out.Vertices[vi]
-			if !regionInit[p.RegionID] {
-				regionInit[p.RegionID] = true
-				r.Bounds = Box{Min: Vec(v), Max: Vec(v)}
-			} else {
-				for k := range 3 {
-					r.Bounds.Min[k] = math.Min(r.Bounds.Min[k], v[k])
-					r.Bounds.Max[k] = math.Max(r.Bounds.Max[k], v[k])
-				}
-			}
-		}
-	}
-	for rid := range out.Regions {
-		if out.Regions[rid].Area > 0 {
-			for k := range 3 {
-				out.Regions[rid].Centroid[k] = regionWeightedCent[rid][k] / out.Regions[rid].Area
-			}
-		}
-	}
-
+	summarizeNavAreas(out)
 	return out, nil
 }
 
@@ -931,7 +1013,15 @@ func tryMergeConvexPolys(vertsA []int, eA int, normA [3]float64, areaA float64, 
 	return merged, nAvg, true
 }
 
-// FindPath runs a deterministic A* search over the NavMeshData polygon graph between start and goal.
+// navCost is polygon p's cost per metre: its area's, or 1 on a mesh built without areas.
+func navCost(p *NavPoly) float64 {
+	if p.Cost > 0 {
+		return p.Cost
+	}
+	return 1
+}
+
+// FindPath runs a deterministic A* search over the NavMeshData polygon graph between start and goal. A step between two polygons' centroids costs its length times the mean of their area costs, and the heuristic, the straight distance times the cheapest cost, stays admissible.
 func (nm *NavMeshData) FindPath(start, goal [3]float64) NavPath {
 	if nm == nil || len(nm.Polys) == 0 {
 		return NavPath{Found: false}
@@ -959,11 +1049,18 @@ func (nm *NavMeshData) FindPath(start, goal [3]float64) NavPath {
 		cameFrom[i] = -1
 	}
 
+	minCost := 1.0
+	if len(nm.Areas) > 0 {
+		minCost = math.Inf(1)
+		for i := range nm.Polys {
+			minCost = math.Min(minCost, navCost(&nm.Polys[i]))
+		}
+	}
 	gScore[startPoly] = 0
 	open := &navAStarHeap{{
 		poly: startPoly,
 		g:    0,
-		f:    qLen3(qSub3(nm.Polys[startPoly].Centroid, goalSnap)),
+		f:    qLen3(qSub3(nm.Polys[startPoly].Centroid, goalSnap)) * minCost,
 	}}
 	heap.Init(open)
 
@@ -983,12 +1080,12 @@ func (nm *NavMeshData) FindPath(start, goal [3]float64) NavPath {
 			if closed[nb] {
 				continue
 			}
-			stepCost := qLen3(qSub3(nm.Polys[nb].Centroid, pCur.Centroid))
+			stepCost := qLen3(qSub3(nm.Polys[nb].Centroid, pCur.Centroid)) * (0.5 * (navCost(pCur) + navCost(&nm.Polys[nb])))
 			tentative := cur.g + stepCost
 			if tentative+1e-9 < gScore[nb] {
 				gScore[nb] = tentative
 				cameFrom[nb] = cur.poly
-				h := qLen3(qSub3(nm.Polys[nb].Centroid, goalSnap))
+				h := qLen3(qSub3(nm.Polys[nb].Centroid, goalSnap)) * minCost
 				heap.Push(open, navAStarItem{poly: nb, g: tentative, f: tentative + h})
 			}
 		}
@@ -1008,6 +1105,9 @@ func (nm *NavMeshData) FindPath(start, goal [3]float64) NavPath {
 	waypoints = append(waypoints, startSnap)
 	for i := 0; i < len(polyIDs)-1; i++ {
 		if mid, ok := nm.sharedEdgeMidpoint(polyIDs[i], polyIDs[i+1]); ok {
+			waypoints = append(waypoints, mid)
+		} else if mid, _, ok := nm.navPortal(polyIDs[i], polyIDs[i+1], navPortalTol); ok && nm.AgentRadius > 0 {
+			// Eroded neighbours rarely keep their shared edge's exact ends; the span they still share is the portal.
 			waypoints = append(waypoints, mid)
 		} else {
 			cA := nm.Polys[polyIDs[i]].Centroid
@@ -1161,7 +1261,16 @@ var navRegionPalette = [][3]float64{
 	{0.15, 0.88, 0.88}, // turquoise
 }
 
-// BuildNavMeshScene builds a visual Scene from nm with polygons lifted along +Y by lift metres and tinted translucent cyan per region.
+// navAreaPalette tints the areas of a mesh built with areas by name; other areas take navRegionPalette in table order.
+var navAreaPalette = map[string][3]float64{
+	"walk":   {0.00, 0.85, 1.00},
+	"road":   {1.00, 0.80, 0.10},
+	"rough":  {0.70, 0.45, 0.20},
+	"water":  {0.10, 0.30, 1.00},
+	"hazard": {1.00, 0.15, 0.10},
+}
+
+// BuildNavMeshScene builds a visual Scene from nm with polygons lifted along +Y by lift metres and tinted translucent cyan per region, or per area on a mesh built with areas.
 func BuildNavMeshScene(nm *NavMeshData, lift float64) (*Scene, error) {
 	if nm == nil {
 		return nil, errors.New("scene: nil navmesh")
@@ -1170,11 +1279,18 @@ func BuildNavMeshScene(nm *NavMeshData, lift float64) (*Scene, error) {
 		return nil, errors.New("scene: navmesh has no walkable polygons to export")
 	}
 
-	// Group polygons by region ID.
+	// Group polygons by region ID, or by area.
 	regionPolys := make([][]int, len(nm.Regions))
+	if len(nm.Areas) > 0 {
+		regionPolys = make([][]int, len(nm.Areas))
+	}
 	for pi, p := range nm.Polys {
-		if p.RegionID >= 0 && p.RegionID < len(regionPolys) {
-			regionPolys[p.RegionID] = append(regionPolys[p.RegionID], pi)
+		g := p.RegionID
+		if len(nm.Areas) > 0 {
+			g = slices.IndexFunc(nm.Areas, func(a NavArea) bool { return a.Name == p.AreaType })
+		}
+		if g >= 0 && g < len(regionPolys) {
+			regionPolys[g] = append(regionPolys[g], pi)
 		}
 	}
 
@@ -1220,6 +1336,12 @@ func BuildNavMeshScene(nm *NavMeshData, lift float64) (*Scene, error) {
 		c := navRegionPalette[rid%len(navRegionPalette)]
 		matID := uint32(len(parts) + 1)
 		matName := fmt.Sprintf("navmesh_region_%d", rid)
+		if len(nm.Areas) > 0 {
+			matName = "navmesh_area_" + nm.Areas[rid].Name
+			if ac, ok := navAreaPalette[nm.Areas[rid].Name]; ok {
+				c = ac
+			}
+		}
 		matNames[matID] = matName
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
