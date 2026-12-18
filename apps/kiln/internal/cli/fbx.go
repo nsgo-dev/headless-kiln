@@ -1,19 +1,26 @@
 package cli
 
 import (
+	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// modelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox or .ply converted to a .glb served beside it (scene.FBXModelFS, scene.VoxModelFS, scene.PLYModelFS), any other model as it is.
+// modelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply or .map converted to a .glb served beside it (scene.FBXModelFS, scene.VoxModelFS, scene.PLYModelFS, scene.MapModelFS), any other model as it is.
 func modelDirFS(absModel string) (fs.FS, string, error) {
 	dir, base := os.DirFS(filepath.Dir(absModel)), filepath.Base(absModel)
+	if isMap(absModel) {
+		fsys, name, _, err := scene.MapModelFS(dir, base)
+		return fsys, name, err
+	}
 	if isVox(absModel) {
 		fsys, name, _, err := scene.VoxModelFS(dir, base)
 		return fsys, name, err
@@ -50,6 +57,36 @@ func convertPLYFile(path string) ([]byte, scene.PLYReport, error) {
 	return scene.ConvertPLY(data)
 }
 
+// isMap reports whether path names a Quake .map file.
+func isMap(path string) bool { return strings.EqualFold(filepath.Ext(path), ".map") }
+
+// convertMapFile converts the .map at path to GLB bytes, its textures read from textures/ beside it, and adds an empty node for each point entity that is not a light, named as its scene object, placed and turned as MapReport.Points has it.
+func convertMapFile(path string, opts scene.MapOptions) ([]byte, scene.MapReport, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, scene.MapReport{}, err
+	}
+	opts.Textures = os.DirFS(filepath.Dir(path))
+	glb, rep, err := scene.ConvertMap(data, opts)
+	if err != nil {
+		return nil, rep, err
+	}
+	var specs []author.SocketSpec
+	for _, p := range rep.Points {
+		if p.Light != nil {
+			continue
+		}
+		half := p.Yaw / 2
+		specs = append(specs, author.SocketSpec{Name: p.Name, LocalPosition: p.Position, LocalRotation: [4]float64{0, math.Sin(half), 0, math.Cos(half)}, HasQuat: true})
+	}
+	if len(specs) > 0 {
+		if glb, _, err = author.UpsertSockets(glb, specs); err != nil {
+			return nil, rep, fmt.Errorf("scene: mark the .map's point entities: %w", err)
+		}
+	}
+	return glb, rep, nil
+}
+
 // isFBX reports whether path names an .fbx file.
 func isFBX(path string) bool { return strings.EqualFold(filepath.Ext(path), ".fbx") }
 
@@ -66,9 +103,15 @@ func convertFBXFile(path string) ([]byte, scene.FBXReport, error) {
 	return glb, rep, nil
 }
 
-// loadGLTFDocument parses the model at path as a glTF document: a .glb as it is, an .fbx, .vox or .ply converted, a .gltf with the files it names.
+// loadGLTFDocument parses the model at path as a glTF document: a .glb as it is, an .fbx, .vox, .ply or .map converted, a .gltf with the files it names.
 func loadGLTFDocument(path string) (*gltf.Document, error) {
 	switch {
+	case isMap(path):
+		glb, _, err := convertMapFile(path, scene.MapOptions{})
+		if err != nil {
+			return nil, err
+		}
+		return gltf.Load(glb, nil)
 	case isVox(path):
 		glb, _, err := convertVoxFile(path, scene.VoxOptions{})
 		if err != nil {

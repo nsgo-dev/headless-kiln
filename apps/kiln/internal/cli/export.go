@@ -24,7 +24,7 @@ import (
 var exportCommand = &command{
 	name:    "export",
 	args:    "<scene.yaml>",
-	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
+	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
 	define:  defineExport,
 }
 
@@ -59,6 +59,8 @@ type exportResult struct {
 	Import *importSettingsReport `json:"import,omitempty"`
 	// Alembic is what an .abc output sampled.
 	Alembic *author.AlembicExportReport `json:"alembic,omitempty"`
+	// Map is what a .map output wrote.
+	Map *scene.MapExportReport `json:"map,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -151,8 +153,10 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		usdVars    bool
 		usdLayers  string
 		level      levelFlags
+		mapScale   float64
+		decompose  bool
 	)
-	fs.StringVar(&out, "o", "", "output `file` ending in "+exportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres")
+	fs.StringVar(&out, "o", "", "output `file` ending in "+exportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres; a .map is a Valve 220 map of the scene's convex meshes as brushes, textured with their materials' names and UVs, and the objects whose properties carry a classname, as kiln import writes a .map's entities, as entities")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
@@ -181,6 +185,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&usdLayers, "usd-layers", "", "comma-separated `parts` of a .usda or .usdz written to sublayers of their own beside it, which its root layer lists: geometry and materials, and with -level usd also placements; each prototype's layer splits the same way")
 	level.usdLayers = &usdLayers
 	level.define(fs)
+	defineMapScale(fs, &mapScale)
+	fs.BoolVar(&decompose, "decompose", false, "with a .map output, split a mesh that is not one closed convex solid into convex brushes by voxel-guided convex decomposition (kiln collision -mode decompose), which approximates its shape; without it such a mesh is an error")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		set := map[string]bool{}
@@ -199,6 +205,16 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if len(args) != 1 {
 			return usagef("export takes one scene file, got %d arguments", len(args))
+		}
+		if isMap(out) {
+			onlyIDs, err := parseListFlag("-only", onlyStr)
+			if err != nil {
+				return err
+			}
+			return runExportMap(a, exportMapOptions{set: set, scenePath: args[0], out: out, only: onlyIDs, scale: mapScale, decompose: decompose, asJSON: asJSON})
+		}
+		if set["map-scale"] || set["decompose"] {
+			return usagef("-map-scale and -decompose apply only to a .map output")
 		}
 		if strings.EqualFold(filepath.Ext(out), ".abc") {
 			onlyIDs, err := parseListFlag("-only", onlyStr)
@@ -810,8 +826,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// exportFormatExts lists the extensions export writes, the mesh formats and .abc.
-const exportFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz or .abc"
+// exportFormatExts lists the extensions export writes, the mesh formats, .abc and .map.
+const exportFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz, .abc or .map"
 
 // meshDropDiagnostics is an export-attribute-dropped warning for each thing scene.MeshFormatDrops says a format output of b leaves out.
 func meshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagnostic {
