@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"strconv"
 	"strings"
 )
 
@@ -43,6 +44,8 @@ type Frame struct {
 	// Phase and Invulnerable are what kiln framedata -sprite wrote: startup, active or recovery, and whether the frame is in an invulnerability window.
 	Phase        string `json:"phase,omitempty"`
 	Invulnerable bool   `json:"invulnerable,omitempty"`
+	// Duration is how long the frame shows in milliseconds when it has a time of its own, as an Aseprite frame has; 0 plays it for 1/fps.
+	Duration int `json:"duration,omitempty"`
 
 	// source is the index of the frame a FlipX frame draws, -1 for a rendered frame.
 	source int
@@ -87,8 +90,49 @@ type Atlas struct {
 	Points   []string      `json:"points,omitempty"`
 	Hitboxes []string      `json:"hitboxes,omitempty"`
 	Impostor *ImpostorInfo `json:"impostor,omitempty"`
+	// Tags, Slices and Layers carry an Aseprite file's frame tags, slices and layers as drawn (kiln aseprite import): Tags replace the tags clips make, and Slices join those points make.
+	Tags   []TagInfo   `json:"tags,omitempty"`
+	Slices []SliceInfo `json:"slices,omitempty"`
+	Layers []LayerInfo `json:"layers,omitempty"`
 	Renderer
 	Frames []Frame `json:"frames"`
+}
+
+// TagInfo is an Aseprite frame tag over the atlas's frames From to To, numbered from 0: its direction (forward, reverse, pingpong or pingpong_reverse), how many times it plays (0 when unspecified, which loops), and its colour (#rrggbbaa) and user data text.
+type TagInfo struct {
+	Name      string `json:"name"`
+	From      int    `json:"from"`
+	To        int    `json:"to"`
+	Direction string `json:"direction"`
+	Repeat    int    `json:"repeat,omitempty"`
+	Color     string `json:"color,omitempty"`
+	Data      string `json:"data,omitempty"`
+}
+
+// SliceInfo is an Aseprite slice: a named rectangle in the untrimmed cell that each key sets from its frame on.
+type SliceInfo struct {
+	Name  string     `json:"name"`
+	Color string     `json:"color,omitempty"`
+	Data  string     `json:"data,omitempty"`
+	Keys  []SliceKey `json:"keys"`
+}
+
+// SliceKey is a slice from Frame on: Bounds [x, y, w, h] in pixels of the untrimmed cell (0 by 0 hides it), and its 9-slice Center [x, y, w, h] and Pivot [x, y], relative to the bounds, when it has them.
+type SliceKey struct {
+	Frame  int     `json:"frame"`
+	Bounds [4]int  `json:"bounds"`
+	Center *[4]int `json:"center,omitempty"`
+	Pivot  *[2]int `json:"pivot,omitempty"`
+}
+
+// LayerInfo is an Aseprite layer as the file drew it: the group it is in, its opacity (0-255) and blend mode named as Aseprite's JSON export names them, and its colour and user data text.
+type LayerInfo struct {
+	Name      string `json:"name"`
+	Group     string `json:"group,omitempty"`
+	Opacity   int    `json:"opacity"`
+	BlendMode string `json:"blendMode"`
+	Color     string `json:"color,omitempty"`
+	Data      string `json:"data,omitempty"`
 }
 
 // Renderer is what rendered the sheet: Device is cpu (NSGo's software GPU, pixels bit-exact per GOARCH) or gpu (the hardware renderer, whose pixels depend on the GPU and driver), DeviceBackend and DeviceAdapter the GPU's API and name. A pipeline that caches or diffs sheets compares them before the pixels.
@@ -248,7 +292,7 @@ func Encode(a *Atlas, format string) ([]byte, error) {
 	return json.MarshalIndent(a, "", "  ")
 }
 
-// texturePacker writes a as TexturePacker's JSON Hash, the frames in the atlas's order: frame is the packed rectangle, spriteSourceSize its place in the cell (sourceSize) when trimmed, pivot the ground anchor as a fraction of the cell, shapes the -hitboxes as rectangles in -hitboxes order, and flipX marks a -mirror frame, whose other fields describe the stored picture, which sprite.LoadAtlas mirrors with the frame. An animated sheet also gets each frame's duration and one Aseprite frame tag per clip and direction in meta.frameTags, which NSGo Game's sprite.LoadAtlas turns into animations, playing once unless the clip loops. Each -points entry is an Aseprite slice in meta.slices with a key on every frame, whose bounds plus pivot is the point, which sprite.LoadAtlas turns into the frame's named point; a frame without the point gets a key without a pivot, which ends the one before.
+// texturePacker writes a as TexturePacker's JSON Hash, the frames in the atlas's order: frame is the packed rectangle, spriteSourceSize its place in the cell (sourceSize) when trimmed, pivot the ground anchor as a fraction of the cell, shapes the -hitboxes as rectangles in -hitboxes order, and flipX marks a -mirror frame, whose other fields describe the stored picture, which sprite.LoadAtlas mirrors with the frame. An animated sheet also gets each frame's duration and one Aseprite frame tag per clip and direction in meta.frameTags, which NSGo Game's sprite.LoadAtlas turns into animations, playing once unless the clip loops. Each -points entry is an Aseprite slice in meta.slices with a key on every frame, whose bounds plus pivot is the point, which sprite.LoadAtlas turns into the frame's named point; a frame without the point gets a key without a pivot, which ends the one before. A frame with a Duration of its own lists it, and an atlas with Tags, Slices and Layers (kiln aseprite import) writes them as Aseprite's JSON export does: its Tags in place of the clips' tags, its Slices after the points' and its Layers in meta.layers.
 func texturePacker(a *Atlas) ([]byte, error) {
 	type xy struct {
 		X float64 `json:"x"`
@@ -280,7 +324,9 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		From      int    `json:"from"`
 		To        int    `json:"to"`
 		Direction string `json:"direction"`
+		Color     string `json:"color,omitempty"`
 		Repeat    string `json:"repeat,omitempty"`
+		Data      string `json:"data,omitempty"`
 	}
 	type fbounds struct {
 		X float64 `json:"x"`
@@ -289,14 +335,24 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		H float64 `json:"h"`
 	}
 	type key struct {
-		Frame  int     `json:"frame"`
-		Bounds fbounds `json:"bounds"`
-		Pivot  *xy     `json:"pivot,omitempty"`
+		Frame  int      `json:"frame"`
+		Bounds fbounds  `json:"bounds"`
+		Center *fbounds `json:"center,omitempty"`
+		Pivot  *xy      `json:"pivot,omitempty"`
 	}
 	type slice struct {
 		Name  string `json:"name"`
 		Color string `json:"color"`
+		Data  string `json:"data,omitempty"`
 		Keys  []key  `json:"keys"`
+	}
+	type layer struct {
+		Name      string `json:"name"`
+		Group     string `json:"group,omitempty"`
+		Opacity   int    `json:"opacity"`
+		BlendMode string `json:"blendMode"`
+		Color     string `json:"color,omitempty"`
+		Data      string `json:"data,omitempty"`
 	}
 	type meta struct {
 		App         string        `json:"app"`
@@ -310,6 +366,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		Size        wh            `json:"size"`
 		Scale       string        `json:"scale"`
 		FrameTags   []tag         `json:"frameTags,omitempty"`
+		Layers      []layer       `json:"layers,omitempty"`
 		Slices      []slice       `json:"slices,omitempty"`
 		Impostor    *ImpostorInfo `json:"impostor,omitempty"`
 		Renderer
@@ -329,7 +386,10 @@ func texturePacker(a *Atlas) ([]byte, error) {
 			Pivot:            xy{f.PivotX, f.PivotY},
 			FlipX:            f.FlipX,
 		}
-		if f.tag != "" {
+		switch {
+		case f.Duration > 0:
+			tf.Duration = f.Duration
+		case f.tag != "":
 			tf.Duration = duration
 		}
 		if a.Trimmed {
@@ -355,7 +415,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		buf.Write(name)
 		buf.WriteString(": ")
 		buf.Write(body)
-		if f.tag != "" && duration > 0 {
+		if f.tag != "" && duration > 0 && len(a.Tags) == 0 {
 			if len(tags) == 0 || tags[len(tags)-1].Name != f.tag || tags[len(tags)-1].To != i-1 {
 				t := tag{Name: f.tag, From: i, Direction: "forward"}
 				if !f.loop {
@@ -365,6 +425,20 @@ func texturePacker(a *Atlas) ([]byte, error) {
 			}
 			tags[len(tags)-1].To = i
 		}
+	}
+	if len(a.Tags) > 0 {
+		tags = tags[:0]
+		for _, t := range a.Tags {
+			tt := tag{Name: t.Name, From: t.From, To: t.To, Direction: t.Direction, Color: t.Color, Data: t.Data}
+			if t.Repeat > 0 {
+				tt.Repeat = strconv.Itoa(t.Repeat)
+			}
+			tags = append(tags, tt)
+		}
+	}
+	var layers []layer
+	for _, l := range a.Layers {
+		layers = append(layers, layer(l))
 	}
 	var slices []slice
 	for _, name := range a.Points {
@@ -386,8 +460,26 @@ func texturePacker(a *Atlas) ([]byte, error) {
 			slices = append(slices, s)
 		}
 	}
+	for _, si := range a.Slices {
+		s := slice{Name: si.Name, Color: si.Color, Data: si.Data}
+		if s.Color == "" {
+			s.Color = "#0000ffff"
+		}
+		for _, k := range si.Keys {
+			b := k.Bounds
+			tk := key{Frame: k.Frame, Bounds: fbounds{float64(b[0]), float64(b[1]), float64(b[2]), float64(b[3])}}
+			if c := k.Center; c != nil {
+				tk.Center = &fbounds{float64(c[0]), float64(c[1]), float64(c[2]), float64(c[3])}
+			}
+			if p := k.Pivot; p != nil {
+				tk.Pivot = &xy{float64(p[0]), float64(p[1])}
+			}
+			s.Keys = append(s.Keys, tk)
+		}
+		slices = append(slices, s)
+	}
 	buf.WriteString("\n  },\n  \"meta\": ")
-	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, MotionAtlas: a.MotionAtlas, MotionRange: a.MotionRange, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
+	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, MotionAtlas: a.MotionAtlas, MotionRange: a.MotionRange, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Layers: layers, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
 	if err != nil {
 		return nil, err
 	}

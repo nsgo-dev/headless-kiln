@@ -13,8 +13,8 @@ func (f *File) Drawable(i int) bool {
 	return l.Type != LayerGroup && l.Flags&LayerReference == 0
 }
 
-// parents returns each layer's parent group, -1 at the top, from the layers' child levels.
-func (f *File) parents() []int {
+// Parents returns each layer's group as an index into Layers, -1 at the top level, from the layers' child levels.
+func (f *File) Parents() []int {
 	parent := make([]int, len(f.Layers))
 	var stack []int // stack[level] is the last layer seen at that level
 	for i, l := range f.Layers {
@@ -30,7 +30,7 @@ func (f *File) parents() []int {
 
 // VisibleLayers returns, for every layer, whether Aseprite draws it: a drawable layer that is visible inside visible groups.
 func (f *File) VisibleLayers() []bool {
-	parent := f.parents()
+	parent := f.Parents()
 	vis := make([]bool, len(f.Layers))
 	for i := range f.Layers {
 		v := f.Layers[i].Visible()
@@ -56,7 +56,7 @@ func (f *File) Render(frame int, draw []bool) (*image.NRGBA, error) {
 	if len(draw) != len(f.Layers) {
 		return nil, fmt.Errorf("aseprite: %d layer choices for %d layers", len(draw), len(f.Layers))
 	}
-	parent := f.parents()
+	parent := f.Parents()
 	children := make([][]int, len(f.Layers)+1) // the last holds the top level
 	for i, p := range parent {
 		if p < 0 {
