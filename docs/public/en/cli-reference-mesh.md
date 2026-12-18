@@ -1600,7 +1600,7 @@ kiln meshvcolor [flags] <input.glb>
 
 ## kiln meshboundsfix
 
-Audit and repair glTF POSITION and animation timestamp accessor min/max bounds with optional frustum-culling padding.
+Audit and repair glTF POSITION and animation timestamp accessor min/max bounds with optional frustum-culling padding, or with -anim compute culling bounds that hold every animation clip and write them for glTF and game engines.
 
 ```sh
 kiln meshboundsfix [flags] <input.glb>
@@ -1609,10 +1609,14 @@ kiln meshboundsfix [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-all` |  | recompute min/max for all numeric accessors, not only POSITION and animation input |
+| `-anim clips` |  | sample clips (all, or comma-separated names) with skins and morph targets posed and write bounds holding every pose: per clip and combined on the glTF scene's extras.kiln\_bounds in model space, per mesh node on its extras in node space |
 | `-check-only` |  | audit bounds without writing an output file and fail if any bounds are missing or stale |
+| `-engine engines` |  | with -anim: comma-separated engines to write the bounds for: godot (\<stem>.bounds.gd setting custom\_aabb, named in the model's .import), unreal (\<stem>.bounds.unreal.py setting the Skeletal Mesh bounds extensions) or unity (\<stem>.bounds.unity.json and KilnAnimBounds.cs setting SkinnedMeshRenderer.localBounds) |
+| `-fps N` | `30` | with -anim: samples per second N (1-240), besides every key time |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o path` |  | output GLB path (required unless -check-only) |
-| `-pad metres` |  | symmetric world-space padding in metres (>= 0) added to POSITION bounds for frustum-culling safety |
+| `-out-dir directory` |  | with -engine: directory for the engine files (default the directory of -o); a Godot .import always sits beside the model |
+| `-pad metres` |  | symmetric world-space padding in metres (>= 0) added to POSITION bounds for frustum-culling safety; with -anim it pads the animated bounds instead and POSITION bounds stay exact |
 
 ## kiln meshexplode
 
