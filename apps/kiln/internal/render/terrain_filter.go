@@ -114,7 +114,7 @@ func (c *TerrainTextureCache) filtered(base *texsample.Sampler, u, v gpu.Address
 		}
 		t.levels = []*texsample.Sampler{base}
 		for i := 1; i < len(levels); i++ {
-			img, err := texsample.DecodeKTX2(encoded, i)
+			img, err := ktx2.DecodeRGBA(encoded, i)
 			if err != nil {
 				return nil, err
 			}
