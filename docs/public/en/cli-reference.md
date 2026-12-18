@@ -3042,6 +3042,21 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size WxH` | `960x540` | viewport WxH the framing checks measure against, such as the size you will render at; nothing is rendered |
 
+## kiln assetgraph
+
+Map a project's asset dependency graph from its scenes, kiln sidecars, glTF files and pipelines, and report unused files, missing references, textures and materials stored twice and the size of every folder and root, as JSON or Graphviz DOT.
+
+```sh
+kiln assetgraph [flags] [dir]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-dot file` |  | also write the graph as Graphviz DOT to file |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-root file` |  | file or path.Match pattern, relative to the directory, that reachability starts from; repeatable (default every scene, cutscene and game.yaml) |
+| `-strict` |  | fail (exit 1) when a reference names a missing file |
+
 ## kiln preflight
 
 Validate a 3D model against game-engine budgets and optionally auto-fix issues.

@@ -277,6 +277,7 @@ type loadedTexture struct {
 	name      string
 	relPath   string
 	source    string // "file" or "glb"
+	index     int    // position in the glTF images array, for source "glb"
 	rawBytes  []byte
 	img       image.Image
 	format    string // "png" or "jpeg"
@@ -668,23 +669,27 @@ func extractGLBTextures(path string) ([]loadedTexture, error) {
 	if err != nil {
 		return nil, fmt.Errorf("media: read glb %s: %w", path, err)
 	}
+	return glbTextures(path, data, false)
+}
+
+// SplitGLB returns the JSON and BIN chunks of data, a binary glTF file read from path, which errors name; binChunk is nil when there is none.
+func SplitGLB(path string, data []byte) (jsonChunk, binChunk []byte, err error) {
 	if len(data) < 12 {
-		return nil, fmt.Errorf("media: %s is too short to be a GLB file", path)
+		return nil, nil, fmt.Errorf("media: %s is too short to be a GLB file", path)
 	}
 	magic := binary.LittleEndian.Uint32(data[0:4])
 	version := binary.LittleEndian.Uint32(data[4:8])
 	totalLen := binary.LittleEndian.Uint32(data[8:12])
 	if magic != glbMagic {
-		return nil, fmt.Errorf("media: %s is not a valid GLB file (bad magic 0x%08x)", path, magic)
+		return nil, nil, fmt.Errorf("media: %s is not a valid GLB file (bad magic 0x%08x)", path, magic)
 	}
 	if version != glbVersion {
-		return nil, fmt.Errorf("media: %s has unsupported GLB version %d (want 2)", path, version)
+		return nil, nil, fmt.Errorf("media: %s has unsupported GLB version %d (want 2)", path, version)
 	}
 	if int(totalLen) > len(data) {
-		return nil, fmt.Errorf("media: %s is truncated (header length %d > file size %d)", path, totalLen, len(data))
+		return nil, nil, fmt.Errorf("media: %s is truncated (header length %d > file size %d)", path, totalLen, len(data))
 	}
 
-	var jsonChunk, binChunk []byte
 	offset := 12
 	end := int(totalLen)
 	for offset+8 <= end {
@@ -692,7 +697,7 @@ func extractGLBTextures(path string) ([]loadedTexture, error) {
 		chunkType := binary.LittleEndian.Uint32(data[offset+4 : offset+8])
 		offset += 8
 		if chunkLen < 0 || offset+chunkLen > end {
-			return nil, fmt.Errorf("media: %s has truncated GLB chunk", path)
+			return nil, nil, fmt.Errorf("media: %s has truncated GLB chunk", path)
 		}
 		chunkData := data[offset : offset+chunkLen]
 		switch chunkType {
@@ -708,7 +713,42 @@ func extractGLBTextures(path string) ([]loadedTexture, error) {
 		offset += chunkLen
 	}
 	if jsonChunk == nil {
-		return nil, fmt.Errorf("media: %s is missing its GLB JSON chunk", path)
+		return nil, nil, fmt.Errorf("media: %s is missing its GLB JSON chunk", path)
+	}
+	return jsonChunk, binChunk, nil
+}
+
+// EmbeddedImage is one image a binary glTF file embeds, decoded.
+type EmbeddedImage struct {
+	// Index is the image's position in the glTF images array.
+	Index int
+	// Name is the image's name, made unique within the file, with the extension of its encoding.
+	Name string
+	// Format is the encoding image.Decode found, such as png or jpeg.
+	Format string
+	Image  image.Image
+	// Bytes is the size of the encoded image.
+	Bytes int64
+}
+
+// GLBImages decodes every image data, a binary glTF file read from path, embeds in its BIN chunk or a data URI, in image order; images kept in separate files, and those no registered image decoder reads (such as KTX2), are skipped.
+func GLBImages(path string, data []byte) ([]EmbeddedImage, error) {
+	textures, err := glbTextures(path, data, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]EmbeddedImage, len(textures))
+	for i, t := range textures {
+		out[i] = EmbeddedImage{Index: t.index, Name: t.name, Format: t.format, Image: t.img, Bytes: t.fileBytes}
+	}
+	return out, nil
+}
+
+// glbTextures decodes the images data embeds; skipUndecodable skips an image no decoder reads instead of failing.
+func glbTextures(path string, data []byte, skipUndecodable bool) ([]loadedTexture, error) {
+	jsonChunk, binChunk, err := SplitGLB(path, data)
+	if err != nil {
+		return nil, err
 	}
 
 	var doc glbDocument
@@ -742,6 +782,9 @@ func extractGLBTextures(path string) ([]loadedTexture, error) {
 		}
 
 		decodedImg, format, err := image.Decode(bytes.NewReader(raw))
+		if err != nil && skipUndecodable {
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("media: %s image[%d] decode: %w", path, i, err)
 		}
@@ -754,6 +797,7 @@ func extractGLBTextures(path string) ([]loadedTexture, error) {
 			name:      name,
 			relPath:   name,
 			source:    "glb",
+			index:     i,
 			rawBytes:  raw,
 			img:       decodedImg,
 			format:    format,

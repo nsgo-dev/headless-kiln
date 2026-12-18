@@ -617,6 +617,11 @@ func maudHasTexRef(raw json.RawMessage) bool {
 	return ref.Index != nil && *ref.Index >= 0
 }
 
+// MaterialSignature is the canonical JSON form AuditMaterialsGLB compares glTF materials by: the material object without its name, with omitted and explicit glTF defaults made equal. Texture indices stay as written, so a caller comparing materials across files replaces them first.
+func MaterialSignature(mat map[string]json.RawMessage) string {
+	return maudMaterialSignature(mat)
+}
+
 // maudMaterialSignature produces a canonical JSON string for a material with
 // its "name" field stripped and standard glTF 2.0 default values normalized, so
 // functionally identical materials match deterministically.

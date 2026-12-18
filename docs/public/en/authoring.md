@@ -1916,6 +1916,18 @@ What each step last built is kept in `.kiln-pipeline/<file name>.json` beside th
 
 `kiln check` takes several files or a directory, whose scene and model files it checks one by one, printing every finding and a total, or with `-json` one report with each file's outcome; it exits 1 when any file has an error.
 
+### Project asset graph
+
+`kiln assetgraph` maps which files of a project use which: NSGo Game's reference scanner reads the scenes, materials, cutscenes and other engine files, and kiln adds the strings naming files in its own formats, the buffers and images a `.glb` keeps outside itself, pipeline steps (an output depends on its inputs), sidecars (`<file>.import.yaml`, `<file>.gen.yaml`, `<scene>.lightmaps.yaml`, `kiln-asset.yaml`) and the `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` or `*.character.yaml` beside a model of the same name. A path in a scene or material is found from the referring file's folder or the nearest folder above it that has it, which covers both kiln's scene folder and NSGo Game's project root.
+
+```sh
+kiln assetgraph mygame
+kiln assetgraph mygame -root 'levels/*.scene.yaml' -dot out/assets.dot -json
+kiln assetgraph mygame -strict
+```
+
+Files no root reaches are unused; the roots are every scene, cutscene, `game.yaml` and Go file with `//go:embed` unless `-root` names others. A reference to a file that is not there is `missing-asset`, with the pipeline step or kiln source that would build it when there is one, and fails the run with `-strict`. Textures stored twice are found by decoded pixels, across image files and the images `.glb` files embed; materials by their parameters, glTF materials compared as `kiln mataudit` compares them with each texture standing for its pixels, and NSGo Game material files without their names. The report also sums each folder and everything each root reaches. Asset names a 2D scene's resolver looks up, such as a sprite's `atlas`, are names rather than paths, so their files show as unused unless a root reaches them another way.
+
 ## CAD files
 
 A CAD file (`*.cad.yaml`) declares a parametric, watertight polyhedral hard-surface assembly compiled by `kiln cad` into multi-part `.glb`, `.obj`, `.stl`, `.3mf`, `.step`, `.usda` or `.usdz` (use `kiln init -template cad` for a starter). Unlike voxel SDF sculpts, CAD solids keep exact double-precision polygonal faces, sharp crease edges, and deterministic manifold topology.
@@ -2666,7 +2678,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `camera-unknown` | scene | error | `-camera` names no camera: neither a camera object nor a model's glTF camera node. The message lists the camera ids. |
 | `build-failed` | build | error | Building an object failed; it is left out and the rest is built. |
 | `csg-failed` | build | error | A CSG boolean failed, on invalid input or over the complexity limit. |
-| `missing-asset` | build or anim | error or warning | A material, model or animation file does not exist, or, as a warning, a cutscene's sound or music `source`. |
+| `missing-asset` | build or anim or inspect | error or warning | A material, model or animation file does not exist, or, as a warning, a cutscene's sound or music `source` or any file a project references in `kiln assetgraph` (an error with `-strict`). |
 | `object-skipped` | build | info | An object left out of the build because of the error before it. |
 | `model-dropped-content` | build | info or warning | A glTF model contains content the renderer ignores (such as point/line primitives, a skin with joints outside `modelNode`, `KHR_lights_punctual` lights without `modelLights: true`, or an extension NSGo Game ignores, which `kiln mesh` and `kiln export` also drop). |
 | `model-material-converted` | build | info | A glTF model's materials were converted to metallic-roughness from another material model, such as `KHR_materials_pbrSpecularGlossiness`, so they approximate the original look. |
