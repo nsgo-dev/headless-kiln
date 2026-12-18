@@ -66,6 +66,7 @@ img, stats, err := sess.Render(cam)
 4. [生成式资产](generate.md)：由生成式服务产出的概念图、多视图和 3D 模型。
 5. [顶点动画贴图](vat.md)：为游戏着色器烘焙的蒙皮、形变和刚体动画。
 6. [八面体替身](impostors.md)：烘焙成替身贴图集的模型，以及绘制它们的着色器。
-7. [命令参考](cli-reference.md)：全部命令和参数。
+7. [伪室内](interiors.md)：房间贴图集和标记好的窗户，让建筑的每扇窗后都有一个房间。
+8. [命令参考](cli-reference.md)：全部命令和参数。
 
 示例 [`pelican`](../../../apps/kiln/examples/pelican/README.md) 和 [`hop`](../../../apps/kiln/examples/hop/README.md)（一个小型 2D 场景）完整演示了场景的写法。Kiln 以 [Apache-2.0 许可证](../../../LICENSE)开源。

@@ -1995,6 +1995,33 @@ kiln building [flags]
 | `-trim-color #rrggbb` |  | trim material base sRGB #rrggbb color (empty uses style default) |
 | `-width metres` | `8` | building footprint width along X in metres |
 
+## kiln interiormap
+
+Bake fake-interior room atlases and tag building windows with a room per window for an interior-mapping shader.
+
+```sh
+kiln interiormap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-atlas .png` |  | bake the room atlas to this .png, rooms across and variants down, with its grid in a .json beside it |
+| `-cell pixels` | `256` | room image width and height in pixels (16-1024) |
+| `-depth float` | `1` | room depth over its width (0.1-4), which the shader's room depth must match; the back wall fills 1/(1+2\*depth) of a cell |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-facade model` |  | building model or scene (such as kiln building output) whose glass faces become interior windows |
+| `-glass names` | `glass,emissive` | comma-separated glass material names whose outward vertical faces are windows |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit-ratio 0-1` | `0.35` | share of windows given a lit variant, 0-1, for night |
+| `-min-window metres` | `0.3` | smallest window width and height in metres; smaller glass stays glass |
+| `-o .glb` |  | tagged facade output .glb, with the windows in an "interior" material |
+| `-preview .png` |  | render the tagged facade with its rooms to this .png (needs -atlas and -facade) |
+| `-preview-size WxH` | `640x480` | preview WxH in pixels |
+| `-rooms rooms` | `4` | number of furnished rooms, the atlas columns (1-16) |
+| `-seed seed` | `1` | seed for the rooms and for which window shows which room |
+| `-style style` | `modern` | furniture style: medieval, modern, scifi, tavern |
+| `-variants modifiers` | `unlit,lit,lit+curtains,lit+occupied` | comma-separated atlas rows, each '+'-joined modifiers: lit or unlit, curtains or blinds, occupied or empty, warm or cool (with lit) |
+
 ## kiln dungeon
 
 Generate a procedural BSP or ASCII tilemap-to-3D game dungeon level.
