@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -20,8 +22,8 @@ import (
 
 var materialCommand = &command{
 	name:    "material",
-	args:    "[file.material.yaml]",
-	summary: "Render a standalone Blender-style shader ball preview of a *.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting",
+	args:    "[file.material.yaml | -export engines model.glb]",
+	summary: "Render a standalone Blender-style shader ball preview of a *.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting, or export a model's materials as engine-native assets",
 	define:  defineMaterial,
 }
 
@@ -68,6 +70,8 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		denoise      bool
 		asJSON       bool
 		device       string
+		exportStr    string
+		outDir       string
 	)
 	addDeviceFlag(fs, &device)
 	fs.Var(&sz, "size", "output preview size `WxH`")
@@ -91,9 +95,14 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.BoolVar(&denoise, "denoise", false, "apply edge-stopping denoiser (needs -renderer pathtrace)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&exportStr, "export", "", "export the materials of a .glb as native assets for the `engines` "+strings.Join(author.MaterialExportTargets, ", ")+" (comma-separated) instead of rendering a preview")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export: textures/, one directory per engine and materials.json (default out/<model>-materials)")
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["export"] || set["out-dir"] {
+			return runMaterialExport(a, set, exportStr, outDir, asJSON, args)
+		}
 		if presetStr != "" {
 			if len(args) != 0 {
 				return usagef("material with -preset takes no positional file argument, got %d", len(args))
@@ -368,6 +377,59 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+type materialExportResult struct {
+	result
+	*author.MaterialExportReport
+}
+
+// runMaterialExport is material -export: it writes the materials of one .glb as engine-native assets.
+func runMaterialExport(a *app, set map[string]bool, exportStr, outDir string, asJSON bool, args []string) error {
+	if exportStr == "" {
+		return usagef("-out-dir needs -export")
+	}
+	for name := range set {
+		if name != "export" && name != "out-dir" && name != "json" {
+			return usagef("-%s does not apply to -export", name)
+		}
+	}
+	if len(args) != 1 || !strings.EqualFold(filepath.Ext(args[0]), ".glb") {
+		return usagef("material -export takes one .glb model, got %d arguments", len(args))
+	}
+	var targets []string
+	for e := range strings.SplitSeq(exportStr, ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e == "" {
+			continue
+		}
+		if !slices.Contains(author.MaterialExportTargets, e) {
+			return usagef("-export %q: want one of %s", e, strings.Join(author.MaterialExportTargets, ", "))
+		}
+		targets = append(targets, e)
+	}
+	if len(targets) == 0 {
+		return usagef("-export names no engines")
+	}
+	if outDir == "" {
+		outDir = filepath.Join("out", sanitizeFilePart(strings.TrimSuffix(filepath.Base(args[0]), filepath.Ext(args[0])))+"-materials")
+	}
+	rep, err := author.ExportMaterials(args[0], author.MaterialExportOptions{Targets: targets, OutDir: outDir})
+	if err != nil {
+		return err
+	}
+	doc := materialExportResult{result: result{Version: jsonVersion, Command: "material"}, MaterialExportReport: &rep}
+	if !asJSON {
+		for _, m := range rep.Materials {
+			for _, as := range m.Assets {
+				fmt.Fprintf(a.stdout, "%s\t%s\t%s\n", m.Name, as.Target, filepath.Join(outDir, filepath.FromSlash(as.File)))
+			}
+		}
+		for _, n := range rep.Notes {
+			fmt.Fprintf(a.stdout, "note: %s\n", n)
+		}
+		fmt.Fprintf(a.stdout, "material export: %d material(s) for %s, wrote %d file(s) to %s\n", len(rep.Materials), strings.Join(rep.Targets, ", "), len(rep.Written), outDir)
+	}
+	return a.finish(asJSON, &doc, &doc.result)
 }
 
 func buildMaterialStageYAML(shape, relMat string) string {
