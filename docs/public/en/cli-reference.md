@@ -8900,8 +8900,8 @@ kiln smokesim [flags]
 | `-absorption float` | `12` | extinction per metre of one unit of density (> 0) |
 | `-atlas-format format` | `texturepacker` | atlas JSON format: texturepacker (JSON Hash with an Aseprite frame tag, which NSGo Game's sprite.LoadAtlas reads) or kiln |
 | `-boundary walls` | `open` | domain walls: open (gas leaves through every side) or closed |
-| `-buoyancy-density float` | `1` | upward force of smoke density (Blender's Buoyancy Density, >= 0) |
-| `-buoyancy-heat float` | `1` | upward force of heat (Blender's Buoyancy Heat, >= 0) |
+| `-buoyancy-density float` | `1` | upward force of smoke density (Blender's Buoyancy Density; negative sinks) |
+| `-buoyancy-heat float` | `1` | upward force of heat (Blender's Buoyancy Heat; negative sinks) |
 | `-burn float` | `0.75` | fuel burnt per second (Blender's Reaction Speed, >= 0) |
 | `-burst seconds` |  | stop emitting after this many seconds; 0 emits throughout |
 | `-cell-size pixels` | `128` | frame size in pixels along its longer side (8-1024); the other follows the domain's aspect |

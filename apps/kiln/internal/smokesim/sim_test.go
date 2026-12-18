@@ -176,6 +176,15 @@ func TestHotSmokeRises(t *testing.T) {
 	if c := centroidY(s); math.Abs(c-start) > 0.5 {
 		t.Fatalf("smoke without buoyancy moved from %g to %g", start, c)
 	}
+	// Negative buoyancy, Blender's heavy smoke, makes it sink.
+	o.BuoyancyDensity, o.BuoyancyHeat = -1, -1
+	s = newSim(t, o)
+	for range 16 {
+		s.Step()
+	}
+	if c := centroidY(s); !(c < start-0.5) {
+		t.Fatalf("smoke with negative buoyancy moved from %g to %g, want it to sink", start, c)
+	}
 }
 
 func TestFireGlowsOnlyWhereFuelBurns(t *testing.T) {
@@ -316,7 +325,6 @@ func TestValidateRejectsBadOptions(t *testing.T) {
 		"domain":    func(o *Options) { o.Domain[1] = 0 },
 		"boundary":  func(o *Options) { o.Boundary = "periodic" },
 		"iters":     func(o *Options) { o.PressureIters = 1000 },
-		"sinking":   func(o *Options) { o.BuoyancyHeat = -1 },
 		"cells":     func(o *Options) { o.Res, o.Domain = 128, [3]float64{1, 1, 1} },
 		"flow":      func(o *Options) { o.Flow = "water" },
 		"vorticity": func(o *Options) { o.Vorticity = -1 },
