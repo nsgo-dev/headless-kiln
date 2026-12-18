@@ -533,6 +533,7 @@ var (
 	meshlaunchrampCommand       = fromKit(meshl.MeshlaunchrampCommand)
 	meshlaunchsiteCommand       = fromKit(meshl.MeshlaunchsiteCommand)
 	meshlawnmowerCommand        = fromKit(meshl.MeshlawnmowerCommand)
+	meshletsCommand             = fromKit(meshl.MeshletsCommand)
 	meshlevelcrossingCommand    = fromKit(meshl.MeshlevelcrossingCommand)
 	meshlibraryCommand          = fromKit(meshl.MeshlibraryCommand)
 	meshlifeboatCommand         = fromKit(meshl.MeshlifeboatCommand)

@@ -18,6 +18,7 @@ var Commands = []*clikit.Command{
 	MeshlaunchrampCommand,
 	MeshlaunchsiteCommand,
 	MeshlawnmowerCommand,
+	MeshletsCommand,
 	MeshlevelcrossingCommand,
 	MeshlibraryCommand,
 	MeshlifeboatCommand,

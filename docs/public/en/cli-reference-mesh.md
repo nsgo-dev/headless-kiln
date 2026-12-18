@@ -1536,6 +1536,24 @@ kiln meshoptimize [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 
+## kiln meshlets
+
+Split every triangle primitive into mesh-shader meshlets with bounding spheres and backface cones, optionally a Nanite-style cluster LOD DAG, in a \<model>.meshlets.json sidecar.
+
+```sh
+kiln meshlets [flags] <model.glb|.gltf>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-colors file` |  | also write a copy of the model coloured by meshlet to this GLB file |
+| `-cone-weight float` | `0.25` | 0-1: favour normal coherence (tighter culling cones) over spatial compactness |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lod` |  | also build a cluster LOD DAG: groups simplified by half with locked borders, with per-cluster and parent errors for watertight cuts |
+| `-max-triangles N` | `124` | triangles per meshlet N, a multiple of 4 (4-512) |
+| `-max-vertices N` | `64` | vertices per meshlet N (3-256) |
+| `-o file` |  | sidecar JSON file (default \<model>.meshlets.json) |
+
 ## kiln meshinst
 
 Create a zero-duplication multi-node instanced GLB scene from a JSON/CSV transform list or procedural layout.
