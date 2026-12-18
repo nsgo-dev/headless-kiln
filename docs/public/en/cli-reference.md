@@ -2229,10 +2229,10 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle, idle\_alt, crouch, sit, talk, sleep or patrol\_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute or pickup\_ground with gameplay clip events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle, idle\_alt, crouch, sit, talk, sleep or patrol\_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute or pickup\_ground with gameplay clip events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|springs|graph|face <model.glb>
+kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face <model.glb>
 ```
 
 | Flag | Default | Description |
@@ -2247,6 +2247,7 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|cr
 | `-blend seconds` |  | loop or join: seconds to ease into the first pose or overlap with the next clip (default a quarter of the shorter length) |
 | `-bounce metres` |  | walk, run: metres the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running) |
 | `-cadence steps` |  | walk, run: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
+| `-chain names` |  | aimoffset: comma-separated bone names that turn, from the torso to the aim bone, then any followers such as an upper arm holding a weapon, which take the whole turn (default the humanoid's spine, chest, upper chest, neck and head) |
 | `-clear` |  | events: remove all existing events before applying -add or -auto-footsteps |
 | `-clip name` |  | mirror, reverse, retime, loop, join, layer, mix, curve, constrain, rootmotion, speedcurve: the rig's clip name to edit |
 | `-clips names` | `all` | database: comma-separated clip names to index, or all; blend2d: weighted \`clip:weight\` pairs (2-4 clips), e.g. walk\_fwd:0.5,walk\_left:0.5 |
@@ -2260,7 +2261,7 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|cr
 | `-duration seconds` | `4` | idle: seconds, holding two breaths and one weight shift; idle\_alt, crouch, sit, talk, sleep, patrol\_look: loop seconds; attack, attack1, attack2, hit, cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute, pickup\_ground: seconds (scaled with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays |
 | `-ease-in seconds` |  | layer, mix: overlay ease-in duration in seconds |
 | `-ease-out seconds` |  | layer, mix: overlay ease-out duration in seconds |
-| `-engine engines` |  | import-settings: comma-separated engines: unity (\<stem>.import.unity.yaml, a ModelImporter fragment for the model's .meta), unreal (\<stem>.import.unreal.json and the editor .py that applies it), godot (the model's .import, and \<stem>.import.gd when a ground root bone carries travel) or nsgo (the model's NSGo Game import sidecar) |
+| `-engine engines` |  | import-settings: comma-separated engines: unity (\<stem>.import.unity.yaml, a ModelImporter fragment for the model's .meta), unreal (\<stem>.import.unreal.json and the editor .py that applies it), godot (the model's .import, and \<stem>.import.gd when a ground root bone carries travel) or nsgo (the model's NSGo Game import sidecar); aimoffset: the one engine the clips and blend space are written for: nsgo (default, \<stem>.aimoffset.animgraph.yaml), unreal (\<stem>.aimoffset.py, building an Aim Offset), unity (\<stem>.aimoffset.unity.yaml, an additive layer's 2D Freeform Cartesian blend tree) or godot (\<stem>.aimoffset.tres, an AnimationNodeBlendSpace2D) |
 | `-envelope t0:w0,t1:w1,...` |  | curve: piecewise-linear time envelope t0:w0,t1:w1,... scaling pose deltas from rest pose |
 | `-export unity` |  | events: write the clips' events for an engine's importer to -o instead of editing them: unity (a ModelImporter clipAnimations fragment for the model's .meta), unreal (a sidecar JSON and the editor Python script that applies it) or godot (an AnimationLibrary .tres); every clip, or the -clip one |
 | `-expressions file` |  | bake morph.\<name> tracks from an animation YAML file over the output, or alone with clip face |
@@ -2296,8 +2297,10 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|cr
 | `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |
 | `-offset seconds` |  | layer, mix: overlay start time in seconds |
 | `-overlay name` |  | layer, mix: overlay clip name layered onto -clip |
+| `-pitch min:max:step` | `-60:60:30` | aimoffset: the grid's pitch angles, min:max:step degrees or one angle, positive looking up |
 | `-platform-anim file` |  | walk, run: timeline cutscene file carrying the rig with the rigid motion of -ground |
 | `-points u:s` |  | speedcurve (-curve custom): comma-separated u:s control points from 0 to 1, e.g. 0:0,0.3:0.6,0.5:0.65,1:1 |
+| `-ref name` | `idle` | aimoffset: reference pose the grid turns and its clips add to, a clip name with an optional @seconds, or rest |
 | `-remove names` |  | events: comma-separated event names to remove |
 | `-repeat repeats` | `1` | layer, mix: number of consecutive overlay repeats |
 | `-root-bone name` | `Root` | rootmotion (-mode extract): target skeleton root bone name (created above hips if absent) |
@@ -2323,6 +2326,8 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|cr
 | `-travel-speed m/s` |  | walk, run: target ground speed in m/s before in-place removal, instead of -stride; optionally set -cadence |
 | `-trim start,end` |  | retime: start,end seconds of the clip to keep (default all of it) |
 | `-weight 0..1` | `1` | layer, mix: layer influence in 0..1 |
+| `-weights shares` |  | aimoffset: comma-separated shares of the turn for the aim bones, normalised, one per aim bone, the -chain bones after them following (default equal shares for the leading bones each of which descends from the one before) |
+| `-yaw min:max:step` | `-90:90:45` | aimoffset: the grid's yaw angles, min:max:step degrees or one angle, positive turning to the character's left |
 
 ## kiln cloth-separate
 

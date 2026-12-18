@@ -23,8 +23,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|springs|graph|face <model.glb>",
-	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face <model.glb>",
+	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -109,6 +109,7 @@ type clipResult struct {
 	MotionSearch *anim.MotionSearchReport   `json:"motionSearch,omitempty"`
 	Events       *anim.ClipEventsReport     `json:"events,omitempty"`
 	Blend2D      *anim.Blend2DReport        `json:"blend2d,omitempty"`
+	AimOffset    *aimOffsetReport           `json:"aimOffset,omitempty"`
 	// Import is what clip import-settings found and wrote.
 	Import *importSettingsReport `json:"import,omitempty"`
 	Graph  *anim.GraphReport     `json:"graph,omitempty"`
@@ -136,6 +137,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		rmf                               rootMotionFlags
 		mmf                               motionMatchFlags
 		evf                               clipEventsFlags
+		aof                               aimOffsetFlags
 		importEngines                     string
 		asJSON                            bool
 	)
@@ -167,7 +169,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	rmf.register(fs)
 	mmf.register(fs)
 	evf.register(fs)
-	fs.StringVar(&importEngines, "engine", "", "import-settings: "+importEnginesUsage)
+	aof.register(fs)
+	fs.StringVar(&importEngines, "engine", "", "import-settings: "+importEnginesUsage+"; aimoffset: the one engine the clips and blend space are written for: nsgo (default, <stem>.aimoffset.animgraph.yaml), unreal (<stem>.aimoffset.py, building an Aim Offset), unity (<stem>.aimoffset.unity.yaml, an additive layer's 2D Freeform Cartesian blend tree) or godot (<stem>.aimoffset.tres, an AnimationNodeBlendSpace2D)")
 	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing")
 	fs.Float64Var(&e.Match, "match", 0, "join: search up to `seconds` into the next clip for the closest pose and motion, trimming earlier keys and events")
 	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
@@ -256,6 +259,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if op == clipImportSettings {
 			return runClipImportSettings(a, fs, in, importEngines, asJSON)
+		}
+		if op == clipAimOffset {
+			return aof.run(a, fs, in, out, mapFile, importEngines, asJSON)
 		}
 		if op == anim.ClipEvents || op == anim.ClipBlend2D {
 			return evf.run(a, fs, op, in, out, name, src, mmf.clips, mapFile, fps, g.Duration, durationSet, asJSON)
