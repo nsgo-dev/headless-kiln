@@ -37,7 +37,7 @@ type MaterialExportOptions struct {
 	OutDir string
 }
 
-// MaterialExportReport is the summary ExportMaterials writes to materials.json; every path in it is relative to OutDir.
+// MaterialExportReport is the summary ExportMaterials writes to materials.json; the paths of assets and textures in it are relative to OutDir.
 type MaterialExportReport struct {
 	Model     string              `json:"model"`
 	OutDir    string              `json:"outDir"`
@@ -179,6 +179,11 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 		return MaterialExportReport{}, err
 	}
 	x := &matxExport{outDir: opts.OutDir, texDir: filepath.Join(opts.OutDir, "textures"), targets: texTargets, settings: map[string]TexSettingsTexture{}, images: map[string]image.Image{}}
+	for _, d := range append([]string{x.texDir}, targets...) {
+		if err := os.MkdirAll(filepath.Join(opts.OutDir, filepath.Base(d)), 0o755); err != nil {
+			return MaterialExportReport{}, err
+		}
+	}
 	if err := x.load(model); err != nil {
 		return MaterialExportReport{}, err
 	}
