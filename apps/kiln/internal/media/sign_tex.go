@@ -71,6 +71,8 @@ type SignTextureOptions struct {
 	FgColor  color.NRGBA
 	Emissive float64
 	Seed     int64
+	// DrawText, when set, draws the text in place of the built-in bitmap font: onto base and, when it is not nil, onto emis, inside rect.
+	DrawText func(base, emis *image.NRGBA, rect image.Rectangle, fg, shadow color.NRGBA)
 }
 
 // SignTextureSet holds synthesized display maps for a sign's front face.
@@ -389,7 +391,7 @@ func RenderSignTexture(opts SignTextureOptions) (SignTextureSet, error) {
 
 	text := strings.TrimSpace(opts.Text)
 	hasIcon := icon != SignIconNone
-	hasText := text != ""
+	hasText := text != "" || opts.DrawText != nil
 
 	var iconRect, textRect image.Rectangle
 	switch {
@@ -421,7 +423,10 @@ func RenderSignTexture(opts SignTextureOptions) (SignTextureSet, error) {
 	if hasIcon {
 		drawSignIcon(base, emis, iconRect, icon, fg, shadowCol)
 	}
-	if hasText {
+	switch {
+	case opts.DrawText != nil:
+		opts.DrawText(base, emis, textRect, fg, shadowCol)
+	case hasText:
 		drawSignText(base, emis, textRect, text, fg, shadowCol)
 	}
 

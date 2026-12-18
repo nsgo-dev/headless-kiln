@@ -3651,6 +3651,25 @@ kiln sign [flags]
 | `-type type` | `road-sign` | sign type: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone |
 | `-width width` |  | sign display width in meters (0 uses sign-type default) |
 
+## kiln localize
+
+Bake localized variants of a sign or text-bearing texture from CSV, gettext or XLIFF string tables.
+
+```sh
+kiln localize [flags] <file.localize.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-font file` |  | primary font file, or an embedded Go font (regular, bold, italic, bolditalic, mono, monobold), replacing the recipe's |
+| `-font-fallback file` |  | fallback font file for runes the fonts before it lack, after the recipe's; repeatable |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-locales locales` |  | comma-separated locales to bake, replacing the recipe's (default every locale of the tables) |
+| `-o directory` |  | output directory: \<locale>/\<name>.png (and .glb for a sign) and localize.json (required) |
+| `-overflow rule` |  | rule for every box whose text does not fit: fail or warn, replacing the recipe's |
+| `-spec` |  | print the \*.localize.yaml language reference and exit |
+| `-strings file` |  | string table file (.csv, .po, .xlf or .xliff) merged after the recipe's; repeatable |
+
 ## kiln emitter
 
 Generate game particle emitter definitions and baked preview VFX meshes.

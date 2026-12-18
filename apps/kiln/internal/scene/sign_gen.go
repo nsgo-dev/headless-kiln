@@ -2,6 +2,7 @@ package scene
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"math"
 	"strconv"
@@ -61,6 +62,8 @@ type SignSpec struct {
 	Width            float64 `json:"width,omitempty"`
 	Height           float64 `json:"height,omitempty"`
 	Seed             int64   `json:"seed,omitempty"`
+	// DrawText, when set, draws the display text in place of the built-in bitmap font, as media.SignTextureOptions.DrawText.
+	DrawText func(base, emis *image.NRGBA, rect image.Rectangle, fg, shadow color.NRGBA) `json:"-"`
 }
 
 // SignStats summarizes a generated procedural signage prop.
@@ -340,6 +343,7 @@ func BuildSign(spec SignSpec) (*Scene, SignStats, error) {
 		FgColor:  norm.fgNRGBA,
 		Emissive: norm.emissive,
 		Seed:     norm.seed,
+		DrawText: spec.DrawText,
 	})
 	if err != nil {
 		return nil, SignStats{}, fmt.Errorf("scene: sign texture: %w", err)
