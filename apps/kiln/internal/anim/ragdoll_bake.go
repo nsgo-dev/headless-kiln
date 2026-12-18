@@ -745,16 +745,11 @@ func newRagdollJoint(rj RagdollJoint, bodies []*ragdollSimBody, pi, ci int) (*ra
 	j.anchorP = rotateV3(quatConj64(qa), v3sub(rj.Anchor, v3From(a.Pos)))
 	j.anchorC = rotateV3(quatConj64(qb), v3sub(rj.Anchor, v3From(b.Pos)))
 	j.restRel = quatMul64(quatConj64(qa), qb).norm()
-	axA, axB := ragdollVec(rotateV3(quatConj64(qa), axis)), ragdollVec(rotateV3(quatConj64(qb), axis))
+	axA := ragdollVec(rotateV3(quatConj64(qa), axis))
 	switch rj.Type {
 	case RagdollHinge:
-		// A struct literal instead of NewHingeJoint, which reuses A's local axis for B (https://github.com/nsgo-dev/nsgo-game/issues/4031); Angle fixes the reference at rest.
-		j.hinge = &physics3d.HingeJoint{
-			BodyA: a, BodyB: b, LocalAnchorA: ragdollVec(j.anchorP), LocalAnchorB: ragdollVec(j.anchorC),
-			LocalAxisA: axA, LocalAxisB: axB,
-			EnableLimits: true, MinAngle: float32(j.hingeMin), MaxAngle: float32(j.hingeMax),
-		}
-		j.hinge.Angle()
+		j.hinge = physics3d.NewHingeJoint(a, b, ragdollVec(j.anchorP), ragdollVec(j.anchorC), axA)
+		j.hinge.EnableLimits, j.hinge.MinAngle, j.hinge.MaxAngle = true, float32(j.hingeMin), float32(j.hingeMax)
 	case RagdollConeTwist:
 		if j.swing2 < 0 || j.swing2 > math.Pi {
 			return nil, fmt.Errorf("joint %s has limits out of range", name)
