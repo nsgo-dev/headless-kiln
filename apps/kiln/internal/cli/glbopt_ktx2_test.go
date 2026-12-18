@@ -69,6 +69,16 @@ func TestGLBOptKTX2Textures(t *testing.T) {
 	if flat.Textures.Changed[0].Levels != 1 {
 		t.Errorf("-ktx2-mips=false wrote %d levels", flat.Textures.Changed[0].Levels)
 	}
+	// The box has a normal map but no metallic-roughness texture, so -specular-aa reports its material and writes the same file.
+	aa, aaBytes := run("aa.glb", "-texture-format", "ktx2", "-specular-aa")
+	if len(aa.Textures.SpecularAA) != 1 || aa.Textures.SpecularAA[0].Reason != "it has no metallic-roughness texture to carry the variance" || !bytes.Equal(aaBytes, ktxBytes) {
+		t.Errorf("-specular-aa: %+v", aa.Textures.SpecularAA)
+	}
+	for _, args := range [][]string{{"-specular-aa"}, {"-texture-format", "ktx2", "-ktx2-mips=false", "-specular-aa"}} {
+		if code, _, _ := runCapture(t, append([]string{"glbopt", in, "-o", filepath.Join(dir, "x.glb")}, args...)...); code != ExitUsage {
+			t.Errorf("%v: exit %d, want ExitUsage", args, code)
+		}
+	}
 	if code, _, _ := runCapture(t, "glbopt", in, "-o", filepath.Join(dir, "x.glb"), "-texture-format", "webp"); code != ExitUsage {
 		t.Errorf("-texture-format webp: exit %d, want ExitUsage", code)
 	}

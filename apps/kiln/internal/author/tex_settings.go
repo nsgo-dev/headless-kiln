@@ -111,6 +111,8 @@ type TexSettingsOptions struct {
 	Targets []TexTarget
 	// Preview encodes each texture in each target's format with NSGo Game's KTX2 encoder, decodes it back and records the PSNR.
 	Preview bool
+	// SpecularAA turns on each engine's import-time equivalent of kiln texmip -roughness-from-normal for every metallic-roughness texture with a normal map to pair (scene.GLBSpecularAAPairs), where the engine has one.
+	SpecularAA bool
 }
 
 // TexSettingsReport is what TexSettings found and wrote.
@@ -145,6 +147,9 @@ type TexSettingsTexture struct {
 	// Conflict says which roles the slots disagree on; the settings follow the color role when one slot is color, as NSGo Game's model packer does, else the normal role.
 	Conflict string             `json:"conflict,omitempty"`
 	Targets  []TexTargetSetting `json:"targets"`
+	// SpecularAANormal is the normal map file whose variance the engine is set to fold into this texture's roughness mips, with -specular-aa.
+	SpecularAANormal string `json:"specularAANormal,omitempty"`
+	specAANormalSize [2]int
 }
 
 // TexTargetSetting is a texture's format and size on one target.
@@ -187,11 +192,13 @@ func TexSettings(paths []string, opts TexSettingsOptions) (TexSettingsReport, er
 		return TexSettingsReport{}, err
 	}
 	rep := TexSettingsReport{Engine: engine, Targets: targets, Models: models, Textures: []TexSettingsTexture{}, Written: []string{}}
+	var specAANotes []string
 	for _, model := range models {
-		texs, skips, err := texSettingsCollect(model, targets, engine)
+		texs, skips, aaNotes, err := texSettingsCollect(model, targets, engine, opts.SpecularAA)
 		if err != nil {
 			return rep, err
 		}
+		specAANotes = append(specAANotes, aaNotes...)
 		rep.Skipped = append(rep.Skipped, skips...)
 		if opts.Preview {
 			for i := range texs {
@@ -213,7 +220,10 @@ func TexSettings(paths []string, opts TexSettingsOptions) (TexSettingsReport, er
 		}
 	}
 	slices.Sort(rep.Written)
-	rep.Notes = texSettingsNotes(engine, rep.Textures, targets)
+	rep.Notes = append(texSettingsNotes(engine, rep.Textures, targets), specAANotes...)
+	if opts.SpecularAA {
+		rep.Notes = append(rep.Notes, texSpecularAANotes(engine, rep.Textures)...)
+	}
 	return rep, nil
 }
 
@@ -251,19 +261,19 @@ func texSettingsModels(paths []string) ([]string, error) {
 	return out, nil
 }
 
-// texSettingsCollect finds the image files of the model and chooses each one's role and target settings.
-func texSettingsCollect(model string, targets []TexTarget, engine string) ([]TexSettingsTexture, []TexSettingsSkip, error) {
+// texSettingsCollect finds the image files of the model and chooses each one's role and target settings. With specAA it pairs metallic-roughness textures with their normal maps and returns a note for each material it could not pair.
+func texSettingsCollect(model string, targets []TexTarget, engine string, specAA bool) ([]TexSettingsTexture, []TexSettingsSkip, []string, error) {
 	glb, err := os.ReadFile(model)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	c, err := gtexUnpackGLB(glb)
 	if err != nil {
-		return nil, nil, fmt.Errorf("texsettings: %s: %w", model, err)
+		return nil, nil, nil, fmt.Errorf("texsettings: %s: %w", model, err)
 	}
 	images, err := gtexParseObjectArray(c.doc, "images")
 	if err != nil {
-		return nil, nil, fmt.Errorf("texsettings: %s: images: %w", model, err)
+		return nil, nil, nil, fmt.Errorf("texsettings: %s: images: %w", model, err)
 	}
 	uses := scene.GLBImageUses(c.doc, len(images))
 	files := make([]string, len(images))
@@ -287,7 +297,7 @@ func texSettingsCollect(model string, targets []TexTarget, engine string) ([]Tex
 		dir := strings.TrimSuffix(model, filepath.Ext(model)) + "_textures"
 		manifest, err := UnpackGLBTextures(model, dir)
 		if err != nil {
-			return nil, nil, fmt.Errorf("texsettings: %w", err)
+			return nil, nil, nil, fmt.Errorf("texsettings: %w", err)
 		}
 		for _, e := range manifest.Textures {
 			files[e.Index] = filepath.Join(dir, e.File)
@@ -300,7 +310,7 @@ func texSettingsCollect(model string, targets []TexTarget, engine string) ([]Tex
 		}
 		f, err := os.Open(file)
 		if err != nil {
-			return nil, nil, fmt.Errorf("texsettings: %s image %d: %w", model, i, err)
+			return nil, nil, nil, fmt.Errorf("texsettings: %s image %d: %w", model, i, err)
 		}
 		cfg, format, err := image.DecodeConfig(f)
 		f.Close()
@@ -321,7 +331,41 @@ func texSettingsCollect(model string, targets []TexTarget, engine string) ([]Tex
 		}
 		out = append(out, t)
 	}
-	return out, skips, nil
+	if !specAA {
+		return out, skips, nil, nil
+	}
+	pairs, mats := scene.GLBSpecularAAPairs(c.doc, len(images))
+	byImage := map[int]int{}
+	for i, t := range out {
+		byImage[t.Image] = i
+	}
+	var notes []string
+	for _, m := range mats {
+		reason := m.Reason
+		if reason == "" {
+			if _, ok := byImage[m.Normal]; !ok {
+				reason = "its normal image is not a PNG or JPEG file"
+			} else if _, ok := byImage[m.Roughness]; !ok {
+				reason = "its metallic-roughness image is not a PNG or JPEG file"
+			}
+		}
+		if reason != "" {
+			name := fmt.Sprintf("material %d", m.Material)
+			if m.Name != "" {
+				name += " (" + m.Name + ")"
+			}
+			notes = append(notes, fmt.Sprintf("specular AA: %s %s skipped: %s", model, name, reason))
+		}
+	}
+	for img, p := range pairs {
+		ri, rok := byImage[img]
+		ni, nok := byImage[p.Normal]
+		if rok && nok {
+			out[ri].SpecularAANormal = out[ni].File
+			out[ri].specAANormalSize = [2]int{out[ni].Width, out[ni].Height}
+		}
+	}
+	return out, skips, notes, nil
 }
 
 // texSlotRole is the role of one material slot named as in scene.GLBImageUse.Slots.

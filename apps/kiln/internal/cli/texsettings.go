@@ -27,11 +27,13 @@ func defineTexsettings(a *app, fs *flag.FlagSet) func(args []string) error {
 		engine     string
 		targetsStr string
 		preview    bool
+		specAA     bool
 		asJSON     bool
 	)
 	fs.StringVar(&engine, "engine", author.TexEngineNSGo, "`engine` to write settings for: nsgo (<tex>.import.yaml), unity (<tex>.meta), unreal (<model>_texsettings.py) or godot (<tex>.import)")
 	fs.StringVar(&targetsStr, "targets", author.DefaultTexTargets, "per-platform `formats` as name=format[:maxSize] pairs, names desktop and mobile, formats rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc")
 	fs.BoolVar(&preview, "preview", false, "encode each texture in each target format with NSGo Game's KTX2 encoder and report the PSNR")
+	fs.BoolVar(&specAA, "specular-aa", false, "turn on the engine's import-time specular anti-aliasing for each metallic-roughness texture with a normal map: Godot's roughness/mode and roughness/src_normal (needs a project.godot above the textures), Unreal's composite texture (CompositeTexture, CompositeTextureMode); NSGo Game and Unity have none and get a note")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -46,7 +48,7 @@ func defineTexsettings(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !slices.Contains(author.TexEngines, engine) {
 			return usagef("-engine must be one of %s, got %q", strings.Join(author.TexEngines, ", "), engine)
 		}
-		rep, err := author.TexSettings(args, author.TexSettingsOptions{Engine: engine, Targets: targets, Preview: preview})
+		rep, err := author.TexSettings(args, author.TexSettingsOptions{Engine: engine, Targets: targets, Preview: preview, SpecularAA: specAA})
 		if err != nil {
 			return err
 		}

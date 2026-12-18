@@ -561,7 +561,7 @@ func (f *budgetFitter) textures(pass int) error {
 		f.mark(bfStepTextures, why)
 		return nil
 	}
-	out, _, _, err := scene.CompactGLBTextures(f.data, scene.TextureCompactOptions{MaxSize: size, Format: scene.TextureFormatKeep})
+	out, _, _, _, err := scene.CompactGLBTextures(f.data, scene.TextureCompactOptions{MaxSize: size, Format: scene.TextureFormatKeep})
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepTextures, err)
 	}

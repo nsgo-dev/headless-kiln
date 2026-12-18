@@ -342,3 +342,72 @@ func TestParseTexTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestTexSettingsSpecularAA(t *testing.T) {
+	read := func(p string) string {
+		t.Helper()
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	hasNote := func(rep TexSettingsReport, sub string) bool {
+		return slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.Contains(n, sub) })
+	}
+	t.Run("godot", func(t *testing.T) {
+		dir := t.TempDir()
+		glb := texSettingsTestGLB(t, dir)
+		plain := texSettingsRun(t, glb, TexSettingsOptions{Engine: TexEngineGodot})
+		if s := read(plain.Textures[2].File + ".import"); strings.Contains(s, "roughness/") {
+			t.Fatalf("roughness settings without -specular-aa:\n%s", s)
+		}
+		rep := texSettingsRun(t, glb, TexSettingsOptions{Engine: TexEngineGodot, SpecularAA: true})
+		if !hasNote(rep, "no project.godot above") || strings.Contains(read(rep.Textures[2].File+".import"), "roughness/") {
+			t.Fatalf("without a project: notes %q", rep.Notes)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "project.godot"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		rep = texSettingsRun(t, glb, TexSettingsOptions{Engine: TexEngineGodot, SpecularAA: true})
+		orm, normal := rep.Textures[2], rep.Textures[1]
+		if orm.SpecularAANormal != normal.File {
+			t.Fatalf("orm pairs with %q, want %q", orm.SpecularAANormal, normal.File)
+		}
+		rel, _ := filepath.Rel(dir, normal.File)
+		want := "roughness/mode=3\nroughness/src_normal=\"res://" + filepath.ToSlash(rel) + "\"\n"
+		if s := read(orm.File + ".import"); !strings.Contains(s, want) {
+			t.Fatalf("orm .import lacks %q:\n%s", want, s)
+		}
+		if s := read(normal.File + ".import"); strings.Contains(s, "roughness/") {
+			t.Fatalf("normal .import:\n%s", s)
+		}
+	})
+	t.Run("unreal", func(t *testing.T) {
+		glb := texSettingsTestGLB(t, t.TempDir())
+		plain := texSettingsRun(t, glb, TexSettingsOptions{Engine: TexEngineUnreal})
+		if strings.Contains(read(plain.Written[0]), "COMPOSITES") {
+			t.Fatal("composites without -specular-aa")
+		}
+		rep := texSettingsRun(t, glb, TexSettingsOptions{Engine: TexEngineUnreal, SpecularAA: true})
+		s := read(rep.Written[0])
+		for _, want := range []string{
+			"COMPOSITES = {\n    \"tex_02_orm\": \"tex_01_normal\",\n}",
+			`asset.set_editor_property("composite_texture", normal_asset)`,
+			"unreal.CompositeTextureMode.CTM_NORMAL_ROUGHNESS_TO_GREEN",
+			"apply_composites()",
+		} {
+			if !strings.Contains(s, want) {
+				t.Errorf("script lacks %q:\n%s", want, s)
+			}
+		}
+	})
+	for engine, sub := range map[string]string{TexEngineNSGo: "NSGo Game's image import settings have no", TexEngineUnity: "Unity's TextureImporter cannot"} {
+		t.Run(engine, func(t *testing.T) {
+			rep := texSettingsRun(t, texSettingsTestGLB(t, t.TempDir()), TexSettingsOptions{Engine: engine, SpecularAA: true})
+			if !hasNote(rep, sub) {
+				t.Fatalf("notes %q", rep.Notes)
+			}
+		})
+	}
+}

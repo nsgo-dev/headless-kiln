@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/ktx2"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -133,5 +135,83 @@ func TestTexMipErrors(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{"texmip", "-in", filepath.Join(dir, "missing.png"), "-out-dir", dir}, strings.NewReader(""), &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("expected ExitFailed for missing input file, got %d", code)
+	}
+}
+
+func TestTexMipRoughnessFromNormal(t *testing.T) {
+	dir := t.TempDir()
+	ormPath := filepath.Join(dir, "orm.png")
+	orm := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	normal := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	for y := range 16 {
+		for x := range 16 {
+			orm.SetNRGBA(x, y, color.NRGBA{255, 100, 0, 255})
+			nx := uint8(165)
+			if (x+y)%2 == 1 {
+				nx = 90
+			}
+			normal.SetNRGBA(x, y, color.NRGBA{nx, 128, 249, 255})
+		}
+	}
+	normalPath := filepath.Join(dir, "normal.png")
+	for p, img := range map[string]*image.NRGBA{ormPath: orm, normalPath: normal} {
+		if err := media.WritePNG(p, img); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ktx2Path := filepath.Join(dir, "orm.ktx2")
+	outDir := filepath.Join(dir, "mips")
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"texmip", "-in", ormPath, "-roughness-from-normal", normalPath, "-out-dir", outDir, "-o", ktx2Path, "-json"}, strings.NewReader(""), &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stderr.String(), stdout.String())
+	}
+	var doc tmipResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.SRGB || doc.RoughnessChannel != "g" || doc.KTX2 != ktx2Path || doc.LevelCount != 5 || doc.Levels[0].RoughnessRaise != 0 || doc.Levels[1].RoughnessRaise <= 0 {
+		t.Fatalf("unexpected report: %+v", doc.TexMipReport)
+	}
+	data, err := os.ReadFile(ktx2Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, lvl := range doc.Levels {
+		f, err := os.Open(filepath.Join(outDir, lvl.Filename))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, _, err := image.Decode(f)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := ktx2.DecodeRGBA(data, lvl.Level)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, g, _, _ := want.At(0, 0).RGBA()
+		wantG := uint8(g >> 8)
+		if d := int(got.Pix[1]) - int(wantG); d < -2 || d > 2 {
+			t.Fatalf("level %d: KTX2 roughness %d, PNG %d", lvl.Level, got.Pix[1], wantG)
+		}
+		if lvl.Level > 0 && wantG <= 100 {
+			t.Fatalf("level %d roughness %d not raised", lvl.Level, wantG)
+		}
+	}
+
+	for _, args := range [][]string{
+		{"-o", filepath.Join(dir, "x.png")},
+		{"-o", ktx2Path, "-channel", "x"},
+		{"-o", ktx2Path, "-strength", "-1"},
+		{"-o", ktx2Path, "-roughness-from-normal", normalPath, "-normal-map"},
+		{"-o", ktx2Path, "-max-levels", "2"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := Run(append([]string{"texmip", "-in", ormPath}, args...), strings.NewReader(""), &stdout, &stderr); code == ExitOK {
+			t.Fatalf("%v: exit 0", args)
+		}
 	}
 }
