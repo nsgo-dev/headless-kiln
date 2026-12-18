@@ -69,6 +69,7 @@ type vectorfieldResult struct {
 func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		resStr, boundsStr, windStr, meshPath, formatStr, previewAxis, out string
+		fromSmoke                                                         string
 		vortices, attractors, repulsors                                   multiFlag
 		curl                                                              vectorfield.Curl
 		falloff, strength                                                 float64
@@ -86,6 +87,7 @@ func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&repulsors, "repulsor", "repulsor `cx,cy,cz,speed,radius`: an attractor pushing away; repeatable")
 	fs.StringVar(&meshPath, "mesh", "", "obstacle `file` (.glb, .gltf, .obj, .stl or scene): the field flows around it, tangent at its surface and unchanged beyond -falloff, zero inside")
 	fs.Float64Var(&falloff, "falloff", 0, "distance in `metres` over which the mesh's deflection fades (default a fifth of the mesh's longest side)")
+	fs.StringVar(&fromSmoke, "from-smokesim", "", "bake the velocity of a kiln smokesim -volume `directory` (its first frame) or of one of its velocity files, at its own grid and bounds, instead of sampling sources")
 	fs.Float64Var(&strength, "strength", 1, "`factor` multiplying the whole field, or with -normalize its largest speed")
 	fs.BoolVar(&normalize, "normalize", false, "scale the field so its largest speed is -strength")
 	fs.StringVar(&formatStr, "format", "fga,vf,slices-png", "comma-separated `outputs`: "+strings.Join(vectorfieldFormats, ", "))
@@ -121,8 +123,18 @@ func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 				f.Attractors = append(f.Attractors, vectorfield.Attractor{Center: vectorfield.Vec(v[0:3]), Strength: l.sign * v[3], Radius: v[4]})
 			}
 		}
-		if f.Curl.Strength == 0 && len(f.Vortices) == 0 && len(f.Attractors) == 0 && f.Wind == (vectorfield.Vec{}) {
-			return usagef("nothing to sample: give -curl, -vortex, -attractor, -repulsor or -wind")
+		if fromSmoke != "" {
+			var clash []string
+			fs.Visit(func(fl *flag.Flag) {
+				if slices.Contains([]string{"resolution", "bounds", "wind", "curl", "curl-scale", "octaves", "seed", "vortex", "attractor", "repulsor", "mesh", "falloff"}, fl.Name) {
+					clash = append(clash, "-"+fl.Name)
+				}
+			})
+			if len(clash) > 0 {
+				return usagef("-from-smokesim takes its grid and velocity from the volume, so it cannot be combined with %s", strings.Join(clash, ", "))
+			}
+		} else if f.Curl.Strength == 0 && len(f.Vortices) == 0 && len(f.Attractors) == 0 && f.Wind == (vectorfield.Vec{}) {
+			return usagef("nothing to sample: give -curl, -vortex, -attractor, -repulsor, -wind or -from-smokesim")
 		}
 		if !(strength > 0) || math.IsInf(strength, 0) {
 			return usagef("-strength must be positive, got %v", strength)
@@ -194,18 +206,34 @@ func defineVectorfield(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			f.Obstacle = &vectorfield.Obstacle{Falloff: falloff, Nearest: sdf.Nearest}
 		}
-		if err := f.Validate(); err != nil {
-			return usagef("%v", err)
-		}
-		dims, err := parseVectorfieldResolution(resStr, lo, hi)
-		if err != nil {
-			return usagef("-resolution: %v", err)
+		var g *vectorfield.Grid
+		var dims [3]int
+		if fromSmoke != "" {
+			if g, err = loadSmokeVelocity(fromSmoke); err != nil {
+				return err
+			}
+			dims, lo, hi = g.Dims, g.Min, g.Max
+			stem = sanitizeFilePart(filepath.Base(filepath.Clean(fromSmoke)))
+			if st, err := os.Stat(fromSmoke); err == nil && !st.IsDir() {
+				stem = sanitizeFilePart(filepath.Base(filepath.Dir(filepath.Clean(fromSmoke))))
+			}
+			stem += "-vectorfield"
+			if !normalize {
+				g.Scale(strength)
+			}
+		} else {
+			if err := f.Validate(); err != nil {
+				return usagef("%v", err)
+			}
+			if dims, err = parseVectorfieldResolution(resStr, lo, hi); err != nil {
+				return usagef("-resolution: %v", err)
+			}
+			g = vectorfield.Sample(f, dims, lo, hi)
 		}
 		if out == "" {
 			out = filepath.Join("out", stem)
 		}
 
-		g := vectorfield.Sample(f, dims, lo, hi)
 		maxMag := g.MaxMagnitude()
 		if normalize && maxMag > 0 {
 			g.Scale(strength / maxMag)
