@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"maps"
 	"math"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -129,7 +131,6 @@ type DirtyVCReport struct {
 	MaxTone        float64 `json:"maxTone"`
 	MeanTone       float64 `json:"meanTone"`
 	Primitives     int     `json:"primitives,omitempty"`
-	Unmatched      int     `json:"unmatched,omitempty"`
 	Bake           string  `json:"bake,omitempty"`
 	BakeSize       int     `json:"bakeSize,omitempty"`
 	BakedTexels    int     `json:"bakedTexels,omitempty"`
@@ -145,7 +146,7 @@ func DirtyVertexColorsGLB(inPath, outPath string, opts DirtyVCOptions) (DirtyVCR
 	if err != nil {
 		return DirtyVCReport{}, fmt.Errorf("dirtyvc: load %s: %w", inPath, err)
 	}
-	parts, bMin, bMax, totalVerts := vbakCollectParts(built)
+	parts, _, _, totalVerts := vbakCollectParts(built)
 	rep := DirtyVCReport{Input: inPath, Output: outPath, Mode: string(opts.Mode), Attr: opts.Attr, Vertices: totalVerts}
 	if len(parts) == 0 || totalVerts == 0 {
 		return rep, errors.New("dirtyvc: the model has no mesh vertices")
@@ -179,10 +180,13 @@ func DirtyVertexColorsGLB(inPath, outPath string, opts DirtyVCOptions) (DirtyVCR
 		rep.Bake, rep.BakeSize, rep.BakedTexels, rep.PartsWithoutUV = opts.BakePath, opts.BakeSize, texels, noUV
 	}
 
-	if opts.Attr == "" {
-		for _, pd := range parts {
+	for _, pd := range parts {
+		if opts.Attr == "" {
 			dvcWriteColors(pd, tones, opts.Mode)
+			continue
 		}
+		dvcWriteAttr(pd, tones, opts.Attr)
+		rep.Primitives++
 	}
 	var anims []scenemodel.GLBAnimation
 	clips, _ := scene.ModelClips(built, 30)
@@ -192,20 +196,6 @@ func DirtyVertexColorsGLB(inPath, outPath string, opts DirtyVCOptions) (DirtyVCR
 	data, _, err := scene.ExportGLB(built, anims)
 	if err != nil {
 		return rep, fmt.Errorf("dirtyvc: export %s: %w", outPath, err)
-	}
-	if opts.Attr != "" {
-		diagLen := vbakVecLen(vbakVecSub(bMax, bMin))
-		lookup := newDvcLookup(pos, max(1e-5*diagLen, 2*vbakWeldTol))
-		data, rep.Primitives, err = scene.SetVertexScalarAttributeGLB(data, opts.Attr, func(p [3]float64) float32 {
-			if id, ok := lookup.find(p); ok {
-				return float32(tones[id])
-			}
-			rep.Unmatched++
-			return 0.5
-		})
-		if err != nil {
-			return rep, fmt.Errorf("dirtyvc: attribute %s: %w", opts.Attr, err)
-		}
 	}
 	if err := vbakWriteAtomic(outPath, data); err != nil {
 		return rep, fmt.Errorf("dirtyvc: write %s: %w", outPath, err)
@@ -305,6 +295,20 @@ func dvcWriteColors(pd vbakPartData, tones []float64, mode DirtyVCMode) {
 	}
 }
 
+// dvcWriteAttr stores each vertex's tone in the part's FLOAT SCALAR attribute name, which the export writes beside COLOR_0.
+func dvcWriteAttr(pd vbakPartData, tones []float64, name string) {
+	m := &pd.part.Mesh
+	vals := make([]float32, len(m.Positions))
+	for vi := range vals {
+		vals[vi] = float32(tones[pd.weldedIDs[vi]])
+	}
+	m.Custom = maps.Clone(m.Custom)
+	if m.Custom == nil {
+		m.Custom = map[string]render3d.VertexAttribute{}
+	}
+	m.Custom[name] = render3d.VertexAttribute{Format: render3d.VertexAttributeFloat, Components: 1, Data: vals}
+}
+
 // dvcBake rasterizes the tones through each part's UV0 into a grayscale PNG, pads the islands so mipmaps do not pull in the background, and fills the rest with mid grey.
 func dvcBake(parts []vbakPartData, tones []float64, path string, size int) (int, int, error) {
 	acc := make([]float64, size*size)
@@ -353,46 +357,6 @@ func dvcBake(parts []vbakPartData, tones []float64, path string, size int) (int,
 		}
 	}
 	return texels, noUV, media.WritePNG(path, gray)
-}
-
-type dvcCell struct{ x, y, z int64 }
-
-// dvcLookup finds the welded vertex nearest a position within tol, so exported vertices map back to the tones computed on the welded mesh despite float32 transform rounding.
-type dvcLookup struct {
-	tol   float64
-	cells map[dvcCell][]int
-	pos   [][3]float64
-}
-
-func newDvcLookup(pos [][3]float64, tol float64) *dvcLookup {
-	l := &dvcLookup{tol: tol, cells: make(map[dvcCell][]int), pos: pos}
-	for i, p := range pos {
-		c := l.cell(p)
-		l.cells[c] = append(l.cells[c], i)
-	}
-	return l
-}
-
-func (l *dvcLookup) cell(p [3]float64) dvcCell {
-	return dvcCell{int64(math.Floor(p[0] / l.tol)), int64(math.Floor(p[1] / l.tol)), int64(math.Floor(p[2] / l.tol))}
-}
-
-func (l *dvcLookup) find(p [3]float64) (int, bool) {
-	c := l.cell(p)
-	best, bestD := -1, l.tol*l.tol
-	for dx := int64(-1); dx <= 1; dx++ {
-		for dy := int64(-1); dy <= 1; dy++ {
-			for dz := int64(-1); dz <= 1; dz++ {
-				for _, i := range l.cells[dvcCell{c.x + dx, c.y + dy, c.z + dz}] {
-					d := vbakVecSub(l.pos[i], p)
-					if dd := vbakVecDot(d, d); dd < bestD || (dd == bestD && (best < 0 || i < best)) {
-						best, bestD = i, dd
-					}
-				}
-			}
-		}
-	}
-	return best, best >= 0
 }
 
 func sig6f(v float64) float64 {

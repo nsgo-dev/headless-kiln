@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
-// SetVertexVec4AttributeGLB writes a FLOAT VEC4 vertex attribute called name (a further COLOR_n set or an underscore-prefixed name) into every primitive of glb, taking each vertex's value from value at the vertex's world position and unit world normal (hasNrm false when the primitive has no NORMAL) in the space of the first node that draws its mesh, and returns the new GLB and the number of primitives written. Like SetVertexScalarAttributeGLB it exists because NSGo Game's scenemodel export writes only COLOR_0 (https://github.com/nsgo-dev/nsgo-game/issues/4030). A primitive that already has the attribute has it replaced.
+// SetVertexVec4AttributeGLB writes a FLOAT VEC4 vertex attribute called name (a further COLOR_n set or an underscore-prefixed name) into every primitive of glb, taking each vertex's value from value at the vertex's world position and unit world normal (hasNrm false when the primitive has no NORMAL) in the space of the first node that draws its mesh, and returns the new GLB and the number of primitives written. It exists because NSGo Game's scenemodel export writes the underscore-prefixed attributes of render3d.Mesh.Custom (https://github.com/nsgo-dev/nsgo-game/issues/4030) but no colour set beyond COLOR_0. A primitive that already has the attribute has it replaced.
 func SetVertexVec4AttributeGLB(glb []byte, name string, value func(pos, nrm [3]float64, hasNrm bool) [4]float32) ([]byte, int, error) {
 	return setVertexVec4AttributeGLBByNode(glb, name, func(_ string, pos, nrm [3]float64, hasNrm bool) [4]float32 { return value(pos, nrm, hasNrm) })
 }

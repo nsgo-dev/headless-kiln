@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -279,7 +281,7 @@ func ParseClothMaskPack(s string) ([4]string, error) {
 	return out, nil
 }
 
-// ExportClothMaskGLB exports garment, with clips anims, as a GLB carrying cm's masks as the attribute maxAttr (ClothMaxDistAttribute when empty) and, when cm has a backstop, ClothBackstopAttribute, on every primitive in its vertex order. pack names the mask each COLOR_0 channel takes (see ParseClothMaskPack), divided by cm.MaxDist and clamped to [0, 1]; the other channels keep the part's colour, or 0 (1 for alpha) where it has none. Every masked part gets geometry of its own, so no exported primitive is shared between parts. The attributes are added to the exported file because NSGo Game's scenemodel export writes only standard attributes (https://github.com/nsgo-dev/nsgo-game/issues/4030).
+// ExportClothMaskGLB exports garment, with clips anims, as a GLB carrying cm's masks as the attribute maxAttr (ClothMaxDistAttribute when empty) and, when cm has a backstop, ClothBackstopAttribute, on every primitive in its vertex order. pack names the mask each COLOR_0 channel takes (see ParseClothMaskPack), divided by cm.MaxDist and clamped to [0, 1]; the other channels keep the part's colour, or 0 (1 for alpha) where it has none. Every masked part gets geometry of its own, so no exported primitive is shared between parts.
 func ExportClothMaskGLB(garment *scenemodel.Built, anims []scenemodel.GLBAnimation, cm ClothMask, maxAttr string, pack [4]string) ([]byte, scenemodel.ExportReport, error) {
 	if garment == nil {
 		return nil, scenemodel.ExportReport{}, errors.New("garment is not built")
@@ -305,8 +307,7 @@ func ExportClothMaskGLB(garment *scenemodel.Built, anims []scenemodel.GLBAnimati
 			mm.next = max(mm.next, d.Parts[pi].MeshID+1)
 		}
 	}
-	attrs := make([]glbPartAttributes, len(cm.Parts))
-	for k, cp := range cm.Parts {
+	for _, cp := range cm.Parts {
 		p := &cp.Drawable.Parts[cp.Part]
 		m := p.Mesh
 		vc := p.VertexColors
@@ -331,116 +332,29 @@ func ExportClothMaskGLB(garment *scenemodel.Built, anims []scenemodel.GLBAnimati
 			m.LinearColors = nil
 			m.Colors = nil
 		}
-		if err := mm.set(cp.Drawable, cp.Part, m, vc, p.Skin, "clothmask"); err != nil {
-			return nil, scenemodel.ExportReport{}, err
-		}
-		pa := glbPartAttributes{positions: m.Positions, attrs: []glbVertexAttribute{{name: maxAttr, width: 1, values: cp.MaxDist}}}
+		m.Custom = withCustomAttribute(m.Custom, maxAttr, 1, cp.MaxDist)
 		if cp.Backstop != nil {
 			bs := make([]float32, 0, 2*len(cp.Backstop))
 			for _, b := range cp.Backstop {
 				bs = append(bs, b, float32(cm.BackstopRadius))
 			}
-			pa.attrs = append(pa.attrs, glbVertexAttribute{name: ClothBackstopAttribute, width: 2, values: bs})
+			m.Custom = withCustomAttribute(m.Custom, ClothBackstopAttribute, 2, bs)
 		}
-		attrs[k] = pa
+		if err := mm.set(cp.Drawable, cp.Part, m, vc, p.Skin, "clothmask"); err != nil {
+			return nil, scenemodel.ExportReport{}, err
+		}
 	}
-	glb, report, err := ExportGLB(garment, anims)
-	if err != nil {
-		return nil, report, err
-	}
-	out, err := setPartAttributesGLB(glb, attrs)
-	if err != nil {
-		return nil, report, fmt.Errorf("scene: cloth mask attributes: %w", err)
-	}
-	return out, report, nil
+	return ExportGLB(garment, anims)
 }
 
-// glbVertexAttribute is one FLOAT vertex attribute of width components (1 to 4) per vertex, values holding width floats per vertex.
-type glbVertexAttribute struct {
-	name   string
-	width  int
-	values []float32
-}
-
-// glbPartAttributes are the attributes of the exported primitive whose POSITION is positions.
-type glbPartAttributes struct {
-	positions []math3d.Vec3
-	attrs     []glbVertexAttribute
-}
-
-// setPartAttributesGLB writes each part's attributes into the primitive of glb whose POSITION accessor holds exactly the part's positions, taking parts with identical positions in order, and fails if a part finds no primitive.
-func setPartAttributesGLB(glb []byte, parts []glbPartAttributes) ([]byte, error) {
-	ed, err := newGLBEditor(glb)
-	if err != nil {
-		return nil, err
+// withCustomAttribute returns a copy of custom, a render3d.Mesh.Custom, with the FLOAT attribute name of components values per vertex set to values, which ExportGLB writes as an accessor of that name.
+func withCustomAttribute(custom map[string]render3d.VertexAttribute, name string, components int, values []float32) map[string]render3d.VertexAttribute {
+	out := maps.Clone(custom)
+	if out == nil {
+		out = map[string]render3d.VertexAttribute{}
 	}
-	used := make([]bool, len(parts))
-	for mi, mesh := range ed.meshes {
-		raw, ok := mesh["primitives"]
-		if !ok {
-			continue
-		}
-		var prims []map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &prims); err != nil {
-			return nil, fmt.Errorf("mesh %d: primitives: %w", mi, err)
-		}
-		for pi, prim := range prims {
-			var attrs map[string]int
-			if err := json.Unmarshal(prim["attributes"], &attrs); err != nil {
-				return nil, fmt.Errorf("mesh %d primitive %d: attributes: %w", mi, pi, err)
-			}
-			posAcc, ok := attrs["POSITION"]
-			if !ok {
-				continue
-			}
-			got, err := ed.readVec3FloatAccessor(posAcc)
-			if err != nil {
-				return nil, fmt.Errorf("mesh %d primitive %d: POSITION: %w", mi, pi, err)
-			}
-			k := -1
-			for j, p := range parts {
-				if !used[j] && equalPositions(got, p.positions) {
-					k = j
-					break
-				}
-			}
-			if k < 0 {
-				continue
-			}
-			used[k] = true
-			for _, a := range parts[k].attrs {
-				n := len(got)
-				if len(a.values) != n*a.width {
-					return nil, fmt.Errorf("attribute %s has %d values for %d vertices of width %d", a.name, len(a.values), n, a.width)
-				}
-				buf := make([]byte, 0, 4*len(a.values))
-				lo, hi := make([]float32, a.width), make([]float32, a.width)
-				for c := range a.width {
-					lo[c], hi[c] = float32(math.Inf(1)), float32(math.Inf(-1))
-				}
-				for i, x := range a.values {
-					c := i % a.width
-					lo[c], hi[c] = min(lo[c], x), max(hi[c], x)
-					buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(x))
-				}
-				typ := [...]string{"SCALAR", "VEC2", "VEC3", "VEC4"}[a.width-1]
-				acc := ed.appendAccessorBytes(buf, 5126, typ, n)
-				if n > 0 {
-					ed.accessors[acc]["min"], _ = json.Marshal(lo)
-					ed.accessors[acc]["max"], _ = json.Marshal(hi)
-				}
-				attrs[a.name] = acc
-			}
-			prim["attributes"], _ = json.Marshal(attrs)
-		}
-		mesh["primitives"], _ = json.Marshal(prims)
-	}
-	for j, u := range used {
-		if !u {
-			return nil, fmt.Errorf("no exported primitive holds the %d vertices of part %d", len(parts[j].positions), j)
-		}
-	}
-	return ed.pack()
+	out[name] = render3d.VertexAttribute{Format: render3d.VertexAttributeFloat, Components: components, Data: values}
+	return out
 }
 
 func equalPositions(a, b []math3d.Vec3) bool {

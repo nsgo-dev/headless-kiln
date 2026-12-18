@@ -469,7 +469,7 @@ func builtClipNames(b *scenemodel.Built) []string {
 	return out
 }
 
-// ExportHideMaskGLB exports body, with clips anims, as a GLB carrying hm's vertex bitmasks as the FLOAT SCALAR attribute attr (HideMaskAttribute when empty) on every visible primitive. vcolor, one of r, g, b or a (or "" for none), also writes the single outfit's bit into that COLOR_0 channel as 1 or 0; the other channels keep the part's colour, or 1 where it has none. The attribute is added to the exported file because NSGo Game's scenemodel export writes only standard attributes (https://github.com/nsgo-dev/nsgo-game/issues/4030).
+// ExportHideMaskGLB exports body, with clips anims, as a GLB carrying hm's vertex bitmasks as the FLOAT SCALAR attribute attr (HideMaskAttribute when empty) on every visible primitive. vcolor, one of r, g, b or a (or "" for none), also writes the single outfit's bit into that COLOR_0 channel as 1 or 0; the other channels keep the part's colour, or 1 where it has none.
 func ExportHideMaskGLB(body *scenemodel.Built, anims []scenemodel.GLBAnimation, hm HideMask, attr, vcolor string) ([]byte, scenemodel.ExportReport, error) {
 	if body == nil {
 		return nil, scenemodel.ExportReport{}, errors.New("body is not built")
@@ -499,8 +499,7 @@ func ExportHideMaskGLB(body *scenemodel.Built, anims []scenemodel.GLBAnimation, 
 			mm.next = max(mm.next, d.Parts[pi].MeshID+1)
 		}
 	}
-	attrs := make([]glbPartAttributes, len(hm.Parts))
-	for k, hp := range hm.Parts {
+	for _, hp := range hm.Parts {
 		p := &hp.Drawable.Parts[hp.Part]
 		m := p.Mesh
 		vc := p.VertexColors
@@ -518,24 +517,16 @@ func ExportHideMaskGLB(body *scenemodel.Built, anims []scenemodel.GLBAnimation, 
 			m.LinearColors = nil
 			m.Colors = nil
 		}
-		if err := mm.set(hp.Drawable, hp.Part, m, vc, p.Skin, "hidemask"); err != nil {
-			return nil, scenemodel.ExportReport{}, err
-		}
 		vals := make([]float32, hp.Vertices)
 		for v, b := range hp.Bits {
 			vals[v] = float32(b)
 		}
-		attrs[k] = glbPartAttributes{positions: m.Positions, attrs: []glbVertexAttribute{{name: attr, width: 1, values: vals}}}
+		m.Custom = withCustomAttribute(m.Custom, attr, 1, vals)
+		if err := mm.set(hp.Drawable, hp.Part, m, vc, p.Skin, "hidemask"); err != nil {
+			return nil, scenemodel.ExportReport{}, err
+		}
 	}
-	glb, report, err := ExportGLB(body, anims)
-	if err != nil {
-		return nil, report, err
-	}
-	out, err := setPartAttributesGLB(glb, attrs)
-	if err != nil {
-		return nil, report, fmt.Errorf("scene: hide mask attribute: %w", err)
-	}
-	return out, report, nil
+	return ExportGLB(body, anims)
 }
 
 // VertexAttributeBitWeights reads the FLOAT bitmask attribute name from glb, the file b was loaded from, and returns every visible part's weight per vertex: 1 where any of bits is set, else 0. Each part takes the primitive whose POSITION holds exactly its positions; a part no primitive with the attribute matches weighs 0 everywhere.
