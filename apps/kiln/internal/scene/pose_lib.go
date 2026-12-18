@@ -232,6 +232,15 @@ func validateBonePose(name string, bp BonePose) error {
 	return nil
 }
 
+// RotationBonePose returns a BonePose that sets only a bone's local rotation to q, as Euler XYZ degrees and the exact quaternion, rounded as ExtractPose rounds them; the bone keeps its translation and scale.
+func RotationBonePose(q math3d.Quat) BonePose {
+	c := canonicalQuat(q)
+	e := quatToEulerXYZDeg(c)
+	r3 := [3]float64{poseRound6(e[0]), poseRound6(e[1]), poseRound6(e[2])}
+	q4 := [4]float64{poseRound6(float64(c.X)), poseRound6(float64(c.Y)), poseRound6(float64(c.Z)), poseRound6(float64(c.W))}
+	return BonePose{Rotation: &r3, Quaternion: &q4}
+}
+
 // ExtractPose extracts every skeleton bone's local transform from glb at rest pose
 // or at a sampled time/frame of opts.Clip.
 func ExtractPose(glb []byte, opts PoseExtractOptions) (*PoseAsset, error) {
