@@ -43,6 +43,12 @@ type SolidOptions struct {
 	USDMaterial string
 	// MtlxShader is the surface shader of that MaterialX network: MtlxOpenPBR (or empty) or MtlxStandardSurface.
 	MtlxShader string
+	// USDVariants are written by EncodeUSDA and EncodeUSDZ as the root prim's materialVariant variant set, after a default variant binding the scene's own materials: each variant binds, on every part whose material it switches, the material its scene draws there.
+	USDVariants []USDVariant
+	// USDLODs writes the LOD chains of rigid parts without morph targets (Part.LODs) as the root prim's lod variant set, LOD0 the finest, each level defining the same Mesh prims; without it the finest level alone is written.
+	USDLODs bool
+	// USDLayers names the parts of the stage EncodeUSDA and EncodeUSDZ write to sublayers of their own, Sidecar+"."+part+".usda" (scene when Sidecar is empty), which the root layer lists in subLayers: USDLayerGeometry (the Xform, Mesh, skeleton and camera prims and the variant sets) and USDLayerMaterials (the Materials scope). What it does not name stays in the root layer.
+	USDLayers []string
 }
 
 // unitScale converts metres to unit u.

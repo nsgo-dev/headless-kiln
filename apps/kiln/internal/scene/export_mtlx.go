@@ -726,7 +726,7 @@ func (s *usdStage) mtlxMaterial(um usdMaterial) MtlxMaterial {
 		AttenuationColor: [3]float64{f(m.Volume.AttenuationColor.X), f(m.Volume.AttenuationColor.Y), f(m.Volume.AttenuationColor.Z)},
 		Anisotropy:       f(m.Anisotropy.Strength),
 	}
-	out.VertexColor = out.BaseColorTex == nil && s.vcMats[um.id]
+	out.VertexColor = out.BaseColorTex == nil && um.vc
 	if out.MetallicRoughnessTex == nil {
 		out.RoughnessTex = tex("roughness", m.RoughnessTexture)
 	}
