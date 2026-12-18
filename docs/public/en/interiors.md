@@ -1,6 +1,6 @@
 ---
-title: Fake interiors
-description: Bake furnished room atlases and tag building windows so a game shader draws a different room behind every window.
+title: Interiors
+description: Bake furnished room atlases so a game shader draws a different room behind every window, or build walkable interiors with rooms, doorways and stairs.
 group: Guides
 order: 47
 ---
@@ -44,3 +44,14 @@ Sample the atlas there and output it as emissive, brighter for lit windows at ni
 - **Godot**: a spatial shader with `uniform sampler2D rooms : source_color` and float uniforms `cols`, `rows` and `depth`, `uv` from `UV`, `cell` and `lit` from `UV2`, and `dir = vec3(-dot(VIEW, TANGENT), dot(VIEW, BINORMAL), dot(VIEW, NORMAL))`.
 
 Import the atlas as sRGB without mipmaps, which would blend neighbouring rooms. Furniture is baked onto the walls, so it slides with them rather than standing in the room; this is the technique's own limit.
+
+## Walkable interiors
+
+`kiln floorplan` models the rooms themselves, for buildings a player walks through. Every floor of the footprint is split into rooms along a corridor, every room gets a doorway, and a stair core climbs through all floors with openings cut in the slabs. Windows sit inside the outside wall of the room they light, so no interior wall meets the facade behind glass.
+
+```sh
+kiln floorplan -footprint l -floors 3 -furnish -o out/house.glb
+kiln navmesh out/house.glb -o out/house-nav.json
+```
+
+`-footprint` takes a preset, `rect`, `l`, `u` or `t`, or the corners of any outline with axis-aligned edges on a 0.5 m grid. The same `-seed` gives the same building. Next to the model, `house.rooms.json` holds the room graph: each room's floor, type, clear polygon, area and an `anchor` point on its walkable floor; doorways as edges between rooms, the entrance as an edge to `outside`; and the flights that link the stair core on one floor to the next. With `-furnish`, rooms get furniture by type against their walls, kept out of doorways, and a room you pass through to reach another keeps a clear way across it.

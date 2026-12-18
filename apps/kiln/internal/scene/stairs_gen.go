@@ -260,6 +260,8 @@ type resolvedStairsSpec struct {
 	structColor   math3d.Vec4
 	railColor     math3d.Vec4
 	accentColor   math3d.Vec4
+	// stacked builds a flight for a stair core, stacked over the one below it: the core's walls carry its U-shaped mid-landing, so it has no posts down to the floor, and each tread stops flush with the riser above it, so no nosing hangs over the tread below and a navigation mesh walks every tread.
+	stacked bool
 }
 
 func resolveStairsSpec(spec StairsSpec) (resolvedStairsSpec, error) {
@@ -618,6 +620,10 @@ func buildFlight(sb *stairsBuilders, origin, fwd [3]float64, steps int, riserH, 
 	stringerH := clampFloat(riserH*1.35, 0.20, 0.34)
 	treadT := clampFloat(riserH*0.24, 0.035, 0.06)
 	nosing := min(0.028, stepDepth*0.10)
+	lip := 0.004
+	if norm.stacked {
+		nosing, lip = 0, 0
+	}
 	riserT := 0.025
 	innerHalfW := halfW - stringerW*0.5
 
@@ -645,7 +651,7 @@ func buildFlight(sb *stairsBuilders, origin, fwd [3]float64, steps int, riserH, 
 		sb.tread.addLocalBox(origin, right, fwd, -innerHalfW, innerHalfW, yTop-treadT, yTop, f0-nosing, f1)
 
 		// Front nosing accent strip flush with tread top.
-		sb.accent.addLocalBox(origin, right, fwd, -innerHalfW, innerHalfW, yTop-0.012, yTop+0.002, f0-nosing-0.004, f0-nosing+0.028)
+		sb.accent.addLocalBox(origin, right, fwd, -innerHalfW, innerHalfW, yTop-0.012, yTop+0.002, f0-nosing-lip, f0-nosing+0.028)
 	}
 
 	// Railings along left (-right) and/or right (+right) edges.
@@ -962,7 +968,7 @@ func buildStairsUShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 		rMax = halfW
 	}
 	midOrigin := [3]float64{0, midY, zMid}
-	buildLandingSlab(sb, midOrigin, fwd1, rMin, rMax, 0, norm.width, landingT, true)
+	buildLandingSlab(sb, midOrigin, fwd1, rMin, rMax, 0, norm.width, landingT, !norm.stacked)
 
 	// Guard rails around the outer perimeter of the 180-degree mid-landing.
 	if leftRail || rightRail {
@@ -1400,7 +1406,10 @@ func BuildStairs(spec StairsSpec) (visual *Scene, collision *Scene, stats Stairs
 	if err != nil {
 		return nil, nil, StairsStats{}, err
 	}
+	return buildStairsResolved(norm)
+}
 
+func buildStairsResolved(norm resolvedStairsSpec) (visual *Scene, collision *Scene, stats StairsStats, err error) {
 	var sb stairsBuilders
 	var (
 		stepCount  int

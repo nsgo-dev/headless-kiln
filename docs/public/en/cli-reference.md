@@ -2037,6 +2037,33 @@ kiln building [flags]
 | `-trim-color #rrggbb` |  | trim material base sRGB #rrggbb color (empty uses style default) |
 | `-width metres` | `8` | building footprint width along X in metres |
 
+## kiln floorplan
+
+Generate a walkable multi-storey building interior and its room graph from a footprint.
+
+```sh
+kiln floorplan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-corridor-width metres` | `1.5` | smallest clear corridor width in metres |
+| `-depth metres` |  | preset footprint depth along Z in metres (0 uses 8 for rect, 14 otherwise) |
+| `-door-height metres` | `2.1` | doorway height in metres |
+| `-door-width metres` | `0.9` | doorway width in metres |
+| `-floor-height metres` | `3.2` | floor-to-floor height in metres |
+| `-floors N` | `2` | number of storeys N (1-12) |
+| `-footprint shape` | `rect` | footprint shape (rect, l, u, t) sized by -width and -depth, or corners "x,z x,z ..." in metres with axis-aligned edges on a 0.5 m grid |
+| `-furnish` |  | furnish rooms by type: living, bed, kitchen, office and storage |
+| `-graph JSON` |  | room graph JSON file (empty writes \<out>.rooms.json) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-room metres` | `2.4` | smallest clear room width and depth in metres |
+| `-o .glb` |  | output .glb file |
+| `-seed seed` | `1` | deterministic seed for the room layout, lit windows and furniture |
+| `-style style` | `modern` | facade, stairs and furniture style: medieval, modern, scifi, warehouse, tower |
+| `-wall-thickness metres` | `0.15` | interior wall thickness in metres |
+| `-width metres` |  | preset footprint width along X in metres (0 uses 12 for rect, 16 for l, 18 for u and t) |
+
 ## kiln interiormap
 
 Bake fake-interior room atlases and tag building windows with a room per window for an interior-mapping shader.
