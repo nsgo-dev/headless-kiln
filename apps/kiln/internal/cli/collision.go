@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
@@ -38,6 +39,8 @@ type collisionCommandResult struct {
 	GLB       string             `json:"glb,omitempty"`
 	Ragdoll   *collision.Ragdoll `json:"ragdoll,omitempty"`
 	Collision *collisionReport   `json:"collision,omitempty"`
+	// ExportFiles are the engine physics assets -export wrote.
+	ExportFiles []string `json:"exportFiles,omitempty"`
 }
 
 const collisionUsage = "add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: `shape` hull (one convex hull), box (an oriented box), capsule, decompose[:N] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones[:capsule|box] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named <bone>-capsulecolonly or <bone>-boxcolonly); every hull keeps at most 256 corners"
@@ -233,6 +236,8 @@ func defineCollision(a *app, fs *flag.FlagSet) func(args []string) error {
 	glbOut := fs.String("glb", "", "optional `.glb` `file` to write with fitted ragdoll bone colliders embedded as collision-only nodes")
 	modeStr := fs.String("mode", "", "collider `mode` for `.glb` export: hull, box, capsule, decompose[:N] or bones[:capsule|box]")
 	jsonOut := fs.Bool("json", false, "write a JSON report to stdout")
+	export := fs.String("export", "", "write physics assets of the -ragdoll fit for the `engines` "+strings.Join(author.RagdollExportEngines, ", ")+" (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo")
+	outDir := fs.String("out-dir", "", "output `directory` for -export")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -245,19 +250,29 @@ func defineCollision(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !*ragdoll && *modeStr == "" {
 			return usagef("collision needs -ragdoll or -mode <hull|box|capsule|decompose[:N]|bones[:capsule|box]>")
 		}
+		engines, err := parseExportEngines(*export, author.RagdollExportEngines)
+		if err != nil {
+			return err
+		}
+		if len(engines) > 0 && !*ragdoll {
+			return usagef("-export needs -ragdoll")
+		}
+		if (len(engines) > 0) != (*outDir != "") {
+			return usagef("-export and -out-dir go together")
+		}
 		if *ragdoll {
-			return runCollisionRagdoll(a, inPath, *out, *glbOut, *mass, *jsonOut)
+			return runCollisionRagdoll(a, inPath, *out, *glbOut, *mass, *jsonOut, engines, *outDir)
 		}
 		return runCollisionMode(a, inPath, *modeStr, *out, *jsonOut)
 	}
 }
 
-func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float64, jsonOut bool) error {
+func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float64, jsonOut bool, engines []string, outDir string) error {
 	if mass <= 0 || math.IsNaN(mass) || math.IsInf(mass, 0) {
 		return usagef("-mass must be finite and positive")
 	}
-	if outPath == "" && glbOutPath == "" && !jsonOut {
-		return usagef("collision -ragdoll needs -o <file.ragdoll.yaml>, -glb <file.glb>, or -json")
+	if outPath == "" && glbOutPath == "" && !jsonOut && len(engines) == 0 {
+		return usagef("collision -ragdoll needs -o <file.ragdoll.yaml>, -glb <file.glb>, -export <engines> or -json")
 	}
 	if glbOutPath != "" && !strings.EqualFold(filepath.Ext(glbOutPath), ".glb") {
 		return usagef("-glb needs a .glb output path")
@@ -310,6 +325,32 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 		}
 	}
 
+	if len(engines) > 0 {
+		stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
+		pairs, err := anim.RagdollTouchingPairs(ragdollAnimRig(rag).Bodies)
+		if err != nil {
+			return err
+		}
+		touching := make([][2]string, len(pairs))
+		for i, p := range pairs {
+			touching[i] = [2]string{rag.Bodies[p[0]].Bone, rag.Bodies[p[1]].Bone}
+		}
+		files, err := author.ExportRagdoll(stem, rag, ragdollBoneRest(sc), touching, engines)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+		for _, f := range files {
+			p := filepath.Join(outDir, f.Name)
+			if err := media.WriteFile(p, f.Data); err != nil {
+				return err
+			}
+			rep.ExportFiles = append(rep.ExportFiles, p)
+		}
+	}
+
 	rep.Ragdoll = rag
 	rep.Collision = &colOut.report
 	return a.finishReport(jsonOut, &rep, &rep.result, func(w io.Writer) {
@@ -321,6 +362,9 @@ func runCollisionRagdoll(a *app, inPath, outPath, glbOutPath string, mass float6
 		if glbOutPath != "" {
 			fmt.Fprintf(w, "wrote %s\n", glbOutPath)
 		}
+		for _, p := range rep.ExportFiles {
+			fmt.Fprintf(w, "wrote %s\n", p)
+		}
 	})
 }
 
@@ -331,14 +375,7 @@ func fitRagdoll(sc *scene.Scene, mass float64) (*collision.Ragdoll, error) {
 		return nil, fmt.Errorf("a ragdoll needs a skinned model; rig it with kiln rig or give the sculpt bones")
 	}
 
-	nameByNode := make(map[*scene3d.Node]string, len(groups))
-	for i, g := range groups {
-		name := g.Joint.Name
-		if name == "" {
-			name = fmt.Sprintf("bone%d", i)
-		}
-		nameByNode[g.Joint] = name
-	}
+	nameByNode := ragdollBoneNames(groups)
 
 	ragBones := make([]collision.RagdollBone, 0, len(groups))
 	for _, g := range groups {
@@ -367,6 +404,34 @@ func fitRagdoll(sc *scene.Scene, mass float64) (*collision.Ragdoll, error) {
 		return nil, fmt.Errorf("ragdoll: no bone dominates enough vertices to span a volume")
 	}
 	return rag, err
+}
+
+// ragdollBoneNames names the joints of groups as the ragdoll does: by node name, else bone<i>.
+func ragdollBoneNames(groups []scene.BoneVertices) map[*scene3d.Node]string {
+	nameByNode := make(map[*scene3d.Node]string, len(groups))
+	for i, g := range groups {
+		name := g.Joint.Name
+		if name == "" {
+			name = fmt.Sprintf("bone%d", i)
+		}
+		nameByNode[g.Joint] = name
+	}
+	return nameByNode
+}
+
+// ragdollBoneRest returns the rest transform in model space of every bone of sc's skins, by ragdoll bone name.
+func ragdollBoneRest(sc *scene.Scene) map[string]author.RagdollBoneRest {
+	groups := scene.BoneVertexGroups(sc.Built)
+	out := make(map[string]author.RagdollBoneRest, len(groups))
+	for node, name := range ragdollBoneNames(groups) {
+		wt := node.WorldTransform()
+		out[name] = author.RagdollBoneRest{
+			Pos:   cad.Vec3{X: float64(wt.Pos.X), Y: float64(wt.Pos.Y), Z: float64(wt.Pos.Z)},
+			Rot:   [4]float64{float64(wt.Rot.X), float64(wt.Rot.Y), float64(wt.Rot.Z), float64(wt.Rot.W)},
+			Scale: float64(wt.Scale.X),
+		}
+	}
+	return out
 }
 
 func ragdollCollisionOutput(rag *collision.Ragdoll, tris [][3]cad.Vec3) *collisionOutput {

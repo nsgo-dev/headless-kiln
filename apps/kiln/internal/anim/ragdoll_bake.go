@@ -336,7 +336,7 @@ func bakeRagdoll(glb []byte, o RagdollBakeOptions) ([]byte, RagdollBakeReport, *
 	// Fitted colliders overlap where limbs meet the torso; bodies touching at rest never collide, or they would push the rig apart.
 	for a := range bodies {
 		for b := a + 1; b < len(bodies); b++ {
-			if _, _, d, overlap := physics3d.ClosestPoints(bodies[a].body.WorldShape(), bodies[b].body.WorldShape()); overlap || d <= ragdollTouchGap {
+			if ragdollTouching(bodies[a].body, bodies[b].body) {
 				ignore(a, b)
 			}
 		}
@@ -653,6 +653,35 @@ func bakeRagdoll(glb []byte, o RagdollBakeOptions) ([]byte, RagdollBakeReport, *
 	rep.MaxJointGap, rep.MaxLimitExcessDeg, rep.LowestPoint = r6(rep.MaxJointGap), r6(rep.MaxLimitExcessDeg), r6(rep.LowestPoint)
 	rep.FinalSpeed, rep.FinalAngularSpeed = r6(rep.FinalSpeed), r6(rep.FinalAngularSpeed)
 	return outGLB, rep, trace, nil
+}
+
+// ragdollTouching reports whether two bodies overlap or lie within ragdollTouchGap of each other.
+func ragdollTouching(a, b *physics3d.Body) bool {
+	_, _, d, overlap := physics3d.ClosestPoints(a.WorldShape(), b.WorldShape())
+	return overlap || d <= ragdollTouchGap
+}
+
+// RagdollTouchingPairs returns the pairs of bodies, as indices into bodies with the lower first, that touch at rest: fitted colliders overlap where limbs meet the torso, and such a pair must never collide or it pushes the rig apart.
+func RagdollTouchingPairs(bodies []RagdollBody) ([][2]int, error) {
+	built := make([]*physics3d.Body, len(bodies))
+	for i, rb := range bodies {
+		shape, err := ragdollShape(rb)
+		if err != nil {
+			return nil, fmt.Errorf("body %q: %w", rb.Bone, err)
+		}
+		b := physics3d.NewDynamicBody(shape, ragdollVec(rb.Center), 1)
+		b.Rot = physQuat64(quat64{rb.Rotation[0], rb.Rotation[1], rb.Rotation[2], rb.Rotation[3]}.norm())
+		built[i] = &b
+	}
+	var out [][2]int
+	for a := range built {
+		for b := a + 1; b < len(built); b++ {
+			if ragdollTouching(built[a], built[b]) {
+				out = append(out, [2]int{a, b})
+			}
+		}
+	}
+	return out, nil
 }
 
 // ragdollShape builds b's collider centred on its body origin.
