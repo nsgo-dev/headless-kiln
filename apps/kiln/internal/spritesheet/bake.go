@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -84,6 +85,9 @@ type Options struct {
 	// NormalMap and DepthMap bake pixel-aligned companion camera-space normal and linear depth atlases alongside the beauty sheet.
 	NormalMap bool
 	DepthMap  bool
+	// Motion bakes a companion sheet of each frame's screen-space motion to the next frame of its clip, encoded by motionvec.Encode with range MotionRange, as a fraction of the cell (0 for the smallest that holds every offset).
+	Motion      bool
+	MotionRange float64
 	// Impostor, when > 0, bakes an Impostor x Impostor octahedral impostor grid instead of azimuth -dirs.
 	Impostor     int
 	ImpostorMode string
@@ -101,7 +105,7 @@ type Result struct {
 	Sheet       *image.RGBA
 	NormalSheet *image.RGBA
 	DepthSheet  *image.RGBA
-	// MotionSheet holds screen-space motion vectors for frame blending, written by Flipbook only.
+	// MotionSheet holds screen-space motion vectors for frame blending.
 	MotionSheet *image.RGBA
 	Atlas       *Atlas
 	Diagnostics []diag.Diagnostic
@@ -233,6 +237,12 @@ func (o *Options) validate() error {
 			}
 			seen[id] = true
 		}
+	}
+	if o.Motion && len(o.Clips) == 0 {
+		return usagef("-motion-vectors needs -anim: a static sprite does not move")
+	}
+	if !finite(o.MotionRange) || o.MotionRange < 0 {
+		return usagef("-motion-range must be auto or a positive fraction of the cell, got %v", o.MotionRange)
 	}
 	if o.Load == nil {
 		return errors.New("spritesheet: no Loader")
@@ -710,7 +720,16 @@ func Bake(o Options) (*Result, error) {
 		}
 	}
 	grid := image.NewRGBA(image.Rect(0, 0, cols*o.W, (rendered+cols-1)/cols*o.H))
-	var normalGrid, depthGrid *image.RGBA
+	var normalGrid, depthGrid, motionGrid *image.RGBA
+	var motion *motionCells
+	if o.Motion {
+		motion = &motionCells{}
+		if o.Image != "" {
+			at.MotionAtlas = MotionAtlasPath(o.Image)
+		} else {
+			at.MotionAtlas = "motion.png"
+		}
+	}
 	if o.NormalMap {
 		normalGrid = image.NewRGBA(grid.Rect)
 		if o.Image != "" {
@@ -759,7 +778,7 @@ func Bake(o Options) (*Result, error) {
 				cells = append(cells, i)
 			}
 		}
-		err = o.renderCells(p, cells, &pool, &rOpts, &deviceSet, res, at, grid, normalGrid, depthGrid, scale)
+		err = o.renderCells(p, cells, &pool, &rOpts, &deviceSet, res, at, grid, normalGrid, depthGrid, motion, scale)
 		restore()
 		if err != nil {
 			return res, err
@@ -775,7 +794,14 @@ func Bake(o Options) (*Result, error) {
 		at.PixelArt = o.PixelArt.apply(grid, o.W, o.H)
 	}
 	at.Renderer = Renderer{Device: res.Device.Device, DeviceBackend: res.Device.Backend, DeviceAdapter: res.Device.Adapter, GOARCH: runtime.GOARCH}
-	res.Sheet, res.NormalSheet, res.DepthSheet = layoutSheets(grid, normalGrid, depthGrid, at, o.Trim, o.POT)
+	if motion != nil {
+		at.MotionRange = o.MotionRange
+		if at.MotionRange == 0 {
+			at.MotionRange = motionvec.AutoRange(motion.most)
+		}
+		motionGrid = motion.draw(grid.Rect, at.MotionRange)
+	}
+	res.Sheet, res.NormalSheet, res.DepthSheet, res.MotionSheet = layoutSheets(grid, normalGrid, depthGrid, motionGrid, at, o.Trim, o.POT)
 	res.Atlas = at
 	return res, nil
 }
@@ -904,11 +930,7 @@ func descends(n, root *scene3d.Node) bool {
 
 // project returns the pixel of a w x h cell, from its top left, that cam draws the world point p at.
 func project(cam *scene3d.Camera, p math3d.Vec3, w, h int) (float64, float64, bool) {
-	cp := cam.ViewProj().MulVec4(p.Vec4(1))
-	if math.Abs(float64(cp.W)) < 1e-6 {
-		return 0, 0, false
-	}
-	return (float64(cp.X/cp.W) + 1) * 0.5 * float64(w), (1 - float64(cp.Y/cp.W)) * 0.5 * float64(h), true
+	return projectVP(cam.ViewProj(), p, w, h)
 }
 
 // projectAnchorPivot returns where cam draws anchor in a w x h cell, as fractions of its width and height from its top left.
@@ -926,7 +948,7 @@ func projectAnchorPivot(cam *scene3d.Camera, anchor math3d.Vec3, w, h int) (floa
 }
 
 // renderCells renders the cells of p, which pool's first world holds posed at rest with p's visibility, side by side on that world and replicas of it, and blits them into grid (and any companion normal/depth grids). The first session fixes the device every later one opens on.
-func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *render.Options, deviceSet *bool, res *Result, at *Atlas, grid, normalGrid, depthGrid *image.RGBA, scale int) error {
+func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *render.Options, deviceSet *bool, res *Result, at *Atlas, grid, normalGrid, depthGrid *image.RGBA, motion *motionCells, scale int) error {
 	if len(cells) == 0 {
 		return nil
 	}
@@ -1011,15 +1033,23 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		img    *image.RGBA
 		normal *image.RGBA
 		depth  *image.RGBA
+		motion *motionvec.Field
 		err    error
 	}
 	var renderErr error
 	parallel.Ordered(ws, len(cells), func(x worker, k int) cell {
 		f := at.Frames[cells[k]]
+		cam := *p.cams[f.DirIndex]
+		var snap *render.VelocitySnapshot
+		if o.Motion {
+			c := ci[f.Clip]
+			to, backward := motionStep(x.w.clips[c], o.Clips[c].Loop, f.Frame)
+			x.w.pose(c, to)
+			snap = render.CaptureVelocitySnapshot(x.w.sc.Built, &cam, backward)
+		}
 		if len(o.Clips) > 0 {
 			x.w.pose(ci[f.Clip], f.Frame)
 		}
-		cam := *p.cams[f.DirIndex]
 		img, _, err := x.sess.Frame(&cam)
 		if err != nil && !errors.Is(err, render.ErrEmptyRender) {
 			return cell{err: fmt.Errorf("%s: %w", f.Name, err)}
@@ -1032,7 +1062,11 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		if o.NormalMap || o.DepthMap {
 			nImg, dImg = renderCompanionCell(x.w.sc.Built, &cam, img, p.sphereCenter, p.sphereRadius, o.W, o.H, o.Transparent, o.NormalMap, o.DepthMap)
 		}
-		return cell{img: img, normal: nImg, depth: dImg}
+		var mv *motionvec.Field
+		if snap != nil {
+			mv = motionCell(x.w.sc.Built, &cam, snap, img, o.W, o.H, o.Transparent)
+		}
+		return cell{img: img, normal: nImg, depth: dImg, motion: mv}
 	}, func(k int, r cell) bool {
 		if r.err != nil {
 			renderErr = r.err
@@ -1045,6 +1079,9 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		}
 		if depthGrid != nil {
 			blit(depthGrid, f.X, f.Y, r.depth)
+		}
+		if motion != nil {
+			motion.put(f.X, f.Y, r.motion)
 		}
 		return true
 	})

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -34,6 +35,7 @@ type spriteResult struct {
 	File         string `json:"file,omitempty"`
 	NormalAtlas  string `json:"normalAtlas,omitempty"`
 	DepthAtlas   string `json:"depthAtlas,omitempty"`
+	MotionAtlas  string `json:"motionAtlas,omitempty"`
 	Atlas        string `json:"atlas,omitempty"`
 	Width        int    `json:"width"`
 	Height       int    `json:"height"`
@@ -54,6 +56,8 @@ type spriteResult struct {
 	Palette []string `json:"palette,omitempty"`
 	// Impostor describes the octahedral impostor grid baked by -impostor.
 	Impostor *spritesheet.ImpostorInfo `json:"impostor,omitempty"`
+	// MotionRange is the per-frame offset, as a fraction of the cell, at the edge of the motion atlas's encoding.
+	MotionRange float64 `json:"motionRange,omitempty"`
 	// Workers is how many cells rendered at once, each on its own copy of the scene (1 when the scene's rendering depends on the frames before, or with -workers 1).
 	Workers int   `json:"workers,omitempty"`
 	MS      int64 `json:"ms"`
@@ -117,6 +121,18 @@ func (f *loopFlag) Set(v string) error {
 
 func (f *loopFlag) IsBoolFlag() bool { return true }
 
+// parseMotionRange reads -motion-range: auto (0, the smallest range that holds every offset) or a positive fraction of the frame.
+func parseMotionRange(s string) (float64, error) {
+	if strings.EqualFold(strings.TrimSpace(s), "auto") {
+		return 0, nil
+	}
+	v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	if err != nil || !(v > 0) || math.IsInf(v, 0) {
+		return 0, usagef("-motion-range must be auto or a positive fraction of the frame, got %q", s)
+	}
+	return v, nil
+}
+
 // isSceneFileArg reports whether a -subjects entry names a scene or model file rather than an object id.
 func isSceneFileArg(s string) bool {
 	l := strings.ToLower(s)
@@ -164,6 +180,8 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		device       string
 		normalMap    bool
 		depthMap     bool
+		motionVecs   bool
+		motionRange  string
 		impostor     int
 		impostorMode string
 	)
@@ -206,6 +224,8 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&atlasFormat, "atlas-format", spritesheet.FormatTexturePacker, "atlas JSON `format`: texturepacker (TexturePacker JSON Hash with Aseprite meta.frameTags per clip and direction and meta.slices for -points), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln (every frame with its subject, clip, direction, points and boxes)")
 	fs.BoolVar(&normalMap, "normal-map", false, "bake a pixel-aligned companion camera-space normal-map spritesheet (<out>_normal.png) with alpha matching the beauty sprite and record normalAtlas in the atlas JSON")
 	fs.BoolVar(&depthMap, "depth-map", false, "bake a pixel-aligned companion linear depth-map spritesheet (<out>_depth.png) with alpha matching the beauty sprite and record depthAtlas in the atlas JSON")
+	fs.BoolVar(&motionVecs, "motion-vectors", false, "-anim: also bake <out>_motion.png of each pixel's screen-space motion to the next frame of its clip (from the last frame of a looping clip to its first), encoded as kiln smokesim's: R and G = 0.5 + offset right and down per frame / (2 * -motion-range); a -mirror frame shares its source's vectors, so negate R where it is drawn flipped")
+	fs.StringVar(&motionRange, "motion-range", "auto", "per-frame offset, as a fraction of the cell, at the edge of the -motion-vectors encoding (> 0), or auto for the smallest that holds every offset")
 	fs.IntVar(&impostor, "impostor", 0, "bake an `N`xN octahedral impostor grid (2-32) tightly fitted to the bounding sphere instead of azimuth -dirs")
 	fs.StringVar(&impostorMode, "impostor-mode", spritesheet.ImpostorModeHemi, "octahedral mapping `mode` for -impostor: hemi (upper hemisphere) or full (full unit sphere)")
 	return func(args []string) error {
@@ -228,6 +248,10 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		fit = fit && ortho && impostor == 0
 		if device, err = parseDeviceFlag(device); err != nil {
+			return err
+		}
+		mvRange, err := parseMotionRange(motionRange)
+		if err != nil {
 			return err
 		}
 		var ppm float64
@@ -339,6 +363,8 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			Mirror:       mirror,
 			NormalMap:    normalMap,
 			DepthMap:     depthMap,
+			Motion:       motionVecs,
+			MotionRange:  mvRange,
 			Impostor:     impostor,
 			ImpostorMode: strings.ToLower(strings.TrimSpace(impostorMode)),
 			Device:       device,
@@ -380,6 +406,10 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		if res.DepthSheet != nil {
 			doc.DepthAtlas = spritesheet.DepthAtlasPath(out)
 		}
+		if res.MotionSheet != nil {
+			doc.MotionAtlas = spritesheet.MotionAtlasPath(out)
+			doc.MotionRange = at.MotionRange
+		}
 		doc.Width, doc.Height = at.Width, at.Height
 		doc.Directions = at.Directions
 		doc.FramesPerDir = at.FramesPerDir
@@ -399,6 +429,9 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if doc.DepthAtlas != "" {
 				fmt.Fprintln(a.stdout, doc.DepthAtlas)
+			}
+			if doc.MotionAtlas != "" {
+				fmt.Fprintf(a.stdout, "%s (motion range %v)\n", doc.MotionAtlas, doc.MotionRange)
 			}
 			if doc.ImportSidecar != "" {
 				fmt.Fprintln(a.stdout, doc.ImportSidecar)

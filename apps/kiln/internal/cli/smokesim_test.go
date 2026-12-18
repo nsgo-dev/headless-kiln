@@ -63,7 +63,7 @@ func TestSmokesimSheetAtlasAndCompanions(t *testing.T) {
 	if err := json.Unmarshal(data, &at); err != nil {
 		t.Fatalf("atlas: %v", err)
 	}
-	if at.Image != "smoke.png" || at.NormalAtlas != "smoke_normal.png" || at.MotionAtlas != "smoke_motion.png" || at.FPS != 24 || !at.Loop || len(at.Frames) != 5 || len(at.Clips) != 1 || at.Clips[0].Frames != 5 {
+	if at.Image != "smoke.png" || at.NormalAtlas != "smoke_normal.png" || at.MotionAtlas != "smoke_motion.png" || at.MotionRange != 0.1 || at.FPS != 24 || !at.Loop || len(at.Frames) != 5 || len(at.Clips) != 1 || at.Clips[0].Frames != 5 {
 		t.Fatalf("unexpected atlas: %+v", at)
 	}
 	for i, f := range at.Frames {

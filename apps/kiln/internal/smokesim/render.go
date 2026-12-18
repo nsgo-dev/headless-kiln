@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"image"
 	"math"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
 )
 
 // Orthographic views: front looks along -z, side along -x (from the right) and top down -y with -z up the image.
@@ -38,7 +40,7 @@ type RenderOptions struct {
 	FPS             float64
 }
 
-// Frame is one rendered frame: premultiplied colour, and when asked for, view-space normals from the density gradient (RGB = n*0.5+0.5, x right, y up, z toward the viewer) and screen-space motion (R and G = 0.5 + the per-frame offset right and down / (2 * MotionRange)).
+// Frame is one rendered frame: premultiplied colour, and when asked for, view-space normals from the density gradient (RGB = n*0.5+0.5, x right, y up, z toward the viewer) and screen-space motion encoded by motionvec.Encode with range MotionRange.
 type Frame struct {
 	Color, Normal, Motion *image.RGBA
 }
@@ -185,8 +187,7 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 					du = dot3(vel, v.right) / wsum / o.FPS / v.extentU
 					dv = -dot3(vel, v.up) / wsum / o.FPS / v.extentV
 				}
-				fr.Motion.Pix[off] = toByte(0.5 + du/(2*o.MotionRange))
-				fr.Motion.Pix[off+1] = toByte(0.5 + dv/(2*o.MotionRange))
+				fr.Motion.Pix[off], fr.Motion.Pix[off+1] = motionvec.Encode(du, dv, o.MotionRange)
 				fr.Motion.Pix[off+3] = 255
 			}
 		}

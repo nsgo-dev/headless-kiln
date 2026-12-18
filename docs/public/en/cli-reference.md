@@ -481,6 +481,8 @@ kiln sprite [flags] [<scene.yaml>]
 | `-loop` |  | mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once |
 | `-margin N` | `1` | -fit: pixels N kept clear around the subject on every side of a cell |
 | `-mirror` |  | render only the directions left of the front and record those right of it as flipX frames that reuse the mirrored pixels; for subjects symmetric left to right |
+| `-motion-range string` | `auto` | per-frame offset, as a fraction of the cell, at the edge of the -motion-vectors encoding (> 0), or auto for the smallest that holds every offset |
+| `-motion-vectors` |  | -anim: also bake \<out>\_motion.png of each pixel's screen-space motion to the next frame of its clip (from the last frame of a looping clip to its first), encoded as kiln smokesim's: R and G = 0.5 + offset right and down per frame / (2 \* -motion-range); a -mirror frame shares its source's vectors, so negate R where it is drawn flipped |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-normal-map` |  | bake a pixel-aligned companion camera-space normal-map spritesheet (\<out>\_normal.png) with alpha matching the beauty sprite and record normalAtlas in the atlas JSON |
 | `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas |

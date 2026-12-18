@@ -24,6 +24,8 @@ type FlipbookOptions struct {
 	Loop bool
 	// PivotX and PivotY are each frame's anchor as a fraction of the cell from its top left.
 	PivotX, PivotY float64
+	// MotionRange is the range the motion frames are encoded with, recorded in the atlas.
+	MotionRange float64
 }
 
 // Flipbook packs frames, all of one size, into a grid sheet of o.Cols columns with an atlas listing them as one clip, the layout and atlas kiln sprite writes for an animated sprite of one direction. normals and motion, when not nil, hold a companion frame for every frame, packed the same way into NormalSheet and MotionSheet.
@@ -84,7 +86,7 @@ func Flipbook(frames, normals, motion []*image.RGBA, o FlipbookOptions) *Result 
 		at.NormalAtlas = NormalAtlasPath(o.Image)
 	}
 	if res.MotionSheet != nil {
-		at.MotionAtlas = MotionAtlasPath(o.Image)
+		at.MotionAtlas, at.MotionRange = MotionAtlasPath(o.Image), o.MotionRange
 	}
 	return res
 }

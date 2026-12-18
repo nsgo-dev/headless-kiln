@@ -3172,6 +3172,23 @@ kiln texflipbook [flags]
 | `-rows rows` | `4` | flipbook grid rows (1..16) |
 | `-seed seed` | `1` | deterministic integer seed |
 
+## kiln texmotionvec
+
+Estimate a motion-vector sheet for an existing flipbook sprite sheet by optical flow, encoded as kiln smokesim and kiln sprite write theirs.
+
+```sh
+kiln texmotionvec [flags] <sheet.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-frames N` |  | frames on the sheet N (default every cell of -grid) |
+| `-grid CxR` |  | the sheet's frame grid CxR; its frames, filling rows from the top left, play as one clip (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | the last frame moves into the first; without it the last frame takes the motion into it from the one before |
+| `-motion-range string` | `auto` | per-frame offset, as a fraction of the cell, at the edge of the encoding (> 0), or auto for the smallest that holds every offset |
+| `-o .png` |  | output motion-vector sheet .png, laid out like the input (required) |
+
 ## kiln texgrayscale
 
 Convert a color texture into a perceptual grayscale, channel-mixed, auto-normalized, or tinted monochrome map.

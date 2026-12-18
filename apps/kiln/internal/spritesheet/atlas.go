@@ -49,13 +49,14 @@ type Frame struct {
 	loop bool
 }
 
-// Atlas is the atlas JSON in Kiln's format.
+// Atlas is the atlas JSON in Kiln's format. MotionRange is the offset, as a fraction of the cell, at the edge of the motion atlas's encoding (motionvec.Encode).
 type Atlas struct {
 	Version      int     `json:"version"`
 	Image        string  `json:"image"`
 	NormalAtlas  string  `json:"normalAtlas,omitempty"`
 	DepthAtlas   string  `json:"depthAtlas,omitempty"`
 	MotionAtlas  string  `json:"motionAtlas,omitempty"`
+	MotionRange  float64 `json:"motionRange,omitempty"`
 	Width        int     `json:"width"`
 	Height       int     `json:"height"`
 	CellWidth    int     `json:"cellWidth"`
@@ -119,12 +120,12 @@ func (f *Frame) Rendered() bool { return !f.FlipX }
 
 // Layout lays the cells of grid, whose rendered frames a lists at their grid places, out on the sheet it returns, and sets each frame's place and trim and the sheet's size in a. Without trim the sheet is the grid and trim is each cell's opaque bounding box; with it each frame is cropped to that box (a 1x1 pixel for an empty frame) and the frames are packed in order into rows as wide as the grid. pot rounds the sheet's sides up to powers of two. A mirrored frame takes the place and trim of the frame it mirrors.
 func Layout(grid *image.RGBA, a *Atlas, trim, pot bool) *image.RGBA {
-	sheet, _, _ := layoutSheets(grid, nil, nil, a, trim, pot)
+	sheet, _, _, _ := layoutSheets(grid, nil, nil, nil, a, trim, pot)
 	return sheet
 }
 
-// layoutSheets runs Layout on grid and packs any companion normal and depth grids using the exact same packed rectangles and sheet dimensions.
-func layoutSheets(grid, normalGrid, depthGrid *image.RGBA, a *Atlas, trim, pot bool) (sheet, normalSheet, depthSheet *image.RGBA) {
+// layoutSheets runs Layout on grid and packs any companion normal, depth and motion grids using the exact same packed rectangles and sheet dimensions.
+func layoutSheets(grid, normalGrid, depthGrid, motionGrid *image.RGBA, a *Atlas, trim, pot bool) (sheet, normalSheet, depthSheet, motionSheet *image.RGBA) {
 	type placed struct{ src, dst image.Rectangle }
 	parts := make([]placed, 0, len(a.Frames))
 	rowW := grid.Rect.Dx()
@@ -173,7 +174,7 @@ func layoutSheets(grid, normalGrid, depthGrid *image.RGBA, a *Atlas, trim, pot b
 	}
 	a.Width, a.Height = w, h
 	if !trim && !pot {
-		return grid, normalGrid, depthGrid
+		return grid, normalGrid, depthGrid, motionGrid
 	}
 	pack := func(src *image.RGBA) *image.RGBA {
 		if src == nil {
@@ -189,7 +190,7 @@ func layoutSheets(grid, normalGrid, depthGrid *image.RGBA, a *Atlas, trim, pot b
 		}
 		return out
 	}
-	return pack(grid), pack(normalGrid), pack(depthGrid)
+	return pack(grid), pack(normalGrid), pack(depthGrid), pack(motionGrid)
 }
 
 // NextPow2 returns the smallest power of two at least n (1 for n <= 1).
@@ -290,6 +291,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		NormalAtlas string        `json:"normalAtlas,omitempty"`
 		DepthAtlas  string        `json:"depthAtlas,omitempty"`
 		MotionAtlas string        `json:"motionAtlas,omitempty"`
+		MotionRange float64       `json:"motionRange,omitempty"`
 		Format      string        `json:"format"`
 		Size        wh            `json:"size"`
 		Scale       string        `json:"scale"`
@@ -371,7 +373,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		}
 	}
 	buf.WriteString("\n  },\n  \"meta\": ")
-	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, MotionAtlas: a.MotionAtlas, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
+	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, MotionAtlas: a.MotionAtlas, MotionRange: a.MotionRange, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
 	if err != nil {
 		return nil, err
 	}
