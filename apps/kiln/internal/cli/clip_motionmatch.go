@@ -31,9 +31,9 @@ type motionMatchFlags struct {
 
 func (f *motionMatchFlags) register(fs *flag.FlagSet) {
 	fs.StringVar(&f.clips, "clips", "all", "database: comma-separated clip `names` to index, or all; blend2d: weighted `clip:weight` pairs (2-4 clips), e.g. walk_fwd:0.5,walk_left:0.5")
-	fs.StringVar(&f.from, "from", "", "search: source clip `name` to transition out of")
+	fs.StringVar(&f.from, "from", "", "search: source clip `name` to transition out of; turn, start: the standing pose, idle (default) or idle_alt; stop: the gait it stops from, walk (default) or run")
 	fs.Float64Var(&f.at, "at", 0, "search: query time in `seconds` within -from")
-	fs.StringVar(&f.to, "to", "all", "search: target clip `name`, comma-separated names, or all")
+	fs.StringVar(&f.to, "to", "all", "search: target clip `name`, comma-separated names, or all; start: the gait it sets off into, walk (default) or run; stop: the standing pose, idle (default) or idle_alt")
 	fs.IntVar(&f.top, "top", 5, "search: number of lowest-cost transition `frames` to return")
 	fs.StringVar(&f.db, "db", "", "search: optional pre-built Motion Matching database JSON `file` from clip database")
 }

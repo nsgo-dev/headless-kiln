@@ -901,6 +901,14 @@ func (p *rigPose) placeFoot(a []math3d.Transform, swing gaitLeg, free math3d.Tra
 	a[swing.foot].Rot = p.parentG(g, swing.foot).Rot.Inverse().Mul(free.Rot).Norm()
 }
 
+// plantedEase is the share of a planted start's or stop's travel covered u of the way through it: a power curve that leaves or reaches rest with zero speed and meets the moving clip at power times the mean speed.
+func plantedEase(u, power float64, stopping bool) float64 {
+	if stopping {
+		return 1 - math.Pow(1-u, power)
+	}
+	return math.Pow(u, power)
+}
+
 // easePlantedJoin retimes forward travel when a planted join starts or stops. The endpoint footprints fix the available distance, so choose a power curve matching the moving clip's mean speed at its boundary.
 func (p *rigPose) easePlantedJoin(sample func(float64) []math3d.Transform, hips, root int, stance, swing gaitLeg, start, end float64, fps int, exit, entry math3d.Vec3) func(float64) []math3d.Transform {
 	stopping := exit.Len() > entry.Len()
@@ -925,11 +933,7 @@ func (p *rigPose) easePlantedJoin(sample func(float64) []math3d.Transform, hips,
 		t := float64(k) / float64(fps)
 		pose := sample(t)
 		g := p.globals(pose)
-		u := (t - start) / (end - start)
-		w := math.Pow(u, power)
-		if stopping {
-			w = 1 - math.Pow(1-u, power)
-		}
+		w := plantedEase((t-start)/(end-start), power, stopping)
 		shift := float32(w)*distance - g[hips].Pos.Sub(from).Dot(axis)
 		pose[root].Pos = pose[root].Pos.Add(axis.Scale(shift))
 		p.placeFoot(pose, stance, g[stance.foot])
