@@ -343,23 +343,14 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 			return nil, rep, fmt.Errorf("%w %q: matches %d nodes, want one per band (%d)", ErrSoundTarget, m.Target, len(nodes), bands)
 		}
 		for k, n := range nodes {
-			b := sndBinding{node: n, morph: -1, ch: ch, from: m.Min, to: m.Max, seenLo: math.Inf(1), seenHi: math.Inf(-1)}
+			b, err := sndBindNode(doc, m.Target, ch, n, m.Min, m.Max)
+			if err != nil {
+				return nil, rep, err
+			}
 			if bands > 1 {
 				b.band = k
 			}
 			b.lo, b.hi = edges[b.band], edges[b.band+1]
-			if ch.kind == 'm' {
-				if b.morph, err = drvResolveMorph(doc, n, ch.morph); err != nil {
-					return nil, rep, fmt.Errorf("%w %q: %w", ErrSoundTarget, m.Target, err)
-				}
-				b.channel = "morph:" + ch.morph
-			} else {
-				if doc.Nodes[n].MatrixNotTRS {
-					return nil, rep, fmt.Errorf("%w %q: node %q has a matrix that is not a translation, rotation and scale", ErrSoundTarget, m.Target, aprpNodeDisplayName(doc, n))
-				}
-				_, c, _ := splitNodeChannel(m.Target)
-				b.channel = strings.ToLower(c)
-			}
 			binds = append(binds, b)
 		}
 	}
@@ -374,6 +365,49 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 	for k := range times {
 		times[k] = float64(k) / float64(o.FPS)
 	}
+	interp := "LINEAR"
+	if o.Square {
+		interp = "STEP"
+	}
+	out, channels, total, _, err := sndKeyClip(glb, doc, ai, rep.Clip, binds, times, interp, func(b *sndBinding, k int) float64 {
+		return b.from + (b.to-b.from)*env[b.band][k]
+	})
+	if err != nil {
+		return nil, rep, err
+	}
+
+	rep.Keys, rep.Duration, rep.TotalAnimations, rep.Channels = keys, r6(times[keys-1]), total, channels
+	for _, b := range binds {
+		rep.Targets = append(rep.Targets, SoundTargetReport{
+			Node: aprpNodeDisplayName(doc, b.node), Channel: b.channel, Band: b.band,
+			LowHz: r6(b.lo), HighHz: r6(b.hi), Min: r6(b.seenLo), Max: r6(b.seenHi),
+		})
+	}
+	return out, rep, nil
+}
+
+// sndBindNode binds the channel ch of node n, named by target, to the output range from..to.
+func sndBindNode(doc *gltf.Document, target string, ch sndChannel, n int, from, to float64) (sndBinding, error) {
+	b := sndBinding{node: n, morph: -1, ch: ch, from: from, to: to, seenLo: math.Inf(1), seenHi: math.Inf(-1)}
+	if ch.kind == 'm' {
+		var err error
+		if b.morph, err = drvResolveMorph(doc, n, ch.morph); err != nil {
+			return b, fmt.Errorf("%w %q: %w", ErrSoundTarget, target, err)
+		}
+		b.channel = "morph:" + ch.morph
+		return b, nil
+	}
+	if doc.Nodes[n].MatrixNotTRS {
+		return b, fmt.Errorf("%w %q: node %q has a matrix that is not a translation, rotation and scale", ErrSoundTarget, target, aprpNodeDisplayName(doc, n))
+	}
+	_, c, _ := splitNodeChannel(target)
+	b.channel = strings.ToLower(c)
+	return b, nil
+}
+
+// sndKeyClip keys binds at times into the clip ai of glb (doc), or a new clip named name when ai < 0, with value giving a binding's value at key k, and keeps the clip's other node channels, the other clips and the rest of the file. It returns the file, the driven node channels, the number of clips and a note for each KHR_animation_pointer channel of the rewritten clip that was dropped.
+func sndKeyClip(glb []byte, doc *gltf.Document, ai int, name string, binds []sndBinding, times []float64, interp string, value func(b *sndBinding, k int) float64) ([]byte, []string, int, []string, error) {
+	keys := len(times)
 	type key struct {
 		node int
 		path gltf.TargetPath
@@ -401,7 +435,7 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 		}
 		for i := range binds {
 			b := &binds[i]
-			v := b.from + (b.to-b.from)*env[b.band][k]
+			v := value(b, k)
 			b.seenLo, b.seenHi = min(b.seenLo, v), max(b.seenHi, v)
 			n := b.node
 			switch b.ch.kind {
@@ -420,11 +454,7 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 		}
 	}
 
-	interp := "LINEAR"
-	if o.Square {
-		interp = "STEP"
-	}
-	clip := asliceClip{Name: rep.Clip}
+	clip := asliceClip{Name: name}
 	written := make([]bool, len(driven))
 	newChannel := func(i int) asliceChannel {
 		ch := asliceChannel{Node: driven[i].node, Path: string(driven[i].path), Interpolation: interp, Values: values[i], Stride: len(values[i]) / keys}
@@ -467,22 +497,15 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 	} else {
 		entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &clip})
 	}
-	out, err := asliceRepackGLB(glb, entries)
+	out, notes, err := asliceRepackGLBNotes(glb, entries)
 	if err != nil {
-		return nil, rep, fmt.Errorf("repack glb: %w", err)
+		return nil, nil, 0, nil, fmt.Errorf("repack glb: %w", err)
 	}
-
-	rep.Keys, rep.Duration, rep.TotalAnimations = keys, r6(times[keys-1]), len(entries)
-	for _, b := range binds {
-		rep.Targets = append(rep.Targets, SoundTargetReport{
-			Node: aprpNodeDisplayName(doc, b.node), Channel: b.channel, Band: b.band,
-			LowHz: r6(b.lo), HighHz: r6(b.hi), Min: r6(b.seenLo), Max: r6(b.seenHi),
-		})
+	channels := make([]string, len(driven))
+	for i, d := range driven {
+		channels[i] = aprpNodeDisplayName(doc, d.node) + "/" + string(d.path)
 	}
-	for _, d := range driven {
-		rep.Channels = append(rep.Channels, aprpNodeDisplayName(doc, d.node)+"/"+string(d.path))
-	}
-	return out, rep, nil
+	return out, channels, len(entries), notes, nil
 }
 
 // soundBandEdges returns bands+1 edges: lo and hi for one band, else log-spaced from lo (or soundBandFloorHz when lo is 0) to hi.

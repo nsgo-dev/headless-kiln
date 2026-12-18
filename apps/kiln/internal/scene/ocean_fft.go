@@ -72,3 +72,18 @@ func (f *oceanFFT) transform2D(a []complex128, inverse bool) {
 		}
 	}
 }
+
+// FFT is the ocean's radix-2 complex FFT for callers outside the package, such as kiln audiobake's spectrogram.
+type FFT struct{ f *oceanFFT }
+
+// NewFFT returns an FFT of size n, a power of two >= 2.
+func NewFFT(n int) (*FFT, error) {
+	f, err := newOceanFFT(n)
+	if err != nil {
+		return nil, err
+	}
+	return &FFT{f: f}, nil
+}
+
+// Transform runs the unnormalized forward DFT of a, whose length is the FFT's size, in place.
+func (f *FFT) Transform(a []complex128) { f.f.transform(a, false) }
