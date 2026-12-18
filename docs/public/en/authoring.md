@@ -264,6 +264,54 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 - Godot gets a `NavigationMesh` resource of every polygon and, with areas, a scene of one `NavigationRegion3D` per area whose `travel_cost` is its cost. Unity gets a menu command that bakes `NavMeshData` from the polygons with each area in its navigation areas. Unreal, which bakes its own mesh, gets a script placing a `NavModifierVolume` box over each non-walk polygon and left-out surface, with a `NavArea` Blueprint per area; a box fits a rectangular patch exactly and spills past the corners of other shapes. Engine costs are scaled so the cheapest area costs 1, as Unity requires.
 - Without the area and radius flags the mesh is the plain walkable one.
 
+### Scattering by rules
+
+`kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.
+
+<!-- kiln: forest.rules.yaml -->
+```yaml
+keepOut:                      # every layer
+  - mesh: road.glb            # a kiln road output, or any model
+    distance: 1.5
+  - navmesh: level.nav.json   # a kiln navmesh -areas output
+    areas: [unwalkable]       # the water and other surfaces it left out
+layers:
+  - name: trees
+    assets: [oak.glb, birch.glb]
+    weights: [3, 1]
+    density: 0.02
+    minDist: 4
+    maxSlope: 30
+    footprint: 0.6            # trunk radius at scale 1
+    scale: [0.8, 1.2]
+    keepOut:
+      - node: house*
+        distance: 3
+  - name: rocks
+    assets: [rock.glb]
+    count: 40
+    minSlope: 25
+    near:
+      - layer: trees
+        distance: 4
+  - name: grass
+    assets: [grass.glb]
+    density: 2
+    densityAttr: color:g
+    keepOut:
+      - layer: trees
+        distance: 0.8
+      - spline: [[-20, 5], [0, 8], [20, 4]]
+        width: 2
+      - polygon: [[4, 4], [9, 4], [9, 9], [4, 9]]
+```
+
+- A layer takes the per-layer flags of `kiln scatter` as keys: `count` or `density`, `minDist`, `minSlope` and `maxSlope`, `minHeight` and `maxHeight`, `scale` as `[min, max]`, `yawRandom`, `tiltMax`, `normalAlign`, `sink`, and `densityAttr` with `densityTexture` and `densityThreshold`. Its `assets` are picked by `weights`; paths are relative to the rules file.
+- A zone is one of `layer` (an earlier layer's instances, each grown by its `footprint` times its scale), `node` (a glob on the surface's object names), `spline` (control points `[x, z]` or `[x, y, z]` read as `kiln road -points` reads them, `width` wide, `closed` for a loop), `mesh`, `navmesh` (the polygons of `areas`, `unwalkable` for the surfaces it left out, or every polygon) or `polygon`. `distance` grows it in metres.
+- Zones are measured top-down in XZ. A point inside a `keepOut` zone is dropped, and a layer with `near` zones places only inside one of them. `density` counts only the area the zones leave open.
+- Layers are placed in order, so a zone names only an earlier layer, and `minDist` spaces points within a layer. Each layer's random sequence comes from `-seed` and its name, so adding or editing a later layer leaves the earlier ones where they were.
+- The `.glb` holds every layer's instances, one shared mesh per asset file; `-json` gives each point its `layer` and each layer its stats, with `allowedArea` the eligible area its zones leave open.
+
 ## Animation
 
 kiln animates a scene with NSGo Game's timeline cutscenes (`*.cutscene.yaml`, version 2, `kind: timeline`) and the animation resources they play (`*.animation.yaml`): the same files an NSGo Game project plays at run time, read by NSGo Game's own parsers and posed by its timeline player. A file NSGo Game does not accept is an error with its line (`anim-parse`, `keys-invalid`). Lengths are durations such as `2s` or `500ms` in the cutscene and seconds in an animation file; angles are **radians**, as in the scene.

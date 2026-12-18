@@ -25,16 +25,18 @@ var scatterCommand = &command{
 
 type scatterResult struct {
 	result
-	Surface        string               `json:"surface"`
-	Instances      []string             `json:"instances,omitempty"`
-	IncludeSurface bool                 `json:"includeSurface,omitempty"`
-	PointsOnly     bool                 `json:"pointsOnly,omitempty"`
-	File           string               `json:"file,omitempty"`
-	Bytes          int                  `json:"bytes,omitempty"`
-	Meshes         int                  `json:"meshes,omitempty"`
-	Materials      int                  `json:"materials,omitempty"`
-	Stats          scene.ScatterStats   `json:"stats"`
-	Points         []scene.ScatterPoint `json:"points"`
+	Surface        string                     `json:"surface"`
+	Instances      []string                   `json:"instances,omitempty"`
+	IncludeSurface bool                       `json:"includeSurface,omitempty"`
+	PointsOnly     bool                       `json:"pointsOnly,omitempty"`
+	File           string                     `json:"file,omitempty"`
+	Bytes          int                        `json:"bytes,omitempty"`
+	Meshes         int                        `json:"meshes,omitempty"`
+	Materials      int                        `json:"materials,omitempty"`
+	Rules          string                     `json:"rules,omitempty"`
+	Layers         []scene.ScatterLayerResult `json:"layers,omitempty"`
+	Stats          scene.ScatterStats         `json:"stats"`
+	Points         []scene.ScatterPoint       `json:"points"`
 }
 
 // scatterListFlag collects repeatable and/or comma-separated file paths.
@@ -83,6 +85,7 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 		densityAttr    string
 		densityTexture string
 		densityThresh  float64
+		rulesPath      string
 	)
 	fs.Var(&instances, "instance", "instance mesh `file`s (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
 	fs.StringVar(&weightsStr, "weights", "", "comma-separated non-negative selection `weights` matching -instance (default: uniform)")
@@ -102,6 +105,7 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&yawRandom, "yaw-random", true, "random yaw rotation (0-360 deg) around the aligned up-axis")
 	fs.Float64Var(&tiltMax, "tilt-max", 0, "maximum random pitch/roll tilt jitter in `degrees` (0-180)")
 	fs.Float64Var(&sink, "sink", 0, "embed each instance into the surface by `metres` along its negative aligned up-axis")
+	fs.StringVar(&rulesPath, "rules", "", "place the ordered layers, dependencies and keep-out zones of a rules `file` (.yaml) instead of the per-layer flags")
 	fs.BoolVar(&includeSurface, "include-surface", false, "include the base surface mesh in the exported .glb")
 	fs.BoolVar(&pointsOnly, "points-only", false, "compute and report placed transforms without exporting a .glb")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -112,6 +116,14 @@ func defineScatter(a *app, fs *flag.FlagSet) func([]string) error {
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if rulesPath != "" {
+			for _, name := range scatterLayerFlags {
+				if set[name] {
+					return usagef("-%s is a per-layer flag; set it in the -rules file", name)
+				}
+			}
+			return a.runScatterRules(args[0], rulesPath, out, seed, includeSurface, pointsOnly, asJSON)
+		}
 
 		if count < 0 {
 			return usagef("-count must be >= 0, got %d", count)

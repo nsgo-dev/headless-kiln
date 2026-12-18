@@ -148,18 +148,6 @@ type biomePropVariant struct {
 	archSpec *ArchSpec
 }
 
-type biomeScatterRule struct {
-	baseCount      int
-	minSpacing     float64
-	minNormH       float64
-	maxNormH       float64
-	maxSlopeDeg    float64
-	waterClearance float64
-	scaleMin       float64
-	scaleMax       float64
-	normalAlign    float64 // 0 = upright (+Y), 1 = full terrain normal alignment
-}
-
 type biomeConfig struct {
 	terrainPreset  TerrainPreset
 	heightRatio    float64 // terrain height as fraction of size
@@ -179,10 +167,10 @@ type biomeConfig struct {
 	rocks          []biomeRockVariant
 	grass          []biomeGrassVariant
 	props          []biomePropVariant
-	treeRule       biomeScatterRule
-	rockRule       biomeScatterRule
-	grassRule      biomeScatterRule
-	propRule       biomeScatterRule
+	treeRule       scatterLayerRule
+	rockRule       scatterLayerRule
+	grassRule      scatterLayerRule
+	propRule       scatterLayerRule
 }
 
 func biomeConfigFor(preset BiomePreset) biomeConfig {
@@ -214,9 +202,9 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "grass_wheat.glb", spec: GrassSpec{Preset: GrassPresetWheat, Height: 0.65, Color: "#bfa054"}},
 				{filename: "grass_tuft.glb", spec: GrassSpec{Preset: GrassPresetTuft, Height: 0.34, Color: "#9a8d4a"}},
 			},
-			treeRule:  biomeScatterRule{baseCount: 10, minSpacing: 7.5, minNormH: 0.05, maxNormH: 0.82, maxSlopeDeg: 26, scaleMin: 0.80, scaleMax: 1.20, normalAlign: 0.0},
-			rockRule:  biomeScatterRule{baseCount: 18, minSpacing: 4.0, minNormH: 0.02, maxNormH: 0.96, maxSlopeDeg: 46, scaleMin: 0.75, scaleMax: 1.65, normalAlign: 0.35},
-			grassRule: biomeScatterRule{baseCount: 36, minSpacing: 2.2, minNormH: 0.04, maxNormH: 0.78, maxSlopeDeg: 28, scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.45},
+			treeRule:  scatterLayerRule{baseCount: 10, minSpacing: 7.5, minNormH: 0.05, maxNormH: 0.82, maxSlopeDeg: 26, scaleMin: 0.80, scaleMax: 1.20, normalAlign: 0.0},
+			rockRule:  scatterLayerRule{baseCount: 18, minSpacing: 4.0, minNormH: 0.02, maxNormH: 0.96, maxSlopeDeg: 46, scaleMin: 0.75, scaleMax: 1.65, normalAlign: 0.35},
+			grassRule: scatterLayerRule{baseCount: 36, minSpacing: 2.2, minNormH: 0.04, maxNormH: 0.78, maxSlopeDeg: 28, scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.45},
 		}
 
 	case BiomePresetSwamp:
@@ -246,9 +234,9 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "grass_fern.glb", spec: GrassSpec{Preset: GrassPresetFern, Height: 0.62, Color: "#2f5c28"}},
 				{filename: "grass_moss.glb", spec: GrassSpec{Preset: GrassPresetMoss, Color: "#3b6127"}},
 			},
-			treeRule:  biomeScatterRule{baseCount: 22, minSpacing: 4.8, minNormH: 0.36, maxNormH: 0.94, maxSlopeDeg: 28, waterClearance: 0.18, scaleMin: 0.82, scaleMax: 1.24, normalAlign: 0.0},
-			rockRule:  biomeScatterRule{baseCount: 16, minSpacing: 3.2, minNormH: 0.35, maxNormH: 0.96, maxSlopeDeg: 44, waterClearance: 0.10, scaleMin: 0.70, scaleMax: 1.45, normalAlign: 0.30},
-			grassRule: biomeScatterRule{baseCount: 54, minSpacing: 1.5, minNormH: 0.35, maxNormH: 0.92, maxSlopeDeg: 30, waterClearance: 0.12, scaleMin: 0.85, scaleMax: 1.35, normalAlign: 0.50},
+			treeRule:  scatterLayerRule{baseCount: 22, minSpacing: 4.8, minNormH: 0.36, maxNormH: 0.94, maxSlopeDeg: 28, waterClearance: 0.18, scaleMin: 0.82, scaleMax: 1.24, normalAlign: 0.0},
+			rockRule:  scatterLayerRule{baseCount: 16, minSpacing: 3.2, minNormH: 0.35, maxNormH: 0.96, maxSlopeDeg: 44, waterClearance: 0.10, scaleMin: 0.70, scaleMax: 1.45, normalAlign: 0.30},
+			grassRule: scatterLayerRule{baseCount: 54, minSpacing: 1.5, minNormH: 0.35, maxNormH: 0.92, maxSlopeDeg: 30, waterClearance: 0.12, scaleMin: 0.85, scaleMax: 1.35, normalAlign: 0.50},
 		}
 
 	case BiomePresetVolcanic:
@@ -278,9 +266,9 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 			grass: []biomeGrassVariant{
 				{filename: "grass_tuft.glb", spec: GrassSpec{Preset: GrassPresetTuft, Height: 0.30, Color: "#5c4e38"}},
 			},
-			treeRule:  biomeScatterRule{baseCount: 10, minSpacing: 6.5, minNormH: 0.28, maxNormH: 0.96, maxSlopeDeg: 30, waterClearance: 0.30, scaleMin: 0.78, scaleMax: 1.18, normalAlign: 0.0},
-			rockRule:  biomeScatterRule{baseCount: 28, minSpacing: 3.2, minNormH: 0.26, maxNormH: 0.99, maxSlopeDeg: 52, waterClearance: 0.15, scaleMin: 0.75, scaleMax: 1.70, normalAlign: 0.35},
-			grassRule: biomeScatterRule{baseCount: 24, minSpacing: 2.4, minNormH: 0.28, maxNormH: 0.96, maxSlopeDeg: 32, waterClearance: 0.20, scaleMin: 0.75, scaleMax: 1.20, normalAlign: 0.40},
+			treeRule:  scatterLayerRule{baseCount: 10, minSpacing: 6.5, minNormH: 0.28, maxNormH: 0.96, maxSlopeDeg: 30, waterClearance: 0.30, scaleMin: 0.78, scaleMax: 1.18, normalAlign: 0.0},
+			rockRule:  scatterLayerRule{baseCount: 28, minSpacing: 3.2, minNormH: 0.26, maxNormH: 0.99, maxSlopeDeg: 52, waterClearance: 0.15, scaleMin: 0.75, scaleMax: 1.70, normalAlign: 0.35},
+			grassRule: scatterLayerRule{baseCount: 24, minSpacing: 2.4, minNormH: 0.28, maxNormH: 0.96, maxSlopeDeg: 32, waterClearance: 0.20, scaleMin: 0.75, scaleMax: 1.20, normalAlign: 0.40},
 		}
 
 	case BiomePresetCoastal:
@@ -310,9 +298,9 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "grass_tuft.glb", spec: GrassSpec{Preset: GrassPresetTuft, Color: "#5b8c38"}},
 				{filename: "grass_wheat.glb", spec: GrassSpec{Preset: GrassPresetWheat, Height: 0.72, Color: "#c4b068"}},
 			},
-			treeRule:  biomeScatterRule{baseCount: 20, minSpacing: 4.5, minNormH: 0.22, maxNormH: 0.85, maxSlopeDeg: 28, waterClearance: 0.25, scaleMin: 0.82, scaleMax: 1.22, normalAlign: 0.0},
-			rockRule:  biomeScatterRule{baseCount: 20, minSpacing: 3.0, minNormH: 0.20, maxNormH: 0.94, maxSlopeDeg: 46, waterClearance: 0.12, scaleMin: 0.70, scaleMax: 1.55, normalAlign: 0.35},
-			grassRule: biomeScatterRule{baseCount: 48, minSpacing: 1.6, minNormH: 0.20, maxNormH: 0.78, maxSlopeDeg: 28, waterClearance: 0.15, scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.45},
+			treeRule:  scatterLayerRule{baseCount: 20, minSpacing: 4.5, minNormH: 0.22, maxNormH: 0.85, maxSlopeDeg: 28, waterClearance: 0.25, scaleMin: 0.82, scaleMax: 1.22, normalAlign: 0.0},
+			rockRule:  scatterLayerRule{baseCount: 20, minSpacing: 3.0, minNormH: 0.20, maxNormH: 0.94, maxSlopeDeg: 46, waterClearance: 0.12, scaleMin: 0.70, scaleMax: 1.55, normalAlign: 0.35},
+			grassRule: scatterLayerRule{baseCount: 48, minSpacing: 1.6, minNormH: 0.20, maxNormH: 0.78, maxSlopeDeg: 28, waterClearance: 0.15, scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.45},
 		}
 
 	case BiomePresetRuins:
@@ -344,10 +332,10 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "prop_archway.glb", archSpec: &ArchSpec{Piece: ArchPieceArchway, Grid: 3.0, Height: 3.8, WallColor: "#969185", TrimColor: "#787368"}},
 				{filename: "prop_lantern.glb", propSpec: &PropSpec{Type: PropTypeLantern, Scale: 1.15, StoneColor: "#8c877c"}},
 			},
-			propRule:  biomeScatterRule{baseCount: 10, minSpacing: 6.5, minNormH: 0.08, maxNormH: 0.92, maxSlopeDeg: 18, scaleMin: 0.90, scaleMax: 1.15, normalAlign: 0.0},
-			treeRule:  biomeScatterRule{baseCount: 20, minSpacing: 5.0, minNormH: 0.06, maxNormH: 0.90, maxSlopeDeg: 28, scaleMin: 0.82, scaleMax: 1.22, normalAlign: 0.0},
-			rockRule:  biomeScatterRule{baseCount: 18, minSpacing: 3.2, minNormH: 0.04, maxNormH: 0.96, maxSlopeDeg: 45, scaleMin: 0.72, scaleMax: 1.45, normalAlign: 0.30},
-			grassRule: biomeScatterRule{baseCount: 56, minSpacing: 1.5, minNormH: 0.04, maxNormH: 0.92, maxSlopeDeg: 28, scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.45},
+			propRule:  scatterLayerRule{baseCount: 10, minSpacing: 6.5, minNormH: 0.08, maxNormH: 0.92, maxSlopeDeg: 18, scaleMin: 0.90, scaleMax: 1.15, normalAlign: 0.0},
+			treeRule:  scatterLayerRule{baseCount: 20, minSpacing: 5.0, minNormH: 0.06, maxNormH: 0.90, maxSlopeDeg: 28, scaleMin: 0.82, scaleMax: 1.22, normalAlign: 0.0},
+			rockRule:  scatterLayerRule{baseCount: 18, minSpacing: 3.2, minNormH: 0.04, maxNormH: 0.96, maxSlopeDeg: 45, scaleMin: 0.72, scaleMax: 1.45, normalAlign: 0.30},
+			grassRule: scatterLayerRule{baseCount: 56, minSpacing: 1.5, minNormH: 0.04, maxNormH: 0.92, maxSlopeDeg: 28, scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.45},
 		}
 
 	default: // BiomePresetAlpine
@@ -377,9 +365,9 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "grass_tuft.glb", spec: GrassSpec{Preset: GrassPresetTuft, Color: "#4c7a34"}},
 				{filename: "grass_flower.glb", spec: GrassSpec{Preset: GrassPresetFlower, Color: "#487630", FlowerColor: "#e6c844"}},
 			},
-			treeRule:  biomeScatterRule{baseCount: 24, minSpacing: 4.5, minNormH: 0.25, maxNormH: 0.72, maxSlopeDeg: 30, waterClearance: 0.25, scaleMin: 0.80, scaleMax: 1.25, normalAlign: 0.0},
-			rockRule:  biomeScatterRule{baseCount: 22, minSpacing: 3.2, minNormH: 0.24, maxNormH: 0.94, maxSlopeDeg: 48, waterClearance: 0.12, scaleMin: 0.72, scaleMax: 1.60, normalAlign: 0.35},
-			grassRule: biomeScatterRule{baseCount: 52, minSpacing: 1.6, minNormH: 0.24, maxNormH: 0.66, maxSlopeDeg: 28, waterClearance: 0.15, scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.45},
+			treeRule:  scatterLayerRule{baseCount: 24, minSpacing: 4.5, minNormH: 0.25, maxNormH: 0.72, maxSlopeDeg: 30, waterClearance: 0.25, scaleMin: 0.80, scaleMax: 1.25, normalAlign: 0.0},
+			rockRule:  scatterLayerRule{baseCount: 22, minSpacing: 3.2, minNormH: 0.24, maxNormH: 0.94, maxSlopeDeg: 48, waterClearance: 0.12, scaleMin: 0.72, scaleMax: 1.60, normalAlign: 0.35},
+			grassRule: scatterLayerRule{baseCount: 52, minSpacing: 1.6, minNormH: 0.24, maxNormH: 0.66, maxSlopeDeg: 28, waterClearance: 0.15, scaleMin: 0.80, scaleMax: 1.30, normalAlign: 0.45},
 		}
 	}
 }
@@ -737,15 +725,14 @@ func BuildBiome(opts BiomeOptions) (*BiomeResult, error) {
 }
 
 type biomeOccupiedSpot struct {
-	x, z     float64
-	radius   float64
+	scatterDisc
 	category string
 }
 
 func scatterBiomeCategory(
 	category string,
 	models []string,
-	rule biomeScatterRule,
+	rule scatterLayerRule,
 	target int,
 	terrain *TerrainResult,
 	hasWater bool,
@@ -797,8 +784,6 @@ func scatterBiomeCategory(
 		// Enforce minimum spacing against already placed objects.
 		tooClose := false
 		for _, occ := range *occupied {
-			dx := x - occ.x
-			dz := z - occ.z
 			minDist := rule.minSpacing
 			if occ.category != category {
 				if category == "grass" {
@@ -808,7 +793,7 @@ func scatterBiomeCategory(
 					minDist = math.Max(ownRadius+occ.radius, math.Min(rule.minSpacing, occ.radius*2.0))
 				}
 			}
-			if dx*dx+dz*dz < minDist*minDist {
+			if (scatterDisc{x: occ.x, z: occ.z}).within(x, z, minDist) {
 				tooClose = true
 				break
 			}
@@ -841,10 +826,8 @@ func scatterBiomeCategory(
 			SlopeDeg: round6(slopeDeg),
 		})
 		*occupied = append(*occupied, biomeOccupiedSpot{
-			x:        x,
-			z:        z,
-			radius:   ownRadius,
-			category: category,
+			scatterDisc: scatterDisc{x: x, z: z, radius: ownRadius},
+			category:    category,
 		})
 	}
 	return placed
