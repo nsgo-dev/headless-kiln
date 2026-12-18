@@ -1849,6 +1849,40 @@ kiln road [flags]
 | `-uv-scale scale` | `1` | V texture tiling scale multiplier along arcLength/width (> 0) |
 | `-width metres` | `4` | main road, path or river surface width in metres (> 0) |
 
+## kiln roadnet
+
+Generate a road network with T, X and Y junctions, roundabouts, a terrain carve and a lane graph.
+
+```sh
+kiln roadnet [flags] [network.yaml | network.json]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend-width metres` | `2` | carve blend width in metres beyond the roads and junctions (>= 0) |
+| `-carve-out .glb` |  | optional output .glb for the terrain carved under the whole network (requires -terrain) |
+| `-color #rrggbb` |  | road base sRGB #rrggbb color |
+| `-crosswalks` |  | paint a zebra crosswalk across every arm of every junction |
+| `-curb-height metres` | `0.12` | raised curb height in metres (>= 0) |
+| `-fillet metres` | `4` | curb return radius in metres at junction corners and roundabout entries |
+| `-include-terrain` |  | put the carved terrain into -o with the network (requires -terrain) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lane-graph .json` |  | optional output .json lane graph: lane centre lines per direction and the connections through each junction |
+| `-lane-width metres` | `3.5` | lane width in metres |
+| `-lanes N` | `1` | lanes per direction N, unless the network file or an edge sets them |
+| `-lift metres` | `0.03` | vertical lift above terrain in metres |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,z` |  | a spline's semicolon-separated x,z or \`x,y,z\` control points, as kiln road reads them; repeat for each road, and roads are joined where they meet |
+| `-roughness roughness` | `0.85` | road material roughness in \[0,1\] |
+| `-roundabouts` |  | make every junction of three or more roads a roundabout |
+| `-shoulder metres` | `0.6` | shoulder width per side in metres (>= 0) |
+| `-smooth-grade iterations` | `4` | longitudinal elevation smoothing iterations (>= 0) |
+| `-snap metres` | `1` | with -points, join spline ends and crossings closer than metres |
+| `-stop-lines` |  | paint a stop line across the lanes arriving at every junction |
+| `-terrain .glb` |  | optional terrain .glb/\`.gltf\`/\`.obj\`/\`.stl\` mesh the network follows and carves |
+| `-u-turns` |  | allow U-turns at every node in the lane graph |
+| `-uv-scale scale` | `1` | V texture tiling scale along arcLength/width (> 0) |
+
 ## kiln water
 
 Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps.

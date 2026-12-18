@@ -1,0 +1,266 @@
+package cli
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// roadnetCommand builds a road network with junctions, roundabouts and a lane graph from a node/edge file or from splines snapped together.
+var roadnetCommand = &command{
+	name:    "roadnet",
+	args:    "[network.yaml | network.json]",
+	summary: "Generate a road network with T, X and Y junctions, roundabouts, a terrain carve and a lane graph",
+	define:  defineRoadnet,
+}
+
+type roadnetResult struct {
+	result
+	File           string             `json:"file"`
+	Bytes          int                `json:"bytes"`
+	Meshes         int                `json:"meshes"`
+	Materials      int                `json:"materials"`
+	LaneGraph      string             `json:"laneGraph,omitempty"`
+	LaneGraphBytes int                `json:"laneGraphBytes,omitempty"`
+	CarveOut       string             `json:"carveOut,omitempty"`
+	CarveBytes     int                `json:"carveBytes,omitempty"`
+	Stats          scene.RoadNetStats `json:"stats"`
+}
+
+func defineRoadnet(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		points         multiFlag
+		snap           float64
+		lanes          int
+		laneWidth      float64
+		fillet         float64
+		crosswalks     bool
+		stopLines      bool
+		uTurns         bool
+		roundabouts    bool
+		terrainPath    string
+		shoulder       float64
+		curbHeight     float64
+		lift           float64
+		smoothGrade    int
+		uvScale        float64
+		color          string
+		roughness      float64
+		carveOut       string
+		blendWidth     float64
+		includeTerrain bool
+		laneGraph      string
+		out            string
+		asJSON         bool
+	)
+	fs.Var(&points, "points", "a spline's semicolon-separated `x,z` or `x,y,z` control points, as kiln road reads them; repeat for each road, and roads are joined where they meet")
+	fs.Float64Var(&snap, "snap", scene.DefaultRoadNetSnap, "with -points, join spline ends and crossings closer than `metres`")
+	fs.IntVar(&lanes, "lanes", scene.DefaultRoadNetLanes, "lanes per direction `N`, unless the network file or an edge sets them")
+	fs.Float64Var(&laneWidth, "lane-width", scene.DefaultRoadNetLaneWidth, "lane width in `metres`")
+	fs.Float64Var(&fillet, "fillet", scene.DefaultRoadNetFilletRadius, "curb return radius in `metres` at junction corners and roundabout entries")
+	fs.BoolVar(&crosswalks, "crosswalks", false, "paint a zebra crosswalk across every arm of every junction")
+	fs.BoolVar(&stopLines, "stop-lines", false, "paint a stop line across the lanes arriving at every junction")
+	fs.BoolVar(&uTurns, "u-turns", false, "allow U-turns at every node in the lane graph")
+	fs.BoolVar(&roundabouts, "roundabouts", false, "make every junction of three or more roads a roundabout")
+	fs.StringVar(&terrainPath, "terrain", "", "optional terrain `.glb`/`.gltf`/`.obj`/`.stl` mesh the network follows and carves")
+	fs.Float64Var(&shoulder, "shoulder", scene.DefaultRoadShoulder, "shoulder width per side in `metres` (>= 0)")
+	fs.Float64Var(&curbHeight, "curb-height", scene.DefaultRoadCurbHeight, "raised curb height in `metres` (>= 0)")
+	fs.Float64Var(&lift, "lift", scene.DefaultRoadLift, "vertical lift above terrain in `metres`")
+	fs.IntVar(&smoothGrade, "smooth-grade", scene.DefaultRoadSmoothGrade, "longitudinal elevation smoothing `iterations` (>= 0)")
+	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultRoadUVScale, "V texture tiling `scale` along arcLength/width (> 0)")
+	fs.StringVar(&color, "color", "", "road base sRGB `#rrggbb` color")
+	fs.Float64Var(&roughness, "roughness", scene.DefaultRoadRoughness, "road material `roughness` in [0,1]")
+	fs.StringVar(&carveOut, "carve-out", "", "optional output `.glb` for the terrain carved under the whole network (requires -terrain)")
+	fs.Float64Var(&blendWidth, "blend-width", scene.DefaultRoadBlendWidth, "carve blend width in `metres` beyond the roads and junctions (>= 0)")
+	fs.BoolVar(&includeTerrain, "include-terrain", false, "put the carved terrain into -o with the network (requires -terrain)")
+	fs.StringVar(&laneGraph, "lane-graph", "", "optional output `.json` lane graph: lane centre lines per direction and the connections through each junction")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 1 {
+			return usagef("roadnet takes at most one network file, got %d", len(args))
+		}
+		if (len(args) == 1) == (len(points) > 0) {
+			return usagef("roadnet needs a network file or -points, not both")
+		}
+		if out == "" {
+			return usagef("roadnet needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+		if carveOut != "" && !strings.EqualFold(filepath.Ext(carveOut), ".glb") {
+			return usagef("-carve-out must end in .glb, got %q", carveOut)
+		}
+		if laneGraph != "" && !strings.EqualFold(filepath.Ext(laneGraph), ".json") {
+			return usagef("-lane-graph must end in .json, got %q", laneGraph)
+		}
+		if (carveOut != "" || includeTerrain) && terrainPath == "" {
+			return usagef("-carve-out and -include-terrain require -terrain <terrain.glb>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["snap"] && len(points) == 0 {
+			return usagef("-snap is for -points")
+		}
+
+		var spec *scene.RoadNetSpec
+		if len(args) == 1 {
+			data, err := os.ReadFile(args[0])
+			if err != nil {
+				return err
+			}
+			if spec, err = scene.ParseRoadNet(data, strings.EqualFold(filepath.Ext(args[0]), ".json")); err != nil {
+				return usagef("%s: %v", args[0], err)
+			}
+		} else {
+			splines := make([][][3]float64, len(points))
+			for i, p := range points {
+				pts, err := scene.ParseRoadPointsFlag(p)
+				if err != nil {
+					return usagef("-points %d: %v", i+1, err)
+				}
+				splines[i] = pts
+			}
+			var err error
+			if spec, err = scene.RoadNetFromSplines(splines, snap); err != nil {
+				return usagef("%v", err)
+			}
+		}
+
+		var terrainScene *scene.Scene
+		if terrainPath != "" {
+			var err error
+			if terrainScene, err = scene.LoadDeformMesh(terrainPath); err != nil {
+				return err
+			}
+		}
+		opts := scene.RoadNetOptions{
+			Name:           strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
+			Spec:           spec,
+			Roundabouts:    roundabouts,
+			Terrain:        terrainScene,
+			UVScale:        uvScale,
+			Color:          color,
+			CarveTerrain:   carveOut != "",
+			IncludeTerrain: includeTerrain,
+		}
+		if set["lanes"] {
+			opts.Lanes = lanes
+		}
+		if set["lane-width"] {
+			opts.LaneWidth = laneWidth
+		}
+		if set["fillet"] {
+			opts.FilletRadius = fillet
+		}
+		if set["crosswalks"] {
+			opts.Crosswalks = &crosswalks
+		}
+		if set["stop-lines"] {
+			opts.StopLines = &stopLines
+		}
+		if set["u-turns"] {
+			opts.UTurns = &uTurns
+		}
+		if set["shoulder"] {
+			opts.Shoulder = &shoulder
+		}
+		if set["curb-height"] {
+			opts.CurbHeight = &curbHeight
+		}
+		if set["lift"] {
+			opts.Lift = &lift
+		}
+		if set["smooth-grade"] {
+			opts.SmoothGrade = &smoothGrade
+		}
+		if set["roughness"] {
+			opts.Roughness = &roughness
+		}
+		if set["blend-width"] {
+			opts.BlendWidth = &blendWidth
+		}
+
+		res, err := scene.BuildRoadNet(opts)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(res.Scene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+		carveBytes := 0
+		if carveOut != "" && res.CarvedTerrain != nil {
+			cb, _, err := scene.ExportGLB(res.CarvedTerrain.Built, nil)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(carveOut), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(carveOut, cb); err != nil {
+				return err
+			}
+			carveBytes = len(cb)
+		}
+		graphBytes := 0
+		if laneGraph != "" {
+			raw, err := json.MarshalIndent(res.LaneGraph, "", "  ")
+			if err != nil {
+				return err
+			}
+			raw = append(raw, '\n')
+			if err := os.MkdirAll(filepath.Dir(laneGraph), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(laneGraph, raw); err != nil {
+				return err
+			}
+			graphBytes = len(raw)
+		}
+
+		doc := roadnetResult{
+			result:         result{Version: jsonVersion, Command: "roadnet", Diagnostics: []diag.Diagnostic{}},
+			File:           out,
+			Bytes:          len(glbBytes),
+			Meshes:         report.Meshes,
+			Materials:      report.Materials,
+			LaneGraph:      laneGraph,
+			LaneGraphBytes: graphBytes,
+			CarveOut:       carveOut,
+			CarveBytes:     carveBytes,
+			Stats:          res.Stats,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			st := res.Stats
+			fmt.Fprintf(w, "generated road network (%d nodes, %d edges, len %.2f m, %d lanes, %d connections, %d verts, %d tris",
+				st.Nodes, st.Edges, st.ArcLength, st.Lanes, st.Connections, st.Vertices, st.Triangles)
+			if st.CarvedTerrain {
+				fmt.Fprintf(w, ", carved %d terrain verts", st.CarvedVertices)
+			}
+			fmt.Fprintf(w, ") -> %s (%d bytes)\n", out, len(glbBytes))
+			if laneGraph != "" {
+				fmt.Fprintf(w, "  lane graph -> %s (%d bytes)\n", laneGraph, graphBytes)
+			}
+			if carveOut != "" {
+				fmt.Fprintf(w, "  carved terrain -> %s (%d bytes)\n", carveOut, carveBytes)
+			}
+		})
+	}
+}

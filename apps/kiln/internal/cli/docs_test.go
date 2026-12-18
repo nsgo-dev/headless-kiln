@@ -218,6 +218,16 @@ func TestAuthoringSnippets(t *testing.T) {
 				t.Errorf("authoring.md:%d: %s: %v", s.line, s.file, err)
 			}
 			continue
+		case strings.HasSuffix(s.file, ".roadnet.yaml"):
+			// A kiln roadnet network names no other file, so it is built.
+			if s.scene != "" || s.flags != nil || s.expect != nil {
+				t.Fatalf("authoring.md:%d: network %s takes no scene, flags or expect", s.line, s.file)
+			}
+			checked++
+			if code, stdout, stderr := runApp(t, nil, "roadnet", s.file, "-o", strings.TrimSuffix(s.file, ".roadnet.yaml")+".glb", "-json"); code != ExitOK {
+				t.Errorf("authoring.md:%d: kiln roadnet %s: exit %d\n%s\n%s", s.line, s.file, code, stdout, stderr)
+			}
+			continue
 		default:
 			if s.scene != "" || s.flags != nil || s.expect != nil {
 				t.Fatalf("authoring.md:%d: %s is not checked, so its marker takes no scene, flags or expect", s.line, s.file)

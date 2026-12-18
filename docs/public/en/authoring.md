@@ -312,6 +312,36 @@ layers:
 - Layers are placed in order, so a zone names only an earlier layer, and `minDist` spaces points within a layer. Each layer's random sequence comes from `-seed` and its name, so adding or editing a later layer leaves the earlier ones where they were.
 - The `.glb` holds every layer's instances, one shared mesh per asset file; `-json` gives each point its `layer` and each layer its stats, with `allowedArea` the eligible area its zones leave open.
 
+### Road networks
+
+`kiln roadnet town.roadnet.yaml -terrain hills.glb -include-terrain -lane-graph out/town.lanes.json -o out/town.glb` builds a network's roads, the junctions between them and the lanes traffic drives in one pass.
+
+<!-- kiln: town.roadnet.yaml -->
+```yaml
+defaults: {lanes: 1, filletRadius: 4, crosswalks: true, stopLines: true}
+nodes:
+  - {id: square, pos: [0, 0]}
+  - {id: circus, pos: [80, 0], junction: roundabout}
+  - {id: west, pos: [-50, 0]}
+  - {id: north, pos: [0, -50]}
+  - {id: south, pos: [0, 50]}
+  - {id: east, pos: [140, 10]}
+  - {id: harbour, pos: [80, 60], uTurns: true}
+edges:
+  - {from: square, to: circus, lanes: 2}
+  - {from: west, to: square}
+  - {from: north, to: square, points: [[5, -25]]}   # control points between the nodes
+  - {from: square, to: south}
+  - {from: circus, to: east}
+  - {from: circus, to: harbour}
+```
+
+- Where three or more edges meet, the node is a junction, `t`, `x`, `y` or `multi` by the angles of its arms, with curb returns rounded by `filletRadius`; `junction: roundabout` (or `-roundabouts` for all of them) makes a ring around a central island with flared entries, sized from its widest arm unless `radius` and `island` say. Two edges make a bend and one a dead end.
+- Each edge is a `kiln road` ribbon that stops where its junction's curbs end and levels out to the junction's height before it, so a junction is flat and shares every vertex of its arms' last cross-sections. A junction's surface carries each arm's UVs on toward its neighbours, so markings painted along U run into it; a roundabout's ring takes UVs around itself. Crosswalks and stop lines are their own material.
+- `-points`, given once per road instead of a file, joins the splines: ends closer than `-snap` meet, an end landing on another spline makes a T and two crossing splines make an X.
+- `-terrain` sets the network on the ground, and `-carve-out` or `-include-terrain` flatten the terrain under all of it in one carve, so neighbouring roads never carve against each other.
+- The lane graph keeps to the right and circles roundabouts anticlockwise seen from above. Each lane runs between its junctions in its own direction, and each connection through a junction names its turn, `left`, `straight`, `right` or `u`: right turns leave from the outermost lane, left turns from the innermost, and every lane arriving at a junction has a way on. U-turns are only where `uTurns` or `-u-turns` allows them, and lanes end at dead ends that do not.
+
 ## Animation
 
 kiln animates a scene with NSGo Game's timeline cutscenes (`*.cutscene.yaml`, version 2, `kind: timeline`) and the animation resources they play (`*.animation.yaml`): the same files an NSGo Game project plays at run time, read by NSGo Game's own parsers and posed by its timeline player. A file NSGo Game does not accept is an error with its line (`anim-parse`, `keys-invalid`). Lengths are durations such as `2s` or `500ms` in the cutscene and seconds in an animation file; angles are **radians**, as in the scene.
