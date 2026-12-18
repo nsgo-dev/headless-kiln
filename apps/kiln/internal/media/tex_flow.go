@@ -607,11 +607,17 @@ func tflwQuantizeU8(v float64) uint8 {
 
 // CurlNoise3D is the 3D counterpart of the texflow curl mode, for volumes: the curl of a vector potential whose three components are independent multi-octave gradient Perlin noises, so the velocity is divergence-free analytically. (x, y, z) are in noise cells, octaves halve the cell and the amplitude, and the result is scaled as tflwCurl2D's is, so most speeds stay within 1.
 func CurlNoise3D(x, y, z float64, octaves int, seed int64) (vx, vy, vz float64) {
+	return curlNoise3D(x, y, z, [3]int{}, octaves, seed)
+}
+
+// curlNoise3D is CurlNoise3D on a lattice that repeats after period cells of the first octave on each axis, or never on an axis whose period is zero; octave o repeats after period<<o of its own cells, which is the same distance, so the sum tiles with the first octave.
+func curlNoise3D(x, y, z float64, period [3]int, octaves int, seed int64) (vx, vy, vz float64) {
 	var grad [3][3]float64 // grad[c] is the gradient of potential component c
 	amp, freq, norm := 1.0, 1.0, 0.0
 	for o := range octaves {
+		p := [3]int{period[0] << o, period[1] << o, period[2] << o}
 		for c := range 3 {
-			g := tflwPerlin3DGrad(x*freq, y*freq, z*freq, seed+int64(o)*1009+int64(c)*7919)
+			_, g := tflwPerlin3D(x*freq, y*freq, z*freq, p, seed+int64(o)*1009+int64(c)*7919)
 			// d/dx of noise(freq·x) is freq·g; weighting each octave's potential by amp/freq leaves its velocity amp.
 			for a := range 3 {
 				grad[c][a] += amp * g[a]
@@ -629,29 +635,34 @@ func CurlNoise3D(x, y, z float64, octaves int, seed int64) (vx, vy, vz float64) 
 	return (grad[2][1] - grad[1][2]) * s, (grad[0][2] - grad[2][0]) * s, (grad[1][0] - grad[0][1]) * s
 }
 
-// tflwPerlin3DGrad is the analytic gradient of unbounded 3D gradient Perlin noise with quintic fades, over Perlin's twelve cube-edge gradients.
-func tflwPerlin3DGrad(x, y, z float64, seed int64) [3]float64 {
+// tflwPerlin3D is 3D gradient Perlin noise with quintic fades over Perlin's twelve cube-edge gradients and its analytic gradient. The lattice wraps after period cells on each axis whose period is positive, so the noise tiles there, and is unbounded on the others.
+func tflwPerlin3D(x, y, z float64, period [3]int, seed int64) (val float64, grad [3]float64) {
 	cell := [3]float64{math.Floor(x), math.Floor(y), math.Floor(z)}
 	t := [3]float64{x - cell[0], y - cell[1], z - cell[2]}
 	var w, dw [3][2]float64
+	var corner [3][2]int
 	for a := range 3 {
 		s := t[a] * t[a] * t[a] * (t[a]*(t[a]*6-15) + 10)
 		ds := 30 * t[a] * t[a] * (t[a] - 1) * (t[a] - 1)
 		w[a] = [2]float64{1 - s, s}
 		dw[a] = [2]float64{-ds, ds}
+		corner[a] = [2]int{int(cell[a]), int(cell[a]) + 1}
+		if period[a] > 0 {
+			corner[a] = [2]int{tflwMod(corner[a][0], period[a]), tflwMod(corner[a][1], period[a])}
+		}
 	}
-	var out [3]float64
 	for c := range 8 {
 		i, j, k := c&1, c>>1&1, c>>2&1
-		g := tflwGrad3(int(cell[0])+i, int(cell[1])+j, int(cell[2])+k, seed)
+		g := tflwGrad3(corner[0][i], corner[1][j], corner[2][k], seed)
 		d := [3]float64{t[0] - float64(i), t[1] - float64(j), t[2] - float64(k)}
 		n := g[0]*d[0] + g[1]*d[1] + g[2]*d[2]
 		wx, wy, wz := w[0][i], w[1][j], w[2][k]
-		out[0] += dw[0][i]*wy*wz*n + wx*wy*wz*g[0]
-		out[1] += wx*dw[1][j]*wz*n + wx*wy*wz*g[1]
-		out[2] += wx*wy*dw[2][k]*n + wx*wy*wz*g[2]
+		val += wx * wy * wz * n
+		grad[0] += dw[0][i]*wy*wz*n + wx*wy*wz*g[0]
+		grad[1] += wx*dw[1][j]*wz*n + wx*wy*wz*g[1]
+		grad[2] += wx*wy*dw[2][k]*n + wx*wy*wz*g[2]
 	}
-	return out
+	return val, grad
 }
 
 // tflwEdgeGrads are the twelve cube-edge midpoints of Perlin's improved noise.

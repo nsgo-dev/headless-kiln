@@ -251,15 +251,41 @@ func encodeSDFVolume(vol *scene.SDFVolume, format string, band float64) ([]byte,
 
 // encodeGray16Atlas writes vals, X varying fastest, as one 16-bit grayscale PNG of its Z slices in a columns by rows tile grid: slice k at tile (k mod columns, k / columns) from the top left, X running right and Y up inside a tile. Unused tiles hold 0.
 func encodeGray16Atlas(vals []float32, dims [3]int, columns, rows int, quant func(float32) uint16) ([]byte, error) {
+	return encodeAtlas16([][]float32{vals}, dims, columns, rows, quant)
+}
+
+// encodeAtlas16 is encodeGray16Atlas for one to four channels: one is grayscale, more fill R, G, B and A in order, A opaque when there are fewer than four, and unused tiles hold 0 in every channel but such an A.
+func encodeAtlas16(chans [][]float32, dims [3]int, columns, rows int, quant func(float32) uint16) ([]byte, error) {
 	nx, ny, nz := dims[0], dims[1], dims[2]
-	img := image.NewGray16(image.Rect(0, 0, columns*nx, rows*ny))
+	if len(chans) < 1 || len(chans) > 4 {
+		return nil, fmt.Errorf("atlas: want 1-4 channels, got %d", len(chans))
+	}
+	rect := image.Rect(0, 0, columns*nx, rows*ny)
+	var img image.Image
+	var pix []byte
+	var stride, px int
+	if len(chans) == 1 {
+		g := image.NewGray16(rect)
+		img, pix, stride, px = g, g.Pix, g.Stride, 2
+	} else {
+		c := image.NewNRGBA64(rect)
+		if len(chans) < 4 {
+			for p := 6; p < len(c.Pix); p += 8 {
+				c.Pix[p], c.Pix[p+1] = 0xff, 0xff
+			}
+		}
+		img, pix, stride, px = c, c.Pix, c.Stride, 8
+	}
 	for k := range nz {
 		tx, ty := (k%columns)*nx, (k/columns)*ny
 		for j := range ny {
 			// Image rows run down while Y runs up, so a slice reads as the model seen from +Z.
-			row := (ty+ny-1-j)*img.Stride + 2*tx
+			row := (ty+ny-1-j)*stride + px*tx
 			for i := range nx {
-				binary.BigEndian.PutUint16(img.Pix[row+2*i:], quant(vals[(k*ny+j)*nx+i]))
+				idx := (k*ny+j)*nx + i
+				for c, vals := range chans {
+					binary.BigEndian.PutUint16(pix[row+px*i+2*c:], quant(vals[idx]))
+				}
 			}
 		}
 	}
