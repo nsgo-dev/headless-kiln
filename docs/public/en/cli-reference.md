@@ -674,6 +674,7 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-root dir` |  | project root dir for resolving textures inside the material file (default auto-detected) |
 | `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -preset) |
 | `-seed seed` |  | procedural texture random seed (needs -preset) |
+| `-shading-map glob=role` |  | -export: character shading roles by material name, glob=role pairs such as 'Body\*=skin,Eye\*=eye,Lash\*=hair,Teeth=none' (roles skin, eye, hair or none; ahead of extras.kiln\_shading and the roles names imply) |
 | `-shape shape` | `sphere` | preview geometry shape: sphere, box, torus, cylinder, capsule or plane |
 | `-size WxH` | `480x480` | output preview size WxH |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
@@ -4829,8 +4830,8 @@ kiln matlib [flags] [input.glb]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-apply preset` |  | apply calibrated PBR preset to \<input.glb> (gold, silver, copper, bronze, iron, brushed-steel, chrome, titanium, rusted-iron, oak-wood, dark-walnut, stone, granite, marble, clay, leather, cloth, rubber, plastic-gloss, plastic-matte, clear-glass, frosted-glass, neon-cyan, neon-magenta, hologram, lava-glow) |
-| `-category category` |  | list: filter presets by category: metals, natural or scifi |
+| `-apply preset` |  | apply calibrated PBR preset to \<input.glb> (gold, silver, copper, bronze, iron, brushed-steel, chrome, titanium, rusted-iron, oak-wood, dark-walnut, stone, granite, marble, clay, leather, cloth, rubber, plastic-gloss, plastic-matte, clear-glass, frosted-glass, neon-cyan, neon-magenta, hologram, lava-glow, skin, eye, hair) |
+| `-category category` |  | list: filter presets by category: metals, natural, scifi or character |
 | `-emissive-scale multiplier` | `1` | apply/swatch: emissive intensity multiplier (>= 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-list` |  | list physically calibrated PBR material presets and exit |

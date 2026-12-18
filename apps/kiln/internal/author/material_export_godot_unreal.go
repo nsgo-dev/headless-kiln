@@ -61,7 +61,9 @@ func (x *matxExport) writeGodot() ([]MatExportAsset, error) {
 			set("transparency", "2")
 			set("alpha_scissor_threshold", matxFloat(m.cutoff))
 		}
-		if m.doubleSided {
+		hair := m.shading != nil && m.shading.role == ShadingHair
+		if m.doubleSided || hair {
+			// Hair cards are seen from both sides.
 			set("cull_mode", "2")
 		}
 		if m.unlit {
@@ -129,6 +131,9 @@ func (x *matxExport) writeGodot() ([]MatExportAsset, error) {
 			}
 			if m.transmission || m.volume {
 				x.note("%s: Godot's StandardMaterial3D has no glTF transmission or volume; the material is exported without them", m.name)
+			}
+			if m.shading != nil {
+				x.godotShading(m, set)
 			}
 		}
 		var b strings.Builder
@@ -204,6 +209,9 @@ func (x *matxExport) writeUnreal(model string) ([]MatExportAsset, error) {
 	var assets []MatExportAsset
 	var mats strings.Builder
 	files := map[string]bool{}
+	var shadings []unrealShading
+	var profiles []unrealProfile
+	profileNames := map[string]string{}
 	for _, m := range x.materials {
 		var bindings []MatExportBinding
 		var texs, scalars, vectors []string
@@ -259,6 +267,9 @@ func (x *matxExport) writeUnreal(model string) ([]MatExportAsset, error) {
 			if m.volume {
 				x.note("%s: Unreal's glTF parent materials have no volume (thickness and attenuation)", m.name)
 			}
+			if m.shading != nil {
+				shadings = append(shadings, x.unrealShading(m, &profiles, profileNames))
+			}
 		}
 		parent := unrealParent(m)
 		fmt.Fprintf(&mats, "    {\n        \"name\": %s,\n        \"parent\": %s,\n", texJSONString("MI_"+m.stem), texJSONString(parent))
@@ -281,8 +292,9 @@ func (x *matxExport) writeUnreal(model string) ([]MatExportAsset, error) {
 	}
 	b.WriteString("}\n\nMATERIALS = [\n")
 	b.WriteString(mats.String())
-	b.WriteString(`]
-
+	b.WriteString("]\n")
+	b.WriteString(unrealShadingScript(shadings, profiles))
+	b.WriteString(`
 
 def import_textures():
     tasks = []
@@ -334,6 +346,9 @@ def create_materials(textures):
 
 create_materials(import_textures())
 `)
+	if len(shadings) > 0 {
+		b.WriteString("apply_shading(create_profiles())\n")
+	}
 	if err := media.WriteFile(script, []byte(b.String())); err != nil {
 		return nil, err
 	}

@@ -120,10 +120,11 @@ var surfacePresetSurfaces = map[string]string{
 	"fabric": "fabric",
 	"brick":  "stone", "cobblestone": "stone",
 	"tiles": "tile",
+	"skin":  "flesh",
 }
 
 // surfaceNoPresets are the presets without a physical surface, listed so a test notices a new preset that needs a decision.
-var surfaceNoPresets = []string{"neon-cyan", "neon-magenta", "hologram", "lava-glow", "stylized-flat", "stylized-toon"}
+var surfaceNoPresets = []string{"neon-cyan", "neon-magenta", "hologram", "lava-glow", "stylized-flat", "stylized-toon", "eye", "hair"}
 
 var surfaceTypeName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 

@@ -38,6 +38,8 @@ type MaterialExportOptions struct {
 	OutDir string
 	// MtlxShader is the surface shader of the mtlx target: scene.MtlxOpenPBR (or empty) or scene.MtlxStandardSurface.
 	MtlxShader string
+	// ShadingMap assigns character shading roles by material name ahead of extras.kiln_shading and the roles names and extensions imply.
+	ShadingMap []ShadingMapRule
 }
 
 // MaterialExportReport is the summary ExportMaterials writes to materials.json; the paths of assets and textures in it are relative to OutDir.
@@ -61,8 +63,11 @@ type MatExportMaterial struct {
 	DoubleSided bool   `json:"doubleSided,omitempty"`
 	Unlit       bool   `json:"unlit,omitempty"`
 	// Features are the glTF material extensions the exporter maps: clearcoat, transmission, volume, emissive_strength, ior.
-	Features []string         `json:"features,omitempty"`
-	Assets   []MatExportAsset `json:"assets"`
+	Features []string `json:"features,omitempty"`
+	// Shading is the character shading role (skin, eye or hair) and ShadingFrom where it comes from: map, extras, name or extension.
+	Shading     string           `json:"shading,omitempty"`
+	ShadingFrom string           `json:"shadingFrom,omitempty"`
+	Assets      []MatExportAsset `json:"assets"`
 }
 
 // MatExportAsset is the asset written for one material on one target.
@@ -138,6 +143,8 @@ type matxMaterial struct {
 	thickTex                     *matxTex
 	ior                          float64
 	hasIOR, hasStrength          bool
+	// shading is the character shading, nil for none.
+	shading *matxShading
 }
 
 func (m *matxMaterial) features() []string {
@@ -171,9 +178,12 @@ type matxExport struct {
 	notes    []string
 	// engines reports a target other than mtlx, whose writers neither apply texture transforms nor read a second UV set.
 	engines bool
+	// shadingMap is MaterialExportOptions.ShadingMap; profiles are the guids of the HDRP diffusion profiles written, by matxShading.profileKey.
+	shadingMap []ShadingMapRule
+	profiles   map[string]string
 }
 
-// ExportMaterials writes the materials of the binary glTF model as engine-native assets: a Unity material (.mat) per material for URP and HDRP with the texture .meta files whose guids they reference, a Godot StandardMaterial3D (.tres) per material, and an Unreal editor Python script that imports the textures and creates a Material Instance per material. Embedded images are unpacked to OutDir/textures as glbtex does, maps an engine packs differently (Unity's metallic-smoothness, mask and clear coat maps, HDRP's thickness map, Godot's clear coat map) are packed there with texpack's channel packer, and materials.json records which asset uses which texture.
+// ExportMaterials writes the materials of the binary glTF model as engine-native assets: a Unity material (.mat) per material for URP and HDRP with the texture .meta files whose guids they reference, a Godot StandardMaterial3D (.tres) per material, and an Unreal editor Python script that imports the textures and creates a Material Instance per material. Embedded images are unpacked to OutDir/textures as glbtex does, maps an engine packs differently (Unity's metallic-smoothness, mask and clear coat maps, HDRP's thickness map, Godot's clear coat map) are packed there with texpack's channel packer, and materials.json records which asset uses which texture. A material with a character shading role, from ShadingMap, extras.kiln_shading, a role word in its name or, for skin, diffuse transmission through a volume, takes each engine's skin, eye or hair shading instead of its standard lit model.
 func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportReport, error) {
 	var targets []string
 	for _, t := range MaterialExportTargets {
@@ -199,7 +209,7 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	if err != nil {
 		return MaterialExportReport{}, err
 	}
-	x := &matxExport{outDir: opts.OutDir, texDir: filepath.Join(opts.OutDir, "textures"), targets: texTargets, settings: map[string]TexSettingsTexture{}, images: map[string]image.Image{}, engines: slices.ContainsFunc(targets, func(t string) bool { return t != MatExportMtlx })}
+	x := &matxExport{outDir: opts.OutDir, texDir: filepath.Join(opts.OutDir, "textures"), targets: texTargets, settings: map[string]TexSettingsTexture{}, images: map[string]image.Image{}, shadingMap: opts.ShadingMap, profiles: map[string]string{}, engines: slices.ContainsFunc(targets, func(t string) bool { return t != MatExportMtlx })}
 	for _, d := range append([]string{x.texDir}, targets...) {
 		if err := os.MkdirAll(filepath.Join(opts.OutDir, filepath.Base(d)), 0o755); err != nil {
 			return MaterialExportReport{}, err
@@ -210,7 +220,11 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	}
 	rep := MaterialExportReport{Model: model, OutDir: opts.OutDir, Targets: targets, Materials: []MatExportMaterial{}}
 	for _, m := range x.materials {
-		rep.Materials = append(rep.Materials, MatExportMaterial{Index: m.index, Name: m.name, Mode: m.mode, DoubleSided: m.doubleSided, Unlit: m.unlit, Features: m.features()})
+		mm := MatExportMaterial{Index: m.index, Name: m.name, Mode: m.mode, DoubleSided: m.doubleSided, Unlit: m.unlit, Features: m.features()}
+		if m.shading != nil {
+			mm.Shading, mm.ShadingFrom = m.shading.role, m.shading.from
+		}
+		rep.Materials = append(rep.Materials, mm)
 	}
 	for _, target := range targets {
 		var assets []MatExportAsset
@@ -364,6 +378,7 @@ func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []st
 		AlphaCutoff      *float64                   `json:"alphaCutoff"`
 		DoubleSided      bool                       `json:"doubleSided"`
 		Extensions       map[string]json.RawMessage `json:"extensions"`
+		Extras           json.RawMessage            `json:"extras"`
 	}
 	if raw, ok := doc["materials"]; ok {
 		if err := json.Unmarshal(raw, &mats); err != nil {
@@ -542,6 +557,20 @@ func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []st
 		if m.hasIOR = ext("KHR_materials_ior", &ior); m.hasIOR {
 			m.ior = orDefault(ior.IOR, 1.5)
 		}
+		var dtx struct {
+			Factor       *float64    `json:"diffuseTransmissionFactor"`
+			Texture      *matxTexRef `json:"diffuseTransmissionTexture"`
+			Color        []float64   `json:"diffuseTransmissionColorFactor"`
+			ColorTexture *matxTexRef `json:"diffuseTransmissionColorTexture"`
+		}
+		var dt *matxDiffuseTransmission
+		if ext("KHR_materials_diffuse_transmission", &dtx) {
+			dt = &matxDiffuseTransmission{factor: orDefault(dtx.Factor, 0), color: [3]float64{1, 1, 1}, tex: dtx.Texture != nil || dtx.ColorTexture != nil}
+			if len(dtx.Color) == 3 {
+				copy(dt.color[:], dtx.Color)
+			}
+		}
+		m.shading = x.assignShading(m, src.Extras, dt)
 		for _, t := range []*matxTex{m.baseTex, m.mrTex, m.normalTex, m.occTex, m.emissiveTex, m.ccTex, m.ccRoughTex, m.ccNormTex, m.transTex, m.thickTex} {
 			if t == nil {
 				continue
