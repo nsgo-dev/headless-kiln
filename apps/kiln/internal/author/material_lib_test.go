@@ -3,6 +3,7 @@ package author
 import (
 	"bytes"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -82,6 +83,10 @@ func TestMaterialPresetsPhysicalCalibration(t *testing.T) {
 				t.Errorf("dielectric preset %q metallic = %v, want <= 0.1", p.Name, p.Metallic)
 			}
 		case MaterialCategorySciFi:
+		case MaterialCategoryCharacter:
+			if p.Metallic > 0.1 || p.Shading == nil || !slices.Contains(ShadingRoles, p.Shading.Role) {
+				t.Errorf("character preset %q: metallic %v, shading %+v", p.Name, p.Metallic, p.Shading)
+			}
 		default:
 			t.Errorf("preset %q has unknown category %q", p.Name, p.Category)
 		}

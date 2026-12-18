@@ -400,6 +400,18 @@ func isMaterialYAMLRef(ref string) bool {
 }
 
 func exportMatOpsGLB(b *scenemodel.Built, out string) (int, error) {
+	glbBytes, err := matOpsGLB(b)
+	if err != nil {
+		return 0, err
+	}
+	if err := writeBytesAtomic(out, glbBytes); err != nil {
+		return 0, err
+	}
+	return len(glbBytes), nil
+}
+
+// matOpsGLB is b as a .glb with the model's clips.
+func matOpsGLB(b *scenemodel.Built) ([]byte, error) {
 	var modelAnims []scenemodel.GLBAnimation
 	modelClips, _ := scene.ModelClips(b, 30)
 	for _, mc := range modelClips {
@@ -407,12 +419,9 @@ func exportMatOpsGLB(b *scenemodel.Built, out string) (int, error) {
 	}
 	glbBytes, _, err := scene.ExportGLB(b, modelAnims)
 	if err != nil {
-		return 0, fmt.Errorf("matops export: %w", err)
+		return nil, fmt.Errorf("matops export: %w", err)
 	}
-	if err := writeBytesAtomic(out, glbBytes); err != nil {
-		return 0, err
-	}
-	return len(glbBytes), nil
+	return glbBytes, nil
 }
 
 func printMaterialList(a *app, rep scene.MaterialListReport) {

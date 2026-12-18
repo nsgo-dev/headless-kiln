@@ -25,6 +25,8 @@ const (
 	MaterialCategoryMetals  MaterialCategory = "metals"
 	MaterialCategoryNatural MaterialCategory = "natural"
 	MaterialCategorySciFi   MaterialCategory = "scifi"
+	// MaterialCategoryCharacter holds skin, eye and hair, which carry a character shading role for material -export.
+	MaterialCategoryCharacter MaterialCategory = "character"
 )
 
 // MaterialCategories returns all preset categories in canonical display order.
@@ -33,6 +35,7 @@ func MaterialCategories() []MaterialCategory {
 		MaterialCategoryMetals,
 		MaterialCategoryNatural,
 		MaterialCategorySciFi,
+		MaterialCategoryCharacter,
 	}
 }
 
@@ -47,8 +50,10 @@ func ParseMaterialCategory(s string) (MaterialCategory, error) {
 		return MaterialCategoryNatural, nil
 	case MaterialCategorySciFi:
 		return MaterialCategorySciFi, nil
+	case MaterialCategoryCharacter:
+		return MaterialCategoryCharacter, nil
 	default:
-		return "", fmt.Errorf("unknown category %q (want metals, natural or scifi)", s)
+		return "", fmt.Errorf("unknown category %q (want metals, natural, scifi or character)", s)
 	}
 }
 
@@ -69,6 +74,8 @@ type MaterialPreset struct {
 	DoubleSided        bool             `json:"doubleSided,omitempty"`
 	Emissive           [3]float64       `json:"emissive"`
 	EmissiveStrength   float64          `json:"emissiveStrength,omitempty"`
+	// Shading is the character shading role and its parameters, which applying the preset tags the material with (extras.kiln_shading) for material -export.
+	Shading *CharacterShading `json:"shading,omitempty"`
 }
 
 // calibratedMaterialPresets holds the built-in library of physically calibrated
@@ -359,6 +366,49 @@ var calibratedMaterialPresets = []MaterialPreset{
 		Emissive:         [3]float64{1.000, 0.240, 0.020},
 		EmissiveStrength: 4.0,
 	},
+
+	// Character (metallic 0; shading roles for material -export)
+	{
+		Name:        "skin",
+		Category:    MaterialCategoryCharacter,
+		Description: "Light-medium human skin with subsurface scattering",
+		BaseColor:   [4]float64{0.694, 0.391, 0.275, 1.0},
+		Metallic:    0.0,
+		Roughness:   0.45,
+		IOR:         1.4,
+		AlphaMode:   "opaque",
+		Shading:     characterShading(ShadingSkin),
+	},
+	{
+		Name:               "eye",
+		Category:           MaterialCategoryCharacter,
+		Description:        "Eyeball: sclera under a clear, wet cornea",
+		BaseColor:          [4]float64{0.800, 0.770, 0.730, 1.0},
+		Metallic:           0.0,
+		Roughness:          0.25,
+		IOR:                1.376,
+		Clearcoat:          1.0,
+		ClearcoatRoughness: 0.02,
+		AlphaMode:          "opaque",
+		Shading:            characterShading(ShadingEye),
+	},
+	{
+		Name:        "hair",
+		Category:    MaterialCategoryCharacter,
+		Description: "Dark brown keratin hair with shifted highlights",
+		BaseColor:   [4]float64{0.085, 0.045, 0.024, 1.0},
+		Metallic:    0.0,
+		Roughness:   0.40,
+		IOR:         1.55,
+		AlphaMode:   "opaque",
+		DoubleSided: true,
+		Shading:     characterShading(ShadingHair),
+	},
+}
+
+func characterShading(role string) *CharacterShading {
+	s := DefaultCharacterShading(role)
+	return &s
 }
 
 // MaterialPresets returns presets matching category (or all presets when category is empty).

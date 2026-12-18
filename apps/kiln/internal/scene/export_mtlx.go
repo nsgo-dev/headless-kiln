@@ -18,7 +18,7 @@ import (
 //
 // Verified against the MaterialX 1.39.4 data libraries: every node definition name, input name, type and default in mtlxDefs (stdlib_defs.mtlx, pbrlib_defs.mtlx, bxdf/open_pbr_surface.mtlx, whose ND_open_pbr_surface_surfaceshader is OpenPBR 1.1, and bxdf/standard_surface.mtlx); place2d's SRT order, out = rotate((uv - pivot) / scale) - offset + pivot (stdlib_ng.mtlx NG_place2d_vector2); ifgreatereq's in1 when value1 >= value2; and roughness_anisotropy squaring the roughness, as glTF squares its perceptual roughness (pbrlib genglsl). usdMtlx 0.26's translation of such a document fixed the USD spelling: float3 for vector3, float2 for vector2, color4f, int, bool as 1 or 0, and file inputs as assets with colorSpace metadata.
 //
-// Inferred from the glTF extension and OpenPBR specifications, not checked against their text: thin-walled transmission when the glTF material has no volume thickness, tinted by the base colour, and a volume's attenuation colour and distance as transmission_color and transmission_depth; sheen as fuzz (standard_surface sheen) at weight 1 with the sheen colour; KHR_materials_specular's factor and colour as specular_weight and specular_color; anisotropy strength as specular_roughness_anisotropy (standard_surface specular_anisotropy), whose aspect ratio differs from glTF's; the clear coat at IOR 1.5; emission split into a colour no brighter than 1 and its brightest channel as emission_luminance (standard_surface emission), which OpenPBR reads in nits; and an unlit material as emission of its base colour with no base or specular lobe.
+// Inferred from the glTF extension and OpenPBR specifications, not checked against their text: thin-walled transmission when the glTF material has no volume thickness, tinted by the base colour, and a volume's attenuation colour and distance as transmission_color and transmission_depth; sheen as fuzz (standard_surface sheen) at weight 1 with the sheen colour; KHR_materials_specular's factor and colour as specular_weight and specular_color; anisotropy strength as specular_roughness_anisotropy (standard_surface specular_anisotropy), whose aspect ratio differs from glTF's; the clear coat at IOR 1.5; emission split into a colour no brighter than 1 and its brightest channel as emission_luminance (standard_surface emission), which OpenPBR reads in nits; an unlit material as emission of its base colour with no base or specular lobe; and subsurface scattering as the widest channel's mean free path in subsurface_radius (standard_surface subsurface_scale) with each channel's share of it in subsurface_radius_scale (standard_surface subsurface_radius).
 
 // USD material modes of SolidOptions.USDMaterial.
 const (
@@ -79,6 +79,12 @@ type MtlxMaterial struct {
 	CoatRoughnessTex    *MtlxTexture
 	CoatNormalTex       *MtlxTexture
 	CoatNormalScale     float64
+	// CoatIOR is the coat's index of refraction; 0 is 1.5.
+	CoatIOR float64
+	// Subsurface is the weight of light scattered under the surface, with SubsurfaceColor its linear colour and SubsurfaceRadius each channel's mean free path in scene units; zero Subsurface has none.
+	Subsurface       float64
+	SubsurfaceColor  [3]float64
+	SubsurfaceRadius [3]float64
 	// SheenColor multiplies the sRGB SheenColorTex and SheenRoughness the alpha of SheenRoughnessTex; a black SheenColor has no sheen.
 	SheenColor        [3]float64
 	SheenRoughness    float64
@@ -328,7 +334,7 @@ func (b *mtlxBuilder) color(name string, c [3]float64, slot string, t *MtlxTextu
 	b.connect(name, b.mulC(name, b.colorRGB(slot, t), c))
 }
 
-// mtlxModel names the inputs of a surface shader; an empty name is one the shader lacks.
+// mtlxModel names the inputs of a surface shader; an empty name is one the shader lacks. subDist holds the widest subsurface mean free path and subShape, a colour, each channel's share of it.
 type mtlxModel struct {
 	def                                                string
 	base, baseColor, metalness                         string
@@ -336,6 +342,7 @@ type mtlxModel struct {
 	transWeight, transColor, transDepth                string
 	fuzzWeight, fuzzColor, fuzzRough                   string
 	coatWeight, coatRough, coatIOR, coatNormal         string
+	subWeight, subColor, subDist, subShape             string
 	emitAmount, emitColor, opacity, thinWalled, normal string
 	opacityColor                                       bool
 }
@@ -347,6 +354,7 @@ var mtlxModels = map[string]mtlxModel{
 		transWeight: "transmission_weight", transColor: "transmission_color", transDepth: "transmission_depth",
 		fuzzWeight: "fuzz_weight", fuzzColor: "fuzz_color", fuzzRough: "fuzz_roughness",
 		coatWeight: "coat_weight", coatRough: "coat_roughness", coatIOR: "coat_ior", coatNormal: "geometry_coat_normal",
+		subWeight: "subsurface_weight", subColor: "subsurface_color", subDist: "subsurface_radius", subShape: "subsurface_radius_scale",
 		emitAmount: "emission_luminance", emitColor: "emission_color", opacity: "geometry_opacity", thinWalled: "geometry_thin_walled", normal: "geometry_normal",
 	},
 	MtlxStandardSurface: {
@@ -355,6 +363,7 @@ var mtlxModels = map[string]mtlxModel{
 		transWeight: "transmission", transColor: "transmission_color", transDepth: "transmission_depth",
 		fuzzWeight: "sheen", fuzzColor: "sheen_color", fuzzRough: "sheen_roughness",
 		coatWeight: "coat", coatRough: "coat_roughness", coatIOR: "coat_IOR", coatNormal: "coat_normal",
+		subWeight: "subsurface", subColor: "subsurface_color", subDist: "subsurface_scale", subShape: "subsurface_radius",
 		emitAmount: "emission", emitColor: "emission_color", opacity: "opacity", thinWalled: "thin_walled", normal: "normal", opacityColor: true,
 	},
 }
@@ -435,10 +444,24 @@ func buildMtlx(m *MtlxMaterial, md mtlxModel) mtlxGraph {
 		if m.Coat > 0 {
 			b.float(md.coatWeight, m.Coat, "coat", m.CoatTex, 0)
 			b.float(md.coatRough, m.CoatRoughness, "coat_roughness", m.CoatRoughnessTex, 1)
-			b.set(md.coatIOR, 1.5)
+			coatIOR := m.CoatIOR
+			if coatIOR == 0 {
+				coatIOR = 1.5
+			}
+			b.set(md.coatIOR, coatIOR)
 			if m.CoatNormalTex != nil {
 				img := b.image("coat_normal", m.CoatNormalTex, "vector3", false)
 				b.connect(md.coatNormal, b.add("coat_normal_map", "ND_normalmap_float", mtlxLink("in", img), mtlxNum("scale", m.CoatNormalScale)))
+			}
+		}
+		if m.Subsurface > 0 {
+			r := m.SubsurfaceRadius
+			k := max(r[0], r[1], r[2])
+			b.set(md.subWeight, m.Subsurface)
+			b.set(md.subColor, m.SubsurfaceColor[:]...)
+			if k > 0 {
+				b.set(md.subDist, k)
+				b.set(md.subShape, r[0]/k, r[1]/k, r[2]/k)
 			}
 		}
 		if m.SheenColor != [3]float64{} {

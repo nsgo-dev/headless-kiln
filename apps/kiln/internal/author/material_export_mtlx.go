@@ -69,6 +69,9 @@ func (x *matxExport) writeMtlx(shader string) ([]MatExportAsset, error) {
 		if m.volume {
 			mm.Thickness, mm.AttenuationDistance, mm.AttenuationColor = m.thickness, m.attDistance, m.attColor
 		}
+		if m.shading != nil {
+			x.mtlxShading(&mm, m)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -93,4 +96,29 @@ func (x *matxExport) writeMtlx(shader string) ([]MatExportAsset, error) {
 		assets = append(assets, MatExportAsset{Target: MatExportMtlx, File: x.rel(p), Shader: scene.MtlxShaderDef(shader), Textures: bindings})
 	}
 	return assets, nil
+}
+
+// mtlxShading adds m's character shading: skin scatters under the surface, the eye's cornea is a coat at the cornea's index, and hair takes an anisotropic highlight and a fuzz layer of its own colour.
+func (x *matxExport) mtlxShading(mm *scene.MtlxMaterial, m *matxMaterial) {
+	p := m.shading.params
+	switch m.shading.role {
+	case ShadingSkin:
+		mm.Subsurface, mm.SubsurfaceColor = m.shading.weight, m.shading.color
+		for i, r := range p.ScatterRadiusMM {
+			mm.SubsurfaceRadius[i] = r / 1000
+		}
+	case ShadingEye:
+		if !m.clearcoat {
+			mm.Coat, mm.CoatRoughness = 1, p.CorneaRoughness
+		}
+		mm.CoatIOR = p.CorneaIOR
+	case ShadingHair:
+		if mm.Anisotropy == 0 {
+			mm.Anisotropy = p.Anisotropy
+		}
+		if mm.SheenColor == [3]float64{} {
+			mm.SheenColor, mm.SheenRoughness = [3]float64(m.baseColor[:3]), 0.5
+		}
+		x.note("%s: MaterialX export approximates hair with an anisotropic highlight and fuzz; MaterialX's chiang_hair_bsdf needs a hand-built network", m.name)
+	}
 }

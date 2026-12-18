@@ -51,6 +51,9 @@ func TestMaterialExportUsageErrors(t *testing.T) {
 		{"material", "-mtlx-shader", "openpbr", glb},
 		{"material", "-export", "godot", "-mtlx-shader", "openpbr", glb},
 		{"material", "-export", "mtlx", "-mtlx-shader", "gltf_pbr", glb},
+		{"material", "-shading-map", "*=skin", glb},
+		{"material", "-export", "godot", "-shading-map", "*=metal", glb},
+		{"material", "-export", "godot", "-shading-map", "skin", glb},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
@@ -92,5 +95,42 @@ func TestMaterialExportMtlxCLI(t *testing.T) {
 	}
 	if mtlx != len(doc.Materials) || mtlx == 0 {
 		t.Fatalf("%d mtlx assets for %d materials", mtlx, len(doc.Materials))
+	}
+}
+
+// TestMaterialExportShadingCLI exports matlib's skin swatch, whose tag material -export reads, and maps roles with -shading-map.
+func TestMaterialExportShadingCLI(t *testing.T) {
+	dir := t.TempDir()
+	skin := filepath.Join(dir, "skin.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"matlib", "-swatch", "skin", "-o", skin}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("matlib exit %d, stderr=%s", code, stderr.String())
+	}
+	export := func(model string, extra ...string) materialExportResult {
+		t.Helper()
+		stdout.Reset()
+		stderr.Reset()
+		args := append([]string{"material", "-export", "unity-hdrp,godot", "-out-dir", filepath.Join(dir, "out"), "-json"}, extra...)
+		if code := Run(append(args, model), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		}
+		var doc materialExportResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("%v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+	if ms := export(skin).Materials; len(ms) != 1 || ms[0].Shading != "skin" || ms[0].ShadingFrom != "extras" || ms[0].Assets[0].Shader != "HDRP/Lit" {
+		t.Errorf("matlib -swatch skin exports as %+v", ms)
+	}
+	for _, m := range export(skin, "-shading-map", "*=hair").Materials {
+		if m.Shading != "hair" || m.ShadingFrom != "map" || m.Assets[0].Shader != "HDRP/Hair" {
+			t.Errorf("%s: shading %q from %q, HDRP shader %s", m.Name, m.Shading, m.ShadingFrom, m.Assets[0].Shader)
+		}
+	}
+	for _, m := range export(skin, "-shading-map", "*=none").Materials {
+		if m.Shading != "" {
+			t.Errorf("%s: shading %q with every role off", m.Name, m.Shading)
+		}
 	}
 }

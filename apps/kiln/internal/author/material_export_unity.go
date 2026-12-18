@@ -35,9 +35,10 @@ const (
 	ucLessEqual        = 4
 )
 
-// unityMat is a Unity material to serialize.
+// unityMat is a Unity material to serialize; shaderFileID is the shader's local id in its asset, a .shader's or a Shader Graph's.
 type unityMat struct {
 	name, shaderName, shader string
+	shaderFileID             int64
 	keywords                 []string
 	queue                    int
 	renderType               string
@@ -51,7 +52,7 @@ type unityMat struct {
 }
 
 func newUnityMat(name string) *unityMat {
-	return &unityMat{name: name, queue: 2000, lightmapFlags: 4, texs: map[string]string{}, floats: map[string]float64{}, colors: map[string][4]float64{}}
+	return &unityMat{name: name, shaderFileID: 4800000, queue: 2000, lightmapFlags: 4, texs: map[string]string{}, floats: map[string]float64{}, colors: map[string][4]float64{}}
 }
 
 func (u *unityMat) keyword(k string, on bool) {
@@ -209,6 +210,9 @@ func (x *matxExport) urpMaterial(m *matxMaterial) (*unityMat, error) {
 	if m.transmission || m.volume {
 		x.note("%s: URP Lit has no transmission or volume; the material is exported without them", m.name)
 	}
+	if m.shading != nil {
+		x.note("%s: URP Lit has no %s shading, so the %s material is exported as standard Lit", m.name, m.shading.role, m.shading.role)
+	}
 	return u, nil
 }
 
@@ -302,6 +306,9 @@ func (x *matxExport) hdrpMaterial(m *matxMaterial) (*unityMat, error) {
 		u.colors["_UnlitColor"] = baseColor
 		return u, nil
 	}
+	if m.shading != nil && m.shading.role != ShadingSkin {
+		return x.hdrpShaderGraph(u, m, base, baseColor)
+	}
 	u.shaderName, u.shader = "HDRP/Lit", unityHDRPLit
 	if base != "" {
 		u.texs["_BaseColorMap"] = base
@@ -390,6 +397,11 @@ func (x *matxExport) hdrpMaterial(m *matxMaterial) (*unityMat, error) {
 			x.note("%s: HDRP refracts the whole surface; transmissionFactor and transmissionTexture are not mapped", m.name)
 		}
 	}
+	if m.shading != nil {
+		if err := x.hdrpSkin(u, m); err != nil {
+			return nil, err
+		}
+	}
 	return u, nil
 }
 
@@ -413,7 +425,7 @@ func (u *unityMat) yaml(guids map[string]string) []byte {
 		fmt.Fprintf(&b, "  m_Script: {fileID: 11500000, guid: %s, type: 3}\n  m_Name: \n  m_EditorClassIdentifier: \n  version: %d\n  hdPluginSubTargetMaterialVersions:\n    m_Keys: []\n    m_Values: \n", unityHDRPAssetVer, unityHDRPMigrations)
 	}
 	b.WriteString("--- !u!21 &2100000\nMaterial:\n  serializedVersion: 8\n  m_ObjectHideFlags: 0\n  m_CorrespondingSourceObject: {fileID: 0}\n  m_PrefabInstance: {fileID: 0}\n  m_PrefabAsset: {fileID: 0}\n")
-	fmt.Fprintf(&b, "  m_Name: %s\n  m_Shader: {fileID: 4800000, guid: %s, type: 3}\n  m_Parent: {fileID: 0}\n  m_ModifiedSerializedProperties: 0\n", unityYAMLString(u.name), u.shader)
+	fmt.Fprintf(&b, "  m_Name: %s\n  m_Shader: {fileID: %d, guid: %s, type: 3}\n  m_Parent: {fileID: 0}\n  m_ModifiedSerializedProperties: 0\n", unityYAMLString(u.name), u.shaderFileID, u.shader)
 	kws := slices.Clone(u.keywords)
 	slices.Sort(kws)
 	kws = slices.Compact(kws)

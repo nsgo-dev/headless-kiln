@@ -61,7 +61,7 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.BoolVar(&list, "list", false, "list physically calibrated PBR material presets and exit")
-	fs.StringVar(&categoryRaw, "category", "", "list: filter presets by `category`: metals, natural or scifi")
+	fs.StringVar(&categoryRaw, "category", "", "list: filter presets by `category`: metals, natural, scifi or character")
 	fs.StringVar(&applyPreset, "apply", "", "apply calibrated PBR `preset` to <input.glb> ("+strings.Join(author.MaterialPresetNames(), ", ")+")")
 	fs.StringVar(&swatchPreset, "swatch", "", "generate a lookdev shader-ball swatch GLB for `preset`")
 	fs.StringVar(&slot, "slot", "", "apply: target material slot `name-or-index` (default updates all slots)")
@@ -164,6 +164,11 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fmt.Errorf("matlib swatch export: %w", err)
 			}
+			if preset.Shading != nil {
+				if glbBytes, err = author.TagShadingGLB(glbBytes, []string{preset.Name}, preset.Shading.Role); err != nil {
+					return fmt.Errorf("matlib swatch export: %w", err)
+				}
+			}
 			if err := writeBytesAtomic(out, glbBytes); err != nil {
 				return err
 			}
@@ -222,13 +227,21 @@ func defineMatLib(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		n, err := exportMatOpsGLB(sc.Built, out)
+		glbBytes, err := matOpsGLB(sc.Built)
 		if err != nil {
+			return err
+		}
+		if preset.Shading != nil {
+			if glbBytes, err = author.TagShadingGLB(glbBytes, rep.MatchedSlots, preset.Shading.Role); err != nil {
+				return fmt.Errorf("matlib apply: %w", err)
+			}
+		}
+		if err := writeBytesAtomic(out, glbBytes); err != nil {
 			return err
 		}
 		doc.MaterialApplyReport = rep
 		doc.File = out
-		doc.Bytes = n
+		doc.Bytes = len(glbBytes)
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 			fmt.Fprintf(w, "%s (preset=%s, slots=%d/%d, parts=%d, %d bytes)\n",
 				out, rep.Preset, len(rep.MatchedSlots), rep.TotalSlots, rep.ModifiedParts, doc.Bytes)
