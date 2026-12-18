@@ -2117,6 +2117,28 @@ kiln dungeon [flags]
 | `-wall-color #rrggbb` | `#8d867b` | wall material base sRGB #rrggbb color |
 | `-wall-thickness metres` | `0.3` | wall slab and doorway thickness in metres |
 
+## kiln wfc
+
+Lay out a level from a modular kit by wave function collapse: one piece or nothing per grid cell, neighbours meeting only as the kit's connectors or an example level allow, with pinned cells, per-piece weights and turns, the same level for the same seed, and the contradicting cells reported when there is none; writes a scene kiln export -level takes.
+
+```sh
+kiln wfc [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-border string` | `any` | what lies past the grid's X and Z edges: any (faces there are free) or empty (only faces that may meet nothing face out); below and above the grid stay free |
+| `-budget int` | `1000` | how many choices the search may take back before it gives up and reports the contradiction |
+| `-example scene` |  | learn adjacency from an example level scene placing the kit's pieces on its grid, instead of from the kit's connectors |
+| `-fixed x,y,z=piece[@rot]` |  | pin a cell before the search, x,y,z=piece\[@rot\] in cells from 0 with rot 0, 90, 180 or 270 (any turn when left out) or piece empty; repeatable |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kit directory` |  | modular kit: a directory holding kit.json, as kiln modular writes it, or the kit.json file |
+| `-o scene` |  | output level scene, in or above the kit's directory, since a scene names its models by path from its own directory (default \<kit dir>-level.scene.yaml beside the kit's directory) |
+| `-rotations piece=rot/rot` |  | comma-separated piece=rot/rot turns a piece may take, such as floor=0,wall=0/90 (default all four); not with -example, whose turns are those it places |
+| `-seed seed` | `1` | random seed; the same kit, flags and seed give the same level |
+| `-size WxHxD` | `8x1x8` | grid in cells, WxHxD: W along X, H storeys up Y, D along Z; a cell is the kit's grid by its wallHeight |
+| `-weights piece=weight` |  | comma-separated piece=weight draw weights relative to the rest (default 1 per piece from the kit, or how often the example places it); 0 leaves a piece out unless pinned; the piece empty weighs empty cells |
+
 ## kiln bridge
 
 Generate procedural game bridges and elevated walkways or a full 4-style kit.
