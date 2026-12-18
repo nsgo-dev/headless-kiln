@@ -2798,7 +2798,23 @@ kiln preflight [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fix` |  | repair auto-fixable issues (transforms, duplicate materials, skin weights, missing UV0) and write the fixed model to -o |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file when -fix is set (default out/\<name>-preflight.glb) |
-| `-profile profile` | `nsgo` | target engine budget profile: mobile, desktop, vr, web or nsgo |
+| `-profile profile` | `nsgo` | target engine budget profile: mobile, web, vr, nsgo, desktop, console or hero |
+
+## kiln budgetfit
+
+Reduce a GLB until it fits each platform's budget, least visual damage first, and report every step.
+
+```sh
+kiln budgetfit [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-budget file` |  | YAML file mapping profile names to limits (maxTriangles, maxDrawCalls, maxMaterials, maxBones, maxInfluences, maxTextureDim, maxFileMB, maxVramMB) that override a platform profile's, or define a new profile whose other limits are unchecked |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-passes passes` | `4` | most passes through the reduction steps per profile |
+| `-out-dir directory` |  | directory for \<stem>.\<profile>.glb and its \<stem>.\<profile>.json report |
+| `-profile profiles` |  | comma-separated platform profiles to fit: mobile, web, vr, nsgo, desktop, console or hero, or a profile the -budget file defines |
 
 ## kiln preview
 
@@ -5843,11 +5859,12 @@ kiln glbbudget [flags] <input.glb>
 | `-max-bones count` |  | override maximum skin joint count (0 uses profile) |
 | `-max-draw-calls count` |  | override maximum draw call count (0 uses profile) |
 | `-max-file-mb MB` |  | override maximum GLB file size in MB (0 uses profile) |
+| `-max-influences count` |  | override maximum bone influences per vertex count (0 uses profile) |
 | `-max-materials count` |  | override maximum material count (0 uses profile) |
 | `-max-tex-dim pixels` |  | override maximum texture dimension in pixels (0 uses profile) |
 | `-max-tris count` |  | override maximum triangle count (0 uses profile) |
 | `-max-vram-mb MB` |  | override maximum total VRAM budget in MB (0 uses profile) |
-| `-profile profile` | `web` | target platform budget profile: mobile, web, desktop or hero |
+| `-profile profile` | `web` | target platform budget profile: mobile, web, vr, nsgo, desktop, console or hero |
 | `-strict` |  | return a non-zero exit code when any budget limit is exceeded |
 
 ## kiln outpost
