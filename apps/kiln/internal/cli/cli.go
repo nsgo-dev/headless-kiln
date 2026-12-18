@@ -3,8 +3,6 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -19,7 +17,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -27,10 +25,10 @@ import (
 
 // Exit codes Run returns.
 const (
-	ExitOK      = 0 // success, or help that was asked for
-	ExitFailed  = 1 // the command failed or reported an error-severity diagnostic
-	ExitUsage   = 2 // the command was called wrongly
-	jsonVersion = 1 // version of every JSON document kiln writes to stdout
+	ExitOK      = clikit.ExitOK      // success, or help that was asked for
+	ExitFailed  = clikit.ExitFailed  // the command failed or reported an error-severity diagnostic
+	ExitUsage   = clikit.ExitUsage   // the command was called wrongly
+	jsonVersion = clikit.JSONVersion // version of every JSON document kiln writes to stdout
 )
 
 // app is what the subcommands read from and write to, and the parts a test replaces.
@@ -82,17 +80,15 @@ var commands = []*command{initCommand, scoreCommand, renderCommand, framesComman
 const helpSummary = "Show the commands, or one command's flags"
 
 // usageError is a mistake in how a command was called: it exits 2 and shows the command's usage.
-type usageError struct{ msg string }
-
-func (e *usageError) Error() string { return e.msg }
+type usageError = clikit.UsageError
 
 // usagef returns a usageError with a formatted message.
 func usagef(format string, args ...any) error {
-	return &usageError{msg: fmt.Sprintf(format, args...)}
+	return clikit.Usagef(format, args...)
 }
 
 // errReported is returned by a command that already wrote why it failed (its diagnostics, or a JSON document with ok false): Run exits 1 without adding a message.
-var errReported = errors.New("failure already reported")
+var errReported = clikit.ErrReported
 
 // Run runs kiln with args, the arguments after the program name, and returns the exit code: ExitOK on success or help, ExitFailed when a command fails, ExitUsage when it is called wrongly.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -114,159 +110,46 @@ func run(args []string, a *app) int {
 		fmt.Fprintf(a.stderr, "kiln: unknown command %q\nRun 'kiln help' for the commands.\n", name)
 		return ExitUsage
 	}
-	out := &countingWriter{w: a.stdout}
-	ca := *a
-	ca.stdout = out
-	fs := newFlagSet(c, a.stderr)
-	exec := c.define(&ca, fs)
-	// The flag package calls Usage on every parse error; the full flag list is kept for -h, and a mistake gets only a pointer to it.
-	fullUsage := fs.Usage
-	fs.Usage = func() {}
-	positional, err := parseInterspersed(fs, rest)
-	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			fullUsage()
-			return ExitOK
-		}
-		failJSON(c, fs, rest, false, out, err)
-		shortUsage(c, fs, rest, false, err, a.stderr)
-		return ExitUsage
-	}
-	if err := exec(positional); err != nil {
-		if errors.Is(err, errReported) {
-			failJSON(c, fs, rest, true, out, err)
-			return ExitFailed
-		}
-		fmt.Fprintf(a.stderr, "kiln %s: %v\n", c.name, err)
-		failJSON(c, fs, rest, true, out, err)
-		if _, ok := errors.AsType[*usageError](err); ok {
-			shortUsage(c, fs, rest, true, err, a.stderr)
-			return ExitUsage
-		}
-		return ExitFailed
-	}
-	return ExitOK
+	return clikit.Exec(c.kit(a), rest, *a.kitIO())
 }
 
-// shortUsage follows a usage error on stderr: the usage line, the description of the flag the error names, if any, and where the full flag list is. With -json the error is already in the JSON document and on the line before, so nothing is added: the full list would cost a calling agent kilobytes of context on every mistake.
-func shortUsage(c *command, fs *flag.FlagSet, rest []string, parsed bool, err error, w io.Writer) {
-	if jsonRequested(fs, rest, parsed) {
-		return
-	}
-	fmt.Fprintf(w, "usage: %s\n", c.usage(fs))
-	if f := fs.Lookup(flagNamed(err.Error())); f != nil {
-		name, usage := flag.UnquoteUsage(f)
-		fmt.Fprintf(w, "  -%s %s\n    \t%s\n", f.Name, name, usage)
-	}
-	fmt.Fprintf(w, "Run 'kiln help %s' for all its flags.\n", c.name)
+// kit returns c as a clikit command running against a's streams; the copy of a the command gets carries the streams Exec hands it.
+func (c *command) kit(a *app) *clikit.Command {
+	return &clikit.Command{Name: c.name, Args: c.args, Summary: c.summary, NoStep: c.noStep,
+		Define: func(io *clikit.IO, fs *flag.FlagSet) func([]string) error {
+			ca := *a
+			ca.stdin, ca.stdout, ca.stderr = io.Stdin, io.Stdout, io.Stderr
+			return c.define(&ca, fs)
+		}}
 }
 
-// flagNamed returns the name of the flag an error message from the flag package is about, such as size in `invalid value "big" for flag -size: ...`, or "" when it names none.
-func flagNamed(msg string) string {
-	for _, marker := range []string{" for flag -", " for -", "flag needs an argument: -"} {
-		if _, after, ok := strings.Cut(msg, marker); ok {
-			name, _, _ := strings.Cut(after, ":")
-			return name
-		}
-	}
-	return ""
+// kitIO returns a's streams.
+func (a *app) kitIO() *clikit.IO {
+	return &clikit.IO{Stdin: a.stdin, Stdout: a.stdout, Stderr: a.stderr}
+}
+
+// fromKit returns a command a generator package defines with clikit as a command of the table.
+func fromKit(k *clikit.Command) *command {
+	return &command{name: k.Name, args: k.Args, summary: k.Summary, noStep: k.NoStep,
+		define: func(a *app, fs *flag.FlagSet) func([]string) error {
+			return k.Define(a.kitIO(), fs)
+		}}
 }
 
 // errSeeStderr is the error of the -json failure envelope of a command that reported why it failed on stderr only.
-const errSeeStderr = "the command failed; see stderr"
-
-// failJSON keeps the -json promise that stdout carries exactly one JSON document, also on failure: when the command has a -json flag that was asked for and the command wrote nothing to stdout, it writes a failure envelope there.
-func failJSON(c *command, fs *flag.FlagSet, rest []string, parsed bool, out *countingWriter, err error) {
-	if out.n > 0 || !jsonRequested(fs, rest, parsed) {
-		return
-	}
-	msg := err.Error()
-	if errors.Is(err, errReported) {
-		msg = errSeeStderr
-	}
-	_ = writeJSON(out, result{Version: jsonVersion, Command: c.name, OK: false, Error: msg, Diagnostics: []diag.Diagnostic{}})
-}
-
-// jsonRequested reports whether -json is on: from the parsed flag when parsing succeeded, otherwise by looking for it in the raw arguments, since a failed parse leaves later flags unset.
-func jsonRequested(fs *flag.FlagSet, rest []string, parsed bool) bool {
-	f := fs.Lookup("json")
-	if f == nil {
-		return false
-	}
-	if parsed {
-		on, _ := strconv.ParseBool(f.Value.String())
-		return on
-	}
-	on := false
-	for _, arg := range rest {
-		if arg == "--" {
-			break
-		}
-		name, value, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		if !strings.HasPrefix(arg, "-") || name != "json" {
-			continue
-		}
-		if !hasValue {
-			on = true
-			continue
-		}
-		if v, err := strconv.ParseBool(value); err == nil {
-			on = v
-		}
-	}
-	return on
-}
+const errSeeStderr = clikit.ErrSeeStderr
 
 // result is the smallest JSON document a command writes with -json: every document kiln writes starts with these fields.
-type result struct {
-	Version int    `json:"version"`
-	Command string `json:"command"`
-	OK      bool   `json:"ok"`
-	Error   string `json:"error,omitempty"`
-	// BuildCache says whether the .glb of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml argument came from the build cache: hit, miss or off. It is absent when the command built no model.
-	BuildCache  buildCacheUse     `json:"buildCache,omitempty"`
-	Diagnostics []diag.Diagnostic `json:"diagnostics"`
-}
+type result = clikit.Result
 
 // writeJSON writes v to w as one JSON document indented by two spaces with a trailing newline, without HTML escaping.
 func writeJSON(w io.Writer, v any) error {
-	enc := json.NewEncoder(w)
-	enc.SetIndent("", "  ")
-	enc.SetEscapeHTML(false)
-	return enc.Encode(v)
-}
-
-// countingWriter counts the bytes a command writes to stdout, so Run knows whether a JSON document is already there.
-type countingWriter struct {
-	w io.Writer
-	n int64
-}
-
-func (c *countingWriter) Write(p []byte) (int, error) {
-	n, err := c.w.Write(p)
-	c.n += int64(n)
-	return n, err
+	return clikit.WriteJSON(w, v)
 }
 
 // parseInterspersed parses args with fs, allowing flags after positional arguments (kiln check scene.yaml -json), and returns the positional arguments in order. A "--" ends the flags: everything after it is positional.
 func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
-	var positional []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			return nil, err
-		}
-		consumed := len(args) - fs.NArg()
-		rest := fs.Args()
-		if consumed > 0 && args[consumed-1] == "--" {
-			// The flag package stops at "--" and drops it; a flag whose value is "--" would also end here, which kiln's flags never need.
-			return append(positional, rest...), nil
-		}
-		if len(rest) == 0 {
-			return positional, nil
-		}
-		positional = append(positional, rest[0])
-		args = rest[1:]
-	}
+	return clikit.ParseInterspersed(fs, args)
 }
 
 // help runs kiln help: the listing with no arguments, else the usage of the one command named.
@@ -319,32 +202,12 @@ func printUsage(w io.Writer) {
 
 // newFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.
 func newFlagSet(c *command, w io.Writer) *flag.FlagSet {
-	fs := flag.NewFlagSet("kiln "+c.name, flag.ContinueOnError)
-	fs.SetOutput(w)
-	fs.Usage = func() {
-		fmt.Fprintf(w, "usage: %s\n\n%s.\n", c.usage(fs), c.summary)
-		hasFlags := false
-		fs.VisitAll(func(*flag.Flag) { hasFlags = true })
-		if hasFlags {
-			fmt.Fprint(w, "\nFlags:\n")
-			fs.PrintDefaults()
-		}
-	}
-	return fs
+	return clikit.NewFlagSet(&clikit.Command{Name: c.name, Args: c.args, Summary: c.summary}, w)
 }
 
 // usage returns how c is called, its usage line without the "usage: " in front; fs holds the command's flags.
 func (c *command) usage(fs *flag.FlagSet) string {
-	line := "kiln " + c.name
-	hasFlags := false
-	fs.VisitAll(func(*flag.Flag) { hasFlags = true })
-	if hasFlags {
-		line += " [flags]"
-	}
-	if c.args != "" {
-		line += " " + c.args
-	}
-	return line
+	return clikit.UsageLine(&clikit.Command{Name: c.name, Args: c.args}, fs)
 }
 
 // Shared flags.

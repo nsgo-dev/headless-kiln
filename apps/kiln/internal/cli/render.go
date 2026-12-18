@@ -837,29 +837,7 @@ func frameCamera(clip *anim.Clip, t time.Duration, sess *render.Session) (cam *s
 
 // finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the warnings and errors to stderr, one line each; r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.
 func (a *app) finish(asJSON bool, doc any, r *result) error {
-	if r.Diagnostics == nil {
-		r.Diagnostics = []diag.Diagnostic{}
-	}
-	failed := diag.HasErrors(r.Diagnostics) || r.Error != ""
-	r.OK = !failed
-	if asJSON {
-		if err := writeJSON(a.stdout, doc); err != nil {
-			return err
-		}
-	} else {
-		for _, d := range r.Diagnostics {
-			if d.Severity != diag.Info {
-				fmt.Fprintln(a.stderr, d.String())
-			}
-		}
-	}
-	if r.Error != "" {
-		fmt.Fprintf(a.stderr, "kiln %s: %s\n", r.Command, r.Error)
-	}
-	if failed {
-		return errReported
-	}
-	return nil
+	return a.kitIO().Finish(asJSON, doc, r)
 }
 
 // noCameraDiag reports that the scene has no camera to render through.

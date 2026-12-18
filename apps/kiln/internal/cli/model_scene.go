@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -24,7 +25,7 @@ import (
 const modelCameraID = "camera"
 
 // buildCacheUse is how a command's model build used the build cache, reported as buildCache in its -json report: hit when the .glb was reused, miss when it was built (and stored), off with -no-cache or without a cache directory, and empty when nothing was built.
-type buildCacheUse string
+type buildCacheUse = clikit.BuildCacheUse
 
 const (
 	buildCacheHit  buildCacheUse = "hit"
