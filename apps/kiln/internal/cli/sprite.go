@@ -59,8 +59,16 @@ type spriteResult struct {
 	// MotionRange is the per-frame offset, as a fraction of the cell, at the edge of the motion atlas's encoding.
 	MotionRange float64 `json:"motionRange,omitempty"`
 	// Workers is how many cells rendered at once, each on its own copy of the scene (1 when the scene's rendering depends on the frames before, or with -workers 1).
-	Workers int   `json:"workers,omitempty"`
-	MS      int64 `json:"ms"`
+	Workers int `json:"workers,omitempty"`
+	// Cutout is the -cutout rig: its files, 2D bones, parts and clips.
+	Cutout *spriteCutout `json:"cutout,omitempty"`
+	MS     int64         `json:"ms"`
+}
+
+// spriteCutout is what -cutout wrote and baked.
+type spriteCutout struct {
+	Files spritesheet.CutoutFiles `json:"files"`
+	*spritesheet.CutoutRig
 }
 
 // animFlag collects -anim: one cutscene file, or any number of name=file clips.
@@ -184,6 +192,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		motionRange  string
 		impostor     int
 		impostorMode string
+		cutout       string
 	)
 	fs.Var(&sz, "size", "per-frame sprite cell size `WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas")
@@ -228,7 +237,11 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&motionRange, "motion-range", "auto", "per-frame offset, as a fraction of the cell, at the edge of the -motion-vectors encoding (> 0), or auto for the smallest that holds every offset")
 	fs.IntVar(&impostor, "impostor", 0, "bake an `N`xN octahedral impostor grid (2-32) tightly fitted to the bounding sphere instead of azimuth -dirs")
 	fs.StringVar(&impostorMode, "impostor-mode", spritesheet.ImpostorModeHemi, "octahedral mapping `mode` for -impostor: hemi (upper hemisphere) or full (full unit sphere)")
+	fs.StringVar(&cutout, "cutout", "", "cut a rigged character into a 2D cutout skeleton seen from the `view` side (facing right) or front: each bone's part (the triangles it weighs most) drawn alone in the rest pose and packed on <out>.png, the bones at their joints projected orthographically, and every glTF clip of the model projected onto them (rotations by their twist about the view axis), written as a Spine 4 skeleton (<out>.spine.json and <out>.atlas) and an NSGo Game rig (<out>.skel.yaml with the TexturePacker atlas <out>.json); the rest pose fits -size (default 512x512 here) less -margin, or -ppm sets the scale, and -fps sets how often clips are keyed")
 	return func(args []string) error {
+		if cutout != "" {
+			return runSpriteCutout(a, fs, args, spriteCutoutFlags{view: strings.ToLower(strings.TrimSpace(cutout)), out: out, size: sz, fps: fps, loop: loop, ss: ss, msaa: msaa, studio: studio, shading: shading, target: target, margin: margin, ppm: ppmArg, pot: pot, device: device, asJSON: asJSON})
+		}
 		if len(args) > 1 {
 			return usagef("sprite takes one scene file, got %d arguments; pack several with -subjects", len(args))
 		}
