@@ -25,6 +25,12 @@ const (
 // writeSkirtGLB writes a flared skirt (radius 0.15 at the waist, 0.3 at the hem) skinned to Hips at the waistband, blending ring by ring into LeftUpLeg or RightUpLeg by side, fully on the legs from the middle ring down.
 func writeSkirtGLB(t *testing.T, path string) {
 	t.Helper()
+	writeSkirtGLBSized(t, path, skirtRings, skirtSegments)
+}
+
+// writeSkirtGLBSized is writeSkirtGLB with rings rings of segments vertices.
+func writeSkirtGLBSized(t *testing.T, path string, rings, segments int) {
+	t.Helper()
 	layer := scene3d.NewNode("main")
 	root := scene3d.NewNode("body")
 	_ = layer.AddChild(root)
@@ -46,12 +52,12 @@ func writeSkirtGLB(t *testing.T, path string) {
 
 	var m render3d.Mesh
 	ps := &scenemodel.PartSkin{}
-	for r := range skirtRings {
-		t := float64(r) / float64(skirtRings-1)
+	for r := range rings {
+		t := float64(r) / float64(rings-1)
 		radius, y := 0.15+0.15*t, 1-0.5*t
 		h := float32(max(1-2*t, 0))
-		for s := range skirtSegments {
-			a := 2 * math.Pi * float64(s) / skirtSegments
+		for s := range segments {
+			a := 2 * math.Pi * float64(s) / float64(segments)
 			c, sn := math.Cos(a), math.Sin(a)
 			m.Positions = append(m.Positions, math3d.Vec3{X: float32(radius * c), Y: float32(y), Z: float32(radius * sn)})
 			m.Normals = append(m.Normals, math3d.Vec3{X: float32(c), Z: float32(sn)})
@@ -65,10 +71,10 @@ func writeSkirtGLB(t *testing.T, path string) {
 			ps.Weights = append(ps.Weights, math3d.Vec4{X: h, Y: (1 - h) * l, Z: (1 - h) * (1 - l)})
 		}
 	}
-	for r := range skirtRings - 1 {
-		for s := range skirtSegments {
-			a, b := uint32(r*skirtSegments+s), uint32(r*skirtSegments+(s+1)%skirtSegments)
-			m.Indices = append(m.Indices, a, a+skirtSegments, b, b, a+skirtSegments, b+skirtSegments)
+	for r := range rings - 1 {
+		for s := range segments {
+			a, b, n := uint32(r*segments+s), uint32(r*segments+(s+1)%segments), uint32(segments)
+			m.Indices = append(m.Indices, a, a+n, b, b, a+n, b+n)
 		}
 	}
 	meshNode := scene3d.NewNode("skirt")
