@@ -1481,7 +1481,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 
 ## kiln morph
 
-Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), and inspect or audit morph target deltas.
+Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), inspect or audit morph target deltas, and bake wrinkle maps from the strain each target puts on the skin.
 
 ```sh
 kiln morph [flags] <model.glb>
@@ -1498,6 +1498,12 @@ kiln morph [flags] <model.glb>
 | `-seed seed` | `1` | deterministic random seed for procedural damage targets |
 | `-strength multiplier` | `1` | displacement strength multiplier (> 0) |
 | `-targets names` |  | comma-separated morph target names to generate (facial and/or damage targets) |
+| `-wrinkle file` |  | bake wrinkle maps into this driver table file (.json), beside it \<name>\_mask0.png and \<name>\_mask1.png (RGBA: forehead, brow, crowsFeet\_l, crowsFeet\_r; nasolabial\_l, nasolabial\_r, nose, neck) and \<name>\_normal.png, with each target's region weights and every clip's region weights per key |
+| `-wrinkle-normal` | `true` | also bake the procedural wrinkle normal map, furrows across each compression |
+| `-wrinkle-period units` | `0.025` | furrow spacing of the wrinkle normal map in UV units |
+| `-wrinkle-size size` | `512` | wrinkle texture size in texels |
+| `-wrinkle-targets patterns` |  | comma-separated glob patterns of the morph targets the wrinkle maps follow (default all) |
+| `-wrinkle-threshold compression` | `0.02` | compression (1 minus the smallest principal stretch) below which skin counts as relaxed |
 
 ## kiln cad
 
