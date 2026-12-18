@@ -2371,6 +2371,21 @@ kiln tileset cliffs/ -view iso -size 64x48 -godot godot/cliffs.tres -tiled maps/
 - Every tile is four quarters, each a quarter of one piece turned in steps of 90°, never mirrored, chosen by the two sides and the corner that bound it, as RPG Maker's autotiles are. A Wang corner tile takes its quarters from the pieces centred on its corners. A piece's faces on cell sides where the terrain carries on are dropped, so a kit built from closed blocks shows no walls between tiles.
 - Every tile renders through the same orthographic camera and lights, and an isometric tile keeps its floor diamond along the bottom of the cell, which the Godot and Tiled files account for. The `.json` beside the sheet lists each tile's cell, mask, Tiled wangid, coverage and the pieces it was built from.
 
+### Parallax backgrounds
+
+`kiln parallax` turns a 3D scene into the layers of a side-scroller's parallax background: it renders the scene from the side in camera-distance bands, each a transparent PNG that wraps horizontally, tinted toward `-haze-color` more the farther it is, with the scroll factor that keeps it moving with its content. `-image` and `-depth` cut a painted backdrop into the same kind of set by a depth or layer mask image instead.
+
+```sh
+kiln parallax valley.scene.yaml -layers 3 -size 1024x512 -o godot/parallax
+kiln parallax -image backdrop.png -depth backdrop-depth.png -near 10 -far 200 -o godot/parallax
+```
+
+- A layer's scroll factor is the gameplay plane's distance (`-plane`, by default the nearest geometry or depth pixel) over the layer's mean distance, the alpha-weighted harmonic mean of its pixels' depths: a pinhole camera panning past a surface at depth d moves it on screen in proportion to 1/d, so the mean of 1/d, not of d, keeps the layer with its content. `-spacing inverse` puts the band edges at even steps of 1/d, so neighbouring layers differ by even steps of scroll factor.
+- `-split object` draws each object whole in the band of its bounds' centre, so trees and rocks are never cut; `-split depth` cuts geometry at the band edges with the camera's clip planes, for terrain and other meshes that span bands. Shadows an object casts on another band's objects are lost either way.
+- `-tile blend` renders each layer wider than `-size` and crossfades the extra columns over the first ones, so the right edge runs into the left: any scene wraps, at the price of a soft overlap strip where both ends show. Rendering a scene built to repeat would wrap without that strip, but only a scene authored periodic, and in perspective only at one depth.
+- With `-image`, each layer also bleeds its colours `-bleed` pixels under the nearer layers, and the farthest fills every hole, so scrolling never uncovers empty pixels.
+- The output directory holds `layer-N.png` (0 nearest), `parallax.json` with each layer's band, mean depth, scroll factor, haze and coverage, `parallax.tscn`, a Godot 4.3 scene of `Parallax2D` nodes with `scroll_scale` and `repeat_size`, `parallax-unity.json` and `KilnParallax.cs` for Unity, `parallax-unreal.md` for Paper2D, and `preview.png`, the layers composited at their scroll factors as the camera pans one layer width.
+
 ### Stroke animation
 
 `kiln strokes` is Blender's Grease Pencil for hand-drawn effects such as slash trails, impact frames and speed lines. A `*.strokes.yaml` file holds layers of keyframes, each a drawing of pressure-sensitive strokes held until the layer's next keyframe; `kiln strokes -spec` prints the format, and a preset is a complete file to start from.
