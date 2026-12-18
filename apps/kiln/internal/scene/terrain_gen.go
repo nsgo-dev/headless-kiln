@@ -905,6 +905,40 @@ func buildTerrainHeight16Image(hf []float64, resX, resZ int) *image.Gray16 {
 
 // --- Mesh & glTF Scene Construction ---
 
+// TerrainSplatAttribute names the glTF vertex attribute (FLOAT VEC4) that carries a terrain mesh's per-vertex splat weights in splatmap channel order (grass, rock, sand, snow), summing to 1. The weights stay out of COLOR_0 because glTF multiplies COLOR_0 into the base colour, so every viewer would draw them as colours; COLOR_0 carries terrainPreviewColor instead.
+const TerrainSplatAttribute = "_SPLAT"
+
+// terrainLayerPreviewColors are the linear-light preview albedos of the grass, rock, sand and snow layers.
+var terrainLayerPreviewColors = [4]math3d.Vec4{
+	{X: 0.107, Y: 0.196, Z: 0.040, W: 1},
+	{X: 0.171, Y: 0.147, Z: 0.127, W: 1},
+	{X: 0.539, Y: 0.448, Z: 0.214, W: 1},
+	{X: 0.850, Y: 0.870, Z: 0.910, W: 1},
+}
+
+// terrainPreviewColor blends the layer preview albedos by the splat weights w, so a terrain .glb looks like terrain in any glTF viewer before an engine applies its own layer materials.
+func terrainPreviewColor(w math3d.Vec4) math3d.Vec4 {
+	ws := [4]float32{w.X, w.Y, w.Z, w.W}
+	out := math3d.Vec4{W: 1}
+	for i, c := range terrainLayerPreviewColors {
+		out.X += ws[i] * c.X
+		out.Y += ws[i] * c.Y
+		out.Z += ws[i] * c.Z
+	}
+	return out
+}
+
+// terrainSplatVertexData returns the preview vertex colours for COLOR_0 and the TerrainSplatAttribute custom attributes carrying the splat weights themselves.
+func terrainSplatVertexData(weights []math3d.Vec4) ([]math3d.Vec4, map[string]render3d.VertexAttribute) {
+	colors := make([]math3d.Vec4, len(weights))
+	data := make([]float32, 0, 4*len(weights))
+	for i, w := range weights {
+		colors[i] = terrainPreviewColor(w)
+		data = append(data, w.X, w.Y, w.Z, w.W)
+	}
+	return colors, withCustomAttribute(nil, TerrainSplatAttribute, 4, data)
+}
+
 func buildTerrainMeshScene(opts TerrainOptions, hf []float64, normals [][3]float64, weights [][4]float64) (*Scene, int, int, bool, error) {
 	resX, resZ := opts.ResX, opts.ResZ
 	topVerts := resX * resZ
@@ -1004,12 +1038,14 @@ func buildTerrainMeshScene(opts TerrainOptions, hf []float64, normals [][3]float
 		addSkirtStrip(resZ, func(i int) (int, int) { return resX - 1, i }, math3d.Vec3{X: 1}, false)
 	}
 
+	vcolors, splat := terrainSplatVertexData(vcolors)
 	mesh := render3d.Mesh{
 		Positions:    positions,
 		Normals:      meshNormals,
 		UVs:          uvs,
 		Indices:      indices,
 		LinearColors: vcolors,
+		Custom:       splat,
 	}
 	if err := regeneratePartTangents(&mesh); err != nil {
 		return nil, 0, 0, false, fmt.Errorf("terrain: tangents: %w", err)
