@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
@@ -27,7 +28,7 @@ import (
 var rigCommand = &command{
 	name:    "rig",
 	args:    "<model.glb|.gltf|.obj|.stl|.fbx>",
-	summary: "Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it",
+	summary: "Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it",
 	define:  defineRig,
 }
 
@@ -38,6 +39,8 @@ type rigResult struct {
 	// Preview is the -preview image of the skin weights, each bone in its report colour.
 	Preview  string `json:"preview,omitempty"`
 	Template string `json:"template,omitempty"`
+	// BoneMap is the -map-out file naming the fitted bones' roles.
+	BoneMap string `json:"boneMap,omitempty"`
 	scene.AutoRigReport
 	// Weights summarizes skin weight transfer, smoothing, mirroring, cleaning, limiting and normalization when any weight tool ran.
 	Weights *scene.SkinWeightReport `json:"weights,omitempty"`
@@ -70,8 +73,8 @@ func (l *landmarkFlag) Set(s string) error {
 	if !ok || name == "" {
 		return fmt.Errorf("want name=x,y,z, got %q", s)
 	}
-	if !slices.Contains(autorig.LandmarkNames, name) && !slices.Contains(autorig.QuadrupedLandmarkNames, name) {
-		return fmt.Errorf("unknown landmark %q (want one of %s; or for a quadruped %s)", name, strings.Join(autorig.LandmarkNames, ", "), strings.Join(autorig.QuadrupedLandmarkNames, ", "))
+	if !slices.ContainsFunc(autorig.Templates, func(t string) bool { return slices.Contains(autorig.TemplateLandmarksN(t, autorig.MaxSegments), name) }) {
+		return fmt.Errorf("unknown landmark %q (want one of %s; or for a quadruped %s; or another template's, which kiln rig -json lists)", name, strings.Join(autorig.LandmarkNames, ", "), strings.Join(autorig.QuadrupedLandmarkNames, ", "))
 	}
 	parts := strings.Split(val, ",")
 	if len(parts) != 3 {
@@ -104,6 +107,8 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		outfit, outfitFit, clothFrom              string
 		transferWeights, mirrorWeights, mirrorDir string
 		voxels, limitWeights, smoothWeights       int
+		segments                                  int
+		mapOut                                    string
 		cleanWeights, smoothFactor, mirrorTol     float64
 		landmarks                                 landmarkFlag
 		asJSON, body, bodyKeep, normalizeWeights  bool
@@ -113,7 +118,9 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	prevSz := size{W: 480, H: 480}
 	fs.StringVar(&out, "o", "", "output `file` (.glb) (default out/<name>-rigged.glb)")
-	fs.StringVar(&template, "template", autorig.TemplateHumanoid, "skeleton `template` to fit: humanoid, standing in a T-, A- or I-pose, or quadruped, standing on four legs and facing the -front axis")
+	fs.StringVar(&template, "template", autorig.TemplateHumanoid, "skeleton `template` to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis")
+	fs.IntVar(&segments, "segments", autorig.DefaultSegments, fmt.Sprintf("with -template serpent, the spine bones `N` from the neck to the tail's base (%d-%d)", autorig.MinSegments, autorig.MaxSegments))
+	fs.StringVar(&mapOut, "map-out", "", "also write the fitted bones' roles as a boneMap YAML `file`, which the -map flags of kiln clip and kiln retarget take: NSGo Game's humanoid or quadruped profile, or for the other templates a custom profile named for the template whose roles are its bones")
 	fs.StringVar(&up, "up", "+y", "`axis` the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y")
 	fs.StringVar(&front, "front", "+z", "`axis` the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z")
 	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
@@ -154,9 +161,23 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("rig takes one model file, got %d arguments", len(args))
 		}
-		names := autorig.TemplateLandmarks(template)
+		if !slices.Contains(autorig.Templates, template) {
+			return usagef("-template must be %s, got %q", strings.Join(autorig.Templates, ", "), template)
+		}
+		if flagSet(fs, "segments") && template != autorig.TemplateSerpent {
+			return usagef("-segments needs -template serpent")
+		}
+		names := autorig.TemplateLandmarksN(template, segments)
 		if names == nil {
-			return usagef("-template must be %s, got %q", strings.Join(autorig.Templates, " or "), template)
+			return usagef("-segments must be %d to %d, got %d", autorig.MinSegments, autorig.MaxSegments, segments)
+		}
+		if mapOut != "" {
+			if ext := strings.ToLower(filepath.Ext(mapOut)); ext != ".yaml" && ext != ".yml" {
+				return usagef("-map-out %q must end with .yaml", mapOut)
+			}
+			if transferWeights != "" {
+				return usagef("-map-out names the roles of the skeleton kiln rig fits, so it does not go with -transfer-weights")
+			}
 		}
 		for _, name := range sortedKeys(landmarks) {
 			if !slices.Contains(names, name) {
@@ -429,7 +450,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				chainKinds = slices.DeleteFunc(chainKinds, func(k string) bool { return k == autorig.ChainSkirt })
 			}
 			var err error
-			rep, err = scene.AutoRig(sc, id, scene.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, CompactSkirt: compactSkirt, CompactHair: compactHair})
+			rep, err = scene.AutoRig(sc, id, scene.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Segments: serpentSegments(template, segments), Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds, CompactSkirt: compactSkirt, CompactHair: compactHair})
 			doc.AutoRigReport = rep
 			if err != nil {
 				fix := "set the landmarks the fit could not find with -landmark name=x,y,z"
@@ -589,6 +610,21 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		doc.Output = out
+		if mapOut != "" {
+			if !ranAutoRig {
+				doc.Error = "-map-out names the roles of the skeleton kiln rig fits, and this model was skinned already"
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			data, err := anim3d.EncodeBoneMap(rigBoneMap(template, doc.Bones))
+			if err == nil {
+				err = media.WriteFile(mapOut, data)
+			}
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.BoneMap = mapOut
+		}
 		if preview != "" {
 			wb, ok, err := scene.TargetBounds(sc.Built, "")
 			if err != nil || !ok {
@@ -655,4 +691,30 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// serpentSegments is the spine bone count to fit for template: segments for a serpent, 0 (none asked) for the rest.
+func serpentSegments(template string, segments int) int {
+	if template != autorig.TemplateSerpent {
+		return 0
+	}
+	return segments
+}
+
+// rigBoneMap maps the roles of the template kiln rig fitted to bones: NSGo Game's humanoid or quadruped profile, guessed from the bone names, which are those roles; for the other templates a custom profile named for the template, its roles the template's bones and their parents, each mapped to itself.
+func rigBoneMap(template string, bones []scene.AutoRigBone) anim3d.BoneMap {
+	names := make([]string, len(bones))
+	for i, b := range bones {
+		names[i] = b.Name
+	}
+	if p, ok := anim3d.BuiltinBoneProfile(template); ok {
+		m, _ := anim3d.GuessProfileBoneMap(p, names)
+		return m
+	}
+	m := anim3d.BoneMap{Type: "boneMap", Version: 1, Profile: template, Bones: map[string]string{}}
+	for _, b := range bones {
+		m.Roles = append(m.Roles, anim3d.BoneRole{Name: b.Name, Parent: b.Parent})
+		m.Bones[b.Name] = b.Name
+	}
+	return m
 }

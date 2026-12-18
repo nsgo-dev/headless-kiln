@@ -117,7 +117,7 @@ func (r *AssemblyAutoRig) problems() []string {
 	var out []string
 	names := autorig.TemplateLandmarks(r.template())
 	if names == nil {
-		out = append(out, fmt.Sprintf("template must be %s, got %q", strings.Join(autorig.Templates, " or "), r.Template))
+		out = append(out, fmt.Sprintf("template must be %s, got %q", strings.Join(autorig.Templates, ", "), r.Template))
 	}
 	if _, err := RigTurn(r.Up, r.Front); err != nil {
 		out = append(out, "up, front: "+err.Error())

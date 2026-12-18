@@ -1,4 +1,4 @@
-// Package autorig fits a humanoid or quadruped skeleton to a triangle mesh and weights the mesh to it. It voxelises the mesh into a solid, finds landmarks from horizontal cross-sections of the solid and from medial paths through it, and weights each vertex by its geodesic distance through the solid to each bone (geodesic voxel binding), so a bone never pulls on a limb it only lies near across a gap. It imports only the standard library.
+// Package autorig fits a humanoid, quadruped, bird, serpent, hexapod or spider skeleton to a triangle mesh and weights the mesh to it. It voxelises the mesh into a solid, finds landmarks from horizontal cross-sections of the solid and from medial paths through it, and weights each vertex by its geodesic distance through the solid to each bone (geodesic voxel binding), so a bone never pulls on a limb it only lies near across a gap. It imports only the standard library.
 package autorig
 
 import (
@@ -24,8 +24,10 @@ const (
 
 // Options steer Fit.
 type Options struct {
-	// Resolution is the voxel count along the mesh's height; 0 means DefaultResolution.
+	// Resolution is the voxel count along the mesh's height, or along its longest extent for the creature templates (see CreatureTemplates), which lie, sprawl or spread wider than they stand tall; 0 means DefaultResolution.
 	Resolution int
+	// Segments is the number of spine bones a serpent's body gets between its head and its tail; 0 means DefaultSegments.
+	Segments int
 	// Landmarks place landmarks by name (see TemplateLandmarks) in the canonical frame, over what the fit finds. A humanoid's crotch or armpit steers the fit of the joints that depend on it; any other landmark moves only itself.
 	Landmarks map[string][3]float64
 	// Chains asks a humanoid fit for secondary chains of the ChainKinds named, where the mesh has hair or a skirt hanging loose for them.
@@ -106,29 +108,67 @@ var HumanoidBones = []BoneSpec{
 const (
 	TemplateHumanoid  = "humanoid"
 	TemplateQuadruped = "quadruped"
+	TemplateBird      = "bird"
+	TemplateSerpent   = "serpent"
+	TemplateHexapod   = "hexapod"
+	TemplateSpider    = "spider"
 )
 
 // Templates lists the skeleton templates in the order kiln names them.
-var Templates = []string{TemplateHumanoid, TemplateQuadruped}
+var Templates = []string{TemplateHumanoid, TemplateQuadruped, TemplateBird, TemplateSerpent, TemplateHexapod, TemplateSpider}
 
-// TemplateBones returns the bones of template, or nil for an unknown one.
-func TemplateBones(template string) []BoneSpec {
+// CreatureTemplates are the templates fitted by splitting the body into a core and the limbs leaving it, or along its medial axis, rather than by horizontal cross-sections: they voxelise along the mesh's longest extent.
+var CreatureTemplates = []string{TemplateBird, TemplateSerpent, TemplateHexapod, TemplateSpider}
+
+// The number of spine bones Options.Segments may give a serpent.
+const (
+	DefaultSegments = 8
+	MinSegments     = 3
+	MaxSegments     = 32
+)
+
+// TemplateBones returns the bones of template, a serpent's with DefaultSegments spine bones, or nil for an unknown one.
+func TemplateBones(template string) []BoneSpec { return TemplateBonesN(template, DefaultSegments) }
+
+// TemplateBonesN returns the bones of template, a serpent's with segments spine bones, or nil for an unknown template or a segment count outside MinSegments to MaxSegments.
+func TemplateBonesN(template string, segments int) []BoneSpec {
 	switch template {
 	case TemplateHumanoid:
 		return HumanoidBones
 	case TemplateQuadruped:
 		return QuadrupedBones
+	case TemplateBird:
+		return BirdBones
+	case TemplateSerpent:
+		return serpentBones(segments)
+	case TemplateHexapod:
+		return legBones(6)
+	case TemplateSpider:
+		return legBones(8)
 	}
 	return nil
 }
 
-// TemplateLandmarks returns the landmark names of template in report order, or nil for an unknown one.
+// TemplateLandmarks returns the landmark names of template in report order, a serpent's with DefaultSegments spine bones, or nil for an unknown one.
 func TemplateLandmarks(template string) []string {
+	return TemplateLandmarksN(template, DefaultSegments)
+}
+
+// TemplateLandmarksN returns the landmark names of template in report order, a serpent's with segments spine bones, or nil for an unknown template or a segment count outside MinSegments to MaxSegments.
+func TemplateLandmarksN(template string, segments int) []string {
 	switch template {
 	case TemplateHumanoid:
 		return LandmarkNames
 	case TemplateQuadruped:
 		return QuadrupedLandmarkNames
+	case TemplateBird:
+		return BirdLandmarkNames
+	case TemplateSerpent:
+		return serpentLandmarks(segments)
+	case TemplateHexapod:
+		return legLandmarks(6)
+	case TemplateSpider:
+		return legLandmarks(8)
 	}
 	return nil
 }
@@ -144,6 +184,8 @@ const (
 	regionHead  int8 = 5 // above the jaw line, and what hangs from the head
 	// regionShoulder is the shoulder bones' own region, which no voxel is in: they reach into the torso and the arm alike (see regionCost and bindWeights).
 	regionShoulder int8 = 6
+	// regionLimb is the first of a creature's limb regions, one per wing or leg, regionLimb plus the limb's index.
+	regionLimb int8 = 7
 )
 
 // Influence is one vertex's four strongest bones (indices into Result.Bones) and their weights, which sum to 1; unused slots weigh 0.
@@ -195,14 +237,26 @@ type fitted struct {
 	clothing *clothing
 	// armpit is the height of a humanoid's lower armpit, below which its shoulder bones reach little (see bindWeights).
 	armpit float64
+	// owners gives bones whose region the fit decides, a creature's limbs', their region, over their BoneSpec's.
+	owners map[string]int8
 }
 
 // Fit fits template's bones to m and weights every vertex of m to them.
 func Fit(template string, m Mesh, o Options) (*Result, error) {
-	bones, names := TemplateBones(template), TemplateLandmarks(template)
-	if bones == nil {
+	segments := o.Segments
+	if segments == 0 {
+		segments = DefaultSegments
+	}
+	if !slices.Contains(Templates, template) {
 		return nil, fmt.Errorf("autorig: unknown template %q (want one of %s)", template, strings.Join(Templates, ", "))
 	}
+	if o.Segments != 0 && template != TemplateSerpent {
+		return nil, fmt.Errorf("autorig: segments need the serpent template")
+	}
+	if segments < MinSegments || segments > MaxSegments {
+		return nil, fmt.Errorf("autorig: %d segments is outside %d to %d", segments, MinSegments, MaxSegments)
+	}
+	bones, names := TemplateBonesN(template, segments), TemplateLandmarksN(template, segments)
 	if len(m.Triangles) == 0 || len(m.Positions) == 0 {
 		return nil, errors.New("autorig: the mesh has no triangles")
 	}
@@ -243,7 +297,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	if res < MinResolution || res > MaxResolution {
 		return nil, fmt.Errorf("autorig: resolution %d is outside %d to %d", res, MinResolution, MaxResolution)
 	}
-	g, open := newGrid(m, res)
+	g, open := newGridAlong(m, res, slices.Contains(CreatureTemplates, template))
 	f, err := newFitter(g, res, o.Landmarks)
 	if err != nil {
 		return nil, err
@@ -252,13 +306,31 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	// held is each vertex held by the left (1) or right (2) hand, nil when they hold nothing; cut is what of the solid they hold.
 	var held []int8
 	var cut []bool
-	if template == TemplateQuadruped {
+	switch template {
+	case TemplateQuadruped:
 		q := &quadFitter{fitter: f}
 		if err := q.fit(); err != nil {
 			return nil, err
 		}
-		fit = fitted{q.lm, q.warnings, q.regions(), q.height(), nil, 0}
-	} else {
+		fit = fitted{lm: q.lm, warnings: q.warnings, regions: q.regions(), height: q.height()}
+	case TemplateBird, TemplateSerpent, TemplateHexapod, TemplateSpider:
+		c := &creatureFitter{fitter: f}
+		var err error
+		switch template {
+		case TemplateBird:
+			err = c.fitBird()
+		case TemplateSerpent:
+			err = c.fitSerpent(segments)
+		case TemplateHexapod:
+			err = c.fitLegged(6)
+		default:
+			err = c.fitLegged(8)
+		}
+		if err != nil {
+			return nil, err
+		}
+		fit = fitted{lm: c.lm, warnings: c.warnings, regions: c.regions(), height: c.span(), owners: c.owners}
+	default:
 		if err := f.fit(); err != nil {
 			return nil, err
 		}
@@ -277,7 +349,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			}
 		}
 		regions := f.regions()
-		fit = fitted{f.lm, f.warnings, regions, f.height(), f.clothing(regions, m, o), math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1])}
+		fit = fitted{lm: f.lm, warnings: f.warnings, regions: regions, height: f.height(), clothing: f.clothing(regions, m, o), armpit: math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1])}
 	}
 	out := &Result{VoxelSize: g.h, Open: open, Warnings: fit.warnings}
 	for _, s := range g.solid {
@@ -300,6 +372,9 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		}
 		index[hb.Name] = i
 		owners[i] = hb.region
+		if r, ok := fit.owners[hb.Name]; ok {
+			owners[i] = r
+		}
 		out.Bones = append(out.Bones, b)
 	}
 	if o.LandmarksOnly {

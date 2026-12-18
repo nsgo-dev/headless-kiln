@@ -19,8 +19,10 @@ type AutoRigOptions struct {
 	Template string
 	// Up and Front are the axes the character stands along and faces in the loaded model: +x, -x, +y, -y, +z or -z; empty means +y and +z.
 	Up, Front string
-	// Resolution is the voxel count along the character's height; 0 means autorig.DefaultResolution.
+	// Resolution is the voxel count along the character's height (a creature template's longest extent); 0 means autorig.DefaultResolution.
 	Resolution int
+	// Segments is a serpent's spine bone count; 0 means autorig.DefaultSegments.
+	Segments int
 	// Landmarks place autorig landmarks by name, in the loaded model's frame.
 	Landmarks map[string][3]float64
 	// OrientBone gives each joint the rest frame boneRestRotation turns along its bone, instead of the world axes.
@@ -145,9 +147,13 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	if template == "" {
 		template = autorig.TemplateHumanoid
 	}
-	bones := autorig.TemplateBones(template)
+	segments := o.Segments
+	if segments == 0 {
+		segments = autorig.DefaultSegments
+	}
+	bones := autorig.TemplateBonesN(template, segments)
 	if bones == nil {
-		return rep, fmt.Errorf("auto-rig: template %q is not %s", o.Template, strings.Join(autorig.Templates, " or "))
+		return rep, fmt.Errorf("auto-rig: template %q is not %s", o.Template, strings.Join(autorig.Templates, ", "))
 	}
 	if sc == nil || sc.Built == nil || sc.Built.Objects[root] == nil {
 		return rep, fmt.Errorf("auto-rig: no object %q", root)
@@ -273,7 +279,7 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	if !anySkin {
 		bareSkin = nil
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over, Chains: o.Chains, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin})
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Segments: o.Segments, Landmarks: over, Chains: o.Chains, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin})
 	if err != nil {
 		return rep, err
 	}

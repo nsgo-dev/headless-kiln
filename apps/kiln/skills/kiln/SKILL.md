@@ -49,7 +49,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 ### 6. Rig
 
-`kiln rig <model>` fits a humanoid (T-, A- or I-pose) or quadruped skeleton to an unskinned mesh and weights it. Add `-chains` for loose hair or a skirt, and `-preview` to render the weights; look at that preview before animating. A sculpt can also carry its own bones (`kiln spec sculpt`).
+`kiln rig <model>` fits a humanoid (T-, A- or I-pose), quadruped, bird, serpent, hexapod or spider skeleton to an unskinned mesh and weights it. Add `-chains` for loose hair or a skirt, and `-preview` to render the weights; look at that preview before animating. A sculpt can also carry its own bones (`kiln spec sculpt`).
 
 ### 7. Animate
 
