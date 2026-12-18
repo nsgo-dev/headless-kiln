@@ -1,0 +1,482 @@
+package anim
+
+import (
+	"fmt"
+	"math"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
+)
+
+// serpentRig is a metre-long snake lying along -Z from its neck, as kiln rig -template serpent names its bones: Spine1 to Spine8 a tenth of a metre apart, the Tail beyond, and the Head and Jaw at the neck.
+func serpentRig(t *testing.T) *gltf.Document {
+	t.Helper()
+	b := &boneDoc{doc: &gltf.Document{}}
+	j := b.add("Spine1", -1, 0, 0.03, 0.4, 0)
+	head := b.add("Head", j, 0, 0, 0, 0)
+	b.add("Jaw", head, 0, -0.01, 0.01, 0)
+	for k := 2; k <= 8; k++ {
+		j = b.add(fmt.Sprintf("Spine%d", k), j, 0, 0, -0.1, 0)
+	}
+	b.add("Tail", j, 0, 0, -0.1, 0)
+	if err := b.doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	return b.doc
+}
+
+// leggedRig is a hexapod (legs 6) or spider (legs 8) facing +Z as kiln rig -template hexapod or spider names its bones: a Thorax with a Head ahead and an Abdomen behind, and legs splayed out and up to the knee, then down to the ankle on the ground.
+func leggedRig(t *testing.T, legs int) *gltf.Document {
+	t.Helper()
+	b := &boneDoc{doc: &gltf.Document{}}
+	th := b.add("Thorax", -1, 0, 0.1, 0, 0)
+	b.add("Head", th, 0, 0, 0.06, 0)
+	b.add("Abdomen", th, 0, 0, -0.04, 0)
+	m := legs / 2
+	for k := 1; k <= m; k++ {
+		z := float32(0.03 * (float64(m+1)/2 - float64(k)))
+		for _, sd := range []struct {
+			n string
+			x float32
+		}{{"Left", 1}, {"Right", -1}} {
+			p := fmt.Sprintf("%s%d", sd.n, k)
+			up := b.add(p+"UpperLeg", th, 0.03*sd.x, 0, z, 0)
+			low := b.add(p+"LowerLeg", up, 0.06*sd.x, 0.04, z, 0)
+			b.add(p+"Foot", low, 0.05*sd.x, -0.13, z, 0)
+		}
+	}
+	if err := b.doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	return b.doc
+}
+
+// birdRig is a pigeon-sized bird facing +Z with its wings spread, as kiln rig -template bird names its bones.
+func birdRig(t *testing.T) *gltf.Document {
+	t.Helper()
+	b := &boneDoc{doc: &gltf.Document{}}
+	hips := b.add("Hips", -1, 0, 0.3, 0, 0)
+	spine := b.add("Spine", hips, 0, 0.01, 0.05, 0)
+	chest := b.add("Chest", spine, 0, 0.01, 0.05, 0)
+	n := b.add("Neck1", chest, 0, 0.04, 0.03, 0)
+	n = b.add("Neck2", n, 0, 0.03, 0.01, 0)
+	n = b.add("Neck3", n, 0, 0.03, 0.01, 0)
+	b.add("Head", n, 0, 0.02, 0.01, 0)
+	tail := b.add("Tail", hips, 0, 0, -0.06, 0)
+	b.add("TailFeather", tail, 0, 0, -0.04, 0)
+	b.add("TailFeatherLeft", tail, 0.01, 0, -0.04, 0)
+	b.add("TailFeatherRight", tail, -0.01, 0, -0.04, 0)
+	for _, sd := range []struct {
+		n string
+		x float32
+	}{{"Left", 1}, {"Right", -1}} {
+		w := b.add(sd.n+"WingUpper", chest, 0.04*sd.x, 0.02, 0, 0)
+		w = b.add(sd.n+"WingLower", w, 0.08*sd.x, 0, 0, 0)
+		w = b.add(sd.n+"WingHand", w, 0.08*sd.x, 0, 0, 0)
+		b.add(sd.n+"WingPrimary1", w, 0.06*sd.x, 0, 0, 0)
+		b.add(sd.n+"WingPrimary2", w, 0.04*sd.x, 0, -0.03, 0)
+		l := b.add(sd.n+"UpperLeg", hips, 0.03*sd.x, -0.03, 0, 0)
+		l = b.add(sd.n+"LowerLeg", l, 0, -0.06, 0.04, 0)
+		l = b.add(sd.n+"Foot", l, 0, -0.1, -0.04, 0)
+		b.add(sd.n+"Toe", l, 0, -0.09, 0.02, 0)
+	}
+	if err := b.doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	return b.doc
+}
+
+// creatureFrames generates o on doc and returns the report, the pose helper, every key's model-space joints and the key times.
+func creatureFrames(t *testing.T, doc *gltf.Document, o CreatureOptions) (CreatureReport, *rigPose, [][]math3d.Transform, []float32) {
+	t.Helper()
+	if o.FPS == 0 {
+		o.FPS = 30
+	}
+	an, rep, err := Creature(doc, o)
+	if err != nil {
+		t.Fatalf("%s: %v", o.Gait, err)
+	}
+	rig, err := anim3d.NewRigAllSkins(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp := newRigPose(rig)
+	frames, err := clipFrames(rp, an)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gl [][]math3d.Transform
+	for _, f := range frames {
+		gl = append(gl, rp.globals(f))
+	}
+	return rep, rp, gl, an.Times
+}
+
+// jointOf returns doc's joint named name.
+func jointOf(t *testing.T, rp *rigPose, name string) int {
+	t.Helper()
+	j, ok := rp.rig.BoneIndex(name)
+	if !ok {
+		t.Fatalf("no joint %s", name)
+	}
+	return j
+}
+
+// checkLoop holds an in-place clip's last key to its first, joint by joint.
+func checkLoop(t *testing.T, what string, gl [][]math3d.Transform) {
+	t.Helper()
+	first, last := gl[0], gl[len(gl)-1]
+	for j := range first {
+		if d := first[j].Pos.Sub(last[j].Pos).Len(); d > 1e-5 {
+			t.Errorf("%s: joint %d ends %.3g m from where it starts", what, j, d)
+		}
+		if math.Abs(float64(first[j].Rot.Dot(last[j].Rot))) < 1-1e-6 {
+			t.Errorf("%s: joint %d ends turned from how it starts", what, j)
+		}
+	}
+}
+
+// TestCreatureSerpent holds an undulating serpent to its wave: every spine joint stays near the path its neck traces, the swing grows from the neck to the tail, the wavelength is the stride, the clip loops in place and travels a stride per cycle otherwise, and the idle sways only the front of the body.
+func TestCreatureSerpent(t *testing.T) {
+	doc := serpentRig(t)
+	rep, rp, gl, times := creatureFrames(t, doc, CreatureOptions{Cycles: 3})
+	if rep.Body != CreatureSerpent || rep.Gait != CreatureUndulate || rep.Amplitude <= 0 || math.Abs(rep.Stride-rep.Speed*rep.Cycle) > 1e-5 {
+		t.Fatalf("report = %+v, want an undulation whose stride is its speed times its cycle", rep)
+	}
+	spine := []int{jointOf(t, rp, "Spine1")}
+	for k := 2; k <= 8; k++ {
+		spine = append(spine, jointOf(t, rp, fmt.Sprintf("Spine%d", k)))
+	}
+	spine = append(spine, jointOf(t, rp, "Tail"))
+	neck := spine[0]
+	// The neck's path through every key, in (forward, left) metres.
+	var path [][2]float64
+	for _, g := range gl {
+		p := g[neck].Pos
+		path = append(path, [2]float64{float64(p.Z), float64(p.X)})
+	}
+	distToPath := func(x, y float64) float64 {
+		best := math.Inf(1)
+		for i := 1; i < len(path); i++ {
+			a, b := path[i-1], path[i]
+			dx, dy := b[0]-a[0], b[1]-a[1]
+			u := max(0, min(1, ((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)))
+			best = min(best, math.Hypot(a[0]+u*dx-x, a[1]+u*dy-y))
+		}
+		return best
+	}
+	var slip float64
+	checked := 0
+	for _, g := range gl {
+		for _, j := range spine[1:] {
+			p := g[j].Pos
+			if float64(p.Z) < path[0][0] {
+				continue // where the neck has not been within the clip
+			}
+			slip = max(slip, distToPath(float64(p.Z), float64(p.X)))
+			checked++
+		}
+	}
+	if checked < 50 || slip > 0.35*rep.Amplitude || slip > rep.Slip+0.01 {
+		t.Errorf("spine strays %.4g m from the neck's path over %d samples, want under %.4g (35%% of the tail's swing) and near the reported %.4g", slip, checked, 0.35*rep.Amplitude, rep.Slip)
+	}
+	if d := gl[len(gl)-1][neck].Pos.Z - gl[0][neck].Pos.Z; math.Abs(float64(d)-3*rep.Stride) > 1e-4 {
+		t.Errorf("neck travels %.4g m in three cycles, want %.4g", d, 3*rep.Stride)
+	}
+	if last := float64(times[len(times)-1]); math.Abs(last-rep.Duration) > 1e-5 {
+		t.Errorf("last key %.4g s, want %.4g", last, rep.Duration)
+	}
+
+	rep, _, gl, _ = creatureFrames(t, doc, CreatureOptions{InPlace: true})
+	checkLoop(t, "undulate in place", gl)
+	swing := func(j int) float64 {
+		lo, hi := math.Inf(1), math.Inf(-1)
+		for _, g := range gl {
+			lo, hi = min(lo, float64(g[j].Pos.X)), max(hi, float64(g[j].Pos.X))
+		}
+		return hi - lo
+	}
+	if s2, tail := swing(spine[1]), swing(spine[len(spine)-1]); tail < 1.15*s2 || s2 <= 0 {
+		t.Errorf("the tail swings %.4g m and Spine2 %.4g m, want the tail's at least 15%% wider", tail, s2)
+	}
+	for _, g := range gl {
+		if d := g[neck].Pos.Z - 0.4; math.Abs(float64(d)) > 1e-5 {
+			t.Fatalf("in place, the neck moves %.3g m forward", d)
+		}
+	}
+
+	rep, _, gl, _ = creatureFrames(t, doc, CreatureOptions{Gait: CreatureIdle, Duration: 3})
+	checkLoop(t, "serpent idle", gl)
+	if rep.Duration != 3 || len(rep.Events) != 0 {
+		t.Errorf("idle report = %+v", rep)
+	}
+	for _, g := range gl {
+		if d := g[spine[len(spine)-1]].Pos.X; math.Abs(float64(d)) > 1e-5 {
+			t.Fatalf("idling, the tail moves %.3g m sideways", d)
+		}
+	}
+}
+
+// legGroups returns the legs landing together on each footfall frame in the events, each group's legs sorted and joined by +.
+func legGroups(evs []GaitEvent) ([]string, []float64) {
+	var groups []string
+	var at []float64
+	for _, e := range evs {
+		if e.Name != "footstep" {
+			continue
+		}
+		if len(at) > 0 && at[len(at)-1] == e.Time {
+			groups[len(groups)-1] += "+" + e.Payload
+			continue
+		}
+		groups = append(groups, e.Payload)
+		at = append(at, e.Time)
+	}
+	for k, g := range groups {
+		parts := strings.Split(g, "+")
+		slices.Sort(parts)
+		groups[k] = strings.Join(parts, "+")
+	}
+	return groups, at
+}
+
+// checkPlanted holds every leg's foot joint still, within 1e-4 m, over each run of keys its footfalls and duty factor put it down.
+func checkPlanted(t *testing.T, what string, rep CreatureReport, rp *rigPose, gl [][]math3d.Transform, times []float32, feet []string) {
+	t.Helper()
+	if rep.PlantError > 1e-4 {
+		t.Errorf("%s: plant error %.3g m", what, rep.PlantError)
+	}
+	for i, f := range feet {
+		j := jointOf(t, rp, f)
+		var anchor *math3d.Vec3
+		for k, g := range gl {
+			ph := frac(float64(times[k])/rep.Cycle - rep.Footfalls[i].Phase + 1e-6)
+			if ph >= rep.Duty-1e-6 {
+				anchor = nil
+				continue
+			}
+			p := g[j].Pos
+			if anchor == nil {
+				anchor = &p
+				continue
+			}
+			if d := p.Sub(*anchor).Len(); d > 1e-4 {
+				t.Errorf("%s: planted %s slides %.3g m at %.4g s", what, f, d, times[k])
+				break
+			}
+		}
+	}
+}
+
+// TestCreatureLegged holds a hexapod's tripod, a spider's tetrapod and both's wave gaits to their leg groups and phases, planted feet within 1e-4 m, footsteps on the frame each foot lands and loops, and keeps a creature's idle feet down.
+func TestCreatureLegged(t *testing.T) {
+	hex := leggedRig(t, 6)
+	rep, rp, gl, times := creatureFrames(t, hex, CreatureOptions{Cycles: 2})
+	if rep.Body != CreatureHexapod || rep.Gait != CreatureTripod || rep.Clearance <= 0 || rep.Bounce <= 0 {
+		t.Fatalf("report = %+v, want a clearing, bobbing tripod", rep)
+	}
+	want := map[string]float64{"left_1": 0, "right_2": 0, "left_3": 0, "right_1": 0.5, "left_2": 0.5, "right_3": 0.5}
+	for _, f := range rep.Footfalls {
+		if p, ok := want[f.Foot]; !ok || math.Abs(f.Phase-p) > 1e-9 {
+			t.Errorf("footfall %+v, want %s at %g", f, f.Foot, p)
+		}
+	}
+	groups, at := legGroups(rep.Events)
+	tri := []string{"left_1+left_3+right_2", "left_2+right_1+right_3"}
+	if !slices.Equal(groups, []string{tri[0], tri[1], tri[0], tri[1]}) {
+		t.Errorf("footfalls = %v, want the tripods %v alternating twice", groups, tri)
+	}
+	for k, a := range at {
+		if want := float64(k) * rep.Cycle / 2; math.Abs(a-want) > 1.0/30+1e-6 {
+			t.Errorf("footfall %d at %.4g s, want within a frame of %.4g", k, a, want)
+		}
+	}
+	hexFeet := []string{"Left1Foot", "Right1Foot", "Left2Foot", "Right2Foot", "Left3Foot", "Right3Foot"}
+	checkPlanted(t, "tripod", rep, rp, gl, times, hexFeet)
+	if d := gl[len(gl)-1][jointOf(t, rp, "Thorax")].Pos.Z - gl[0][jointOf(t, rp, "Thorax")].Pos.Z; math.Abs(float64(d)-2*rep.Stride) > 1e-4 {
+		t.Errorf("thorax travels %.4g m in two cycles, want %.4g", d, 2*rep.Stride)
+	}
+	_, _, gl, _ = creatureFrames(t, hex, CreatureOptions{InPlace: true})
+	checkLoop(t, "tripod in place", gl)
+
+	spider := leggedRig(t, 8)
+	rep, rp, gl, times = creatureFrames(t, spider, CreatureOptions{Gait: CreatureTetrapod})
+	groups, _ = legGroups(rep.Events)
+	if rep.Body != CreatureSpider || !slices.Equal(groups, []string{"left_1+left_3+right_2+right_4", "left_2+left_4+right_1+right_3"}) {
+		t.Errorf("spider %s footfalls = %v, want alternating tetrapods", rep.Gait, groups)
+	}
+	spiderFeet := append(slices.Clone(hexFeet), "Left4Foot", "Right4Foot")
+	checkPlanted(t, "tetrapod", rep, rp, gl, times, spiderFeet)
+
+	for _, c := range []struct {
+		doc  *gltf.Document
+		feet []string
+	}{{hex, hexFeet}, {spider, spiderFeet}} {
+		rep, rp, gl, times = creatureFrames(t, c.doc, CreatureOptions{Gait: CreatureWave})
+		checkPlanted(t, rep.Body+" wave", rep, rp, gl, times, c.feet)
+		_, _, inPlace, _ := creatureFrames(t, c.doc, CreatureOptions{Gait: CreatureWave, InPlace: true})
+		checkLoop(t, rep.Body+" wave", inPlace)
+		// One foot lands at a time, the hind foot of each side first and the front last.
+		groups, _ = legGroups(rep.Events)
+		if len(groups) != len(c.feet) || strings.Contains(strings.Join(groups, " "), "+") {
+			t.Errorf("%s wave footfalls = %v, want one foot at a time", rep.Body, groups)
+		}
+		n := len(c.feet) / 2
+		if groups[0] != fmt.Sprintf("left_%d", n) || slices.Index(groups, "left_1") < slices.Index(groups, "left_2") {
+			t.Errorf("%s wave footfalls = %v, want the left side's from the hind leg forward", rep.Body, groups)
+		}
+		if rep.Duty < 0.8 {
+			t.Errorf("%s wave duty %g, want most of the cycle down", rep.Body, rep.Duty)
+		}
+	}
+
+	rep, rp, gl, times = creatureFrames(t, spider, CreatureOptions{Gait: CreatureIdle, Duration: 2})
+	checkLoop(t, "spider idle", gl)
+	if rep.PlantError > 1e-4 || len(rep.Events) != 0 {
+		t.Errorf("idle report = %+v", rep)
+	}
+	_ = times
+	foot := jointOf(t, rp, "Left2Foot")
+	for _, g := range gl {
+		if d := g[foot].Pos.Sub(gl[0][foot].Pos).Len(); d > 1e-4 {
+			t.Fatalf("idling, a foot moves %.3g m", d)
+		}
+	}
+}
+
+// TestCreatureBird holds a bird's flap to its stroke, each wingtip going down from its shoulder over the downstroke and up over the upstroke, folding in on the way up, with a wingbeat event per cycle and a loop; its glide loops with the wings held out; its hop lands both feet together and keeps them planted.
+func TestCreatureBird(t *testing.T) {
+	doc := birdRig(t)
+	rep, rp, gl, times := creatureFrames(t, doc, CreatureOptions{Cycles: 2, InPlace: true, FPS: 60})
+	if rep.Body != CreatureBird || rep.Gait != CreatureFlap || rep.Frequency < 4 || rep.Frequency > 12 {
+		t.Fatalf("report = %+v, want a pigeon's few wingbeats a second", rep)
+	}
+	checkLoop(t, "flap", gl)
+	var beats []float64
+	for _, e := range rep.Events {
+		if e.Name == "wingbeat" {
+			beats = append(beats, e.Time)
+		}
+	}
+	if len(beats) != 2 || beats[0] != 0 || math.Abs(beats[1]-rep.Cycle) > 1e-6 {
+		t.Errorf("wingbeats at %v, want at 0 and %.4g", beats, rep.Cycle)
+	}
+	for _, side := range []string{"Left", "Right"} {
+		tip, shoulder := jointOf(t, rp, side+"WingPrimary1"), jointOf(t, rp, side+"WingUpper")
+		rest := rp.restG[tip].Pos.Sub(rp.restG[shoulder].Pos).Len()
+		prev, prevStroke := 0.0, -1.0
+		var lowAt float64
+		low := math.Inf(1)
+		for k, g := range gl {
+			u := float64(times[k])/rep.Cycle + 1e-6
+			ph := frac(u)
+			// stroke numbers each downstroke and upstroke, so only keys within one are compared.
+			stroke := 2 * math.Floor(u)
+			if ph >= 0.55 {
+				stroke++
+			}
+			h := float64(g[tip].Pos.Y - g[shoulder].Pos.Y)
+			if h < low && float64(times[k]) < rep.Cycle {
+				low, lowAt = h, ph
+			}
+			span := g[tip].Pos.Sub(g[shoulder].Pos).Len()
+			if ph < 0.55 && span < 0.999*rest {
+				t.Errorf("%s wing folds to %.3g m in the downstroke, want spread", side, span)
+			}
+			if stroke == prevStroke && int(stroke)%2 == 0 && h > prev+1e-6 {
+				t.Errorf("%s wingtip rises at %.4g s in the downstroke", side, times[k])
+			}
+			if stroke == prevStroke && int(stroke)%2 == 1 && h < prev-1e-6 {
+				t.Errorf("%s wingtip falls at %.4g s in the upstroke", side, times[k])
+			}
+			prev, prevStroke = h, stroke
+			if math.Abs(ph-0.775) < 0.02 && span > 0.9*rest {
+				t.Errorf("%s wing reaches %.3g m of its %.3g m mid-upstroke, want folded in", side, span, rest)
+			}
+			prev = h
+		}
+		if math.Abs(lowAt-0.55) > 1.0/60/rep.Cycle+1e-6 {
+			t.Errorf("%s wingtip lowest at phase %.3g, want the downstroke's end at 0.55", side, lowAt)
+		}
+		if top := float64(gl[0][tip].Pos.Y - gl[0][shoulder].Pos.Y); top-low < 0.5*float64(rest) {
+			t.Errorf("%s wingtip sweeps %.3g m, want most of the wing's length", side, top-low)
+		}
+	}
+
+	rep, _, gl, _ = creatureFrames(t, doc, CreatureOptions{Gait: CreatureGlide, Duration: 2, InPlace: true})
+	checkLoop(t, "glide", gl)
+	if rep.Speed <= 0 || len(rep.Events) != 0 {
+		t.Errorf("glide report = %+v", rep)
+	}
+
+	rep, rp, gl, times = creatureFrames(t, doc, CreatureOptions{Gait: CreatureHop, Cycles: 2})
+	groups, at := legGroups(rep.Events)
+	if !slices.Equal(groups, []string{"left+right", "left+right"}) || at[0] != 0 {
+		t.Errorf("hop footfalls = %v at %v, want both feet together each cycle", groups, at)
+	}
+	checkPlanted(t, "hop", rep, rp, gl, times, []string{"LeftFoot", "RightFoot"})
+	hips := jointOf(t, rp, "Hips")
+	var high float64
+	for _, g := range gl {
+		high = max(high, float64(g[hips].Pos.Y-rp.restG[hips].Pos.Y))
+	}
+	if high < 0.5*rep.StepHeight {
+		t.Errorf("hop rises %.3g m, want near its %.3g m", high, rep.StepHeight)
+	}
+
+	rep, _, gl, _ = creatureFrames(t, doc, CreatureOptions{Gait: CreatureIdle})
+	checkLoop(t, "bird idle", gl)
+	if rep.PlantError > 1e-4 {
+		t.Errorf("bird idle plant error %.3g", rep.PlantError)
+	}
+}
+
+// TestCreatureDeterministicAndErrors generates every body's gaits twice to the same clip, and rejects a gait the body has not, a bone map of another profile and a rig that is none of the bodies.
+func TestCreatureDeterministicAndErrors(t *testing.T) {
+	docs := map[string]*gltf.Document{CreatureSerpent: serpentRig(t), CreatureHexapod: leggedRig(t, 6), CreatureSpider: leggedRig(t, 8), CreatureBird: birdRig(t)}
+	for body, doc := range docs {
+		for _, g := range CreatureBodyGaits[body] {
+			o := CreatureOptions{Gait: g, FPS: 24}
+			a, ra, err := Creature(doc, o)
+			if err != nil {
+				t.Fatalf("%s %s: %v", body, g, err)
+			}
+			b, rb, _ := Creature(doc, o)
+			if !reflect.DeepEqual(a, b) || !reflect.DeepEqual(ra, rb) {
+				t.Errorf("%s %s differs between runs", body, g)
+			}
+		}
+	}
+	for _, c := range []struct {
+		doc  *gltf.Document
+		o    CreatureOptions
+		want string
+	}{
+		{docs[CreatureSerpent], CreatureOptions{Gait: CreatureTripod}, "gaits are undulate, idle"},
+		{docs[CreatureHexapod], CreatureOptions{Gait: CreatureTetrapod}, "gaits are tripod, wave, idle"},
+		{docs[CreatureBird], CreatureOptions{Gait: "swim"}, "unknown gait"},
+		{docs[CreatureBird], CreatureOptions{Map: &anim3d.BoneMap{Profile: anim3d.ProfileQuadruped}}, "profile"},
+		{quadRig(t), CreatureOptions{}, "body plan is unknown"},
+		{docs[CreatureHexapod], CreatureOptions{Stride: 2}, "beyond the leg's"},
+	} {
+		c.o.FPS = 30
+		if _, _, err := Creature(c.doc, c.o); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%+v: error %v, want %q", c.o, err, c.want)
+		}
+	}
+	// A custom bone map names the roles for bones named otherwise.
+	doc := leggedRig(t, 6)
+	m := &anim3d.BoneMap{Profile: CreatureHexapod, Bones: map[string]string{}}
+	for i := range doc.Nodes {
+		m.Bones[doc.Nodes[i].Name] = "b_" + doc.Nodes[i].Name
+		doc.Nodes[i].Name = "b_" + doc.Nodes[i].Name
+	}
+	if _, rep, err := Creature(doc, CreatureOptions{Map: m, FPS: 30}); err != nil || rep.Gait != CreatureTripod || rep.Bones[0].Bone != "b_Thorax" {
+		t.Errorf("mapped hexapod: %+v, %v", rep, err)
+	}
+}
