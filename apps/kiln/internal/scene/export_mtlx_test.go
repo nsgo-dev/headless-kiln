@@ -622,6 +622,10 @@ func TestUSDCheckerAcceptsMaterialX(t *testing.T) {
 	}
 	for _, name := range []string{"props.usda", "props.usdz"} {
 		if out, err := exec.Command(checker, filepath.Join(dir, name)).CombinedOutput(); err != nil {
+			// A usdchecker built without MaterialX has no ND_* shader definitions to resolve, which says nothing about the layer.
+			if bytes.Contains(out, []byte("not found in sdrRegistry")) {
+				t.Skipf("usdchecker %s has no MaterialX node definitions:\n%s", checker, out)
+			}
 			t.Fatalf("usdchecker %s: %v\n%s", name, err, out)
 		}
 	}
