@@ -104,7 +104,7 @@ func defineTexVolume(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&kind, "type", texvolumeNubis, "noise `type`: "+strings.Join(texvolumeTypes, ", ")+"; nubis writes the shape, detail and curl textures of Guerrilla's Nubis clouds")
 	fs.StringVar(&resStr, "res", "128", fmt.Sprintf("voxels `N` a side, or WxHxD, at most %d; a depth of 1 makes a 2D texture; for nubis the shape volume's, the detail volume getting a quarter and the curl texture W×H", texvolumeMaxSide))
-	fs.IntVar(&frequency, "frequency", 0, "noise cells across the longest side in the first octave of the first channel (default 8 for nubis, else 4)")
+	fs.IntVar(&frequency, "frequency", 0, "noise `cells` across the longest side in the first octave of the first channel (default 8 for nubis, else 4)")
 	fs.IntVar(&octaves, "octaves", 3, "fBm `octaves` (1-8), each with twice the cells and half the weight of the last; octaves finer than two voxels a cell are left out")
 	fs.IntVar(&channels, "channels", 0, "channels `N` (1-4) of a perlin-worley, worley or perlin volume, channel c at frequency·2^c (default 1)")
 	fs.Int64Var(&seed, "seed", 1, "noise `seed`")
