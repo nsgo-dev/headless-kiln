@@ -2622,6 +2622,21 @@ kiln sprite props.scene.yaml -subjects sword,shield,potion -dirs 1 -ppm shared -
 - The atlas records what rendered it, `device`, `deviceBackend`, `deviceAdapter` and `goarch` (in `meta` of a TexturePacker atlas). `sprite` defaults to `-device cpu`, so a sheet is the same on every machine of an architecture; `-device gpu` or `auto` is faster, but its pixels depend on the GPU and driver.
 - `-cutout side|front` turns a rigged character into a cutout ("paper doll") for skeletal 2D animation instead of a sheet of whole frames: `kiln sprite -cutout side hero.glb` writes `hero-cutout.png`, a Spine 4 skeleton (`.spine.json` with `.atlas`) and an NSGo Game `skeletal` rig (`.skel.yaml` with the TexturePacker `.json` its frames come from). Each joint that weighs most on some triangles gets a part, those triangles drawn alone in the rest pose; a seam therefore follows the triangles, and a part may show holes where a nearer part covers it. Bones sit at the joints projected orthographically, pivots at the joints, and slots draw from the farthest part. Every glTF clip of the model becomes an animation keyed `-fps` times a second: translations follow the projected joints, rotations the twist of each joint about the view axis, so a turn out of the picture's plane foreshortens a limb without turning its picture.
 
+### Slicing a drawn sprite sheet
+
+`kiln spriteslice` finds the frames of a sheet made elsewhere, by an artist, a store or `kiln gen image`, by their opaque regions rather than a grid, as Unity's automatic slicing does, and writes an atlas that `sprite.LoadAtlas`, `kiln texspritelight -atlas` and engines read.
+
+```sh
+kiln spriteslice -in hero-gen.png -o sprites/hero.json -clips idle,walk,attack -loop=idle,walk -pivot baseline -overlay check.png
+kiln spriteslice -in props.png -o sprites/props.json -min-area 64 -merge-gap 6
+```
+
+- `-key auto` keeps the sheet's alpha when any pixel is not opaque, and otherwise keys out the colour of its corners as `kiln texchroma` does. A colour key clears every pixel near that colour, inside a figure too, so generate on a backdrop the art does not use. The keyed sheet, holding only the frames' pixels, is written as the atlas's name with `.png` (or `-sheet`), and the atlas names it.
+- A frame is an 8-connected region of pixels above `-threshold` alpha. Regions whose boxes are fewer than `-merge-gap` pixels apart merge, so a detached sword tip or spark stays with its figure; a region smaller than `-min-area` only joins a frame within that gap and is dropped otherwise, so a speck never bridges two frames.
+- Frames are read in rows, top to bottom, each left to right; a frame joins a row when it shares at least half the height of the shorter. `-rows-as-clips` or `-clips` makes each row a clip, an Aseprite frame tag played at `-fps`.
+- Every frame stays where it is on the sheet, listed as trimmed from one cell all frames share, with its anchor on the cell's pivot. `bottom-center` anchors each frame under the middle of its lowest pixels, which a weapon held out does not move; `baseline` lowers that anchor to the bottom of the frame's row, so a jump keeps its height above the ground; `centroid` takes the alpha-weighted centre, for effects.
+- `-overlay` writes the sheet with each frame's box in its row's colour and its anchor marked, to check the slicing before importing it.
+
 ### Tilesets
 
 `kiln tileset` renders a 2D autotile sheet from a modular kit's four base pieces, so one kit gives the 47-tile blob set (`-layout blob`) or the 16-tile Wang corner or edge set, top-down or 2:1 isometric, with a Godot 4 TileSet (`-godot`) and a Tiled wangset (`-tiled`) that paint it.

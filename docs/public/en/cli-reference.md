@@ -506,6 +506,33 @@ kiln sprite [flags] [<scene.yaml>]
 | `-trim` |  | crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim |
 | `-workers N` |  | cells rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8; 1 renders them one after another); the sheet is the same for every N |
 
+## kiln spriteslice
+
+Slice an irregular sprite sheet into frames by its opaque regions, keying out a solid background, and write its atlas.
+
+```sh
+kiln spriteslice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-atlas-format format` | `texturepacker` | atlas JSON format: texturepacker (TexturePacker JSON Hash with an Aseprite meta.frameTags tag per clip), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln |
+| `-clips names` |  | comma-separated clip names for the rows, top to bottom (implies -rows-as-clips) |
+| `-fps N` | `12` | frames per second N the clips play at (1-240) |
+| `-in file` |  | sprite sheet image file, PNG or JPEG (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key key` | `auto` | background key: auto (the sheet's alpha when any pixel is not opaque, else the colour of its corners), alpha, green, blue, magenta, black, white or #rrggbb |
+| `-loop` |  | mark every clip as looping, or with -loop=name,... only those clips; the others play once |
+| `-merge-gap pixels` | `3` | merge parts whose bounding boxes are fewer than this many empty pixels apart, such as a detached weapon tip or particle and its figure (0 merges only overlapping boxes) |
+| `-min-area pixels` | `16` | fewest opaque pixels a part needs to be a frame; smaller parts join a frame within -merge-gap or are dropped as specks |
+| `-o file` |  | output atlas JSON file (required) |
+| `-overlay file` |  | write a PNG file of the sheet with each frame outlined in its row's colour and its anchor marked, to check the slicing |
+| `-pivot anchor` | `bottom-center` | frame anchor: bottom-center (under the middle of each frame's lowest pixels), centroid (alpha-weighted), or baseline (bottom-center's x on the lowest pixel row of the frame's row, so a jump keeps its height) |
+| `-rows-as-clips` |  | make each row of frames a clip, named row1, row2, ... unless -clips names them |
+| `-sheet file` |  | write the cleaned sheet, keyed and holding only the frames' pixels, to this PNG file and name it in the atlas (default \<atlas>.png when the background is keyed by colour, else the atlas names -in) |
+| `-threshold fraction` | `0.02` | alpha fraction (0-1) a pixel must exceed to belong to a frame |
+| `-tolerance distance` | `0.15` | colour key distance (0-1) within which a pixel is background, as kiln texchroma's |
+
 ## kiln icon
 
 Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames.
