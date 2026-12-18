@@ -4077,7 +4077,7 @@ kiln camp [flags]
 
 ## kiln lip
 
-Bake procedural lip-sync viseme morph-target animation from dialogue text, timed cues or a voice-over recording into a GLB.
+Bake procedural lip-sync viseme morph-target and jaw animation from dialogue text, timed cues or a voice-over recording into a GLB.
 
 ```sh
 kiln lip [flags] <model.glb>
@@ -4093,6 +4093,9 @@ kiln lip [flags] <model.glb>
 | `-export-cues file` |  | also write the timed viseme cues to a JSON file that -cues reads back |
 | `-fps N` | `30` | animation sample rate N in frames per second (1-240) |
 | `-intensity multiplier` | `1` | viseme morph weight scale multiplier (> 0) |
+| `-jaw mode` | `auto` | turn the rig's jaw joint (Jaw, jaw, FACIAL\_C\_Jaw or any naming kiln retargetmap maps) with the visemes: mode auto (when the rig has one), on (require one) or off |
+| `-jaw-axis axis` | `auto` | the jaw joint's local axis to turn about: x, y or z, or auto for the one whose rotation moves the chin down; the direction is always the one that opens the mouth |
+| `-jaw-max degrees` | `18` | the jaw's widest opening in degrees, on an open vowel (at most 45); left unset, it is halved when viseme shapes open the mouth too |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-no-blinks` |  | disable periodic eye blink keyframes |
 | `-o file` |  | output animated GLB file (default out/\<name>-lip.glb) |
