@@ -138,6 +138,7 @@ img, stats, err := sess.Render(cam)
 - [生成式资产](docs/public/en/generate.md)：由生成式服务产出的概念图、多视图与 3D 模型，以及它们的费用、缓存与来源记录。
 - [顶点动画贴图](docs/public/en/vat.md)：软体与刚体 VAT 资源包、叠放的片段、PNG 与 EXR 格式，以及着色器解码数学。
 - [八面体替身](docs/public/en/impostors.md)：替身贴图集，以及生成的用于绘制它们的 Unity、Unreal、Godot 和 WGSL 着色器。
+- [伪室内](docs/public/en/interiors.md)：带家具的房间贴图集、每扇窗标记一个房间的建筑立面，以及用于 Unreal、Unity 和 Godot 的室内映射着色器。
 - [鹈鹕示例](apps/kiln/examples/pelican/README.md)：演示场景搭建说明。
 - [Hop 示例](apps/kiln/examples/hop/README.md)：带精灵图集与时间线过场动画的小型 2D 场景。
 - [架构](ARCHITECTURE.md)：代码地图、边界、核心流程与设计主题。
