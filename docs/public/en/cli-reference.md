@@ -9972,7 +9972,7 @@ kiln aseprite [flags] import <file.aseprite> | export <atlas.json>
 | `-atlas-format format` | `texturepacker` | import: atlas JSON format: texturepacker (TexturePacker JSON Hash with Aseprite's meta.frameTags, slices and layers), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers names` | `visible` | import: layers to draw: visible (as Aseprite shows the file), all (hidden ones too), or comma-separated layer and group names |
-| `-o file` |  | import: atlas JSON file (default \<file>.json); export: .aseprite \`file\` (default \<atlas>.aseprite) |
+| `-o file` |  | import: atlas JSON file (default \<file>.json); export: .aseprite file (default \<atlas>.aseprite) |
 | `-pivot anchor` | `0.5,1` | import: every frame's anchor as x,y fractions of the canvas from its top left, y down |
 | `-pot` |  | import: round the sheet's sides up to powers of two |
 | `-sheet file` |  | import: sheet PNG file to write (default \<atlas>.png); export: sheet to read (default the image the atlas names) |
