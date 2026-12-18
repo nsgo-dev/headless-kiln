@@ -99,28 +99,34 @@ func TestVolumeOctaves(t *testing.T) {
 		}
 	}
 
-	// A noise repeats after its first octave's cells, here 4 across 32 voxels: every 8 voxels.
-	dims := [3]int{32, 32, 32}
-	for _, typ := range VolumeNoiseTypes {
-		n := VolumeNoise{Type: typ, Octaves: VolumeOctaves(dims, 4, 2), Seed: 3}
-		vals := n.Fill(dims)
-		var unshifted float64
-		forEachVoxel(dims, func(i [3]int) {
-			for axis := range 3 {
-				j := i
-				j[axis] = (i[axis] + 8) % 32
-				for c := range vals {
-					if d := math.Abs(float64(vals[c][volIndex(dims, j)] - vals[c][volIndex(dims, i)])); d > 1e-5 {
-						t.Fatalf("%s: voxel %v differs from %v by %v; the period should be 8 voxels", typ, i, j, d)
-					}
-					k := i
-					k[axis] = (i[axis] + 4) % 32
-					unshifted = max(unshifted, math.Abs(float64(vals[c][volIndex(dims, k)]-vals[c][volIndex(dims, i)])))
-				}
+	// Gradient noise vanishes on its lattice, so a perlin fBm is exactly 0.5 wherever every octave has a lattice point, at multiples of one over the first octave's cells, and not between them.
+	perlin := VolumeNoise{Type: VolumePerlin, Octaves: VolumeOctaves([3]int{32, 32, 16}, 4, 3), Seed: 3}
+	out := make([]float64, 1)
+	for m := range 4 {
+		for l := range 4 {
+			perlin.Sample(float64(m)/4, float64(l)/4, float64((m+l)%2)/2, out)
+			if math.Abs(out[0]-0.5) > 1e-12 {
+				t.Fatalf("perlin at lattice point (%d/4, %d/4) = %v, want 0.5", m, l, out[0])
 			}
-		})
-		if unshifted < 1e-3 {
-			t.Fatalf("%s repeats every 4 voxels too, so its cells are finer than documented", typ)
+		}
+	}
+	perlin.Sample(0.13, 0.37, 0.71, out)
+	if math.Abs(out[0]-0.5) < 1e-6 {
+		t.Fatalf("perlin off the lattice = %v", out[0])
+	}
+
+	// One octave of worley puts one feature point in each of its cells, where it is exactly 1.
+	const cells = 4
+	worley := VolumeNoise{Type: VolumeWorley, Octaves: [][3]int{{cells, cells, cells}}, Seed: 3}
+	for c := range cells {
+		cx, cy, cz := c, (c+1)%cells, (c+3)%cells
+		salt := uint64(cz) * 0x9e3779b97f4a7c15
+		at := func(cell int, s uint64) float64 {
+			return (float64(cell) + twrlHashToFloat(twrlHashCell(cx, cy, 3, salt+s))) / cells
+		}
+		worley.Sample(at(cx, 1), at(cy, 2), at(cz, 3), out)
+		if math.Abs(out[0]-1) > 1e-12 {
+			t.Fatalf("worley at the feature point of cell (%d %d %d) = %v, want 1", cx, cy, cz, out[0])
 		}
 	}
 }
