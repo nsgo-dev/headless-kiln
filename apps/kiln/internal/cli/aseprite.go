@@ -64,7 +64,7 @@ func defineAseprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		out, sheet, layers, atlasFormat, pivotArg string
 		split, trim, pot, asJSON                  bool
 	)
-	fs.StringVar(&out, "o", "", "import: atlas JSON `file` (default <file>.json); export: .aseprite `file` (default <atlas>.aseprite)")
+	fs.StringVar(&out, "o", "", "import: atlas JSON `file` (default <file>.json); export: .aseprite file (default <atlas>.aseprite)")
 	fs.StringVar(&sheet, "sheet", "", "import: sheet PNG `file` to write (default <atlas>.png); export: sheet to read (default the image the atlas names)")
 	fs.StringVar(&layers, "layers", "visible", "import: layers to draw: visible (as Aseprite shows the file), all (hidden ones too), or comma-separated layer and group `names`")
 	fs.BoolVar(&split, "split-layers", false, "import: pack each drawn layer's frames on their own, named <file>_<layer>_<NNNN>, instead of one composite per frame")
