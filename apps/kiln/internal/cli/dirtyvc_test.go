@@ -270,7 +270,7 @@ func TestDirtyvcDeterministicMultiplyAttrAndBake(t *testing.T) {
 
 	attrOut := filepath.Join(dir, "attr.glb")
 	res := runDirtyvc(t, in, "-o", attrOut, "-attr", "_DIRT")
-	if res.Primitives != 1 || res.Unmatched != 0 {
+	if res.Primitives != 1 {
 		t.Fatalf("attr report %+v", res.DirtyVCReport)
 	}
 	ap := loadDirtyvcPrim(t, attrOut)

@@ -44,7 +44,7 @@ type BuildModOptions struct {
 	Axis string
 	// Per is face or island: an island builds all its faces at once.
 	Per string
-	// Attr writes each face's normalized build time into uv1 (TEXCOORD_1.x) or alpha (COLOR_0 alpha); empty writes none. It uses standard attributes rather than a custom _BUILD attribute because scene.SetVertexScalarAttributeGLB, the only way to add one until https://github.com/nsgo-dev/nsgo-game/issues/4030 lands, keys values by position, and the split corners of neighbouring faces share positions.
+	// Attr writes each face's normalized build time into uv1 (TEXCOORD_1.x) or alpha (COLOR_0 alpha); empty writes none.
 	Attr string
 	// Anim bakes the build into morph targets and a weights clip named Clip.
 	Anim bool
