@@ -1,6 +1,8 @@
 package scene
 
 import (
+	"fmt"
+	"math"
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -81,4 +83,45 @@ func builtHasClips(b *scenemodel.Built) bool {
 		}
 	}
 	return false
+}
+
+// KeyTimes returns the clip's distinct finite key times within [0, Duration], ascending, so samplers can land on the poses the clip actually keys.
+func (p *ClipPoser) KeyTimes() []float64 {
+	var out []float64
+	for ci := range p.anim.Channels {
+		for _, t := range p.anim.Channels[ci].Times {
+			v := float64(t)
+			if !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= p.Duration {
+				out = append(out, v)
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// ClipNames returns the names NewClipPoser accepts, each once, in the order it searches them: models by object ID, then file order, an unnamed clip as animation<N>.
+func ClipNames(b *scenemodel.Built) []string {
+	ids := make([]string, 0, len(b.Models))
+	for id := range b.Models {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	var out []string
+	for _, id := range ids {
+		m := b.Models[id]
+		if m == nil || m.Doc == nil {
+			continue
+		}
+		for ai := range m.Doc.Animations {
+			name := m.Doc.Animations[ai].Name
+			if name == "" {
+				name = fmt.Sprintf("animation%d", ai)
+			}
+			if !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
+	return out
 }
