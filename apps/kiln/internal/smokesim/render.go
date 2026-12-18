@@ -38,11 +38,15 @@ type RenderOptions struct {
 	Normals, Motion bool
 	MotionRange     float64
 	FPS             float64
+	// SixWay adds the frame's six-way lightmaps (sixway.go), always self-shadowed.
+	SixWay bool
 }
 
-// Frame is one rendered frame: premultiplied colour, and when asked for, view-space normals from the density gradient (RGB = n*0.5+0.5, x right, y up, z toward the viewer) and screen-space motion encoded by motionvec.Encode with range MotionRange.
+// Frame is one rendered frame: premultiplied colour, and when asked for, view-space normals from the density gradient (RGB = n*0.5+0.5, x right, y up, z toward the viewer), screen-space motion encoded by motionvec.Encode with range MotionRange and the six-way lightmaps' positive and negative axes maps.
 type Frame struct {
 	Color, Normal, Motion *image.RGBA
+	// SixWayPositive and SixWayNegative are not premultiplied: the negative map's A is emission, not coverage.
+	SixWayPositive, SixWayNegative *image.NRGBA
 }
 
 // view is a view's mapping from frame coordinates to cells.
@@ -109,6 +113,11 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 	if o.Motion {
 		fr.Motion = image.NewRGBA(rect)
 	}
+	var six [6][]float32
+	if o.SixWay {
+		six = s.sixWayMaps(o, v)
+		fr.SixWayPositive, fr.SixWayNegative = image.NewNRGBA(rect), image.NewNRGBA(rect)
+	}
 	cl := s.cellLattice()
 	dens := s.D.Density()
 	ds := s.DX
@@ -119,7 +128,8 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 			u, vv := (float64(px)+0.5)/float64(o.Width), (float64(py)+0.5)/float64(o.Height)
 			T := 1.0
 			var col, grad, vel [3]float64
-			wsum := 0.0
+			var lit [6]float64
+			wsum, emission := 0.0, 0.0
 			for d := range v.depth {
 				x, y, z := v.at(u, vv, float64(d)+0.5)
 				d := sample(cl, dens, x, y, z)
@@ -138,11 +148,17 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 				for c := range 3 {
 					col[c] += T * a * o.SmokeColor[c] * light
 				}
+				if o.SixWay {
+					for k, m := range six {
+						lit[k] += T * a * sample(cl, m, x, y, z)
+					}
+				}
 				if flame > 0 {
 					bb := blackbody(flame)
 					for c := range 3 {
 						col[c] += T * bb[c] * flame * o.FlameIntensity * ds
 					}
+					emission += T * flame * o.FlameIntensity * ds
 				}
 				w := T * (a + min(flame*o.FlameIntensity*ds, 1))
 				if o.Normals {
@@ -169,6 +185,9 @@ func (s *Sim) Render(o RenderOptions) (Frame, error) {
 					fr.Color.Pix[off+c] = toByte(linearToSRGB(min(col[c]/alpha, 1)) * alpha)
 				}
 				fr.Color.Pix[off+3] = toByte(alpha)
+			}
+			if o.SixWay {
+				putSixWay(fr.SixWayPositive, fr.SixWayNegative, off, lit, alpha, fr.Color.Pix[off+3], emission)
 			}
 			if o.Normals && fr.Color.Pix[off+3] > 0 {
 				n := [3]float64{-dot3(grad, v.right), -dot3(grad, v.up), -dot3(grad, v.toward)}
@@ -230,8 +249,10 @@ func blackbody(t float64) [3]float64 {
 }
 
 // Crossfade sets dst to a blended toward b by t in [0, 1], channel by channel.
-func Crossfade(dst, a, b *image.RGBA, t float64) {
-	for i := range dst.Pix {
-		dst.Pix[i] = uint8(math.Round(float64(a.Pix[i]) + (float64(b.Pix[i])-float64(a.Pix[i]))*t))
+func Crossfade(dst, a, b *image.RGBA, t float64) { crossfadePix(dst.Pix, a.Pix, b.Pix, t) }
+
+func crossfadePix(dst, a, b []uint8, t float64) {
+	for i := range dst {
+		dst[i] = uint8(math.Round(float64(a[i]) + (float64(b[i])-float64(a[i]))*t))
 	}
 }

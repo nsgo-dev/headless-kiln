@@ -36,20 +36,24 @@ type smokesimResult struct {
 	NormalAtlas   string  `json:"normalAtlas,omitempty"`
 	MotionAtlas   string  `json:"motionAtlas,omitempty"`
 	MotionRange   float64 `json:"motionRange,omitempty"`
-	Flow          string  `json:"flow"`
-	View          string  `json:"view"`
-	Grid          [3]int  `json:"grid"`
-	CellMetres    float64 `json:"cellMetres"`
-	Frames        int     `json:"frames"`
-	Cols          int     `json:"cols"`
-	Rows          int     `json:"rows"`
-	CellWidth     int     `json:"cellWidth"`
-	CellHeight    int     `json:"cellHeight"`
-	Width         int     `json:"width"`
-	Height        int     `json:"height"`
-	FPS           int     `json:"fps"`
-	Loop          bool    `json:"loop"`
-	LoopFrames    int     `json:"loopFrames,omitempty"`
+	// SixWayPositive and SixWayNegative are the six-way lightmaps -sixway wrote, described by SixWaySidecar.
+	SixWayPositive string  `json:"sixWayPositive,omitempty"`
+	SixWayNegative string  `json:"sixWayNegative,omitempty"`
+	SixWaySidecar  string  `json:"sixWaySidecar,omitempty"`
+	Flow           string  `json:"flow"`
+	View           string  `json:"view"`
+	Grid           [3]int  `json:"grid"`
+	CellMetres     float64 `json:"cellMetres"`
+	Frames         int     `json:"frames"`
+	Cols           int     `json:"cols"`
+	Rows           int     `json:"rows"`
+	CellWidth      int     `json:"cellWidth"`
+	CellHeight     int     `json:"cellHeight"`
+	Width          int     `json:"width"`
+	Height         int     `json:"height"`
+	FPS            int     `json:"fps"`
+	Loop           bool    `json:"loop"`
+	LoopFrames     int     `json:"loopFrames,omitempty"`
 	// Steps are the simulation steps taken, warmup and loop frames included.
 	Steps       int     `json:"steps"`
 	PeakDensity float64 `json:"peakDensity"`
@@ -78,6 +82,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 		volumeVelocity                          bool
 		seed                                    int64
 		selfShadow, normals, motion, loop       bool
+		sixWay                                  bool
 		asJSON                                  bool
 	)
 	fs.StringVar(&out, "o", "", "output sprite sheet `.png`; the atlas JSON, import sidecar and any _normal.png and _motion.png are written beside it (required)")
@@ -119,6 +124,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&flameIntensity, "flame-intensity", 5, "flame glow per metre (>= 0)")
 	fs.BoolVar(&normals, "normals", false, "also write a _normal.png sheet of view-space normals from the density gradient")
 	fs.BoolVar(&motion, "motion-vectors", false, "also write a _motion.png sheet of screen-space motion, R and G = 0.5 + offset right and down per frame / (2 * -motion-range)")
+	fs.BoolVar(&sixWay, "sixway", false, "also write six-way lightmaps for Unity VFX Graph's Six-way Smoke Lit and Unreal: _sixway_positive.png (light from the right, top and back, opacity in A) and _sixway_negative.png (left, bottom and front, flame emission in A), self-shadowed from each side, with a _sixway.json of the channels and engine setup")
 	fs.Float64Var(&motionRange, "motion-range", motionvec.DefaultRange, "per-frame offset, as a fraction of the frame, at the edge of the motion encoding (> 0)")
 	fs.BoolVar(&loop, "loop", false, "simulate -loop-frames more frames and crossfade them into the first, so the sheet loops")
 	fs.IntVar(&loopN, "loop-frames", 0, "frames crossfaded by -loop (default a quarter of -frames)")
@@ -285,7 +291,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 			Render: smokesim.RenderOptions{
 				View: view, Width: cw, Height: ch, Absorption: absorption, Light: light, SelfShadow: selfShadow,
 				SmokeColor:     [3]float64{srgbToLinear(col.R), srgbToLinear(col.G), srgbToLinear(col.B)},
-				FlameIntensity: flameIntensity, Normals: normals, Motion: motion, MotionRange: motionRange,
+				FlameIntensity: flameIntensity, Normals: normals, Motion: motion, MotionRange: motionRange, SixWay: sixWay,
 			},
 			Frames: frames, Warmup: warmup, Substeps: substeps, FPS: float64(fps), Loop: loop, LoopFrames: loopFrames, Volume: volume,
 		})
@@ -324,6 +330,11 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 			doc.MotionAtlas = spritesheet.MotionAtlasPath(out)
 			doc.MotionRange = motionRange
 		}
+		if sixWay {
+			if doc.SixWayPositive, doc.SixWayNegative, doc.SixWaySidecar, err = writeSmokeSixWay(out, baked, view, cols, fps, loop); err != nil {
+				return err
+			}
+		}
 		if volume != nil {
 			if doc.Volume, err = writeSmokeVolumes(volumeDir, baked, volumeFormats, volumeEvery, fps); err != nil {
 				return err
@@ -333,7 +344,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 			fmt.Fprintf(w, "%s (%dx%d, %d frames of %dx%d, grid %dx%dx%d, %d steps)\n%s\n", out, doc.Width, doc.Height, frames, cw, ch,
 				baked.Grid[0], baked.Grid[1], baked.Grid[2], baked.Steps, doc.Atlas)
-			for _, p := range []string{doc.NormalAtlas, doc.MotionAtlas} {
+			for _, p := range []string{doc.NormalAtlas, doc.MotionAtlas, doc.SixWayPositive, doc.SixWayNegative, doc.SixWaySidecar} {
 				if p != "" {
 					fmt.Fprintln(w, p)
 				}
