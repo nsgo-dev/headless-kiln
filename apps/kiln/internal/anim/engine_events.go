@@ -34,6 +34,8 @@ type EngineClip struct {
 	Curves   []EngineCurve
 	// Import is the clip's loop and root motion analysis, which import settings write; nil keeps each engine's defaults.
 	Import *ClipImport
+	// Sync is the clip's foot-plant sync markers and sync group, nil for none.
+	Sync *ClipSync
 }
 
 // EngineCurve is a float curve sampled at Times seconds.
@@ -327,11 +329,11 @@ func writeUnityClips(b *strings.Builder, clips []EngineClip, o EngineEventsOptio
 				b.WriteString("          m_PreInfinity: 2\n          m_PostInfinity: 2\n          m_RotationOrder: 4\n")
 			}
 		}
-		if len(c.Events) == 0 {
+		if events := unitySyncEvents(c); len(events) == 0 {
 			b.WriteString("      events: []\n")
 		} else {
 			b.WriteString("      events:\n")
-			for _, e := range c.Events {
+			for _, e := range events {
 				str, f, i := unityEventParams(e)
 				data := "''"
 				if str != "" {
@@ -368,6 +370,9 @@ type unrealSequence struct {
 	Length   json.Number    `json:"length"`
 	Notifies []unrealNotify `json:"notifies"`
 	Curves   []unrealCurve  `json:"curves"`
+	// SyncGroup and SyncMarkers are the clip's foot-plant sync markers, which the script adds as AnimSequence sync markers; the group is informational, as Unreal sets it on the graph's sequence players.
+	SyncGroup   string             `json:"sync_group,omitempty"`
+	SyncMarkers []unrealSyncMarker `json:"sync_markers,omitempty"`
 	// The import settings the script sets as AnimSequence editor properties; an events sidecar leaves them out.
 	Loop               *bool  `json:"loop,omitempty"`
 	EnableRootMotion   *bool  `json:"enable_root_motion,omitempty"`
@@ -384,6 +389,13 @@ type unrealNotify struct {
 	Data    map[string]any `json:"data,omitempty"`
 }
 
+type unrealSyncMarker struct {
+	Name  string      `json:"name"`
+	Time  json.Number `json:"time"`
+	Track string      `json:"track"`
+	Phase json.Number `json:"phase"`
+}
+
 type unrealCurve struct {
 	Name   string        `json:"name"`
 	Times  []json.Number `json:"times"`
@@ -395,7 +407,7 @@ func encodeUnrealSidecar(clips []EngineClip, o EngineEventsOptions, rootBone str
 	doc := unrealSidecar{Format: "kiln-unreal-anim-events", Version: 1, Model: o.Model, Sequences: []unrealSequence{}}
 	for _, c := range clips {
 		withImport := settings && c.Import != nil
-		if len(c.Events) == 0 && len(c.Curves) == 0 && !withImport {
+		if len(c.Events) == 0 && len(c.Curves) == 0 && !withImport && c.Sync == nil {
 			continue
 		}
 		s := unrealSequence{Name: c.Name, Length: json.Number(engf(c.Duration)), Notifies: []unrealNotify{}, Curves: []unrealCurve{}}
@@ -419,6 +431,12 @@ func encodeUnrealSidecar(clips []EngineClip, o EngineEventsOptions, rootBone str
 				uc.Values = append(uc.Values, json.Number(engf(cv.Values[k])))
 			}
 			s.Curves = append(s.Curves, uc)
+		}
+		if c.Sync != nil {
+			s.SyncGroup = c.Sync.Group
+			for _, m := range c.Sync.Markers {
+				s.SyncMarkers = append(s.SyncMarkers, unrealSyncMarker{Name: m.Name, Time: json.Number(engf(m.Time)), Track: unrealSyncTrack, Phase: json.Number(engf(m.Phase))})
+			}
 		}
 		doc.Sequences = append(doc.Sequences, s)
 	}
@@ -498,7 +516,7 @@ func godotTrack(b *strings.Builder, i int, kind, path string) {
 func encodeGodotEvents(clips []EngineClip) []byte {
 	var kept []EngineClip
 	for _, c := range clips {
-		if len(c.Events) > 0 || len(c.Curves) > 0 {
+		if len(c.Events) > 0 || len(c.Curves) > 0 || c.Sync != nil {
 			kept = append(kept, c)
 		}
 	}
@@ -534,6 +552,7 @@ func encodeGodotEvents(clips []EngineClip) []byte {
 			fmt.Fprintf(&b, "tracks/%d/keys = {\n\"times\": %s,\n\"transitions\": %s,\n\"update\": 0,\n\"values\": [%s]\n}\n", track, godotTimes(cv.Times), godotOnes(len(cv.Times)), strings.Join(values, ", "))
 			track++
 		}
+		godotSyncMetadata(&b, c)
 		b.WriteString("\n")
 	}
 	b.WriteString("[resource]\n")

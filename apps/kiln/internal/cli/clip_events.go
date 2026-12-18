@@ -9,15 +9,17 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func init() {
-	clipFlags[anim.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "feet", "map", "export", "curves"}
+	clipFlags[anim.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "feet", "map", "export", "curves", "sync-markers", "sync-group"}
 	clipFlags[anim.ClipBlend2D] = []string{"clips", "duration"}
 }
 
@@ -31,6 +33,8 @@ type clipEventsFlags struct {
 	feet          string
 	export        string
 	curves        string
+	syncMarkers   bool
+	syncGroup     string
 }
 
 func (f *clipEventsFlags) register(fs *flag.FlagSet) {
@@ -42,6 +46,8 @@ func (f *clipEventsFlags) register(fs *flag.FlagSet) {
 	fs.BoolVar(&f.autoFootsteps, "auto-footsteps", false, "events: detect left/right foot plant onsets and insert footstep_l and footstep_r events")
 	fs.StringVar(&f.export, "export", "", "events: write the clips' events for an engine's importer to -o instead of editing them: `unity` (a ModelImporter clipAnimations fragment for the model's .meta), unreal (a sidecar JSON and the editor Python script that applies it) or godot (an AnimationLibrary .tres); every clip, or the -clip one")
 	fs.StringVar(&f.curves, "curves", "", "events -export: comma-separated rootmotion -curve `files` whose velocity, speed and yaw-rate curves go with their clips as float curves")
+	fs.BoolVar(&f.syncMarkers, "sync-markers", false, "events -export: detect each clip's foot plants as -auto-footsteps does and write them as foot_plant_l and foot_plant_r sync markers with their phase in the gait cycle, the left plant at 0: Unreal AnimSequence sync markers, Unity AnimationEvents carrying the phase as the float parameter, Godot Animation metadata")
+	fs.StringVar(&f.syncGroup, "sync-group", "", "events -export -sync-markers: the sync group `name` the clips blend in phase in, such as locomotion")
 	fs.StringVar(&f.feet, "feet", "", "events: comma-separated foot `joints` -auto-footsteps tracks, any nodes, marking each where it is lowest and nearly still horizontally (default: the rig's left and right feet)")
 }
 
@@ -73,10 +79,13 @@ func (f *clipEventsFlags) run(a *app, fs *flag.FlagSet, op, in, out, name, src, 
 
 func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, fps int, shiftSet, outSet, asJSON bool) error {
 	if f.export != "" {
-		return f.runExport(a, in, out, src, fps, shiftSet, asJSON)
+		return f.runExport(a, in, out, src, mapFile, fps, shiftSet, asJSON)
 	}
 	if f.curves != "" {
 		return usagef("clip events: -curves needs -export")
+	}
+	if f.syncMarkers || f.syncGroup != "" {
+		return usagef("clip events: -sync-markers and -sync-group need -export")
 	}
 	if strings.TrimSpace(src) == "" {
 		return usagef("clip events needs -clip, the clip to inspect or edit")
@@ -203,13 +212,21 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 }
 
 // runExport writes the clip events of in for an engine's importer.
-func (f *clipEventsFlags) runExport(a *app, in, out, src string, fps int, shiftSet, asJSON bool) error {
+func (f *clipEventsFlags) runExport(a *app, in, out, src, mapFile string, fps int, shiftSet, asJSON bool) error {
 	if err := checkEngine("export", f.export); err != nil {
 		return err
 	}
 	if f.list || strings.TrimSpace(f.add) != "" || strings.TrimSpace(f.remove) != "" || f.clear || shiftSet || f.autoFootsteps {
 		return usagef("clip events: -export reads the events as they are, so it cannot be combined with -list, -add, -remove, -clear, -shift or -auto-footsteps")
 	}
+	feet := splitClipList(f.feet)
+	if !f.syncMarkers && len(feet) > 0 {
+		return usagef("clip events: -export takes -feet only with -sync-markers")
+	}
+	if !f.syncMarkers && f.syncGroup != "" {
+		return usagef("clip events: -sync-group needs -sync-markers")
+	}
+	group := strings.TrimSpace(f.syncGroup)
 	if out == "" {
 		out = engineEventsPath(in, f.export)
 	}
@@ -226,6 +243,17 @@ func (f *clipEventsFlags) runExport(a *app, in, out, src string, fps int, shiftS
 	if err != nil {
 		return fail(err)
 	}
+	var bm *anim3d.BoneMap
+	if f.syncMarkers {
+		var d *diag.Diagnostic
+		if bm, d, err = loadBoneMap(mapFile); d != nil {
+			doc.Diagnostics = append(doc.Diagnostics, *d)
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		if err != nil {
+			return fail(err)
+		}
+	}
 	glb, err := os.ReadFile(in)
 	if err != nil {
 		return fail(err)
@@ -241,16 +269,35 @@ func (f *clipEventsFlags) runExport(a *app, in, out, src string, fps int, shiftS
 	if err := anim.AttachRootMotionCurves(clips, curves); err != nil {
 		return fail(err)
 	}
+	rate := anim.GLTFFrameRate(model)
+	if rate == 0 {
+		rate = float64(fps)
+	}
+	markers := 0
+	if f.syncMarkers {
+		// EngineClipsFromGLTF keeps the file's order, so clip i is animation i.
+		for i := range clips {
+			if src != "" && clips[i].Name != src {
+				continue
+			}
+			s, err := anim.DetectSyncMarkers(model, i, int(min(240, max(1, rate))), bm, feet)
+			if err != nil {
+				return fail(fmt.Errorf("clip %q: sync markers: %w", clips[i].Name, err))
+			}
+			if s != nil {
+				s.Group = group
+				markers += len(s.Markers)
+			}
+			clips[i].Sync = s
+		}
+		doc.SyncMarkers = &markers
+	}
 	if src != "" {
 		i := slices.IndexFunc(clips, func(c anim.EngineClip) bool { return c.Name == src })
 		if i < 0 {
 			return fail(fmt.Errorf("the model has no clip %q", src))
 		}
 		clips = clips[i : i+1]
-	}
-	rate := anim.GLTFFrameRate(model)
-	if rate == 0 {
-		rate = float64(fps)
 	}
 	files, err := writeEngineEvents(f.export, clips, anim.EngineEventsOptions{Model: filepath.Base(in), FPS: rate}, out)
 	if err != nil {
@@ -262,7 +309,11 @@ func (f *clipEventsFlags) runExport(a *app, in, out, src string, fps int, shiftS
 		events += len(c.Events)
 	}
 	if !asJSON {
-		fmt.Fprintf(a.stdout, "%s (%s: %d clips, %d events)\n", strings.Join(files, ", "), f.export, len(clips), events)
+		summary := fmt.Sprintf("%d clips, %d events", len(clips), events)
+		if f.syncMarkers {
+			summary += fmt.Sprintf(", %d sync markers", markers)
+		}
+		fmt.Fprintf(a.stdout, "%s (%s: %s)\n", strings.Join(files, ", "), f.export, summary)
 	}
 	return a.finish(asJSON, &doc, &doc.result)
 }
