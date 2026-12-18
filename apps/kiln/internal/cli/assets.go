@@ -457,31 +457,37 @@ func skyForHDRI(path string) (*assetSky, string) {
 
 // convertToGLB loads the model at src through the scene loader kiln import uses and writes it to dst as one .glb with its textures embedded; with dst "" it only loads it.
 func convertToGLB(src, dst string) ([]diag.Diagnostic, error) {
-	src, err := filepath.Abs(src)
-	if err != nil {
-		return nil, err
-	}
-	dir := filepath.Dir(src)
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), scene.WrapModelYAML("Probe", "asset", filepath.Base(src)), scene.LoadOptions{FS: os.DirFS(dir)})
-	if err != nil {
+	sc, ds, err := loadAssetScene(src)
+	if err != nil || dst == "" {
 		return ds, err
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return ds, errors.New(d.Message)
-			}
-		}
-		return ds, fmt.Errorf("%s did not load", filepath.Base(src))
-	}
-	if dst == "" {
-		return ds, nil
 	}
 	data, err := scene.EncodeGLBFull(sc.Built, nil)
 	if err != nil {
 		return ds, err
 	}
 	return ds, media.WriteFile(dst, data)
+}
+
+// loadAssetScene loads the model at src as the only object of a scene, through the scene loader kiln import uses.
+func loadAssetScene(src string) (*scene.Scene, []diag.Diagnostic, error) {
+	src, err := filepath.Abs(src)
+	if err != nil {
+		return nil, nil, err
+	}
+	dir := filepath.Dir(src)
+	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), scene.WrapModelYAML("Probe", "asset", filepath.Base(src)), scene.LoadOptions{FS: os.DirFS(dir)})
+	if err != nil {
+		return nil, ds, err
+	}
+	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		for _, d := range ds {
+			if d.Severity == diag.Error {
+				return nil, ds, errors.New(d.Message)
+			}
+		}
+		return nil, ds, fmt.Errorf("%s did not load", filepath.Base(src))
+	}
+	return sc, ds, nil
 }
 
 func (a *app) assetsThumb(ctx context.Context, x *assetsEnv, src assets.Source, id, out string, asJSON bool) error {

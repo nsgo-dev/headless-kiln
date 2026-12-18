@@ -47,6 +47,8 @@ type Entry struct {
 	JobID         string `json:"jobId,omitempty"`
 	RevisedPrompt string `json:"revisedPrompt,omitempty"`
 	Created       string `json:"created"`
+	// Cost is what the provider says the result cost, such as "30 credits (0.30 USD)".
+	Cost string `json:"cost,omitempty"`
 	// File is the result's name inside the entry, and SHA256 its hash.
 	File   string `json:"file"`
 	SHA256 string `json:"sha256"`
@@ -108,8 +110,11 @@ type Job struct {
 	Submitted string `json:"submitted"`
 }
 
-// jobLifetime is how long TokenHub keeps a job id; an older pending job is resubmitted.
-const jobLifetime = 24 * time.Hour
+// jobLifetime is how long TokenHub keeps a job id; an older pending job is resubmitted. Tripo keeps a task's files for 7 days (https://developers.tripo3d.ai/en/docs/task-lifecycle.md).
+const (
+	jobLifetime      = 24 * time.Hour
+	tripoJobLifetime = 7 * 24 * time.Hour
+)
 
 // PendingJob returns the job submitted for key that may still be fetched, or nil.
 func (c *Cache) PendingJob(key string, now time.Time) *Job {
@@ -124,7 +129,11 @@ func (c *Cache) PendingJob(key string, now time.Time) *Job {
 	if json.Unmarshal(raw, &j) != nil || j.ID == "" {
 		return nil
 	}
-	if t, err := time.Parse(time.RFC3339, j.Submitted); err != nil || now.Sub(t) > jobLifetime {
+	life := jobLifetime
+	if j.Provider == Tripo {
+		life = tripoJobLifetime
+	}
+	if t, err := time.Parse(time.RFC3339, j.Submitted); err != nil || now.Sub(t) > life {
 		return nil
 	}
 	return &j

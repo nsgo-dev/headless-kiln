@@ -965,6 +965,42 @@ kiln gen [flags] image <prompt...|file.character.yaml> | turnaround <file.charac
 | `-view type=url\|file` |  | model: extra view type=url\|file for Hunyuan's multi\_view\_images (back, left, right, top, bottom, left\_front or right\_front); a local file is published with KILN\_GEN\_UPLOAD\_CMD; repeatable |
 | `-views views` |  | turnaround: comma-separated views to draw: front, back, left, right, left\_front, right\_front (default the character's views, else front,back,left,right) |
 
+## kiln tripo
+
+Generate 3D models with Tripo from a prompt, an image or multiview images, cached and with a provenance sidecar like kiln gen, fetch a task by id, show the balance, and sign in by browser or with a pasted key.
+
+```sh
+kiln tripo [flags] text <prompt...> | image <file|url> | multiview <front> <left|-> [<back|-> [<right|->]] | task <task_id> | balance | login | logout
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auto-size` |  | scale the model to real-world size in metres (auto\_size) |
+| `-autofix` |  | image: let Tripo enhance a low-quality image first (enable\_image\_autofix) |
+| `-base-url URL` |  | API base URL, overriding KILN\_TRIPO\_BASE\_URL, kiln gen keys base and the region's |
+| `-dry-run` |  | print the create request without uploading, sending it or reading a key |
+| `-face-limit count` |  | maximum face count (face\_limit), within the model's documented range; 0 leaves it to Tripo |
+| `-force` |  | create a new task even when the output or the cache already holds this request's result |
+| `-geometry-quality quality` |  | H series geometry quality: standard or detailed |
+| `-image-seed int` |  | text: seed of the image Tripo draws from the prompt first (image\_seed) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key` |  | login: read a key from the terminal or stdin instead of signing in in the browser |
+| `-model model` | `v3.1-20260211` | Tripo model: H series v3.1-20260211 or v3.0-20250812, or P series P2-20260801 or P1-20260311, which have clean low-poly topology |
+| `-negative string` |  | text: what the model should not show, at most 255 characters (negative\_prompt) |
+| `-no-wait` |  | login: print the sign-in link and code and return; the next kiln tripo login finishes it |
+| `-o string` |  | text, image, multiview: .glb file (default out/tripo/\<operation>-\<request hash>.glb); task: where to write the task's model |
+| `-pbr` | `true` | generate PBR material maps |
+| `-poll duration` | `2s` | how often to poll the task at first (duration); kiln backs off to 15s while it does not change |
+| `-quad` |  | quad mesh; an H series quad mesh comes as FBX, which kiln writes with the .fbx extension and does not load back |
+| `-region region` |  | Tripo region the key belongs to: ov (international, openapi.tripo3d.ai) or cn (China mainland, openapi.tripo3d.com); default KILN\_TRIPO\_REGION, TRIPO\_REGION, the region stored at login, else ov |
+| `-seed int` |  | geometry seed (model\_seed): the same seed and input give the same mesh |
+| `-smart-low-poly` |  | H series: hand-crafted style low-poly topology (smart\_low\_poly) |
+| `-texture` | `true` | generate textures; -texture=false gives bare geometry and turns PBR off |
+| `-texture-quality quality` |  | texture quality: fast, standard, detailed or extreme (8K, billed extra); Tripo's default is standard |
+| `-texture-seed int` |  | texture seed (texture\_seed) |
+| `-timeout duration` | `10m0s` | stop waiting after this duration; the task stays at Tripo, and a rerun or kiln tripo task fetches it without paying again |
+| `-wait` |  | task: wait until the task ends |
+
 ## kiln character
 
 Turn a \*.character.yaml into a game character: generate its turnaround and 3D model or take existing ones, then decimate, texture, give a toon look, rig, add expressions and clips, export glb, vrm and a USD-ready glb, and render a turntable and review sheets, skipping each step whose output is current.

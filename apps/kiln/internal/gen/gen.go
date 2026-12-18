@@ -1,4 +1,4 @@
-// Package gen calls generative providers for Kiln: OpenAI-compatible image generation and editing, and Tencent Hunyuan 3D through TokenHub for image-to-3D jobs. It holds their keys and base URLs, a content-addressed request cache so a rerun never bills twice, provenance sidecars for what they make, and the *.character.yaml format whose prompts drive them.
+// Package gen calls generative providers for Kiln: OpenAI-compatible image generation and editing, Tencent Hunyuan 3D through TokenHub for image-to-3D jobs, and Tripo for text-, image- and multiview-to-3D tasks. It holds their keys and base URLs, a content-addressed request cache so a rerun never bills twice, provenance sidecars for what they make, and the *.character.yaml format whose prompts drive them.
 package gen
 
 import (
@@ -17,6 +17,7 @@ import (
 const (
 	OpenAI  = "openai"
 	Hunyuan = "hunyuan"
+	Tripo   = "tripo"
 )
 
 // Provider describes one generative service: where its key and base URL come from and whose terms cover what it makes.
@@ -30,6 +31,16 @@ type Provider struct {
 	DefaultModel             string
 	KeyPage                  string
 	Terms                    string
+	// Setup is the command that stores the key; empty means kiln gen keys set <name>.
+	Setup string
+}
+
+// SetupCommand is the command a person runs to give kiln p's key.
+func (p *Provider) SetupCommand() string {
+	if p.Setup != "" {
+		return p.Setup
+	}
+	return "kiln gen keys set " + p.Name
 }
 
 // Providers are the services kiln gen knows, in the order it lists them.
@@ -47,6 +58,15 @@ var Providers = []Provider{
 		BaseEnv:     "KILN_HUNYUAN_BASE_URL",
 		DefaultBase: "https://tokenhub.tencentmaas.com", DefaultModel: "hy-3d-3.1",
 		KeyPage: "https://console.cloud.tencent.com/tokenhub", Terms: "https://cloud.tencent.com/document/product/1823",
+	},
+	{
+		// The base URL and key page follow the key's region (TripoSites); these are the international site's.
+		Name: Tripo, Title: "Tripo AI",
+		KeyEnv: "KILN_TRIPO_API_KEY", FallbackKeyEnv: "TRIPO_API_KEY",
+		BaseEnv:     "KILN_TRIPO_BASE_URL",
+		DefaultBase: TripoSites[TripoOverseas].API, DefaultModel: "v3.1-20260211",
+		KeyPage: TripoSites[TripoOverseas].KeyPage(), Terms: "https://developers.tripo3d.ai/en/terms",
+		Setup: "kiln tripo login",
 	},
 }
 
@@ -72,10 +92,12 @@ func ProviderNames() []string {
 // account is the keychain account and credentials.yaml key a provider's key is stored under, apart from the asset libraries' own.
 func (p *Provider) account() string { return "gen-" + p.Name }
 
-// Settings finds a provider's key and base URL: the key in kiln's environment variable, the provider's own, then the store kiln assets keys use (keychain, else credentials.yaml); the base URL in kiln's variable, the provider's own, gen.yaml, then the provider's default.
+// Settings finds a provider's key and base URL: the key in kiln's environment variable, the provider's own, then the store kiln assets keys use (keychain, else credentials.yaml); the base URL in kiln's variable, the provider's own, gen.yaml, then the provider's default, which for Tripo is its region's API.
 type Settings struct {
 	Creds  *assets.Credentials
 	Getenv func(string) string
+	// Region is the Tripo region a -region flag chose; empty falls back to the environment, then gen.yaml.
+	Region string
 }
 
 func (s *Settings) getenv(k string) string {
@@ -119,6 +141,11 @@ func (s *Settings) Base(p *Provider) (string, string) {
 	if b := s.readConfig().Bases[p.Name]; b != "" {
 		return NormalizeBase(b), "config"
 	}
+	if p.Name == Tripo {
+		if r, _, err := s.TripoRegion(); err == nil {
+			return TripoSites[r].API, "region " + r
+		}
+	}
 	return p.DefaultBase, "default"
 }
 
@@ -137,6 +164,14 @@ func (s *Settings) SetBase(p *Provider, base string) error {
 	} else {
 		c.Bases[p.Name] = NormalizeBase(base)
 	}
+	return s.writeConfig(c)
+}
+
+func (s *Settings) writeConfig(c config) error {
+	path := s.configPath()
+	if path == "" {
+		return fmt.Errorf("no user config directory to store kiln gen settings in")
+	}
 	data, err := yaml.Marshal(c)
 	if err != nil {
 		return err
@@ -154,9 +189,11 @@ func NormalizeBase(b string) string {
 	return strings.TrimRight(b, "/")
 }
 
-// config is gen.yaml: the base URLs set with kiln gen keys base. It holds no secret.
+// config is gen.yaml: the base URLs set with kiln gen keys base, the region of each provider's stored key and the device id Tripo's sign-in names its key after. It holds no secret.
 type config struct {
-	Bases map[string]string `yaml:"bases,omitempty"`
+	Bases   map[string]string `yaml:"bases,omitempty"`
+	Regions map[string]string `yaml:"regions,omitempty"`
+	Device  string            `yaml:"device,omitempty"`
 }
 
 func (s *Settings) configPath() string {

@@ -56,7 +56,7 @@ type NeedsKeyError struct{ Provider *Provider }
 
 func (e *NeedsKeyError) Error() string {
 	p := e.Provider
-	msg := fmt.Sprintf("%s needs an API key: run kiln gen keys set %s, or set %s", p.Title, p.Name, p.KeyEnv)
+	msg := fmt.Sprintf("%s needs an API key: run %s, or set %s", p.Title, p.SetupCommand(), p.KeyEnv)
 	if p.FallbackKeyEnv != "" {
 		msg += " or " + p.FallbackKeyEnv
 	}
