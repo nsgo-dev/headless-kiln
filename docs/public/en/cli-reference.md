@@ -3217,6 +3217,22 @@ kiln socket [flags] <model.glb>
 | `-remove name` |  | remove the named socket empty node name; repeatable |
 | `-validate` |  | validate socket empty nodes for duplicate names, non-unit scale, non-normalized rotation and unreachable nodes |
 
+## kiln interact
+
+Find where a character sits, leans, grabs and climbs on a prop and write them as socket anchors with JSON and engine sidecars.
+
+```sh
+kiln interact [flags] <prop.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-engine engines` |  | engines, separated by commas, to write \<model>.interact.\<engine>.json sidecars for in their axes and units: unity, unreal (with a script that adds the anchors as static mesh sockets) or godot |
+| `-height metres` | `1.8` | character height in metres the anchors are checked against; seat, hip, reach and clearance heights scale with it |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o model.glb` |  | output model.glb (default out/\<name>-interact.glb), with \<name>.interact.json beside it |
+| `-out-dir directory` |  | directory for the engine sidecars (default: the output model's directory) |
+
 ## kiln instancer
 
 Batch repeated scene prototypes or procedural scatter points into GPU instanced draw batches, binary instance buffers, and EXT\_mesh\_gpu\_instancing GLB.
