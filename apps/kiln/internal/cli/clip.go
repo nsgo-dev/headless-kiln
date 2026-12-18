@@ -24,7 +24,7 @@ import (
 var clipCommand = &command{
 	name:    "clip",
 	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|turn|start|stop|pivot|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate <model.glb>",
-	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	summary: "Bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reaction, cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -65,7 +65,7 @@ var clipFlags = map[string][]string{
 	anim.EditMix:          {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
 	anim.EditCurve:        {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
 	clipSprings:           {"clip", "map"},
-	clipFace:              {},
+	clipFace:              {"livelink", "livelink-fps", "shape-map", "map", "trim", "smooth", "smooth-window"},
 	clipGraph:             {"graph", "state", "set", "duration"},
 }
 
@@ -119,12 +119,16 @@ type clipResult struct {
 	Springs *anim.SpringReport `json:"springs,omitempty"`
 	// Depenetrate is what clip depenetrate found and corrected in each clip.
 	Depenetrate *anim.PenetrationReport `json:"depenetrate,omitempty"`
+	// LiveLink is what clip face -livelink matched in the face capture.
+	LiveLink *anim.LiveLinkReport `json:"liveLink,omitempty"`
 }
 
 func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, name, src, mapFile, trim     string
 		graphFile, state, expressions     string
+		liveLink, shapeMap                string
+		liveLinkFPS                       float64
 		groundScene, ground, platformAnim string
 		springs, springLoop               string
 		mask, limitRot, cyclesStr         string
@@ -148,6 +152,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON                            bool
 	)
 	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or alone with clip face")
+	fs.StringVar(&liveLink, "livelink", "", "face: an Apple ARKit face capture `file` (.csv) as Unreal's Live Link Face app records it, keying each blend shape column onto the morph target of that name and the head and eye yaw, pitch and roll (radians) onto the Head, LeftEye and RightEye joints")
+	fs.Float64Var(&liveLinkFPS, "livelink-fps", anim.DefaultLiveLinkFPS, "face: the `rate` the -livelink recording was made at, which its timecodes' frame field counts")
+	fs.StringVar(&shapeMap, "shape-map", "", "face: morph targets the -livelink columns drive where the mesh does not use ARKit's names, `column=target,...` or a YAML or JSON file mapping columns to targets")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join, layer, mix, curve, constrain, rootmotion, speedcurve: the rig's clip `name` to edit")
@@ -166,8 +173,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&fc.Noise, "noise", 0, "curve: deterministic fractal noise `amplitude` (degrees for rotation, scaled metres for root/translating bones)")
 	fs.Float64Var(&fc.NoiseFreq, "noise-freq", 2, "curve: fractal noise frequency in `Hz`")
 	fs.Int64Var(&fc.NoiseSeed, "noise-seed", 0, "curve: deterministic noise `seed`")
-	fs.IntVar(&fc.Smooth, "smooth", 0, "curve: Gaussian smoothing `iterations` over sampled channels")
-	fs.IntVar(&fc.SmoothWindow, "smooth-window", 5, "curve: Gaussian smoothing kernel width in `frames`")
+	fs.IntVar(&fc.Smooth, "smooth", 0, "curve, face: Gaussian smoothing `iterations` over sampled channels (face: over every resampled -livelink column)")
+	fs.IntVar(&fc.SmoothWindow, "smooth-window", 5, "curve, face: Gaussian smoothing kernel width in `frames`")
 	fs.Float64Var(&fc.Simplify, "simplify", 0, "curve: Ramer-Douglas-Peucker keyframe decimation `tolerance` (degrees for rotation, units for translation/scale/morph)")
 	fs.StringVar(&limitRot, "limit-rot", "", "curve: clamp masked bones' Euler XYZ angles to `minX,maxX,minY,maxY,minZ,maxZ` degrees")
 	tf.register(fs)
@@ -208,7 +215,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&sets, "set", "graph: give a parameter a value, `name=value`, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires")
 	fs.Float64Var(&g.Sway, "sway", 0, "idle, and the idle turn, start, stop and pivot stand in: `metres` the hips shift side to side (default 0.025 leg lengths)")
 	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
-	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
+	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it); face: seconds of the -livelink recording to keep, from its first frame")
 	fs.Float64Var(&e.Blend, "blend", 0, "loop or join: `seconds` to ease into the first pose or overlap with the next clip (default a quarter of the shorter length); depenetrate: whole frames to ease each correction in and out over (default 3)")
 	fs.Float64Var(&penMargin, "margin", anim.DefaultPenetrationMargin, "depenetrate: clearance in `metres` each forearm, hand and shin keeps from the capsules fitted around the body's rest skin")
 	fs.StringVar(&springs, "springs", anim.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them")
@@ -232,8 +239,11 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		var wrong []string
 		var travelSpeedSet, modeSet, durationSet, fpsSet, addRefSet bool
-		var envelopeSet []string
+		var envelopeSet, captureSet []string
 		fs.Visit(func(f *flag.Flag) {
+			if op == clipFace && f.Name != "livelink" && slices.Contains(clipFlags[clipFace], f.Name) {
+				captureSet = append(captureSet, "-"+f.Name)
+			}
 			if f.Name == "add-ref" {
 				addRefSet = true
 			}
@@ -312,8 +322,14 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if graph && graphFile == "" {
 			return usagef("clip graph needs -graph, the animation graph to play")
 		}
-		if op == clipFace && expressions == "" {
-			return usagef("clip face needs -expressions")
+		if op == clipFace && expressions == "" && liveLink == "" {
+			return usagef("clip face needs -expressions or -livelink")
+		}
+		if liveLink == "" && len(captureSet) > 0 {
+			return usagef("clip face takes %s only with -livelink", strings.Join(captureSet, ", "))
+		}
+		if !(liveLinkFPS > 0) || liveLinkFPS > 1000 {
+			return usagef("-livelink-fps must be above 0 and at most 1000, got %v", liveLinkFPS)
 		}
 		if !gen && !graph && op != clipFace && op != anim.EditTween && src == "" {
 			return usagef("clip %s needs -clip, the clip to edit", op)
@@ -529,6 +545,33 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		switch {
 		case op == clipFace:
 			springs = anim.SpringsOff
+			if liveLink != "" {
+				data, err := os.ReadFile(liveLink)
+				if err != nil {
+					return fail(err)
+				}
+				take, err := anim.ParseLiveLinkCSV(data, liveLinkFPS)
+				if err != nil {
+					return fail(fmt.Errorf("%s: %w", liveLink, err))
+				}
+				sm, err := parseShapeMap(shapeMap)
+				if err != nil {
+					return fail(fmt.Errorf("-shape-map: %w", err))
+				}
+				var rep anim.LiveLinkReport
+				an, rep, err = anim.LiveLinkClip(model, take, anim.LiveLinkOptions{FPS: fps, Start: e.Start, End: e.End, Smooth: fc.Smooth, SmoothWindow: fc.SmoothWindow, ShapeMap: sm, Map: bm})
+				if err != nil {
+					return fail(fmt.Errorf("%s: %w", liveLink, err))
+				}
+				doc.LiveLink = &rep
+				summary = fmt.Sprintf("%.4g s, %d frames, %d shapes, %d bones", rep.Duration, rep.Keys, len(rep.Shapes), len(rep.Bones))
+				if len(rep.Unmatched) > 0 {
+					summary += fmt.Sprintf(", unmatched: %s", strings.Join(rep.Unmatched, " "))
+				}
+				if len(rep.MissingBones) > 0 {
+					summary += fmt.Sprintf(", no joint for: %s", strings.Join(rep.MissingBones, " "))
+				}
+			}
 		case graph:
 			data, err := os.ReadFile(graphFile)
 			if err != nil {
@@ -717,7 +760,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(fmt.Errorf("%s: %w", expressions, err))
 			}
-			if op == clipFace {
+			if op == clipFace && liveLink == "" {
 				summary = fmt.Sprintf("%.4g s, %d frames", an.Times[len(an.Times)-1], len(an.Times))
 			}
 			summary += fmt.Sprintf(", %d expression tracks", count)
