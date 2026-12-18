@@ -2630,6 +2630,27 @@ kiln parallax -image backdrop.png -depth backdrop-depth.png -near 10 -far 200 -o
 - With `-image`, each layer also bleeds its colours `-bleed` pixels under the nearer layers, and the farthest fills every hole, so scrolling never uncovers empty pixels.
 - The output directory holds `layer-N.png` (0 nearest), `parallax.json` with each layer's band, mean depth, scroll factor, haze and coverage, `parallax.tscn`, a Godot 4.3 scene of `Parallax2D` nodes with `scroll_scale` and `repeat_size`, `parallax-unity.json` and `KilnParallax.cs` for Unity, `parallax-unreal.md` for Paper2D, and `preview.png`, the layers composited at their scroll factors as the camera pans one layer width.
 
+### Sprite lighting maps
+
+`kiln texspritelight` gives a hand-drawn sprite the maps 2D lights need, as Laigter and SpriteIlluminator do: it raises each pixel by its distance to the alpha edge, so the sprite reads as a bevelled relief, and derives a normal map, specular, roughness, ambient occlusion and, on request, a parallax height map from that height field.
+
+```sh
+kiln texspritelight -in hero.png -atlas hero.json -out-dir lit -bevel 6 -profile round -relief 3
+kiln texspritelight -in crate.png -height-mask crate-planks.png -engine unreal -maps normal,ao,height -out-dir lit
+```
+
+- `-profile` shapes the bevel: `round` is a quarter circle, steep at the edge, `linear` a chamfer, `flat-top` a soft S-curve, and `pillow` swells over the whole sprite like a cushion. Past the bevel the sprite is a flat plateau; `-depth` sets how high it rises as a fraction of `-bevel`.
+- `-relief` adds the drawing's own detail: luminance finer than `-relief-radius`, so flat colour stays flat and only strokes and texture emboss. `-height-mask` adds a painted height on top (negative `-mask-strength` carves), for seams and panels the colours do not show.
+- With `-atlas` (kiln sprite's or kiln texatlas's JSON, or TexturePacker's), every frame is processed alone and its border counts as the sprite's edge, so no frame's height, blur or occlusion reaches its neighbours. Rotated frames are refused.
+- Occlusion is measured above each pixel's tangent plane, so a convex bevel stays unoccluded and only creases darken; specular follows brightness and dims in creases, where roughness rises. The maps are deterministic.
+- Normals are OpenGL (green up), which Unity and Godot read; `-engine unreal` or `-flip-y` writes DirectX (green down) for Unreal.
+
+Plugging the maps into an engine:
+
+- **Unity 2D (URP):** in the Sprite Editor's Secondary Textures add `_NormalMap` (import `<name>_normal.png` as Normal map) and `_MaskTex` (`<name>_ao.png`, whose red channel gates the lights of the blend style masked by R); the Sprite-Lit-Default material reads both, and each Light 2D needs Normal Maps enabled.
+- **Godot 4:** give the Sprite2D a CanvasTexture with the sprite as Diffuse, `<name>_normal.png` as Normal and `<name>_specular.png` as Specular (RGB intensity, alpha shininess); Light2D nodes then light it.
+- **Unreal Paper2D:** add the normal map to the sprite's Additional Source Textures and sample it in a lit sprite material with a Sprite Texture Sampler's additional slot into Normal, imported with Normalmap compression; write it with `-engine unreal`, or tick Flip Green Channel on the texture.
+
 ### Stroke animation
 
 `kiln strokes` is Blender's Grease Pencil for hand-drawn effects such as slash trails, impact frames and speed lines. A `*.strokes.yaml` file holds layers of keyframes, each a drawing of pressure-sensitive strokes held until the layer's next keyframe; `kiln strokes -spec` prints the format, and a preset is a complete file to start from.
