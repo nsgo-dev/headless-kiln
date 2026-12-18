@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -368,6 +370,274 @@ func TestKitRulesRejects(t *testing.T) {
 	} {
 		if _, err := Solve(r, o); err == nil {
 			t.Errorf("%+v: no error", o)
+		}
+	}
+}
+
+// themeKit writes a kiln modular kit of the theme's manifest.
+func themeKit(t *testing.T, theme string) *Kit {
+	t.Helper()
+	res, err := scene.BuildModularKit(scene.ModularKitSpec{Theme: theme})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return writeKit(t, res.Manifest)
+}
+
+// worldSockets are tile p's sockets in level coordinates, keyed by type and position at centimetres and by outward normal, worked out with the rotation matrix rather than the rules' face keys.
+func worldSockets(k *Kit, p Placement) map[[3]int][]string {
+	m := k.Manifest
+	tl := m.Tiles[k.tileIndex(p.Piece)]
+	th := float64(p.Rot) * math.Pi / 180
+	c, s := math.Cos(th), math.Sin(th)
+	origin := [3]float64{float64(p.Cell[0]) * m.Grid, float64(p.Cell[1]) * m.WallHeight, float64(p.Cell[2]) * m.Grid}
+	out := map[[3]int][]string{}
+	for _, sk := range tl.Sockets {
+		x, y, z := sk.Position[0], sk.Position[1], sk.Position[2]
+		w := [3]float64{origin[0] + c*x + s*z, origin[1] + y, origin[2] - s*x + c*z}
+		n := [3]int{int(math.Round(c*sk.Normal[0] + s*sk.Normal[2])), int(math.Round(sk.Normal[1])), int(math.Round(-s*sk.Normal[0] + c*sk.Normal[2]))}
+		out[n] = append(out[n], fmt.Sprintf("%s %.0f %.0f %.0f", sk.ConnectorType, math.Round(w[0]*100)+0, math.Round(w[1]*100)+0, math.Round(w[2]*100)+0))
+	}
+	for n := range out {
+		slices.Sort(out[n])
+	}
+	return out
+}
+
+func hasSocket(list []string, typ string) bool {
+	return slices.ContainsFunc(list, func(s string) bool { return len(s) > len(typ) && s[:len(typ)+1] == typ+" " })
+}
+
+// checkRooms holds a tile level to what a room is: every socket on a face meets the same socket at the same place across it, so no floor runs out into an empty cell or past the grid and every wall runs on into a wall; each wall has a floor on its inner side and nothing on its outer one; doors stand on the ground storey.
+func checkRooms(t *testing.T, k *Kit, res *Result, pls []Placement) (floors int) {
+	t.Helper()
+	at := map[[3]int]Placement{}
+	for _, p := range pls {
+		at[p.Cell] = p
+	}
+	steps := [][3]int{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}
+	for _, p := range pls {
+		mine := worldSockets(k, p)
+		for _, d := range steps {
+			nb := [3]int{p.Cell[0] + d[0], p.Cell[1] + d[1], p.Cell[2] + d[2]}
+			inside := nb[0] >= 0 && nb[0] < res.Size[0] && nb[1] >= 0 && nb[1] < res.Size[1] && nb[2] >= 0 && nb[2] < res.Size[2]
+			if !inside && d[1] != 0 {
+				continue // below the ground storey and above the top one stay free
+			}
+			var theirs []string
+			if q, ok := at[nb]; ok {
+				theirs = worldSockets(k, q)[[3]int{-d[0], -d[1], -d[2]}]
+			}
+			if !slices.Equal(mine[d], theirs) {
+				t.Fatalf("%s@%d at %v carries %v toward %v, its neighbour %v", p.Piece, p.Rot, p.Cell, mine[d], d, theirs)
+			}
+		}
+		if p.Piece == "floor" {
+			floors++
+		}
+		if p.Piece == "wall" || p.Piece == "wall_door" || p.Piece == "wall_window" {
+			th := float64(p.Rot) * math.Pi / 180
+			in := [3]int{int(math.Round(math.Sin(th))), 0, int(math.Round(math.Cos(th)))}
+			inner, ok := at[[3]int{p.Cell[0] + in[0], p.Cell[1], p.Cell[2] + in[2]}]
+			if !ok || !slices.ContainsFunc(k.Manifest.Tiles[k.tileIndex(inner.Piece)].Parts, func(pt scene.ModularTilePart) bool { return pt.Piece == "floor" }) {
+				t.Fatalf("%s@%d at %v has %+v on its inner side", p.Piece, p.Rot, p.Cell, inner)
+			}
+			outer := [3]int{p.Cell[0] - in[0], p.Cell[1], p.Cell[2] - in[2]}
+			if q, ok := at[outer]; ok && hasSocket(worldSockets(k, q)[in], scene.ModularSocketRoom) {
+				t.Fatalf("%s@%d at %v backs onto the floor of %s@%d", p.Piece, p.Rot, p.Cell, q.Piece, q.Rot)
+			}
+			if p.Piece == "wall_door" && p.Cell[1] != 0 {
+				t.Fatalf("a door on storey %d at %v", p.Cell[1], p.Cell)
+			}
+		}
+	}
+	return floors
+}
+
+func TestTileRulesMakeRooms(t *testing.T) {
+	for _, theme := range scene.ModularThemes() {
+		k := themeKit(t, theme)
+		r, err := TileRules(k, RuleOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Source != SourceTiles || len(r.Variants) != 1+len(k.Manifest.Tiles)*4 {
+			t.Fatalf("%s: %s rules, %d variants", theme, r.Source, len(r.Variants))
+		}
+		floors, walls, doors := 0, 0, 0
+		for seed := range int64(6) {
+			res := solve(t, r, Options{Size: [3]int{12, 1, 12}, Seed: seed, Border: BorderEmpty})
+			if !res.Solved {
+				t.Fatalf("%s seed %d: %s %+v", theme, seed, res.Reason, res.Contradictions)
+			}
+			pls := Placements(r, res)
+			floors += checkRooms(t, k, res, pls)
+			for _, p := range pls {
+				switch p.Piece {
+				case "wall", "wall_window":
+					walls++
+				case "wall_door":
+					doors++
+				}
+			}
+		}
+		if floors == 0 || walls == 0 || doors == 0 {
+			t.Fatalf("%s: %d floors, %d walls, %d doors over six seeds", theme, floors, walls, doors)
+		}
+	}
+}
+
+func TestTileRulesStoreys(t *testing.T) {
+	k := themeKit(t, scene.ModularThemeCastle)
+	r, err := TileRules(k, RuleOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for seed := range int64(3) {
+		res := solve(t, r, Options{Size: [3]int{10, 2, 10}, Seed: seed, Border: BorderEmpty, Pins: []Pin{{Cell: [3]int{0, 1, 4}, Piece: "wall_window", Rot: 90}}})
+		if !res.Solved {
+			t.Fatalf("seed %d: %s %+v", seed, res.Reason, res.Contradictions)
+		}
+		checkRooms(t, k, res, Placements(r, res))
+	}
+	// A door above the ground storey stands on nothing that offers ground.
+	res := solve(t, r, Options{Size: [3]int{6, 2, 6}, Seed: 1, Border: BorderEmpty, Pins: []Pin{{Cell: [3]int{0, 1, 2}, Piece: "wall_door", Rot: 90}}})
+	if res.Solved {
+		t.Fatal("a door stood on the upper storey")
+	}
+}
+
+func TestTileRulesDeterministicPerSeed(t *testing.T) {
+	k := themeKit(t, scene.ModularThemeCastle)
+	r, err := TileRules(k, RuleOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := Options{Size: [3]int{10, 1, 10}, Seed: 7, Border: BorderEmpty}
+	a, b := solve(t, r, o), solve(t, r, o)
+	if !a.Solved || !slices.Equal(a.Cells, b.Cells) || a.Decisions != b.Decisions || a.Backtracks != b.Backtracks {
+		t.Fatal("the same seed gave different levels")
+	}
+	o.Seed = 8
+	if c := solve(t, r, o); !c.Solved || slices.Equal(a.Cells, c.Cells) {
+		t.Fatalf("seed 8 solved %v and matched seed 7", c.Solved)
+	}
+}
+
+// TestTilesLeaveConnectorsAlone checks that a kit.json without tiles, as kiln modular wrote it before, loads and solves by its connectors exactly as the same kit with tiles does under KitRules.
+func TestTilesLeaveConnectorsAlone(t *testing.T) {
+	res, err := scene.BuildModularKit(scene.ModularKitSpec{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	withTiles := writeKit(t, res.Manifest)
+	bare := res.Manifest
+	bare.Tiles = nil
+	old := writeKit(t, bare)
+	if old.HasTiles() || !withTiles.HasTiles() {
+		t.Fatal("HasTiles")
+	}
+	if _, err := TileRules(old, RuleOptions{}); err == nil {
+		t.Fatal("tile rules from a kit with no tiles")
+	}
+	o := RuleOptions{Weights: map[string]float64{"wall": 4, "corner_outer": 3, EmptyPiece: 2}}
+	ra, err := KitRules(old, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rb, err := KitRules(withTiles, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ra.Variants, rb.Variants) {
+		t.Fatal("variants differ")
+	}
+	so := Options{Size: [3]int{8, 1, 8}, Seed: 5}
+	if a, b := solve(t, ra, so), solve(t, rb, so); !a.Solved || !slices.Equal(a.Cells, b.Cells) {
+		t.Fatal("the kit without tiles solved differently")
+	}
+}
+
+func TestTileLevelScene(t *testing.T) {
+	k := themeKit(t, scene.ModularThemeCastle)
+	m := k.Manifest
+	path := filepath.Join(k.Dir, "room.scene.yaml")
+	pls := []Placement{{Cell: [3]int{1, 0, 2}, Piece: "wall", Rot: 90, Tile: true}, {Cell: [3]int{2, 0, 2}, Piece: "floor", Rot: 0, Tile: true}}
+	data, err := LevelScene(k, pls, path, "room")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][2]float64{}
+	for _, o := range doc.Layers[0].Objects {
+		got[o.ID] = [2]float64{float64(o.X), float64(o.PosZ)}
+	}
+	edge := -m.Grid/2 + m.WallThickness/2
+	want := map[string][2]float64{
+		"wall_1_0_2_floor": {m.Grid, 2 * m.Grid},
+		// Turned 90, the wall along the cell's -Z edge runs along its -X edge.
+		"wall_1_0_2_wall": {m.Grid + edge, 2 * m.Grid},
+		"floor_2_0_2":     {2 * m.Grid, 2 * m.Grid},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("objects %v", got)
+	}
+	for id, w := range want {
+		g, ok := got[id]
+		if !ok || math.Abs(g[0]-w[0]) > 1e-4 || math.Abs(g[1]-w[1]) > 1e-4 {
+			t.Fatalf("%s at %v, want %v", id, g, w)
+		}
+	}
+}
+
+func TestLoadKitRejectsTiles(t *testing.T) {
+	res, err := scene.BuildModularKit(scene.ModularKitSpec{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []func(m *scene.ModularKitManifest){
+		func(m *scene.ModularKitManifest) { m.Tiles[0].Tile = "" },
+		func(m *scene.ModularKitManifest) { m.Tiles[0].Tile = EmptyPiece },
+		func(m *scene.ModularKitManifest) { m.Tiles[1].Tile = m.Tiles[0].Tile },
+		func(m *scene.ModularKitManifest) { m.Tiles[0].Weight = -1 },
+		func(m *scene.ModularKitManifest) { m.Tiles[0].Parts = nil },
+		func(m *scene.ModularKitManifest) { m.Tiles[0].Parts[0].Piece = "nope" },
+		func(m *scene.ModularKitManifest) { m.Tiles[1].Parts[1].Piece = m.Tiles[1].Parts[0].Piece },
+		func(m *scene.ModularKitManifest) { m.Tiles[1].Parts[1].Rot = 45 },
+		func(m *scene.ModularKitManifest) { m.Tiles[0].Sockets[0].ConnectorType = "" },
+	} {
+		m := res.Manifest
+		data, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cp scene.ModularKitManifest
+		if err := json.Unmarshal(data, &cp); err != nil {
+			t.Fatal(err)
+		}
+		bad(&cp)
+		data, err = json.Marshal(cp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "kit.json"), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadKit(dir); err == nil {
+			t.Errorf("%+v: loaded", cp.Tiles[:2])
+		}
+	}
+	k := modularKit(t)
+	for _, o := range []RuleOptions{
+		{Weights: map[string]float64{"corner_outer": 1}},
+		{Rotations: map[string][]int{"ceiling": {0}}},
+	} {
+		if _, err := TileRules(k, o); err == nil {
+			t.Errorf("%+v: no error for a piece no tile is named after", o)
 		}
 	}
 }

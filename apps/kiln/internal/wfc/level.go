@@ -7,15 +7,17 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// PieceCount is how many cells one piece fills.
+// PieceCount is how many cells one tile or piece fills.
 type PieceCount struct {
 	Piece string `json:"piece"`
 	Count int    `json:"count"`
 }
 
-// Placements lists the solved grid's pieces in cell order, leaving out empty cells.
+// Placements lists the solved grid's tiles or pieces in cell order, leaving out empty cells.
 func Placements(r *Rules, res *Result) []Placement {
 	var out []Placement
 	for z := range res.Size[2] {
@@ -24,7 +26,7 @@ func Placements(r *Rules, res *Result) []Placement {
 				c := [3]int{x, y, z}
 				v := r.Variants[res.Cells[res.Index(c)]]
 				if v.index >= 0 {
-					out = append(out, Placement{Cell: c, Piece: v.Piece, Rot: v.Rot})
+					out = append(out, Placement{Cell: c, Piece: v.Piece, Rot: v.Rot, Tile: r.Source == SourceTiles})
 				}
 			}
 		}
@@ -32,22 +34,34 @@ func Placements(r *Rules, res *Result) []Placement {
 	return out
 }
 
-// Counts tallies the placements by piece, in the kit's order.
+// Counts tallies the placements by tile or piece, in the kit's order.
 func Counts(k *Kit, pls []Placement) []PieceCount {
 	n := map[string]int{}
+	tiles := false
 	for _, p := range pls {
 		n[p.Piece]++
+		tiles = tiles || p.Tile
+	}
+	var names []string
+	if tiles {
+		for _, t := range k.Manifest.Tiles {
+			names = append(names, t.Tile)
+		}
+	} else {
+		for _, p := range k.Manifest.Pieces {
+			names = append(names, p.Piece)
+		}
 	}
 	out := []PieceCount{}
-	for _, p := range k.Manifest.Pieces {
-		if n[p.Piece] > 0 {
-			out = append(out, PieceCount{Piece: p.Piece, Count: n[p.Piece]})
+	for _, name := range names {
+		if n[name] > 0 {
+			out = append(out, PieceCount{Piece: name, Count: n[name]})
 		}
 	}
 	return out
 }
 
-// LevelScene writes the placements as an NSGo Game scene to be saved at scenePath, in or above the kit's directory: one object per piece, its model the kit's file by path from the scene's directory, at its cell's origin (cell x, y, z at x*grid, y*wallHeight, z*grid) turned by rotY, so kiln export -level reads each piece as one prototype.
+// LevelScene writes the placements as an NSGo Game scene to be saved at scenePath, in or above the kit's directory: one object per piece, its model the kit's file by path from the scene's directory, at its cell's origin (cell x, y, z at x*grid, y*wallHeight, z*grid) turned by rotY, so kiln export -level reads each piece as one prototype. A tile places each of its parts, offset and turned in the tile's frame, as an object of its own named after the tile, its cell and the part's piece.
 func LevelScene(k *Kit, pls []Placement, scenePath, name string) ([]byte, error) {
 	dir, err := filepath.Abs(filepath.Dir(scenePath))
 	if err != nil {
@@ -69,14 +83,34 @@ func LevelScene(k *Kit, pls []Placement, scenePath, name string) ([]byte, error)
 	m := k.Manifest
 	objs := make([]sceneformat.ObjectDoc, 0, len(pls))
 	for _, p := range pls {
-		objs = append(objs, sceneformat.ObjectDoc{
-			ID:    fmt.Sprintf("%s_%d_%d_%d", idPart(p.Piece), p.Cell[0], p.Cell[1], p.Cell[2]),
-			Model: models[p.Piece],
-			X:     float32(float64(p.Cell[0]) * m.Grid),
-			Y:     float32(float64(p.Cell[1]) * m.WallHeight),
-			PosZ:  float32(float64(p.Cell[2]) * m.Grid),
-			RotY:  float32(float64(p.Rot) * math.Pi / 180),
-		})
+		id := fmt.Sprintf("%s_%d_%d_%d", idPart(p.Piece), p.Cell[0], p.Cell[1], p.Cell[2])
+		parts := []scene.ModularTilePart{{Piece: p.Piece}}
+		if p.Tile {
+			i := k.tileIndex(p.Piece)
+			if i < 0 {
+				return nil, fmt.Errorf("wfc: the kit has no tile %q", p.Piece)
+			}
+			parts = m.Tiles[i].Parts
+		}
+		for _, part := range parts {
+			model, ok := models[part.Piece]
+			if !ok {
+				return nil, fmt.Errorf("wfc: the kit has no piece %q", part.Piece)
+			}
+			off := turn(part.Offset, p.Rot/90)
+			oid := id
+			if len(parts) > 1 {
+				oid += "_" + idPart(part.Piece)
+			}
+			objs = append(objs, sceneformat.ObjectDoc{
+				ID:    oid,
+				Model: model,
+				X:     float32(float64(p.Cell[0])*m.Grid + off[0]),
+				Y:     float32(float64(p.Cell[1])*m.WallHeight + off[1]),
+				PosZ:  float32(float64(p.Cell[2])*m.Grid + off[2]),
+				RotY:  float32(float64((p.Rot+part.Rot)%360) * math.Pi / 180),
+			})
+		}
 	}
 	doc := &sceneformat.SceneDoc{
 		Version: sceneformat.CurrentVersion,

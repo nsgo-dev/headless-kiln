@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -25,7 +26,7 @@ func runWFC(t *testing.T, args ...string) wfcResult {
 	return r
 }
 
-// TestWFCCLIExportLevel lays out a level from kiln modular's kit, checks in the loaded scene's own transforms that every pair of neighbouring pieces meets connector to connector, and exports it with export -level.
+// TestWFCCLIExportLevel lays out a level from kiln modular's kit by its connectors, checks in the loaded scene's own transforms that every pair of neighbouring pieces meets connector to connector, and exports it with export -level.
 func TestWFCCLIExportLevel(t *testing.T) {
 	dir := t.TempDir()
 	kitDir := filepath.Join(dir, "kit")
@@ -33,7 +34,7 @@ func TestWFCCLIExportLevel(t *testing.T) {
 		t.Fatalf("modular: exit %d\n%s", code, stderr)
 	}
 	level := filepath.Join(dir, "yard.scene.yaml")
-	args := []string{"-kit", kitDir, "-size", "6x1x6", "-seed", "4", "-fixed", "0,0,2=wall_door@90", "-fixed", "5,0,5=corner_outer", "-weights", "wall=4,corner_outer=3,empty=2", "-o", level}
+	args := []string{"-kit", kitDir, "-connectors", "-size", "6x1x6", "-seed", "4", "-fixed", "0,0,2=wall_door@90", "-fixed", "5,0,5=corner_outer", "-weights", "wall=4,corner_outer=3,empty=2", "-o", level}
 	r := runWFC(t, args...)
 	if r.Rules != "connectors" || r.Placed == 0 || r.File != level || len(r.Variants) != 1+8*4 {
 		t.Fatalf("result %+v", r)
@@ -152,7 +153,7 @@ func TestWFCCLIExample(t *testing.T) {
 	}
 	// A seed level from the kit's connectors becomes the example for a larger one.
 	seedLevel := filepath.Join(dir, "seed.scene.yaml")
-	runWFC(t, "-kit", filepath.Join(kitDir, "kit.json"), "-size", "5x1x5", "-seed", "2", "-weights", "wall=4,corner_outer=3,empty=2", "-o", seedLevel)
+	runWFC(t, "-kit", filepath.Join(kitDir, "kit.json"), "-connectors", "-size", "5x1x5", "-seed", "2", "-weights", "wall=4,corner_outer=3,empty=2", "-o", seedLevel)
 	r := runWFC(t, "-kit", kitDir, "-example", seedLevel, "-size", "8x1x8", "-seed", "9", "-budget", "5000", "-o", filepath.Join(dir, "big.scene.yaml"))
 	if r.Rules != "example" || r.Example == nil || r.Example.Placed == 0 {
 		t.Fatalf("result %+v", r)
@@ -182,11 +183,108 @@ func TestWFCCLIContradiction(t *testing.T) {
 		{"-kit", kitDir, "-fixed", "1,0,1=wall@45"},
 		{"-kit", kitDir, "-weights", "wall"},
 		{"-kit", kitDir, "-example", "x.scene.yaml", "-rotations", "wall=0"},
+		{"-kit", kitDir, "-example", "x.scene.yaml", "-connectors"},
 		{"-kit", kitDir, "-border", "wrap"},
 		{"-kit", kitDir, "-o", "level.glb"},
 	} {
 		if code, _, _ := runCapture(t, append([]string{"wfc"}, bad...)...); code != ExitUsage {
 			t.Errorf("wfc %v: exit %d, want usage", bad, code)
 		}
+	}
+}
+
+// TestWFCCLITiles lays out the stock castle kit by its tiles, checks that every tile placed all its pieces where the kit says, exports the level, and checks that the same kit.json without tiles lays out the level its connectors always did.
+func TestWFCCLITiles(t *testing.T) {
+	dir := t.TempDir()
+	kitDir := filepath.Join(dir, "kit")
+	if code, _, stderr := runCapture(t, "modular", "-theme", "castle", "-out-dir", kitDir); code != ExitOK {
+		t.Fatalf("modular: exit %d\n%s", code, stderr)
+	}
+	raw, err := os.ReadFile(filepath.Join(kitDir, "kit.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kit scene.ModularKitManifest
+	if err := json.Unmarshal(raw, &kit); err != nil {
+		t.Fatal(err)
+	}
+	if len(kit.Tiles) == 0 {
+		t.Fatal("kit.json lists no tiles")
+	}
+	parts := map[string]int{}
+	for _, tl := range kit.Tiles {
+		parts[tl.Tile] = len(tl.Parts)
+	}
+	level := filepath.Join(dir, "keep.scene.yaml")
+	r := runWFC(t, "-kit", kitDir, "-size", "10x1x10", "-seed", "7", "-border", "empty", "-fixed", "0,0,4=wall_door@90", "-o", level)
+	if r.Rules != "tiles" || r.Placed == 0 || len(r.Variants) != 1+len(kit.Tiles)*4 {
+		t.Fatalf("result %+v", r)
+	}
+	objects, floors := 0, 0
+	for _, p := range r.Pieces {
+		objects += parts[p.Piece] * p.Count
+		if p.Piece == "floor" {
+			floors = p.Count
+		}
+	}
+	if floors == 0 {
+		t.Fatalf("no floor: %+v", r.Pieces)
+	}
+	sc, ds, err := scene.Load(level, scene.LoadOptions{})
+	if err != nil {
+		t.Fatalf("load: %v %v", err, ds)
+	}
+	if n := len(sc.Doc.Layers[0].Objects); n != objects {
+		t.Fatalf("%d objects for %d tile parts", n, objects)
+	}
+	// The pinned door stands on the cell's -X edge, its floor at the cell's origin.
+	door, ok := sc.Built.Objects["wall_door_0_0_4_wall_door"]
+	floor, ok2 := sc.Built.Objects["wall_door_0_0_4_floor"]
+	if !ok || !ok2 {
+		t.Fatal("the pinned door tile is missing a part")
+	}
+	dw, fw := sceneWorld(door), sceneWorld(floor)
+	edge := -kit.Grid/2 + kit.WallThickness/2
+	if math.Abs(dw[12]-edge) > 1e-3 || math.Abs(dw[14]-4*kit.Grid) > 1e-3 || math.Abs(fw[12]) > 1e-3 || math.Abs(fw[14]-4*kit.Grid) > 1e-3 {
+		t.Fatalf("door at %v, its floor at %v", dw[12:15], fw[12:15])
+	}
+	outDir := filepath.Join(dir, "export")
+	code, stdout, stderr := runCapture(t, "export", level, "-level", "godot", "-out-dir", outDir, "-json")
+	var er exportLevelResult
+	decodeOne(t, stdout, &er)
+	if code != ExitOK || !er.OK || er.Instances != objects {
+		t.Fatalf("export -level: exit %d %s, %d instances for %d objects\n%s", code, er.Error, er.Instances, objects, stderr)
+	}
+
+	// kit.json as kiln modular wrote it before tiles: the connectors lay out the level, as -connectors does with tiles listed.
+	var old map[string]any
+	if err := json.Unmarshal(raw, &old); err != nil {
+		t.Fatal(err)
+	}
+	delete(old, "tiles")
+	data, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldKit := filepath.Join(kitDir, "old.json")
+	if err := os.WriteFile(oldKit, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"-size", "6x1x6", "-seed", "4", "-weights", "wall=4,corner_outer=3,empty=2"}
+	a := runWFC(t, append([]string{"-kit", oldKit, "-o", filepath.Join(dir, "a.scene.yaml")}, args...)...)
+	b := runWFC(t, append([]string{"-kit", filepath.Join(kitDir, "kit.json"), "-connectors", "-o", filepath.Join(dir, "b.scene.yaml")}, args...)...)
+	if a.Rules != "connectors" || !slices.Equal(a.Pieces, b.Pieces) {
+		t.Fatalf("without tiles %s %+v, with -connectors %+v", a.Rules, a.Pieces, b.Pieces)
+	}
+	la, _, err := scene.Load(filepath.Join(dir, "a.scene.yaml"), scene.LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lb, _, err := scene.Load(filepath.Join(dir, "b.scene.yaml"), scene.LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(la.Doc.Layers, lb.Doc.Layers) {
+		t.Fatal("the level without tiles differs from the one by -connectors")
 	}
 }

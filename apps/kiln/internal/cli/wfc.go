@@ -16,7 +16,7 @@ import (
 
 var wfcCommand = &command{
 	name:    "wfc",
-	summary: "Lay out a level from a modular kit by wave function collapse: one piece or nothing per grid cell, neighbours meeting only as the kit's connectors or an example level allow, with pinned cells, per-piece weights and turns, the same level for the same seed, and the contradicting cells reported when there is none; writes a scene kiln export -level takes",
+	summary: "Lay out a level from a modular kit by wave function collapse: one tile, piece or nothing per grid cell, neighbours meeting only as the kit's tile sockets, its connectors or an example level allow, with pinned cells, per-piece weights and turns, the same level for the same seed, and the contradicting cells reported when there is none; writes a scene kiln export -level takes",
 	define:  defineWFC,
 }
 
@@ -31,7 +31,7 @@ type wfcResult struct {
 	Grid    float64      `json:"grid"`
 	Height  float64      `json:"wallHeight"`
 	Example *wfc.Example `json:"example,omitempty"`
-	// Variants are what a cell may hold: each piece at each turn, and the empty cell.
+	// Variants are what a cell may hold: each tile or piece at each turn, and the empty cell.
 	Variants       []wfc.Variant       `json:"variants"`
 	Solved         bool                `json:"solved"`
 	Reason         string              `json:"reason,omitempty"`
@@ -49,15 +49,16 @@ func defineWFC(a *app, fs *flag.FlagSet) func(args []string) error {
 		fixed                                                   multiFlag
 		seed                                                    int64
 		budget                                                  int
-		asJSON                                                  bool
+		asJSON, connectors                                      bool
 	)
 	fs.StringVar(&kitPath, "kit", "", "modular kit: a `directory` holding kit.json, as kiln modular writes it, or the kit.json file")
 	fs.StringVar(&size, "size", "8x1x8", "grid in cells, `WxHxD`: W along X, H storeys up Y, D along Z; a cell is the kit's grid by its wallHeight")
 	fs.Int64Var(&seed, "seed", 1, "random `seed`; the same kit, flags and seed give the same level")
-	fs.StringVar(&example, "example", "", "learn adjacency from an example level `scene` placing the kit's pieces on its grid, instead of from the kit's connectors")
-	fs.Var(&fixed, "fixed", "pin a cell before the search, `x,y,z=piece[@rot]` in cells from 0 with rot 0, 90, 180 or 270 (any turn when left out) or piece empty; repeatable")
-	fs.StringVar(&weights, "weights", "", "comma-separated `piece=weight` draw weights relative to the rest (default 1 per piece from the kit, or how often the example places it); 0 leaves a piece out unless pinned; the piece empty weighs empty cells")
-	fs.StringVar(&rotations, "rotations", "", "comma-separated `piece=rot/rot` turns a piece may take, such as floor=0,wall=0/90 (default all four); not with -example, whose turns are those it places")
+	fs.StringVar(&example, "example", "", "learn adjacency from an example level `scene` placing the kit's pieces on its grid, instead of from the kit's tiles or connectors")
+	fs.BoolVar(&connectors, "connectors", false, "place the kit's pieces by their connectors even when kit.json lists tiles, as for a kit that lists none")
+	fs.Var(&fixed, "fixed", "pin a cell before the search, `x,y,z=piece[@rot]` in cells from 0 with rot 0, 90, 180 or 270 (any turn when left out) or piece empty, naming a tile when the kit's tiles lay out the level; repeatable")
+	fs.StringVar(&weights, "weights", "", "comma-separated `piece=weight` draw weights of tiles or pieces relative to the rest (default each tile's kit.json weight, 1 per piece by connectors, or how often the example places it); 0 leaves one out unless pinned; the name empty weighs empty cells")
+	fs.StringVar(&rotations, "rotations", "", "comma-separated `piece=rot/rot` turns a tile or piece may take, such as floor=0,wall=0/90 (default all four); not with -example, whose turns are those it places")
 	fs.StringVar(&border, "border", wfc.BorderAny, "what lies past the grid's X and Z edges: any (faces there are free) or empty (only faces that may meet nothing face out); below and above the grid stay free")
 	fs.IntVar(&budget, "budget", wfc.DefaultBudget, "how many choices the search may take back before it gives up and reports the contradiction")
 	fs.StringVar(&out, "o", "", "output level `scene`, in or above the kit's directory, since a scene names its models by path from its own directory (default <kit dir>-level.scene.yaml beside the kit's directory)")
@@ -81,7 +82,10 @@ func defineWFC(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-border must be any or empty, got %q", border)
 		}
 		if example != "" && rotations != "" {
-			return usagef("-rotations applies to the kit's connectors; with -example the turns are those it places")
+			return usagef("-rotations applies to the kit's tiles or connectors; with -example the turns are those it places")
+		}
+		if example != "" && connectors {
+			return usagef("-connectors and -example each choose where adjacency comes from; give one")
 		}
 		ropts := wfc.RuleOptions{}
 		if ropts.Weights, err = parseWFCWeights(weights); err != nil {
@@ -125,6 +129,8 @@ func defineWFC(a *app, fs *flag.FlagSet) func(args []string) error {
 			var ex wfc.Example
 			rules, ex, err = wfc.LearnRules(kit, example, ropts)
 			doc.Example = &ex
+		} else if kit.HasTiles() && !connectors {
+			rules, err = wfc.TileRules(kit, ropts)
 		} else {
 			rules, err = wfc.KitRules(kit, ropts)
 		}
@@ -165,13 +171,20 @@ func defineWFC(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.File, doc.Placed, doc.Pieces = out, len(pls), wfc.Counts(kit, pls)
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "%s: %d piece(s) in %dx%dx%d cells (%s rules, seed %d, %d backtracks)\n", out, len(pls), dims[0], dims[1], dims[2], rules.Source, seed, res.Backtracks)
+			fmt.Fprintf(a.stdout, "%s: %d %s(s) in %dx%dx%d cells (%s rules, seed %d, %d backtracks)\n", out, len(pls), placedNoun(rules), dims[0], dims[1], dims[2], rules.Source, seed, res.Backtracks)
 			for _, p := range doc.Pieces {
 				fmt.Fprintf(a.stdout, "  %s x%d\n", p.Piece, p.Count)
 			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+func placedNoun(r *wfc.Rules) string {
+	if r.Source == wfc.SourceTiles {
+		return "tile"
+	}
+	return "piece"
 }
 
 func pinnedNote(p string) string {

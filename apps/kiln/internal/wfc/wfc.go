@@ -1,4 +1,4 @@
-// Package wfc lays out a level from a modular kit by wave function collapse: one kit piece, turned in quarter turns about +Y, or nothing in every cell of a grid, where neighbouring pieces meet only as the kit's connectors or an example level allow.
+// Package wfc lays out a level from a modular kit by wave function collapse: one kit tile or piece, turned in quarter turns about +Y, or nothing in every cell of a grid, where neighbours meet only as the kit's tile sockets, its pieces' connectors or an example level allow.
 package wfc
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// EmptyPiece names the cell holding no piece. A kit may not name a piece so.
+// EmptyPiece names the cell holding no piece. A kit may not name a piece or tile so.
 const EmptyPiece = "empty"
 
 // Faces of a cell, in the order a cell's neighbours are listed: +X, -X, +Y, -Y, +Z, -Z. Face d's opposite is d^1.
@@ -97,7 +97,49 @@ func (k *Kit) validate() error {
 		}
 		seen[p.Piece] = true
 	}
+	tiles := map[string]bool{}
+	for _, t := range m.Tiles {
+		switch {
+		case strings.TrimSpace(t.Tile) == "":
+			return fmt.Errorf("a tile has no name")
+		case t.Tile == EmptyPiece:
+			return fmt.Errorf("a tile is named %q, which stands for a cell left empty", EmptyPiece)
+		case tiles[t.Tile]:
+			return fmt.Errorf("tile %q is listed twice", t.Tile)
+		case !(t.Weight >= 0) || math.IsInf(t.Weight, 0):
+			return fmt.Errorf("tile %q: weight must be 0 or more, got %v", t.Tile, t.Weight)
+		case len(t.Parts) == 0:
+			return fmt.Errorf("tile %q has no parts", t.Tile)
+		}
+		tiles[t.Tile] = true
+		parts := map[string]bool{}
+		for _, p := range t.Parts {
+			switch {
+			case !seen[p.Piece]:
+				return fmt.Errorf("tile %q places %q, which the kit has no piece of", t.Tile, p.Piece)
+			case parts[p.Piece]:
+				return fmt.Errorf("tile %q places %q twice", t.Tile, p.Piece)
+			case !slices.Contains(Rotations, p.Rot):
+				return fmt.Errorf("tile %q turns %q by %d; want 0, 90, 180 or 270", t.Tile, p.Piece, p.Rot)
+			case slices.ContainsFunc(p.Offset[:], func(v float64) bool { return math.IsNaN(v) || math.IsInf(v, 0) }):
+				return fmt.Errorf("tile %q offsets %q by %v", t.Tile, p.Piece, p.Offset)
+			}
+			parts[p.Piece] = true
+		}
+		for _, c := range t.Sockets {
+			if strings.TrimSpace(c.ConnectorType) == "" {
+				return fmt.Errorf("tile %q: socket %q has no type", t.Tile, c.Name)
+			}
+		}
+	}
 	return nil
+}
+
+// HasTiles reports whether kit.json lists tiles.
+func (k *Kit) HasTiles() bool { return len(k.Manifest.Tiles) > 0 }
+
+func (k *Kit) tileIndex(name string) int {
+	return slices.IndexFunc(k.Manifest.Tiles, func(t scene.ModularKitTile) bool { return t.Tile == name })
 }
 
 // PieceFile is the path of piece i's model.
@@ -109,13 +151,14 @@ func (k *Kit) pieceIndex(name string) int {
 	return slices.IndexFunc(k.Manifest.Pieces, func(p scene.ModularKitPieceManifest) bool { return p.Piece == name })
 }
 
-// Variant is one thing a cell can hold: a kit piece at a turn, or nothing.
+// Variant is one thing a cell can hold: a kit tile or piece at a turn, or nothing.
 type Variant struct {
+	// Piece names the tile under tile rules, the piece otherwise.
 	Piece string `json:"piece"`
 	// Rot is the turn about +Y in degrees, as an object's rotY turns it: 90 takes +X to -Z.
 	Rot    int     `json:"rot"`
 	Weight float64 `json:"weight"`
-	// index is the piece's index in the kit, -1 for the empty cell.
+	// index is the tile's or piece's index in the kit, -1 for the empty cell.
 	index int
 }
 
@@ -127,9 +170,16 @@ func (v Variant) Name() string {
 	return fmt.Sprintf("%s@%d", v.Piece, v.Rot)
 }
 
+// Rule sources: where the adjacency came from.
+const (
+	SourceTiles      = "tiles"
+	SourceConnectors = "connectors"
+	SourceExample    = "example"
+)
+
 // Rules are the variants a cell may hold and which may neighbour which.
 type Rules struct {
-	// Source is how the adjacency was found: connectors or example.
+	// Source is how the adjacency was found: SourceTiles, SourceConnectors or SourceExample. Under SourceTiles the variants are tiles, otherwise pieces.
 	Source   string
 	Variants []Variant
 	// compat[v][d] is the set of variants allowed in the neighbour across face d of a cell holding v.
@@ -164,26 +214,27 @@ func (r *Rules) allow(a, d, b int) {
 	r.compat[b][d^1].set(a)
 }
 
-// RuleOptions are the weights and turns of the pieces.
+// RuleOptions are the weights and turns of the tiles or pieces.
 type RuleOptions struct {
-	// Weights maps a piece, or EmptyPiece, to how often it is drawn relative to the others; 0 leaves it out unless a cell is pinned to it. Unnamed pieces weigh 1 from the kit, or as often as the example places them.
+	// Weights maps a tile or piece, or EmptyPiece, to how often it is drawn relative to the others; 0 leaves it out unless a cell is pinned to it. Unnamed tiles weigh their kit.json weight, unnamed pieces 1 from the kit, or as often as the example places them.
 	Weights map[string]float64
-	// Rotations maps a piece to the turns it may take, from Rotations; unnamed pieces take all four. Only kit rules take it: an example's turns are those it places.
+	// Rotations maps a tile or piece to the turns it may take, from Rotations; unnamed ones take all four. Only kit rules take it: an example's turns are those it places.
 	Rotations map[string][]int
 }
 
-func (o RuleOptions) check(k *Kit) error {
+// check validates the options against the names the rules draw from: what is "tile" or "piece", and has reports whether the kit has one so named.
+func (o RuleOptions) check(what string, has func(string) bool) error {
 	for name, w := range o.Weights {
-		if name != EmptyPiece && k.pieceIndex(name) < 0 {
-			return fmt.Errorf("wfc: weight for %q, which the kit has no piece of", name)
+		if name != EmptyPiece && !has(name) {
+			return fmt.Errorf("wfc: weight for %q, which the kit has no %s of", name, what)
 		}
 		if !(w >= 0) || math.IsInf(w, 0) {
 			return fmt.Errorf("wfc: weight of %s must be 0 or more, got %v", name, w)
 		}
 	}
 	for name, rots := range o.Rotations {
-		if k.pieceIndex(name) < 0 {
-			return fmt.Errorf("wfc: rotations for %q, which the kit has no piece of", name)
+		if !has(name) {
+			return fmt.Errorf("wfc: rotations for %q, which the kit has no %s of", name, what)
 		}
 		if len(rots) == 0 {
 			return fmt.Errorf("wfc: rotations for %s name no turn", name)
@@ -197,11 +248,48 @@ func (o RuleOptions) check(k *Kit) error {
 	return nil
 }
 
+func (k *Kit) hasPiece(name string) bool { return k.pieceIndex(name) >= 0 }
+func (k *Kit) hasTile(name string) bool  { return k.tileIndex(name) >= 0 }
+
 // KitRules takes adjacency from the kit's connectors. A connector counts on the face of its piece's cell its normal points out of, when it lies on that face: X and Z faces half the grid from the pivot, the -Y face at the pivot's height and the +Y face wallHeight above it. Two pieces may neighbour when the faces they share carry the same connectors at the same places, so a face with none meets only faces with none, the empty cell's among them.
 func KitRules(k *Kit, o RuleOptions) (*Rules, error) {
-	if err := o.check(k); err != nil {
+	if err := o.check("piece", k.hasPiece); err != nil {
 		return nil, err
 	}
+	units := make([]socketed, len(k.Manifest.Pieces))
+	for i, p := range k.Manifest.Pieces {
+		units[i] = socketed{name: p.Piece, weight: 1, sockets: p.Connectors}
+	}
+	return socketRules(k, SourceConnectors, units, o), nil
+}
+
+// TileRules takes adjacency from the sockets of the kit's tiles as KitRules takes it from the pieces' connectors: two tiles may neighbour when the faces they share carry the same sockets at the same places. A cell then holds a tile, every piece of it placed.
+func TileRules(k *Kit, o RuleOptions) (*Rules, error) {
+	if !k.HasTiles() {
+		return nil, fmt.Errorf("wfc: the kit lists no tiles")
+	}
+	if err := o.check("tile", k.hasTile); err != nil {
+		return nil, err
+	}
+	units := make([]socketed, len(k.Manifest.Tiles))
+	for i, t := range k.Manifest.Tiles {
+		w := t.Weight
+		if w == 0 {
+			w = 1
+		}
+		units[i] = socketed{name: t.Tile, weight: w, sockets: t.Sockets}
+	}
+	return socketRules(k, SourceTiles, units, o), nil
+}
+
+// socketed is a tile or piece as socket rules see it.
+type socketed struct {
+	name    string
+	weight  float64
+	sockets []scene.ModularSnapConnector
+}
+
+func socketRules(k *Kit, source string, units []socketed, o RuleOptions) *Rules {
 	m := k.Manifest
 	emptyW := 1.0
 	if w, ok := o.Weights[EmptyPiece]; ok {
@@ -209,23 +297,23 @@ func KitRules(k *Kit, o RuleOptions) (*Rules, error) {
 	}
 	vs := []Variant{{Piece: EmptyPiece, Weight: emptyW, index: -1}}
 	sockets := [][6]string{{}}
-	for pi, p := range m.Pieces {
+	for i, u := range units {
 		rots := Rotations
-		if rs, ok := o.Rotations[p.Piece]; ok {
+		if rs, ok := o.Rotations[u.name]; ok {
 			rots = slices.Clone(rs)
 			slices.Sort(rots)
 			rots = slices.Compact(rots)
 		}
-		w := 1.0
-		if pw, ok := o.Weights[p.Piece]; ok {
-			w = pw
+		w := u.weight
+		if uw, ok := o.Weights[u.name]; ok {
+			w = uw
 		}
 		for _, rot := range rots {
-			vs = append(vs, Variant{Piece: p.Piece, Rot: rot, Weight: w / float64(len(rots)), index: pi})
-			sockets = append(sockets, faceSockets(p, rot/90, m.Grid, m.WallHeight))
+			vs = append(vs, Variant{Piece: u.name, Rot: rot, Weight: w / float64(len(rots)), index: i})
+			sockets = append(sockets, faceSockets(u.sockets, rot/90, m.Grid, m.WallHeight))
 		}
 	}
-	r := newRules("connectors", vs)
+	r := newRules(source, vs)
 	for a := range vs {
 		for b := a; b < len(vs); b++ {
 			for d := range 6 {
@@ -235,14 +323,14 @@ func KitRules(k *Kit, o RuleOptions) (*Rules, error) {
 			}
 		}
 	}
-	return r, nil
+	return r
 }
 
-// faceSockets lists, for each face of piece p turned quarter quarter turns, the connectors on it by type and position along the face, as one comparable string.
-func faceSockets(p scene.ModularKitPieceManifest, quarter int, grid, height float64) [6]string {
+// faceSockets lists, for each face of a cell whose connectors or sockets are conns, turned quarter quarter turns, the ones on it by type and position along the face, as one comparable string.
+func faceSockets(conns []scene.ModularSnapConnector, quarter int, grid, height float64) [6]string {
 	var faces [6][]string
 	half := grid / 2
-	for _, c := range p.Connectors {
+	for _, c := range conns {
 		pos := turn(c.Position, quarter)
 		d, ok := faceOf(turn(c.Normal, quarter))
 		if !ok {
