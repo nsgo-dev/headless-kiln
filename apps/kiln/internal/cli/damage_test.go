@@ -1,0 +1,52 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+)
+
+func TestDamageCLIWritesStagesAndSidecars(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "crate.glb")
+	out := filepath.Join(dir, "crate-damage")
+	box, err := cad.Box(1, 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeCADPolyGLB(t, in, "crate", box)
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"damage", in, "-stages", "3", "-decals", "0", "-chunks", "6", "-missing", "0.5", "-export", "godot,unreal", "-out-dir", out, "-json"}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("damage exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var res damageResult
+	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+		t.Fatalf("damage JSON: %v\n%s", err, stdout.String())
+	}
+	if !res.OK || len(res.Manifest.Stages) != 3 {
+		t.Fatalf("result: %+v", res)
+	}
+	for _, f := range []string{"intact.glb", "damaged.glb", "wrecked.glb", "damage.json", "crate.damage.godot.json", "crate.damage.unreal.json", "crate_damage_unreal.py"} {
+		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+			t.Errorf("missing %s: %v", f, err)
+		}
+	}
+	if n := len(res.Manifest.Stages[2].Missing); n == 0 {
+		t.Errorf("wrecked stage lost no pieces")
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"damage", in, "-thresholds", "1,0.7,0.8", "-stages", "3", "-out-dir", out}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Errorf("rising thresholds exit=%d, want %d (stderr %s)", code, ExitUsage, stderr.String())
+	}
+	if code := Run([]string{"damage", in, "-dent", "deep", "-out-dir", out}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Errorf("-dent deep exit=%d, want %d", code, ExitUsage)
+	}
+}

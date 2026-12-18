@@ -3524,6 +3524,36 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 | `-radial-bias float` | `0.7` | clustering strength in \[0, 1\] concentrating finer shards near -impact |
 | `-seed seed` | `1` | deterministic RNG seed for Voronoi chunk placement |
 
+## kiln damage
+
+Make progressive damage stages of a model (dents, scorch and crack decals, missing pieces) with a health swap manifest and engine sidecars.
+
+```sh
+kiln damage [flags] <prop.glb|.gltf>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chunks N` | `12` | Voronoi cells N of the partial fracture |
+| `-decal-size metres` | `auto` | decal width: auto (25% of the bounds' diagonal) or metres |
+| `-decal-styles styles` | `scorch,crack` | texdamage styles the decals cycle through: bullet, scorch, crack, slash, splatter |
+| `-decals N` | `8` | scorch and crack decals on the last stage N in \[0, 64\]; earlier stages carry a share |
+| `-dent metres` | `auto` | dent depth on the last stage: auto (1.2% of the bounds' diagonal) or metres (0 for none) |
+| `-dent-freq frequency` |  | spatial frequency of the dent noise (default 3 over the bounds' diagonal) |
+| `-export engines` |  | write swap sidecars for the engines unity, unreal, godot (comma-separated) |
+| `-holes string` | `cap` | finish the holes of missing pieces: cap (close with cut faces) or keep (leave open) |
+| `-impact x,y,z` |  | point x,y,z damage spreads from (default a seeded point on the upper surface) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` | `wood` | destruct preset for the cut faces and the debris mass: wood, stone, glass, metal, ceramic, concrete |
+| `-missing share` | `0.25` | share in \[0, 1) of the cells gone on the last stage; 0 keeps every piece |
+| `-missing-from stage` |  | first stage index with missing pieces (default the last two stages) |
+| `-names names` |  | stage names n1,n2,... naming each stage's .glb (default intact,scuffed,damaged,wrecked for 4 stages) |
+| `-out-dir directory` |  | output directory (default out/\<name>-damage) |
+| `-seed seed` | `1` | deterministic seed for decals, impact point, fracture and noise |
+| `-stages N` | `4` | number of stages N in \[2, 16\], intact first |
+| `-tex-size size` | `1024` | stamped base color texture size in \[16, 4096\] |
+| `-thresholds h1,h2,...` |  | health h1,h2,... in \[0, 1\] at or below which each stage shows, falling strictly from 1 (default evenly spaced) |
+
 ## kiln crowd
 
 Generate deterministic NPC and prop crowd variants with material/palette shifts, grounded proportion jitter, optional node toggling and a shared-rig crowd.json manifest.
