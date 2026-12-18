@@ -13,8 +13,6 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/ktx2"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
 )
 
 // ktx2TestGLB packs a glTF whose material samples a base colour, a normal map, one ORM image as both metallic-roughness and occlusion, an emissive map whose 30x18 sides are not multiples of 4, and a sheen colour map, each a PNG in its own buffer view.
@@ -142,7 +140,7 @@ func TestCompactGLBTexturesKTX2(t *testing.T) {
 		if i == 3 {
 			continue
 		}
-		dec, err := texsample.DecodeKTX2(data, 0)
+		dec, err := ktx2.DecodeRGBA(data, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
