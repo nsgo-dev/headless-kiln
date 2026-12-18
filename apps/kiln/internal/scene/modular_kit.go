@@ -131,6 +131,35 @@ type ModularKitManifest struct {
 	SlabThickness float64                   `json:"slabThickness"`
 	Units         string                    `json:"units"`
 	Pieces        []ModularKitPieceManifest `json:"pieces"`
+	// Tiles are what kiln wfc places in a cell when the kit lists them; older kits leave them out and wfc falls back to the pieces' connectors.
+	Tiles []ModularKitTile `json:"tiles,omitempty"`
+}
+
+// Socket types of modular tiles: what crosses a tile's face at a point.
+const (
+	// ModularSocketRoom is a room's floor running on across the face.
+	ModularSocketRoom = "room"
+	// ModularSocketWall is a wall running on across the face.
+	ModularSocketWall = "wall"
+	// ModularSocketGround marks a tile's underside that only the ground may meet, since no tile offers it on top: a door stands on the ground storey.
+	ModularSocketGround = "ground"
+)
+
+// ModularKitTile is what kiln wfc places in one grid cell: one or more of the kit's pieces, and sockets saying what crosses each face of the cell. Tiles exist because the stock walls stand on their cell's centre line while floors fill theirs, so piece by piece a floor can never meet the wall that encloses it; a tile puts the floor and the wall along its edge in one cell.
+type ModularKitTile struct {
+	Tile string `json:"tile"`
+	// Weight is how often wfc draws the tile relative to the others; 0 or absent weighs 1.
+	Weight float64           `json:"weight,omitempty"`
+	Parts  []ModularTilePart `json:"parts"`
+	// Sockets are typed points on the cell's faces, in the cell's frame as connectors are in a piece's; two tiles neighbour when the faces they share carry the same sockets at the same places.
+	Sockets []ModularSnapConnector `json:"sockets"`
+}
+
+// ModularTilePart is one piece of a tile, placed from the cell's origin by Offset in metres and turned Rot degrees about +Y as rotY turns it, both in the tile's frame.
+type ModularTilePart struct {
+	Piece  string     `json:"piece"`
+	Offset [3]float64 `json:"offset,omitzero"`
+	Rot    int        `json:"rot,omitempty"`
 }
 
 // ModularKitPiece holds one built piece scene alongside its manifest entry.
@@ -448,6 +477,7 @@ func BuildModularKit(spec ModularKitSpec) (*ModularKitResult, error) {
 		SlabThickness: modularRound6(norm.slabThickness),
 		Units:         "meters",
 		Pieces:        manifestPieces,
+		Tiles:         modularTiles(norm),
 	}
 
 	return &ModularKitResult{
@@ -466,6 +496,53 @@ func modularRound6(v float64) float64 {
 
 func roundVec3(v [3]float64) [3]float64 {
 	return [3]float64{modularRound6(v[0]), modularRound6(v[1]), modularRound6(v[2])}
+}
+
+// modularTiles are the stock kit's room tiles for kiln wfc. Each holds a floor; a wall, door or window runs along the cell's -Z edge just inside it, as corner_inner's wings run along -X and -Z, so rooms are rectangles of floor closed by walls whose outer faces are flush with the cell edges. The outer side of a wall carries no socket, so it faces empty cells or another room's wall. Under and over each tile the sockets repeat its walls, so storeys stack wall on wall, and a door's underside is ground, so doors stand on the ground storey only. corner_outer and ceiling take part in no tile.
+func modularTiles(norm resolvedModularSpec) []ModularKitTile {
+	h := modularRound6(norm.grid / 2)
+	top := modularRound6(norm.wallHeight)
+	lo := modularRound6(-norm.grid/2 + norm.wallThickness/2)
+	sock := func(name, typ string, pos, n [3]float64) ModularSnapConnector {
+		return ModularSnapConnector{Name: name, Position: pos, Normal: n, ConnectorType: typ}
+	}
+	floor := []ModularSnapConnector{
+		sock("room_east", ModularSocketRoom, [3]float64{h, 0, 0}, [3]float64{1, 0, 0}),
+		sock("room_west", ModularSocketRoom, [3]float64{-h, 0, 0}, [3]float64{-1, 0, 0}),
+		sock("room_south", ModularSocketRoom, [3]float64{0, 0, h}, [3]float64{0, 0, 1}),
+		sock("room_north", ModularSocketRoom, [3]float64{0, 0, -h}, [3]float64{0, 0, -1}),
+		sock("room_bottom", ModularSocketRoom, [3]float64{0, 0, 0}, [3]float64{0, -1, 0}),
+		sock("room_top", ModularSocketRoom, [3]float64{0, top, 0}, [3]float64{0, 1, 0}),
+	}
+	wall := func(bottom string) []ModularSnapConnector {
+		return []ModularSnapConnector{
+			sock("room_south", ModularSocketRoom, [3]float64{0, 0, h}, [3]float64{0, 0, 1}),
+			sock("wall_east", ModularSocketWall, [3]float64{h, 0, lo}, [3]float64{1, 0, 0}),
+			sock("wall_west", ModularSocketWall, [3]float64{-h, 0, lo}, [3]float64{-1, 0, 0}),
+			sock("wall_bottom", bottom, [3]float64{0, 0, lo}, [3]float64{0, -1, 0}),
+			sock("wall_top", ModularSocketWall, [3]float64{0, top, lo}, [3]float64{0, 1, 0}),
+		}
+	}
+	corner := []ModularSnapConnector{
+		sock("wall_east", ModularSocketWall, [3]float64{h, 0, lo}, [3]float64{1, 0, 0}),
+		sock("wall_south", ModularSocketWall, [3]float64{lo, 0, h}, [3]float64{0, 0, 1}),
+		sock("wall_bottom_x", ModularSocketWall, [3]float64{0, 0, lo}, [3]float64{0, -1, 0}),
+		sock("wall_bottom_z", ModularSocketWall, [3]float64{lo, 0, 0}, [3]float64{0, -1, 0}),
+		sock("wall_top_x", ModularSocketWall, [3]float64{0, top, lo}, [3]float64{0, 1, 0}),
+		sock("wall_top_z", ModularSocketWall, [3]float64{lo, top, 0}, [3]float64{0, 1, 0}),
+	}
+	onFloor := func(piece string, offset [3]float64) []ModularTilePart {
+		return []ModularTilePart{{Piece: ModularPieceFloor}, {Piece: piece, Offset: offset}}
+	}
+	edge := [3]float64{0, 0, lo}
+	return []ModularKitTile{
+		{Tile: ModularPieceFloor, Weight: 100, Parts: []ModularTilePart{{Piece: ModularPieceFloor}}, Sockets: floor},
+		{Tile: ModularPieceWall, Weight: 50, Parts: onFloor(ModularPieceWall, edge), Sockets: wall(ModularSocketWall)},
+		{Tile: ModularPieceWallDoor, Weight: 5, Parts: onFloor(ModularPieceWallDoor, edge), Sockets: wall(ModularSocketGround)},
+		{Tile: ModularPieceWallWindow, Weight: 8, Parts: onFloor(ModularPieceWallWindow, edge), Sockets: wall(ModularSocketWall)},
+		{Tile: ModularPieceCornerInner, Weight: 4, Parts: onFloor(ModularPieceCornerInner, [3]float64{}), Sockets: corner},
+		{Tile: ModularPiecePillar, Weight: 3, Parts: onFloor(ModularPiecePillar, [3]float64{}), Sockets: floor},
+	}
 }
 
 func buildModularPiece(piece string, norm resolvedModularSpec) (*Scene, ModularKitPieceManifest, error) {

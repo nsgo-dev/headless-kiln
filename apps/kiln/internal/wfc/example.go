@@ -21,11 +21,13 @@ type Example struct {
 	Pairs  int `json:"pairs"`
 }
 
-// Placement is one piece of a level on the grid.
+// Placement is one tile or piece of a level on the grid.
 type Placement struct {
-	Cell  [3]int
+	Cell [3]int
+	// Piece names a tile when Tile is set, a piece otherwise.
 	Piece string
 	Rot   int
+	Tile  bool
 }
 
 // ReadLevel reads the kit pieces a level scene places: its objects whose model is one of the kit's pieces, by path from the scene's directory or, failing that, by file name. Each must stand on the grid, a whole number of cells from the origin (grid along X and Z, wallHeight along Y), turned only about Y by a quarter turn and not scaled. Cells are relative to the smallest one placed.
@@ -149,7 +151,7 @@ func LearnRules(k *Kit, path string, o RuleOptions) (*Rules, Example, error) {
 	if len(o.Rotations) > 0 {
 		return nil, ex, fmt.Errorf("wfc: an example's turns are those it places; rotations apply to kit rules")
 	}
-	if err := o.check(k); err != nil {
+	if err := o.check("piece", k.hasPiece); err != nil {
 		return nil, ex, err
 	}
 	pls, size, err := ReadLevel(k, path)
@@ -195,7 +197,7 @@ func LearnRules(k *Kit, path string, o RuleOptions) (*Rules, Example, error) {
 		index[kk] = len(vs)
 		vs = append(vs, Variant{Piece: name, Rot: kk.rot, Weight: w, index: kk.piece})
 	}
-	r := newRules("example", vs)
+	r := newRules(SourceExample, vs)
 	// The grid padded by one empty cell all round.
 	pad := [3]int{size[0] + 2, size[1] + 2, size[2] + 2}
 	grid := make([]int, pad[0]*pad[1]*pad[2])
