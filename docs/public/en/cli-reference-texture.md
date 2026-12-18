@@ -96,7 +96,7 @@ kiln texvolume [flags]
 | --- | --- | --- |
 | `-channels N` |  | channels N (1-4) of a perlin-worley, worley or perlin volume, channel c at frequency·2^c (default 1) |
 | `-format encoding` | `slices-png` | volume encoding: slices-png, raw-half, raw-float; slices-png is one 16-bit atlas of the Z slices in kiln sdfbake's layout |
-| `-frequency int` |  | noise cells across the longest side in the first octave of the first channel (default 8 for nubis, else 4) |
+| `-frequency cells` |  | noise cells across the longest side in the first octave of the first channel (default 8 for nubis, else 4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o directory` |  | output directory for the textures and volume.json (default out/texvolume) |
 | `-octaves octaves` | `3` | fBm octaves (1-8), each with twice the cells and half the weight of the last; octaves finer than two voxels a cell are left out |
