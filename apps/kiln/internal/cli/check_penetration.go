@@ -1,0 +1,78 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// penetrationCheck is kiln check -anim-penetration and -margin.
+type penetrationCheck struct {
+	on     bool
+	margin float64
+}
+
+func (p *penetrationCheck) define(fs *flag.FlagSet) {
+	fs.BoolVar(&p.on, "anim-penetration", false, fmt.Sprintf("on a rigged .glb, sample every clip at %d fps and warn where a forearm, hand or shin comes within -margin of capsules fitted around the rest skin of the hips, spine, chest, neck, head and thighs", anim.PenetrationFPS))
+	fs.Float64Var(&p.margin, "margin", anim.DefaultPenetrationMargin, "with -anim-penetration, the clearance in `metres` a limb keeps from the body")
+}
+
+// penetrationRun is what -anim-penetration found in one file.
+type penetrationRun struct {
+	ds  []diag.Diagnostic
+	rep *anim.PenetrationReport
+}
+
+// run sweeps the clips of the rig at path, nil without -anim-penetration.
+func (p *penetrationCheck) run(fs *flag.FlagSet, path string) (*penetrationRun, error) {
+	if !p.on {
+		if flagSet(fs, "margin") {
+			return nil, usagef("-margin needs -anim-penetration")
+		}
+		return nil, nil
+	}
+	if !strings.EqualFold(filepath.Ext(path), ".glb") {
+		return nil, usagef("-anim-penetration checks the clips of a rigged .glb, and %s is not one", path)
+	}
+	if !(p.margin >= 0) || math.IsInf(p.margin, 0) {
+		return nil, usagef("-margin must be finite and nonnegative, got %g", p.margin)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := gltf.Load(data, nil)
+	if err != nil {
+		return nil, fmt.Errorf("load %s: %w", path, err)
+	}
+	rep, err := anim.ClipPenetration(doc, anim.PenetrationOptions{Margin: p.margin, FPS: anim.PenetrationFPS})
+	if err != nil {
+		return nil, err
+	}
+	run := &penetrationRun{rep: &rep}
+	for _, c := range rep.Clips {
+		for _, h := range c.Hits {
+			run.ds = append(run.ds, penetrationDiagnostic(path, c.Name, h, p.margin,
+				fmt.Sprintf("move the limb out with kiln clip depenetrate %s -clips %s -margin %s -o <out.glb>", path, c.Name, num(p.margin))))
+		}
+	}
+	return run, nil
+}
+
+// add puts the findings into doc; a nil run adds nothing.
+func (r *penetrationRun) add(doc *checkResult) {
+	if r == nil {
+		return
+	}
+	doc.Diagnostics = append(doc.Diagnostics, r.ds...)
+	doc.AnimPenetration = r.rep
+	diag.Sort(doc.Diagnostics)
+}

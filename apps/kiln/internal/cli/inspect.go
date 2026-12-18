@@ -123,6 +123,8 @@ type checkResult struct {
 	AnimContacts *animContactsInfo `json:"animContacts,omitempty"`
 	// Collision is how the models' collision nodes cover what the scene draws; present when a model has some.
 	Collision *collisionReport `json:"collision,omitempty"`
+	// AnimPenetration is the body capsules -anim-penetration fitted and what it found in each clip; present with -anim-penetration.
+	AnimPenetration *anim.PenetrationReport `json:"animPenetration,omitempty"`
 }
 
 func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -410,6 +412,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&animPlatform, "anim-platform", "", "with -anim-contacts, measure sliding and penetration relative to a moving rigid mesh by object ID")
 	fs.StringVar(&animGround, "anim-ground", "", "with -anim-contacts, measure foot sliding and penetration against the upper surface of a static scene mesh by object ID")
 	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself, and on cloth3d folds that cross themselves at simulation ticks between or on output frames")
+	var pen penetrationCheck
+	pen.define(fs)
 	var lm lightmapGate
 	fs.IntVar(&lm.res, "lightmap-res", 0, "hold a model's meshes, or a scene's lightmap-static objects, to a lightmap of `N` texels per side (8-4096) in TEXCOORD_1: gutters, charts sharing texels, charts outside [0,1] and charts under a texel (0 disables)")
 	fs.IntVar(&lm.minGutter, "min-gutter-px", author.DefaultLightmapMinGutterPx, "with -lightmap-res, the fewest `texels` no chart samples bilinearly between two charts")
@@ -427,6 +431,10 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-anim-ground or -anim-platform needs a 3D scene, -anim and -anim-contacts")
 		}
 		if err := requireModelVars(sf.vars, path); err != nil {
+			return err
+		}
+		penRun, err := pen.run(fs, path)
+		if err != nil {
 			return err
 		}
 		if sf.palette != "" && !isCADFile(path) && !isSculptFile(path) && !isAssemblyFile(path) {
@@ -500,10 +508,11 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				Anim:      c.anim,
 				Collision: res.Collision,
 			}
+			penRun.add(&doc)
 			return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
 		}
 		if isModelFile(path) {
-			return checkModel(a, fs, c, path, sf, ps, bOpts, colliderTol, lm)
+			return checkModel(a, fs, c, path, sf, ps, bOpts, colliderTol, lm, penRun)
 		}
 		if animContacts && c.anim == "" {
 			return usagef("-anim-contacts needs -anim, the cutscene to sweep")

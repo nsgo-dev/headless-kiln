@@ -753,6 +753,7 @@ var modelFlags = map[string]bool{
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
 	"param": true, "seed": true, "no-cache": true, "collider-tolerance": true, "lightmap-res": true, "min-gutter-px": true, "palette": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
+	"anim-penetration": true, "margin": true,
 }
 
 // modelFindings runs kiln check's geometric checks on a built model: the spatial ones the flags ask for and, with -print, the printability ones, with walls and clearances held to the process's limits.
@@ -894,7 +895,7 @@ func inspectModelAsset(doc *inspectResult, path string, sc *scene.Scene, vars mo
 }
 
 // checkModel builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model and checks its clearances and walls against -min-clearance and -min-wall.
-func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup, budget scene.BudgetOptions, colliderTol float64, lm lightmapGate) error {
+func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup, budget scene.BudgetOptions, colliderTol float64, lm lightmapGate, pen *penetrationRun) error {
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
@@ -936,6 +937,7 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 		cds, cr := colliderFindings(path, m.sc, colliderTol)
 		doc.Diagnostics, doc.Collision = append(doc.Diagnostics, cds...), cr
 	}
+	pen.add(&doc)
 	diag.Sort(doc.Diagnostics)
 	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
 }
