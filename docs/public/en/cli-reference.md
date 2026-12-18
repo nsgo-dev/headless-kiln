@@ -659,10 +659,11 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-denoise` |  | apply edge-stopping denoiser (needs -renderer pathtrace) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-edge-wear float` | `-1` | optional edge wear intensity in \[0, 1\] (needs -preset) |
-| `-export engines` |  | export the materials of a .glb as native assets for the engines unity-urp, unity-hdrp, godot, unreal (comma-separated) instead of rendering a preview |
+| `-export engines` |  | export the materials of a .glb as native assets for the engines unity-urp, unity-hdrp, godot, unreal, mtlx (comma-separated) instead of rendering a preview |
 | `-exposure EV` |  | color management exposure compensation in stops EV |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
+| `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -export mtlx: openpbr or standard\_surface |
 | `-o file` |  | output PNG file (default out/\<material name>-preview.png) |
 | `-out-dir directory` |  | output directory for -export: textures/, one directory per engine and materials.json (default out/\<model>-materials) |
 | `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon) |
@@ -2194,6 +2195,7 @@ kiln export [flags] <scene.yaml>
 | `-meshopt` |  | compress a .glb's geometry, skin and animation buffers with EXT\_meshopt\_compression after every other pass, which the file then lists as required: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter |
 | `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support |
 | `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, or one into a .usda or .usdz, drop leaves them out |
+| `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -usd-material materialx or both: openpbr or standard\_surface |
 | `-o file` |  | output file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-quantize` |  | store a .glb's vertex data as KHR\_mesh\_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16 |
@@ -2202,6 +2204,7 @@ kiln export [flags] <scene.yaml>
 | `-texture-format format` | `keep` | format of the .glb's textures: keep; png; jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG; or ktx2, which writes every PNG and JPEG map as Basis Universal UASTC behind a required KHR\_texture\_basisu, sRGB for base colour and emissive and linear for data maps, each side rounded to a multiple of 4 (UASTC is the only codec: NSGo Game's encoder cannot write ETC1S, and the extension allows no BC, ETC2 or ASTC) |
 | `-unit unit` |  | length unit of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx) |
 | `-up axis` |  | up axis of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj) |
+| `-usd-material mode` | `preview` | mode of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX |
 
 ## kiln retarget
 

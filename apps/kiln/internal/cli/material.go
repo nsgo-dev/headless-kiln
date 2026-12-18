@@ -72,6 +72,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		device       string
 		exportStr    string
 		outDir       string
+		mtlxShader   string
 	)
 	addDeviceFlag(fs, &device)
 	fs.Var(&sz, "size", "output preview size `WxH`")
@@ -97,11 +98,12 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.StringVar(&exportStr, "export", "", "export the materials of a .glb as native assets for the `engines` "+strings.Join(author.MaterialExportTargets, ", ")+" (comma-separated) instead of rendering a preview")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export: textures/, one directory per engine and materials.json (default out/<model>-materials)")
+	fs.StringVar(&mtlxShader, "mtlx-shader", scene.MtlxOpenPBR, "MaterialX surface `shader` of -export mtlx: "+strings.Join(scene.MtlxShaders, " or "))
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if set["export"] || set["out-dir"] {
-			return runMaterialExport(a, set, exportStr, outDir, asJSON, args)
+		if set["export"] || set["out-dir"] || set["mtlx-shader"] {
+			return runMaterialExport(a, set, exportStr, outDir, mtlxShader, asJSON, args)
 		}
 		if presetStr != "" {
 			if len(args) != 0 {
@@ -385,12 +387,15 @@ type materialExportResult struct {
 }
 
 // runMaterialExport is material -export: it writes the materials of one .glb as engine-native assets.
-func runMaterialExport(a *app, set map[string]bool, exportStr, outDir string, asJSON bool, args []string) error {
+func runMaterialExport(a *app, set map[string]bool, exportStr, outDir, mtlxShader string, asJSON bool, args []string) error {
 	if exportStr == "" {
-		return usagef("-out-dir needs -export")
+		if set["out-dir"] {
+			return usagef("-out-dir needs -export")
+		}
+		return usagef("-mtlx-shader needs -export mtlx")
 	}
 	for name := range set {
-		if name != "export" && name != "out-dir" && name != "json" {
+		if name != "export" && name != "out-dir" && name != "mtlx-shader" && name != "json" {
 			return usagef("-%s does not apply to -export", name)
 		}
 	}
@@ -410,10 +415,16 @@ func runMaterialExport(a *app, set map[string]bool, exportStr, outDir string, as
 	if len(targets) == 0 {
 		return usagef("-export names no engines")
 	}
+	if !slices.Contains(scene.MtlxShaders, mtlxShader) {
+		return usagef("-mtlx-shader must be %s, got %q", strings.Join(scene.MtlxShaders, " or "), mtlxShader)
+	}
+	if set["mtlx-shader"] && !slices.Contains(targets, author.MatExportMtlx) {
+		return usagef("-mtlx-shader needs mtlx among the -export targets")
+	}
 	if outDir == "" {
 		outDir = filepath.Join("out", sanitizeFilePart(strings.TrimSuffix(filepath.Base(args[0]), filepath.Ext(args[0])))+"-materials")
 	}
-	rep, err := author.ExportMaterials(args[0], author.MaterialExportOptions{Targets: targets, OutDir: outDir})
+	rep, err := author.ExportMaterials(args[0], author.MaterialExportOptions{Targets: targets, OutDir: outDir, MtlxShader: mtlxShader})
 	if err != nil {
 		return err
 	}

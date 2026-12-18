@@ -140,6 +140,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		importFor  string
 		cameras    bool
 		focusOn    string
+		usdMat     string
+		mtlxShader string
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
@@ -163,6 +165,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&importFor, "import-sidecar", "", "also write the .glb or .fbx's import settings, each clip's loop and root motion and a humanoid's avatar, as clip import-settings does, for "+importEnginesUsage+"; nsgo needs a .glb")
 	fs.BoolVar(&cameras, "cameras", false, "write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (<stem>.lens.yaml, written by camtrack) or the point the camera looks at")
 	fs.StringVar(&focusOn, "focus-target", "", "-cameras: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
+	fs.StringVar(&usdMat, "usd-material", scene.USDMaterialPreview, "`mode` of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX")
+	fs.StringVar(&mtlxShader, "mtlx-shader", scene.MtlxOpenPBR, "MaterialX surface `shader` of -usd-material materialx or both: "+strings.Join(scene.MtlxShaders, " or "))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -253,6 +257,18 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if set["clip"] && !isUSD(format) {
 			return usagef("-clip applies only to .usda and .usdz outputs, got a .%s output", format)
+		}
+		if (set["usd-material"] || set["mtlx-shader"]) && !isUSD(format) {
+			return usagef("-usd-material and -mtlx-shader apply only to .usda and .usdz outputs, got a .%s output", format)
+		}
+		if !slices.Contains(scene.USDMaterialModes, usdMat) {
+			return usagef("-usd-material must be %s, got %q", strings.Join(scene.USDMaterialModes, ", "), usdMat)
+		}
+		if !slices.Contains(scene.MtlxShaders, mtlxShader) {
+			return usagef("-mtlx-shader must be %s, got %q", strings.Join(scene.MtlxShaders, " or "), mtlxShader)
+		}
+		if set["mtlx-shader"] && usdMat == scene.USDMaterialPreview {
+			return usagef("-mtlx-shader needs -usd-material materialx or both")
 		}
 		if set["clip"] && (set["t"] || set["frame"]) {
 			return usagef("-clip cannot be combined with static pose flags -t or -frame")
@@ -578,6 +594,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			diag.Sort(doc.Diagnostics)
 		default:
 			opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), Cameras: exportCams})
+			if isUSD(format) {
+				opts.USDMaterial, opts.MtlxShader = usdMat, mtlxShader
+			}
 			if isUSD(format) && !posed {
 				anims, err := sampleClips()
 				if err != nil {
