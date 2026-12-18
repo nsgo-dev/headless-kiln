@@ -451,25 +451,32 @@ func (u *unityMat) yaml(guids map[string]string) []byte {
 			fmt.Fprintf(&b, "  - %s\n", p)
 		}
 	}
-	b.WriteString("  m_LockedProperties: \n  m_SavedProperties:\n    serializedVersion: 3\n    m_TexEnvs:\n")
-	texProps := sortedKeys(u.texs)
-	if len(texProps) == 0 {
-		b.WriteString("    []\n")
-	}
-	for _, p := range texProps {
+	b.WriteString("  m_LockedProperties: \n  m_SavedProperties:\n    serializedVersion: 3\n")
+	unityListKey(&b, "m_TexEnvs", len(u.texs))
+	for _, p := range sortedKeys(u.texs) {
 		fmt.Fprintf(&b, "    - %s:\n        m_Texture: {fileID: 2800000, guid: %s, type: 3}\n        m_Scale: {x: 1, y: 1}\n        m_Offset: {x: 0, y: 0}\n", p, guids[p])
 	}
-	b.WriteString("    m_Ints: []\n    m_Floats:\n")
+	b.WriteString("    m_Ints: []\n")
+	unityListKey(&b, "m_Floats", len(u.floats))
 	for _, p := range sortedKeys(u.floats) {
 		fmt.Fprintf(&b, "    - %s: %s\n", p, matxFloat(u.floats[p]))
 	}
-	b.WriteString("    m_Colors:\n")
+	unityListKey(&b, "m_Colors", len(u.colors))
 	for _, p := range sortedKeys(u.colors) {
 		c := u.colors[p]
 		fmt.Fprintf(&b, "    - %s: {r: %s, g: %s, b: %s, a: %s}\n", p, matxFloat(c[0]), matxFloat(c[1]), matxFloat(c[2]), matxFloat(c[3]))
 	}
 	b.WriteString("  m_BuildTextureStacks: []\n  m_AllowLocking: 1\n")
 	return []byte(b.String())
+}
+
+// unityListKey writes the key of an m_SavedProperties list, with the empty list inline as Unity writes it: a flow [] on the line below the key is not valid YAML.
+func unityListKey(b *strings.Builder, key string, n int) {
+	if n == 0 {
+		fmt.Fprintf(b, "    %s: []\n", key)
+		return
+	}
+	fmt.Fprintf(b, "    %s:\n", key)
 }
 
 // unityYAMLString quotes a name that plain YAML would misread.

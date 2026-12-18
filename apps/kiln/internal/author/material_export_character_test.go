@@ -102,7 +102,7 @@ func TestExportMaterialsShadingNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := matxReadTree(t, out)
-	const want = "cbc407570e60db8d6ee88d0680caa0d3cd74a25eed26ed91d847c8b13820f525"
+	const want = "a2bb9b82ff4a2fd8ce847d0201d0ee74d7c13c68d727c28c88e0635176a432c5"
 	if got := matxTreeDigest(files); got != want {
 		t.Errorf("export with every role off differs from main: digest %s, want %s (%d files)", got, want, len(files))
 	}
