@@ -2,7 +2,7 @@ package aseprite
 
 import "math"
 
-// The blenders below port Aseprite's RGBA blend functions (src/doc/blend_funcs.cpp, MIT licensed, Copyright (c) 2019-2025 Igara Studio S.A. and 2001-2017 David Capello) in their "new blend" form, the default since Aseprite 1.3, so a composite matches what Aseprite shows and exports. Colours are non-premultiplied [r, g, b, a].
+// The blenders below port Aseprite's RGBA blend functions (src/doc/blend_funcs.cpp, Copyright (c) 2019-2025 Igara Studio S.A. and 2001-2017 David Capello, under the MIT license in this package's LICENSE) in their "new blend" form, the default since Aseprite 1.3, so a composite matches what Aseprite shows and exports. Colours are non-premultiplied [r, g, b, a].
 
 type rgba [4]int
 
