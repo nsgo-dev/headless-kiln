@@ -131,6 +131,11 @@ const (
 	CodeBakeInputIgnored     = "bake-input-ignored"
 	CodeBakeUVCoverageLow    = "bake-uv-coverage-low"
 	CodeBakeSkinTransferFail = "bake-skin-transfer-failed"
+	// kiln tintmask
+	CodeTintNoUV           = "tint-part-no-uv"
+	CodeTintRegionOverlap  = "tint-region-overlap"
+	CodeTintColorUnmatched = "tint-color-unmatched"
+	CodeTintBaseClipped    = "tint-base-clipped"
 	// kiln project
 	CodeProjectUnseen       = "project-unseen"
 	CodeProjectRegistration = "project-registration"

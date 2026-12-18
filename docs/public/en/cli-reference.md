@@ -9397,6 +9397,32 @@ kiln skill
 
 No flags.
 
+## kiln tintmask
+
+Bake channel-packed RGBA tint masks for runtime recolouring (team colours, dyes, customization) from material slots, named parts, vertex colour IDs or an ID map, with a greyscale tintable base, a palette preset file and Unity, Unreal and Godot material snippets.
+
+```sh
+kiln tintmask [flags] <model>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-a regions` |  | comma-separated detail-channel regions: material or node names (globs), or #rrggbb ID colours with -source vcolor or idmap |
+| `-b regions` |  | comma-separated accent-channel regions: material or node names (globs), or #rrggbb ID colours with -source vcolor or idmap |
+| `-g regions` |  | comma-separated secondary-channel regions: material or node names (globs), or #rrggbb ID colours with -source vcolor or idmap |
+| `-id-map image` |  | ID map image over the model's UVs (needs -source idmap); its anti-aliased borders stay soft in the masks |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin texels` | `4` | how many texels (0..64) the regions grow into the UV padding, so mips do not bleed across seams |
+| `-none colours` |  | comma-separated #rrggbb ID colours that belong to no channel, such as an ID map's background, so borders towards them stay soft |
+| `-o directory` |  | output directory (default out/\<model>-tint) |
+| `-preset palette` |  | named palette name=#rrggbb,... giving the r, g, b and a colours in order (an empty entry keeps the default); repeatable |
+| `-preview file` |  | optional PNG file showing the original model, then the tinted model with the default palette and each preset, side by side, rendered on the CPU |
+| `-r regions` |  | comma-separated primary-channel regions: material or node names (globs), or #rrggbb ID colours with -source vcolor or idmap |
+| `-size N` | `1024` | mask and base texture size N (power of two in 64..4096) |
+| `-source source` | `material` | region source: material, part, vcolor, idmap; with no channel given, material and part fill r, g, b and a with the first four regions |
+| `-tolerance units` | `0.1` | how far an ID colour may sit from a listed colour, or the blend of two, in sRGB units over the RGB cube |
+| `-variants` |  | also write each palette's recoloured base colour, \<model>\_\<preset>\_basecolor.png, for materials without a tint mask such as NSGo Game's |
+
 ## kiln airport
 
 Generate procedural airport terminal, hangar, and airfield prop assets.
