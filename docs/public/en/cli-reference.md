@@ -3944,6 +3944,26 @@ kiln creature [flags]
 | `-spikiness level` | `0.4` | spikiness level in \[0, 1\] controlling horns, dorsal spikes, and armored plates |
 | `-type archetype` | `quadruped` | creature archetype: quadruped, spider, slime, golem, wyvern, mimic, skeleton-minion, or floating-eye |
 
+## kiln surfacetype
+
+Tag each material with a physical surface type (metal, wood, grass...) for footsteps, impacts and friction, pass it to collision nodes and write engine physics materials.
+
+```sh
+kiln surfacetype [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | directory the -scene's paths are relative to (default: the scene's directory) |
+| `-auto` |  | infer each material's surface from its name words and Kiln preset names, then from PBR values (metallic near 1 is metal, transmission glass); unknown materials get default with a warning |
+| `-engine engines` |  | engines, separated by commas, to write physics materials for: unreal (\<model>\_surfaces.py), unity (.physicMaterial assets), godot (PhysicsMaterial .tres) or nsgo (.physics.yaml), each with a \<model>\_surfaces.json mapping |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map pairs` |  | glob=surface pairs separated by commas, such as 'Metal\_\*=metal,Wood\_\*=wood', matched against material names ignoring case; they win over -auto |
+| `-o model.glb` |  | output model.glb |
+| `-out-dir directory` |  | directory for the engine files, one subdirectory per engine (default: the output model's directory) |
+| `-scene file` |  | with -engine nsgo, a scene file whose objects placing the model get the model's dominant surface as their body3d physicsMaterial, rewritten in place |
+| `-types file` |  | YAML file mapping surface names to friction, staticFriction, restitution, density (kg/m³), frictionCombine, bounceCombine (average, min, max or multiply) and keywords, overriding or adding to the built-in set |
+
 ## kiln camp
 
 Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles.
