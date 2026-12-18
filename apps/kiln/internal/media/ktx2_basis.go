@@ -12,7 +12,7 @@ func EncodeBasisKTX2(img image.Image, srgb, mipmaps bool) ([]byte, error) {
 	return ktx2.Encode(img, ktx2.Options{Format: ktx2.FormatUASTC, Mipmaps: mipmaps, SRGB: srgb})
 }
 
-// EncodeBasisKTX2Levels writes levels, a full mip chain down to 1x1 whose sizes halve as ktx2.MipDimensions gives, as EncodeBasisKTX2 would write levels[0] with mipmaps, but with these levels in place of the ones NSGo Game's encoder generates. ktx2.Encode takes no mip chain of its own, so the container is encoded from levels[0] and every other level's payload is swapped for the UASTC encoding of the given level, which has the same size.
+// EncodeBasisKTX2Levels writes levels, a full mip chain down to 1x1 whose sizes halve as ktx2.MipDimensions gives, as EncodeBasisKTX2 would write levels[0] with mipmaps, but with these levels in place of the ones NSGo Game's encoder generates. ktx2.Encode takes no mip chain of its own (https://github.com/nsgo-dev/nsgo-game/issues/4094), so the container is encoded from levels[0] and every other level's payload is swapped for the UASTC encoding of the given level, which has the same size.
 func EncodeBasisKTX2Levels(levels []*image.NRGBA, srgb bool) ([]byte, error) {
 	if len(levels) == 0 {
 		return nil, fmt.Errorf("media: no mip levels to encode")
