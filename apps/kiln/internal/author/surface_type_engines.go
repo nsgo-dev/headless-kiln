@@ -151,7 +151,7 @@ func writeSurfaceEngines(rep *SurfaceTypeReport, types []SurfaceType, opts Surfa
 	return nil
 }
 
-// applySurfaceSceneFile gives the objects of opts.Scene that place the model the physics material physFile, the model's dominant surface: a scene object has one body for all its collider nodes, and NSGo Game builds it from body3d rather than the nodes' extras.collider.
+// applySurfaceSceneFile gives the objects of opts.Scene that place the model the physics material physFile, the model's dominant surface: a scene object has one body for all its collider nodes, and NSGo Game builds it from body3d rather than the nodes' extras.collider (https://github.com/nsgo-dev/nsgo-game/issues/4092).
 func applySurfaceSceneFile(rep *SurfaceTypeReport, opts SurfaceTypeOptions, physFile string) error {
 	raw, err := os.ReadFile(opts.Scene)
 	if err != nil {
