@@ -76,7 +76,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `assets` | Search free model, material and HDRI libraries, download assets with their licence and credit, and manage the API keys some libraries need. |
 | `gen`, `character` | Generate concept images and character turnarounds through an OpenAI-compatible images API and 3D models through Tencent Hunyuan 3D, or run a `*.character.yaml` from turnaround to model, scene and turntable. |
 | `tripo` | Generate 3D models with Tripo from a prompt, an image or multiview images, and sign in to Tripo. |
-| `import`, `convert`, `gsplat`, `mesh`, `export` | Import models, convert `.fbx`, `.vox` and `.ply` to `.glb`, clean Gaussian splat captures or mesh them, run mesh/LOD modifiers or export `.glb`, `.fbx`, `.obj`, `.stl`, `.3mf`, `.step`, `.usda` and `.usdz`. |
+| `import`, `convert`, `gsplat`, `mesh`, `export` | Import models, convert `.fbx`, `.vox`, `.ply` and Quake/TrenchBroom `.map` levels to `.glb`, clean Gaussian splat captures or mesh them, run mesh/LOD modifiers or export `.glb`, `.fbx`, `.obj`, `.stl`, `.3mf`, `.step`, `.usda`, `.usdz` and brush `.map` levels. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `draw` | Write a dimensioned SVG engineering drawing: third-angle views with hidden lines, bore and boss callouts and a title block. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
