@@ -511,14 +511,22 @@ func normalizeRoadOptions(opts RoadOptions) (normalizedRoadOptions, error) {
 // sampleRoadSplineUniform oversamples a centripetal Catmull-Rom spline and resamples it
 // at exact uniform arc-length spacing (auto-spaced every DefaultRoadSpacing when segments == 0).
 func sampleRoadSplineUniform(pts [][3]float64, closed bool, segments int) ([]roadCenterSample, error) {
+	dense := denseRoadSpline(pts, closed)
+	return resampleRoadSpline(dense, closed, segments)
+}
+
+// roadDensePerSpan is how many dense polyline steps denseRoadSpline takes per control span, so control point k sits at dense index k*roadDensePerSpan.
+const roadDensePerSpan = 32
+
+// denseRoadSpline evaluates the centripetal Catmull-Rom spline through pts at roadDensePerSpan steps per span; an open spline reflects its end points for the end tangents.
+func denseRoadSpline(pts [][3]float64, closed bool) [][3]float64 {
 	n := len(pts)
 	spans := n - 1
 	if closed {
 		spans = n
 	}
 
-	const densePerSpan = 32
-	dense := make([][3]float64, 0, spans*densePerSpan+1)
+	dense := make([][3]float64, 0, spans*roadDensePerSpan+1)
 	for s := range spans {
 		i1 := s
 		i2 := (s + 1) % n
@@ -542,16 +550,20 @@ func sampleRoadSplineUniform(pts [][3]float64, closed bool, segments int) ([]roa
 			}
 		}
 
-		kEnd := densePerSpan
+		kEnd := roadDensePerSpan
 		if s == spans-1 {
-			kEnd = densePerSpan + 1
+			kEnd = roadDensePerSpan + 1
 		}
 		for k := range kEnd {
-			u := float64(k) / float64(densePerSpan)
+			u := float64(k) / float64(roadDensePerSpan)
 			dense = append(dense, evalCentripetalCatmullRom(c0, p1, p2, c3, u))
 		}
 	}
+	return dense
+}
 
+// resampleRoadSpline resamples a dense spline polyline at exact uniform arc-length spacing (auto-spaced every DefaultRoadSpacing when segments == 0).
+func resampleRoadSpline(dense [][3]float64, closed bool, segments int) ([]roadCenterSample, error) {
 	cumLen := make([]float64, len(dense))
 	for i := 1; i < len(dense); i++ {
 		cumLen[i] = cumLen[i-1] + cVecDist(dense[i], dense[i-1])
@@ -881,6 +893,47 @@ func buildRoadRibbonMesh(
 	tq *terrainHeightQuery,
 	carvingTerrain bool,
 ) (render3d.Mesh, []math3d.Vec4, float64, float64, error) {
+	mesh, minElev, maxElev := sweepRoadRibbon(norm, samples, profile, tq, carvingTerrain)
+	vcolors := mesh.LinearColors
+	nSamples := len(samples)
+	nCols := len(profile)
+	nVerts := nSamples * nCols
+
+	// Compute smooth area-weighted vertex normals (welding closed loop seam if closed).
+	vertToWeld := make([]int, nVerts)
+	nW := nVerts
+	if norm.closed && nSamples > 1 {
+		nW = (nSamples - 1) * nCols
+		for i := range nSamples {
+			row := i
+			if i == nSamples-1 {
+				row = 0
+			}
+			for j := range nCols {
+				vertToWeld[i*nCols+j] = row*nCols + j
+			}
+		}
+	} else {
+		for i := range nVerts {
+			vertToWeld[i] = i
+		}
+	}
+	recomputeSmoothNormals(&mesh, vertToWeld, nW)
+
+	if err := regeneratePartTangents(&mesh); err != nil {
+		return render3d.Mesh{}, nil, 0, 0, fmt.Errorf("road: tangents: %w", err)
+	}
+	return mesh, vcolors, minElev, maxElev, nil
+}
+
+// sweepRoadRibbon sweeps profile along samples, one ring of len(profile) vertices per sample, with UV0 (U across the profile, V the arc length over the width) and COLOR_0, and returns the mesh without normals or tangents and its elevation range.
+func sweepRoadRibbon(
+	norm normalizedRoadOptions,
+	samples []roadCenterSample,
+	profile []roadProfilePoint,
+	tq *terrainHeightQuery,
+	carvingTerrain bool,
+) (render3d.Mesh, float64, float64) {
 	nSamples := len(samples)
 	nCols := len(profile)
 	nVerts := nSamples * nCols
@@ -952,38 +1005,12 @@ func buildRoadRibbonMesh(
 		}
 	}
 
-	mesh := render3d.Mesh{
+	return render3d.Mesh{
 		Positions:    positions,
 		UVs:          uvs,
 		Indices:      indices,
 		LinearColors: vcolors,
-	}
-
-	// Compute smooth area-weighted vertex normals (welding closed loop seam if closed).
-	vertToWeld := make([]int, nVerts)
-	nW := nVerts
-	if norm.closed && nSamples > 1 {
-		nW = (nSamples - 1) * nCols
-		for i := range nSamples {
-			row := i
-			if i == nSamples-1 {
-				row = 0
-			}
-			for j := range nCols {
-				vertToWeld[i*nCols+j] = row*nCols + j
-			}
-		}
-	} else {
-		for i := range nVerts {
-			vertToWeld[i] = i
-		}
-	}
-	recomputeSmoothNormals(&mesh, vertToWeld, nW)
-
-	if err := regeneratePartTangents(&mesh); err != nil {
-		return render3d.Mesh{}, nil, 0, 0, fmt.Errorf("road: tangents: %w", err)
-	}
-	return mesh, vcolors, minElev, maxElev, nil
+	}, minElev, maxElev
 }
 
 // carveTerrainCorridor clones terrain and smoothly flattens/carves every vertex within
@@ -1055,6 +1082,49 @@ func carveTerrainCorridor(
 		})
 	}
 
+	carve := func(vx, vz float64) (float64, float64, bool) {
+		bestDistSq := outerRSq
+		bestCenterY := 0.0
+		found := false
+		for _, seg := range segs {
+			if vx < seg.loX || vx > seg.hiX || vz < seg.loZ || vz > seg.hiZ {
+				continue
+			}
+			var t float64
+			if seg.invLenSq > 0 {
+				t = clampF64(((vx-seg.x0)*seg.dx+(vz-seg.z0)*seg.dz)*seg.invLenSq, 0, 1)
+			}
+			cx := seg.x0 + t*seg.dx
+			cz := seg.z0 + t*seg.dz
+			ddx := vx - cx
+			ddz := vz - cz
+			dSq := ddx*ddx + ddz*ddz
+			if dSq <= bestDistSq {
+				bestDistSq = dSq
+				bestCenterY = seg.y0 + t*seg.dy
+				found = true
+			}
+		}
+		if !found {
+			return 0, 0, false
+		}
+		dist := math.Sqrt(bestDistSq)
+		var w float64
+		if dist <= halfW {
+			w = 1.0
+		} else if blendWidth > 1e-12 {
+			w = 1.0 - smoothstep(0, 1, (dist-halfW)/blendWidth)
+		}
+		if w <= 0 {
+			return 0, 0, false
+		}
+		return bestCenterY - carveDepth, w, true
+	}
+	return carveTerrainWith(terrain, minX, maxX, minZ, maxZ, carve)
+}
+
+// carveTerrainWith clones terrain with its world transforms baked in and moves every vertex inside the XZ box [minX, maxX] x [minZ, maxZ] toward the height carve gives for it, by carve's weight, then recomputes the normals of the parts it moved within their smoothing groups. carve reports false for a vertex it leaves alone.
+func carveTerrainWith(terrain *Scene, minX, maxX, minZ, maxZ float64, carve func(x, z float64) (targetY, w float64, ok bool)) (*Scene, int, error) {
 	root := scene3d.NewNode("main")
 	objects := make(map[string]*scene3d.Node, len(terrain.Built.Drawables))
 	drawables := make([]*scenemodel.Drawable, 0, len(terrain.Built.Drawables))
@@ -1098,42 +1168,10 @@ func carveTerrainCorridor(
 				if vx < minX || vx > maxX || vz < minZ || vz > maxZ {
 					continue
 				}
-				bestDistSq := outerRSq
-				bestCenterY := 0.0
-				found := false
-				for _, seg := range segs {
-					if vx < seg.loX || vx > seg.hiX || vz < seg.loZ || vz > seg.hiZ {
-						continue
-					}
-					var t float64
-					if seg.invLenSq > 0 {
-						t = clampF64(((vx-seg.x0)*seg.dx+(vz-seg.z0)*seg.dz)*seg.invLenSq, 0, 1)
-					}
-					cx := seg.x0 + t*seg.dx
-					cz := seg.z0 + t*seg.dz
-					ddx := vx - cx
-					ddz := vz - cz
-					dSq := ddx*ddx + ddz*ddz
-					if dSq <= bestDistSq {
-						bestDistSq = dSq
-						bestCenterY = seg.y0 + t*seg.dy
-						found = true
-					}
-				}
-				if !found {
+				targetY, w, ok := carve(vx, vz)
+				if !ok {
 					continue
 				}
-				dist := math.Sqrt(bestDistSq)
-				var w float64
-				if dist <= halfW {
-					w = 1.0
-				} else if blendWidth > 1e-12 {
-					w = 1.0 - smoothstep(0, 1, (dist-halfW)/blendWidth)
-				}
-				if w <= 0 {
-					continue
-				}
-				targetY := bestCenterY - carveDepth
 				newY := lerpF64(vy, targetY, w)
 				if math.Abs(newY-vy) > 1e-7 {
 					m.Positions[i].Y = float32(newY)
