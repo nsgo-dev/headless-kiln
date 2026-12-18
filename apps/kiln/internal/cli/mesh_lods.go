@@ -187,8 +187,8 @@ func lodThresholds(path string, levels int) ([]float32, error) {
 	return lodScreenRatios(levels), nil
 }
 
-// writeLODSidecar sets model.lods in the import sidecar beside the .glb at path to thresholds, one entry per level, and names the nodes of chain, which NSGo Game reads instead of MSFT_lod, as the geometry of the coarser levels. NSGo Game applies named levels to the first drawable node of the file only (https://github.com/nsgo-dev/nsgo-game/issues/3918), so chain is that node's or nil, which leaves the file's levels to MSFT_lod importers. It returns the sidecar's path.
-func writeLODSidecar(path string, thresholds []float32, chain *scene.GLBLODChain) (string, error) {
+// writeLODSidecar sets model.lods in the import sidecar beside the .glb at path to thresholds, one entry per level, which NSGo Game applies to every LOD chain of the file, and returns the sidecar's path.
+func writeLODSidecar(path string, thresholds []float32) (string, error) {
 	return importsidecar.Update(path, func(f *importsettings.File) {
 		if f.Model == nil {
 			f.Model = &importsettings.Model{}
@@ -200,14 +200,11 @@ func writeLODSidecar(path string, thresholds []float32, chain *scene.GLBLODChain
 		for i, r := range thresholds {
 			f.Model.LODs[i].MinScreenRatio = r
 			f.Model.LODs[i].Node = ""
-			if i > 0 && chain != nil {
-				f.Model.LODs[i].Node = chain.Levels[i-1]
-			}
 		}
 	})
 }
 
-// thresholdsOnly reports whether lods are n entries that set no geometry other than a node of this file, as writeLODSidecar writes them.
+// thresholdsOnly reports whether lods are n entries that set no geometry other than a node of this file, as writeLODSidecar writes them and once named the first node's levels.
 func thresholdsOnly(lods []importsettings.ModelLOD, n int) bool {
 	if len(lods) != n {
 		return false
@@ -287,13 +284,12 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 	if err != nil {
 		return err
 	}
-	data, thresholds, chains, layoutDiags, err := layoutLODChain(path, data, sib.Nodes, len(ratios), layout)
+	data, thresholds, chains, err := layoutLODChain(path, data, sib.Nodes, len(ratios), layout)
 	if err != nil {
 		return err
 	}
 	doc.LODNodes = chains.Chains
 	doc.Diagnostics = append(doc.Diagnostics, lodSiblingDiagnostics(path, sib)...)
-	doc.Diagnostics = append(doc.Diagnostics, layoutDiags...)
 	if diag.HasErrors(doc.Diagnostics) {
 		diag.Sort(doc.Diagnostics)
 		return a.finish(asJSON, doc, &doc.result)
@@ -301,7 +297,7 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 	if err := media.WriteFile(path, data); err != nil {
 		return err
 	}
-	if err := finishLODChain(a, path, len(data), stats, thresholds, chains.FirstChain(), &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
+	if err := finishLODChain(a, path, len(data), stats, thresholds, &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
 		return err
 	}
 	if doc.Report, err = measure.write(len(ratios)); err != nil {
@@ -321,7 +317,7 @@ const (
 )
 
 // lodLayoutUsage is the help of -lod-layout, shared by kiln mesh and kiln bakemaps.
-const lodLayoutUsage = "`layout` of a .glb -lods chain: msft lists each node's coarser levels as MSFT_lod alternates the scene does not draw, which NSGo Game, reading the import sidecar instead, switches for the file's first drawable node only; siblings keeps each level as a <node>_LOD<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft unless that leaves NSGo Game drawing a node's real coarser levels at its finest level, and siblings then; face decals switch with the body they lie on under msft, and NSGo Game draws their finest level"
+const lodLayoutUsage = "`layout` of a .glb -lods chain: msft lists each node's coarser levels as MSFT_lod alternates the scene does not draw, which NSGo Game switches on every node; siblings keeps each level as a <node>_LOD<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft; face decals switch with the body they lie on under msft, and NSGo Game draws their finest level"
 
 // parseLODLayout checks a -lod-layout value.
 func parseLODLayout(s string) error {
@@ -332,69 +328,25 @@ func parseLODLayout(s string) error {
 	return usagef("-lod-layout must be auto, msft or siblings, got %q", s)
 }
 
-// layoutLODChain lays out data, the encoded .glb of a LOD chain of levels to be written to path whose coarser levels AddLODSiblings added beside the nodes bases names, as layout asks, and returns the file, the levels' thresholds, the MSFT_lod chains it wrote and its diagnostics. auto picks msft when NSGo Game, which switches the levels of the file's first drawable node only under it (https://github.com/nsgo-dev/nsgo-game/issues/3918), loses nothing it should switch: every other node's coarser levels draw nothing, or they are face decals that WriteGLBMSFTLOD made children of that node's levels, whose finest level NSGo Game draws over every level of the body, a few thousand triangles that keep its expressions at any distance. Otherwise it keeps the siblings, which NSGo Game pairs on every node, and says so.
-func layoutLODChain(path string, data []byte, bases []string, levels int, layout string) ([]byte, []float32, scene.GLBLODReport, []diag.Diagnostic, error) {
-	none := scene.GLBLODReport{First: -1}
+// layoutLODChain lays out data, the encoded .glb of a LOD chain of levels to be written to path whose coarser levels AddLODSiblings added beside the nodes bases names, as layout asks, and returns the file, the levels' thresholds and the MSFT_lod chains it wrote. auto and msft write MSFT_lod, which NSGo Game reads on every node.
+func layoutLODChain(path string, data []byte, bases []string, levels int, layout string) ([]byte, []float32, scene.GLBLODReport, error) {
 	thresholds, err := lodThresholds(path, levels)
 	if err != nil {
-		return nil, nil, none, nil, err
+		return nil, nil, scene.GLBLODReport{}, err
 	}
 	if layout == lodLayoutSiblings {
-		return data, thresholds, none, nil, nil
+		return data, thresholds, scene.GLBLODReport{}, nil
 	}
 	msft, rep, err := scene.WriteGLBMSFTLOD(data, bases, levels, thresholds)
 	if err != nil {
-		return nil, nil, none, nil, err
+		return nil, nil, scene.GLBLODReport{}, err
 	}
-	lost := lodFirstNodeOnly(rep)
-	if layout == lodLayoutAuto && slices.ContainsFunc(lost, func(c scene.GLBLODChain) bool { return c.Dropped != 1 }) {
-		var ds []diag.Diagnostic
-		for _, c := range lost {
-			if c.Dropped == 1 {
-				continue
-			}
-			ds = append(ds, diag.Diagnostic{
-				Severity: diag.Info,
-				Code:     diag.CodeLODSceneSiblings,
-				Stage:    diag.StageMesh,
-				File:     path,
-				Object:   c.Node,
-				Message:  fmt.Sprintf("%s's coarser levels stay in the scene as %s_LOD<n> nodes, which NSGo Game switches on every node but importers without LOD support draw on top of each other: as MSFT_lod alternates, NSGo Game would draw %s at its finest level at every distance, since its import sidecar can name the levels of the file's first drawable node only", c.Node, c.Node, c.Node),
-				Fix:      "join the parts into one node before -lods, or pass -lod-layout msft for engines that read MSFT_lod",
-			})
-		}
-		return data, thresholds, none, ds, nil
-	}
-	var ds []diag.Diagnostic
-	for _, c := range lost {
-		ds = append(ds, diag.Diagnostic{
-			Severity: diag.Info,
-			Code:     diag.CodeLODFirstNodeOnly,
-			Stage:    diag.StageMesh,
-			File:     path,
-			Object:   c.Node,
-			Message:  fmt.Sprintf("NSGo Game draws %s at its finest level at every distance: its import sidecar can name the levels of the file's first drawable node only, and it does not read MSFT_lod, which other engines switch %s's levels by", c.Node, c.Node),
-			Fix:      "join the parts into one node before -lods, or pass -lod-layout siblings to write the levels as scene nodes NSGo Game pairs on every node, which importers without LOD support draw on top of each other",
-		})
-	}
-	return msft, thresholds, rep, ds, nil
+	return msft, thresholds, rep, nil
 }
 
-// lodFirstNodeOnly returns the chains of rep whose coarser levels NSGo Game does not switch: all but the first drawable node's, and that one's too when it draws nothing at some level, which the import sidecar cannot name. Face decals under the first node's levels are left out: their finest level over every level of the body is the fallback WriteGLBMSFTLOD chose for them.
-func lodFirstNodeOnly(rep scene.GLBLODReport) []scene.GLBLODChain {
-	var out []scene.GLBLODChain
-	for i, c := range rep.Chains {
-		if i == rep.First && c.Dropped == 0 || c.Under != "" {
-			continue
-		}
-		out = append(out, c)
-	}
-	return out
-}
-
-// finishLODChain writes the import sidecar of the LOD chain in the .glb at path, its levels' thresholds and, for NSGo Game, the nodes of first, and records the file, its size, the sidecar and the levels with their thresholds.
-func finishLODChain(a *app, path string, size int, stats []lodLevelResult, thresholds []float32, first *scene.GLBLODChain, file *string, bytes *int, sidecar *string, lods *[]lodLevelResult, asJSON bool) error {
-	sp, err := writeLODSidecar(path, thresholds, first)
+// finishLODChain writes the import sidecar of the LOD chain in the .glb at path with its levels' thresholds, and records the file, its size, the sidecar and the levels with their thresholds.
+func finishLODChain(a *app, path string, size int, stats []lodLevelResult, thresholds []float32, file *string, bytes *int, sidecar *string, lods *[]lodLevelResult, asJSON bool) error {
+	sp, err := writeLODSidecar(path, thresholds)
 	if err != nil {
 		return err
 	}

@@ -262,7 +262,7 @@ func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 
 // RepackGLBLODs gives the coarser levels of glb, a file written from what UnpackGLBLODs loaded, their names back and, when the chains were MSFT_lod alternates, makes them alternates again with their screen coverage (WriteGLBMSFTLOD). Without chains it returns glb unchanged.
 func RepackGLBLODs(glb []byte, c GLBLODChains) ([]byte, GLBLODReport, error) {
-	none := GLBLODReport{First: -1}
+	var none GLBLODReport
 	if len(c.Bases) == 0 {
 		return glb, none, nil
 	}

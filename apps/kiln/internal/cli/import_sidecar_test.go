@@ -13,11 +13,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets. With -lod-layout msft the coarser levels are MSFT_lod alternates outside the scene, so other importers draw the finest level alone; NSGo Game switches both objects' levels (it reads MSFT_lod since nsgo-game#3918), draws neither coarser node on its own, and stores the texture once. By default the levels stay in the scene and both objects get them there.
+// TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets. By default the coarser levels are MSFT_lod alternates outside the scene, so other importers draw the finest level alone; NSGo Game switches both objects' levels by the thresholds in the import sidecar, draws neither coarser node on its own, and stores the texture once. With -lod-layout siblings the levels stay in the scene and both objects get them there.
 func TestMeshLODChainEngineLoads(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "textures"), 0o755); err != nil {
@@ -45,7 +43,7 @@ layers:
 `)
 	game := filepath.Join(dir, "game")
 	glbPath := filepath.Join(game, "props.glb")
-	code, stdout, stderr := runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-lod-layout", "msft", "-o", glbPath, "-json")
+	code, stdout, stderr := runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-o", glbPath, "-json")
 	if code != ExitOK {
 		t.Fatalf("mesh -lods: exit %d\n%s\n%s", code, stdout, stderr)
 	}
@@ -117,27 +115,25 @@ layers:
 	if err != nil {
 		t.Fatalf("the sidecar does not parse: %v\n%s", err, side)
 	}
-	if f.Model == nil || len(f.Model.LODs) != 3 || f.Model.LODs[1].Node != "rock_LOD1" || f.Model.LODs[2].Node != "rock_LOD2" {
-		t.Fatalf("sidecar model = %+v, want 3 lods naming rock's levels", f.Model)
+	if f.Model == nil || len(f.Model.LODs) != 3 || slices.ContainsFunc(f.Model.LODs, func(lv importsettings.ModelLOD) bool { return lv.Node != "" }) {
+		t.Fatalf("sidecar model = %+v, want 3 thresholds naming no node", f.Model)
 	}
-
-	// NSGo Game reads MSFT_lod since nsgo-game#3918, so pebble switches its own levels too; the first-node-only diagnostic below is the remaining workaround to drop.
+	if len(mr.LODNodes) != 2 {
+		t.Errorf("lodNodes %+v, want rock's and pebble's chains", mr.LODNodes)
+	}
 	if got := engineLODLevels(t, game, "props.glb", f.Model.LODs); got["rock"] != 3 || got["pebble"] != 3 || len(got) != 2 {
 		t.Errorf("NSGo Game draws %v levels per node, want 3 each", got)
 	}
-	if !hasDiagCode(mr.Diagnostics, diag.CodeLODFirstNodeOnly) {
-		t.Errorf("-lod-layout msft: no %s for pebble in %+v", diag.CodeLODFirstNodeOnly, mr.Diagnostics)
-	}
 
 	sibPath := filepath.Join(game, "siblings.glb")
-	code, stdout, stderr = runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-o", sibPath, "-json")
+	code, stdout, stderr = runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-lod-layout", "siblings", "-o", sibPath, "-json")
 	if code != ExitOK {
 		t.Fatalf("mesh -lods: exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	var auto meshResult
-	decodeOne(t, stdout, &auto)
-	if len(auto.LODNodes) != 0 || !hasDiagCode(auto.Diagnostics, diag.CodeLODSceneSiblings) || hasDiagCode(auto.Diagnostics, diag.CodeLODFirstNodeOnly) {
-		t.Errorf("default layout of two objects with levels: lodNodes %v, diagnostics %+v; want scene siblings and a %s", auto.LODNodes, auto.Diagnostics, diag.CodeLODSceneSiblings)
+	var sib meshResult
+	decodeOne(t, stdout, &sib)
+	if len(sib.LODNodes) != 0 {
+		t.Errorf("-lod-layout siblings: lodNodes %v, want none", sib.LODNodes)
 	}
 	sdata, err := os.ReadFile(sibPath)
 	if err != nil {
@@ -148,11 +144,11 @@ layers:
 		t.Fatal(err)
 	}
 	if slices.Contains(sdoc.ExtensionsUsed, "MSFT_lod") || len(sdoc.Scenes[0].Roots) != 6 {
-		t.Errorf("default layout: extensionsUsed %v, %d scene roots; want no MSFT_lod and all 6 levels in the scene", sdoc.ExtensionsUsed, len(sdoc.Scenes[0].Roots))
+		t.Errorf("-lod-layout siblings: extensionsUsed %v, %d scene roots; want no MSFT_lod and all 6 levels in the scene", sdoc.ExtensionsUsed, len(sdoc.Scenes[0].Roots))
 	}
 	sf := readSidecar(t, sibPath+importsettings.Suffix)
 	if got := engineLODLevels(t, game, "siblings.glb", sf.Model.LODs); got["rock"] != 3 || got["pebble"] != 3 || len(got) != 2 {
-		t.Errorf("by default NSGo Game draws %v levels per node, want 3 each", got)
+		t.Errorf("with -lod-layout siblings NSGo Game draws %v levels per node, want 3 each", got)
 	}
 
 	// A threshold tuned in the sidecar survives the next run with as many levels.

@@ -58,8 +58,8 @@ func loadUnpackedGLB(path string, unpacked []byte) (*scene.Scene, []diag.Diagnos
 	return sc, scene.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 
-// writeGLBOptLODSidecar sets the LOD thresholds of out, the optimized file of the .glb at in whose chain is chains, in out's import sidecar, as kiln mesh -lods does: the MSFT_screencoverage of an MSFT_lod chain, naming the levels of first, else what in's sidecar sets or NSGo Game's defaults. It returns the sidecar's path, or "" without a chain.
-func writeGLBOptLODSidecar(in, out string, chains scene.GLBLODChains, first *scene.GLBLODChain) (string, error) {
+// writeGLBOptLODSidecar sets the LOD thresholds of out, the optimized file of the .glb at in whose chain is chains, in out's import sidecar, as kiln mesh -lods does: the MSFT_screencoverage of an MSFT_lod chain, else what in's sidecar sets or NSGo Game's defaults. It returns the sidecar's path, or "" without a chain.
+func writeGLBOptLODSidecar(in, out string, chains scene.GLBLODChains) (string, error) {
 	if chains.Levels < 2 {
 		return "", nil
 	}
@@ -70,5 +70,5 @@ func writeGLBOptLODSidecar(in, out string, chains scene.GLBLODChains, first *sce
 			return "", err
 		}
 	}
-	return writeLODSidecar(out, thresholds, first)
+	return writeLODSidecar(out, thresholds)
 }

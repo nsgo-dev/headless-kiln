@@ -19,28 +19,18 @@ type GLBLODChain struct {
 	Levels []string `json:"levels,omitempty"`
 	// Dropped is the first level the node draws nothing at, or 0 when it draws at every level.
 	Dropped int `json:"dropped,omitempty"`
-	// Under is the node of the file's first drawable chain whose levels hold this chain's as children, so an MSFT_lod importer switches the two together: face decals lying on the body. Such a chain has no MSFT_lod of its own, and NSGo Game, which switches the first drawable node's levels only, draws its finest level at every distance.
+	// Under is the node of the file's first drawable chain whose levels hold this chain's as children, so an MSFT_lod importer switches the two together: face decals lying on the body. Such a chain has no MSFT_lod of its own, and NSGo Game, which draws no child of an alternate, draws its finest level at every distance.
 	Under string `json:"under,omitempty"`
 }
 
 // GLBLODReport is what WriteGLBMSFTLOD wrote.
 type GLBLODReport struct {
 	Chains []GLBLODChain
-	// First indexes the chain of the first drawable node of the default scene, or is -1 when that node has no coarser levels. NSGo Game's import sidecar can name the levels of that node only.
-	First int
 }
 
-// FirstChain is the chain of the file's first drawable node when it draws at every level, the one chain NSGo Game's import sidecar can name, or nil.
-func (r GLBLODReport) FirstChain() *GLBLODChain {
-	if r.First < 0 || r.First >= len(r.Chains) || r.Chains[r.First].Dropped > 0 {
-		return nil
-	}
-	return &r.Chains[r.First]
-}
-
-// WriteGLBMSFTLOD turns the <name>_LOD<n> nodes AddLODSiblings added to the binary glTF glb, for the finest-level nodes named in bases, into MSFT_lod alternates: each finest-level node lists its coarser levels in extensions.MSFT_lod.ids and their switching thresholds in extras.MSFT_screencoverage, and the coarser nodes leave the scene graph, so importers without MSFT_lod draw the finest level alone instead of every level on top of each other. levels is the chain's length and coverage the smallest share of the viewport height each level draws at, the coarsest 0. A node of bases whose level k is missing, such as one DropBlankLODSiblings removed, gets an empty <name>_LOD<k> node there and no further levels, so it draws nothing from that level on. Face decals beside the first drawable node, the body they lie on, become children of its levels instead, each level of the decals under the same level of the body (see GLBLODChain.Under), when the body's nodes place their children where the decals stood: the decals then switch with the body however small they are on screen, while NSGo Game, which reads only the first drawable node's levels (https://github.com/nsgo-dev/nsgo-game/issues/3918), switches the body and draws the finest decals at every distance.
+// WriteGLBMSFTLOD turns the <name>_LOD<n> nodes AddLODSiblings added to the binary glTF glb, for the finest-level nodes named in bases, into MSFT_lod alternates: each finest-level node lists its coarser levels in extensions.MSFT_lod.ids and their switching thresholds in extras.MSFT_screencoverage, and the coarser nodes leave the scene graph, so importers without MSFT_lod draw the finest level alone instead of every level on top of each other. levels is the chain's length and coverage the smallest share of the viewport height each level draws at, the coarsest 0. A node of bases whose level k is missing, such as one DropBlankLODSiblings removed, gets an empty <name>_LOD<k> node there and no further levels, so it draws nothing from that level on. Face decals beside the first drawable node, the body they lie on, become children of its levels instead, each level of the decals under the same level of the body (see GLBLODChain.Under), when the body's nodes place their children where the decals stood: the decals then switch with the body however small they are on screen, while NSGo Game, which draws no child of an alternate, switches the body and draws the finest decals at every distance.
 func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32) ([]byte, GLBLODReport, error) {
-	rep := GLBLODReport{First: -1}
+	var rep GLBLODReport
 	if levels < 2 || len(coverage) != levels {
 		return glb, rep, fmt.Errorf("msft_lod: %d thresholds for %d levels", len(coverage), levels)
 	}
@@ -143,7 +133,6 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 	}
 	moved := map[int]bool{}
 	adopt := map[int][]int{}
-	chainOf := map[int]int{}
 	for _, bi := range slices.Sorted(maps.Keys(levelsOf)) {
 		c := GLBLODChain{Node: names[bi]}
 		if body, ok := under[bi]; ok {
@@ -162,7 +151,6 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 			for _, ni := range levelsOf[bi] {
 				moved[ni] = true
 			}
-			chainOf[bi] = len(rep.Chains)
 			rep.Chains = append(rep.Chains, c)
 			continue
 		}
@@ -199,7 +187,6 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 		if err := setNodeLOD(nodes[bi], ids, cov); err != nil {
 			return nil, rep, fmt.Errorf("msft_lod: node %q: %w", names[bi], err)
 		}
-		chainOf[bi] = len(rep.Chains)
 		rep.Chains = append(rep.Chains, c)
 	}
 	// The coarser levels leave every scene and parent, and the decals that switch with the body join its levels.
@@ -216,11 +203,6 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 	for _, p := range slices.Sorted(maps.Keys(adopt)) {
 		if err := addChildren(nodes[p], adopt[p]); err != nil {
 			return nil, rep, fmt.Errorf("msft_lod: node %q: %w", names[p], err)
-		}
-	}
-	if first := firstDrawableNode(scenes, nodes, sceneIndex(doc), nil); first >= 0 {
-		if ci, ok := chainOf[first]; ok {
-			rep.First = ci
 		}
 	}
 	if doc["nodes"], err = json.Marshal(nodes); err != nil {

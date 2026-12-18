@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// TestWriteGLBMSFTLOD turns _LOD<n> sibling nodes into MSFT_lod alternates: the coarser nodes leave the scene and their parent, the finest lists them with a threshold per level and keeps its other extras, a node repeating another's name under another parent pairs with its own siblings, a node missing a level gets an empty one that ends it, and NSGo Game's first drawable node is reported, skipping a collision-only one.
+// TestWriteGLBMSFTLOD turns _LOD<n> sibling nodes into MSFT_lod alternates: the coarser nodes leave the scene and their parent, the finest lists them with a threshold per level and keeps its other extras, a node repeating another's name under another parent pairs with its own siblings, and a node missing a level gets an empty one that ends it.
 func TestWriteGLBMSFTLOD(t *testing.T) {
 	in := toonTestGLB(t, `{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1,5,6,7,8]}],"nodes":[
 		{"name":"hull-convcolonly","mesh":0},
@@ -82,9 +82,6 @@ func TestWriteGLBMSFTLOD(t *testing.T) {
 	}
 	if len(rep.Chains) != 3 || !slices.Equal(rep.Chains[0].Levels, []string{"body_LOD1", "body_LOD2"}) || rep.Chains[1].Node != "decals" || rep.Chains[1].Dropped != 1 || rep.Chains[2].Dropped != 2 {
 		t.Errorf("chains %+v", rep.Chains)
-	}
-	if c := rep.FirstChain(); c == nil || c != &rep.Chains[0] {
-		t.Errorf("first chain %+v, want the rig's body", c)
 	}
 }
 
@@ -219,7 +216,7 @@ func TestWriteGLBMSFTLODFaceDecals(t *testing.T) {
 	if nodes[0].Extensions.LOD == nil || !slices.Equal(nodes[0].Extensions.LOD.IDs, []int{2, 3}) || nodes[1].Extensions.LOD != nil {
 		t.Errorf("body MSFT_lod %+v, decals %+v; want the body's chain alone", nodes[0].Extensions.LOD, nodes[1].Extensions.LOD)
 	}
-	if len(rep.Chains) != 2 || rep.FirstChain() == nil || rep.FirstChain().Node != "body" || rep.Chains[1].Under != "body" || !slices.Equal(rep.Chains[1].Levels, []string{"FaceDecals_LOD1", "FaceDecals_LOD2"}) {
+	if len(rep.Chains) != 2 || rep.Chains[0].Node != "body" || rep.Chains[1].Under != "body" || !slices.Equal(rep.Chains[1].Levels, []string{"FaceDecals_LOD1", "FaceDecals_LOD2"}) {
 		t.Errorf("chains %+v", rep.Chains)
 	}
 	// A body level that moves its children would move the decals.
