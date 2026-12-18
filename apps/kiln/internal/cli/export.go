@@ -53,6 +53,8 @@ type exportResult struct {
 	Meshopt *scene.MeshoptReport `json:"meshopt,omitempty"`
 	// Cameras names the cutscene cameras -cameras wrote.
 	Cameras []string `json:"cameras,omitempty"`
+	// Sequence is what -sequence wrote.
+	Sequence *exportSequenceReport `json:"sequence,omitempty"`
 	// Import is what -import-sidecar found and wrote.
 	Import *importSettingsReport `json:"import,omitempty"`
 	// Alembic is what an .abc output sampled.
@@ -143,6 +145,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		importFor  string
 		cameras    bool
 		focusOn    string
+		seqFor     string
 		usdMat     string
 		mtlxShader string
 		usdVars    bool
@@ -170,7 +173,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&eventsRM, "events-curves", "", "-events-sidecar: comma-separated rootmotion -curve `files` whose velocity, speed and yaw-rate curves go with their clips as float curves")
 	fs.StringVar(&importFor, "import-sidecar", "", "also write the .glb or .fbx's import settings, each clip's loop and root motion and a humanoid's avatar, as clip import-settings does, for "+importEnginesUsage+"; nsgo needs a .glb")
 	fs.BoolVar(&cameras, "cameras", false, "write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (<stem>.lens.yaml, written by camtrack) or the point the camera looks at")
-	fs.StringVar(&focusOn, "focus-target", "", "-cameras: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
+	fs.StringVar(&focusOn, "focus-target", "", "-cameras or -sequence: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
+	fs.StringVar(&seqFor, "sequence", "", "also write the -anim cutscene beside a .glb or .fbx as an engine cinematic of its cameras (transform, lens and focus keyed at -fps), camera cuts, the objects its tracks drive and its signal markers: `godot` (<stem>.sequence.tscn, a scene with an AnimationPlayer), unity (<stem>.sequence.anim, an AnimationClip, with .unity.json and an editor script building it) or unreal (<stem>.sequence.unreal.json and the .py that builds a Level Sequence)")
 	fs.StringVar(&usdMat, "usd-material", scene.USDMaterialPreview, "`mode` of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX")
 	fs.StringVar(&mtlxShader, "mtlx-shader", scene.MtlxOpenPBR, "MaterialX surface `shader` of -usd-material materialx or both: "+strings.Join(scene.MtlxShaders, " or "))
 	fs.BoolVar(&usdVars, "usd-variants", false, "write the KHR_materials_variants of the scene's .glb and .gltf models into a .usda or .usdz as the materialVariant variant set, each variant binding the materials it switches, and the LOD chains of rigid meshes, <node>_LOD<n> nodes or MSFT_lod alternates, as the lod variant set")
@@ -225,8 +229,19 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if cameras && (set["t"] || set["frame"]) {
 			return usagef("-cameras writes animated cameras and cannot be combined with static pose flags -t or -frame")
 		}
-		if set["focus-target"] && !cameras {
-			return usagef("-focus-target needs -cameras")
+		if set["focus-target"] && !cameras && seqFor == "" {
+			return usagef("-focus-target needs -cameras or -sequence")
+		}
+		if seqFor != "" {
+			if err := checkEngine("sequence", seqFor); err != nil {
+				return err
+			}
+			if len(animList.items) != 1 {
+				return usagef("-sequence needs one -anim, the cutscene it writes, got %d", len(animList.items))
+			}
+			if set["t"] || set["frame"] {
+				return usagef("-sequence writes the animated cutscene and cannot be combined with static pose flags -t or -frame")
+			}
 		}
 		if fps < cutscene.MinGLTFExportFPS || fps > cutscene.MaxGLTFExportFPS {
 			return usagef("-fps must be between %d and %d, got %d", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS, fps)
@@ -313,6 +328,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if set["clip"] && (set["t"] || set["frame"]) {
 			return usagef("-clip cannot be combined with static pose flags -t or -frame")
+		}
+		if seqFor != "" && format != "glb" && format != "fbx" {
+			return usagef("-sequence needs a .glb or .fbx output, which the sequence plays the object animation from, not .%s", format)
 		}
 		if eventsFor != "" {
 			if err := checkEngine("events-sidecar", eventsFor); err != nil {
@@ -438,6 +456,19 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		// seq is the cutscene -sequence writes; the export fills in its model and events.
+		var seq *anim.Sequence
+		if seqFor != "" {
+			s, ds, err := exportSequence(clips[0].clip, clips[0].file, clips[0].name, fps, focusOn, format)
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			seq = &s
+		}
+		// camerasWritten says the cutscene's cameras reach the output with their lens, as -cameras nodes or in the -sequence.
+		camerasWritten := cameras || seq != nil
+
 		poseAt := func() error {
 			if len(clips) == 0 {
 				return nil
@@ -477,8 +508,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 					// Report the tracks the sampler skipped as export-anim-dropped here and clear them, so ExportGLB does not copy them into its report and repeat them as export-attribute-dropped.
 					for _, sk := range gltfAnim.Skipped {
-						if cameras && sk.Target == cutscene.CutsceneCameraNodeName {
-							continue // -cameras writes the camera's lens.
+						if camerasWritten && sk.Target == cutscene.CutsceneCameraNodeName {
+							continue // -cameras or -sequence writes the camera's lens.
 						}
 						d := animDropped(lc.file, sk.Target, gltfAnim.Name, sk.Detail)
 						if sk.Target == cutscene.CutsceneCameraNodeName && format != "glb" {
@@ -564,7 +595,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = append(doc.Diagnostics, meshDropDiagnostics(built, format, scenePath)...)
 				for _, a := range anims {
 					for _, ch := range a.Channels {
-						if ch.Node == nil && !(cameras && ch.NodeName == cutscene.CutsceneCameraNodeName) {
+						if ch.Node == nil && !(camerasWritten && ch.NodeName == cutscene.CutsceneCameraNodeName) {
 							d := animDropped(scenePath, ch.NodeName, a.Name, fmt.Sprintf("the %s track of %s, which the .fbx has no node for", ch.Path, ch.NodeName))
 							if ch.NodeName == cutscene.CutsceneCameraNodeName {
 								d.Fix = camerasFix
@@ -744,6 +775,14 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Sidecars = append(doc.Sidecars, files...)
+		}
+		if seq != nil {
+			files, rep, err := writeExportSequence(seqFor, *seq, written, out)
+			if err != nil {
+				return fmt.Errorf("export -sequence: %w", err)
+			}
+			doc.Sidecars = append(doc.Sidecars, files...)
+			doc.Sequence = rep
 		}
 		if len(importEngines) > 0 {
 			rate := scene.FBXFrameRate(written)
