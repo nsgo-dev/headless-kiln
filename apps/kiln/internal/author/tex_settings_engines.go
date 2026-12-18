@@ -63,25 +63,30 @@ func unityTexSize(n, w, h int) int {
 
 var unityGUID = regexp.MustCompile(`(?m)^guid:\s*([0-9a-fA-F]{32})\s*$`)
 
-// unityTexMeta writes the .meta of a texture. It keeps the guid of an existing .meta, which references to the texture go by; a new one is derived from the file's name and bytes so the output is deterministic.
-func unityTexMeta(metaPath string, t TexSettingsTexture, targets []TexTarget) ([]byte, error) {
-	guid := ""
+// UnityGUID returns the guid of the asset file whose .meta is metaPath: that of an existing .meta, which references to the asset go by, or a new one derived from the file's name and its bytes, which data reads only then, so the output is deterministic.
+func UnityGUID(metaPath, file string, data func() ([]byte, error)) (string, error) {
 	old, err := os.ReadFile(metaPath)
 	switch {
 	case err == nil:
 		if m := unityGUID.FindSubmatch(old); m != nil {
-			guid = strings.ToLower(string(m[1]))
+			return strings.ToLower(string(m[1])), nil
 		}
 	case !errors.Is(err, fs.ErrNotExist):
-		return nil, err
+		return "", err
 	}
-	if guid == "" {
-		src, err := os.ReadFile(t.File)
-		if err != nil {
-			return nil, err
-		}
-		sum := md5.Sum(append([]byte(filepath.Base(t.File)+"\x00"), src...))
-		guid = hex.EncodeToString(sum[:])
+	src, err := data()
+	if err != nil {
+		return "", err
+	}
+	sum := md5.Sum(append([]byte(filepath.Base(file)+"\x00"), src...))
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// unityTexMeta writes the .meta of a texture, keeping the guid of an existing one (UnityGUID).
+func unityTexMeta(metaPath string, t TexSettingsTexture, targets []TexTarget) ([]byte, error) {
+	guid, err := UnityGUID(metaPath, t.File, func() ([]byte, error) { return os.ReadFile(t.File) })
+	if err != nil {
+		return nil, err
 	}
 	textureType := 0
 	if t.Role == TexRoleNormal {
