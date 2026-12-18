@@ -1,0 +1,127 @@
+package texs
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var TexsmokeCommand = &clikit.Command{
+	Name:    "texsmoke",
+	Summary: "Synthesize volumetric smoke puff, exhaust plume, dust cloud, and explosion VFX sprites",
+	Define:  tsmkDefine,
+}
+
+type tsmkResult struct {
+	clikit.Result
+	media.TexSmokeReport
+}
+
+func tsmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+	var (
+		width       int
+		height      int
+		modeStr     string
+		density     float64
+		turbulence  float64
+		softness    float64
+		phase       float64
+		lightColor  string
+		shadowColor string
+		seed        int64
+		out         string
+		asJSON      bool
+	)
+
+	fs.IntVar(&width, "width", media.DefaultTexSmokeWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", media.MinTexSmokeDim, media.MaxTexSmokeDim))
+	fs.IntVar(&height, "height", media.DefaultTexSmokeHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", media.MinTexSmokeDim, media.MaxTexSmokeDim))
+	fs.StringVar(&modeStr, "mode", string(media.DefaultTexSmokeMode), "volumetric smoke `mode` ("+strings.Join(media.ListTexSmokeModes(), ", ")+")")
+	fs.Float64Var(&density, "density", media.DefaultTexSmokeDensity, fmt.Sprintf("peak smoke opacity `density` (%g..%g)", media.MinTexSmokeDensity, media.MaxTexSmokeDensity))
+	fs.Float64Var(&turbulence, "turbulence", media.DefaultTexSmokeTurbulence, fmt.Sprintf("curl/fBm billow `turbulence` distortion (%g..%g)", media.MinTexSmokeTurbulence, media.MaxTexSmokeTurbulence))
+	fs.Float64Var(&softness, "softness", media.DefaultTexSmokeSoftness, fmt.Sprintf("outer edge feather `softness` (%g..%g)", media.MinTexSmokeSoftness, media.MaxTexSmokeSoftness))
+	fs.Float64Var(&phase, "phase", media.DefaultTexSmokePhase, "periodic swirling turbulence `phase` in [0, 1) (0.0 and 1.0 match bit-for-bit)")
+	fs.StringVar(&lightColor, "light", media.DefaultTexSmokeLightColor, "lit highlight smoke tint `#RRGGBB` hex color")
+	fs.StringVar(&shadowColor, "shadow", media.DefaultTexSmokeShadowColor, "shadowed underside smoke tint `#RRGGBB` hex color")
+	fs.Int64Var(&seed, "seed", media.DefaultTexSmokeSeed, "deterministic RNG `seed`")
+	fs.StringVar(&out, "o", "", "output volumetric smoke sprite PNG `file` (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return clikit.Usagef("texsmoke takes no positional arguments, got %d", len(args))
+		}
+		if strings.TrimSpace(out) == "" {
+			return clikit.Usagef("texsmoke requires -o <output.png>")
+		}
+
+		mode, err := media.ParseTexSmokeMode(modeStr)
+		if err != nil {
+			return clikit.Usagef("-mode: %v", err)
+		}
+		if err := tsmkCheckIntRange("width", width, media.MinTexSmokeDim, media.MaxTexSmokeDim); err != nil {
+			return err
+		}
+		if err := tsmkCheckIntRange("height", height, media.MinTexSmokeDim, media.MaxTexSmokeDim); err != nil {
+			return err
+		}
+		if err := tsmkCheckFloatRange("density", density, media.MinTexSmokeDensity, media.MaxTexSmokeDensity); err != nil {
+			return err
+		}
+		if err := tsmkCheckFloatRange("turbulence", turbulence, media.MinTexSmokeTurbulence, media.MaxTexSmokeTurbulence); err != nil {
+			return err
+		}
+		if err := tsmkCheckFloatRange("softness", softness, media.MinTexSmokeSoftness, media.MaxTexSmokeSoftness); err != nil {
+			return err
+		}
+		if math.IsNaN(phase) || math.IsInf(phase, 0) {
+			return clikit.Usagef("-phase must be finite, got %v", phase)
+		}
+
+		opts := media.TexSmokeOptions{
+			Width:       width,
+			Height:      height,
+			Mode:        mode,
+			Density:     density,
+			Turbulence:  turbulence,
+			Softness:    softness,
+			Phase:       phase,
+			LightColor:  lightColor,
+			ShadowColor: shadowColor,
+			Seed:        seed,
+		}
+
+		report, err := media.GenerateTexSmokeFile(out, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := tsmkResult{
+			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "texsmoke"},
+			TexSmokeReport: report,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.Stdout, "%s (%dx%d, mode=%s, density=%.2f, phase=%.3f, meanAlpha=%.4f, peakAlpha=%.4f, borderMaxAlpha=%.4f)\n",
+				report.Output, report.Width, report.Height, report.Mode, report.Density, report.Phase,
+				report.MeanAlpha, report.PeakAlpha, report.BorderMaxAlpha)
+		}
+		return a.Finish(asJSON, &doc, &doc.Result)
+	}
+}
+
+func tsmkCheckIntRange(name string, v, lo, hi int) error {
+	if v < lo || v > hi {
+		return clikit.Usagef("-%s must be between %d and %d, got %d", name, lo, hi, v)
+	}
+	return nil
+}
+
+func tsmkCheckFloatRange(name string, v, lo, hi float64) error {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
+		return clikit.Usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
+	}
+	return nil
+}
