@@ -38,6 +38,8 @@ const (
 	DefaultNavLinkMinVaultHeight = 0.5
 	// DefaultNavLinkMaxVaultHeight is the default maximum barrier height in metres for a vault link.
 	DefaultNavLinkMaxVaultHeight = 1.35
+	// NavLinkVaultApexLift is how far in metres a vault link's arc apex rises above the barrier's top, so the barrier stands ArcApex[1] - NavLinkVaultApexLift above the higher of its two floors.
+	NavLinkVaultApexLift = 0.35
 
 	maxNavLinkGridCells = 2_000_000
 )
@@ -632,7 +634,7 @@ func BuildNavLinksTriangles(inputTris [][3][3]float64, opts NavLinkOptions) (*Na
 					if !ok {
 						continue
 					}
-					apexY := baseY + barrierH + 0.35
+					apexY := baseY + barrierH + NavLinkVaultApexLift
 					if !navArcClear(bvh, a.pos, b.pos, apexY, cfg.AgentHeight, cfg.AgentRadius, 10) {
 						continue
 					}
