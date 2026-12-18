@@ -145,6 +145,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		focusOn    string
 		usdMat     string
 		mtlxShader string
+		usdVars    bool
+		usdLayers  string
 		level      levelFlags
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+exportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres")
@@ -171,6 +173,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&focusOn, "focus-target", "", "-cameras: object `id` every camera keeps in focus, over the lens sidecar's focus target and the cutscene's look-at point")
 	fs.StringVar(&usdMat, "usd-material", scene.USDMaterialPreview, "`mode` of a .usda or .usdz's materials: preview binds UsdPreviewSurface, materialx a MaterialX network in the mtlx render context, both binds the two, the preview surface staying the fallback of renderers without MaterialX")
 	fs.StringVar(&mtlxShader, "mtlx-shader", scene.MtlxOpenPBR, "MaterialX surface `shader` of -usd-material materialx or both: "+strings.Join(scene.MtlxShaders, " or "))
+	fs.BoolVar(&usdVars, "usd-variants", false, "write the KHR_materials_variants of the scene's .glb and .gltf models into a .usda or .usdz as the materialVariant variant set, each variant binding the materials it switches, and the LOD chains of rigid meshes, <node>_LOD<n> nodes or MSFT_lod alternates, as the lod variant set")
+	fs.StringVar(&usdLayers, "usd-layers", "", "comma-separated `parts` of a .usda or .usdz written to sublayers of their own beside it, which its root layer lists: geometry and materials, and with -level usd also placements; each prototype's layer splits the same way")
+	level.usdLayers = &usdLayers
 	level.define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -282,6 +287,21 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if (set["usd-material"] || set["mtlx-shader"]) && !isUSD(format) {
 			return usagef("-usd-material and -mtlx-shader apply only to .usda and .usdz outputs, got a .%s output", format)
 		}
+		if (usdVars || set["usd-layers"]) && !isUSD(format) {
+			return usagef("-usd-variants and -usd-layers apply only to .usda and .usdz outputs, got a .%s output", format)
+		}
+		if usdVars && deformOnly {
+			return usagef("-usd-variants cannot be combined with -deform-only, whose read-back model no longer pairs with the variants' scenes")
+		}
+		layers, err := parseListFlag("-usd-layers", usdLayers)
+		if err != nil {
+			return err
+		}
+		for _, p := range layers {
+			if !slices.Contains(scene.USDLayerParts, p) {
+				return usagef("-usd-layers %q: want %s, or placements with -level usd", p, strings.Join(scene.USDLayerParts, ", "))
+			}
+		}
 		if !slices.Contains(scene.USDMaterialModes, usdMat) {
 			return usagef("-usd-material must be %s, got %q", strings.Join(scene.USDMaterialModes, ", "), usdMat)
 		}
@@ -325,7 +345,11 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+		var comp *usdCompositionInput
+		if usdVars {
+			comp = &usdCompositionInput{}
+		}
+		sc, ds, err := loadExportScene(scenePath, comp)
 		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
 			return err
 		}
@@ -617,6 +641,14 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts := axes.set(scene.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: sceneBase(scenePath), Cameras: exportCams})
 			if isUSD(format) {
 				opts.USDMaterial, opts.MtlxShader = usdMat, mtlxShader
+				opts.USDLayers = layers
+				if comp != nil {
+					opts.USDLODs = true
+					if opts.USDVariants, err = comp.variants(); err != nil {
+						return fmt.Errorf("export -usd-variants: %w", err)
+					}
+					doc.Diagnostics = append(doc.Diagnostics, comp.diagnostics...)
+				}
 			}
 			if isUSD(format) && !posed {
 				anims, err := sampleClips()

@@ -53,6 +53,8 @@ type usdMaterial struct {
 	id   uint32
 	name string
 	mat  *scenemodel.Material
+	// vc says the material reads the mesh's displayColor and displayOpacity in place of its base colour factor, as the materials some part multiplies by its vertex colours do.
+	vc bool
 }
 
 // usdXform is one node of the Xform hierarchy and the rigid geometry drawn at it.
@@ -102,6 +104,9 @@ type usdStage struct {
 	locals  map[*scene3d.Node][]math3d.Transform
 	joints  map[*scenemodel.Skin][][]math3d.Mat4
 	weights map[*scenemodel.Drawable][][]float32
+
+	// Composition, set only when opts asks for variant sets (usdComposition).
+	comp usdComposition
 }
 
 func encodeUSD(b *scenemodel.Built, opts SolidOptions, texDir string) ([]byte, []MeshFile, int, error) {
@@ -205,8 +210,15 @@ func encodeUSD(b *scenemodel.Built, opts SolidOptions, texDir string) ([]byte, [
 		return nil, nil, 0, err
 	}
 
+	if err := s.prepareComposition(tops); err != nil {
+		return nil, nil, 0, err
+	}
+
+	var sec usdSections
 	s.header()
-	s.open("def Xform", s.root, `kind = "component"`)
+	sec.header = s.buf.Len()
+	s.open("def Xform", s.root, append([]string{`kind = "component"`}, s.variantSetMeta()...)...)
+	sec.body = s.buf.Len()
 	used := map[string]bool{"Materials": true}
 	for _, x := range tops {
 		s.writeXform(x, "/"+s.root, used)
@@ -215,15 +227,22 @@ func encodeUSD(b *scenemodel.Built, opts SolidOptions, texDir string) ([]byte, [
 		s.writeSkel(sk, "/"+s.root, uniqueName(used, usdIdent(sk.skin.Name), "Skin"))
 	}
 	s.writeCameras(used)
+	s.writeVariantSets()
+	sec.geometry = s.buf.Len()
 	if len(s.mats) > 0 {
 		s.writeMaterials()
 	}
+	sec.materials = s.buf.Len()
 	s.close()
 	if s.err != nil {
 		return nil, nil, 0, s.err
 	}
 	if s.tris == 0 {
 		return nil, nil, 0, errors.New("scene has no visible triangles to export")
+	}
+	if len(opts.USDLayers) > 0 {
+		root, layers := s.splitLayers(sec)
+		return root, append(s.files, layers...), s.tris, nil
 	}
 	return s.buf.Bytes(), s.files, s.tris, nil
 }
@@ -429,19 +448,36 @@ func (sk *usdSkel) localMatrices() []math3d.Mat4 {
 }
 
 func (s *usdStage) header() {
-	s.buf.WriteString("#usda 1.0\n(\n")
-	fmt.Fprintf(&s.buf, "    defaultPrim = %q\n", s.root)
-	s.buf.WriteString("    doc = \"Exported by kiln\"\n")
+	s.writeHeader(&s.buf, nil)
+}
+
+// writeHeader writes the layer metadata to buf, listing subLayers, the asset paths of the layer's sublayers, strongest first. Every layer of a stage carries the same time codes per second, which USD would otherwise scale a sublayer's time samples by.
+func (s *usdStage) writeHeader(buf *bytes.Buffer, subLayers []string) {
+	buf.WriteString("#usda 1.0\n(\n")
+	fmt.Fprintf(buf, "    defaultPrim = %q\n", s.root)
+	buf.WriteString("    doc = \"Exported by kiln\"\n")
 	if len(s.times) > 0 {
-		fmt.Fprintf(&s.buf, "    endTimeCode = %s\n", usdTime(s.times[len(s.times)-1]))
-		fmt.Fprintf(&s.buf, "    framesPerSecond = %d\n", s.fps)
+		fmt.Fprintf(buf, "    endTimeCode = %s\n", usdTime(s.times[len(s.times)-1]))
+		fmt.Fprintf(buf, "    framesPerSecond = %d\n", s.fps)
 	}
-	s.buf.WriteString("    metersPerUnit = 1\n")
+	buf.WriteString("    metersPerUnit = 1\n")
 	if len(s.times) > 0 {
-		fmt.Fprintf(&s.buf, "    startTimeCode = %s\n", usdTime(s.times[0]))
-		fmt.Fprintf(&s.buf, "    timeCodesPerSecond = %d\n", s.fps)
+		fmt.Fprintf(buf, "    startTimeCode = %s\n", usdTime(s.times[0]))
+		fmt.Fprintf(buf, "    timeCodesPerSecond = %d\n", s.fps)
 	}
-	s.buf.WriteString("    upAxis = \"Y\"\n)\n")
+	buf.WriteString("    upAxis = \"Y\"\n")
+	if len(subLayers) > 0 {
+		buf.WriteString("    subLayers = [\n")
+		for i, l := range subLayers {
+			sep := ","
+			if i == len(subLayers)-1 {
+				sep = ""
+			}
+			fmt.Fprintf(buf, "        @%s@%s\n", l, sep)
+		}
+		buf.WriteString("    ]\n")
+	}
+	buf.WriteString(")\n")
 }
 
 // line writes one line at the current depth.
@@ -492,6 +528,11 @@ func (s *usdStage) writeXform(x *usdXform, parent string, used map[string]bool) 
 	childUsed := map[string]bool{}
 	for _, g := range x.meshes {
 		meshName := uniqueName(childUsed, "Mesh", "Mesh")
+		if s.comp.lodLevels > 1 && usdLODLevels(g) > 1 {
+			// Its levels are written in the lod variant set, each as this mesh.
+			s.comp.lodGeoms = append(s.comp.lodGeoms, usdLODGeom{g: g, parent: path, name: meshName})
+			continue
+		}
 		if g.d.MorphTargetNames() != nil {
 			s.writeMorphRoot(g, path, uniqueName(childUsed, meshName+"_skel", "Skel"), meshName)
 		} else {
@@ -675,9 +716,13 @@ func (s *usdStage) material(p *scenemodel.Part) int {
 	if name == "" {
 		name = p.Material.Name
 	}
+	if name == "" && len(s.comp.varNames) > 0 {
+		// The variants name their materials as the model does (variantMaterial), and so does the default they switch from.
+		name = p.MaterialExportName()
+	}
 	name = uniqueName(s.matUsed, usdIdent(name), "material_"+strconv.Itoa(len(s.mats)+1))
 	s.matIndex[p.MaterialID] = len(s.mats)
-	s.mats = append(s.mats, usdMaterial{id: p.MaterialID, name: name, mat: &p.Material})
+	s.mats = append(s.mats, usdMaterial{id: p.MaterialID, name: name, mat: &p.Material, vc: s.vcMats[p.MaterialID]})
 	return len(s.mats) - 1
 }
 
@@ -690,7 +735,8 @@ func (s *usdStage) writeMesh(g usdGeom, parent, name string, sk *usdSkel, skel s
 		st              []math3d.Vec2
 		colors          []math3d.Vec4
 		counts, indices []int
-		faceMat         []int
+		faceMat         []int // the binding group of each face
+		groups          [][]int
 		jointIdx        []int
 		jointW          []float32
 		allNormals      = true
@@ -779,6 +825,12 @@ func (s *usdStage) writeMesh(g usdGeom, parent, name string, sk *usdSkel, skel s
 			}
 		}
 		mi := s.material(p)
+		key := s.bindKey(d, pi, mi)
+		gi := slices.IndexFunc(groups, func(k []int) bool { return slices.Equal(k, key) })
+		if gi < 0 {
+			gi = len(groups)
+			groups = append(groups, key)
+		}
 		doubleSided = doubleSided && p.Material.DoubleSided
 		indexed := len(m.Indices) >= 3
 		triCount := n / 3
@@ -799,7 +851,7 @@ func (s *usdStage) writeMesh(g usdGeom, parent, name string, sk *usdSkel, skel s
 			for _, i := range idx {
 				indices = append(indices, base+i)
 			}
-			faceMat = append(faceMat, mi)
+			faceMat = append(faceMat, gi)
 			return true
 		}
 		quads := min(s.opts.Quads[p], triCount/2)
@@ -907,33 +959,42 @@ func (s *usdStage) writeMesh(g usdGeom, parent, name string, sk *usdSkel, skel s
 	}
 	s.line(`uniform token subdivisionScheme = "none"`)
 
+	// Faces bind by group: the material and, under opts.USDVariants, the material each variant switches it to (bindKey). A binding some variant switches is written in the materialVariant variant set alone, since an opinion here would be stronger than the variant's.
 	var used []int
-	for _, mi := range faceMat {
-		if !slices.Contains(used, mi) {
-			used = append(used, mi)
+	for _, gi := range faceMat {
+		if !slices.Contains(used, gi) {
+			used = append(used, gi)
 		}
 	}
 	matPath := func(mi int) string { return "/" + s.root + "/Materials/" + s.mats[mi].name }
+	bind := func(prim string, gi int) {
+		if s.switched(groups[gi]) {
+			s.addVariantBinding(prim, groups[gi])
+			return
+		}
+		s.line("rel material:binding = <%s>", matPath(groups[gi][0]))
+	}
 	if len(used) == 1 {
-		s.line("rel material:binding = <%s>", matPath(used[0]))
+		bind(path, used[0])
 	} else if len(used) > 1 {
 		s.line(`uniform token subsetFamily:materialBind:familyType = "nonOverlapping"`)
 		subUsed := map[string]bool{}
 		for _, sn := range shapeNames {
 			subUsed[sn] = true
 		}
-		for _, mi := range used {
+		for _, gi := range used {
 			var faces []int
 			for f, fm := range faceMat {
-				if fm == mi {
+				if fm == gi {
 					faces = append(faces, f)
 				}
 			}
-			s.open("def GeomSubset", uniqueName(subUsed, s.mats[mi].name, "subset"), `prepend apiSchemas = ["MaterialBindingAPI"]`)
+			sub := uniqueName(subUsed, s.mats[groups[gi][0]].name, "subset")
+			s.open("def GeomSubset", sub, `prepend apiSchemas = ["MaterialBindingAPI"]`)
 			s.line(`uniform token elementType = "face"`)
 			s.line(`uniform token familyName = "materialBind"`)
 			s.line("int[] indices = %s", usdInts(faces))
-			s.line("rel material:binding = <%s>", matPath(mi))
+			bind(path+"/"+sub, gi)
 			s.close()
 		}
 	}
@@ -994,7 +1055,7 @@ func (s *usdStage) writePreviewSurface(um usdMaterial, path string) {
 	}
 	bc := m.BaseColor
 	hasBase := add("baseColor", "sRGB", m.BaseColorTexture, [4]float32{bc.X, bc.Y, bc.Z, bc.W}, [4]float32{})
-	vertexColored := !hasBase && s.vcMats[um.id]
+	vertexColored := !hasBase && um.vc
 	hasMR := add("metallicRoughness", "raw", m.MetallicRoughnessTexture, [4]float32{1, m.Roughness, m.Metallic, 1}, [4]float32{})
 	hasRough := !hasMR && add("roughness", "raw", m.RoughnessTexture, [4]float32{m.Roughness, m.Roughness, m.Roughness, 1}, [4]float32{})
 	ns := m.NormalScale

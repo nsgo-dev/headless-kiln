@@ -20,7 +20,7 @@ import (
 )
 
 // LevelEngines lists the engines kiln export -level writes a level for, in the order help text gives them.
-var LevelEngines = []string{"unity", "unreal", "godot", "nsgo"}
+var LevelEngines = []string{"unity", "unreal", "godot", "nsgo", "usd"}
 
 // DefaultLevelInstanceThreshold is how many placements of one prototype the Unreal level takes before it draws them from one Hierarchical Instanced Static Mesh component.
 const DefaultLevelInstanceThreshold = 8
@@ -33,6 +33,8 @@ type LevelOptions struct {
 	Engines []string
 	// InstanceThreshold: Unreal draws a prototype placed more than this many times from one HISM component.
 	InstanceThreshold int
+	// USDLayers names the parts of the USD level written to sublayers of their own, from LevelUSDLayers.
+	USDLayers []string
 }
 
 // LevelReport is what ExportLevel wrote.
@@ -92,7 +94,7 @@ type level struct {
 	notes  []string
 }
 
-// ExportLevel writes sc as an engine level for each of opts.Engines: every prototype once as a .glb and, per engine, a scene or a placement file and editor script placing them with their groups, lights and colliders. It returns the files, named relative to the level's directory, in the order they are written.
+// ExportLevel writes sc as an engine level for each of opts.Engines: every prototype once as a .glb and, per engine, a scene or a placement file and editor script placing them with their groups, lights and colliders, or for USD a stage referencing a layer of each prototype. It returns the files, named relative to the level's directory, in the order they are written.
 func ExportLevel(sc *scene.Scene, opts LevelOptions) ([]DestructExportFile, LevelReport, error) {
 	var rep LevelReport
 	lv, err := buildLevel(sc, opts.Name)
@@ -122,6 +124,8 @@ func ExportLevel(sc *scene.Scene, opts LevelOptions) ([]DestructExportFile, Leve
 			out, notes, err = lv.unreal(opts.InstanceThreshold)
 		case "nsgo":
 			out, notes, err = lv.nsgo()
+		case "usd":
+			out, notes, err = lv.usd(opts.USDLayers)
 		default:
 			return nil, rep, fmt.Errorf("level export: unknown engine %q: want %s", engine, strings.Join(LevelEngines, ", "))
 		}

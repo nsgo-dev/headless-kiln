@@ -21,10 +21,12 @@ type levelFlags struct {
 	engines   string
 	outDir    string
 	threshold int
+	// usdLayers is -usd-layers, which export defines for its .usda and .usdz outputs too.
+	usdLayers *string
 }
 
 func (l *levelFlags) define(fs *flag.FlagSet) {
-	fs.StringVar(&l.engines, "level", "", "write the scene as an engine level in -out-dir instead of one file: each distinct prototype once as a .glb with its import settings, placed by comma-separated `engines`: unity (<name>.unity.json and the editor script <name>.unity.cs), unreal (<name>.unreal.json and <name>.unreal.py), godot (<name>.tscn) or nsgo (<name>.scene.yaml)")
+	fs.StringVar(&l.engines, "level", "", "write the scene as an engine level in -out-dir instead of one file: each distinct prototype once as a .glb with its import settings, placed by comma-separated `engines`: unity (<name>.unity.json and the editor script <name>.unity.cs), unreal (<name>.unreal.json and <name>.unreal.py), godot (<name>.tscn), nsgo (<name>.scene.yaml) or usd (<name>.level.usda referencing a <prototype>.usda layer of each prototype, instanceable where it is placed more than once)")
 	fs.StringVar(&l.outDir, "out-dir", "", "-level: output `directory` (default out/<scene name>-level)")
 	fs.IntVar(&l.threshold, "instance-threshold", author.DefaultLevelInstanceThreshold, "-level unreal: draw a prototype placed more than `N` times from one Hierarchical Instanced Static Mesh component")
 }
@@ -40,13 +42,13 @@ type exportLevelResult struct {
 func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string, asJSON bool) error {
 	var other []string
 	for name := range set {
-		if !slices.Contains([]string{"level", "out-dir", "instance-threshold", "json"}, name) {
+		if !slices.Contains([]string{"level", "out-dir", "instance-threshold", "usd-layers", "json"}, name) {
 			other = append(other, "-"+name)
 		}
 	}
 	if len(other) > 0 {
 		sort.Strings(other)
-		return usagef("-level writes a level directory and takes only -out-dir, -instance-threshold and -json, not %s", strings.Join(other, ", "))
+		return usagef("-level writes a level directory and takes only -out-dir, -instance-threshold, -usd-layers and -json, not %s", strings.Join(other, ", "))
 	}
 	var engines []string
 	for _, e := range splitClipList(l.engines) {
@@ -60,6 +62,18 @@ func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string,
 	}
 	if len(engines) == 0 {
 		return usagef("-level needs at least one of %s", strings.Join(author.LevelEngines, ", "))
+	}
+	usdLayers, err := parseListFlag("-usd-layers", *l.usdLayers)
+	if err != nil {
+		return err
+	}
+	if len(usdLayers) > 0 && !slices.Contains(engines, "usd") {
+		return usagef("-usd-layers needs -level usd")
+	}
+	for _, p := range usdLayers {
+		if !slices.Contains(author.LevelUSDLayers, p) {
+			return usagef("-usd-layers %q: want %s", p, strings.Join(author.LevelUSDLayers, ", "))
+		}
 	}
 	if l.threshold < 0 {
 		return usagef("-instance-threshold must be at least 0, got %d", l.threshold)
@@ -79,7 +93,7 @@ func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string,
 	if diag.HasErrors(ds) || sc.Built == nil {
 		return a.finish(asJSON, &doc, &doc.result)
 	}
-	files, rep, err := author.ExportLevel(sc, author.LevelOptions{Name: sceneBase(scenePath), Engines: engines, InstanceThreshold: l.threshold})
+	files, rep, err := author.ExportLevel(sc, author.LevelOptions{Name: sceneBase(scenePath), Engines: engines, InstanceThreshold: l.threshold, USDLayers: usdLayers})
 	if err != nil {
 		return fmt.Errorf("export -level: %w", err)
 	}
@@ -93,6 +107,10 @@ func runExportLevel(a *app, l levelFlags, set map[string]bool, scenePath string,
 	}
 	// Each prototype's import settings, for the engines that have them, go beside its .glb as clip import-settings writes them.
 	for ei, engine := range engines {
+		if engine == "usd" {
+			// A USD stage pulls its prototypes in by reference and needs no import settings.
+			continue
+		}
 		for _, p := range rep.Prototypes {
 			glbPath := filepath.Join(dir, p.File)
 			glb, err := os.ReadFile(glbPath)
