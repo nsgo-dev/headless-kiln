@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"path/filepath"
 	"strings"
 	"text/tabwriter"
 
@@ -13,8 +14,8 @@ import (
 
 var perfCommand = &command{
 	name:    "perf",
-	args:    "<scene.yaml|asset.glb>",
-	summary: "Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets",
+	args:    "<scene.yaml|asset.glb|chunks.json>",
+	summary: "Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets, or a kiln partition level's streamed memory along a player path",
 	define:  definePerf,
 }
 
@@ -22,6 +23,7 @@ type perfResult struct {
 	result
 	File string `json:"file,omitempty"`
 	*scene.PerfReport
+	Streaming *scene.StreamBudgetReport `json:"streaming,omitempty"`
 }
 
 func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -35,6 +37,7 @@ func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
 		strict    bool
 		out       string
 		asJSON    bool
+		stream    perfStreamFlags
 	)
 	fs.StringVar(&targetStr, "target", string(scene.PerfTargetDesktop), "target platform budget `preset`: mobile, web, vr, console or desktop")
 	fs.IntVar(&maxTris, "max-tris", 0, "override maximum instanced triangle `count` (0 uses preset)")
@@ -45,14 +48,36 @@ func definePerf(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&strict, "strict", false, "return a non-zero exit code when any budget is exceeded")
 	fs.StringVar(&out, "o", "", "write the full JSON performance report to `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	stream.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("perf takes one .scene.yaml or .glb file, got %d arguments", len(args))
+			return usagef("perf takes one .scene.yaml, .glb or chunks.json file, got %d arguments", len(args))
 		}
 		target, err := scene.ParsePerfTarget(targetStr)
 		if err != nil {
 			return usagef("-target: %v", err)
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if strings.EqualFold(filepath.Ext(args[0]), ".json") {
+			for _, name := range []string{"max-tris", "max-draws", "max-bones"} {
+				if set[name] {
+					return usagef("-%s applies to scenes and .glb files; a chunks.json report checks streamed memory against -max-vram-mb", name)
+				}
+			}
+			if math.IsNaN(maxVRAMMB) || math.IsInf(maxVRAMMB, 0) || maxVRAMMB < 0 {
+				return usagef("-max-vram-mb must be >= 0, got %v", maxVRAMMB)
+			}
+			if topN < 1 {
+				return usagef("-top must be >= 1, got %d", topN)
+			}
+			return runPerfStream(a, args[0], target, maxVRAMMB, topN, strict, out, asJSON, stream)
+		}
+		for _, name := range perfStreamFlagNames {
+			if set[name] {
+				return usagef("-%s applies to a kiln partition chunks.json", name)
+			}
 		}
 		if maxTris < 0 {
 			return usagef("-max-tris must be >= 0, got %d", maxTris)

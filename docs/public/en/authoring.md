@@ -342,6 +342,14 @@ edges:
 - `-terrain` sets the network on the ground, and `-carve-out` or `-include-terrain` flatten the terrain under all of it in one carve, so neighbouring roads never carve against each other.
 - The lane graph keeps to the right and circles roundabouts anticlockwise seen from above. Each lane runs between its junctions in its own direction, and each connection through a junction names its turn, `left`, `straight`, `right` or `u`: right turns leave from the outermost lane, left turns from the innermost, and every lane arriving at a junction has a way on. U-turns are only where `uTurns` or `-u-turns` allows them, and lanes end at dead ends that do not.
 
+### Streaming budget
+
+`kiln perf out/level-chunks/chunks.json -radius 32 -target mobile` reads the chunks `kiln partition` wrote and reports, at each player position, the memory resident at once: the meshes and textures of every chunk within the load radius, each mesh and image counted once however many chunks carry a copy, against the target's VRAM budget or `-max-vram-mb`. `-strict` fails when any position is over.
+
+- Positions are each chunk's floor centre, points every `-step` along `-path` (a JSON array of points, or an object with `points` or `waypoints`), or the shortest walk on a `kiln navmesh -o` mesh from `-from` to `-to`.
+- Each texture needs only the mip whose texels are no smaller than a screen pixel at `-resolution` and `-fov`, seen from `-eye-height` above the position at its nearest surface using it, so distant chunks hold low mips. The report gives both that streamed total and the full-resolution total, and the textures and mips at the worst position.
+- Sizes are the block-compressed footprints of `kiln texaudit`, in `-format` or the format `kiln texsettings` gives the target's platforms by default: ASTC 4x4 for `mobile` and `vr`, BC7 otherwise. A part without UVs keeps its textures at full resolution.
+
 ## Animation
 
 kiln animates a scene with NSGo Game's timeline cutscenes (`*.cutscene.yaml`, version 2, `kind: timeline`) and the animation resources they play (`*.animation.yaml`): the same files an NSGo Game project plays at run time, read by NSGo Game's own parsers and posed by its timeline player. A file NSGo Game does not accept is an error with its line (`anim-parse`, `keys-invalid`). Lengths are durations such as `2s` or `500ms` in the cutscene and seconds in an animation file; angles are **radians**, as in the scene.
