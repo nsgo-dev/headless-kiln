@@ -314,8 +314,21 @@ func Quadruped(doc *gltf.Document, o QuadrupedOptions) (scenecore4.GLBNodeAnimat
 	}
 	clearance := math.Inf(1)
 	for frame, t := range times {
-		local, feet := q.Body(t)
+		// Every cycle is posed as the first and then carried forward by its whole strides, so the IK sees the same numbers on each cycle and the loop closes exactly; posed where it has travelled to, float32 rounding at the larger coordinates bends a nearly straight leg differently.
+		c := 0.0
+		if !q.idle {
+			c = math.Floor(t/q.T + 1e-9)
+		}
+		local, feet := q.Body(t - c*q.T)
 		q.SolveLegs(local, feet)
+		if c > 0 && !q.inPlace {
+			shift := q.fwd.Scale(float32(c * q.stride))
+			gl := q.rp.Globals(local)
+			local[q.hips].Pos = q.rp.ParentG(gl, q.hips).Inverse().TransformPoint(gl[q.hips].Pos.Add(shift))
+			for i := range feet {
+				feet[i].contact = feet[i].contact.Add(shift)
+			}
+		}
 		gl := q.rp.Globals(local)
 		for i, l := range q.legs {
 			at := gl[l.foot].Pos
