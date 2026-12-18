@@ -41,9 +41,15 @@ func (g *grid) cell(p [3]float64) (int, int, int) {
 const maxVoxels = 24 << 20
 
 // newGrid voxelises m with about res voxels along its height (Y), padded by two voxels on every side, and fills its inside: every voxel the outside cannot reach without crossing the surface. When that encloses too little, the surface has a hole the outside leaks through, and open reports that the inside was taken instead as every voxel the surface hides from at least four of the six axis directions, which a hole only uncovers along the few directions that look through it.
-func newGrid(m Mesh, res int) (g *grid, open bool) {
+func newGrid(m Mesh, res int) (g *grid, open bool) { return newGridAlong(m, res, false) }
+
+// newGridAlong is newGrid with about res voxels along the mesh's longest extent instead of its height when longest is set.
+func newGridAlong(m Mesh, res int, longest bool) (g *grid, open bool) {
 	lo, hi := bounds(m)
 	height := hi[1] - lo[1]
+	if longest {
+		height = math.Max(height, math.Max(hi[0]-lo[0], hi[2]-lo[2]))
+	}
 	g = &grid{h: height / float64(res)}
 	if !(g.h > 0) {
 		g.h = math.Max(math.Max(hi[0]-lo[0], hi[2]-lo[2]), 1e-3) / float64(res)

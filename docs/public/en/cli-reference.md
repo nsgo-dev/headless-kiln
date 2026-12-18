@@ -2511,7 +2511,7 @@ kiln clothsim [flags] [input]
 
 ## kiln rig
 
-Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it.
+Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it.
 
 ```sh
 kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx>
@@ -2539,6 +2539,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx>
 | `-levels-weights offset,gain` |  | run Blender's Levels on the skin weights, offset,gain: each influence of a -levels-bones bone becomes weight\*gain + offset, clamped to \[0, 1\], on the vertices it already influences, before the other weight tools run |
 | `-limit-weights N` |  | keep at most N bone influences per vertex (1-4; 4 for glTF/game engines) and renormalize the remaining weights to 1.0 |
 | `-lock-weights bones` |  | keep the skin weights of these bones, comma-separated, as Blender's vertex group locks do: -levels-weights, -smooth-weights, -clean-weights, -limit-weights and -normalize-weights leave them as they are and share only the rest among the other bones (-mirror-weights still rewrites them), and -json counts in lockConflicts the vertices where that could not hold |
+| `-map-out file` |  | also write the fitted bones' roles as a boneMap YAML file, which the -map flags of kiln clip and kiln retarget take: NSGo Game's humanoid or quadruped profile, or for the other templates a custom profile named for the template whose roles are its bones |
 | `-mirror-dir direction` | `+to-` | mirror direction for -mirror-weights: +to- copies from positive to negative side, -to+ from negative to positive |
 | `-mirror-tolerance distance` | `1e-05` | with -mirror-weights, the distance in metres within which a mirrored position matches a source vertex, and the half-width of the centre line |
 | `-mirror-weights axis` |  | symmetrize skin weights across axis (x, y or z), as Blender's Symmetrize with X-Mirror: each target vertex copies the source vertex at its mirrored rest position, else the nearest point of the source surface, with L/R bones swapped (humanoid roles, .L/.R, \_L/\_R, Left/Right); centre-line vertices average each bone with its partner, and -json lists the vertices without an exact mirror |
@@ -2549,10 +2550,11 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx>
 | `-outfit pieces` |  | experimental, opt-in: with -body, build the outfit from the garment library's pieces, comma-separated, fitted to the body and, with -body-front, the concept, in place of the model's clothing: boots, bracelet, brooch, buttons, skirt, bow, blouse, sailor-collar, sash; generated keeps the model's clothing that lies away from every piece built. The body's faces under the opaque pieces go; the skirt hangs from the Skirt chains, the boots, cuffs, buttons, brooch, bow and bracelet each wholly from one bone. With -body-overlay, the outfit's comparison with the concept's clothing goes to prefix-outfit-front.png and -back.png |
 | `-outfit-fit mode` |  | with -outfit, mode mesh fits the pieces to the model's own clothing before it goes: each takes the clothing's volume, hems, folds and sizes, and keeps its own clean mesh, UVs and flat colours |
 | `-preview file` |  | also render the skin weights to PNG file: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows |
+| `-segments N` | `8` | with -template serpent, the spine bones N from the neck to the tail's base (3-32) |
 | `-size WxH` | `480x480` | -preview size WxH |
 | `-smooth-factor factor` | `0.5` | blend factor (0-1) per iteration for -smooth-weights |
 | `-smooth-weights iterations` |  | run iterations passes of Laplacian smoothing on vertex skin weights across mesh neighbors, keeping the top 4 influences normalized to 1.0 |
-| `-template template` | `humanoid` | skeleton template to fit: humanoid, standing in a T-, A- or I-pose, or quadruped, standing on four legs and facing the -front axis |
+| `-template template` | `humanoid` | skeleton template to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis |
 | `-transfer-weights source.glb` |  | transfer skeleton and vertex skin weights from a rigged source.glb (.glb, .gltf or .fbx) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging |
 | `-up axis` | `+y` | axis the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y |
 | `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |

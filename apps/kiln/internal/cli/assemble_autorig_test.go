@@ -55,7 +55,7 @@ func TestAssembleAutoRigErrors(t *testing.T) {
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "box.sculpt.yaml"), "version: 1\nname: box\nresolution: 16\nprimitives:\n  - {shape: box, size: [0.2, 0.2, 0.2]}\n")
 	for _, tt := range []struct{ rig, want string }{
-		{"{template: biped}", "autoRig.template must be humanoid or quadruped"},
+		{"{template: biped}", "autoRig.template must be humanoid, quadruped, bird, serpent, hexapod, spider"},
 		{"{up: +y, front: +y}", "autoRig.up, front"},
 		{"{voxels: 8}", "autoRig.voxels must be 48 to 256"},
 		{"{orient: joint}", "autoRig.orient must be world or bone"},
