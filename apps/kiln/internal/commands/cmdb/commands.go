@@ -1,4 +1,4 @@
-// Package cmdb holds kiln's other commands whose names start with b. Package cli lists them in its command table through Commands; a new one whose name starts with b goes here.
+// Package cmdb holds kiln's other commands whose names start with b. Package cli lists them in its command table through Commands; a new one goes in the package of this family whose name is the longest prefix of its own.
 package cmdb
 
 import "github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"

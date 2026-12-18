@@ -20,7 +20,17 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdp"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdq"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmds"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsa"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsc"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsi"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsk"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsn"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdso"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsp"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdst"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsu"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdsw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdt"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdu"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/commands/cmdv"
@@ -165,37 +175,37 @@ var (
 	recordshopCommand   = fromKit(cmdr.RecordshopCommand)
 	rockCommand         = fromKit(cmdr.RockCommand)
 	ruinsCommand        = fromKit(cmdr.RuinsCommand)
-	sanctuaryCommand    = fromKit(cmds.SanctuaryCommand)
-	sawmillCommand      = fromKit(cmds.SawmillCommand)
-	scaffoldCommand     = fromKit(cmds.ScaffoldCommand)
-	schoolCommand       = fromKit(cmds.SchoolCommand)
-	screwCommand        = fromKit(cmds.ScrewCommand)
-	shipCommand         = fromKit(cmds.ShipCommand)
-	shipyardCommand     = fromKit(cmds.ShipyardCommand)
-	shogunCommand       = fromKit(cmds.ShogunCommand)
-	shrineCommand       = fromKit(cmds.ShrineCommand)
-	siegeCommand        = fromKit(cmds.SiegeCommand)
-	signCommand         = fromKit(cmds.SignCommand)
-	skateparkCommand    = fromKit(cmds.SkateparkCommand)
-	skiCommand          = fromKit(cmds.SkiCommand)
-	skinmeshCommand     = fromKit(cmds.SkinmeshCommand)
-	skyboxCommand       = fromKit(cmds.SkyboxCommand)
-	snapCommand         = fromKit(cmds.SnapCommand)
-	solarfarmCommand    = fromKit(cmds.SolarfarmCommand)
-	spaceCommand        = fromKit(cmds.SpaceCommand)
-	spaceportCommand    = fromKit(cmds.SpaceportCommand)
-	splineCommand       = fromKit(cmds.SplineCommand)
-	stableCommand       = fromKit(cmds.StableCommand)
-	stadiumCommand      = fromKit(cmds.StadiumCommand)
-	stairsCommand       = fromKit(cmds.StairsCommand)
-	stallCommand        = fromKit(cmds.StallCommand)
-	starshipCommand     = fromKit(cmds.StarshipCommand)
-	streetCommand       = fromKit(cmds.StreetCommand)
-	submarineCommand    = fromKit(cmds.SubmarineCommand)
-	subwayCommand       = fromKit(cmds.SubwayCommand)
-	surfacetypeCommand  = fromKit(cmds.SurfacetypeCommand)
-	sushiCommand        = fromKit(cmds.SushiCommand)
-	swampCommand        = fromKit(cmds.SwampCommand)
+	sanctuaryCommand    = fromKit(cmdsa.SanctuaryCommand)
+	sawmillCommand      = fromKit(cmdsa.SawmillCommand)
+	scaffoldCommand     = fromKit(cmdsc.ScaffoldCommand)
+	schoolCommand       = fromKit(cmdsc.SchoolCommand)
+	screwCommand        = fromKit(cmdsc.ScrewCommand)
+	shipCommand         = fromKit(cmdsh.ShipCommand)
+	shipyardCommand     = fromKit(cmdsh.ShipyardCommand)
+	shogunCommand       = fromKit(cmdsh.ShogunCommand)
+	shrineCommand       = fromKit(cmdsh.ShrineCommand)
+	siegeCommand        = fromKit(cmdsi.SiegeCommand)
+	signCommand         = fromKit(cmdsi.SignCommand)
+	skateparkCommand    = fromKit(cmdsk.SkateparkCommand)
+	skiCommand          = fromKit(cmdsk.SkiCommand)
+	skinmeshCommand     = fromKit(cmdsk.SkinmeshCommand)
+	skyboxCommand       = fromKit(cmdsk.SkyboxCommand)
+	snapCommand         = fromKit(cmdsn.SnapCommand)
+	solarfarmCommand    = fromKit(cmdso.SolarfarmCommand)
+	spaceCommand        = fromKit(cmdsp.SpaceCommand)
+	spaceportCommand    = fromKit(cmdsp.SpaceportCommand)
+	splineCommand       = fromKit(cmdsp.SplineCommand)
+	stableCommand       = fromKit(cmdst.StableCommand)
+	stadiumCommand      = fromKit(cmdst.StadiumCommand)
+	stairsCommand       = fromKit(cmdst.StairsCommand)
+	stallCommand        = fromKit(cmdst.StallCommand)
+	starshipCommand     = fromKit(cmdst.StarshipCommand)
+	streetCommand       = fromKit(cmdst.StreetCommand)
+	submarineCommand    = fromKit(cmdsu.SubmarineCommand)
+	subwayCommand       = fromKit(cmdsu.SubwayCommand)
+	surfacetypeCommand  = fromKit(cmdsu.SurfacetypeCommand)
+	sushiCommand        = fromKit(cmdsu.SushiCommand)
+	swampCommand        = fromKit(cmdsw.SwampCommand)
 	tailorCommand       = fromKit(cmdt.TailorCommand)
 	tanneryCommand      = fromKit(cmdt.TanneryCommand)
 	tavernCommand       = fromKit(cmdt.TavernCommand)
