@@ -2464,7 +2464,7 @@ kiln texseamless [flags]
 
 ## kiln texmip
 
-Generate mipmap chains and preview strips with sRGB-linear filtering, normal renormalization, and alpha-cutout preservation.
+Generate mipmap chains, preview strips and block-compressed KTX2 or DDS textures with sRGB-linear filtering, normal renormalization, and alpha-cutout preservation.
 
 ```sh
 kiln texmip [flags]
@@ -2474,20 +2474,24 @@ kiln texmip [flags]
 | --- | --- | --- |
 | `-alpha-cutout threshold` |  | preserve alpha-test coverage fraction at this threshold in \[0, 1\] (0 disables) |
 | `-channel channel` | `g` | channel holding roughness with -roughness-from-normal: r, g (glTF metallic-roughness and ORM), b or a |
+| `-dds file` |  | output .dds file holding the chain in -format, a BC format; with a DX10 header for BC4, BC5, BC7 and sRGB |
 | `-filter filter` | `box` | downsampling filter: box, bilinear, or lanczos |
+| `-format format` |  | block format of -o and -dds: bc1, bc3, bc4, bc5, bc7, etc2, etc2-rgba, eac-r11, eac-rg11, astc4x4; BC4 and EAC R11 store red, BC5 and EAC RG11 red and green, and these four are linear only (default -role's format, else UASTC for -o) |
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-levels levels` |  | maximum number of mip levels to generate (0 = full chain) |
 | `-min-size pixels` | `1` | stop once both width and height are \<= pixels (>= 1) |
 | `-normal-map` |  | treat input as tangent-space normal map and renormalize each mip pixel to unit length |
-| `-o file` |  | output .ktx2 file holding the whole chain as Basis Universal UASTC, linear unless -srgb applies; needs the full chain (default -min-size and -max-levels) |
-| `-out-dir directory` |  | output directory for generated mipmap PNG levels (required without -o) |
+| `-o file` |  | output .ktx2 file holding the chain in -format, or without one as Basis Universal UASTC, which needs the full chain (default -min-size and -max-levels); sRGB when -srgb applies |
+| `-out-dir directory` |  | output directory for generated mipmap PNG levels (required without -o or -dds) |
 | `-prefix prefix` | `mip_` | filename prefix for output levels (\<prefix>0.png, \<prefix>1.png, ...) |
+| `-role role` |  | texture role choosing -format for -target and the filtering: color (BC7 or ASTC 4x4, sRGB), normal (BC5 or EAC RG11, -normal-map), mask (BC4 or EAC R11, red, linear) or data (BC7 or ASTC 4x4, linear); flags given explicitly win |
 | `-roughness-from-normal file` |  | tangent-space normal map file whose variance over each texel's footprint raises the roughness of every level after the first (Toksvig variance added to GGX alpha squared), so shiny normal-mapped surfaces stop shimmering at a distance; the input is filtered as linear data and its OpenGL or DirectX green convention gives the same result |
 | `-smoothness` |  | with -roughness-from-normal, the channel holds smoothness (1 - roughness), as Unity mask maps do |
 | `-srgb` | `true` | convert RGB from sRGB to linear light before downsampling and back to sRGB (ignored with -normal-map) |
 | `-strength k` | `1` | with -roughness-from-normal, scale of the variance added to alpha squared (k, >= 0) |
 | `-strip file` |  | optional output PNG file packing all mip levels side-by-side horizontally |
+| `-target platform` | `desktop` | platform of -role's format: desktop or mobile |
 | `-wrap` | `true` | wrap coordinates toroidally at texture borders for tileable textures |
 
 ## kiln texroughness

@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/nsgo-dev/game/pkg/ktx2"
 )
 
 // TexMipOptions configures mipmap pyramid generation.
@@ -23,7 +25,10 @@ type TexMipOptions struct {
 	MaxLevels   int     // maximum number of mip levels to generate (0 = full chain)
 	Prefix      string  // filename prefix for written levels (default "mip_")
 	StripPath   string  // optional PNG path packing all levels side-by-side horizontally
-	KTX2Path    string  // optional KTX2 path holding the whole chain as UASTC, which must reach 1x1 (TexMipFile only)
+	KTX2Path    string  // optional KTX2 path holding the chain as UASTC, which must then reach 1x1, or in Format (TexMipFile only)
+	DDSPath     string  // optional DDS path holding the chain in Format, a BC format (TexMipFile only)
+	// Format is a block format of TexBlockFormats for KTX2Path and DDSPath, sRGB when SRGB applies; empty writes KTX2Path as UASTC (TexMipFile only).
+	Format string
 
 	// RoughnessFromNormal names a normal map whose variance raises the roughness channel of every level after the first (ApplySpecularAA); the input is then filtered as linear data, ignoring SRGB (TexMipFile only).
 	RoughnessFromNormal string
@@ -54,6 +59,8 @@ type TexMipLevel struct {
 	// RoughnessRaise is the mean and RoughnessRaiseMax the largest roughness increase over the level's texels with RoughnessFromNormal.
 	RoughnessRaise    float64 `json:"roughnessRaise,omitempty"`
 	RoughnessRaiseMax float64 `json:"roughnessRaiseMax,omitempty"`
+	// PSNR compares the level written to KTX2 or DDS, decoded, with the level before compression.
+	PSNR *TexChannelPSNR `json:"psnr,omitempty"`
 }
 
 // TexMipReport summarizes a generated mipmap chain.
@@ -67,6 +74,10 @@ type TexMipReport struct {
 	SRGB      bool   `json:"srgb"`
 	NormalMap bool   `json:"normalMap"`
 	KTX2      string `json:"ktx2,omitempty"`
+	DDS       string `json:"dds,omitempty"`
+	// Format is the block format of the KTX2 or DDS output (uastc for the default KTX2), and MinPSNR the lowest channel PSNR of its first level.
+	Format  string  `json:"format,omitempty"`
+	MinPSNR float64 `json:"minPSNR,omitempty"`
 	// RoughnessFromNormal and RoughnessChannel (r, g, b or a) echo the specular anti-aliasing inputs.
 	RoughnessFromNormal string        `json:"roughnessFromNormal,omitempty"`
 	RoughnessChannel    string        `json:"roughnessChannel,omitempty"`
@@ -196,7 +207,7 @@ func TexMipFile(inPath, outDir string, opts TexMipOptions) (TexMipReport, error)
 		return TexMipReport{}, fmt.Errorf("media: input path is empty")
 	}
 	ktx2Path := strings.TrimSpace(opts.KTX2Path)
-	if strings.TrimSpace(outDir) == "" && ktx2Path == "" {
+	if strings.TrimSpace(outDir) == "" && ktx2Path == "" && strings.TrimSpace(opts.DDSPath) == "" {
 		return TexMipReport{}, fmt.Errorf("media: output directory is empty")
 	}
 	normalPath := strings.TrimSpace(opts.RoughnessFromNormal)
@@ -248,15 +259,8 @@ func TexMipFile(inPath, outDir string, opts TexMipOptions) (TexMipReport, error)
 			}
 		}
 	}
-	if ktx2Path != "" {
-		data, err := EncodeBasisKTX2Levels(mips, report.SRGB)
-		if err != nil {
-			return TexMipReport{}, fmt.Errorf("media: %s: %w (KTX2 needs the full chain: min-size 1 and no max-levels)", ktx2Path, err)
-		}
-		if err := WriteFile(ktx2Path, data); err != nil {
-			return TexMipReport{}, err
-		}
-		report.KTX2 = ktx2Path
+	if err := tmipWriteCompressed(mips, &report, ktx2Path, strings.TrimSpace(opts.DDSPath), strings.TrimSpace(opts.Format)); err != nil {
+		return TexMipReport{}, err
 	}
 
 	stripPath := strings.TrimSpace(opts.StripPath)
@@ -274,6 +278,74 @@ func TexMipFile(inPath, outDir string, opts TexMipOptions) (TexMipReport, error)
 	report.Input = inPath
 	report.OutDir = outDir
 	return report, nil
+}
+
+// tmipWriteCompressed writes the chain to the KTX2 and DDS paths that are set, in format or, for KTX2 alone without one, UASTC, and records each level's PSNR.
+func tmipWriteCompressed(mips []*image.NRGBA, report *TexMipReport, ktx2Path, ddsPath, format string) error {
+	if ktx2Path == "" && ddsPath == "" {
+		if format != "" {
+			return fmt.Errorf("media: block format %s needs a KTX2 or DDS output", format)
+		}
+		return nil
+	}
+	type output struct {
+		path string
+		data []byte
+	}
+	var (
+		psnr []TexChannelPSNR
+		outs []output
+	)
+	if format == "" {
+		if ddsPath != "" {
+			return fmt.Errorf("media: %s: DDS output needs a BC block format", ddsPath)
+		}
+		enc, err := EncodeBasisKTX2Levels(mips, report.SRGB)
+		if err != nil {
+			return fmt.Errorf("media: %s: %w (KTX2 needs the full chain: min-size 1 and no max-levels)", ktx2Path, err)
+		}
+		for i, m := range mips {
+			dec, err := ktx2.DecodeRGBA(enc, i)
+			if err != nil {
+				return fmt.Errorf("media: %s: decode level %d: %w", ktx2Path, i, err)
+			}
+			psnr = append(psnr, texChannelPSNR(m, dec, "rgba"))
+		}
+		format = string(ktx2.FormatUASTC)
+		outs = append(outs, output{ktx2Path, enc})
+	} else {
+		levels, err := TexCompressLevels(mips, format, report.SRGB)
+		if err != nil {
+			return err
+		}
+		for _, l := range levels {
+			psnr = append(psnr, l.PSNR)
+		}
+		if ddsPath != "" {
+			data, err := EncodeBlockDDS(levels, format, report.SRGB)
+			if err != nil {
+				return fmt.Errorf("media: %s: %w", ddsPath, err)
+			}
+			outs = append(outs, output{ddsPath, data})
+		}
+		if ktx2Path != "" {
+			data, err := EncodeBlockKTX2(levels, format, report.SRGB)
+			if err != nil {
+				return fmt.Errorf("media: %s: %w", ktx2Path, err)
+			}
+			outs = append(outs, output{ktx2Path, data})
+		}
+	}
+	for _, o := range outs {
+		if err := WriteFile(o.path, o.data); err != nil {
+			return err
+		}
+	}
+	for i := range psnr {
+		report.Levels[i].PSNR = &psnr[i]
+	}
+	report.KTX2, report.DDS, report.Format, report.MinPSNR = ktx2Path, ddsPath, format, psnr[0].Min()
+	return nil
 }
 
 func tmipDecodeFile(path string) (image.Image, error) {

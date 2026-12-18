@@ -215,3 +215,66 @@ func TestTexMipRoughnessFromNormal(t *testing.T) {
 		}
 	}
 }
+
+func TestTexMipBlockFormatsAndRoles(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "in.png")
+	tmipWriteTestPNG(t, inPath, 16, 16)
+	run := func(args ...string) (tmipResult, int, string) {
+		var stdout, stderr bytes.Buffer
+		code := Run(append([]string{"texmip", "-in", inPath, "-json"}, args...), strings.NewReader(""), &stdout, &stderr)
+		var doc tmipResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal %v: %v\n%s", args, err, stdout.String())
+		}
+		return doc, code, stdout.String()
+	}
+
+	dds, ktx := filepath.Join(dir, "n.dds"), filepath.Join(dir, "n.ktx2")
+	doc, code, out := run("-role", "normal", "-dds", dds, "-o", ktx)
+	if code != ExitOK || doc.Format != "bc5" || !doc.NormalMap || doc.SRGB || doc.DDS != dds || doc.KTX2 != ktx || doc.LevelCount != 5 {
+		t.Fatalf("normal role: code %d %s", code, out)
+	}
+	for _, l := range doc.Levels {
+		if l.PSNR == nil || l.PSNR.R == nil || l.PSNR.G == nil || l.PSNR.B != nil || l.PSNR.A != nil {
+			t.Fatalf("level %d PSNR %+v, want red and green", l.Level, l.PSNR)
+		}
+	}
+	if doc.MinPSNR <= 0 || doc.MinPSNR != min(*doc.Levels[0].PSNR.R, *doc.Levels[0].PSNR.G) {
+		t.Fatalf("minPSNR %v", doc.MinPSNR)
+	}
+	data, err := os.ReadFile(ktx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h, _, err := ktx2.DecodeHeader(data); err != nil || h.VkFormat != 141 || h.LevelCount != 5 {
+		t.Fatalf("bc5 KTX2 header %+v %v", h, err)
+	}
+
+	doc, code, out = run("-role", "color", "-target", "mobile", "-o", ktx, "-max-levels", "2")
+	if code != ExitOK || doc.Format != "astc4x4" || !doc.SRGB || doc.LevelCount != 2 {
+		t.Fatalf("mobile color role: code %d %s", code, out)
+	}
+	data, _ = os.ReadFile(ktx)
+	if h, _, err := ktx2.DecodeHeader(data); err != nil || h.VkFormat != 158 || h.LevelCount != 2 {
+		t.Fatalf("astc KTX2 header %+v %v", h, err)
+	}
+
+	// A linear-only format turns the default -srgb off; DDS refuses formats it cannot hold.
+	if doc, code, out = run("-format", "bc4", "-dds", dds); code != ExitOK || doc.SRGB || doc.Format != "bc4" {
+		t.Fatalf("bc4: code %d %s", code, out)
+	}
+	for _, args := range [][]string{
+		{"-format", "etc2", "-dds", dds},
+		{"-dds", dds},
+		{"-format", "bc5", "-srgb", "-o", ktx},
+		{"-format", "bc9", "-o", ktx},
+		{"-role", "albedo", "-o", ktx},
+		{"-target", "mobile", "-o", ktx},
+		{"-format", "bc7", "-out-dir", dir},
+	} {
+		if _, code, out := run(args...); code == ExitOK {
+			t.Errorf("%v succeeded: %s", args, out)
+		}
+	}
+}
