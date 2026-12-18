@@ -1,0 +1,153 @@
+package mesha
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// meshaltarCommand generates procedural RPG temple altars, enchanting pedestals,
+// gothic shrines, runic slabs, and wayside offering tables.
+var MeshaltarCommand = &clikit.Command{
+	Name:    "meshaltar",
+	Summary: "Generate procedural RPG temple altars, enchanting pedestals, gothic shrines and runic slabs",
+	Define:  maltDefine,
+}
+
+type maltResult struct {
+	clikit.Result
+	Style       author.MeshAltarStyle `json:"style"`
+	Width       float64               `json:"width"`
+	Depth       float64               `json:"depth"`
+	Height      float64               `json:"height"`
+	Steps       bool                  `json:"steps"`
+	Candles     bool                  `json:"candles"`
+	Glow        bool                  `json:"glow"`
+	StoneColor  string                `json:"stoneColor"`
+	ClothColor  string                `json:"clothColor"`
+	AccentColor string                `json:"accentColor"`
+	Seed        int64                 `json:"seed"`
+	File        string                `json:"file"`
+	Bytes       int                   `json:"bytes"`
+	Meshes      int                   `json:"meshes"`
+	Materials   []string              `json:"materials"`
+	Vertices    int                   `json:"vertices"`
+	Triangles   int                   `json:"triangles"`
+	Bounds      scene.Box             `json:"bounds"`
+	HasUVs      bool                  `json:"hasUVs"`
+	HasTangents bool                  `json:"hasTangents"`
+	HasEmissive bool                  `json:"hasEmissive"`
+}
+
+func maltDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	var (
+		style       string
+		width       float64
+		depth       float64
+		height      float64
+		steps       bool
+		candles     bool
+		glow        bool
+		stoneColor  string
+		clothColor  string
+		accentColor string
+		seed        int64
+		out         string
+		asJSON      bool
+	)
+
+	fs.StringVar(&style, "style", string(author.DefaultMeshAltarStyle),
+		fmt.Sprintf("altar preset `style`: %s", strings.Join(author.MeshAltarStyleNames(), ", ")))
+	fs.Float64Var(&width, "width", author.DefaultMeshAltarWidth, "overall altar width in `metres`")
+	fs.Float64Var(&depth, "depth", author.DefaultMeshAltarDepth, "overall altar depth in `metres`")
+	fs.Float64Var(&height, "height", author.DefaultMeshAltarHeight, "overall altar height in `metres`")
+	fs.BoolVar(&steps, "steps", true, "add a stepped stone dais base underneath the altar")
+	fs.BoolVar(&candles, "candles", true, "add wax pillar candles with flame tips at the altar corners")
+	fs.BoolVar(&glow, "glow", true, "enable emissive glow on runes, flames and arcane focus")
+	fs.StringVar(&stoneColor, "stone-color", author.DefaultMeshAltarStoneColor, "primary carved stone hex `color` (#RRGGBB)")
+	fs.StringVar(&clothColor, "cloth-color", author.DefaultMeshAltarClothColor, "altar cloth or offering wood hex `color` (#RRGGBB)")
+	fs.StringVar(&accentColor, "accent-color", author.DefaultMeshAltarAccentColor, "trim metal and emissive glow hex `color` (#RRGGBB)")
+	fs.Int64Var(&seed, "seed", author.DefaultMeshAltarSeed, "deterministic RNG `seed` for stone and candle variation")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return clikit.Usagef("meshaltar takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return clikit.Usagef("meshaltar needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return clikit.Usagef("-o must end in .glb, got %q", out)
+		}
+		if width <= 0 {
+			return clikit.Usagef("-width must be positive, got %v", width)
+		}
+		if depth <= 0 {
+			return clikit.Usagef("-depth must be positive, got %v", depth)
+		}
+		if height <= 0 {
+			return clikit.Usagef("-height must be positive, got %v", height)
+		}
+
+		opts := author.MeshAltarOptions{
+			Style:       author.MeshAltarStyle(style),
+			Width:       width,
+			Depth:       depth,
+			Height:      height,
+			Steps:       &steps,
+			Candles:     &candles,
+			Glow:        &glow,
+			StoneColor:  stoneColor,
+			ClothColor:  clothColor,
+			AccentColor: accentColor,
+			Seed:        seed,
+		}
+
+		report, nBytes, err := author.WriteMeshAltarGLB(out, opts)
+		if err != nil {
+			return clikit.Usagef("%v", err)
+		}
+
+		doc := maltResult{
+			Result: clikit.Result{
+				Version:     clikit.JSONVersion,
+				Command:     "meshaltar",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Style:       report.Style,
+			Width:       report.Width,
+			Depth:       report.Depth,
+			Height:      report.Height,
+			Steps:       report.Steps,
+			Candles:     report.Candles,
+			Glow:        report.Glow,
+			StoneColor:  report.StoneColor,
+			ClothColor:  report.ClothColor,
+			AccentColor: report.AccentColor,
+			Seed:        report.Seed,
+			File:        out,
+			Bytes:       nBytes,
+			Meshes:      report.Meshes,
+			Materials:   report.Materials,
+			Vertices:    report.Vertices,
+			Triangles:   report.Triangles,
+			Bounds:      report.Bounds,
+			HasUVs:      report.HasUVs,
+			HasTangents: report.HasTangents,
+			HasEmissive: report.HasEmissive,
+		}
+		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated %s altar (%.2fx%.2fx%.2fm, seed %d, %d verts, %d tris) -> %s (%d bytes)\n",
+				report.Style, report.Width, report.Depth, report.Height, report.Seed, report.Vertices, report.Triangles, out, nBytes)
+		})
+	}
+}

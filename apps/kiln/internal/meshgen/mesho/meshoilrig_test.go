@@ -1,0 +1,119 @@
+package mesho
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+)
+
+func TestMeshOilrigCLIOperations(t *testing.T) {
+	dir := t.TempDir()
+	outOffshore := filepath.Join(dir, "offshore.glb")
+
+	// JSON run for offshore drilling platform.
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{
+		"meshoilrig",
+		"-preset", "offshore",
+		"-length", "38",
+		"-width", "28",
+		"-deck-height", "18",
+		"-derrick-height", "26",
+		"-legs", "4",
+		"-flare=true",
+		"-helipad=true",
+		"-segments", "14",
+		"-steel-color", "#58636d",
+		"-hull-color", "#b83228",
+		"-deck-color", "#6b7278",
+		"-warning-color", "#e8b21a",
+		"-flame-color", "#ff6a18",
+		"-seed", "7",
+		"-json",
+		"-o", outOffshore,
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshoilrig offshore exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc moilResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "meshoilrig" || doc.Output != outOffshore ||
+		doc.Preset != "offshore" || doc.Legs != 4 || !doc.Flare || !doc.Helipad ||
+		doc.Segments != 14 || doc.Submeshes != 5 || !doc.HasEmissive ||
+		doc.Vertices <= 0 || doc.Triangles <= 0 {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+	if math.Abs(doc.BoundsMin[1]) > 1e-4 || doc.BoundsMax[1] <= 30 {
+		t.Fatalf("unexpected bounds: min=%v max=%v", doc.BoundsMin, doc.BoundsMax)
+	}
+
+	data, err := os.ReadFile(outOffshore)
+	if err != nil {
+		t.Fatalf("read output glb: %v", err)
+	}
+	g, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load failed: %v", err)
+	}
+	if len(g.Materials) != 5 {
+		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
+	}
+
+	// Plain text run for pumpjack preset.
+	outPumpjack := filepath.Join(dir, "pumpjack.glb")
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{
+		"meshoilrig",
+		"-preset", "pumpjack",
+		"-flare=false",
+		"-o", outPumpjack,
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshoilrig pumpjack exit %d, stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), outPumpjack) ||
+		!strings.Contains(stdout.String(), "preset=pumpjack") ||
+		!strings.Contains(stdout.String(), "flare=false") {
+		t.Fatalf("unexpected plain stdout: %q", stdout.String())
+	}
+}
+
+func TestMeshOilrigCLIUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "out.glb")
+
+	cases := [][]string{
+		{"meshoilrig"},
+		{"meshoilrig", "extra.glb", "-o", outPath},
+		{"meshoilrig", "-preset", "unknown", "-o", outPath},
+		{"meshoilrig", "-length", "-1", "-o", outPath},
+		{"meshoilrig", "-width", "-2", "-o", outPath},
+		{"meshoilrig", "-deck-height", "-3", "-o", outPath},
+		{"meshoilrig", "-derrick-height", "-4", "-o", outPath},
+		{"meshoilrig", "-legs", "2", "-o", outPath},
+		{"meshoilrig", "-legs", "9", "-o", outPath},
+		{"meshoilrig", "-segments", "5", "-o", outPath},
+		{"meshoilrig", "-segments", "33", "-o", outPath},
+	}
+
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+
+	// Invalid hex color fails in author layer (ExitFailed).
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshoilrig", "-steel-color", "notacolor", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		t.Fatalf("bad steel-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	}
+}
