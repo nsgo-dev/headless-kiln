@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// EncodeUSDA serializes every visible drawable in b to a Universal Scene Description text layer the way Blender's USD export writes one for real-time pipelines: metres with Y up, an Xform per node leading to geometry with each rigid drawable's parts merged into one Mesh in its node's frame (opts.Quads pairs written as four-vertex faces), a GeomSubset per material, UsdPreviewSurface materials and, for skinned parts, a SkelRoot per skin holding its Skeleton and meshes with their blend shapes. opts.Animation, when set, is written as time samples at opts.FPS: a SkelAnimation per skin it moves and translate, orient and scale ops on the rigid nodes it moves. opts.Cameras of that clip become Camera prims (writeCameras). The material maps are returned as PNG files to write beside the layer, named opts.Sidecar+"_"+material+"_"+map+".png".
+// EncodeUSDA serializes every visible drawable in b to a Universal Scene Description text layer the way Blender's USD export writes one for real-time pipelines: metres with Y up, an Xform per node leading to geometry with each rigid drawable's parts merged into one Mesh in its node's frame (opts.Quads pairs written as four-vertex faces), a GeomSubset per material, UsdPreviewSurface materials, a MaterialX network in the mtlx render context instead or beside them as opts.USDMaterial asks (written inline as UsdShade prims, so no MaterialX file-format plugin is needed to read it) and, for skinned parts, a SkelRoot per skin holding its Skeleton and meshes with their blend shapes. opts.Animation, when set, is written as time samples at opts.FPS: a SkelAnimation per skin it moves and translate, orient and scale ops on the rigid nodes it moves. opts.Cameras of that clip become Camera prims (writeCameras). The material maps are returned as PNG files to write beside the layer, named opts.Sidecar+"_"+material+"_"+map+".png".
 // Returns the layer bytes, those files and the total exported triangle count.
 func EncodeUSDA(b *scenemodel.Built, opts SolidOptions) ([]byte, []MeshFile, int, error) {
 	prefix := opts.Sidecar
@@ -107,6 +107,12 @@ type usdStage struct {
 func encodeUSD(b *scenemodel.Built, opts SolidOptions, texDir string) ([]byte, []MeshFile, int, error) {
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
+	}
+	if opts.USDMaterial != "" && !slices.Contains(USDMaterialModes, opts.USDMaterial) {
+		return nil, nil, 0, fmt.Errorf("scene: USD material mode %q must be one of %s", opts.USDMaterial, strings.Join(USDMaterialModes, ", "))
+	}
+	if MtlxShaderDef(opts.MtlxShader) == "" {
+		return nil, nil, 0, fmt.Errorf("scene: MaterialX shader %q must be one of %s", opts.MtlxShader, strings.Join(MtlxShaders, ", "))
 	}
 	s := &usdStage{
 		b: b, opts: opts, texDir: texDir,
@@ -950,141 +956,160 @@ type usdTexMap struct {
 }
 
 func (s *usdStage) writeMaterials() {
+	mode := s.opts.USDMaterial
+	preview := mode == "" || mode == USDMaterialPreview || mode == USDMaterialBoth
+	md := mtlxModels[mtlxShader(s.opts.MtlxShader)]
 	s.open("def Scope", "Materials")
 	for _, um := range s.mats {
-		m := um.mat
 		path := "/" + s.root + "/Materials/" + um.name
 		s.open("def Material", um.name)
-		s.line("token outputs:surface.connect = <%s/PreviewSurface.outputs:surface>", path)
-		var maps []usdTexMap
-		add := func(slot, cs string, t *scenemodel.Texture, scale, bias [4]float32) bool {
-			if t == nil || t.Image == nil {
-				return false
-			}
-			maps = append(maps, usdTexMap{slot: slot, colorSpace: cs, tex: t, scale: scale, bias: bias})
-			return true
+		if preview {
+			s.line("token outputs:surface.connect = <%s/PreviewSurface.outputs:surface>", path)
 		}
-		bc := m.BaseColor
-		hasBase := add("baseColor", "sRGB", m.BaseColorTexture, [4]float32{bc.X, bc.Y, bc.Z, bc.W}, [4]float32{})
-		vertexColored := !hasBase && s.vcMats[um.id]
-		hasMR := add("metallicRoughness", "raw", m.MetallicRoughnessTexture, [4]float32{1, m.Roughness, m.Metallic, 1}, [4]float32{})
-		hasRough := !hasMR && add("roughness", "raw", m.RoughnessTexture, [4]float32{m.Roughness, m.Roughness, m.Roughness, 1}, [4]float32{})
-		ns := m.NormalScale
-		hasNormal := add("normal", "raw", m.NormalTexture, [4]float32{2 * ns, 2 * ns, 2, 1}, [4]float32{-ns, -ns, -1, 0})
-		os := m.OcclusionStrength
-		hasOcc := add("occlusion", "raw", m.OcclusionTexture, [4]float32{os, os, os, 1}, [4]float32{1 - os, 1 - os, 1 - os, 0})
-		e := m.Emissive
-		hasEmit := add("emissive", "sRGB", m.EmissiveTexture, [4]float32{e.X, e.Y, e.Z, 1}, [4]float32{})
-		tex := func(slot, out string) string { return path + "/" + slot + "Texture.outputs:" + out }
-
-		s.open("def Shader", "PreviewSurface")
-		s.line(`uniform token info:id = "UsdPreviewSurface"`)
-		if hasBase {
-			s.line("color3f inputs:diffuseColor.connect = <%s>", tex("baseColor", "rgb"))
-		} else if vertexColored {
-			s.line("color3f inputs:diffuseColor.connect = <%s/ColorReader.outputs:result>", path)
-		} else {
-			s.line("color3f inputs:diffuseColor = (%s, %s, %s)", usdFloat(bc.X), usdFloat(bc.Y), usdFloat(bc.Z))
+		if mode == USDMaterialMaterialX || mode == USDMaterialBoth {
+			s.line("token outputs:mtlx:surface.connect = <%s/MtlxSurface.outputs:out>", path)
 		}
-		switch {
-		case hasEmit:
-			s.line("color3f inputs:emissiveColor.connect = <%s>", tex("emissive", "rgb"))
-		case e != (math3d.Vec3{}):
-			s.line("color3f inputs:emissiveColor = %s", usdVec3(e))
+		if preview {
+			s.writePreviewSurface(um, path)
 		}
-		if m.IOR != 0 {
-			s.line("float inputs:ior = %s", usdFloat(m.IOR))
-		}
-		if hasMR {
-			s.line("float inputs:metallic.connect = <%s>", tex("metallicRoughness", "b"))
-		} else {
-			s.line("float inputs:metallic = %s", usdFloat(m.Metallic))
-		}
-		if hasNormal {
-			s.line("normal3f inputs:normal.connect = <%s>", tex("normal", "rgb"))
-		}
-		if hasOcc {
-			s.line("float inputs:occlusion.connect = <%s>", tex("occlusion", "r"))
-		}
-		if m.AlphaMode != render3d.AlphaOpaque {
-			if hasBase {
-				s.line("float inputs:opacity.connect = <%s>", tex("baseColor", "a"))
-			} else if vertexColored {
-				s.line("float inputs:opacity.connect = <%s/OpacityReader.outputs:result>", path)
-			} else {
-				s.line("float inputs:opacity = %s", usdFloat(bc.W))
-			}
-			if m.AlphaMode == render3d.AlphaMask {
-				s.line("float inputs:opacityThreshold = %s", usdFloat(m.AlphaCutoff))
-			}
-		}
-		switch {
-		case hasMR:
-			s.line("float inputs:roughness.connect = <%s>", tex("metallicRoughness", "g"))
-		case hasRough:
-			s.line("float inputs:roughness.connect = <%s>", tex("roughness", "r"))
-		default:
-			s.line("float inputs:roughness = %s", usdFloat(m.Roughness))
-		}
-		s.line("int inputs:useSpecularWorkflow = 0")
-		s.line("token outputs:surface")
-		s.close()
-		if vertexColored {
-			s.open("def Shader", "ColorReader")
-			s.line(`uniform token info:id = "UsdPrimvarReader_float3"`)
-			s.line(`string inputs:varname = "displayColor"`)
-			s.line("float3 outputs:result")
-			s.close()
-			if m.AlphaMode != render3d.AlphaOpaque {
-				s.open("def Shader", "OpacityReader")
-				s.line(`uniform token info:id = "UsdPrimvarReader_float"`)
-				s.line(`string inputs:varname = "displayOpacity"`)
-				s.line("float outputs:result")
-				s.close()
-			}
-		}
-
-		if len(maps) > 0 {
-			s.open("def Shader", "TexCoordReader")
-			s.line(`uniform token info:id = "UsdPrimvarReader_float2"`)
-			s.line(`string inputs:varname = "st"`)
-			s.line("float2 outputs:result")
-			s.close()
-			st := path + "/TexCoordReader.outputs:result"
-			if uv := m.UVTransform; uv != (render3d.UVTransform{}) && uv != render3d.IdentityUVTransform() {
-				// glTF's uv*scale+offset in the flipped V of st: v' = 1 - (1-v')*sy - oy.
-				s.open("def Shader", "UVTransform")
-				s.line(`uniform token info:id = "UsdTransform2d"`)
-				s.line("float2 inputs:in.connect = <%s>", st)
-				s.line("float2 inputs:scale = (%s, %s)", usdFloat(uv.Scale[0]), usdFloat(uv.Scale[1]))
-				s.line("float2 inputs:translation = (%s, %s)", usdFloat(uv.Offset[0]), usdFloat(1-uv.Scale[1]-uv.Offset[1]))
-				s.line("float2 outputs:result")
-				s.close()
-				st = path + "/UVTransform.outputs:result"
-			}
-			for _, tm := range maps {
-				s.open("def Shader", tm.slot+"Texture")
-				s.line(`uniform token info:id = "UsdUVTexture"`)
-				if tm.bias != ([4]float32{}) {
-					s.line("float4 inputs:bias = %s", usdVec4(tm.bias))
-				}
-				s.line("asset inputs:file = @%s@", s.texture(um.name, tm.slot, tm.tex))
-				s.line("float4 inputs:scale = %s", usdVec4(tm.scale))
-				s.line("token inputs:sourceColorSpace = %q", tm.colorSpace)
-				s.line("float2 inputs:st.connect = <%s>", st)
-				s.line("token inputs:wrapS = %q", usdWrap(tm.tex.Sampler.AddressU))
-				s.line("token inputs:wrapT = %q", usdWrap(tm.tex.Sampler.AddressV))
-				s.line("float outputs:a")
-				s.line("float outputs:b")
-				s.line("float outputs:g")
-				s.line("float outputs:r")
-				s.line("float3 outputs:rgb")
-				s.close()
-			}
+		if mode == USDMaterialMaterialX || mode == USDMaterialBoth {
+			mm := s.mtlxMaterial(um)
+			s.writeMtlx(path, buildMtlx(&mm, md))
 		}
 		s.close()
 	}
 	s.close()
+}
+
+// writePreviewSurface writes the UsdPreviewSurface network of material um, whose prim is path.
+func (s *usdStage) writePreviewSurface(um usdMaterial, path string) {
+	m := um.mat
+	var maps []usdTexMap
+	add := func(slot, cs string, t *scenemodel.Texture, scale, bias [4]float32) bool {
+		if t == nil || t.Image == nil {
+			return false
+		}
+		maps = append(maps, usdTexMap{slot: slot, colorSpace: cs, tex: t, scale: scale, bias: bias})
+		return true
+	}
+	bc := m.BaseColor
+	hasBase := add("baseColor", "sRGB", m.BaseColorTexture, [4]float32{bc.X, bc.Y, bc.Z, bc.W}, [4]float32{})
+	vertexColored := !hasBase && s.vcMats[um.id]
+	hasMR := add("metallicRoughness", "raw", m.MetallicRoughnessTexture, [4]float32{1, m.Roughness, m.Metallic, 1}, [4]float32{})
+	hasRough := !hasMR && add("roughness", "raw", m.RoughnessTexture, [4]float32{m.Roughness, m.Roughness, m.Roughness, 1}, [4]float32{})
+	ns := m.NormalScale
+	hasNormal := add("normal", "raw", m.NormalTexture, [4]float32{2 * ns, 2 * ns, 2, 1}, [4]float32{-ns, -ns, -1, 0})
+	os := m.OcclusionStrength
+	hasOcc := add("occlusion", "raw", m.OcclusionTexture, [4]float32{os, os, os, 1}, [4]float32{1 - os, 1 - os, 1 - os, 0})
+	e := m.Emissive
+	hasEmit := add("emissive", "sRGB", m.EmissiveTexture, [4]float32{e.X, e.Y, e.Z, 1}, [4]float32{})
+	tex := func(slot, out string) string { return path + "/" + slot + "Texture.outputs:" + out }
+
+	s.open("def Shader", "PreviewSurface")
+	s.line(`uniform token info:id = "UsdPreviewSurface"`)
+	if hasBase {
+		s.line("color3f inputs:diffuseColor.connect = <%s>", tex("baseColor", "rgb"))
+	} else if vertexColored {
+		s.line("color3f inputs:diffuseColor.connect = <%s/ColorReader.outputs:result>", path)
+	} else {
+		s.line("color3f inputs:diffuseColor = (%s, %s, %s)", usdFloat(bc.X), usdFloat(bc.Y), usdFloat(bc.Z))
+	}
+	switch {
+	case hasEmit:
+		s.line("color3f inputs:emissiveColor.connect = <%s>", tex("emissive", "rgb"))
+	case e != (math3d.Vec3{}):
+		s.line("color3f inputs:emissiveColor = %s", usdVec3(e))
+	}
+	if m.IOR != 0 {
+		s.line("float inputs:ior = %s", usdFloat(m.IOR))
+	}
+	if hasMR {
+		s.line("float inputs:metallic.connect = <%s>", tex("metallicRoughness", "b"))
+	} else {
+		s.line("float inputs:metallic = %s", usdFloat(m.Metallic))
+	}
+	if hasNormal {
+		s.line("normal3f inputs:normal.connect = <%s>", tex("normal", "rgb"))
+	}
+	if hasOcc {
+		s.line("float inputs:occlusion.connect = <%s>", tex("occlusion", "r"))
+	}
+	if m.AlphaMode != render3d.AlphaOpaque {
+		if hasBase {
+			s.line("float inputs:opacity.connect = <%s>", tex("baseColor", "a"))
+		} else if vertexColored {
+			s.line("float inputs:opacity.connect = <%s/OpacityReader.outputs:result>", path)
+		} else {
+			s.line("float inputs:opacity = %s", usdFloat(bc.W))
+		}
+		if m.AlphaMode == render3d.AlphaMask {
+			s.line("float inputs:opacityThreshold = %s", usdFloat(m.AlphaCutoff))
+		}
+	}
+	switch {
+	case hasMR:
+		s.line("float inputs:roughness.connect = <%s>", tex("metallicRoughness", "g"))
+	case hasRough:
+		s.line("float inputs:roughness.connect = <%s>", tex("roughness", "r"))
+	default:
+		s.line("float inputs:roughness = %s", usdFloat(m.Roughness))
+	}
+	s.line("int inputs:useSpecularWorkflow = 0")
+	s.line("token outputs:surface")
+	s.close()
+	if vertexColored {
+		s.open("def Shader", "ColorReader")
+		s.line(`uniform token info:id = "UsdPrimvarReader_float3"`)
+		s.line(`string inputs:varname = "displayColor"`)
+		s.line("float3 outputs:result")
+		s.close()
+		if m.AlphaMode != render3d.AlphaOpaque {
+			s.open("def Shader", "OpacityReader")
+			s.line(`uniform token info:id = "UsdPrimvarReader_float"`)
+			s.line(`string inputs:varname = "displayOpacity"`)
+			s.line("float outputs:result")
+			s.close()
+		}
+	}
+
+	if len(maps) > 0 {
+		s.open("def Shader", "TexCoordReader")
+		s.line(`uniform token info:id = "UsdPrimvarReader_float2"`)
+		s.line(`string inputs:varname = "st"`)
+		s.line("float2 outputs:result")
+		s.close()
+		st := path + "/TexCoordReader.outputs:result"
+		if uv := m.UVTransform; uv != (render3d.UVTransform{}) && uv != render3d.IdentityUVTransform() {
+			// glTF's uv*scale+offset in the flipped V of st: v' = 1 - (1-v')*sy - oy.
+			s.open("def Shader", "UVTransform")
+			s.line(`uniform token info:id = "UsdTransform2d"`)
+			s.line("float2 inputs:in.connect = <%s>", st)
+			s.line("float2 inputs:scale = (%s, %s)", usdFloat(uv.Scale[0]), usdFloat(uv.Scale[1]))
+			s.line("float2 inputs:translation = (%s, %s)", usdFloat(uv.Offset[0]), usdFloat(1-uv.Scale[1]-uv.Offset[1]))
+			s.line("float2 outputs:result")
+			s.close()
+			st = path + "/UVTransform.outputs:result"
+		}
+		for _, tm := range maps {
+			s.open("def Shader", tm.slot+"Texture")
+			s.line(`uniform token info:id = "UsdUVTexture"`)
+			if tm.bias != ([4]float32{}) {
+				s.line("float4 inputs:bias = %s", usdVec4(tm.bias))
+			}
+			s.line("asset inputs:file = @%s@", s.texture(um.name, tm.slot, tm.tex))
+			s.line("float4 inputs:scale = %s", usdVec4(tm.scale))
+			s.line("token inputs:sourceColorSpace = %q", tm.colorSpace)
+			s.line("float2 inputs:st.connect = <%s>", st)
+			s.line("token inputs:wrapS = %q", usdWrap(tm.tex.Sampler.AddressU))
+			s.line("token inputs:wrapT = %q", usdWrap(tm.tex.Sampler.AddressV))
+			s.line("float outputs:a")
+			s.line("float outputs:b")
+			s.line("float outputs:g")
+			s.line("float outputs:r")
+			s.line("float3 outputs:rgb")
+			s.close()
+		}
+	}
 }
 
 // texture returns the layer-relative file of t, encoding it as PNG the first time a material names it.

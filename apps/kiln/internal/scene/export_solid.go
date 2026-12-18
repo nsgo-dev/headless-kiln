@@ -39,6 +39,10 @@ type SolidOptions struct {
 	FPS       int
 	// Cameras are the cutscene cameras EncodeFBX writes as camera Models keyed in their clip's AnimationStack, and EncodeUSDA and EncodeUSDZ as Camera prims sampled with Animation when it is their clip.
 	Cameras []ExportCamera
+	// USDMaterial is what EncodeUSDA and EncodeUSDZ bind each material to: USDMaterialPreview (or empty) a UsdPreviewSurface on outputs:surface, USDMaterialMaterialX a MaterialX network on outputs:mtlx:surface, USDMaterialBoth both, the preview surface staying the fallback of renderers without MaterialX.
+	USDMaterial string
+	// MtlxShader is the surface shader of that MaterialX network: MtlxOpenPBR (or empty) or MtlxStandardSurface.
+	MtlxShader string
 }
 
 // unitScale converts metres to unit u.
