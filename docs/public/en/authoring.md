@@ -2180,6 +2180,20 @@ kiln damage crate.glb -stages 4 -missing 0.25 -export unity,unreal,godot -out-di
 - Decals need UVs that stay in [0, 1] and do not overlap, since a texel stamped once shows wherever the UVs repeat it; a material without such UVs is left without decals and warned about, so unwrap it first with `kiln uv -project smart`. Dents move vertices, so a model of a few large faces needs `kiln topo -op subdivide` before they show.
 - Each stage records its dent, decal coverage, the chunks gone by then and the `debris` that goes at it, with mass and centre, where a game spawns falling pieces when it swaps the model in. `-export` writes `<name>.damage.<engine>.json` with those in the engine's axes and units; for Unreal also a script that imports every stage as a Static Mesh tagged with its stage and health.
 
+### Physics props
+
+`kiln physprop` gives a prop's moving parts their runtime physics: each body's mass, centre of mass and inertia, and the hinges, sliders and fixed joints that hold doors, lids, drawers, drawbridges and signs to their frames, written into the `.glb` as [`KHR_physics_rigid_bodies`](https://github.com/KhronosGroup/glTF/pull/2424) with `<model>.physprop.json` beside it.
+
+```sh
+kiln physprop gate.glb -joint hinge:Door,to=Frame,axis=auto,limits=0,110 -mass Door=25 -engine unity,unreal,godot -o out/gate.glb
+```
+
+- Mass is volume times density: a material tagged by `kiln surfacetype` weighs its surface's density, the rest `-density`, and `-mass` sets a body's total instead. Parts that each close a solid weigh apart; open geometry falls back to its convex hull, with a warning.
+- The bodies are the jointed nodes, or with no joints every top-most node that draws a mesh; `-bodies` names them. A joint's `to` node that is no body becomes a static mesh collider, and no `to` holds the body to the world.
+- `axis=auto` reads a hinge from the node's bounding box: an upright slab at least as tall as wide is a door, hinged on the vertical edge away from its handle; a wider one is a sign hanging from its top edge; a flat one is a lid or trapdoor hinged on its back (-Z) edge. Positive angles open it, toward +Z or upward, and `confidence` is low for a door with no handle to tell its sides apart.
+- Each joint adds `<joint>_frame` and `<joint>_attach` nodes at the pivot with their X axis along the joint; colliders use their node's mesh, as a convex hull for bodies, so `KHR_implicit_shapes` is not needed. A model that already has the extension is refused.
+- `-engine unity` writes an editor script adding `Rigidbody`, `HingeJoint`, `ConfigurableJoint` and `FixedJoint` components, `unreal` a script setting mass overrides and placing `PhysicsConstraintActor`s, and `godot` a `.tscn` of `RigidBody3D` and joint nodes that move the imported nodes. Each sidecar's `manual` lists what its engine cannot take.
+
 ### Game import sidecars
 
 Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a game imports, through NSGo Game's `importsettings`, keeping what is already in it.
