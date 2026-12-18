@@ -304,3 +304,97 @@ func TestNavMeshDungeonDoorwaysConnectRooms(t *testing.T) {
 		}
 	}
 }
+
+func TestNavMeshClimbsGeneratedStairs(t *testing.T) {
+	// Stone has closed risers and box newels, metal open risers, tube rails and mid-rails; both have railings on both sides and treads whose nosing hangs over the tread below.
+	for _, style := range []string{StairsStyleStone, StairsStyleMetal} {
+		t.Run(style, func(t *testing.T) {
+			visual, _, st, err := BuildStairs(StairsSpec{Style: style, BottomLanding: 1, TopLanding: 1.2})
+			if err != nil {
+				t.Fatal(err)
+			}
+			in, err := NavMeshInputOf(visual)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The floor runs up to the stairs' footprint, as a level's floor does, so the landing's edges meet it.
+			end := st.ExitAnchor[2]
+			half := st.Width / 2
+			tris := in.Tris
+			tris = append(tris, navQuadTris(-3, -3, 3, 0, 0)...)
+			tris = append(tris, navQuadTris(-3, 0, -half, end, 0)...)
+			tris = append(tris, navQuadTris(half, 0, 3, end, 0)...)
+			nm, err := BuildNavMeshTriangles(tris, DefaultNavMeshOptions())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range st.StepCount {
+				y := float64(i+1) * st.RiserHeight
+				z := st.BottomLanding + (float64(i)+0.5)*st.TreadDepth
+				for _, x := range []float64{-0.6, 0, 0.6} {
+					if _, at := nm.Locate([3]float64{x, y + 0.05, z}); math.Abs(at[1]-y) > 1e-3 || math.Abs(at[0]-x) > 1e-6 || math.Abs(at[2]-z) > 1e-6 {
+						t.Errorf("tread %d at (%.2f, %.3f, %.3f) is not walkable: nearest %v", i, x, y, z, at)
+					}
+				}
+			}
+			start := [3]float64{0, 0, -1.5}
+			goal := [3]float64{0, st.Height, end - 0.6}
+			p := nm.FindPath(start, goal)
+			if !p.Found {
+				t.Fatalf("no path from the floor at %v up the stairs to %v", start, goal)
+			}
+			if last := p.Waypoints[len(p.Waypoints)-1]; math.Abs(last[1]-st.Height) > 1e-3 {
+				t.Errorf("path ends at %v, want the top landing at y=%.2f", last, st.Height)
+			}
+		})
+	}
+}
+
+func TestNavMeshFloorUnderRugTrim(t *testing.T) {
+	rug, _, err := BuildFurniture(FurnitureSpec{Piece: FurniturePieceRug, Seed: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := NavMeshInputOf(rug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lo, hi := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, tr := range in.Tris {
+		for _, v := range tr {
+			for k := range 3 {
+				lo[k], hi[k] = math.Min(lo[k], v[k]), math.Max(hi[k], v[k])
+			}
+		}
+	}
+	// A floor of 0.5 m tiles under the rug: the corners of the tiles at z = ±1 lie under the trim along the rug's ends, whose underside sits 14 mm up.
+	tris := in.Tris
+	for x := -3.0; x < 3; x += 0.5 {
+		for z := -3.0; z < 3; z += 0.5 {
+			tris = append(tris, navQuadTris(x, z, x+0.5, z+0.5, 0)...)
+		}
+	}
+	nm, err := BuildNavMeshTriangles(tris, DefaultNavMeshOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const margin = 0.02
+	for x := -2.95; x < 3; x += 0.1 {
+		for z := -2.95; z < 3; z += 0.1 {
+			if x > lo[0]-margin && x < hi[0]+margin && z > lo[2]-margin && z < hi[2]+margin {
+				continue
+			}
+			if _, at := nm.Locate([3]float64{x, 0, z}); math.Abs(at[1]) > 1e-6 || math.Abs(at[0]-x) > 1e-6 || math.Abs(at[2]-z) > 1e-6 {
+				t.Fatalf("floor at (%.2f, %.2f) beside the rug is not walkable: nearest %v", x, z, at)
+			}
+		}
+	}
+	// Under the trim the floor has no headroom; the rug's top is walked on instead.
+	trim := [3]float64{0, 0, hi[2] - 0.075 - 0.1}
+	if _, at := nm.Locate(trim); at[1] < 0.01 {
+		t.Errorf("floor under the rug's trim at %v is walkable: nearest %v", trim, at)
+	}
+	if _, at := nm.Locate([3]float64{0, hi[1], 0}); at[1] < 0.01 || math.Abs(at[0]) > 1e-6 || math.Abs(at[2]) > 1e-6 {
+		t.Errorf("rug top is not walkable: nearest %v", at)
+	}
+}

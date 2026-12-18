@@ -277,7 +277,7 @@ func buildNavMesh(inputTris [][3][3]float64, tags *NavAreaTags, opts NavMeshOpti
 	cosMaxSlope := math.Cos(cfg.MaxSlopeDeg * math.Pi / 180.0)
 	up := [3]float64{0, 1, 0}
 	headroomMax := cfg.AgentHeight - 1e-4
-	// headroomBlocked reports whether a surface other than skip lies less than an agent height above p. A walkable surface facing up less than a step above p is a ledge the agent steps onto through a step link, not a ceiling: p lies inside it, as a probe near a floor triangle's edge does under the skirting board where the floor meets a wall. The underside of anything over p still blocks, however low.
+	// headroomBlocked reports whether a surface other than skip lies less than an agent height above p. A walkable surface facing up less than a step above p is a ledge the agent steps onto through a step link, not a ceiling: p lies inside it, as a floor point does under the skirting board where the floor meets a wall. The underside of anything over p still blocks, however low.
 	headroomBlocked := func(p [3]float64, skip int32) bool {
 		if cfg.AgentHeight <= 0 || headroomMax <= 1e-3 {
 			return false
@@ -299,6 +299,63 @@ func buildNavMesh(inputTris [][3][3]float64, tags *NavAreaTags, opts NavMeshOpti
 		})
 		return hit
 	}
+	// headroomHoles returns, as counter-clockwise convex XZ loops, the parts of walkable triangle ti that headroomBlocked would reject: each surface over the triangle, projected to XZ, clipped to the triangle and to where its height above the triangle's plane lies in the blocking range. Headroom is judged at every point rather than at a few probes, so the strip a stair's nosing hangs over, a railing beside the treads or the lip of a rug cuts only what it covers instead of the whole triangle. The two heights are planes, so each range is a half-plane and every hole is convex.
+	headroomHoles := func(ti int) [][][2]float64 {
+		if cfg.AgentHeight <= 0 || headroomMax <= 1e-3 {
+			return nil
+		}
+		t := &validTris[ti]
+		lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+		hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+		for _, v := range t {
+			for k := range 3 {
+				lo[k], hi[k] = math.Min(lo[k], v[k]), math.Max(hi[k], v[k])
+			}
+		}
+		var over []int32
+		bvh.visit(func(blo, bhi [3]float64) bool {
+			return bhi[0] >= lo[0] && blo[0] <= hi[0] && bhi[2] >= lo[2] && blo[2] <= hi[2] && bhi[1] > lo[1] && blo[1] <= hi[1]+headroomMax
+		}, func(oi int32) bool {
+			if int(oi) != ti {
+				over = append(over, oi)
+			}
+			return true
+		})
+		slices.Sort(over)
+		base := navTriXZ(t)
+		gx, gz, c := navPlaneY(t, validNormals[ti])
+		var holes [][][2]float64
+		for _, oi := range over {
+			n := validNormals[oi]
+			if math.Abs(n[1]) < 1e-6 {
+				continue
+			}
+			o := &validTris[oi]
+			// Height above the triangle's plane is a·p + b over XZ point p.
+			ox, oz, oc := navPlaneY(o, n)
+			a := [2]float64{ox - gx, oz - gz}
+			b := oc - c
+			minH := 1e-3
+			if n[1] > 0 && n[1] >= cosMaxSlope-1e-6 {
+				minH = math.Max(minH, cfg.MaxStep)
+			}
+			hole := clipLoopHalfPlane(base, a, minH-b)
+			if hole != nil {
+				hole = clipLoopHalfPlane(hole, [2]float64{-a[0], -a[1]}, b-headroomMax)
+			}
+			proj := navTriXZ(o)
+			for k := 0; k < 3 && hole != nil; k++ {
+				p, q := proj[k], proj[(k+1)%3]
+				// The inward normal of a counter-clockwise loop's edge (ex, ez) is (-ez, ex).
+				in := [2]float64{-(q[1] - p[1]), q[0] - p[0]}
+				hole = clipLoopHalfPlane(hole, in, in[0]*p[0]+in[1]*p[1])
+			}
+			if hole != nil && navLoopArea(hole) >= navMinPiece {
+				holes = append(holes, hole)
+			}
+		}
+		return holes
+	}
 
 	type walkTri struct {
 		srcIdx   int32
@@ -307,6 +364,8 @@ func buildNavMesh(inputTris [][3][3]float64, tags *NavAreaTags, opts NavMeshOpti
 		centroid [3]float64
 		area     float64
 		navArea  int
+		// holes are the parts of the triangle without headroom, as headroomHoles returns them.
+		holes [][][2]float64
 	}
 
 	weldMap := make(map[quantVert]int)
@@ -349,18 +408,20 @@ func buildNavMesh(inputTris [][3][3]float64, tags *NavAreaTags, opts NavMeshOpti
 			(t[0][2] + t[1][2] + t[2][2]) / 3.0,
 		}
 
-		// Headroom clearance raycast at centroid and slightly inset vertices so vertical walls on exact boundaries do not false-trigger.
-		if cfg.AgentHeight > 0 {
-			blocked := headroomBlocked(cent, int32(ti))
-			for k := 0; k < 3 && !blocked; k++ {
-				sample := [3]float64{
-					t[k][0]*0.95 + cent[0]*0.05,
-					t[k][1]*0.95 + cent[1]*0.05,
-					t[k][2]*0.95 + cent[2]*0.05,
+		// A triangle is rejected only when no part of it has headroom; a partly covered one keeps its holes, cut out of its polygon once the polygons are merged.
+		holes := headroomHoles(ti)
+		if len(holes) > 0 {
+			rest := [][][2]float64{navTriXZ(&t)}
+			for _, h := range holes {
+				var next [][][2]float64
+				for _, pc := range rest {
+					next = append(next, subtractConvex(pc, h)...)
 				}
-				blocked = headroomBlocked(sample, int32(ti))
+				if rest = next; len(rest) == 0 {
+					break
+				}
 			}
-			if blocked {
+			if len(rest) == 0 {
 				out.Stats.HeadroomRejected++
 				continue
 			}
@@ -377,6 +438,7 @@ func buildNavMesh(inputTris [][3][3]float64, tags *NavAreaTags, opts NavMeshOpti
 			centroid: cent,
 			area:     validAreas[ti],
 			navArea:  navArea,
+			holes:    holes,
 		})
 	}
 
@@ -843,8 +905,17 @@ func buildNavMesh(inputTris [][3][3]float64, tags *NavAreaTags, opts NavMeshOpti
 	}
 
 	out.Polys = make([]NavPoly, len(alivePolys))
+	var polyHoles [][][][2]float64
 	for fi, ap := range alivePolys {
 		workToFinal[ap.workIdx] = fi
+		for _, wi := range polys[ap.workIdx].members {
+			if h := walkTris[wi].holes; len(h) > 0 {
+				if polyHoles == nil {
+					polyHoles = make([][][][2]float64, len(alivePolys))
+				}
+				polyHoles[fi] = append(polyHoles[fi], h...)
+			}
+		}
 		remapped := make([]int, len(ap.verts))
 		for k, ov := range ap.verts {
 			nv := oldToNewVert[ov]
@@ -927,6 +998,9 @@ func buildNavMesh(inputTris [][3][3]float64, tags *NavAreaTags, opts NavMeshOpti
 
 	out.Regions = make([]NavRegion, len(keptRegions))
 	summarizeNavRegions(out)
+	if polyHoles != nil {
+		cutNavHoles(out, polyHoles, cfg.MinArea)
+	}
 	if cfg.AgentRadius > 0 {
 		erodeNavMesh(out, cfg)
 	}

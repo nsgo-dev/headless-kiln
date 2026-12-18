@@ -143,8 +143,9 @@ func TestNavMeshCLISceneYAML(t *testing.T) {
 	if !doc.OK || doc.Polys == 0 || doc.Regions == 0 {
 		t.Fatalf("unexpected navmesh result for scene.yaml: %+v", doc)
 	}
-	if doc.Stats.HeadroomRejected == 0 {
-		t.Fatalf("expected low_beam to reject floor triangles under it, got HeadroomRejected=0")
+	// The beam covers half the 4x4 floor: that half is cut out, the other half and the beam's top stay walkable.
+	if math.Abs(doc.TotalArea-16) > 1e-3 {
+		t.Fatalf("TotalArea = %.4f, want 16: 8 m² of floor beside low_beam and 8 m² on top of it", doc.TotalArea)
 	}
 }
 
