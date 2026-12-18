@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"bytes"
 	"math"
 	"slices"
 	"strings"
@@ -8,23 +9,16 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 )
 
-// StripPointerGLB returns glb without its KHR_animation_pointer channels, so gltf.Load accepts it (https://github.com/nsgo-dev/nsgo-game/issues/4033), or glb itself when it has none or does not decode. Drop it, with SplitPointerGLB, once NSGo Game loads these channels.
-func StripPointerGLB(glb []byte) []byte {
-	out, _ := splitPointerChannels(glb, true)
-	return out
-}
-
-// SplitPointerGLB returns glb without its KHR_animation_pointer channels and the channels it took out, or glb itself and no channels when it has none.
-func SplitPointerGLB(glb []byte) ([]byte, []PointerChannel, error) {
-	out, refs := splitPointerChannels(glb, true)
-	if len(refs) == 0 {
-		return glb, nil, nil
+// PointerChannelsGLB returns the KHR_animation_pointer channels of every clip of glb, in file order. A file that never names the extension has none and is not decoded, so the anim edits can ask about an intermediate GLB gltf.Load would refuse.
+func PointerChannelsGLB(glb []byte) ([]PointerChannel, error) {
+	if !bytes.Contains(glb, []byte("KHR_animation_pointer")) {
+		return nil, nil
 	}
-	doc, err := gltf.Load(out, nil)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return out, loadPointerChannels(doc, refs), nil
+	return pointerChannels(doc), nil
 }
 
 const pointerTimeEps = 1e-6

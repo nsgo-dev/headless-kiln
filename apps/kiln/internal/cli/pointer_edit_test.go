@@ -21,7 +21,7 @@ func readPointerChannels(t *testing.T, path string) map[string]scene.PointerChan
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, chans, err := scene.SplitPointerGLB(data)
+	chans, err := scene.PointerChannelsGLB(data)
 	if err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
@@ -44,7 +44,7 @@ func nearAll(a, b []float32) bool {
 	return true
 }
 
-// TestAnimEditsRetimePointerChannels checks that matanim output, which NSGo Game's loader refuses (nsgo-game#4033), goes through animtrim, animspeed and animreverse with its pointer keys moved as the node keys move, and that inspect loads each result with its pointer note.
+// TestAnimEditsRetimePointerChannels checks that matanim output goes through animtrim, animspeed and animreverse with its pointer keys moved as the node keys move, and that inspect loads each result with its pointer note.
 func TestAnimEditsRetimePointerChannels(t *testing.T) {
 	dir := t.TempDir()
 	lit := pointerTestGLB(t, dir)
@@ -98,18 +98,11 @@ func TestAnimEditsRetimePointerChannels(t *testing.T) {
 	}
 }
 
-// TestAnimEditsPlainGLBUnchanged checks that the loader hands a GLB without pointer channels to NSGo Game as it is and that animtrim, animspeed and animreverse add no pointer data to it; TestPointerSpansLeavePlainRepackUnchanged in internal/anim holds the repack to the same bytes.
+// TestAnimEditsPlainGLBUnchanged checks that animtrim, animspeed and animreverse add no pointer data to a GLB without pointer channels; TestPointerSpansLeavePlainRepackUnchanged in internal/anim holds the repack to the same bytes.
 func TestAnimEditsPlainGLBUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	plain := filepath.Join(dir, "rune.glb")
 	matanimTestGLB(t, plain)
-	data, err := os.ReadFile(plain)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := scene.StripPointerGLB(data); &got[0] != &data[0] {
-		t.Fatal("StripPointerGLB copied a GLB without pointer channels")
-	}
 	for _, args := range [][]string{{"animtrim", "-start", "0.25", "-end", "0.75"}, {"animspeed", "-speed", "2"}, {"animreverse"}} {
 		out := filepath.Join(dir, args[0]+".glb")
 		if code, stdout, stderr := runCapture(t, append(append([]string{args[0], plain}, args[1:]...), "-o", out)...); code != ExitOK {

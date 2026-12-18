@@ -780,7 +780,7 @@ func animDropped(file, object, clip, what string) diag.Diagnostic {
 	}
 }
 
-// pointerDropped is the export-anim-dropped warning for each model clip whose KHR_animation_pointer channels the .glb leaves out: Kiln loads them beside NSGo Game (https://github.com/nsgo-dev/nsgo-game/issues/4033), whose exporter cannot write them, and does not patch them back in, since the export renumbers and renames the materials, nodes and lights they point at.
+// pointerDropped is the export-anim-dropped warning for each model clip whose KHR_animation_pointer channels the .glb leaves out. NSGo Game's exporter writes the pointers it is given as they are, against the exported file's indices, with LINEAR interpolation only and never for lights (https://github.com/nsgo-dev/nsgo-game/issues/4033), while the export renumbers and renames the materials, nodes and lights the model's channels point at, so Kiln does not pass them on.
 func pointerDropped(sc *scene.Scene, file string, onlyIDs []string) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for _, id := range sc.PointerObjects() {
@@ -801,7 +801,7 @@ func pointerDropped(sc *scene.Scene, file string, onlyIDs []string) []diag.Diagn
 			if n != 1 {
 				what += "s"
 			}
-			d := animDropped(file, id, clip, what+" of material, light or camera properties, which NSGo Game's .glb export cannot write (nsgo-game#4033)")
+			d := animDropped(file, id, clip, what+" of material, light or camera properties, which the .glb export does not carry over (nsgo-game#4033)")
 			d.Fix = "key them again on the exported .glb with kiln matanim"
 			ds = append(ds, d)
 		}

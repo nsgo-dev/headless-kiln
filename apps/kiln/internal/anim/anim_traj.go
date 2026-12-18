@@ -134,7 +134,7 @@ func ExtractAnimTrajectoryGLB(inPath string, opts AnimTrajOptions) (AnimTrajRepo
 		return rep, fmt.Errorf("animtraj: read input: %w", err)
 	}
 
-	doc, err := loadGLB(raw)
+	doc, err := gltf.Load(raw, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animtraj: load glb: %w", err)
 	}

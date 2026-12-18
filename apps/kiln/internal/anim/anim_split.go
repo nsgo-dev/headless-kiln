@@ -157,7 +157,7 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 		return rep, fmt.Errorf("animsplit: read %q: %w", inPath, err)
 	}
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: load glb: %w", err)
 	}
@@ -226,7 +226,7 @@ func SplitAnimGLB(inPath, outPath string, opts AnimSplitOptions) (AnimSplitRepor
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: repack glb: %w", err)
 	}
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animsplit: verify output glb: %w", err)
 	}

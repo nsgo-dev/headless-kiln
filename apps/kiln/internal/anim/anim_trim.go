@@ -147,7 +147,7 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animtrim: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animtrim: load glb: %w", err)
 	}
@@ -255,7 +255,7 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animtrim: repack glb: %w", err)
 	}
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animtrim: verify output glb: %w", err)
 	}

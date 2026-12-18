@@ -112,7 +112,7 @@ func ScaleAnimSpeedGLBBytes(in []byte, opts AnimSpeedScaleOptions) ([]byte, Anim
 		return nil, rep, fmt.Errorf("animspeedscale: speed must be finite and >= 0, got %v", opts.Speed)
 	}
 
-	doc, err := loadGLB(in)
+	doc, err := gltf.Load(in, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animspeedscale: load glb: %w", err)
 	}
@@ -217,7 +217,7 @@ func ScaleAnimSpeedGLBBytes(in []byte, opts AnimSpeedScaleOptions) ([]byte, Anim
 	if err != nil {
 		return nil, rep, fmt.Errorf("animspeedscale: repack glb: %w", err)
 	}
-	if _, err := loadGLB(outGLB); err != nil {
+	if _, err := gltf.Load(outGLB, nil); err != nil {
 		return nil, rep, fmt.Errorf("animspeedscale: verify output glb: %w", err)
 	}
 

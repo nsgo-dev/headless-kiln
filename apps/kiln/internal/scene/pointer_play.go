@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// PointerPlayer plays the KHR_animation_pointer channels Kiln set aside from a scene's models (see PointerChannel) on the built materials, lights and cameras: the material factors, the base color texture's offset and scale, light intensity and color and camera yfov. A cutscene's player calls Begin, Add for each glTF clip it plays and Flush, so every pose is a function of time alone.
+// PointerPlayer plays the KHR_animation_pointer channels of a scene's models (see PointerChannel) on the built materials, lights and cameras: the material factors, the base color texture's offset and scale, light intensity and color and camera yfov. A cutscene's player calls Begin, Add for each glTF clip it plays and Flush, so every pose is a function of time alone.
 type PointerPlayer struct {
 	clips  map[pointerClipKey][]*pointerTrack
 	length map[pointerClipKey]time.Duration

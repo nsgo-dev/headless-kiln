@@ -11,11 +11,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// TestSplitPointerChannels checks that splitting a matanim GLB leaves a file gltf.Load accepts with the node channel and every accessor in place, returns the pointer channels with their keys, and leaves a file without them as it is.
-func TestSplitPointerChannels(t *testing.T) {
+// TestPointerChannels checks that a matanim GLB loads with its node channel and that its pointer channels are read with their keys, and that a scene of it binds them without a note.
+func TestPointerChannels(t *testing.T) {
 	plain := pointerFixtureGLB(t)
-	if out, refs := splitPointerChannels(plain, true); refs != nil || !bytes.Equal(out, plain) || &out[0] != &plain[0] {
-		t.Fatalf("a file without pointer channels came back changed (%d refs)", len(refs))
+	if chans, err := PointerChannelsGLB(plain); err != nil || chans != nil {
+		t.Fatalf("a file without pointer channels has %d (%v)", len(chans), err)
 	}
 	glb, _, err := WritePointerAnimationGLB(plain, "Walk", []PointerTrack{
 		{Target: mustTarget(t, "material:Rune.emissiveStrength"), Interpolation: "LINEAR", Times: []float32{0, 2}, Values: []float32{1, 5}},
@@ -24,19 +24,14 @@ func TestSplitPointerChannels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// nsgo-game#4033 is fixed: gltf.Load accepts pointer channels, so the split below is the remaining workaround to drop.
-	if _, err := gltf.Load(glb, nil); err != nil {
-		t.Fatalf("gltf.Load rejects pointer channels again (nsgo-game#4033): %v", err)
-	}
-	out, refs := splitPointerChannels(glb, true)
-	doc, err := gltf.Load(out, nil)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
-		t.Fatalf("split file does not load: %v", err)
+		t.Fatalf("matanim file does not load: %v", err)
 	}
 	if len(doc.Animations) != 1 || len(doc.Animations[0].Channels) != 1 || doc.Animations[0].Channels[0].Path != gltf.PathTranslation {
 		t.Fatalf("animations %+v, want Walk with its translation channel", doc.Animations)
 	}
-	chans := loadPointerChannels(doc, refs)
+	chans := pointerChannels(doc)
 	want := []PointerChannel{
 		{Clip: "Walk", Pointer: "/materials/0/extensions/KHR_materials_emissive_strength/emissiveStrength", Interpolation: "LINEAR", Times: []float32{0, 2}, Values: []float32{1, 5}, Width: 1},
 		{Clip: "Walk", Pointer: "/cameras/0/perspective/yfov", Interpolation: "STEP", Times: []float32{0, 1}, Values: []float32{0.8, 0.4}, Width: 1},
@@ -51,11 +46,11 @@ func TestSplitPointerChannels(t *testing.T) {
 		t.Errorf("STEP at 0.99s = %v, want 0.8", v)
 	}
 
-	// A scene of the model loads with one note; the same scene of the plain model has none.
+	// Kiln plays both channels, so a scene of the model loads without a note.
 	for _, c := range []struct {
 		data  []byte
-		notes int
-	}{{glb, 1}, {plain, 0}} {
+		chans int
+	}{{glb, 2}, {plain, 0}} {
 		fsys := fstest.MapFS{"m.glb": {Data: c.data}}
 		sc, ds, err := LoadBytes("s.scene.yaml", []byte("version: 4\nname: s\nlayers:\n  - name: main\n    objects:\n      - id: m\n        model: m.glb\n"), LoadOptions{FS: fsys, SkipAutoLightmaps: true})
 		if err != nil || diag.HasErrors(ds) {
@@ -67,8 +62,8 @@ func TestSplitPointerChannels(t *testing.T) {
 				n++
 			}
 		}
-		if n != c.notes || len(sc.PointerChannels("m")) != 2*c.notes {
-			t.Errorf("%d notes and %d channels, want %d notes", n, len(sc.PointerChannels("m")), c.notes)
+		if n != 0 || len(sc.PointerChannels("m")) != c.chans {
+			t.Errorf("%d notes and %d channels, want none and %d", n, len(sc.PointerChannels("m")), c.chans)
 		}
 	}
 }

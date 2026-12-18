@@ -147,7 +147,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	if err != nil {
 		return rep, fmt.Errorf("animadd: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animadd: load glb: %w", err)
 	}
@@ -234,7 +234,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	if err != nil {
 		return rep, fmt.Errorf("animadd: repack glb: %w", err)
 	}
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animadd: verify output glb: %w", err)
 	}

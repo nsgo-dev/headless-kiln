@@ -569,7 +569,7 @@ func ApplyDrivers(glb []byte, o DriverOptions) ([]byte, DriverReport, error) {
 	if o.FPS < 0 {
 		return nil, rep, fmt.Errorf("fps must be >= 0, got %d", o.FPS)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("load glb: %w", err)
 	}

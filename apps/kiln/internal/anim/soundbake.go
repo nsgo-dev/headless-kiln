@@ -321,7 +321,7 @@ func BakeSound(glb []byte, pcm sound.PCM, o SoundBakeOptions) ([]byte, SoundBake
 	}
 	keys := max(1, int(math.Ceil((end-o.Start)*float64(o.FPS)-1e-9)))
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("load glb: %w", err)
 	}

@@ -157,7 +157,7 @@ func DecimateAnimGLB(inPath, outPath string, opts AnimDecimateOptions) (AnimDeci
 	if err != nil {
 		return rep, fmt.Errorf("animdecimate: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animdecimate: load glb: %w", err)
 	}
@@ -201,7 +201,7 @@ func DecimateAnimGLB(inPath, outPath string, opts AnimDecimateOptions) (AnimDeci
 	if err != nil {
 		return rep, fmt.Errorf("animdecimate: repack glb: %w", err)
 	}
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animdecimate: verify output glb: %w", err)
 	}

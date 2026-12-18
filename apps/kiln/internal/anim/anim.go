@@ -111,7 +111,7 @@ type Clip struct {
 	// modelNodes holds the node-path ids of glTF model nodes the cutscene names, in the order it first names them.
 	modelNodes []string
 
-	// pointer plays the KHR_animation_pointer channels of the models' glTF clips, which NSGo Game cannot load (https://github.com/nsgo-dev/nsgo-game/issues/4033), on the tracks in pointerTracks; nil when no clip the cutscene plays has any.
+	// pointer plays the KHR_animation_pointer channels of the models' glTF clips, which NSGo Game loads but does not play on a built scene (https://github.com/nsgo-dev/nsgo-game/issues/4033), on the tracks in pointerTracks; nil when no clip the cutscene plays has any.
 	pointer       *scene.PointerPlayer
 	pointerTracks []pointerTrack
 

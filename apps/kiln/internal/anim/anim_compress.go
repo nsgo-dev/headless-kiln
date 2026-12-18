@@ -225,7 +225,7 @@ func CompressGLBAnimations(glb []byte, opts AnimCompressOptions) ([]byte, AnimCo
 		}
 	}
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, AnimCompressReport{}, fmt.Errorf("animbake: load glb: %w", err)
 	}

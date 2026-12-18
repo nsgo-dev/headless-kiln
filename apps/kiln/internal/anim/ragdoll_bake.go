@@ -203,7 +203,7 @@ func bakeRagdoll(glb []byte, o RagdollBakeOptions) ([]byte, RagdollBakeReport, *
 	if o.FromClip == "" && (o.FromTime != 0 || o.BlendIn != 0) {
 		return nil, rep, nil, errors.New("from-time and blend-in need a source clip")
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, rep, nil, fmt.Errorf("load glb: %w", err)
 	}

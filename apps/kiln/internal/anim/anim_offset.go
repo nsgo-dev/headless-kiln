@@ -113,7 +113,7 @@ func OffsetAnimGLB(inPath, outPath string, opts AnimOffsetOptions) (AnimOffsetRe
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: read %q: %w", inPath, err)
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: load glb: %w", err)
 	}
@@ -236,7 +236,7 @@ func OffsetAnimGLB(inPath, outPath string, opts AnimOffsetOptions) (AnimOffsetRe
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: repack glb: %w", err)
 	}
-	outDoc, err := loadGLB(outGLB)
+	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
 		return rep, fmt.Errorf("animoffset: verify output glb: %w", err)
 	}

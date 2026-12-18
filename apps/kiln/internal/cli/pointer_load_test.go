@@ -29,7 +29,7 @@ func pointerTestGLB(t *testing.T, dir string) string {
 	return out
 }
 
-// pointerDiags returns the diagnostics that note set-aside KHR_animation_pointer channels.
+// pointerDiags returns the diagnostics that note KHR_animation_pointer channels Kiln cannot play.
 func pointerDiags(ds []diag.Diagnostic) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for _, d := range ds {
@@ -40,7 +40,7 @@ func pointerDiags(ds []diag.Diagnostic) []diag.Diagnostic {
 	return out
 }
 
-// TestPointerChannelGLBLoads checks that matanim output, which NSGo Game's loader refuses (nsgo-game#4033), loads in inspect, check and frames with one info note, and that a model without pointer channels gets none.
+// TestPointerChannelGLBLoads checks that matanim output loads in inspect, check and frames with one info note for the light channel an imported model without its lights cannot play, and that a model without pointer channels gets none.
 func TestPointerChannelGLBLoads(t *testing.T) {
 	dir := t.TempDir()
 	glb := pointerTestGLB(t, dir)
@@ -95,7 +95,7 @@ func TestPointerChannelGLBLoads(t *testing.T) {
 	}
 }
 
-// TestPointerChannelsPose checks the material, light and camera state a cutscene poses from the set-aside channels of a model used by two objects, the note given once for the file, and Reset.
+// TestPointerChannelsPose checks the material, light and camera state a cutscene poses from the pointer channels of a model used by two objects, the note given only for the object that cannot play them all, and Reset.
 func TestPointerChannelsPose(t *testing.T) {
 	dir := t.TempDir()
 	pointerTestGLB(t, dir)
@@ -105,8 +105,8 @@ func TestPointerChannelsPose(t *testing.T) {
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load: %v %+v", err, ds)
 	}
-	if got := pointerDiags(ds); len(got) != 1 || got[0].Object != "a" || !strings.Contains(got[0].Message, "kiln plays them itself") {
-		t.Fatalf("pointer notes %+v, want one on a saying all three play", got)
+	if got := pointerDiags(ds); len(got) != 1 || got[0].Object != "b" || !strings.Contains(got[0].Message, "kiln plays 2 of them") {
+		t.Fatalf("pointer notes %+v, want one on b, which has no model lights, saying two of three play", got)
 	}
 	cut := filepath.Join(dir, "a.cutscene.yaml")
 	writeFile(t, cut, "version: 2\nkind: timeline\nlength: 1s\ntracks:\n  - kind: animation\n    target: a\n    clips:\n      - {start: 0s, duration: 1s, gltfClip: Idle}\n")

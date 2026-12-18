@@ -1369,7 +1369,7 @@ func RenameRigGLB(glb []byte, targetConvention string) ([]byte, RigRenameReport,
 	if !ok {
 		return nil, RigRenameReport{}, fmt.Errorf("retargetmap: unknown target convention %q (want one of %s)", targetConvention, strings.Join(StandardRigConventions, ", "))
 	}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, RigRenameReport{}, fmt.Errorf("retargetmap: load glb: %w", err)
 	}

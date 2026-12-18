@@ -89,7 +89,7 @@ func CloseAnimLoop(glb []byte, opts AnimLoopOptions) ([]byte, AnimLoopReport, er
 		return nil, rep, fmt.Errorf("animloop: fps must be finite and >= 0, got %v", opts.FPS)
 	}
 
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, rep, fmt.Errorf("animloop: load glb: %w", err)
 	}
@@ -152,7 +152,7 @@ func CloseAnimLoop(glb []byte, opts AnimLoopOptions) ([]byte, AnimLoopReport, er
 	if err != nil {
 		return nil, rep, fmt.Errorf("animloop: repack glb: %w", err)
 	}
-	if _, err := loadGLB(outGLB); err != nil {
+	if _, err := gltf.Load(outGLB, nil); err != nil {
 		return nil, rep, fmt.Errorf("animloop: verify output glb: %w", err)
 	}
 

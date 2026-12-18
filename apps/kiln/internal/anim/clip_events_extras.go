@@ -214,7 +214,7 @@ func cevxPhaseEvents(ai int, shift, dur float64) []asliceEventSource {
 
 // SetClipEventsGLB replaces the clip events of animation ai in glb with events, folding any "nsgo_events" into "events" and keeping the clip's other extras, its keys and every other part of the file as they are.
 func SetClipEventsGLB(glb []byte, ai int, events []scene.GLBClipEvent) ([]byte, error) {
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +250,7 @@ func SetClipEventsGLB(glb []byte, ai int, events []scene.GLBClipEvent) ([]byte, 
 	if err != nil {
 		return nil, err
 	}
-	check, err := loadGLB(out)
+	check, err := gltf.Load(out, nil)
 	if err == nil {
 		_, err = anim3d.ClipFromGLTF(check, ai)
 	}

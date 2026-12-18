@@ -47,7 +47,7 @@ const deformOnlyShearTol = 1e-4
 // DeformOnlyGLB strips the skin joints no vertex is weighted to (control, IK target, pole and helper bones) from glb, the way Blender's glTF and FBX exporters do with Deform Bones Only. Surviving nodes are reparented to their nearest surviving ancestor with their world rest transform unchanged, and every clip is baked so they keep their world motion at each of its key times. Skin joint lists, inverse bind matrices and JOINTS_n indices are remapped. When nothing would be removed the input is returned unchanged.
 func DeformOnlyGLB(glb []byte, opts DeformOnlyOptions) ([]byte, DeformOnlyReport, error) {
 	rep := DeformOnlyReport{Removed: []string{}}
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		return nil, rep, err
 	}

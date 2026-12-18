@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
@@ -109,7 +110,7 @@ func adecRunArm(t *testing.T, opts AnimDecimateOptions) (AnimDecimateReport, []b
 
 func adecChannelKeys(t *testing.T, glb []byte, ci int) int {
 	t.Helper()
-	doc, err := loadGLB(glb)
+	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,11 +120,11 @@ func adecChannelKeys(t *testing.T, glb []byte, ci int) int {
 // adecResampledErrors plays both files with the glTF sampler at every source key time and returns, per node, the largest distance between their shell vertices.
 func adecResampledErrors(t *testing.T, src, out []byte, shell float32) []float64 {
 	t.Helper()
-	a, err := loadGLB(src)
+	a, err := gltf.Load(src, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := loadGLB(out)
+	b, err := gltf.Load(out, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
