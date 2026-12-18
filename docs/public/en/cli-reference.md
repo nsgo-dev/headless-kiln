@@ -1739,6 +1739,7 @@ kiln terrain [flags]
 | `-height-out .png` |  | optional output 16-bit grayscale heightmap .png |
 | `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides -preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-layer-array` |  | with -export, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers |
 | `-layer-biome preset` |  | export layers from this kiln splat biome preset instead of grass, rock, sand and snow: alpine, desert, volcanic, coastal, forest |
 | `-layer-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]` |  | export layers from kiln splat rules, up to 8 (see kiln splat -rules): \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\] |
 | `-noise basis` |  | noise basis replacing the preset's primary noise: fbm, ridged, hybrid, hetero, voronoi |

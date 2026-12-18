@@ -14,7 +14,7 @@ import (
 
 // ---- Unity ----
 //
-// Field names are the serialized names of TextureImporter's properties (m_sRGBTexture, m_EnableMipMap, m_TextureType, m_AlphaUsage, m_AlphaIsTransparency, m_PlatformSettings and, per platform, m_BuildTarget, m_MaxTextureSize, m_TextureFormat, m_TextureCompression, m_Overridden), verified in UnityCsReference's Editor/Mono/ImportSettings/TextureImporterInspector.cs and TextureImportPlatformSettings.cs. The enum values are verified there too: TextureImporterType (Default 0, NormalMap 1) and TextureImporterFormat (Automatic -1, RGBA32 4, DXT1 10, DXT5 12, BC7 25, BC5 27, ETC2_RGB4 45, ETC2_RGBA8 47, ASTC_4x4 48) in Editor/Mono/AssetPipeline/TextureImporterEnums.cs, and the build target names Standalone, Android and iPhone in Editor/Mono/BuildPipeline/NamedBuildTarget.cs, with DefaultTexturePlatform in TextureImporterInspector.cs. The nesting (enableMipMap and sRGBTexture under mipmaps, platformSettings as a list) follows .meta files Unity writes; the serializedVersion numbers 12 and 3 are inferred from recent editors, which fill in fields left out with their defaults. See https://docs.unity3d.com/ScriptReference/TextureImporter.html and https://docs.unity3d.com/ScriptReference/TextureImporterFormat.html.
+// Field names are the serialized names of TextureImporter's properties (m_sRGBTexture, m_EnableMipMap, m_TextureType, m_AlphaUsage, m_AlphaIsTransparency, m_PlatformSettings and, per platform, m_BuildTarget, m_MaxTextureSize, m_TextureFormat, m_TextureCompression, m_Overridden), verified in UnityCsReference's Editor/Mono/ImportSettings/TextureImporterInspector.cs and TextureImportPlatformSettings.cs. The enum values are verified there too: TextureImporterType (Default 0, NormalMap 1) and TextureImporterFormat (Automatic -1, RGBA32 4, DXT1 10, DXT5 12, BC7 25, BC5 27, ETC2_RGB4 45, ETC2_RGBA8 47, ASTC_4x4 48) in Editor/Mono/AssetPipeline/TextureImporterEnums.cs, and the build target names Standalone, Android and iPhone in Editor/Mono/BuildPipeline/NamedBuildTarget.cs, with DefaultTexturePlatform in TextureImporterInspector.cs. The nesting (enableMipMap and sRGBTexture under mipmaps, platformSettings as a list) follows .meta files Unity writes; the serializedVersion numbers 12 and 3 are inferred from recent editors, which fill in fields left out with their defaults. A texture array sheet sets textureShape to 4, TextureImporterShape.Texture2DArray (TextureImporterEnums.cs, a flags enum: Texture2D 1, TextureCube 2, Texture2DArray 4, Texture3D 8), and its grid with flipbookColumns and flipbookRows (m_FlipbookColumns and m_FlipbookRows in Editor/Mono/AssetPipeline/TextureImporterTypes.bindings.cs, shown as Columns and Rows); the inspector offers every shape for the Default and NormalMap types. Unity documents one slice per cell but not their order; row by row from the top left, Godot's order, is inferred. See https://docs.unity3d.com/ScriptReference/TextureImporter.html, https://docs.unity3d.com/ScriptReference/TextureImporterFormat.html and https://docs.unity.com/en-us/engine/6000.7/manual/materials-and-shaders/textures/class-texture2darray/import.
 
 var unityTexFormats = map[string]struct {
 	value int
@@ -97,10 +97,14 @@ func unityTexMeta(metaPath string, t TexSettingsTexture, targets []TexTarget) ([
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "fileFormatVersion: 2\nguid: %s\nTextureImporter:\n  serializedVersion: 12\n", guid)
-	fmt.Fprintf(&b, "  mipmaps:\n    enableMipMap: 1\n    sRGBTexture: %d\n", unityBool(t.SRGB))
+	fmt.Fprintf(&b, "  mipmaps:\n    enableMipMap: %d\n    sRGBTexture: %d\n", unityBool(!t.noMips), unityBool(t.SRGB))
 	fmt.Fprintf(&b, "  maxTextureSize: %d\n", defaultSize)
 	fmt.Fprintf(&b, "  alphaUsage: %d\n  alphaIsTransparency: %d\n", alphaUsage, unityBool(t.Alpha))
-	fmt.Fprintf(&b, "  textureType: %d\n  textureShape: 1\n", textureType)
+	if t.Array != nil {
+		fmt.Fprintf(&b, "  textureType: %d\n  textureShape: 4\n  flipbookRows: %d\n  flipbookColumns: %d\n", textureType, t.Array.Rows, t.Array.Columns)
+	} else {
+		fmt.Fprintf(&b, "  textureType: %d\n  textureShape: 1\n", textureType)
+	}
 	b.WriteString("  platformSettings:\n")
 	unityPlatform(&b, "DefaultTexturePlatform", defaultSize, -1, false)
 	for _, s := range t.Targets {
@@ -244,9 +248,59 @@ func unrealTexName(file string) string {
 	return strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 }
 
+// unrealTexArrayScript writes an editor Python script that creates or updates a Texture2DArray from the imported layer textures of an array sheet. unreal.Texture2DArray's source_textures (Array[Texture2D]), compression_settings, srgb and mip_gen_settings, unreal.Texture2DArrayFactory, AssetToolsHelpers.get_asset_tools and AssetTools.create_asset(asset_name, package_path, asset_class, factory) are verified against the 5.4 Python API reference (.../python-api/class/Texture2DArray, .../class/Texture2DArrayFactory, .../class/AssetTools); the factory's InitialTextures is not exposed to Python, so the script sets source_textures, and that the editor rebuilds the array source from them on that change (UTexture2DArray::PostEditChangeProperty) is inferred, not run.
+func unrealTexArrayScript(t TexSettingsTexture, targets []TexTarget) []byte {
+	mips := "TMGS_FROM_TEXTURE_GROUP"
+	if t.noMips {
+		mips = "TMGS_NO_MIPMAPS"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "# Texture2DArray for %s, written by kiln texarray.\n", filepath.Base(t.File))
+	b.WriteString("# Unreal builds a texture array from separate Texture2D assets, not from the sheet: import each layer image listed in LAYERS first, then run this in the Unreal Editor (Tools > Execute Python Script). It creates or updates the Texture2DArray ARRAY under ROOT with the layers in slice order.\n")
+	b.WriteString("import unreal\n\nROOT = \"/Game\"\n")
+	fmt.Fprintf(&b, "ARRAY = %s\n", texJSONString(unrealTexName(t.File)))
+	b.WriteString("LAYERS = [\n")
+	for _, f := range t.Array.LayerFiles {
+		fmt.Fprintf(&b, "    %s,\n", texJSONString(unrealTexName(f)))
+	}
+	b.WriteString("]\nSETTINGS = {\n")
+	fmt.Fprintf(&b, "    \"compression_settings\": unreal.TextureCompressionSettings.%s,\n", unrealTexCompression(t, targets))
+	fmt.Fprintf(&b, "    \"srgb\": %s,\n", map[bool]string{true: "True", false: "False"}[t.SRGB])
+	fmt.Fprintf(&b, "    \"mip_gen_settings\": unreal.TextureMipGenSettings.%s,\n}\n", mips)
+	b.WriteString(`
+
+def build(root=ROOT):
+    paths = {p.rsplit("/", 1)[-1].split(".")[0]: p for p in unreal.EditorAssetLibrary.list_assets(root, recursive=True)}
+    missing = [name for name in LAYERS if name not in paths]
+    if missing:
+        unreal.log_error("kiln texarray: import %s under %s first" % (", ".join(missing), root))
+        return
+    layers = [unreal.EditorAssetLibrary.load_asset(paths[name]) for name in LAYERS]
+    if not all(isinstance(layer, unreal.Texture2D) for layer in layers):
+        unreal.log_error("kiln texarray: every layer of %s must be a Texture2D" % ARRAY)
+        return
+    if ARRAY in paths:
+        asset = unreal.EditorAssetLibrary.load_asset(paths[ARRAY])
+    else:
+        asset = unreal.AssetToolsHelpers.get_asset_tools().create_asset(ARRAY, root, unreal.Texture2DArray, unreal.Texture2DArrayFactory())
+    if not isinstance(asset, unreal.Texture2DArray):
+        unreal.log_error("kiln texarray: %s exists and is not a Texture2DArray" % ARRAY)
+        return
+    for key, value in SETTINGS.items():
+        asset.set_editor_property(key, value)
+    asset.set_editor_property("source_textures", layers)
+    unreal.EditorAssetLibrary.save_loaded_asset(asset)
+    unreal.log("kiln texarray: %s has %d layer(s)" % (ARRAY, len(layers)))
+
+
+build()
+`)
+	return []byte(b.String())
+}
+
 // ---- Godot ----
 //
-// Option names, their enum orders and the importer and resource names are verified in Godot 4.3's editor/import/resource_importer_texture.cpp: compress/mode (Lossless, Lossy, VRAM Compressed, VRAM Uncompressed, Basis Universal), compress/high_quality (BPTC on desktop, ASTC on mobile, else S3TC and ETC2), compress/normal_map (Detect, Enable, Disabled; Enable forces RGTC), compress/channel_pack (sRGB Friendly, Optimized), mipmaps/generate, process/size_limit and detect_3d/compress_to (Disabled first), importer "texture" and type "CompressedTexture2D"; see https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_images.html. Godot has no sRGB import flag (materials mark color samplers source_color) and no per-platform size, and that it reimports a .import without uid, path and deps sections from its params is inferred from how the editor treats a missing import record.
+// Option names, their enum orders and the importer and resource names are verified in Godot 4.3's editor/import/resource_importer_texture.cpp: compress/mode (Lossless, Lossy, VRAM Compressed, VRAM Uncompressed, Basis Universal), compress/high_quality (BPTC on desktop, ASTC on mobile, else S3TC and ETC2), compress/normal_map (Detect, Enable, Disabled; Enable forces RGTC), compress/channel_pack (sRGB Friendly, Optimized), mipmaps/generate, process/size_limit and detect_3d/compress_to (Disabled first), importer "texture" and type "CompressedTexture2D". A texture array sheet goes to the layered importer instead, verified in Godot 4.3's editor/import/resource_importer_layered_texture.cpp: importer "2d_array_texture", type "CompressedTexture2DArray", the same compress/mode and compress/high_quality, compress/channel_pack (sRGB Friendly, Optimized, Normal Map (RG Channels)), mipmaps/generate, and slices/horizontal and slices/vertical (1 to 256), which it cuts into slices row by row from the top left; it has no normal_map, size_limit or detect_3d option, and VRAM compression always generates mipmaps. See https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_images.html. Godot has no sRGB import flag (materials mark color samplers source_color) and no per-platform size, and that it reimports a .import without uid, path and deps sections from its params is inferred from how the editor treats a missing import record.
 
 // godotHighQuality reports whether to set compress/high_quality: when the desktop target, or with none the mobile one, asks for BC7, ASTC or UASTC.
 func godotHighQuality(targets []TexTarget) bool {
@@ -276,6 +330,20 @@ func godotTexFormat(role, target string, hq bool) string {
 
 // godotTexImport writes a texture's .import file.
 func godotTexImport(t TexSettingsTexture, targets []TexTarget) []byte {
+	if t.Array != nil {
+		pack := 1
+		switch {
+		case t.Role == TexRoleNormal:
+			pack = 2
+		case t.SRGB:
+			pack = 0
+		}
+		var b strings.Builder
+		b.WriteString("[remap]\n\nimporter=\"2d_array_texture\"\ntype=\"CompressedTexture2DArray\"\n\n[params]\n\n")
+		fmt.Fprintf(&b, "compress/mode=2\ncompress/high_quality=%t\ncompress/channel_pack=%d\n", godotHighQuality(targets), pack)
+		fmt.Fprintf(&b, "mipmaps/generate=%t\nslices/horizontal=%d\nslices/vertical=%d\n", !t.noMips, t.Array.Columns, t.Array.Rows)
+		return []byte(b.String())
+	}
 	normal, pack := 2, 1
 	if t.Role == TexRoleNormal {
 		normal = 1

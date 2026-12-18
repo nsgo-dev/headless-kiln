@@ -130,7 +130,7 @@ kiln texaudit [flags] <dir|image.png|image.jpg|model.glb>
 Write per-engine texture import settings (color space, compression, mipmaps, per-platform formats) from each texture's material role.
 
 ```sh
-kiln texsettings [flags] <model.glb|dir>...
+kiln texsettings [flags] <model.glb|dir|sheet.png>...
 ```
 
 | Flag | Default | Description |
@@ -138,6 +138,8 @@ kiln texsettings [flags] <model.glb|dir>...
 | `-engine engine` | `nsgo` | engine to write settings for: nsgo (\<tex>.import.yaml), unity (\<tex>.meta), unreal (\<model>\_texsettings.py) or godot (\<tex>.import) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-preview` |  | encode each texture in each target format with NSGo Game's KTX2 encoder and report the PSNR |
+| `-role role` | `color` | role of -shape array sheets: color (sRGB), normal or data (linear) |
+| `-shape shape` | `2d` | texture shape: 2d for the textures of models, or array:COLUMNSxROWS for .png or .jpg sheets of equal slices, cut row by row from the top left, that Unity and Godot import as a 2D texture array |
 | `-specular-aa` |  | turn on the engine's import-time specular anti-aliasing for each metallic-roughness texture with a normal map: Godot's roughness/mode and roughness/src\_normal (needs a project.godot above the textures), Unreal's composite texture (CompositeTexture, CompositeTextureMode); NSGo Game and Unity have none and get a note |
 | `-targets formats` | `desktop=bc7,mobile=astc4x4` | per-platform formats as name=format\[:maxSize\] pairs, names desktop and mobile, formats rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc |
 
@@ -160,6 +162,27 @@ kiln texatlas [flags] <dir-or-png...>
 | `-pad pixels` | `2` | transparent padding gutter in pixels between packed sprites (>= 0) |
 | `-pow2` | `true` | round atlas width and height up to minimal power of two |
 | `-trim` | `true` | auto-trim transparent alpha borders while preserving original pivot offsets |
+
+## kiln texarray
+
+Stack same-size layer textures into a sliced sheet that Unity and Godot import as a 2D texture array, with engine import settings.
+
+```sh
+kiln texarray [flags] [layer.png...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-engine engines` |  | comma-separated engines to write import settings for beside the sheet: unity (.meta), godot (.import), unreal (\<sheet>\_texarray.py building a Texture2DArray from the layer textures) or nsgo (.import.yaml, as one 2D texture) |
+| `-in png` |  | layer png or quoted glob such as 'layer\*.png' (sorted by name); further layers follow as arguments, or repeat -in; layers keep the order given |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `columns` | sheet layout: columns (one row), rows (one column) or grid (the factor pair of the layer count closest to square) |
+| `-linear` |  | the layers are linear data such as ORM or masks |
+| `-mips` | `true` | have the engines generate mipmaps for each slice |
+| `-normal` |  | the layers are tangent-space normal maps (linear, in each engine's normal format) |
+| `-o file` |  | output sheet file: .png (required); .ktx2 is refused because NSGo Game's KTX2 encoder and loader have no array layers |
+| `-out-dir directory` |  | directory to write the sheet and its settings into; -o is then a file name inside it |
+| `-srgb` |  | the layers are sRGB color (the default when the PNGs carry no linear tag) |
 
 ## kiln texfilter
 

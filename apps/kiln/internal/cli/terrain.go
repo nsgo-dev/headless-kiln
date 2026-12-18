@@ -58,6 +58,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		heightOut     string
 		out           string
 		exportFormat  string
+		layerArray    bool
 		outDir        string
 		layerBiome    string
 		layerRules    string
@@ -91,6 +92,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&layerBiome, "layer-biome", "", fmt.Sprintf("export layers from this kiln splat biome `preset` instead of grass, rock, sand and snow: %s", strings.Join(media.SplatBiomes(), ", ")))
 	fs.StringVar(&layerRules, "layer-rules", "", "export layers from kiln splat rules, up to 8 (see kiln splat -rules): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]`")
 	fs.BoolVar(&weightMaps, "weightmaps", false, "with -export nsgo, write one grayscale weight map per layer instead of RGBA splat maps")
+	fs.BoolVar(&layerArray, "layer-array", false, "with -export, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers")
 	fs.StringVar(&collider, "collider", "", "with -export nsgo, also write a scene whose terrain object has a collider3d of this `shape`: heightfield")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	noiseControls := defineTerrainNoiseFlags(fs)
@@ -105,7 +107,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o must end in .glb, got %q", out)
 		}
-		exportOpts, err := parseTerrainExport(exportFormat, outDir, layerBiome, layerRules, weightMaps, collider)
+		exportOpts, err := parseTerrainExport(exportFormat, outDir, layerBiome, layerRules, weightMaps, collider, layerArray)
 		if err != nil {
 			return err
 		}
@@ -189,7 +191,7 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 		var export *scene.TerrainExport
 		if exportOpts != nil {
 			exportOpts.Name = name
-			export, err = writeTerrainExport(res, *exportOpts, outDir, layerBiome, layerRules)
+			export, err = writeTerrainExport(res, *exportOpts, outDir, layerBiome, layerRules, layerArray)
 			if err != nil {
 				return err
 			}
@@ -265,6 +267,9 @@ func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
 				fmt.Fprintf(w, ", %d layers) -> %s\n", len(export.Layers), outDir)
 				for _, f := range export.Files {
 					fmt.Fprintf(w, "    %s\n", f.Name)
+				}
+				if la := export.LayerArray; la != nil {
+					fmt.Fprintf(w, "    layer array slices: %s\n", strings.Join(la.Layers, ", "))
 				}
 			}
 		})

@@ -79,6 +79,19 @@ type TerrainExport struct {
 	WeightResolution [2]int              `json:"weightResolution"`
 	Layers           []string            `json:"layers"`
 	Files            []TerrainExportFile `json:"files"`
+	// LayerArray describes the layer texture arrays, when the export has them.
+	LayerArray *TerrainLayerArray `json:"layerArray,omitempty"`
+}
+
+// TerrainLayerArray names the sliced sheets that hold the layers' materials as 2D texture arrays: slice i of each sheet is the material of Layers[i], the layer whose weight is channel i%4 of weight map i/4.
+type TerrainLayerArray struct {
+	Columns   int      `json:"columns"`
+	Rows      int      `json:"rows"`
+	LayerSize int      `json:"layerSize"`
+	Layers    []string `json:"layers"`
+	Albedo    string   `json:"albedo"`
+	Normal    string   `json:"normal"`
+	ORM       string   `json:"orm"`
 }
 
 // unityTerrainImport is the import sidecar of a Unity export.
