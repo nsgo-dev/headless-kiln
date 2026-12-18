@@ -544,10 +544,7 @@ func applyLookAtAimIK(rp *rigPose, local []math3d.Transform, chain []rigIKAimBon
 	}
 
 	// Measure target direction in the torso frame below the aim chain so yaw/pitch clamps are anatomical.
-	baseAnimRot := math3d.QuatIdentity()
-	if p := rp.parents[chain[0].joint]; p >= 0 {
-		baseAnimRot = gl[p].Rot.Mul(rp.restG[p].Rot.Inverse()).Norm()
-	}
+	baseAnimRot := aimChainBase(rp, gl, chain)
 
 	localDir := baseAnimRot.Inverse().RotateVec3(toTarget.Norm())
 	yaw := math.Atan2(float64(localDir.X), float64(localDir.Z))
@@ -560,21 +557,47 @@ func applyLookAtAimIK(rp *rigPose, local []math3d.Transform, chain []rigIKAimBon
 	yaw = min(maxYaw, max(-maxYaw, yaw))
 	pitch = min(maxPitch, max(-maxPitch, pitch))
 
-	totalYaw := yaw * weight
-	totalPitch := pitch * weight
+	turnAimChain(rp, local, chain, nil, func(share float64) math3d.Quat {
+		return aimTurn(baseAnimRot, yaw*weight*share, pitch*weight*share)
+	})
+}
 
+// aimChainBase is the torso frame an aim chain turns in: the rotation of the bone below the chain away from its rest, the identity when the chain starts at a root.
+func aimChainBase(rp *rigPose, gl []math3d.Transform, chain []rigIKAimBone) math3d.Quat {
+	if p := rp.parents[chain[0].joint]; p >= 0 {
+		return gl[p].Rot.Mul(rp.restG[p].Rot.Inverse()).Norm()
+	}
+	return math3d.QuatIdentity()
+}
+
+// aimTurn is the model-space rotation of turning yaw radians about base's up axis and pitch radians about its right axis, pitch first, so a positive pitch raises a forward direction.
+func aimTurn(base math3d.Quat, yaw, pitch float64) math3d.Quat {
+	return base.Mul(rotY(yaw).Mul(rotX(-pitch))).Mul(base.Inverse()).Norm()
+}
+
+// turnAimChain turns chain in model space, each bone by turn of its cumulative share of the turn, so the last bone, with shares summing to 1, takes the whole turn. Each of followers, bones that ride the chain such as an upper arm holding a weapon, is then given the whole turn as well, keeping it rigid with the last bone.
+func turnAimChain(rp *rigPose, local []math3d.Transform, chain []rigIKAimBone, followers []int, turn func(share float64) math3d.Quat) {
+	gl := rp.globals(local)
 	origWorlds := make([]math3d.Quat, len(chain))
 	for i, b := range chain {
 		origWorlds[i] = gl[b.joint].Rot.Norm()
+	}
+	origFollowers := make([]math3d.Quat, len(followers))
+	for i, f := range followers {
+		origFollowers[i] = gl[f].Rot.Norm()
 	}
 
 	cumShare := 0.0
 	for i, b := range chain {
 		cumShare += b.share
-		cumRot := rotY(totalYaw * cumShare).Mul(rotX(-totalPitch * cumShare)).Norm()
-		worldDelta := baseAnimRot.Mul(cumRot).Mul(baseAnimRot.Inverse()).Norm()
-		desiredWorld := worldDelta.Mul(origWorlds[i]).Norm()
+		desiredWorld := turn(cumShare).Mul(origWorlds[i]).Norm()
 		local[b.joint].Rot = rp.parentG(gl, b.joint).Rot.Inverse().Mul(desiredWorld).Norm()
+		gl = rp.globals(local)
+	}
+	whole := turn(cumShare)
+	for i, f := range followers {
+		desiredWorld := whole.Mul(origFollowers[i]).Norm()
+		local[f].Rot = rp.parentG(gl, f).Rot.Inverse().Mul(desiredWorld).Norm()
 		gl = rp.globals(local)
 	}
 }
