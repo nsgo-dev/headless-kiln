@@ -1772,6 +1772,33 @@ jobs:
     flags: [-resolution, '24']
 ```
 
+### Incremental pipelines
+
+A pipeline file names steps, each a kiln command with its `args`, the files it reads (`inputs`, which may be globs) and the files or directories it writes (`outputs`, inside the file's directory). Every path is relative to the pipeline file. A step runs after the steps listed in its `deps` and after any step that writes one of its inputs. `kiln pipeline build` reruns a step only when its command, args, the content of an input or the kiln build changed, or when an output is missing or was edited, so a step whose upstream rerun wrote the same bytes is skipped. Declare every file a step reads, or a change to it goes unseen.
+
+<!-- kiln: assets.pipeline.yaml -->
+```yaml
+steps:
+  rock:
+    command: sculpt
+    args: [rock.sculpt.yaml, -o, out/rock.glb]
+    inputs: [rock.sculpt.yaml]
+    outputs: [out/rock.glb]
+  lods:
+    command: lodgen
+    args: [out/rock.glb, -preset, prop, -o, out/rock_lods.glb]
+    inputs: [out/rock.glb]
+    outputs: [out/rock_lods.glb]
+```
+
+```sh
+kiln pipeline build assets.pipeline.yaml -dry-run
+kiln pipeline build assets.pipeline.yaml -j 4 -json
+kiln pipeline graph assets.pipeline.yaml
+```
+
+What each step last built is kept in `.kiln-pipeline/<file name>.json` beside the pipeline: per step, a key over the kiln build, the command and args, and the hash and path of every input, and the hashes of its outputs. The build writes it after every step, and drops the entry of a step that fails, then stops starting steps. From the pipeline's directory, steps run inside the one kiln process; from elsewhere, each runs as a kiln process started there. `-dry-run` reports what would run and why (`new`, `forced`, `kiln-changed`, `args-changed`, `input-changed`, `output-missing`, `output-changed`, `upstream-reruns`), and `-only` builds the named steps and what they depend on.
+
 `kiln check` takes several files or a directory, whose scene and model files it checks one by one, printing every finding and a total, or with `-json` one report with each file's outcome; it exits 1 when any file has an error.
 
 ## CAD files

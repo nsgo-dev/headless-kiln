@@ -761,6 +761,22 @@ kiln batch [flags] <jobs.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-workers N` |  | build N variants of consecutive build jobs side by side (0: min(GOMAXPROCS, 8)); outputs and the manifest are the same for any N |
 
+## kiln pipeline
+
+Build a YAML pipeline of kiln steps incrementally, rerunning only the steps whose command, inputs or kiln build changed or whose outputs are missing, keyed by content in a manifest beside the file, or print the order its steps run in.
+
+```sh
+kiln pipeline [flags] build <file.pipeline.yaml> | graph <file.pipeline.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-dry-run` |  | build: print which steps would run and why, running none |
+| `-force` |  | build: rerun every selected step, up to date or not |
+| `-j N` | `1` | build: run up to N independent steps at once |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-only steps` |  | build: run only these comma-separated steps and the steps they depend on |
+
 ## kiln bake
 
 Bake global illumination (lightmaps and light probes) for static objects into a \*.lightmaps.yaml sidecar beside the scene.

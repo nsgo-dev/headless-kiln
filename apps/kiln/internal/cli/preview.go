@@ -20,6 +20,7 @@ var previewCommand = &command{
 	args:    "<path>",
 	summary: "Show a model or scene in the kiln-preview desktop window, reusing the running window or launching kiln-preview",
 	define:  definePreview,
+	noStep:  "kiln preview shows a window rather than writing files",
 }
 
 // previewBinary is the name of the desktop viewer kiln preview launches, without the .exe Windows adds.

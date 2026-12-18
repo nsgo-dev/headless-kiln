@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 )
 
-// mcpEnv is set in the environment of every kiln process kiln mcp runs, which then never prompts.
+// mcpEnv is set in the environment of every kiln process kiln mcp and kiln pipeline run, which then never prompts.
 const mcpEnv = "KILN_MCP"
 
 // assetsTerm is how kiln assets talks to a person at a terminal; tests replace each part.

@@ -22,6 +22,7 @@ var mcpCommand = &command{
 	name:    "mcp",
 	summary: "Serve check, inspect, build, render, views and compare as Model Context Protocol tools, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process",
 	define:  defineMCP,
+	noStep:  "kiln mcp serves until its client goes away",
 }
 
 func defineMCP(a *app, fs *flag.FlagSet) func(args []string) error {

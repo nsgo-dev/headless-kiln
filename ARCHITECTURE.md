@@ -70,6 +70,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 - `<user cache dir>/kiln/assets`: asset search and metadata responses (24 hours), Objaverse shard indexes and downloaded files reused while their checksums hold. API keys never enter it.
 - `<user cache dir>/kiln/gen`: every paid generation result keyed by the hash of its request, and the id of a submitted job until its result is in, so reruns and interrupted waits never pay twice. Keys never enter it.
 - `<user config dir>/kiln`: `assets-state.yaml`, the libraries whose key setup the user declined, `gen.yaml`, the base URLs set with `kiln gen keys base`, the region of the stored Tripo key and the device id its sign-in names the key after, `tripo-login.json` (mode 0600), a Tripo sign-in `-no-wait` left pending, and `credentials.yaml`, the plain-text key store (mode 0600) used only where the OS keychain (service `kiln`, generative providers as `gen-<provider>`) is unavailable.
+- `.kiln-pipeline/<file>.json` beside a pipeline file: what `kiln pipeline build` last built per step, its key (kiln build, command, args, input hashes and paths) and output hashes, which decide what reruns; deterministic JSON, written after every step.
 - `<scene>.lightmaps.yaml`: static lightmap and probe sidecar written by `kiln bake` and auto-loaded by `scene.Load`.
 - Rendered images, animations, meshes, atlases and `manifest.json` are written atomically to caller-chosen output paths by `media` and `cli`.
 
