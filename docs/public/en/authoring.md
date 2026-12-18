@@ -2365,6 +2365,20 @@ kiln tileset cliffs/ -view iso -size 64x48 -godot godot/cliffs.tres -tiled maps/
 - Every tile is four quarters, each a quarter of one piece turned in steps of 90°, never mirrored, chosen by the two sides and the corner that bound it, as RPG Maker's autotiles are. A Wang corner tile takes its quarters from the pieces centred on its corners. A piece's faces on cell sides where the terrain carries on are dropped, so a kit built from closed blocks shows no walls between tiles.
 - Every tile renders through the same orthographic camera and lights, and an isometric tile keeps its floor diamond along the bottom of the cell, which the Godot and Tiled files account for. The `.json` beside the sheet lists each tile's cell, mask, Tiled wangid, coverage and the pieces it was built from.
 
+### Stroke animation
+
+`kiln strokes` is Blender's Grease Pencil for hand-drawn effects such as slash trails, impact frames and speed lines. A `*.strokes.yaml` file holds layers of keyframes, each a drawing of pressure-sensitive strokes held until the layer's next keyframe; `kiln strokes -spec` prints the format, and a preset is a complete file to start from.
+
+```sh
+kiln strokes -preset slash -seed 4 -emit slash.strokes.yaml -o slash.png -onion slash-onion.png
+kiln strokes slash.strokes.yaml -scale 0.5 -o slash.png -svg-dir svg
+```
+
+- A point is `[x, y, pressure, strength]` in pixels from the top left: pressure scales the stroke's `thickness` and strength is its alpha. Lines are round-jointed with `round` or `flat` caps, and `material: fill` or `both` fills the polygon the points close.
+- A layer with `interpolate: true` tweens each stroke toward the same stroke of the next keyframe when their point counts match; the others hold.
+- Modifiers run in order on every frame, as Grease Pencil's do: `build` draws strokes on, erases them or fades them over `length` frames after each keyframe (or after `startFrame`, so tweens do not restart it); `noise` wobbles them and changes every `step` frames, like drawings on twos; `time` loops, reverses or ping-pongs the keyframes a layer shows.
+- Frames render in pure Go, the same on every machine of an architecture, into `kiln smokesim`'s flipbook layout and atlas. SVG frames approximate per-point strength by each stroke's mean.
+
 ## Common mistakes
 
 This scene has five of them:

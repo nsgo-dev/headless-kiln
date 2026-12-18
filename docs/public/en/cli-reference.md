@@ -2205,6 +2205,30 @@ kiln flipbook [flags]
 | `-o .png` |  | output RGBA sprite sheet .png file (required) |
 | `-seed seed` |  | deterministic integer seed for procedural turbulence and particles |
 
+## kiln strokes
+
+Render Grease Pencil-style 2D stroke animation (\*.strokes.yaml) into a flipbook sheet, frames, SVG and an onion-skin sheet.
+
+```sh
+kiln strokes [flags] [<file.strokes.yaml>]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-atlas-format format` | `texturepacker` | atlas JSON format: texturepacker (JSON Hash with an Aseprite frame tag, which NSGo Game's sprite.LoadAtlas reads) or kiln |
+| `-cols int` |  | sheet columns; frames fill rows from the top left (default ceil(sqrt(frames))) |
+| `-emit .strokes.yaml` |  | write the -preset as an editable .strokes.yaml file |
+| `-frames-dir directory` |  | also write every frame as frame\_NNNN.png in directory |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .png` |  | output flipbook sheet .png; the atlas JSON and NSGo Game import sidecar are written beside it |
+| `-onion .png` |  | also write an onion-skin contact sheet .png, each frame over ghosts of its neighbours |
+| `-onion-count int` | `2` | frames ghosted before and after each frame on the -onion sheet (1-8) |
+| `-preset preset` |  | start from a built-in preset instead of a file: slash, impact, speedlines |
+| `-scale float` | `1` | output pixels per file pixel (0.0625-16) |
+| `-seed seed` |  | -preset variation seed |
+| `-spec` |  | print the \*.strokes.yaml language reference and exit |
+| `-svg-dir directory` |  | also write every frame as frame\_NNNN.svg in directory |
+
 ## kiln cardfit
 
 Fit tight convex polygons (4, 6 or 8 vertices) around the opaque pixels of sprite and flipbook frames, or re-cut the quad cards of a foliage, hair-card or billboard GLB, to cut alpha overdraw.
