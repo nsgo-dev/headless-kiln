@@ -236,6 +236,7 @@ func clothProxySidecarFor(model string, cp *scene.ClothProxy, spec scene.ClothPr
 				"Each LateUpdate, read Cloth.vertices and place the garment's vertices with this binding, writing them to the garment's mesh.",
 			},
 			"nsgo": {
+				// https://github.com/nsgo-dev/nsgo-game/issues/4099
 				"NSGo Game's cloth3d component builds only rectangular grids (width, height, cols, rows and named-edge pins), so it cannot take this proxy. Build it on physics3d.SoftWorld: AddParticle per proxy vertex (Pinned where maxDistance is 0), AddDistance per proxy edge and AddBending across each interior edge, then each frame move the pinned particles to their skinned positions and AddTether every free particle to a pinned one at its skinned position with maxDistance as the length.",
 				"Place the garment's vertices from the particles with this binding.",
 			},
