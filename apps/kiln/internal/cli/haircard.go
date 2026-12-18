@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -28,6 +29,7 @@ type haircardResult struct {
 	Head          string                `json:"head,omitempty"`
 	File          string                `json:"file"`
 	Bytes         int                   `json:"bytes"`
+	Groom         string                `json:"groom,omitempty"`
 	Meshes        int                   `json:"meshes"`
 	Materials     int                   `json:"materials"`
 	CardStats     *scene.HairCardStats  `json:"cardStats,omitempty"`
@@ -55,6 +57,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 		atlas        string
 		atlasTiles   int
 		out          string
+		groomOut     string
 		asJSON       bool
 		guidesPath   string
 		children     int
@@ -91,6 +94,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&kinkFreq, "kink-freq", 0, fmt.Sprintf("kink curl `turns` along a child (0 uses %g, -kink)", scene.DefaultHairKinkFrequency))
 	fs.Float64Var(&lengthRandom, "length-random", 0, "random child shortening `fraction` in [0, 1] (-children)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the shader masks in the "+scene.HairMaskAttribute+" VEC3 attribute instead of COLOR_0")
+	fs.StringVar(&groomOut, "groom", "", "also write the cards' centrelines as an Alembic groom `file` .abc for Unreal's groom importer: one linear curve per card with the card's width at each point and a root UV projected about the head's centre, and with -children the guides as guide curves; Y up in metres, so import it at scale 100 (-mode cards)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -103,6 +107,9 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if groomOut != "" && !strings.EqualFold(filepath.Ext(groomOut), ".abc") {
+			return usagef("-groom must end in .abc, got %q", groomOut)
+		}
 
 		m := strings.ToLower(strings.TrimSpace(mode))
 		switch m {
@@ -130,7 +137,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 					LengthRandom:  lengthRandom,
 					Seed:          seed,
 					Color:         color,
-				}, guidesPath, out, asJSON)
+				}, guidesPath, out, groomOut, asJSON)
 			}
 			for _, f := range hairGuideFlags {
 				if set[f] {
@@ -176,6 +183,9 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			if err := media.WriteFile(out, glbBytes); err != nil {
 				return err
 			}
+			if err := writeHairGroom(builtScene, groomOut); err != nil {
+				return err
+			}
 
 			doc := haircardResult{
 				result: result{
@@ -187,6 +197,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 				Head:          headPath,
 				File:          out,
 				Bytes:         len(glbBytes),
+				Groom:         groomOut,
 				Meshes:        report.Meshes,
 				Materials:     report.Materials,
 				MaskAttribute: scene.HairMaskAttribute,
@@ -195,13 +206,16 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 				fmt.Fprintf(w, "generated %s hair cards (%d strands, %d segs, %d verts, %d tris) -> %s (%d bytes)\n",
 					stats.Style, stats.Strands, stats.Segments, stats.Vertices, stats.Triangles, out, len(glbBytes))
+				if groomOut != "" {
+					fmt.Fprintf(w, "groom -> %s\n", groomOut)
+				}
 			})
 
 		case scene.HairCardModeFurShells:
 			if len(args) != 1 {
 				return usagef("haircard -mode fur-shells needs one input mesh file, got %d", len(args))
 			}
-			for _, f := range append([]string{"style", "head", "strands", "width", "segments", "curl", "gravity", "seed", "atlas", "atlas-tiles", "guides"}, hairGuideFlags...) {
+			for _, f := range append([]string{"style", "head", "strands", "width", "segments", "curl", "gravity", "seed", "atlas", "atlas-tiles", "guides", "groom"}, hairGuideFlags...) {
 				if set[f] {
 					return usagef("-%s is only used with -mode cards", f)
 				}
@@ -269,7 +283,7 @@ func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
 var hairGuideFlags = []string{"children", "child-mode", "child-radius", "clump", "roughness", "kink", "kink-freq", "length-random"}
 
 // runHairCardGuides grows hair cards along the guide curves in guidesPath.
-func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, guidesPath, out string, asJSON bool) error {
+func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, guidesPath, out, groomOut string, asJSON bool) error {
 	for _, f := range []string{"style", "strands", "length", "curl", "gravity"} {
 		if set[f] {
 			return usagef("-%s does not apply to -guides: the guide curves shape the cards", f)
@@ -312,6 +326,9 @@ func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, gu
 	if err := media.WriteFile(out, glbBytes); err != nil {
 		return err
 	}
+	if err := writeHairGroom(builtScene, groomOut); err != nil {
+		return err
+	}
 	doc := haircardResult{
 		result: result{
 			Version:     jsonVersion,
@@ -323,6 +340,7 @@ func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, gu
 		Guides:        guidesPath,
 		File:          out,
 		Bytes:         len(glbBytes),
+		Groom:         groomOut,
 		Meshes:        report.Meshes,
 		Materials:     report.Materials,
 		MaskAttribute: scene.HairMaskAttribute,
@@ -332,5 +350,27 @@ func runHairCardGuides(a *app, set map[string]bool, spec scene.HairGuideSpec, gu
 	return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
 		fmt.Fprintf(w, "generated hair cards from %d guides (%d strands, %d segs, %d verts, %d tris) -> %s (%d bytes)\n",
 			gstats.Guides, stats.Strands, stats.Segments, stats.Vertices, stats.Triangles, out, len(glbBytes))
+		if groomOut != "" {
+			fmt.Fprintf(w, "groom -> %s\n", groomOut)
+		}
 	})
+}
+
+// writeHairGroom writes the strands sc traced to path as an Alembic groom, named after the hair node; an empty path writes nothing.
+func writeHairGroom(sc *scene.Scene, path string) error {
+	if path == "" {
+		return nil
+	}
+	name := ""
+	if d := sc.Built.Drawables; len(d) > 0 {
+		name = d[0].Object
+	}
+	data, err := author.EncodeHairGroom(sc.HairGroom(), name)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return media.WriteFile(path, data)
 }
