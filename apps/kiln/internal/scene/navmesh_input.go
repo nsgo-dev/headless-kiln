@@ -18,11 +18,13 @@ type NavMaterial struct {
 	Surface string `json:"surface,omitempty"`
 }
 
-// NavMeshInput is the world-space triangles BuildNavMesh reads, in the same order, each with the index of its material in Materials.
+// NavMeshInput is the world-space triangles BuildNavMesh reads, in the same order, each with the index of its material in Materials and the object that draws it.
 type NavMeshInput struct {
 	Tris        [][3][3]float64
 	TriMaterial []int
 	Materials   []NavMaterial
+	// TriObject is the id of the object each triangle belongs to, as WorldMeshes owns it.
+	TriObject []string
 }
 
 // NavMeshInputOf collects the visible triangles of sc as BuildNavMesh does, with the material each is drawn with.
@@ -82,6 +84,7 @@ func NavMeshInputOf(sc *Scene) (NavMeshInput, error) {
 			}
 			in.Tris = append(in.Tris, [3][3]float64{m.Verts[t[0]], m.Verts[t[1]], m.Verts[t[2]]})
 			in.TriMaterial = append(in.TriMaterial, material(parts[mi][ti]))
+			in.TriObject = append(in.TriObject, m.Object)
 		}
 	}
 	return in, nil

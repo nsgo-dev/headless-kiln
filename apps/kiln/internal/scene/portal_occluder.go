@@ -104,6 +104,11 @@ type PortalGraph struct {
 	PVS            [][]bool      `json:"pvs"`
 	OccluderStats  OccluderStats `json:"occluderStats"`
 	Occluder       *OccluderMesh `json:"-"`
+
+	// roomCell is the room of each voxel of the grid at Bounds.Min with OccluderStats.GridDims cells, -1 outside every room; bvh holds the triangles the graph was built from; enclosed is false when no air was closed off and the rooms are the open-top fallback's. portal_rooms.go reads them.
+	roomCell []int32
+	bvh      *surfaceBVH
+	enclosed bool
 }
 
 func normalizePortalOptions(opts PortalOptions) (PortalOptions, error) {
@@ -230,10 +235,11 @@ func BuildPortalGraphTriangles(inputTris [][3][3]float64, opts PortalOptions) (*
 	}
 
 	// 3. Classify walkable interior air-space voxels.
-	interiorAir := classifyInteriorAir(wallBlocked, nx, ny, nz, bMin, cs, bvh)
+	interiorAir, enclosed := classifyInteriorAir(wallBlocked, nx, ny, nz, bMin, cs, bvh)
 
 	// 4. Detect doorway choke-points, flood-fill rooms and fit oriented portal quads.
-	rooms, portals := segmentRoomsAndPortals(interiorAir, wallBlocked, nx, ny, nz, bMin, cs, cfg, bvh)
+	rooms, portals, roomCell := segmentRoomsAndPortals(interiorAir, wallBlocked, nx, ny, nz, bMin, cs, cfg, bvh)
+	out.roomCell, out.bvh, out.enclosed = roomCell, bvh, enclosed
 
 	// 5. Compute symmetric Potentially Visible Set (PVS) via portal sightline ray/frustum checks.
 	pvs := computePortalPVS(rooms, portals, bvh)
@@ -548,7 +554,7 @@ func greedyMeshOccluder(solid []bool, nx, ny, nz int, origin [3]float64, cs, shr
 // For enclosed buildings (with ceilings), 3D boundary flood-fill isolates the interior.
 // For open-top levels (no ceiling) or buildings with open exterior doors, it falls back
 // to floor-supported air columns bounded horizontally by level geometry.
-func classifyInteriorAir(wallBlocked []bool, nx, ny, nz int, origin [3]float64, cs float64, bvh *surfaceBVH) []bool {
+func classifyInteriorAir(wallBlocked []bool, nx, ny, nz int, origin [3]float64, cs float64, bvh *surfaceBVH) ([]bool, bool) {
 	px, py, pz := nx+2, ny+2, nz+2
 	pIdx := func(x, y, z int) int {
 		return (y*pz+z)*px + x
@@ -610,12 +616,9 @@ func classifyInteriorAir(wallBlocked []bool, nx, ny, nz int, origin [3]float64, 
 				if wallBlocked[gIdx(gx, gy, gz)] {
 					continue
 				}
-				// Check zero-thickness wall on the face between current and neighbor when both are inside.
-				ogx, ogy, ogz := cx-1, cy-1, cz-1
-				if ogx >= 0 && ogx < nx && ogy >= 0 && ogy < ny && ogz >= 0 && ogz < nz {
-					if stepBlockedByFace(bvh, origin, cs, ogx, ogy, ogz, d) {
-						continue
-					}
+				// Check a zero-thickness wall on the face between current and neighbor, also when current is a padding cell: a thin wall on the level's bounds lies on the face between the padding and the grid, inside no cell's inset box.
+				if stepBlockedByFace(bvh, origin, cs, cx-1, cy-1, cz-1, d) {
+					continue
 				}
 			}
 			exterior[nid] = true
@@ -637,7 +640,7 @@ func classifyInteriorAir(wallBlocked []bool, nx, ny, nz int, origin [3]float64, 
 		}
 	}
 	if interiorCount > 0 {
-		return interior
+		return interior, true
 	}
 
 	// Open-top / open-exterior fallback: mark non-blocked voxels that sit above a floor
@@ -657,7 +660,7 @@ func classifyInteriorAir(wallBlocked []bool, nx, ny, nz int, origin [3]float64, 
 			}
 		}
 	}
-	return interior
+	return interior, false
 }
 
 // stepBlockedByFace checks whether a zero-thickness triangle lies directly between two
@@ -689,7 +692,7 @@ func segmentRoomsAndPortals(
 	cs float64,
 	cfg PortalOptions,
 	bvh *surfaceBVH,
-) ([]PortalRoom, []PortalQuad) {
+) ([]PortalRoom, []PortalQuad, []int32) {
 	nTotal := nx * ny * nz
 	gIdx := func(x, y, z int) int {
 		return (y*nz+z)*nx + x
@@ -1068,7 +1071,7 @@ func segmentRoomsAndPortals(
 	}
 
 	if len(rawRooms) == 0 {
-		return []PortalRoom{}, []PortalQuad{}
+		return []PortalRoom{}, []PortalQuad{}, nil
 	}
 
 	// Build PortalRoom structs and sort deterministically by spatial bounds.
@@ -1217,7 +1220,14 @@ func segmentRoomsAndPortals(
 		slices.Sort(rooms[i].Neighbors)
 	}
 
-	return rooms, portals
+	cells := make([]int32, nTotal)
+	for i, rid := range roomID {
+		cells[i] = -1
+		if rid >= 0 {
+			cells[i] = int32(remap[rid])
+		}
+	}
+	return rooms, portals, cells
 }
 
 func dominantKey(counts map[int]int) int {

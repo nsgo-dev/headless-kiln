@@ -1,0 +1,99 @@
+{
+  "level": "level",
+  "axes": "glTF: right-handed, Y up, metres",
+  "auxBusses": [
+    {
+      "name": "Kiln_Reverb_Small",
+      "maxRT60": 0.5
+    },
+    {
+      "name": "Kiln_Reverb_Medium",
+      "maxRT60": 1.2
+    },
+    {
+      "name": "Kiln_Reverb_Large",
+      "maxRT60": 2.5
+    },
+    {
+      "name": "Kiln_Reverb_Hall",
+      "maxRT60": 0
+    }
+  ],
+  "rooms": [
+    {
+      "name": "room_0",
+      "center": [
+        2,
+        1.5,
+        2
+      ],
+      "extent": [
+        2,
+        1.5,
+        2
+      ],
+      "auxBus": "Kiln_Reverb_Small",
+      "decayTime": 0.42,
+      "hfRatio": 0.880952,
+      "reverbLevel": 1,
+      "transmissionLoss": 0.996,
+      "rt60": [
+        1.1,
+        0.42,
+        0.37
+      ],
+      "volume": 48
+    },
+    {
+      "name": "room_1",
+      "center": [
+        6,
+        1.5,
+        2
+      ],
+      "extent": [
+        2,
+        1.5,
+        2
+      ],
+      "auxBus": "Kiln_Reverb_Large",
+      "decayTime": 1.6,
+      "hfRatio": 0.5625,
+      "reverbLevel": 1,
+      "transmissionLoss": 0.996,
+      "rt60": [
+        2.4,
+        1.6,
+        0.9
+      ],
+      "volume": 48
+    }
+  ],
+  "portals": [
+    {
+      "name": "portal_0",
+      "center": [
+        4,
+        1.1,
+        2
+      ],
+      "front": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "extent": [
+        0.725,
+        1.1,
+        0.5
+      ],
+      "frontRoom": "room_1",
+      "backRoom": "room_0"
+    }
+  ]
+}

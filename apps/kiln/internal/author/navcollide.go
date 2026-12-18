@@ -127,6 +127,8 @@ type ncolTri struct {
 	p        [3][3]float64
 	walkable bool
 	piece    int
+	// tag is carried through for callers that sort the triangles into groups of their own, such as BuildAcousticMesh's materials.
+	tag int
 }
 
 // NavCollideSkips returns why each object of doc stays out of a level's collision mesh: it moves (a dynamic or kinematic body3d, an animator, skin or motion component), it does not collide (a trigger), or it is the collision mesh navcollide wrote. A reason passes down to the object's descendants. Objects not in the map are gathered.
