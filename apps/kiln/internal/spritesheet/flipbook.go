@@ -32,7 +32,6 @@ type FlipbookOptions struct {
 func Flipbook(frames, normals, motion []*image.RGBA, o FlipbookOptions) *Result {
 	w, h := frames[0].Rect.Dx(), frames[0].Rect.Dy()
 	cols := max(1, min(o.Cols, len(frames)))
-	rows := (len(frames) + cols - 1) / cols
 	at := &Atlas{
 		Version:      1,
 		Image:        o.Image,
@@ -64,23 +63,7 @@ func Flipbook(frames, normals, motion []*image.RGBA, o FlipbookOptions) *Result 
 			loop:      o.Loop,
 		})
 	}
-	grid := image.Rect(0, 0, cols*w, rows*h)
-	pack := func(cells []*image.RGBA) *image.RGBA {
-		if cells == nil {
-			return nil
-		}
-		out := image.NewRGBA(grid)
-		for i, c := range cells {
-			x, y := i%cols*w, i/cols*h
-			for row := range h {
-				s := c.PixOffset(c.Rect.Min.X, c.Rect.Min.Y+row)
-				d := out.PixOffset(x, y+row)
-				copy(out.Pix[d:d+4*w], c.Pix[s:s+4*w])
-			}
-		}
-		return out
-	}
-	res := &Result{Sheet: pack(frames), NormalSheet: pack(normals), MotionSheet: pack(motion), Atlas: at, Workers: 1}
+	res := &Result{Sheet: FlipbookGrid(frames, cols), NormalSheet: FlipbookGrid(normals, cols), MotionSheet: FlipbookGrid(motion, cols), Atlas: at, Workers: 1}
 	res.Sheet = Layout(res.Sheet, at, false, false)
 	if res.NormalSheet != nil {
 		at.NormalAtlas = NormalAtlasPath(o.Image)
@@ -89,4 +72,24 @@ func Flipbook(frames, normals, motion []*image.RGBA, o FlipbookOptions) *Result 
 		at.MotionAtlas, at.MotionRange = MotionAtlasPath(o.Image), o.MotionRange
 	}
 	return res
+}
+
+// FlipbookGrid packs cells, all of one size, row by row from the top left into a grid of cols columns (fewer when there are fewer cells), Flipbook's layout for a companion sheet it does not write itself; nil cells give nil.
+func FlipbookGrid(cells []*image.RGBA, cols int) *image.RGBA {
+	if cells == nil {
+		return nil
+	}
+	w, h := cells[0].Rect.Dx(), cells[0].Rect.Dy()
+	cols = max(1, min(cols, len(cells)))
+	rows := (len(cells) + cols - 1) / cols
+	out := image.NewRGBA(image.Rect(0, 0, cols*w, rows*h))
+	for i, c := range cells {
+		x, y := i%cols*w, i/cols*h
+		for row := range h {
+			s := c.PixOffset(c.Rect.Min.X, c.Rect.Min.Y+row)
+			d := out.PixOffset(x, y+row)
+			copy(out.Pix[d:d+4*w], c.Pix[s:s+4*w])
+		}
+	}
+	return out
 }

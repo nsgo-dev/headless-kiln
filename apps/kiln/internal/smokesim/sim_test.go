@@ -272,7 +272,7 @@ func TestRenderedFlameOnlyFromFire(t *testing.T) {
 
 func testRender() RenderOptions {
 	return RenderOptions{View: ViewFront, Width: 16, Height: 16, Absorption: 12, Light: [3]float64{-1, 1.5, 1}, SelfShadow: true,
-		SmokeColor: [3]float64{0.7, 0.7, 0.7}, FlameIntensity: 8, Normals: true, Motion: true, MotionRange: 0.1}
+		SmokeColor: [3]float64{0.7, 0.7, 0.7}, FlameIntensity: 8, Normals: true, Motion: true, MotionRange: 0.1, SixWay: true}
 }
 
 func TestBakeDeterministicAcrossWorkers(t *testing.T) {
@@ -293,7 +293,8 @@ func TestBakeDeterministicAcrossWorkers(t *testing.T) {
 		t.Fatalf("got %d frames over %d steps, want 4 over 6", len(a.Frames), a.Steps)
 	}
 	for i := range a.Frames {
-		if !bytes.Equal(a.Frames[i].Color.Pix, b.Frames[i].Color.Pix) || !bytes.Equal(a.Frames[i].Normal.Pix, b.Frames[i].Normal.Pix) || !bytes.Equal(a.Frames[i].Motion.Pix, b.Frames[i].Motion.Pix) {
+		if !bytes.Equal(a.Frames[i].Color.Pix, b.Frames[i].Color.Pix) || !bytes.Equal(a.Frames[i].Normal.Pix, b.Frames[i].Normal.Pix) || !bytes.Equal(a.Frames[i].Motion.Pix, b.Frames[i].Motion.Pix) ||
+			!bytes.Equal(a.Frames[i].SixWayPositive.Pix, b.Frames[i].SixWayPositive.Pix) || !bytes.Equal(a.Frames[i].SixWayNegative.Pix, b.Frames[i].SixWayNegative.Pix) {
 			t.Fatalf("frame %d differs between runs", i)
 		}
 	}

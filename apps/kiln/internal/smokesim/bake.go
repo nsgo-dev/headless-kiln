@@ -112,6 +112,10 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 		if head.Motion != nil {
 			Crossfade(head.Motion, tail.Motion, head.Motion, t)
 		}
+		if head.SixWayPositive != nil {
+			crossfadePix(head.SixWayPositive.Pix, tail.SixWayPositive.Pix, head.SixWayPositive.Pix, t)
+			crossfadePix(head.SixWayNegative.Pix, tail.SixWayNegative.Pix, head.SixWayNegative.Pix, t)
+		}
 	}
 	res.Frames = res.Frames[:o.Frames]
 	res.Steps = s.Steps
