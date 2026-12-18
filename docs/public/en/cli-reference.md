@@ -9387,16 +9387,6 @@ kiln clothproxy [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o .glb` |  | output .glb file: the model with the proxy added (default out/\<name>-clothproxy.glb) |
 | `-pin-below metres` | `0.02` | with -backstop, also pin proxy vertices within metres of the body or inside it |
 
-## kiln skill
-
-Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
-
-```sh
-kiln skill
-```
-
-No flags.
-
 ## kiln tintmask
 
 Bake channel-packed RGBA tint masks for runtime recolouring (team colours, dyes, customization) from material slots, named parts, vertex colour IDs or an ID map, with a greyscale tintable base, a palette preset file and Unity, Unreal and Godot material snippets.
@@ -9422,6 +9412,16 @@ kiln tintmask [flags] <model>
 | `-source source` | `material` | region source: material, part, vcolor, idmap; with no channel given, material and part fill r, g, b and a with the first four regions |
 | `-tolerance units` | `0.1` | how far an ID colour may sit from a listed colour, or the blend of two, in sRGB units over the RGB cube |
 | `-variants` |  | also write each palette's recoloured base colour, \<model>\_\<preset>\_basecolor.png, for materials without a tint mask such as NSGo Game's |
+
+## kiln skill
+
+Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
+
+```sh
+kiln skill
+```
+
+No flags.
 
 ## kiln airport
 
