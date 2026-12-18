@@ -24,7 +24,7 @@ import (
 var lipCommand = &command{
 	name:    "lip",
 	args:    "<model.glb>",
-	summary: "Bake procedural lip-sync viseme morph-target animation from dialogue text, timed cues or a voice-over recording into a GLB",
+	summary: "Bake procedural lip-sync viseme morph-target and jaw animation from dialogue text, timed cues or a voice-over recording into a GLB",
 	define:  defineLip,
 }
 
@@ -49,6 +49,10 @@ type lipResult struct {
 	// AudioReport describes the -audio analysis.
 	AudioReport *author.LipAudioReport `json:"audioReport,omitempty"`
 	CuesFile    string                 `json:"cuesFile,omitempty"`
+	// JawJoint is the jaw joint the clip turns about its signed local JawAxis, opening at most JawMax degrees.
+	JawJoint string  `json:"jawJoint,omitempty"`
+	JawAxis  string  `json:"jawAxis,omitempty"`
+	JawMax   float64 `json:"jawMax,omitempty"`
 }
 
 func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -68,6 +72,9 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		set           string
 		exportCues    string
 		smooth        float64
+		jaw           string
+		jawMax        float64
+		jawAxis       string
 		asJSON        bool
 	)
 	fs.StringVar(&text, "text", "", "English dialogue `text` converted to timed visemes (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it")
@@ -85,6 +92,9 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&autoMorph, "auto-morph", false, "generate facial morph targets (kiln morph -pack facial) if the mesh has none")
 	fs.StringVar(&out, "o", "", "output animated GLB `file` (default out/<name>-lip.glb)")
 	fs.StringVar(&timelinePath, "timeline", "", "optional output JSON `file` with viseme cues and per-target weight curves")
+	fs.StringVar(&jaw, "jaw", author.LipJawAuto, "turn the rig's jaw joint (Jaw, jaw, FACIAL_C_Jaw or any naming kiln retargetmap maps) with the visemes: `mode` auto (when the rig has one), on (require one) or off")
+	fs.Float64Var(&jawMax, "jaw-max", author.DefaultLipJawMax, fmt.Sprintf("the jaw's widest opening in `degrees`, on an open vowel (at most %g); left unset, it is halved when viseme shapes open the mouth too", author.MaxLipJawMax))
+	fs.StringVar(&jawAxis, "jaw-axis", "auto", "the jaw joint's local `axis` to turn about: x, y or z, or auto for the one whose rotation moves the chin down; the direction is always the one that opens the mouth")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -124,6 +134,20 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if strings.TrimSpace(clipName) == "" {
 			return usagef("-clip-name must not be empty")
+		}
+		if !slices.Contains(author.LipJawModes, jaw) {
+			return usagef("-jaw %q: want auto, on or off", jaw)
+		}
+		if !slices.Contains(author.LipJawAxes, jawAxis) {
+			return usagef("-jaw-axis %q: want auto, x, y or z", jawAxis)
+		}
+		if math.IsNaN(jawMax) || jawMax <= 0 || jawMax > author.MaxLipJawMax {
+			return usagef("-jaw-max must be > 0 and at most %g, got %v", author.MaxLipJawMax, jawMax)
+		}
+		jawMaxSet := false
+		fs.Visit(func(f *flag.Flag) { jawMaxSet = jawMaxSet || f.Name == "jaw-max" })
+		if !jawMaxSet {
+			jawMax = 0
 		}
 		if !noBlinks && (math.IsNaN(blinkInterval) || math.IsInf(blinkInterval, 0) || blinkInterval <= 0) {
 			return usagef("-blink-interval must be finite and > 0, got %v", blinkInterval)
@@ -194,6 +218,9 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			BlinkInterval: blinkInterval,
 			NoBlinks:      noBlinks,
 			Set:           set,
+			Jaw:           jaw,
+			JawMax:        jawMax,
+			JawAxis:       jawAxis,
 		}
 
 		var (
@@ -208,8 +235,9 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			res, err = author.BakeLipSyncGLB(raw, opts)
-			if err != nil {
-				if !errors.Is(err, author.ErrNoFacialMorphTargets) || !autoMorph {
+			// -auto-morph still adds the facial pack to a rig whose jaw alone could talk.
+			if err != nil || (autoMorph && len(res.Timeline.MappedTargets) == 0) {
+				if err != nil && (!errors.Is(err, author.ErrNoFacialMorphTargets) || !autoMorph) {
 					return err
 				}
 				sc, ds, lerr := loadMeshInput(inputPath)
@@ -321,6 +349,9 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.MappedTargets = res.Timeline.MappedTargets
 		doc.AnimatedNodes = res.AnimatedNodes
 		doc.Replaced = res.Replaced
+		doc.JawJoint = res.Timeline.JawJoint
+		doc.JawAxis = res.Timeline.JawAxis
+		doc.JawMax = res.Timeline.JawMax
 
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (clip %q, %.2fs @ %d fps, %d frames, %d cues, %d blinks, scheme=%s, %d bytes)\n",
@@ -330,6 +361,9 @@ func defineLip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if len(doc.MappedTargets) > 0 {
 				fmt.Fprintf(a.stdout, "targets: %s\n", strings.Join(doc.MappedTargets, ", "))
+			}
+			if doc.JawJoint != "" {
+				fmt.Fprintf(a.stdout, "jaw: %s about %s, up to %g degrees\n", doc.JawJoint, doc.JawAxis, doc.JawMax)
 			}
 			if timelinePath != "" {
 				fmt.Fprintf(a.stdout, "timeline: %s\n", timelinePath)

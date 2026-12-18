@@ -66,8 +66,8 @@ const (
 	DefaultLipSyncBlinkInterval = 3.2
 )
 
-// ErrNoFacialMorphTargets indicates the input mesh has no morph targets that map to lip-sync visemes.
-var ErrNoFacialMorphTargets = errors.New("model has no facial or viseme morph targets (use -auto-morph or run kiln morph -pack facial first)")
+// ErrNoFacialMorphTargets indicates the input mesh has no morph targets that map to lip-sync visemes and no jaw joint to turn.
+var ErrNoFacialMorphTargets = errors.New("model has no facial or viseme morph targets and no jaw joint to drive (use -auto-morph, run kiln morph -pack facial first, or add a jaw with kiln rig -face-bones jaw)")
 
 // VisemeCue is one timed viseme key on a lip-sync timeline.
 type VisemeCue struct {
@@ -96,6 +96,12 @@ type LipSyncOptions struct {
 	NoBlinks bool
 	// Set restricts the driven morph targets to one shape set ("visemes" or "arkit"); empty maps every known naming scheme.
 	Set string
+	// Jaw is LipJawAuto (the default, when empty), LipJawOn or LipJawOff: whether to turn the rig's jaw joint with the visemes as well.
+	Jaw string
+	// JawMax is the jaw's widest opening in degrees; 0 means DefaultLipJawMax, or LipJawShapeFactor of it when viseme shapes are driven too.
+	JawMax float64
+	// JawAxis is the jaw joint's local axis to turn about: "x", "y" or "z", or "auto" (the default, when empty) for the one whose rotation moves the chin down most.
+	JawAxis string
 }
 
 // LipSyncTimeline is the frame-accurate lip-sync data exported by -timeline for runtime dialogue engines.
@@ -114,9 +120,14 @@ type LipSyncTimeline struct {
 	Blinks        []float64            `json:"blinks,omitempty"`
 	Times         []float64            `json:"times"`
 	Curves        map[string][]float64 `json:"curves"`
+	// JawJoint is the jaw joint the clip turns, JawAxis its signed local axis and JawMax the widest opening in degrees; Jaw is its angle in degrees at each of Times.
+	JawJoint string    `json:"jawJoint,omitempty"`
+	JawAxis  string    `json:"jawAxis,omitempty"`
+	JawMax   float64   `json:"jawMax,omitempty"`
+	Jaw      []float64 `json:"jaw,omitempty"`
 }
 
-// LipSyncResult holds the baked GLB bytes and timeline metadata returned by BakeLipSyncGLB.
+// LipSyncResult holds the baked GLB bytes and timeline metadata returned by BakeLipSyncGLB. AnimatedNodes lists the nodes whose morph weights the clip drives, then the jaw joint it turns, if any.
 type LipSyncResult struct {
 	GLB           []byte
 	Replaced      []string
@@ -1090,6 +1101,9 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 	if opts.Set != "" && !slices.Contains(LipSyncSets, opts.Set) {
 		return nil, fmt.Errorf("unknown shape set %q (want %s)", opts.Set, strings.Join(LipSyncSets, " or "))
 	}
+	if err := checkLipJawOptions(opts); err != nil {
+		return nil, err
+	}
 
 	blinkInterval := opts.BlinkInterval
 	if !opts.NoBlinks {
@@ -1188,11 +1202,46 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 		}
 	}
 
-	if len(channels) == 0 {
-		if opts.Set != "" {
-			return nil, fmt.Errorf("model has no %s morph targets (add them with kiln mesh -add-shapes %s)", opts.Set, opts.Set)
+	var jaw *lipJaw
+	if opts.Jaw != LipJawOff {
+		jaw = findLipJaw(doc, opts.JawAxis)
+		switch {
+		case jaw == nil && opts.Jaw == LipJawOn:
+			return nil, errors.New("-jaw on: the rig has no jaw joint (add one with kiln rig -face-bones jaw)")
+		case jaw != nil && doc.Nodes[jaw.node].HasMatrix:
+			return nil, fmt.Errorf("jaw joint %s has a matrix transform, which a glTF animation cannot turn; pass -jaw off", jaw.name)
+		case jaw != nil && opts.Jaw != LipJawOn && lipJawAnimated(doc, clipName, jaw.node):
+			return nil, fmt.Errorf("clip %q already animates the jaw joint %s; pass -jaw on to replace the clip with one that turns the jaw from the visemes, or -jaw off to leave the jaw out", clipName, jaw.name)
 		}
+	}
+
+	if len(channels) == 0 && opts.Set != "" {
+		return nil, fmt.Errorf("model has no %s morph targets (add them with kiln mesh -add-shapes %s)", opts.Set, opts.Set)
+	}
+	if len(channels) == 0 && jaw == nil {
 		return nil, ErrNoFacialMorphTargets
+	}
+
+	var (
+		jawDeg []float64
+		jawMax float64
+	)
+	if jaw != nil {
+		if len(primaryTimes) == 0 {
+			primaryTimes, _, _, primaryDur = SampleLipSyncCurves(cues, LipSyncTargetMap{}, fps, intensity, 0, true)
+			primaryCurves = map[string][]float64{}
+		}
+		jawMax = opts.JawMax
+		if jawMax == 0 {
+			jawMax = DefaultLipJawMax
+			if len(channels) > 0 {
+				jawMax *= LipJawShapeFactor
+			}
+		}
+		var rot []float32
+		rot, jawDeg = lipJawChannel(jaw, cues, primaryTimes, jawMax)
+		channels = append(channels, scene.GLBNodeChannel{Node: jaw.node, Path: "rotation", Values: rot, Interpolation: "LINEAR"})
+		animatedNodes = append(animatedNodes, jaw.node)
 	}
 
 	times32 := make([]float32, len(primaryTimes))
@@ -1209,7 +1258,7 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 		return nil, fmt.Errorf("bake lip-sync animation: %w", err)
 	}
 
-	return &LipSyncResult{
+	res := &LipSyncResult{
 		GLB:           outGLB,
 		Replaced:      replaced,
 		AnimatedNodes: animatedNodes,
@@ -1229,7 +1278,11 @@ func BakeLipSyncGLB(glb []byte, opts LipSyncOptions) (*LipSyncResult, error) {
 			Times:         primaryTimes,
 			Curves:        primaryCurves,
 		},
-	}, nil
+	}
+	if jaw != nil {
+		res.Timeline.JawJoint, res.Timeline.JawAxis, res.Timeline.JawMax, res.Timeline.Jaw = jaw.name, jaw.label, jawMax, jawDeg
+	}
+	return res, nil
 }
 
 // EnsureFacialMorphTargetsGLB checks whether built has any speech-mappable morph targets; if not,
