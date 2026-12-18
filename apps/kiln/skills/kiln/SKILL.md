@@ -53,7 +53,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 ### 7. Animate
 
-- `kiln clip` adds a walk, run, idle, attack or jump to a humanoid rig, or edits its clips (mirror, reverse, retime, loop).
+- `kiln clip` adds a walk, run, idle, attack or jump to a humanoid rig, a walk, trot, canter, gallop or idle to a quadruped rig (`kiln clip quadruped -gait trot`), or edits its clips (mirror, reverse, retime, loop).
 - `kiln retarget` carries clips from another humanoid or a BVH motion capture onto the rig.
 - Timeline cutscenes (`kiln spec cutscene`) play clips and move objects; check them with `kiln check -anim <file.cutscene.yaml> <scene>` and look at the motion with `kiln frames`.
 
