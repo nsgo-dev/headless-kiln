@@ -2316,6 +2316,18 @@ kiln sprite props.scene.yaml -subjects sword,shield,potion -dirs 1 -ppm shared -
 - The atlas records what rendered it, `device`, `deviceBackend`, `deviceAdapter` and `goarch` (in `meta` of a TexturePacker atlas). `sprite` defaults to `-device cpu`, so a sheet is the same on every machine of an architecture; `-device gpu` or `auto` is faster, but its pixels depend on the GPU and driver.
 - `-cutout side|front` turns a rigged character into a cutout ("paper doll") for skeletal 2D animation instead of a sheet of whole frames: `kiln sprite -cutout side hero.glb` writes `hero-cutout.png`, a Spine 4 skeleton (`.spine.json` with `.atlas`) and an NSGo Game `skeletal` rig (`.skel.yaml` with the TexturePacker `.json` its frames come from). Each joint that weighs most on some triangles gets a part, those triangles drawn alone in the rest pose; a seam therefore follows the triangles, and a part may show holes where a nearer part covers it. Bones sit at the joints projected orthographically, pivots at the joints, and slots draw from the farthest part. Every glTF clip of the model becomes an animation keyed `-fps` times a second: translations follow the projected joints, rotations the twist of each joint about the view axis, so a turn out of the picture's plane foreshortens a limb without turning its picture.
 
+### Tilesets
+
+`kiln tileset` renders a 2D autotile sheet from a modular kit's four base pieces, so one kit gives the 47-tile blob set (`-layout blob`) or the 16-tile Wang corner or edge set, top-down or 2:1 isometric, with a Godot 4 TileSet (`-godot`) and a Tiled wangset (`-tiled`) that paint it.
+
+```sh
+kiln tileset cliffs/ -view iso -size 64x48 -godot godot/cliffs.tres -tiled maps/cliffs.tsx
+```
+
+- The kit directory holds `center`, `edge`, `outer` and `inner`, each a `.glb` or any model file kiln builds. Each covers one cell centred on its origin, floor at y = 0, with the terrain's border to the north (-Z): `edge` along the north side, `outer` the convex corner along north and east, `inner` the concave notch at the north-east corner.
+- Every tile is four quarters, each a quarter of one piece turned in steps of 90°, never mirrored, chosen by the two sides and the corner that bound it, as RPG Maker's autotiles are. A Wang corner tile takes its quarters from the pieces centred on its corners. A piece's faces on cell sides where the terrain carries on are dropped, so a kit built from closed blocks shows no walls between tiles.
+- Every tile renders through the same orthographic camera and lights, and an isometric tile keeps its floor diamond along the bottom of the cell, which the Godot and Tiled files account for. The `.json` beside the sheet lists each tile's cell, mask, Tiled wangid, coverage and the pieces it was built from.
+
 ## Common mistakes
 
 This scene has five of them:
