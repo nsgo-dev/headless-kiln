@@ -24,10 +24,11 @@ const (
 	MatExportUnityHDRP = "unity-hdrp"
 	MatExportGodot     = "godot"
 	MatExportUnreal    = "unreal"
+	MatExportMtlx      = "mtlx"
 )
 
 // MaterialExportTargets lists the -export targets of ExportMaterials.
-var MaterialExportTargets = []string{MatExportUnityURP, MatExportUnityHDRP, MatExportGodot, MatExportUnreal}
+var MaterialExportTargets = []string{MatExportUnityURP, MatExportUnityHDRP, MatExportGodot, MatExportUnreal, MatExportMtlx}
 
 // MaterialExportOptions configures ExportMaterials.
 type MaterialExportOptions struct {
@@ -35,6 +36,8 @@ type MaterialExportOptions struct {
 	Targets []string
 	// OutDir receives textures/, one directory per target and materials.json.
 	OutDir string
+	// MtlxShader is the surface shader of the mtlx target: scene.MtlxOpenPBR (or empty) or scene.MtlxStandardSurface.
+	MtlxShader string
 }
 
 // MaterialExportReport is the summary ExportMaterials writes to materials.json; the paths of assets and textures in it are relative to OutDir.
@@ -66,7 +69,7 @@ type MatExportMaterial struct {
 type MatExportAsset struct {
 	Target string `json:"target"`
 	File   string `json:"file"`
-	// Shader is the Unity shader, the Godot resource type or the Unreal parent material instance.
+	// Shader is the Unity shader, the Godot resource type, the Unreal parent material instance or the MaterialX surface shader's node definition.
 	Shader   string             `json:"shader"`
 	Keywords []string           `json:"keywords,omitempty"`
 	Textures []MatExportBinding `json:"textures,omitempty"`
@@ -88,8 +91,11 @@ type matxTex struct {
 	image    int
 	file     string
 	texCoord int
-	// transform reports a KHR_texture_transform, which the exporter does not apply.
-	transform bool
+	// transform reports a KHR_texture_transform, which only the mtlx target applies: offset and scale, and rotation, which it does not.
+	transform     bool
+	offset, scale [2]float64
+	rotation      float64
+	wrapS, wrapT  int
 }
 
 // matxMaterial is a glTF material with every factor resolved to its default.
@@ -113,6 +119,16 @@ type matxMaterial struct {
 	clearcoat                    bool
 	ccFactor, ccRough            float64
 	ccTex, ccRoughTex, ccNormTex *matxTex
+	ccNormScale                  float64
+	sheenColor                   [3]float64
+	sheenRough                   float64
+	sheenTex, sheenRoughTex      *matxTex
+	specular                     bool
+	specFactor                   float64
+	specColor                    [3]float64
+	specTex, specColorTex        *matxTex
+	anisotropy                   float64
+	anisoTex                     *matxTex
 	transmission                 bool
 	transFactor                  float64
 	transTex                     *matxTex
@@ -153,6 +169,8 @@ type matxExport struct {
 	images   map[string]image.Image
 	written  []string
 	notes    []string
+	// engines reports a target other than mtlx, whose writers neither apply texture transforms nor read a second UV set.
+	engines bool
 }
 
 // ExportMaterials writes the materials of the binary glTF model as engine-native assets: a Unity material (.mat) per material for URP and HDRP with the texture .meta files whose guids they reference, a Godot StandardMaterial3D (.tres) per material, and an Unreal editor Python script that imports the textures and creates a Material Instance per material. Embedded images are unpacked to OutDir/textures as glbtex does, maps an engine packs differently (Unity's metallic-smoothness, mask and clear coat maps, HDRP's thickness map, Godot's clear coat map) are packed there with texpack's channel packer, and materials.json records which asset uses which texture.
@@ -174,11 +192,14 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 	if opts.OutDir == "" {
 		return MaterialExportReport{}, fmt.Errorf("material export: no output directory")
 	}
+	if scene.MtlxShaderDef(opts.MtlxShader) == "" {
+		return MaterialExportReport{}, fmt.Errorf("material export: MaterialX shader %q must be one of %s", opts.MtlxShader, strings.Join(scene.MtlxShaders, ", "))
+	}
 	texTargets, err := ParseTexTargets(DefaultTexTargets)
 	if err != nil {
 		return MaterialExportReport{}, err
 	}
-	x := &matxExport{outDir: opts.OutDir, texDir: filepath.Join(opts.OutDir, "textures"), targets: texTargets, settings: map[string]TexSettingsTexture{}, images: map[string]image.Image{}}
+	x := &matxExport{outDir: opts.OutDir, texDir: filepath.Join(opts.OutDir, "textures"), targets: texTargets, settings: map[string]TexSettingsTexture{}, images: map[string]image.Image{}, engines: slices.ContainsFunc(targets, func(t string) bool { return t != MatExportMtlx })}
 	for _, d := range append([]string{x.texDir}, targets...) {
 		if err := os.MkdirAll(filepath.Join(opts.OutDir, filepath.Base(d)), 0o755); err != nil {
 			return MaterialExportReport{}, err
@@ -200,6 +221,8 @@ func ExportMaterials(model string, opts MaterialExportOptions) (MaterialExportRe
 			assets, err = x.writeGodot()
 		case MatExportUnreal:
 			assets, err = x.writeUnreal(model)
+		case MatExportMtlx:
+			assets, err = x.writeMtlx(opts.MtlxShader)
 		}
 		if err != nil {
 			return rep, err
@@ -307,11 +330,21 @@ type matxTexRef struct {
 
 func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []string) error {
 	var textures []struct {
-		Source *int `json:"source"`
+		Source  *int `json:"source"`
+		Sampler *int `json:"sampler"`
 	}
 	if raw, ok := doc["textures"]; ok {
 		if err := json.Unmarshal(raw, &textures); err != nil {
 			return fmt.Errorf("material export: textures: %w", err)
+		}
+	}
+	var samplers []struct {
+		WrapS *int `json:"wrapS"`
+		WrapT *int `json:"wrapT"`
+	}
+	if raw, ok := doc["samplers"]; ok {
+		if err := json.Unmarshal(raw, &samplers); err != nil {
+			return fmt.Errorf("material export: samplers: %w", err)
 		}
 	}
 	var mats []struct {
@@ -348,8 +381,36 @@ func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []st
 		if src == nil || *src < 0 || *src >= len(files) || files[*src] == "" {
 			return nil
 		}
-		_, transform := r.Extensions["KHR_texture_transform"]
-		return &matxTex{image: *src, file: files[*src], texCoord: r.TexCoord, transform: transform}
+		t := &matxTex{image: *src, file: files[*src], texCoord: r.TexCoord, scale: [2]float64{1, 1}, wrapS: 10497, wrapT: 10497}
+		if s := textures[*r.Index].Sampler; s != nil && *s >= 0 && *s < len(samplers) {
+			if w := samplers[*s].WrapS; w != nil {
+				t.wrapS = *w
+			}
+			if w := samplers[*s].WrapT; w != nil {
+				t.wrapT = *w
+			}
+		}
+		if raw, ok := r.Extensions["KHR_texture_transform"]; ok {
+			t.transform = true
+			var tt struct {
+				Offset   []float64 `json:"offset"`
+				Scale    []float64 `json:"scale"`
+				Rotation float64   `json:"rotation"`
+				TexCoord *int      `json:"texCoord"`
+			}
+			_ = json.Unmarshal(raw, &tt)
+			if len(tt.Offset) == 2 {
+				copy(t.offset[:], tt.Offset)
+			}
+			if len(tt.Scale) == 2 {
+				copy(t.scale[:], tt.Scale)
+			}
+			t.rotation = tt.Rotation
+			if tt.TexCoord != nil {
+				t.texCoord = *tt.TexCoord
+			}
+		}
+		return t
 	}
 	orDefault := func(p *float64, d float64) float64 {
 		if p == nil {
@@ -419,6 +480,41 @@ func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []st
 		if m.clearcoat = ext("KHR_materials_clearcoat", &cc); m.clearcoat {
 			m.ccFactor, m.ccRough = orDefault(cc.Factor, 0), orDefault(cc.Rough, 0)
 			m.ccTex, m.ccRoughTex, m.ccNormTex = tex(cc.Texture), tex(cc.RoughTexture), tex(cc.NormalTexture)
+			if m.ccNormTex != nil {
+				m.ccNormScale = orDefault(cc.NormalTexture.Scale, 1)
+			}
+		}
+		var sh struct {
+			Color        []float64   `json:"sheenColorFactor"`
+			ColorTexture *matxTexRef `json:"sheenColorTexture"`
+			Rough        *float64    `json:"sheenRoughnessFactor"`
+			RoughTexture *matxTexRef `json:"sheenRoughnessTexture"`
+		}
+		if ext("KHR_materials_sheen", &sh) {
+			if len(sh.Color) == 3 {
+				copy(m.sheenColor[:], sh.Color)
+			}
+			m.sheenRough, m.sheenTex, m.sheenRoughTex = orDefault(sh.Rough, 0), tex(sh.ColorTexture), tex(sh.RoughTexture)
+		}
+		var sp struct {
+			Factor       *float64    `json:"specularFactor"`
+			Texture      *matxTexRef `json:"specularTexture"`
+			Color        []float64   `json:"specularColorFactor"`
+			ColorTexture *matxTexRef `json:"specularColorTexture"`
+		}
+		m.specColor = [3]float64{1, 1, 1}
+		if m.specular = ext("KHR_materials_specular", &sp); m.specular {
+			m.specFactor, m.specTex, m.specColorTex = orDefault(sp.Factor, 1), tex(sp.Texture), tex(sp.ColorTexture)
+			if len(sp.Color) == 3 {
+				copy(m.specColor[:], sp.Color)
+			}
+		}
+		var an struct {
+			Strength *float64    `json:"anisotropyStrength"`
+			Texture  *matxTexRef `json:"anisotropyTexture"`
+		}
+		if ext("KHR_materials_anisotropy", &an) {
+			m.anisotropy, m.anisoTex = orDefault(an.Strength, 0), tex(an.Texture)
 		}
 		var tr struct {
 			Factor  *float64    `json:"transmissionFactor"`
@@ -450,10 +546,10 @@ func (x *matxExport) resolveMaterials(doc map[string]json.RawMessage, files []st
 			if t == nil {
 				continue
 			}
-			if t.transform {
+			if t.transform && x.engines {
 				x.note("%s: KHR_texture_transform is not applied; set the tiling and offset by hand", m.name)
 			}
-			if t.texCoord != 0 {
+			if t.texCoord != 0 && x.engines {
 				x.note("%s: a texture samples TEXCOORD_%d; Unity Lit and Godot's StandardMaterial3D sample the first UV set", m.name, t.texCoord)
 			}
 		}

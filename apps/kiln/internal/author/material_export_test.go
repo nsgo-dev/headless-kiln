@@ -34,20 +34,15 @@ func matxSolidPNG(t *testing.T, c color.NRGBA) []byte {
 	return buf.Bytes()
 }
 
-// matxTestGLB writes a GLB with four materials: body (opaque PBR with base color, normal, ORM and emissive maps), leaves (alpha-masked, double-sided), coat (clear coat with one texture holding mask and roughness) and flat (unlit, blended).
-func matxTestGLB(t *testing.T, dir string) string {
+// matxImage is a named solid image of a test model.
+type matxImage struct {
+	name string
+	c    color.NRGBA
+}
+
+// matxPackGLB writes a GLB named file in dir whose images are pix, one texture each, and whose other top-level properties are doc's.
+func matxPackGLB(t *testing.T, dir, file string, pix []matxImage, doc map[string]any) string {
 	t.Helper()
-	pix := []struct {
-		name string
-		c    color.NRGBA
-	}{
-		{"albedo", color.NRGBA{200, 150, 100, 255}},
-		{"normal", color.NRGBA{128, 128, 255, 255}},
-		{"orm", color.NRGBA{200, 100, 50, 255}},
-		{"glow", color.NRGBA{255, 255, 255, 255}},
-		{"leaf", color.NRGBA{40, 160, 40, 128}},
-		{"coat", color.NRGBA{180, 60, 0, 255}},
-	}
 	var bin []byte
 	var images, textures, views []map[string]any
 	for i, p := range pix {
@@ -60,20 +55,12 @@ func matxTestGLB(t *testing.T, dir string) string {
 		images = append(images, map[string]any{"name": p.name, "mimeType": "image/png", "bufferView": i})
 		textures = append(textures, map[string]any{"source": i})
 	}
-	ref := func(i int) map[string]any { return map[string]any{"index": i} }
-	doc := map[string]any{
-		"asset":          map[string]any{"version": "2.0"},
-		"extensionsUsed": []string{"KHR_materials_clearcoat", "KHR_materials_unlit"},
-		"buffers":        []any{map[string]any{"byteLength": len(bin)}},
-		"bufferViews":    views,
-		"images":         images,
-		"textures":       textures,
-		"materials": []any{
-			map[string]any{"name": "body", "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(0), "metallicRoughnessTexture": ref(2)}, "normalTexture": map[string]any{"index": 1, "scale": 0.8}, "occlusionTexture": ref(2), "emissiveTexture": ref(3), "emissiveFactor": []float64{1, 0.5, 0.25}},
-			map[string]any{"name": "leaves", "alphaMode": "MASK", "alphaCutoff": 0.4, "doubleSided": true, "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(4), "metallicFactor": 0, "roughnessFactor": 0.7}},
-			map[string]any{"name": "coat", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{0.8, 0.1, 0.1, 1}, "metallicFactor": 0.2, "roughnessFactor": 0.4}, "extensions": map[string]any{"KHR_materials_clearcoat": map[string]any{"clearcoatFactor": 0.8, "clearcoatTexture": ref(5), "clearcoatRoughnessFactor": 0.5, "clearcoatRoughnessTexture": ref(5)}}},
-			map[string]any{"name": "flat", "alphaMode": "BLEND", "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(0)}, "extensions": map[string]any{"KHR_materials_unlit": map[string]any{}}},
-		},
+	doc["asset"] = map[string]any{"version": "2.0"}
+	doc["buffers"] = []any{map[string]any{"byteLength": len(bin)}}
+	doc["bufferViews"] = views
+	doc["images"] = images
+	if _, ok := doc["textures"]; !ok {
+		doc["textures"] = textures
 	}
 	jb, err := json.Marshal(doc)
 	if err != nil {
@@ -93,11 +80,35 @@ func matxTestGLB(t *testing.T, dir string) string {
 	le(uint32(len(bin)))
 	glb.Write([]byte{'B', 'I', 'N', 0})
 	glb.Write(bin)
-	p := filepath.Join(dir, "props.glb")
+	p := filepath.Join(dir, file)
 	if err := os.WriteFile(p, glb.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return p
+}
+
+func matxRef(i int) map[string]any { return map[string]any{"index": i} }
+
+// matxTestGLB writes a GLB with four materials: body (opaque PBR with base color, normal, ORM and emissive maps), leaves (alpha-masked, double-sided), coat (clear coat with one texture holding mask and roughness) and flat (unlit, blended).
+func matxTestGLB(t *testing.T, dir string) string {
+	t.Helper()
+	ref := matxRef
+	return matxPackGLB(t, dir, "props.glb", []matxImage{
+		{"albedo", color.NRGBA{200, 150, 100, 255}},
+		{"normal", color.NRGBA{128, 128, 255, 255}},
+		{"orm", color.NRGBA{200, 100, 50, 255}},
+		{"glow", color.NRGBA{255, 255, 255, 255}},
+		{"leaf", color.NRGBA{40, 160, 40, 128}},
+		{"coat", color.NRGBA{180, 60, 0, 255}},
+	}, map[string]any{
+		"extensionsUsed": []string{"KHR_materials_clearcoat", "KHR_materials_unlit"},
+		"materials": []any{
+			map[string]any{"name": "body", "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(0), "metallicRoughnessTexture": ref(2)}, "normalTexture": map[string]any{"index": 1, "scale": 0.8}, "occlusionTexture": ref(2), "emissiveTexture": ref(3), "emissiveFactor": []float64{1, 0.5, 0.25}},
+			map[string]any{"name": "leaves", "alphaMode": "MASK", "alphaCutoff": 0.4, "doubleSided": true, "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(4), "metallicFactor": 0, "roughnessFactor": 0.7}},
+			map[string]any{"name": "coat", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{0.8, 0.1, 0.1, 1}, "metallicFactor": 0.2, "roughnessFactor": 0.4}, "extensions": map[string]any{"KHR_materials_clearcoat": map[string]any{"clearcoatFactor": 0.8, "clearcoatTexture": ref(5), "clearcoatRoughnessFactor": 0.5, "clearcoatRoughnessTexture": ref(5)}}},
+			map[string]any{"name": "flat", "alphaMode": "BLEND", "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(0)}, "extensions": map[string]any{"KHR_materials_unlit": map[string]any{}}},
+		},
+	})
 }
 
 func matxExportAll(t *testing.T, model, out string) MaterialExportReport {
