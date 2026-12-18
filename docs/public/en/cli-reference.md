@@ -4428,6 +4428,29 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral mode |
 | `-uv-offset du,dv` |  | per-copy UV shift du,dv added to TEXCOORD\_0 |
 
+## kiln fontatlas
+
+Bake a font into an alpha, SDF, MSDF or MTSDF glyph atlas with BMFont and msdf-atlas-gen layouts.
+
+```sh
+kiln fontatlas [flags] <font.ttf|.otf>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-charset string` |  | characters: comma-separated presets (ascii, kana, latin1), code points and ranges such as 32-126 or U+3000-U+303F (default ascii unless -charset-file is set) |
+| `-charset-file file` |  | UTF-8 text file whose characters join the charset |
+| `-em-size pixels` | `32` | glyph scale in pixels per em |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
+| `-name name` |  | base name of the output files (default: the font file's name) |
+| `-out-dir directory` |  | output directory for \<name>.png, \<name>.fnt and \<name>.json (required) |
+| `-padding pixels` | `1` | empty pixels between packed glyphs |
+| `-pow2` |  | round the atlas up to power-of-two sides |
+| `-preview text` |  | also write \<name>\_preview.png, this text drawn from the atlas at four times the em size |
+| `-px-range pixels` | `4` | distance field range in pixels, across both sides of the outline; the shader needs it |
+| `-type type` | `msdf` | atlas type: alpha (coverage bitmap), sdf, msdf or mtsdf (msdf with the true SDF in alpha) |
+
 ## kiln cloud
 
 Generate procedural stylized and volumetric game sky cloud meshes.
