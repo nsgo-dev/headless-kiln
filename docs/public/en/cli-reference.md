@@ -4105,6 +4105,36 @@ kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-o file` |  | output engine-ready tactical AI manifest JSON file |
 | `-waypoint-spacing metres` | `3` | target spacing between patrol graph waypoints in metres |
 
+## kiln spawns
+
+Place team spawn, respawn, pickup and objective socket markers on any level by navmesh reachability, cover, spacing, enemy sightlines and per-team path balance, with a JSON report and Godot, Unity and Unreal sidecars.
+
+```sh
+kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent-height metres` | `1.8` | minimum headroom over a marker in metres |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-candidate-spacing metres` | `2` | spacing of the candidate positions on the walkable graph in metres |
+| `-cell-size metres` | `0.5` | walkable floor sampling cell size in metres |
+| `-engine engines` |  | comma-separated engines to write marker files for beside -o: godot (\<stem>.spawns.tscn of Marker3D nodes), unity (\<stem>.spawns.unity.json and .cs placing GameObjects) or unreal (\<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors) |
+| `-eye-height metres` | `1.6` | height above the floor of the sightlines between enemy spawns, in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-slope degrees` | `45` | maximum walkable slope from +Y in degrees (0-89.9) |
+| `-max-step metres` | `0.4` | maximum step height between walkable cells in metres |
+| `-min-spacing metres` | `4` | least distance between any two markers in metres |
+| `-o .glb` |  | output .glb with the markers as socket empty nodes (default out/\<name>-spawns.glb) |
+| `-objectives N` | `1` | objective markers N, the first at the level's walkable centre |
+| `-pickups N` | `6` | pickup slots N along the main routes |
+| `-report file` |  | placement report JSON file (default \<-o stem>.spawns.json) |
+| `-respawns N` | `2` | respawn points per team N, nearer the objectives than the spawns |
+| `-seed seed` | `1` | placement seed; the same level, flags and seed give the same markers |
+| `-spawns N` | `4` | initial spawn points per team N |
+| `-teams teams` | `2` | number of teams (1-8) |
+| `-tolerance fraction` | `0.1` | largest accepted spread of the teams' mean spawn path distance to the objectives, as a fraction of the largest |
+
 ## kiln bush
 
 Generate procedural game shrubs, berry bushes, ferns, ivy walls, hanging vines or desert cacti.

@@ -234,6 +234,16 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 - A polygon must be a simple outline, and one revolved with `mode: spin` needs every point at x ≥ 0; the scene format refuses others with the point's line (`parse`). A clockwise polygon is reversed for you (`polygon-winding`).
 - Round shapes take `segments` and `rings`; a boolean over many triangles can exceed the CSG complexity limit (`csg-failed`), so keep segment counts modest.
 
+### Gameplay markers
+
+`kiln spawns level.glb -teams 2 -spawns 4 -pickups 6 -engine godot,unity,unreal -o out/level.glb` places team spawns, respawns, pickups and objectives on any level, a scene file or a model, and writes them into the `.glb` as socket empty nodes (`socket_spawn_t0_00`, `socket_respawn_t1_00`, `socket_pickup_00`, `socket_objective_00`) beside a JSON report and, per engine, Godot `Marker3D` nodes, Unity GameObjects or Unreal Player Start and Target Point actors.
+
+- Markers stand on the level's floor: the lowest connected walkable surface with at least a quarter as many candidate positions as the largest, so the tops of solid walls and roofs, walkable as they are, never take spawns. Every marker is a node of the walkable graph `kiln patrol` builds and has a path on the `kiln navmesh` mesh to the level's centre.
+- The first objective takes the middle of the floor's longest walk and more spread over its central half, preferring vantage points; none stands in a doorway or corridor neck when the room beside it will do. Each team gets a base far out at the same walking distance from the objectives as the others, and its spawns go where that distance matches, in cover and off choke points, at least `-min-spacing` from every other marker and out of sight of the other teams' spawns at `-eye-height`. Respawns sit a fifth nearer the objectives. Pickups go on the walks from every spawn to every objective and between the bases, away from the spawns and then from each other.
+- Where every candidate is in view, as across an open arena, a spawn still goes down, each sightline costing as much as 2 m off the balanced distance; the report counts `enemySightlines` and its notes name each such spawn. A team whose share of the floor runs out of spaced candidates gets fewer markers, also in the notes.
+- `checks.balanceSpread` is the spread of the teams' mean spawn walking distance to the objectives, held to `-tolerance`.
+- A rerun, or a level from `kiln arena`, has its spawn, respawn, pickup and objective sockets replaced rather than added to; other sockets, such as `socket_boss`, stay. The same level, flags and `-seed` always give the same markers.
+
 ## Animation
 
 kiln animates a scene with NSGo Game's timeline cutscenes (`*.cutscene.yaml`, version 2, `kind: timeline`) and the animation resources they play (`*.animation.yaml`): the same files an NSGo Game project plays at run time, read by NSGo Game's own parsers and posed by its timeline player. A file NSGo Game does not accept is an error with its line (`anim-parse`, `keys-invalid`). Lengths are durations such as `2s` or `500ms` in the cutscene and seconds in an animation file; angles are **radians**, as in the scene.

@@ -1040,6 +1040,14 @@ func (nm *NavMeshData) sharedEdgeMidpoint(a, b int) ([3]float64, bool) {
 	return [3]float64{}, false
 }
 
+// Locate returns the polygon under p (closest in Y), else the nearest polygon, and the point on it; -1 on an empty mesh.
+func (nm *NavMeshData) Locate(p [3]float64) (int, [3]float64) {
+	if nm == nil {
+		return -1, p
+	}
+	return nm.locatePoly(p)
+}
+
 // locatePoly finds the polygon containing p in XZ with closest Y, falling back to the nearest polygon surface in 3D.
 func (nm *NavMeshData) locatePoly(p [3]float64) (int, [3]float64) {
 	bestContain := -1

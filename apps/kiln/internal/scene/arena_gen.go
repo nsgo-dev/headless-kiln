@@ -446,7 +446,8 @@ func resolveArenaPalette(arenaType string) arenaPalette {
 	}
 }
 
-func arenaYawQuat(yaw float64) [4]float64 {
+// ArenaYawQuat is the glTF rotation turning a marker's +Z forward by yaw radians about +Y, so yaw = atan2(dx, dz) faces it along (dx, dz).
+func ArenaYawQuat(yaw float64) [4]float64 {
 	half := yaw * 0.5
 	return [4]float64{0, roundArenaCoord(math.Sin(half)), 0, roundArenaCoord(math.Cos(half))}
 }
@@ -478,9 +479,12 @@ func buildSymmetricSpawns(n int, spawnR, baseAngle float64) []ArenaSpawn {
 	return spawns
 }
 
+// ArenaPickupKinds are the pickup kinds arenas and `kiln spawns` cycle through, in order.
+var ArenaPickupKinds = []string{"health", "ammo", "armor", "powerup"}
+
 // buildSymmetricPickups generates count rotationally symmetric pickup pads on a circle of radius pickupR at y = 0.
 func buildSymmetricPickups(count int, pickupR, baseAngle float64) []ArenaPickupPad {
-	kinds := []string{"health", "ammo", "armor", "powerup"}
+	kinds := ArenaPickupKinds
 	pads := make([]ArenaPickupPad, count)
 	for i := 0; i < count; i++ {
 		ang := baseAngle + float64(i)*2*math.Pi/float64(count)
@@ -642,7 +646,7 @@ func BuildArena(spec ArenaSpec) (*Scene, ArenaStats, error) {
 			Name:          sp.Name,
 			Parent:        nodeName,
 			LocalPosition: sp.Position,
-			Rotation:      arenaYawQuat(sp.Yaw),
+			Rotation:      ArenaYawQuat(sp.Yaw),
 		})
 	}
 	sockets = append(sockets, ArenaSocket{
