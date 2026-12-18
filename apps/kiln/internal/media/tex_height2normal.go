@@ -130,56 +130,9 @@ func TexHeight2Normal(img image.Image, opts TexHeight2NormalOptions) (*image.NRG
 	sumZ := 0.0
 	maxSlope := 0.0
 	for y := range h {
-		ym := th2nIndex(y-1, h, cfg.wrap) * w
-		y0 := y * w
-		yp := th2nIndex(y+1, h, cfg.wrap) * w
 		dRow := y * out.Stride
 		for x := range w {
-			xm := th2nIndex(x-1, w, cfg.wrap)
-			xp := th2nIndex(x+1, w, cfg.wrap)
-
-			var dhx, dhy float64
-			switch cfg.filter {
-			case TexHeight2NormalFilterCentral:
-				dhx = (heights[y0+xp] - heights[y0+xm]) * 0.5
-				dhy = (heights[yp+x] - heights[ym+x]) * 0.5
-
-			case TexHeight2NormalFilterPrewitt:
-				h00 := heights[ym+xm]
-				h10 := heights[ym+x]
-				h20 := heights[ym+xp]
-				h01 := heights[y0+xm]
-				h21 := heights[y0+xp]
-				h02 := heights[yp+xm]
-				h12 := heights[yp+x]
-				h22 := heights[yp+xp]
-				dhx = ((h20 - h00) + (h21 - h01) + (h22 - h02)) / 6.0
-				dhy = ((h02 - h00) + (h12 - h10) + (h22 - h20)) / 6.0
-
-			case TexHeight2NormalFilterSobel:
-				h00 := heights[ym+xm]
-				h10 := heights[ym+x]
-				h20 := heights[ym+xp]
-				h01 := heights[y0+xm]
-				h21 := heights[y0+xp]
-				h02 := heights[yp+xm]
-				h12 := heights[yp+x]
-				h22 := heights[yp+xp]
-				dhx = ((h20 - h00) + 2.0*(h21-h01) + (h22 - h02)) / 8.0
-				dhy = ((h02 - h00) + 2.0*(h12-h10) + (h22 - h20)) / 8.0
-
-			case TexHeight2NormalFilterScharr:
-				h00 := heights[ym+xm]
-				h10 := heights[ym+x]
-				h20 := heights[ym+xp]
-				h01 := heights[y0+xm]
-				h21 := heights[y0+xp]
-				h02 := heights[yp+xm]
-				h12 := heights[yp+x]
-				h22 := heights[yp+xp]
-				dhx = (3.0*(h20-h00) + 10.0*(h21-h01) + 3.0*(h22-h02)) / 32.0
-				dhy = (3.0*(h02-h00) + 10.0*(h12-h10) + 3.0*(h22-h20)) / 32.0
-			}
+			dhx, dhy := th2nGradient(heights, w, h, x, y, cfg.filter, cfg.wrap)
 
 			if math.Abs(dhx) < 1e-12 {
 				dhx = 0
@@ -376,6 +329,57 @@ func th2nExtractHeight(src image.Image, channel string) ([]float64, int, int) {
 		}
 	}
 	return heights, w, h
+}
+
+// th2nGradient returns the height gradient at (x, y) along image +X and +Y with filter, in height units per pixel; wrap repeats the image at its edges, otherwise they clamp.
+func th2nGradient(heights []float64, w, h, x, y int, filter string, wrap bool) (dhx, dhy float64) {
+	ym := th2nIndex(y-1, h, wrap) * w
+	y0 := y * w
+	yp := th2nIndex(y+1, h, wrap) * w
+	xm := th2nIndex(x-1, w, wrap)
+	xp := th2nIndex(x+1, w, wrap)
+	switch filter {
+	case TexHeight2NormalFilterCentral:
+		dhx = (heights[y0+xp] - heights[y0+xm]) * 0.5
+		dhy = (heights[yp+x] - heights[ym+x]) * 0.5
+
+	case TexHeight2NormalFilterPrewitt:
+		h00 := heights[ym+xm]
+		h10 := heights[ym+x]
+		h20 := heights[ym+xp]
+		h01 := heights[y0+xm]
+		h21 := heights[y0+xp]
+		h02 := heights[yp+xm]
+		h12 := heights[yp+x]
+		h22 := heights[yp+xp]
+		dhx = ((h20 - h00) + (h21 - h01) + (h22 - h02)) / 6.0
+		dhy = ((h02 - h00) + (h12 - h10) + (h22 - h20)) / 6.0
+
+	case TexHeight2NormalFilterSobel:
+		h00 := heights[ym+xm]
+		h10 := heights[ym+x]
+		h20 := heights[ym+xp]
+		h01 := heights[y0+xm]
+		h21 := heights[y0+xp]
+		h02 := heights[yp+xm]
+		h12 := heights[yp+x]
+		h22 := heights[yp+xp]
+		dhx = ((h20 - h00) + 2.0*(h21-h01) + (h22 - h02)) / 8.0
+		dhy = ((h02 - h00) + 2.0*(h12-h10) + (h22 - h20)) / 8.0
+
+	case TexHeight2NormalFilterScharr:
+		h00 := heights[ym+xm]
+		h10 := heights[ym+x]
+		h20 := heights[ym+xp]
+		h01 := heights[y0+xm]
+		h21 := heights[y0+xp]
+		h02 := heights[yp+xm]
+		h12 := heights[yp+x]
+		h22 := heights[yp+xp]
+		dhx = (3.0*(h20-h00) + 10.0*(h21-h01) + 3.0*(h22-h02)) / 32.0
+		dhy = (3.0*(h02-h00) + 10.0*(h12-h10) + 3.0*(h22-h20)) / 32.0
+	}
+	return dhx, dhy
 }
 
 func th2nIndex(i, n int, wrap bool) int {

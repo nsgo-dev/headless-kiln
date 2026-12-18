@@ -3344,6 +3344,36 @@ kiln texspritetint [flags]
 | `-preset preset` | `custom` | status-effect preset: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette |
 | `-strength strength` | `0.75` | effect blend strength in \`\[0..1\]\` |
 
+## kiln texspritelight
+
+Generate normal, specular, roughness, AO and parallax height maps for hand-drawn 2D sprites from their alpha.
+
+```sh
+kiln texspritelight [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ao-radius radius` | `4` | ambient occlusion search radius in pixels (0 off) |
+| `-ao-strength strength` | `1` | ambient occlusion strength |
+| `-atlas file` |  | atlas JSON file of the sheet (kiln sprite's kiln or texturepacker, kiln texatlas's json, phaser or unity); each frame is processed alone |
+| `-bevel width` | `8` | bevel width in pixels over which the height rises from the alpha edge |
+| `-depth fraction` | `1` | height the bevel reaches as a fraction of its width |
+| `-engine engine` | `generic` | target engine: generic or unity or godot (OpenGL normals, green up) or unreal (DirectX, green down) |
+| `-flip-y` |  | write DirectX normals (green down) whatever -engine says |
+| `-height-mask file` |  | optional height mask file the size of -in whose luminance embosses the sprite |
+| `-in file` |  | sprite or sprite sheet PNG file with alpha (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-maps maps` | `normal,specular,roughness,ao` | comma-separated maps to write: normal, specular, roughness, ao, height |
+| `-mask-strength pixels` | `4` | pixels of height a white -height-mask pixel adds (negative carves) |
+| `-name name` |  | base name of the outputs (default: -in's file name without extension) |
+| `-out-dir directory` |  | output directory for \<name>\_\<map>.png (required) |
+| `-profile profile` | `round` | bevel profile: round, linear, flat-top or pillow (rises over the whole frame, ignoring -bevel's width) |
+| `-relief pixels` |  | pixels of height per unit of high-passed luminance added inside the sprite (0 off) |
+| `-relief-radius pixels` | `2` | Gaussian sigma in pixels of the high-pass that -relief keeps detail finer than |
+| `-roughness roughness` | `0.6` | roughness in \[0..1\] of an unoccluded pixel; creases are rougher |
+| `-specular intensity` | `0.5` | specular intensity in \[0..1\] of an unoccluded white pixel |
+
 ## kiln texcolorize
 
 Recolor a texture via global or selective-hue HSV shifting, fixed-hue colorize, or duotone/tritone remapping.
