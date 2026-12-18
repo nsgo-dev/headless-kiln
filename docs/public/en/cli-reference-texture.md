@@ -5,7 +5,7 @@ group: Reference
 order: 52
 ---
 
-<!-- Code generated from kiln's command table by `go test ./internal/cli -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
+<!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
 
 Every `kiln tex…` command, with its usage line and flags: the procedural texture generators and the tools that filter, pack, bake and audit textures. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.
 

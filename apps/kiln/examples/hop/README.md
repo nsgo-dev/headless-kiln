@@ -13,4 +13,4 @@ go run ./cmd/kiln render  examples/hop/hop.scene.yaml -anim examples/hop/hop.cut
 go run ./cmd/kiln frames  examples/hop/hop.scene.yaml -anim examples/hop/hop.cutscene.yaml -size 256x144 -gif -o ../../out/hop
 ```
 
-Kiln draws the scene the way an NSGo Game build does, through `sceneformat.Build` and `BuiltScene.Draw`, and rasterizes the drawing on the CPU with NSGo Game's deterministic canvas rasterizer. The virtual viewport is scaled to fit `-size`, so 256x144 is the 64x36 scene at four times, every texel a crisp 4x4 block. The example's tests in `internal/cli/scene2d_test.go` hold `check` clean, follow the coin with `inspect -track`, and compare a 64x36 frame with a golden.
+Kiln draws the scene the way an NSGo Game build does, through `sceneformat.Build` and `BuiltScene.Draw`, and rasterizes the drawing on the CPU with NSGo Game's deterministic canvas rasterizer. The virtual viewport is scaled to fit `-size`, so 256x144 is the 64x36 scene at four times, every texel a crisp 4x4 block. The example's tests in `internal/cli/clitests9/scene2d_test.go` hold `check` clean, follow the coin with `inspect -track`, and compare a 64x36 frame with a golden.

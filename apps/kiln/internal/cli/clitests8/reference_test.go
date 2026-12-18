@@ -22,7 +22,7 @@ import (
 var referenceDir = filepath.Join("..", "..", "..", "..", "docs", "public", "en")
 
 // referenceHeader follows the front matter of each generated page, telling a reader of the Markdown not to edit it by hand.
-const referenceHeader = "<!-- Code generated from kiln's command table by `go test ./internal/cli -run TestReference -update` in apps/kiln. DO NOT EDIT. -->\n"
+const referenceHeader = "<!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->\n"
 
 // referenceIntro opens the overview: where each command is, and what holds for every command, which the per-command sections do not repeat.
 const referenceIntro = "The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The hundreds named `mesh…` and `tex…`, mostly procedural generators, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md); this page holds the rest.\n\nFor every command, flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes](authoring.md) explains the files these commands read and every diagnostic code they report."
@@ -188,11 +188,11 @@ func TestReference(t *testing.T) {
 		path := filepath.Join(referenceDir, p.file)
 		got, err := os.ReadFile(path)
 		if err != nil {
-			t.Errorf("%v (run go test ./internal/cli -run TestReference -update to generate it)", err)
+			t.Errorf("%v (run go test ./internal/cli/clitests8 -run TestReference -update to generate it)", err)
 			continue
 		}
 		if string(got) != pages[p.file] {
-			t.Errorf("%s is out of date with the command table; run go test ./internal/cli -run TestReference -update", path)
+			t.Errorf("%s is out of date with the command table; run go test ./internal/cli/clitests8 -run TestReference -update", path)
 		}
 	}
 	// A page left over from an earlier split would still be published.

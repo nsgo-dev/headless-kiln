@@ -5,7 +5,7 @@ group: Reference
 order: 50
 ---
 
-<!-- Code generated from kiln's command table by `go test ./internal/cli -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
+<!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
 
 The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The hundreds named `mesh…` and `tex…`, mostly procedural generators, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md); this page holds the rest.
 
