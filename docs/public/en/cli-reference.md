@@ -2614,7 +2614,7 @@ kiln vrm [flags] <rigged.glb>
 
 ## kiln viewmodel
 
-Build a first-person shooter's viewmodel from a rigged humanoid or template arms: the arms cut off and capped, re-rooted under a camera bone at the eye, a weapon socket on the right hand with a left-hand IK target and an optional weapon, and idle, walk, aim-down-sights and reload clips.
+Build a first-person shooter's viewmodel from a rigged humanoid facing +Z, or from template arms: the arms cut off and capped, re-rooted under a camera bone at the eye, a weapon socket on the right hand with a left-hand IK target and an optional weapon, and idle, walk, aim-down-sights and reload clips.
 
 ```sh
 kiln viewmodel [flags] [<model.glb>]
