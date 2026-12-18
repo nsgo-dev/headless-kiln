@@ -152,10 +152,9 @@ func KeyMask(img image.Image, rect image.Rectangle, mode KeyMode, bg *color.RGBA
 	return mask, false
 }
 
-// DropSmallParts clears every 8-connected part of m with fewer than frac of the largest part's pixels, such as a label's letters or specks beside a figure, and returns how many pixels it cleared.
-func DropSmallParts(m Mask, frac float64) int {
-	label := make([]int32, len(m.Bits))
-	var sizes []int
+// Parts labels the 8-connected parts of m: label[i] is the 1-based part of pixel i, 0 for background, and sizes[p-1] the pixel count of part p. Parts are numbered in the order of their first pixel, row by row from the top left.
+func (m Mask) Parts() (label []int32, sizes []int) {
+	label = make([]int32, len(m.Bits))
 	var stack []int
 	for start, b := range m.Bits {
 		if !b || label[start] != 0 {
@@ -185,6 +184,12 @@ func DropSmallParts(m Mask, frac float64) int {
 		}
 		sizes = append(sizes, n)
 	}
+	return label, sizes
+}
+
+// DropSmallParts clears every 8-connected part of m with fewer than frac of the largest part's pixels, such as a label's letters or specks beside a figure, and returns how many pixels it cleared.
+func DropSmallParts(m Mask, frac float64) int {
+	label, sizes := m.Parts()
 	largest := 0
 	for _, n := range sizes {
 		largest = max(largest, n)
