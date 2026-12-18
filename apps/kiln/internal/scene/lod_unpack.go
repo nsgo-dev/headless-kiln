@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level loses its own morph targets and material on export, so UnpackGLBLODs keeps every level a drawable of its own, as AddLODSiblings made it. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/4044.
+// lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level becomes a scenemodel.PartLOD, which has no material of its own, so it is exported with its finest part's material, and whose morph targets are unexported, so Kiln cannot keep them when it edits the level. UnpackGLBLODs therefore keeps every level a drawable of its own, as AddLODSiblings made it. https://github.com/nsgo-dev/nsgo-game/issues/4044 made the exporter keep a level's morph targets and _LOD0 names, but not a level's own material.
 const lodLevelMark = "~kiln-level"
 
 // GLBLODChains are the LOD chains of a binary glTF that UnpackGLBLODs read back, for RepackGLBLODs to write in the same layout.
@@ -375,7 +375,7 @@ func LODPaletteName(name string, k int) string {
 	return lodName(base+suffix, lv) + lodLevelMark
 }
 
-// UnpackPartLODs lays every LOD chain NSGo Game loaded into b as Part.LODs, such as the _LOD<n> nodes of a .gltf, out as UnpackGLBLODs lays one out, each coarser level a drawable of its own on a node beside its finest one, which the exporter, writing level 0 alone, then writes as RepackGLBLODs names it: the level's geometry, influences and colors with its part's material, without morph targets, as NSGo Game's own LOD export writes a level. It returns the chains it laid out; a drawable whose node has no name or parent keeps its levels as parts, as AddLODSiblings leaves it.
+// UnpackPartLODs lays every LOD chain NSGo Game loaded into b as Part.LODs, such as the _LOD<n> nodes of a .gltf, out as UnpackGLBLODs lays one out, each coarser level a drawable of its own on a node beside its finest one, which the exporter, writing level 0 alone, then writes as RepackGLBLODs names it: the level's geometry, influences and colors with its part's material, without morph targets, since a PartLOD's own targets are unexported. It returns the chains it laid out; a drawable whose node has no name or parent keeps its levels as parts, as AddLODSiblings leaves it.
 func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 	var c GLBLODChains
 	if b == nil {
@@ -441,7 +441,7 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 			nd := *d
 			nd.Node, nd.Parts = sib, parts
 			for pi := range parts {
-				// A level copied its part's morph targets, which NSGo Game's LOD export leaves off a level too.
+				// A level copied its part's morph targets, which do not fit its geometry; its own targets (PartLOD.morph) are unexported.
 				_ = nd.SetMorphTargets(pi, nil)
 			}
 			b.Drawables = append(b.Drawables, &nd)
