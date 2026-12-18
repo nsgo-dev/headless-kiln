@@ -16,8 +16,8 @@ import (
 
 var importCommand = &command{
 	name:    "import",
-	args:    "<model.glb|.gltf|.obj|.stl|.fbx>",
-	summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading",
+	args:    "<model.glb|.gltf|.obj|.stl|.fbx|.vox>",
+	summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx or MagicaVoxel .vox converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading",
 	define:  defineImport,
 }
 
@@ -34,9 +34,10 @@ type importResult struct {
 	Bounds     *scene.Box `json:"bounds,omitempty"`
 	Scale      float64    `json:"scale"`
 	Offset     scene.Vec  `json:"offset"`
-	// Converted is the .glb an .fbx model was converted to, which the scene draws, and FBX what the conversion read and left out.
+	// Converted is the .glb an .fbx or .vox model was converted to, which the scene draws, and FBX or Vox what the conversion read and left out.
 	Converted string           `json:"converted,omitempty"`
 	FBX       *scene.FBXReport `json:"fbx,omitempty"`
+	Vox       *scene.VoxReport `json:"vox,omitempty"`
 	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
 	MaterialFiles []string `json:"materialFiles,omitempty"`
 }
@@ -67,15 +68,18 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
-			return usagef("import takes one model file (.glb, .gltf, .obj, .stl or .fbx), got %d arguments", len(args))
+			return usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx or .vox), got %d arguments", len(args))
 		}
 		modelPath := args[0]
 		ext := strings.ToLower(filepath.Ext(modelPath))
 		if !isMeshModel(modelPath) {
-			return usagef("model %q must end with .glb, .gltf, .obj, .stl or .fbx", modelPath)
+			return usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx or .vox", modelPath)
 		}
 		if ext == ".fbx" && (unit != "" || up != "") {
 			return usagef("-unit and -up do not apply to an .fbx, which states its unit and axes in its GlobalSettings")
+		}
+		if ext == ".vox" && (unit != "" || up != "") {
+			return usagef("-unit and -up do not apply to a .vox, which is converted Y-up at %g m per voxel; convert it with kiln convert -voxel-size for another size", scene.DefaultVoxelSize)
 		}
 		frame, err := scene.MeshFrame(ext, unit, up)
 		if err != nil {
@@ -99,7 +103,20 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
 		var converted string
 		var fbxRep *scene.FBXReport
-		if isFBX(absModel) {
+		var voxRep *scene.VoxReport
+		if isVox(absModel) {
+			// As for an .fbx, the scene draws the .vox converted to <model>.vox.glb beside it.
+			glb, rep, err := convertVoxFile(absModel, scene.VoxOptions{})
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := media.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			voxRep = &rep
+		} else if isFBX(absModel) {
 			// NSGo Game's scenes draw glTF, OBJ and STL, so the scene draws the .fbx converted to <model>.fbx.glb beside it.
 			glb, rep, err := convertFBXFile(absModel)
 			if err != nil {
@@ -148,6 +165,7 @@ layers:
 			Scale:     1,
 			Converted: converted,
 			FBX:       fbxRep,
+			Vox:       voxRep,
 		}
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)

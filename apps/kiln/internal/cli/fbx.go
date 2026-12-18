@@ -11,10 +11,27 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// modelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx converted to a .glb served beside it (scene.FBXModelFS), any other model as it is.
+// modelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx or .vox converted to a .glb served beside it (scene.FBXModelFS, scene.VoxModelFS), any other model as it is.
 func modelDirFS(absModel string) (fs.FS, string, error) {
-	fsys, name, _, err := scene.FBXModelFS(os.DirFS(filepath.Dir(absModel)), filepath.Base(absModel))
+	dir, base := os.DirFS(filepath.Dir(absModel)), filepath.Base(absModel)
+	if isVox(absModel) {
+		fsys, name, _, err := scene.VoxModelFS(dir, base)
+		return fsys, name, err
+	}
+	fsys, name, _, err := scene.FBXModelFS(dir, base)
 	return fsys, name, err
+}
+
+// isVox reports whether path names a MagicaVoxel .vox file.
+func isVox(path string) bool { return strings.EqualFold(filepath.Ext(path), ".vox") }
+
+// convertVoxFile converts the .vox at path to GLB bytes.
+func convertVoxFile(path string, opts scene.VoxOptions) ([]byte, scene.VoxReport, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, scene.VoxReport{}, err
+	}
+	return scene.ConvertVox(data, opts)
 }
 
 // isFBX reports whether path names an .fbx file.
@@ -33,9 +50,15 @@ func convertFBXFile(path string) ([]byte, scene.FBXReport, error) {
 	return glb, rep, nil
 }
 
-// loadGLTFDocument parses the model at path as a glTF document: a .glb as it is, an .fbx converted, a .gltf with the files it names.
+// loadGLTFDocument parses the model at path as a glTF document: a .glb as it is, an .fbx or .vox converted, a .gltf with the files it names.
 func loadGLTFDocument(path string) (*gltf.Document, error) {
 	switch {
+	case isVox(path):
+		glb, _, err := convertVoxFile(path, scene.VoxOptions{})
+		if err != nil {
+			return nil, err
+		}
+		return gltf.Load(glb, nil)
 	case isFBX(path):
 		glb, _, err := convertFBXFile(path)
 		if err != nil {

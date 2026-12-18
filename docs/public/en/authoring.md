@@ -203,6 +203,15 @@ A scene's `model:` loads glTF, OBJ and STL, so kiln reads an `.fbx`, such as a M
 - A skin keeps each vertex's four strongest influences, renormalized, and reports vertices that had more or none. Blend shapes become morph targets; in-between shapes are reported and their full shape kept.
 - Each animation stack becomes one clip of its first layer, sampled at its keys or, for cubic and stepped keys, at the file's frame rate. `DeformPercent` curves drive the morph weights; extra layers and tangent weights are reported.
 
+### MagicaVoxel models
+
+`kiln convert crate.vox -o crate.glb` turns a MagicaVoxel `.vox` into a game-ready mesh, and the commands that take a model file read a `.vox` the same way as an `.fbx`, with the default options. `-json` reports the counts under `vox` and what was left out under `dropped`.
+
+- Faces between filled voxels are culled, except against glass of another colour, and coplanar faces of one palette colour merge into rectangles, so a solid box of any size is 12 triangles.
+- `-voxel-size` sets metres per voxel (0.1 by default), `-voxel-pivot` stands the voxels on the origin (`bottom-center`), centres them (`center`) or keeps MagicaVoxel's origin, and `-voxel-colors texture` writes a 16x16 nearest-sampled palette texture instead of vertex colours.
+- Every transform of the scene graph becomes a node with its first frame's rotation and translation, Z up turned to Y up; mirroring rotations are folded into the meshes. Hidden nodes and layers, later animation frames and render settings are left out.
+- Palette colours without a material, or with a diffuse one, share one rough material. Metal, glass and emissive `MATL` entries each get a PBR material: metallic and roughness, transmission and index of refraction, or an emissive colour scaled by emission and power.
+
 ### Cameras
 
 A scene renders through its `current: true` camera, or the first camera in document order when none is current. `-camera <id>` on `render`, `frames`, `inspect` and `check`, and `camera` in a `kiln batch` job, pick another one by id. Besides the scene's camera objects, a model's glTF camera nodes are cameras too, named `<object>/<node name>`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/` or is shared by another camera node of the model. A model camera follows its node, so `frames -camera rig/shot -anim take.cutscene.yaml` with an animation track that plays a `gltfClip` on `rig` renders each frame from where that clip has moved the camera. `render -all-cameras` renders every camera, model cameras included, and an unknown id is a `camera-unknown` error that lists the ids there are.

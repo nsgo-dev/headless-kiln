@@ -1048,10 +1048,10 @@ kiln character [flags] <file.character.yaml>
 
 ## kiln import
 
-Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading.
+Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx or MagicaVoxel .vox converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading.
 
 ```sh
-kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx>
+kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.vox>
 ```
 
 | Flag | Default | Description |
@@ -1070,16 +1070,19 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx>
 
 ## kiln convert
 
-Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, reporting what it leaves out, or any other model kiln import reads.
+Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, reporting what either leaves out, or any other model kiln import reads.
 
 ```sh
-kiln convert [flags] <model.fbx|.gltf|.obj|.stl|.glb>
+kiln convert [flags] <model.fbx|.vox|.gltf|.obj|.stl|.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output .glb file (default \<input dir>/\<input stem>.glb) |
+| `-voxel-colors string` | `vertex` | how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into |
+| `-voxel-pivot string` | `bottom-center` | where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's |
+| `-voxel-size metres` | `0.1` | edge of one voxel of a .vox in metres |
 
 ## kiln remesh
 
