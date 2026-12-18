@@ -3441,29 +3441,6 @@ kiln hitbox [flags] <model.glb|.gltf|.obj|.stl>
 | `-padding metres` |  | uniform inflate/deflate margin in metres |
 | `-preset preset` | `humanoid` | combat volume preset: humanoid (rigged bones or anatomical fallback), weapon (blade/head sweep + impact box excluding grip) or prop (tight OBB/capsule) |
 
-## kiln framedata
-
-Write combat frame data of attack clips: startup, active and recovery frames, invulnerability, per-frame hitboxes and reach, as Unity, Unreal and Godot tables.
-
-```sh
-kiln framedata [flags] <rig.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bone node` |  | sweep a sphere of -radius at this bone's or socket's node origin instead of hitbox volumes |
-| `-clip name` |  | the clip name to read (default: every clip with hit\_start/hit\_end, hit or iframe\_start/iframe\_end events) |
-| `-debug .glb` |  | write the swept per-frame hitboxes and each move's reach bounds to this .glb |
-| `-engine engines` |  | comma-separated engines to write tables for: unity (\<o stem>.unity.json, for JsonUtility into a ScriptableObject), unreal (\<o stem>.unreal.csv DataTable and its KilnFrameData.h row struct) or godot (\<o stem>.tres Resource) |
-| `-fps rate` | `60` | frame rate frames are counted at, 1 to 240 |
-| `-hit-active seconds` | `0.05` | seconds a lone hit event, as kiln clip attack writes, stays active in a clip with no hit\_start/hit\_end |
-| `-hitboxes file` |  | kiln hitbox manifest file (hitboxes.json) whose volumes the moves sweep (default: the model's humanoid volumes, as kiln hitbox makes them) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | frame data JSON file in glTF axes (default: \<rig>.framedata.json); engine tables are written beside it |
-| `-radius metres` | `0.1` | -bone sphere radius in metres |
-| `-sprite file` |  | kiln sprite atlas file (-atlas-format kiln) whose clips of the same name get each frame's phase and invulnerability and the clip's windows in its frames, rewritten in place |
-| `-volume names` |  | comma-separated hitbox volume names to sweep (default: the hitbox-role volumes, or else the hand, forearm or upper arm on the side the hit event's payload names, right unless left) |
-
 ## kiln cable
 
 Generate procedural hanging catenary cables, powerlines, chains, ropes, pipes and bunting.
@@ -9826,6 +9803,29 @@ kiln gsplat [flags] <splats.ply|.splat>
 | `-outliers deviations` |  | drop isolated splats whose mean distance to their 8 nearest neighbours is more than this many standard deviations above the cloud's mean (0 keeps all; 2 is typical) |
 | `-target splats` |  | decimate to at most this many splats, keeping those of greatest opacity times volume (0 keeps all) |
 | `-up axis` |  | the cloud's up axis, turned to +Y with its splats and spherical harmonics: y, -y (COLMAP and most 3DGS captures), z, -z, x or -x |
+
+## kiln framedata
+
+Write combat frame data of attack clips: startup, active and recovery frames, invulnerability, per-frame hitboxes and reach, as Unity, Unreal and Godot tables.
+
+```sh
+kiln framedata [flags] <rig.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bone node` |  | sweep a sphere of -radius at this bone's or socket's node origin instead of hitbox volumes |
+| `-clip name` |  | the clip name to read (default: every clip with hit\_start/hit\_end, hit or iframe\_start/iframe\_end events) |
+| `-debug .glb` |  | write the swept per-frame hitboxes and each move's reach bounds to this .glb |
+| `-engine engines` |  | comma-separated engines to write tables for: unity (\<o stem>.unity.json, for JsonUtility into a ScriptableObject), unreal (\<o stem>.unreal.csv DataTable and its KilnFrameData.h row struct) or godot (\<o stem>.tres Resource) |
+| `-fps rate` | `60` | frame rate frames are counted at, 1 to 240 |
+| `-hit-active seconds` | `0.05` | seconds a lone hit event, as kiln clip attack writes, stays active in a clip with no hit\_start/hit\_end |
+| `-hitboxes file` |  | kiln hitbox manifest file (hitboxes.json) whose volumes the moves sweep (default: the model's humanoid volumes, as kiln hitbox makes them) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | frame data JSON file in glTF axes (default: \<rig>.framedata.json); engine tables are written beside it |
+| `-radius metres` | `0.1` | -bone sphere radius in metres |
+| `-sprite file` |  | kiln sprite atlas file (-atlas-format kiln) whose clips of the same name get each frame's phase and invulnerability and the clip's windows in its frames, rewritten in place |
+| `-volume names` |  | comma-separated hitbox volume names to sweep (default: the hitbox-role volumes, or else the hand, forearm or upper arm on the side the hit event's payload names, right unless left) |
 
 ## kiln skill
 
