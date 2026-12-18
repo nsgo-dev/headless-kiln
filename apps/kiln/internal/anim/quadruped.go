@@ -595,7 +595,11 @@ type quadDelta struct {
 
 // apply returns the local transforms with the joints in set turned, the hips moved to hipsPos and every other joint at rest.
 func (q *quadPose) apply(set map[int]quadDelta, hipsPos math3d.Vec3) []math3d.Transform {
-	rp := q.rp
+	return applyDeltas(q.rp, set, q.hips, hipsPos)
+}
+
+// applyDeltas returns rp's local transforms with the joints in set turned, the root joint moved to rootPos in model space and every other joint at rest.
+func applyDeltas(rp *rigPose, set map[int]quadDelta, root int, rootPos math3d.Vec3) []math3d.Transform {
 	local := slices.Clone(rp.restLocal)
 	gl := make([]math3d.Transform, len(local))
 	for _, j := range rp.order {
@@ -611,8 +615,8 @@ func (q *quadPose) apply(set map[int]quadDelta, hipsPos math3d.Vec3) []math3d.Tr
 			}
 			local[j].Rot = gp.Rot.Inverse().Mul(r.Mul(rp.restG[j].Rot)).Norm()
 		}
-		if j == q.hips {
-			local[j].Pos = gp.Inverse().TransformPoint(hipsPos)
+		if j == root {
+			local[j].Pos = gp.Inverse().TransformPoint(rootPos)
 		}
 		gl[j] = gp.Mul(local[j])
 	}
