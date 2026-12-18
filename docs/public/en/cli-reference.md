@@ -3600,30 +3600,6 @@ kiln clothmask [flags] <garment.glb|.gltf|.obj|.stl|scene.yaml>
 | `-pin-below metres` | `0.02` | with -backstop, also pin vertices within metres of the body or inside it |
 | `-sidecar .json` |  | write the per-engine mask description to this .json file (and, for Unreal, an editor script beside it) |
 
-## kiln clothproxy
-
-Build a low-resolution, evenly triangulated cloth simulation mesh for a garment, skinned and masked, with a sidecar binding every garment vertex to it, for Chaos Cloth, Unity Cloth and XPBD solvers.
-
-```sh
-kiln clothproxy [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-anchor-joints joints` |  | comma-separated joints (such as Spine2,Hips) whose proxy vertices are pinned: MaxDistance 0 where their summed skin weight reaches 0.5 |
-| `-backstop model` |  | body model (a closed mesh at rest) for the backstop and -pin-below, or self for the model's other meshes |
-| `-backstop-offset metres` | `0.01` | metres the backstop keeps the cloth off the body |
-| `-bind-warn metres` | `0.01` | garment vertices farther than metres from the proxy count as outside it |
-| `-binding .json` |  | binding sidecar .json file (default beside -o, \<name>.binding.json) |
-| `-edge metres` |  | target proxy edge length in metres (default: the longest edge -max-verts allows) |
-| `-falloff curve` | `linear` | curve of the rise from the pinned region: linear or smooth |
-| `-garment name` |  | garment name: a mesh node (all its primitives) or a material (the primitives drawing with it); empty takes the model's only mesh |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-dist metres` | `0.15` | MaxDistance metres at the proxy vertex farthest along the garment from the pinned region |
-| `-max-verts budget` | `400` | proxy vertex budget, which lengthens the edges until it holds; beside -edge it applies only when set |
-| `-o .glb` |  | output .glb file: the model with the proxy added (default out/\<name>-clothproxy.glb) |
-| `-pin-below metres` | `0.02` | with -backstop, also pin proxy vertices within metres of the body or inside it |
-
 ## kiln sign
 
 Generate procedural game signage, banners, billboards and wayfinding props.
@@ -9384,6 +9360,30 @@ kiln tileset [flags] <kit dir>
 | `-terrain name` | `ground` | terrain name in the Godot and Tiled files |
 | `-tiled file` |  | also write a Tiled tileset file (.tsx) with a wangset |
 | `-view view` | `top` | camera view: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell) |
+
+## kiln clothproxy
+
+Build a low-resolution, evenly triangulated cloth simulation mesh for a garment, skinned and masked, with a sidecar binding every garment vertex to it, for Chaos Cloth, Unity Cloth and XPBD solvers.
+
+```sh
+kiln clothproxy [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anchor-joints joints` |  | comma-separated joints (such as Spine2,Hips) whose proxy vertices are pinned: MaxDistance 0 where their summed skin weight reaches 0.5 |
+| `-backstop model` |  | body model (a closed mesh at rest) for the backstop and -pin-below, or self for the model's other meshes |
+| `-backstop-offset metres` | `0.01` | metres the backstop keeps the cloth off the body |
+| `-bind-warn metres` | `0.01` | garment vertices farther than metres from the proxy count as outside it |
+| `-binding .json` |  | binding sidecar .json file (default beside -o, \<name>.binding.json) |
+| `-edge metres` |  | target proxy edge length in metres (default: the longest edge -max-verts allows) |
+| `-falloff curve` | `linear` | curve of the rise from the pinned region: linear or smooth |
+| `-garment name` |  | garment name: a mesh node (all its primitives) or a material (the primitives drawing with it); empty takes the model's only mesh |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-dist metres` | `0.15` | MaxDistance metres at the proxy vertex farthest along the garment from the pinned region |
+| `-max-verts budget` | `400` | proxy vertex budget, which lengthens the edges until it holds; beside -edge it applies only when set |
+| `-o .glb` |  | output .glb file: the model with the proxy added (default out/\<name>-clothproxy.glb) |
+| `-pin-below metres` | `0.02` | with -backstop, also pin proxy vertices within metres of the body or inside it |
 
 ## kiln skill
 
