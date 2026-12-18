@@ -1,0 +1,307 @@
+// Package wfc lays out a level from a modular kit by wave function collapse: one kit piece, turned in quarter turns about +Y, or nothing in every cell of a grid, where neighbouring pieces meet only as the kit's connectors or an example level allow.
+package wfc
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"math/bits"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// EmptyPiece names the cell holding no piece. A kit may not name a piece so.
+const EmptyPiece = "empty"
+
+// Faces of a cell, in the order a cell's neighbours are listed: +X, -X, +Y, -Y, +Z, -Z. Face d's opposite is d^1.
+const (
+	PosX = iota
+	NegX
+	PosY
+	NegY
+	PosZ
+	NegZ
+)
+
+// DirNames names the faces as reports give them.
+var DirNames = [6]string{"+x", "-x", "+y", "-y", "+z", "-z"}
+
+var dirStep = [6][3]int{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}
+
+// Rotations are the turns about +Y a piece may take, in degrees.
+var Rotations = []int{0, 90, 180, 270}
+
+// connectorTolerance is how far, in metres, a connector may sit from its cell's face and still count as on it, and the step its position along the face is compared at.
+const connectorTolerance = scene.DefaultModularTolerance
+
+// Kit is a modular kit: kit.json and the directory its piece files are named from.
+type Kit struct {
+	Manifest scene.ModularKitManifest
+	// Dir is the directory holding kit.json.
+	Dir string
+}
+
+// LoadKit reads a kit from a directory holding kit.json, as kiln modular writes it, or from the kit.json file itself.
+func LoadKit(path string) (*Kit, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("wfc: kit: %w", err)
+	}
+	file := path
+	if info.IsDir() {
+		file = filepath.Join(path, "kit.json")
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("wfc: kit: %w", err)
+	}
+	var m scene.ModularKitManifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return nil, fmt.Errorf("wfc: kit %s: %w", file, err)
+	}
+	k := &Kit{Manifest: m, Dir: filepath.Dir(file)}
+	if err := k.validate(); err != nil {
+		return nil, fmt.Errorf("wfc: kit %s: %w", file, err)
+	}
+	return k, nil
+}
+
+func (k *Kit) validate() error {
+	m := k.Manifest
+	if !(m.Grid > 0) || math.IsInf(m.Grid, 0) {
+		return fmt.Errorf("grid must be a positive cell size in metres, got %v", m.Grid)
+	}
+	if !(m.WallHeight > 0) || math.IsInf(m.WallHeight, 0) {
+		return fmt.Errorf("wallHeight must be a positive storey height in metres, got %v", m.WallHeight)
+	}
+	if len(m.Pieces) == 0 {
+		return fmt.Errorf("lists no pieces")
+	}
+	seen := map[string]bool{}
+	for _, p := range m.Pieces {
+		switch {
+		case strings.TrimSpace(p.Piece) == "":
+			return fmt.Errorf("a piece has no name")
+		case p.Piece == EmptyPiece:
+			return fmt.Errorf("a piece is named %q, which stands for a cell left empty", EmptyPiece)
+		case seen[p.Piece]:
+			return fmt.Errorf("piece %q is listed twice", p.Piece)
+		case strings.TrimSpace(p.File) == "":
+			return fmt.Errorf("piece %q names no file", p.Piece)
+		case p.GridFootprint != [2]int{} && p.GridFootprint != [2]int{1, 1}:
+			return fmt.Errorf("piece %q covers %dx%d cells; wfc places pieces of one cell", p.Piece, p.GridFootprint[0], p.GridFootprint[1])
+		}
+		seen[p.Piece] = true
+	}
+	return nil
+}
+
+// PieceFile is the path of piece i's model.
+func (k *Kit) PieceFile(i int) string {
+	return filepath.Join(k.Dir, filepath.FromSlash(k.Manifest.Pieces[i].File))
+}
+
+func (k *Kit) pieceIndex(name string) int {
+	return slices.IndexFunc(k.Manifest.Pieces, func(p scene.ModularKitPieceManifest) bool { return p.Piece == name })
+}
+
+// Variant is one thing a cell can hold: a kit piece at a turn, or nothing.
+type Variant struct {
+	Piece string `json:"piece"`
+	// Rot is the turn about +Y in degrees, as an object's rotY turns it: 90 takes +X to -Z.
+	Rot    int     `json:"rot"`
+	Weight float64 `json:"weight"`
+	// index is the piece's index in the kit, -1 for the empty cell.
+	index int
+}
+
+// Name is the variant as reports and -fixed write it: piece@rot, or empty.
+func (v Variant) Name() string {
+	if v.index < 0 {
+		return EmptyPiece
+	}
+	return fmt.Sprintf("%s@%d", v.Piece, v.Rot)
+}
+
+// Rules are the variants a cell may hold and which may neighbour which.
+type Rules struct {
+	// Source is how the adjacency was found: connectors or example.
+	Source   string
+	Variants []Variant
+	// compat[v][d] is the set of variants allowed in the neighbour across face d of a cell holding v.
+	compat [][6]bitset
+	words  int
+	// empty is the empty variant's index, -1 when there is none.
+	empty int
+}
+
+// Allows reports whether variant b may sit across face d of a cell holding a.
+func (r *Rules) Allows(a, d, b int) bool { return r.compat[a][d].has(b) }
+
+// Empty is the index of the empty variant, -1 when the rules have none.
+func (r *Rules) Empty() int { return r.empty }
+
+func newRules(source string, vs []Variant) *Rules {
+	r := &Rules{Source: source, Variants: vs, words: (len(vs) + 63) / 64, empty: -1}
+	r.compat = make([][6]bitset, len(vs))
+	for i := range vs {
+		for d := range 6 {
+			r.compat[i][d] = newBitset(r.words)
+		}
+		if vs[i].index < 0 {
+			r.empty = i
+		}
+	}
+	return r
+}
+
+func (r *Rules) allow(a, d, b int) {
+	r.compat[a][d].set(b)
+	r.compat[b][d^1].set(a)
+}
+
+// RuleOptions are the weights and turns of the pieces.
+type RuleOptions struct {
+	// Weights maps a piece, or EmptyPiece, to how often it is drawn relative to the others; 0 leaves it out unless a cell is pinned to it. Unnamed pieces weigh 1 from the kit, or as often as the example places them.
+	Weights map[string]float64
+	// Rotations maps a piece to the turns it may take, from Rotations; unnamed pieces take all four. Only kit rules take it: an example's turns are those it places.
+	Rotations map[string][]int
+}
+
+func (o RuleOptions) check(k *Kit) error {
+	for name, w := range o.Weights {
+		if name != EmptyPiece && k.pieceIndex(name) < 0 {
+			return fmt.Errorf("wfc: weight for %q, which the kit has no piece of", name)
+		}
+		if !(w >= 0) || math.IsInf(w, 0) {
+			return fmt.Errorf("wfc: weight of %s must be 0 or more, got %v", name, w)
+		}
+	}
+	for name, rots := range o.Rotations {
+		if k.pieceIndex(name) < 0 {
+			return fmt.Errorf("wfc: rotations for %q, which the kit has no piece of", name)
+		}
+		if len(rots) == 0 {
+			return fmt.Errorf("wfc: rotations for %s name no turn", name)
+		}
+		for _, r := range rots {
+			if !slices.Contains(Rotations, r) {
+				return fmt.Errorf("wfc: rotation %d of %s: want 0, 90, 180 or 270", r, name)
+			}
+		}
+	}
+	return nil
+}
+
+// KitRules takes adjacency from the kit's connectors. A connector counts on the face of its piece's cell its normal points out of, when it lies on that face: X and Z faces half the grid from the pivot, the -Y face at the pivot's height and the +Y face wallHeight above it. Two pieces may neighbour when the faces they share carry the same connectors at the same places, so a face with none meets only faces with none, the empty cell's among them.
+func KitRules(k *Kit, o RuleOptions) (*Rules, error) {
+	if err := o.check(k); err != nil {
+		return nil, err
+	}
+	m := k.Manifest
+	emptyW := 1.0
+	if w, ok := o.Weights[EmptyPiece]; ok {
+		emptyW = w
+	}
+	vs := []Variant{{Piece: EmptyPiece, Weight: emptyW, index: -1}}
+	sockets := [][6]string{{}}
+	for pi, p := range m.Pieces {
+		rots := Rotations
+		if rs, ok := o.Rotations[p.Piece]; ok {
+			rots = slices.Clone(rs)
+			slices.Sort(rots)
+			rots = slices.Compact(rots)
+		}
+		w := 1.0
+		if pw, ok := o.Weights[p.Piece]; ok {
+			w = pw
+		}
+		for _, rot := range rots {
+			vs = append(vs, Variant{Piece: p.Piece, Rot: rot, Weight: w / float64(len(rots)), index: pi})
+			sockets = append(sockets, faceSockets(p, rot/90, m.Grid, m.WallHeight))
+		}
+	}
+	r := newRules("connectors", vs)
+	for a := range vs {
+		for b := a; b < len(vs); b++ {
+			for d := range 6 {
+				if sockets[a][d] == sockets[b][d^1] {
+					r.allow(a, d, b)
+				}
+			}
+		}
+	}
+	return r, nil
+}
+
+// faceSockets lists, for each face of piece p turned quarter quarter turns, the connectors on it by type and position along the face, as one comparable string.
+func faceSockets(p scene.ModularKitPieceManifest, quarter int, grid, height float64) [6]string {
+	var faces [6][]string
+	half := grid / 2
+	for _, c := range p.Connectors {
+		pos := turn(c.Position, quarter)
+		d, ok := faceOf(turn(c.Normal, quarter))
+		if !ok {
+			continue
+		}
+		axis := d / 2
+		plane := map[int]float64{PosX: half, NegX: -half, PosZ: half, NegZ: -half, PosY: height, NegY: 0}[d]
+		if math.Abs(pos[axis]-plane) > connectorTolerance {
+			continue
+		}
+		u, v := pos[(axis+1)%3], pos[(axis+2)%3]
+		if axis == 1 {
+			u, v = pos[0], pos[2]
+		}
+		faces[d] = append(faces[d], fmt.Sprintf("%s(%d,%d)", c.ConnectorType, quantize(u), quantize(v)))
+	}
+	var out [6]string
+	for d := range faces {
+		slices.Sort(faces[d])
+		out[d] = strings.Join(slices.Compact(faces[d]), "|")
+	}
+	return out
+}
+
+func quantize(v float64) int64 { return int64(math.Round(v / connectorTolerance)) }
+
+// turn rotates v by quarter quarter turns about +Y as rotY turns an object: +X goes to -Z.
+func turn(v [3]float64, quarter int) [3]float64 {
+	x, y, z := v[0], v[1], v[2]
+	for range ((quarter % 4) + 4) % 4 {
+		x, z = z, -x
+	}
+	return [3]float64{x, y, z}
+}
+
+// faceOf is the face a unit normal points out of, if it points along an axis.
+func faceOf(n [3]float64) (int, bool) {
+	for axis := range 3 {
+		if math.Abs(math.Abs(n[axis])-1) < 1e-3 && math.Abs(n[(axis+1)%3]) < 1e-3 && math.Abs(n[(axis+2)%3]) < 1e-3 {
+			if n[axis] > 0 {
+				return 2 * axis, true
+			}
+			return 2*axis + 1, true
+		}
+	}
+	return 0, false
+}
+
+// bitset is a set of variant indices.
+type bitset []uint64
+
+func newBitset(words int) bitset { return make(bitset, words) }
+func (b bitset) has(i int) bool  { return b[i>>6]&(1<<(uint(i)&63)) != 0 }
+func (b bitset) set(i int)       { b[i>>6] |= 1 << (uint(i) & 63) }
+func (b bitset) clear(i int)     { b[i>>6] &^= 1 << (uint(i) & 63) }
+func (b bitset) count() int {
+	n := 0
+	for _, w := range b {
+		n += bits.OnesCount64(w)
+	}
+	return n
+}
