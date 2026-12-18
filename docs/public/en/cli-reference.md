@@ -5370,22 +5370,32 @@ kiln spring [flags] <model.glb>
 
 ## kiln perf
 
-Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets.
+Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets, or a kiln partition level's streamed memory along a player path.
 
 ```sh
-kiln perf [flags] <scene.yaml|asset.glb>
+kiln perf [flags] <scene.yaml|asset.glb|chunks.json>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-eye-height height` | `1.7` | chunks.json: camera height above each path point |
+| `-format format` |  | chunks.json: GPU texture format bc7, bc1, astc4, astc6 or rgba8 (default astc4 for mobile and vr, bc7 otherwise) |
+| `-fov degrees` | `60` | chunks.json: vertical field of view in degrees |
+| `-from x,y,z` |  | chunks.json: navmesh path start x,y,z |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-bones count` |  | override maximum bone count per rig (0 uses preset) |
 | `-max-draws count` |  | override maximum draw call count (0 uses preset) |
 | `-max-tris count` |  | override maximum instanced triangle count (0 uses preset) |
 | `-max-vram-mb MB` |  | override maximum VRAM budget in MB (0 uses preset) |
+| `-navmesh file` |  | chunks.json: kiln navmesh -o JSON file to walk the shortest path on from -from to -to |
 | `-o file` |  | write the full JSON performance report to file |
+| `-path file` |  | chunks.json: player path JSON file, an array of \[x,y,z\] points or an object with points or waypoints (default: each chunk's floor centre) |
+| `-radius radius` |  | chunks.json: load radius; a chunk is resident while its bounds are this close to the player, in XZ for 2d partitions (0 uses the chunk size) |
+| `-resolution WxH` | `1920x1080` | chunks.json: screen WxH the required mips are computed for |
+| `-step distance` |  | chunks.json: distance between samples along the path (0 is a quarter of the chunk size) |
 | `-strict` |  | return a non-zero exit code when any budget is exceeded |
 | `-target preset` | `desktop` | target platform budget preset: mobile, web, vr, console or desktop |
+| `-to x,y,z` |  | chunks.json: navmesh path end x,y,z |
 | `-top N` | `5` | number of top offenders to list per category N |
 
 ## kiln tavern
