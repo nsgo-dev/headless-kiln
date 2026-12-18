@@ -2728,6 +2728,21 @@ kiln tileset cliffs/ -view iso -size 64x48 -godot godot/cliffs.tres -tiled maps/
 - Every tile is four quarters, each a quarter of one piece turned in steps of 90°, never mirrored, chosen by the two sides and the corner that bound it, as RPG Maker's autotiles are. A Wang corner tile takes its quarters from the pieces centred on its corners. A piece's faces on cell sides where the terrain carries on are dropped, so a kit built from closed blocks shows no walls between tiles.
 - Every tile renders through the same orthographic camera and lights, and an isometric tile keeps its floor diamond along the bottom of the cell, which the Godot and Tiled files account for. The `.json` beside the sheet lists each tile's cell, mask, Tiled wangid, coverage and the pieces it was built from.
 
+### UI skins
+
+`kiln uikit` draws a game UI skin, every widget part in each of its states as a 9-slice sprite, packs it into one atlas per `-scale` and writes the theme files that put it on an engine's controls.
+
+```sh
+kiln uikit -style fantasy -scale 1,2 -out-dir assets/ui
+kiln uikit -style scifi -palette ff8a00,14161c -widgets button,panel,progress -states normal,hover,pressed -engine godot,nsgo
+```
+
+- The styles are `flat` (rounded, quiet outlines), `bevel` (raised, with a lip the pressed state sinks into), `fantasy` (gold rims and corner studs) and `scifi` (chamfered, glowing, with corner brackets). `-palette` sets the roles accent (buttons, fills, focus), surface (panels), text and trim (outlines and metal); roles left out keep the style's, and text on the accent is white wherever that reads.
+- Sprites are drawn from distances to rounded and chamfered boxes at each scale, so a `@2x` atlas is sharp rather than upscaled. Every effect fades out within the sprite's border, leaving the middle one flat colour, so a sprite stretched by its borders is the box drawn at that size.
+- A sprite has one name in every file: widget, part and state, such as `slider_thumb_hover`. A part with no states, such as a panel, is always drawn; checkboxes, toggles and slider thumbs are icons, used at their own size. `*_focusring` sprites hold only the focus ring, for engines that draw focus over the current state.
+- `<name>.json` is TexturePacker JSON (Array) with each sprite's insets as an Aseprite nine-slice, which NSGo Game's `sprite.LoadAtlas` reads into `Atlas.Slices`; `meta.sprites` adds each sprite's padding (shadow and ring room past the widget), text padding and text colour. `<name>-preview.png` lays the kit out as a settings screen.
+- Godot gets a Theme (`.theme.tres`) whose expand margins keep the control's rectangle on the widget's body; Unity a sprite `.meta` per atlas for Image type Sliced, keeping the guid of an earlier one; Unreal one PNG per sprite with Slate brush margins and a script that creates SlateBrushAssets; NSGo Game one PNG per sprite with nine-slice import sidecars and a theme naming them from the project root (the directory with `game.yaml`). Godot has no hover pictures for check boxes, slider grabbers or line edits, and NSGo Game themes cannot picture slider, toggle, checkbox or scrollbar parts, which take the palette's colours there.
+
 ### Parallax backgrounds
 
 `kiln parallax` turns a 3D scene into the layers of a side-scroller's parallax background: it renders the scene from the side in camera-distance bands, each a transparent PNG that wraps horizontally, tinted toward `-haze-color` more the farther it is, with the scroll factor that keeps it moving with its content. `-image` and `-depth` cut a painted backdrop into the same kind of set by a depth or layer mask image instead.
