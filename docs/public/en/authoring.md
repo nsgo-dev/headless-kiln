@@ -1941,6 +1941,20 @@ kiln bakemaps high.glb -low low.glb -maps all -maps-dir out/maps -aa 2 -lods 1.0
 - `-sets material|udim` bakes a game character's separate texture sets instead of one atlas: one per low-poly material, or one per UDIM tile `kiln uv -udim` or `-udim-by-material` laid out, with that tile's UVs moved into the unit square and a part spanning tiles split per tile, keeping its morph targets and cutting its coarser LOD levels by the same tiles. Each set bakes only its own triangles, writes `<set>_<map>.png` to `-maps-dir`, and gets one low-poly material whose alpha mode and sidedness come from the high-poly materials its texels sample, so blended hair leaves an opaque body opaque; `-set-size body=2048,hair=1024` sizes sets apart from `-size`, and `-json` lists each set's `size`, `alphaMode`, coverage and `mapFiles` under `sets`. With `-lods`, every level draws each part with its set's material and shares the maps baked from level 0.
 - `-maps-dir` writes standalone PNGs per baked map, `-lods` writes a decimated LOD chain into one `.glb` sharing the baked atlas ([Game import sidecars](#game-import-sidecars)), and `-preview` renders a studio-lit PBR preview PNG. `-json` reports `highTriangles`, `lowTriangles`, `size`, `maps`, `uvCoverage`, `rayHitRate`, `misses`, `cageOffset`, `maxRayDist`, `lods`, and output file paths.
 
+### Surface types
+
+`kiln surfacetype` tags each material of a `.glb` with the physical surface engines look up for footsteps, impact effects, decals and friction, in `extras.kiln_surface`.
+
+```sh
+kiln surfacetype props.glb -auto -map 'Trim_*=metal' -engine unreal,unity,godot,nsgo -o out/props.glb
+```
+
+- The built-in set is `default`, `concrete`, `metal`, `wood`, `dirt`, `grass`, `sand`, `gravel`, `water`, `glass`, `fabric`, `flesh`, `plastic`, `rubber`, `snow`, `ice`, `stone` and `tile`, each with friction, static friction, restitution, density and combine modes; `-types` changes them or adds surfaces with their own keywords.
+- `-auto` reads a Kiln preset name in the material name (`brushed-steel`, `oak-wood`), then its words (`Metal_Rail` is metal), then, with low confidence, PBR values: transmission is glass, metallic near 1 metal. What none of them identify is `default`, with a warning. `-map` globs win over all of it, and a tag already in the file is kept.
+- Collision nodes take the surface of the render node they were built from: `Crate-convcolonly` and `UCX_Crate_00` that of `Crate`, a drawn collider its own, and one matching no node the model's dominant surface, by triangles. Nodes NSGo Game reads as colliders also get the friction and restitution in `extras.collider`.
+- `-engine unreal` writes an editor script that creates `PhysicalMaterial` assets and assigns them to the imported materials and to the static meshes with `UCX_` collision. Unreal reads surface type names from project settings, so the `SurfaceType` lines at the top of the script go into `DefaultEngine.ini` by hand; each surface keeps its place in the set, so models processed apart agree.
+- `-engine unity` writes `.physicMaterial` assets, `godot` `PhysicsMaterial` resources and `nsgo` `*.physics.yaml` files, each with `<model>_surfaces.json` naming every material's and collider's surface. NSGo Game has no surface tag; `-scene` sets the model's dominant surface as the `physicsMaterial` of the `body3d` of each object that places it, since a scene body ignores its nodes' own friction.
+
 ### Game import sidecars
 
 Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a game imports, through NSGo Game's `importsettings`, keeping what is already in it.
