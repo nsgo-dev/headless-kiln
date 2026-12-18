@@ -1,0 +1,138 @@
+package texs
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var TexslateCommand = &clikit.Command{
+	Name:    "texslate",
+	Summary: "Synthesize seamless procedural cleaved slate, hexagonal basalt, shale cliff, obsidian, and slate tile PBR textures",
+	Define:  tsltDefine,
+}
+
+type tsltResult struct {
+	clikit.Result
+	media.TexSlateReport
+}
+
+func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+	var (
+		width        int
+		height       int
+		styleStr     string
+		modeStr      string
+		scale        int
+		sharpness    float64
+		color1       string
+		color2       string
+		seed         int64
+		out          string
+		outHeight    string
+		outRoughness string
+		outMask      string
+		asJSON       bool
+	)
+
+	fs.IntVar(&width, "width", media.DefaultTexSlateWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", media.MinTexSlateDim, media.MaxTexSlateDim))
+	fs.IntVar(&height, "height", media.DefaultTexSlateHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", media.MinTexSlateDim, media.MaxTexSlateDim))
+	fs.StringVar(&styleStr, "style", string(media.DefaultTexSlateStyle), "dark rock and slate `style` ("+strings.Join(media.ListTexSlateStyles(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(media.DefaultTexSlateMode), "primary output `mode` ("+strings.Join(media.ListTexSlateModes(), ", ")+")")
+	fs.IntVar(&scale, "scale", media.DefaultTexSlateScale, fmt.Sprintf("fracture or column spatial `frequency` (%d..%d)", media.MinTexSlateScale, media.MaxTexSlateScale))
+	fs.Float64Var(&sharpness, "sharpness", media.DefaultTexSlateSharpness, fmt.Sprintf("cleavage step and facet `sharpness` (%g..%g)", media.MinTexSlateSharpness, media.MaxTexSlateSharpness))
+	fs.StringVar(&color1, "color1", "", "primary rock `#RRGGBB` hex color (defaults to style palette)")
+	fs.StringVar(&color2, "color2", "", "secondary rock `#RRGGBB` hex color (defaults to style palette)")
+	fs.Int64Var(&seed, "seed", media.DefaultTexSlateSeed, "deterministic integer `seed`")
+	fs.StringVar(&out, "o", "", "output primary slate texture PNG `file` (required)")
+	fs.StringVar(&outHeight, "out-height", "", "optional grayscale heightmap PNG `file`")
+	fs.StringVar(&outRoughness, "out-roughness", "", "optional grayscale roughness PNG `file`")
+	fs.StringVar(&outMask, "out-mask", "", "optional shelf-vs-crevice mask PNG `file`")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return clikit.Usagef("texslate takes no positional arguments, got %d", len(args))
+		}
+		if strings.TrimSpace(out) == "" {
+			return clikit.Usagef("texslate requires -o <output.png>")
+		}
+
+		style, err := media.ParseTexSlateStyle(styleStr)
+		if err != nil {
+			return clikit.Usagef("-style: %v", err)
+		}
+		mode, err := media.ParseTexSlateMode(modeStr)
+		if err != nil {
+			return clikit.Usagef("-mode: %v", err)
+		}
+		if err := tsltCheckIntRange("width", width, media.MinTexSlateDim, media.MaxTexSlateDim); err != nil {
+			return err
+		}
+		if err := tsltCheckIntRange("height", height, media.MinTexSlateDim, media.MaxTexSlateDim); err != nil {
+			return err
+		}
+		if err := tsltCheckIntRange("scale", scale, media.MinTexSlateScale, media.MaxTexSlateScale); err != nil {
+			return err
+		}
+		if err := tsltCheckFloatRange("sharpness", sharpness, media.MinTexSlateSharpness, media.MaxTexSlateSharpness); err != nil {
+			return err
+		}
+
+		opts := media.TexSlateOptions{
+			Width:        width,
+			Height:       height,
+			Style:        style,
+			Mode:         mode,
+			Scale:        scale,
+			Sharpness:    sharpness,
+			SharpnessSet: true,
+			Color1:       color1,
+			Color2:       color2,
+			Seed:         seed,
+		}
+		outputs := media.TexSlateOutputs{
+			Primary:   out,
+			Height:    outHeight,
+			Roughness: outRoughness,
+			Mask:      outMask,
+		}
+
+		report, err := media.GenerateTexSlateFiles(outputs, opts)
+		if err != nil {
+			if strings.Contains(err.Error(), "invalid hex color") {
+				return clikit.Usagef("%v", err)
+			}
+			return err
+		}
+
+		doc := tsltResult{
+			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "texslate"},
+			TexSlateReport: report,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, mode=%s, scale=%d, sharpness=%.2f, luma=%.4f, seam=%.4f)\n",
+				report.Output, report.Width, report.Height, report.Style, report.Mode,
+				report.Scale, report.Sharpness, report.MeanLuminance, report.SeamlessEdgeDiff)
+		}
+		return a.Finish(asJSON, &doc, &doc.Result)
+	}
+}
+
+func tsltCheckIntRange(name string, v, lo, hi int) error {
+	if v < lo || v > hi {
+		return clikit.Usagef("-%s must be between %d and %d, got %d", name, lo, hi, v)
+	}
+	return nil
+}
+
+func tsltCheckFloatRange(name string, v, lo, hi float64) error {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
+		return clikit.Usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
+	}
+	return nil
+}
