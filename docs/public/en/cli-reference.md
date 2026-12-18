@@ -2612,6 +2612,30 @@ kiln vrm [flags] <rigged.glb>
 | `-redistribute` |  | allow others to redistribute the avatar |
 | `-version version` |  | the avatar's version in its meta |
 
+## kiln viewmodel
+
+Build a first-person shooter's viewmodel from a rigged humanoid or template arms: the arms cut off and capped, re-rooted under a camera bone at the eye, a weapon socket on the right hand with a left-hand IK target and an optional weapon, and idle, walk, aim-down-sights and reload clips.
+
+```sh
+kiln viewmodel [flags] [<model.glb>]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ads-distance metres` | `0.25` | how far in front of the eye the sight sits when aiming, in metres |
+| `-cut fraction` | `0.35` | how far along the upper arm (or, with -shoulders, the clavicle) to cut, as a fraction from its joint toward the next |
+| `-eye x,y,z` |  | the camera bone's position as x,y,z metres in the model's frame (default between the eye bones, else 8 cm above and 9 cm in front of the head joint) |
+| `-fov degrees` | `54` | the vertical field of view hint in degrees the viewmodel camera renders at, written to its glTF camera |
+| `-fps rate` | `30` | clip sample rate |
+| `-grip node` | `socket_foregrip` | the weapon's node the left hand's IK holds |
+| `-hip x,y,z` |  | where the weapon socket sits when held at the hip, x,y,z metres in camera space (+X right, +Y up, -Z forward; default 0.12,-0.11,-0.28) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb) (default out/\<name>-viewmodel.glb, or out/viewmodel.glb for the template arms) |
+| `-reload` |  | add a placeholder reload clip: the weapon tilts and the left hand drops to the magazine and back, with mag\_out and mag\_in events |
+| `-shoulders` |  | keep the clavicles as a shoulder stub and cut across them instead of across the upper arms |
+| `-sight x,y,z` |  | the sight point the ads clips put on the camera's forward axis, x,y,z metres in socket space (+Z along the barrel, +Y up; default the weapon's socket\_sight node, else 0,0.07,0.04) |
+| `-weapon file` |  | attach the weapon file (.glb) at the socket, its socket\_grip node in the right hand and +Z along the barrel; its socket\_sight node sets the sight and the -grip node the left hand's grip |
+
 ## kiln uv
 
 Project, unwrap, stitch, weld, rectify, align, snap to pixels, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal and ABF angle-based unwrap, Follow Active Quads, Minimize Stretch, seam Stitch, Merge by Distance, Align x/y/auto, Snap to Pixels, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap).
