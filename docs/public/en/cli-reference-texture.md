@@ -84,6 +84,28 @@ kiln texpack [flags]
 | `-roughness source` |  | roughness source for -preset (defaults to 1.0) |
 | `-size WxH` |  | output size WxH (defaults to the largest input image size) |
 
+## kiln texvolume
+
+Generate seamlessly tileable 3D noise volumes for volumetric clouds, fog and smoke detail: Nubis-style Perlin-Worley shape and Worley detail volumes, curl distortion and a cloud weather map.
+
+```sh
+kiln texvolume [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels N` |  | channels N (1-4) of a perlin-worley, worley or perlin volume, channel c at frequency·2^c (default 1) |
+| `-format encoding` | `slices-png` | volume encoding: slices-png, raw-half, raw-float; slices-png is one 16-bit atlas of the Z slices in kiln sdfbake's layout |
+| `-frequency int` |  | noise cells across the longest side in the first octave of the first channel (default 8 for nubis, else 4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o directory` |  | output directory for the textures and volume.json (default out/texvolume) |
+| `-octaves octaves` | `3` | fBm octaves (1-8), each with twice the cells and half the weight of the last; octaves finer than two voxels a cell are left out |
+| `-res N` | `128` | voxels N a side, or WxHxD, at most 256; a depth of 1 makes a 2D texture; for nubis the shape volume's, the detail volume getting a quarter and the curl texture W×H |
+| `-seed seed` | `1` | noise seed |
+| `-type type` | `nubis` | noise type: nubis, perlin-worley, worley, perlin, curl; nubis writes the shape, detail and curl textures of Guerrilla's Nubis clouds |
+| `-weather file` |  | also write a tileable cloud weather map to this PNG file: R coverage, G cloud type |
+| `-weather-size pixels` | `512` | weather map side in pixels |
+
 ## kiln texbake
 
 Bake seamless tileable procedural PBR material maps (albedo, normal, ORM, height) from the built-in library.
