@@ -1084,29 +1084,6 @@ kiln convert [flags] <model.fbx|.vox|.ply|.gltf|.obj|.stl|.glb>
 | `-voxel-pivot string` | `bottom-center` | where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's |
 | `-voxel-size metres` | `0.1` | edge of one voxel of a .vox in metres |
 
-## kiln gsplat
-
-Report, crop, clean, reorient, recentre and decimate a 3D Gaussian splat cloud (INRIA .ply or antimatter15 .splat), write it back as either, or turn it into a vertex-coloured .glb mesh.
-
-```sh
-kiln gsplat [flags] <splats.ply|.splat>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-center` |  | move the per-axis median of the splat centres to the origin, last |
-| `-crop minX,minY,minZ,maxX,maxY,maxZ` |  | keep splats whose centres lie in the box minX,minY,minZ,maxX,maxY,maxZ, in the frame -up gives and before -center |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-scale factor` |  | drop splats whose largest axis exceeds this factor times the median splat's (0 keeps all) |
-| `-mesh file.glb` |  | also turn the cleaned cloud into a closed, vertex-coloured mesh file.glb by marching cubes over the splats' summed density |
-| `-mesh-iso level` | `0.5` | summed opacity level the -mesh surface is drawn at; lower it to close gaps, raise it to shed haze |
-| `-mesh-res cells` | `128` | density grid cells along the cloud's longest side for -mesh, 16 to 384 |
-| `-min-opacity value` |  | drop splats of opacity below this value, 0 to 1 |
-| `-o file` |  | write the cleaned cloud to this file: .ply (INRIA layout, every spherical harmonic kept) or .splat (antimatter15, base colour only) |
-| `-outliers deviations` |  | drop isolated splats whose mean distance to their 8 nearest neighbours is more than this many standard deviations above the cloud's mean (0 keeps all; 2 is typical) |
-| `-target splats` |  | decimate to at most this many splats, keeping those of greatest opacity times volume (0 keeps all) |
-| `-up axis` |  | the cloud's up axis, turned to +Y with its splats and spherical harmonics: y, -y (COLMAP and most 3DGS captures), z, -z, x or -x |
-
 ## kiln remesh
 
 Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing.
@@ -9625,6 +9602,29 @@ kiln parallax [flags] [<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-tile mode` | `blend` | horizontal wrap mode: blend (crossfade an overlap strip across the seam so each layer repeats every W pixels) or none |
 | `-view side` | `front` | side the camera looks from: front, back, left or right |
+
+## kiln gsplat
+
+Report, crop, clean, reorient, recentre and decimate a 3D Gaussian splat cloud (INRIA .ply or antimatter15 .splat), write it back as either, or turn it into a vertex-coloured .glb mesh.
+
+```sh
+kiln gsplat [flags] <splats.ply|.splat>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center` |  | move the per-axis median of the splat centres to the origin, last |
+| `-crop minX,minY,minZ,maxX,maxY,maxZ` |  | keep splats whose centres lie in the box minX,minY,minZ,maxX,maxY,maxZ, in the frame -up gives and before -center |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-scale factor` |  | drop splats whose largest axis exceeds this factor times the median splat's (0 keeps all) |
+| `-mesh file.glb` |  | also turn the cleaned cloud into a closed, vertex-coloured mesh file.glb by marching cubes over the splats' summed density |
+| `-mesh-iso level` | `0.5` | summed opacity level the -mesh surface is drawn at; lower it to close gaps, raise it to shed haze |
+| `-mesh-res cells` | `128` | density grid cells along the cloud's longest side for -mesh, 16 to 384 |
+| `-min-opacity value` |  | drop splats of opacity below this value, 0 to 1 |
+| `-o file` |  | write the cleaned cloud to this file: .ply (INRIA layout, every spherical harmonic kept) or .splat (antimatter15, base colour only) |
+| `-outliers deviations` |  | drop isolated splats whose mean distance to their 8 nearest neighbours is more than this many standard deviations above the cloud's mean (0 keeps all; 2 is typical) |
+| `-target splats` |  | decimate to at most this many splats, keeping those of greatest opacity times volume (0 keeps all) |
+| `-up axis` |  | the cloud's up axis, turned to +Y with its splats and spherical harmonics: y, -y (COLMAP and most 3DGS captures), z, -z, x or -x |
 
 ## kiln skill
 
