@@ -79,9 +79,8 @@ func isSculptFile(path string) bool {
 	return strings.HasSuffix(l, ".sculpt.yaml") || strings.HasSuffix(l, ".sculpt.yml")
 }
 
-// loadBakeInput loads any supported 3D input (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml) into a *scene.Scene.
+// loadBakeInput loads any supported 3D input (.glb, .gltf, .obj, .stl, .fbx, *.scene.yaml, *.cad.yaml, *.sculpt.yaml) into a *scene.Scene.
 func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, error) {
-	ext := strings.ToLower(filepath.Ext(inPath))
 	switch {
 	case isCADFile(inPath):
 		sc, _, ds, err := compileCADFile(inPath, cadOverrides{})
@@ -95,7 +94,7 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 		_, _ = scene.PaintSculpt(cs.sc, cs.field, math3d.Mat4Identity(), true)
 		return cs.sc, ds, sculptStem(inPath), err
 
-	case ext == ".glb" || ext == ".gltf" || ext == ".obj" || ext == ".stl":
+	case isMeshModel(inPath):
 		absModel, err := filepath.Abs(inPath)
 		if err != nil {
 			return nil, nil, "", err
@@ -106,8 +105,12 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 		mDir := filepath.Dir(absModel)
 		stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
 		mStem := sanitizeFilePart(stem)
+		fsys, name, err := modelDirFS(absModel)
+		if err != nil {
+			return nil, nil, stem, err
+		}
 		wrapper := filepath.Join(mDir, "_kiln_bakemaps_wrapper.scene.yaml")
-		sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
+		sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, name), scene.LoadOptions{FS: fsys})
 		return sc, scene.WrappedModelDiagnostics(wrapper, inPath, ds), stem, err
 
 	default:

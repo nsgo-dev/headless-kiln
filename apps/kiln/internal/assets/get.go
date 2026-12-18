@@ -356,7 +356,7 @@ func (st *Staged) find() {
 	}
 	switch st.Asset.Type {
 	case Model:
-		st.Model = byExt(".glb", ".gltf", ".obj", ".stl")
+		st.Model = byExt(".glb", ".gltf", ".obj", ".stl", ".fbx")
 	case HDRI:
 		st.HDR = byExt(".hdr", ".exr")
 	}

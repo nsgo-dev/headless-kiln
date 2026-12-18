@@ -18,7 +18,7 @@ import (
 
 var retargetCommand = &command{
 	name:    "retarget",
-	args:    "-from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>",
+	args:    "-from <clips.glb|.gltf|.fbx|.bvh> -to <rig.glb> -o <out.glb>",
 	summary: "Transfer motion, clip events and named morph targets from glTF or motion from BVH onto another rig, by humanoid role or a direct bone map",
 	define:  defineRetarget,
 }
@@ -45,7 +45,7 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		handTarget       string
 		asJSON           bool
 	)
-	fs.StringVar(&from, "from", "", "source model `file` (.glb or .gltf) whose animations to carry over, or a .bvh motion capture")
+	fs.StringVar(&from, "from", "", "source model `file` (.glb, .gltf or .fbx, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture")
 	fs.StringVar(&to, "to", "", "target rigged model `file` (.glb)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the target with the retargeted clips added (default <target stem>.retargeted.glb)")
 	fs.StringVar(&clips, "clip", "", "comma-separated source clip `names` (default every named clip); for a .bvh, the name its motion is written as (default the file's stem)")
@@ -66,8 +66,8 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("retarget needs -from and -to")
 		}
 		ext := strings.ToLower(filepath.Ext(from))
-		if ext != ".glb" && ext != ".gltf" && ext != ".bvh" {
-			return usagef("-from %q must end with .glb, .gltf or .bvh", from)
+		if ext != ".glb" && ext != ".gltf" && ext != ".fbx" && ext != ".bvh" {
+			return usagef("-from %q must end with .glb, .gltf, .fbx or .bvh", from)
 		}
 		if ext == ".bvh" && strings.Contains(clips, ",") {
 			return usagef("-clip names the one clip a .bvh is written as, got %q", clips)
@@ -172,7 +172,7 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			anims, rep, err = anim.RetargetBVH(b, name, dst, opts)
 		} else {
-			src, lerr := gltf.LoadFS(os.DirFS(filepath.Dir(from)), filepath.Base(from))
+			src, lerr := loadGLTFDocument(from)
 			if lerr != nil {
 				return fail(fmt.Errorf("load %s: %w", from, lerr))
 			}

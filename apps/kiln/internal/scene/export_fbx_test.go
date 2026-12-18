@@ -2,10 +2,7 @@ package scene
 
 import (
 	"bytes"
-	"compress/zlib"
-	"encoding/binary"
 	"fmt"
-	"io"
 	"math"
 	"math/rand/v2"
 	"testing"
@@ -17,25 +14,17 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// readFBX parses a binary FBX 7.4 file back into its top-level records, checking the header, that every record ends where its end offset says, the null record after the top level and the footer.
+// readFBX parses a binary FBX 7.4 file back into its top-level records with decodeFBXRecords, checking the version, the footer after the top-level null record and its alignment.
 func readFBX(t *testing.T, data []byte) []*fbxNode {
 	t.Helper()
-	if !bytes.HasPrefix(data, fbxHeadMagic) {
-		t.Fatalf("header magic %q", data[:min(len(data), 23)])
+	roots, version, end, err := decodeFBXRecords(data)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if v := binary.LittleEndian.Uint32(data[23:]); v != fbxVersion {
-		t.Fatalf("version %d, want %d", v, fbxVersion)
+	if version != fbxVersion {
+		t.Fatalf("version %d, want %d", version, fbxVersion)
 	}
-	r := &fbxReader{t: t, data: data, pos: 27}
-	var roots []*fbxNode
-	for {
-		n := r.node()
-		if n == nil {
-			break
-		}
-		roots = append(roots, n)
-	}
-	rest := data[r.pos:]
+	rest := data[end:]
 	if !bytes.HasPrefix(rest, fbxFootID) || !bytes.HasSuffix(rest, fbxFootMagic) {
 		t.Fatalf("footer missing after the top-level null record")
 	}
@@ -44,130 +33,6 @@ func readFBX(t *testing.T, data []byte) []*fbxNode {
 		t.Errorf("footer version word at %d is not 16-byte aligned", len(data)-140)
 	}
 	return roots
-}
-
-type fbxReader struct {
-	t    *testing.T
-	data []byte
-	pos  int
-}
-
-func (r *fbxReader) u32() uint32 {
-	v := binary.LittleEndian.Uint32(r.data[r.pos:])
-	r.pos += 4
-	return v
-}
-
-// node reads one record, nil for a null record.
-func (r *fbxReader) node() *fbxNode {
-	start := r.pos
-	end, nprops, plen := r.u32(), r.u32(), r.u32()
-	nameLen := int(r.data[r.pos])
-	r.pos++
-	if end == 0 && nprops == 0 && plen == 0 && nameLen == 0 {
-		return nil
-	}
-	n := &fbxNode{name: string(r.data[r.pos : r.pos+nameLen])}
-	r.pos += nameLen
-	propStart := r.pos
-	for range nprops {
-		n.props = append(n.props, r.prop())
-	}
-	if r.pos-propStart != int(plen) {
-		r.t.Fatalf("%s at %d: property list is %d bytes, header says %d", n.name, start, r.pos-propStart, plen)
-	}
-	for r.pos < int(end) {
-		c := r.node()
-		if c == nil {
-			break
-		}
-		n.children = append(n.children, c)
-	}
-	if r.pos != int(end) {
-		r.t.Fatalf("%s at %d ends at %d, header says %d", n.name, start, r.pos, end)
-	}
-	return n
-}
-
-func (r *fbxReader) prop() any {
-	le := binary.LittleEndian
-	code := r.data[r.pos]
-	r.pos++
-	take := func(n int) []byte {
-		b := r.data[r.pos : r.pos+n]
-		r.pos += n
-		return b
-	}
-	switch code {
-	case 'C':
-		return take(1)[0] != 0
-	case 'Y':
-		return int16(le.Uint16(take(2)))
-	case 'I':
-		return int32(le.Uint32(take(4)))
-	case 'L':
-		return int64(le.Uint64(take(8)))
-	case 'F':
-		return math.Float32frombits(le.Uint32(take(4)))
-	case 'D':
-		return math.Float64frombits(le.Uint64(take(8)))
-	case 'S':
-		return string(take(int(r.u32())))
-	case 'R':
-		return bytes.Clone(take(int(r.u32())))
-	case 'b', 'i', 'l', 'f', 'd':
-		n, enc, clen := int(r.u32()), r.u32(), int(r.u32())
-		raw := take(clen)
-		if enc == 1 {
-			zr, err := zlib.NewReader(bytes.NewReader(raw))
-			if err != nil {
-				r.t.Fatal(err)
-			}
-			if raw, err = io.ReadAll(zr); err != nil {
-				r.t.Fatal(err)
-			}
-		} else if enc != 0 {
-			r.t.Fatalf("array encoding %d", enc)
-		}
-		size := map[byte]int{'b': 1, 'i': 4, 'l': 8, 'f': 4, 'd': 8}[code]
-		if len(raw) != n*size {
-			r.t.Fatalf("array %c: %d bytes for %d elements", code, len(raw), n)
-		}
-		switch code {
-		case 'b':
-			out := make([]bool, n)
-			for i := range out {
-				out[i] = raw[i] != 0
-			}
-			return out
-		case 'i':
-			out := make([]int32, n)
-			for i := range out {
-				out[i] = int32(le.Uint32(raw[4*i:]))
-			}
-			return out
-		case 'l':
-			out := make([]int64, n)
-			for i := range out {
-				out[i] = int64(le.Uint64(raw[8*i:]))
-			}
-			return out
-		case 'f':
-			out := make([]float32, n)
-			for i := range out {
-				out[i] = math.Float32frombits(le.Uint32(raw[4*i:]))
-			}
-			return out
-		default:
-			out := make([]float64, n)
-			for i := range out {
-				out[i] = math.Float64frombits(le.Uint64(raw[8*i:]))
-			}
-			return out
-		}
-	}
-	r.t.Fatalf("unknown property type %q at %d", code, r.pos-1)
-	return nil
 }
 
 func fbxChild(n *fbxNode, name string) *fbxNode {

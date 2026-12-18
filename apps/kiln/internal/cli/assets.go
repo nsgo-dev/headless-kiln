@@ -372,7 +372,7 @@ func (a *app) assetsGet(ctx context.Context, x *assetsEnv, src assets.Source, id
 		}
 	}
 	if st.Asset.Type == assets.Model && st.Model == "" {
-		doc.Warnings = append(doc.Warnings, "the download holds no .glb, .gltf, .obj or .stl model")
+		doc.Warnings = append(doc.Warnings, "the download holds no .glb, .gltf, .obj, .stl or .fbx model")
 	}
 	sc, err = st.Commit(dir, a.now())
 	if err != nil {
@@ -475,7 +475,11 @@ func loadAssetScene(src string) (*scene.Scene, []diag.Diagnostic, error) {
 		return nil, nil, err
 	}
 	dir := filepath.Dir(src)
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), scene.WrapModelYAML("Probe", "asset", filepath.Base(src)), scene.LoadOptions{FS: os.DirFS(dir)})
+	fsys, name, err := modelDirFS(src)
+	if err != nil {
+		return nil, nil, err
+	}
+	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), scene.WrapModelYAML("Probe", "asset", name), scene.LoadOptions{FS: fsys})
 	if err != nil {
 		return nil, ds, err
 	}

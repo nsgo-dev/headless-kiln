@@ -24,7 +24,7 @@ import (
 
 var lodgenCommand = &command{
 	name:    "lodgen",
-	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	args:    "<model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>",
 	summary: "Generate a calibrated, GPU-optimized game-engine LOD chain with surface deviation error and screen-size transition thresholds",
 	define:  defineLODGen,
 }
