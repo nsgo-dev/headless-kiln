@@ -1,0 +1,164 @@
+package cmda
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// arenaCommand generates a procedural boss-fight or symmetric PvP combat arena GLB
+// with socket empty nodes (spawns, boss, pickups) and optional ready-to-render .scene.yaml.
+var ArenaCommand = &clikit.Command{
+	Name:    "arena",
+	Summary: "Generate a procedural boss-fight or symmetric PvP combat arena (.glb + gameplay sockets + optional .scene.yaml)",
+	Define:  defineArena,
+}
+
+type arenaResult struct {
+	clikit.Result
+	Type           string                 `json:"type"`
+	Radius         float64                `json:"radius"`
+	Cover          float64                `json:"cover"`
+	Seed           int64                  `json:"seed"`
+	PlayableRadius float64                `json:"playableRadius"`
+	File           string                 `json:"file"`
+	SceneFile      string                 `json:"sceneFile,omitempty"`
+	Bytes          int                    `json:"bytes"`
+	Meshes         int                    `json:"meshes"`
+	Nodes          int                    `json:"nodes"`
+	Materials      []string               `json:"materials"`
+	Spawns         []scene.ArenaSpawn     `json:"spawns"`
+	BossPosition   [3]float64             `json:"bossPosition"`
+	PickupPads     []scene.ArenaPickupPad `json:"pickupPads"`
+	CoverPositions []scene.ArenaCover     `json:"coverPositions"`
+	Sockets        []scene.ArenaSocket    `json:"sockets"`
+	Vertices       int                    `json:"vertices"`
+	Triangles      int                    `json:"triangles"`
+	Bounds         *scene.Box             `json:"bounds"`
+	HasUVs         bool                   `json:"hasUVs"`
+	HasTangents    bool                   `json:"hasTangents"`
+}
+
+func defineArena(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	var (
+		arenaType string
+		radius    float64
+		cover     float64
+		spawns    int
+		sceneOut  string
+		seed      int64
+		out       string
+		asJSON    bool
+	)
+
+	fs.StringVar(&arenaType, "type", scene.DefaultArenaType,
+		fmt.Sprintf("arena `layout`: %s", strings.Join(scene.ArenaTypes(), ", ")))
+	fs.Float64Var(&radius, "radius", scene.DefaultArenaRadius,
+		fmt.Sprintf("arena playable radius in `metres` (%.0f-%.0f)", scene.MinArenaRadius, scene.MaxArenaRadius))
+	fs.Float64Var(&cover, "cover", scene.DefaultArenaCover, "tactical cover density `0..1`")
+	fs.IntVar(&spawns, "spawns", scene.DefaultArenaSpawns,
+		fmt.Sprintf("symmetric spawn point count `N` (%d-%d)", scene.MinArenaSpawns, scene.MaxArenaSpawns))
+	fs.StringVar(&sceneOut, "scene", "", "optional ready-to-render `.scene.yaml` file with mood lighting and overview camera")
+	fs.Int64Var(&seed, "seed", scene.DefaultArenaSeed, "deterministic RNG `seed`")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return clikit.Usagef("arena takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return clikit.Usagef("arena needs -o <arena.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return clikit.Usagef("-o must end in .glb, got %q", out)
+		}
+
+		coverVal := cover
+		spec := scene.ArenaSpec{
+			Type:   arenaType,
+			Radius: radius,
+			Cover:  &coverVal,
+			Spawns: spawns,
+			Seed:   seed,
+		}
+		builtScene, stats, err := scene.BuildArena(spec)
+		if err != nil {
+			return clikit.Usagef("%v", err)
+		}
+
+		glbBytes, report, err := scene.ExportArenaGLB(builtScene, stats)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		if sceneOut != "" {
+			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
+				return err
+			}
+			relGLB, err := filepath.Rel(filepath.Dir(sceneOut), out)
+			if err != nil {
+				relGLB = out
+			}
+			sceneBytes, err := scene.BuildArenaSceneYAML(filepath.ToSlash(relGLB), stats)
+			if err != nil {
+				return err
+			}
+			if err := media.WriteFile(sceneOut, sceneBytes); err != nil {
+				return err
+			}
+		}
+
+		bounds := stats.Bounds
+		doc := arenaResult{
+			Result: clikit.Result{
+				Version:     clikit.JSONVersion,
+				Command:     "arena",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Type:           stats.Type,
+			Radius:         stats.Radius,
+			Cover:          stats.Cover,
+			Seed:           stats.Seed,
+			PlayableRadius: stats.PlayableRadius,
+			File:           out,
+			SceneFile:      sceneOut,
+			Bytes:          len(glbBytes),
+			Meshes:         report.Meshes,
+			Nodes:          report.Nodes,
+			Materials:      stats.Materials,
+			Spawns:         stats.Spawns,
+			BossPosition:   stats.BossPosition,
+			PickupPads:     stats.PickupPads,
+			CoverPositions: stats.CoverPositions,
+			Sockets:        stats.Sockets,
+			Vertices:       stats.Vertices,
+			Triangles:      stats.Triangles,
+			Bounds:         &bounds,
+			HasUVs:         stats.HasUVs,
+			HasTangents:    stats.HasTangents,
+		}
+		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
+			extra := ""
+			if sceneOut != "" {
+				extra = fmt.Sprintf(", scene -> %s", sceneOut)
+			}
+			fmt.Fprintf(w, "generated %s arena (r=%.1fm, %d spawns, %d pickups, %d cover, %d tris) -> %s (%d bytes)%s\n",
+				stats.Type, stats.Radius, len(stats.Spawns), len(stats.PickupPads), len(stats.CoverPositions), stats.Triangles, out, len(glbBytes), extra)
+		})
+	}
+}
