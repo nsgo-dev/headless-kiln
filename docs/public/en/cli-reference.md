@@ -2618,6 +2618,25 @@ kiln vrm [flags] <rigged.glb>
 | `-redistribute` |  | allow others to redistribute the avatar |
 | `-version version` |  | the avatar's version in its meta |
 
+## kiln ugc
+
+Check a model against Roblox's avatar, accessory and layered clothing specifications or VRChat's avatar rules and Performance Ranks, and with -fix write an export with what can be fixed safely fixed: R15 joints and attachments, studs, viseme names, T-pose, merged materials and smaller textures.
+
+```sh
+kiln ugc [flags] <model.glb|.gltf|.fbx|.obj|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-attachment attachment` |  | roblox accessory and clothing: the attachment it fits to, such as HatAttachment or BodyFrontAttachment |
+| `-fit platform` |  | vrchat: the platform, pc or mobile, whose rank -rank names and -fix downscales textures toward (default pc) |
+| `-fix` |  | repair what can be fixed safely and write the export to -o |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kind kind` | `avatar` | kind of asset: avatar, or for roblox accessory (rigid) or clothing (layered) |
+| `-o file` |  | export file with -fix: .glb for roblox, .fbx or .glb for vrchat (default out/\<name>-\<platform>.glb or .fbx) |
+| `-platform platform` |  | target platform: roblox or vrchat (required) |
+| `-rank rank` |  | vrchat: the performance rank to reach on -fit: excellent, good, medium or poor (default good) |
+
 ## kiln viewmodel
 
 Build a first-person shooter's viewmodel from a rigged humanoid facing +Z, or from template arms: the arms cut off and capped, re-rooted under a camera bone at the eye, a weapon socket on the right hand with a left-hand IK target and an optional weapon, and idle, walk, aim-down-sights and reload clips.

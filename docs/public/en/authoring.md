@@ -451,6 +451,13 @@ kiln vrm out/girl-face.glb -author "Ada" -o out/girl.vrm -json
 - `-author` is required, and the licence is VRM 1.0's, restrictive until `-avatar-permission`, `-commercial`, `-redistribute` and `-modification` widen it; a generated model's service terms go in `-other-license`.
 - A model with no `Hips` to `Head` skin, such as an unrigged or quadruped one, is refused with `vrm-unsupported`. `Jaw`, `LeftEye` and `RightEye` joints, which `kiln rig -face-bones` adds, map to the humanoid's `jaw` and eyes, and with eye joints the `lookAt` turns them (`type: bone`); without them, gaze is by expression.
 
+`kiln ugc` checks a model against the published rules of a UGC platform and reports each rule's status, value and limit with the page it comes from, and with `-fix` writes an export with what can be fixed without guessing fixed. For `-platform roblox` an avatar's joints become the R15 rig under `Root` and `HumanoidRootNode` (Kiln's `Neck` becomes `Head`, the base of the neck, and joints R15 has no part for fold into the part above them), the 19 `_Att` attachment meshes are added on their parts, textures shrink to 2048 px and lengths are written in studs, which the asset's extras record; splitting the body into `_Geo` meshes and modelling cages are left to the artist and reported. `-kind accessory` and `-kind clothing` check a rigid or layered accessory against `-attachment`, clothing's `_InnerCage` and `_OuterCage` included. For `-platform vrchat` the report ranks the avatar on PC and mobile by each stat a model file carries, the worst stat setting the rank, and checks its humanoid bones, pose, eye bones and the 15 `vrc.v_` visemes; the fix turns the arms into a T-pose, renames `viseme_` shapes, merges identical materials and shrinks textures toward `-rank` on `-fit`, and writes FBX by default. Rules whose reading of a page kiln had to assume carry an `unconfirmed` note in `-json`.
+
+```sh
+kiln ugc out/girl-rigged.glb -platform roblox -fix -o out/girl-roblox.glb -json
+kiln ugc out/girl-face.glb -platform vrchat -fit mobile -rank poor -fix -o out/girl-vrchat.fbx
+```
+
 ### Retargeting clips
 
 `kiln retarget` carries the clips of one humanoid model onto another rig and writes them into a copy of the target as named glTF animations, so a `gltfClip` plays them there:
