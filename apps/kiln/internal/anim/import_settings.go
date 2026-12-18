@@ -161,7 +161,7 @@ func AnalyzeImportSettings(glb []byte, model string) (ImportSettings, error) {
 	}
 
 	if bm, err := DetectRigBoneMap(doc); err == nil && !slices.ContainsFunc(unityRequiredHuman, func(slot string) bool { return bm.Bones[slot] == "" }) {
-		for _, slot := range AllHumanoidSlots {
+		for _, slot := range mappedHumanoidSlots {
 			if b := bm.Bones[slot]; b != "" {
 				s.Humanoid = append(s.Humanoid, HumanBone{Human: unityHumanName(slot), Bone: b})
 			}

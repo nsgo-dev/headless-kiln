@@ -673,10 +673,6 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 	if !ok {
 		return nil, errors.New("face parts: the head's rest transform is singular")
 	}
-	headInv, ok := headNode.WorldMatrix().Inverse()
-	if !ok {
-		return nil, errors.New("face parts: the head joint's transform is singular")
-	}
 	// The joints: found by name, or added under the head at the template's jaw pivot and eyeball centres.
 	joint := func(name string, at faceart.V3) (int, error) {
 		for ji, j := range sk.Joints {
@@ -684,22 +680,7 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 				return ji, nil
 			}
 		}
-		n := scene3d.NewNode(name)
-		n.SetPosition(headInv.TransformPoint(v32(at)))
-		if err := headNode.AddChild(n); err != nil {
-			return 0, err
-		}
-		jw, ok := n.WorldMatrix().Inverse()
-		if !ok {
-			return 0, fmt.Errorf("face parts: the %s joint's transform is singular", name)
-		}
-		for len(sk.InverseBind) < len(sk.Joints) {
-			sk.InverseBind = append(sk.InverseBind, math3d.Mat4Identity())
-		}
-		sk.Joints = append(sk.Joints, n)
-		// Bound as the head is, so the parts lie at rest where the head's own vertices do.
-		sk.InverseBind = append(sk.InverseBind, jw.Mul(toBind))
-		return len(sk.Joints) - 1, nil
+		return addSkinJoint(sk, head, name, v32(at), math3d.QuatIdentity())
 	}
 	var bones [4]int
 	var err error

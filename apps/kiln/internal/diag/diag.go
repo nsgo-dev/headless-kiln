@@ -190,6 +190,7 @@ const (
 	// kiln rig
 	CodeRigFitFailed          = "rig-fit-failed"
 	CodeRigLandmarkEstimated  = "rig-landmark-estimated"
+	CodeRigFaceBoneSkipped    = "rig-face-bone-skipped"
 	CodeRigOrientationSuspect = "rig-orientation-suspect"
 	CodeVRMUnsupported        = "vrm-unsupported"
 	CodeVRMPoseTorn           = "vrm-pose-torn"

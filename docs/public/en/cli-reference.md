@@ -2502,6 +2502,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 | `-compact-fingers` |  | with -body, add only one joint per finger, keeping existing joints |
 | `-compact-hair` |  | with hair chains, fit up to five side and back chains without separate cheek or crown chains |
 | `-compact-skirt` |  | with skirt chains, fit four diagonal sectors instead of eight |
+| `-face-bones kinds` |  | add face bone kinds to a humanoid's own head, comma-separated, rigging it or on a model already rigged with Hips and Head: eyes (LeftEye and RightEye at the centres of loose, roughly spherical eyeballs in the front of the head, +Z toward the pupil, each eyeball and the parts lying on it bound wholly to its eye; skipped on a head with its eyes fused into it), jaw (Jaw at the jaw hinge behind and above the mouth's corners, taking Head's weight below the mouth line, fading at the corners and a little under the chin) and lids (LeftUpperEyelid to RightLowerEyelid at the eye centres, taking the skin hugging each eyeball above and below it; needs eyes). What the head does not show is skipped with a rig-face-bone-skipped warning; kiln vrm maps Jaw and the eyes to its humanoid and aims the eyes by bone, and kiln rigik -look-at turns them |
 | `-front axis` | `+z` | axis the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-landmark name=x,y,z` |  | place a landmark at name=x,y,z metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable |
@@ -2512,6 +2513,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 | `-mirror-dir direction` | `+to-` | mirror direction for -mirror-weights: +to- copies from positive to negative side, -to+ from negative to positive |
 | `-mirror-tolerance distance` | `1e-05` | with -mirror-weights, the distance in metres within which a mirrored position matches a source vertex, and the half-width of the centre line |
 | `-mirror-weights axis` |  | symmetrize skin weights across axis (x, y or z), as Blender's Symmetrize with X-Mirror: each target vertex copies the source vertex at its mirrored rest position, else the nearest point of the source surface, with L/R bones swapped (humanoid roles, .L/.R, \_L/\_R, Left/Right); centre-line vertices average each bone with its partner, and -json lists the vertices without an exact mirror |
+| `-mouth-line y=<h>` | `auto` | with -face-bones jaw, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or y=\<h> gives its height in metres in the output's frame |
 | `-normalize-weights` |  | ensure every skinned vertex's weights sum strictly to 1.0, assigning zero-weight vertices to joint 0 |
 | `-o file` |  | output file (.glb) (default out/\<name>-rigged.glb) |
 | `-orient axes` | `world` | joint rest axes: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone |
@@ -4535,7 +4537,7 @@ kiln rigik [flags] <model.glb>
 | `-height-thresh metres` | `0.08` | maximum foot height above -floor-y in metres to detect stance contact |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lock-feet` | `true` | detect stance contact windows and pin feet with analytical two-bone leg IK to eliminate foot sliding |
-| `-look-at x,y,z` |  | world-space x,y,z target point for head (70%) and neck/chest (30%) aim-IK within ±65 deg yaw and ±40 deg pitch |
+| `-look-at x,y,z` |  | world-space x,y,z target point for head (70%) and neck/chest (30%) aim-IK within ±65 deg yaw and ±40 deg pitch, then the eye joints (LeftEye, RightEye, as kiln rig -face-bones eyes adds) within ±30 deg yaw and ±25 deg pitch |
 | `-look-weight 0..1` | `0.8` | look-at aim-IK blend weight in 0..1 |
 | `-name name` |  | output clip name, replacing any clip with that name (default the source clip's name) |
 | `-o file` |  | output file (.glb) preserving meshes, skins, UVs and materials (default \<stem>.rigik.glb) |
