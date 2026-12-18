@@ -98,7 +98,9 @@ type clipResult struct {
 	Output string `json:"output,omitempty"`
 	Clip   string `json:"clip,omitempty"`
 	// Sidecars are the files clip events -export writes beside -o.
-	Sidecars     []string                   `json:"sidecars,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	// SyncMarkers is how many foot-plant sync markers clip events -export -sync-markers wrote.
+	SyncMarkers  *int                       `json:"syncMarkers,omitempty"`
 	Replaced     []string                   `json:"replaced,omitempty"`
 	Expressions  int                        `json:"expressions,omitempty"`
 	Gait         *anim.GaitReport           `json:"gait,omitempty"`

@@ -2493,6 +2493,8 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-steps steps` | `auto` | turn, pivot: steps the turn takes, at least 2, or auto, two for each quarter turn or part of one |
 | `-stride metres` |  | walk, run, and the gait of start, stop and pivot: metres one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running); quadruped: metres the body travels per cycle (default 2.3 leg lengths times the gait's Froude number to the power 0.3); creature: metres per cycle, a serpent's wavelength (default 0.6 body lengths) |
 | `-sway metres` |  | idle, and the idle turn, start, stop and pivot stand in: metres the hips shift side to side (default 0.025 leg lengths) |
+| `-sync-group name` |  | events -export -sync-markers: the sync group name the clips blend in phase in, such as locomotion |
+| `-sync-markers` |  | events -export: detect each clip's foot plants as -auto-footsteps does and write them as foot\_plant\_l and foot\_plant\_r sync markers with their phase in the gait cycle, the left plant at 0: Unreal AnimSequence sync markers, Unity AnimationEvents carrying the phase as the float parameter, Godot Animation metadata |
 | `-to name` | `all` | search: target clip name, comma-separated names, or all; start: the gait it sets off into, walk (default) or run; stop: the standing pose, idle (default) or idle\_alt |
 | `-top frames` | `5` | search: number of lowest-cost transition frames to return |
 | `-travel-speed m/s` |  | walk, run, and the gait of start, stop and pivot: target ground speed in m/s before in-place removal, instead of -stride; optionally set -cadence; quadruped: the speed, which -gait auto picks the gait for; creature: the speed (default from the body length, leg reach or wingspan) |
