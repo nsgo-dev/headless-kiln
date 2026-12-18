@@ -19,6 +19,8 @@ type QuantizeReport struct {
 	Tangents  int `json:"tangents"`
 	TexCoords int `json:"texCoords"`
 	Colors    int `json:"colors"`
+	// MorphDeltas counts the morph target POSITION, NORMAL and TANGENT accessors rewritten as integers.
+	MorphDeltas int `json:"morphDeltas"`
 	// FloatPositions lists each mesh whose positions stay float, as "mesh: reason", naming the node whose transform cannot dequantize them; a mesh drawn by several objects is named after the first.
 	FloatPositions []string `json:"floatPositions,omitempty"`
 	// FloatTexCoords counts texture coordinate accessors left float because they reach outside [-1, 1].
@@ -38,9 +40,9 @@ const (
 	qzArrayBuffer   = 34962
 )
 
-// QuantizeGLB stores the vertex attributes of glb as KHR_mesh_quantization integers, as gltfpack does and as Blender's exporter has no option for: positions as normalized int16 over each mesh's bounding cube, with the dequantizing offset and uniform scale folded into the transform of the nodes drawing the mesh, normals and tangents as normalized int8, and texture coordinates and colours as normalized uint16 (int16 for coordinates in [-1, 1]). The old float data is dropped from the binary chunk.
+// QuantizeGLB stores the vertex attributes of glb as KHR_mesh_quantization integers, as gltfpack does and as Blender's exporter has no option for: positions as normalized int16 over each mesh's bounding cube, with the dequantizing offset and uniform scale folded into the transform of the nodes drawing the mesh, normals and tangents as normalized int8, and texture coordinates and colours as normalized uint16 (int16 for coordinates in [-1, 1]). Morph target deltas, which KHR_mesh_quantization allows only as normalized integers decoding to [-1, 1] with no scale, are stored as normalized int16 positions and int8 normals and tangents when every component fits that range. The old float data is dropped from the binary chunk.
 //
-// Positions stay float where a node transform cannot carry the dequantization: skinned meshes, whose node transform glTF ignores, meshes with morph targets, whose deltas would need the same scale, and meshes drawn by a node that has children, is animated, is a joint, or holds a camera or extension. Texture coordinates outside [-1, 1] stay float too. Joints, weights and morph target deltas are left as they are. When nothing is rewritten glb is returned unchanged; KHR_mesh_quantization is added to extensionsUsed and extensionsRequired only when a written type needs it.
+// Positions stay float where a node transform cannot carry the dequantization: skinned meshes, whose node transform glTF ignores, meshes with morph targets, whose deltas would need the same scale, and meshes drawn by a node that has children, is animated, is a joint, or holds a camera or extension. Texture coordinates and morph target deltas outside [-1, 1] stay float too. Joints and weights are left as they are. When nothing is rewritten glb is returned unchanged; KHR_mesh_quantization is added to extensionsUsed and extensionsRequired only when a written type needs it.
 func QuantizeGLB(glb []byte) ([]byte, QuantizeReport, error) {
 	rep := QuantizeReport{BytesBefore: len(glb), BytesAfter: len(glb)}
 	q, err := qzOpen(glb)
@@ -52,6 +54,7 @@ func QuantizeGLB(glb []byte) ([]byte, QuantizeReport, error) {
 	}
 	q.collectUses()
 	q.quantizeAttributes(&rep)
+	q.quantizeMorphDeltas(&rep)
 	q.quantizePositions(&rep)
 	if len(q.newData) == 0 {
 		return glb, rep, nil
@@ -314,6 +317,50 @@ func (q *quantizer) quantizeAttributes(rep *QuantizeReport) {
 						q.replace(ai, qzPackUnorm16(vals, comps, padded), qzUnsignedShort, 2*padded)
 						rep.Colors++
 					}
+				}
+			}
+		}
+	}
+}
+
+// quantizeMorphDeltas rewrites the float morph target deltas only their target slot reads, positions as normalized int16 and normals and tangents as normalized int8, when every component lies in [-1, 1].
+func (q *quantizer) quantizeMorphDeltas(rep *QuantizeReport) {
+	uses := q.targetUses()
+	for _, m := range q.meshes {
+		for _, p := range qzObjects(m["primitives"]) {
+			for _, t := range qzObjects(p["targets"]) {
+				for _, sem := range []string{"POSITION", "NORMAL", "TANGENT"} {
+					ai, ok := qzInt(t[sem])
+					if !ok || !slices.Equal(uses[ai], []string{sem}) {
+						continue
+					}
+					vals, comps, ok := q.floats(ai)
+					if !ok || comps != 3 || slices.ContainsFunc(vals, func(v float64) bool { return math.Abs(v) > 1 }) {
+						continue
+					}
+					ct, stride := qzByte, 4
+					if sem == "POSITION" {
+						ct, stride = qzShort, 8
+					}
+					data := make([]byte, 0, len(vals)/3*stride)
+					lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+					hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+					for i := 0; i+2 < len(vals); i += 3 {
+						for c := range 3 {
+							raw := mcEncode(vals[i+c], ct)
+							lo[c], hi[c] = min(lo[c], raw), max(hi[c], raw)
+							data = mcAppend(data, raw, ct)
+						}
+						for range stride - 3*mcSize(ct) {
+							data = append(data, 0)
+						}
+					}
+					q.replace(ai, data, ct, stride)
+					if sem == "POSITION" && len(vals) > 0 {
+						q.accessors[ai]["min"], q.accessors[ai]["max"] = mcInts(lo), mcInts(hi)
+					}
+					q.needExt = true
+					rep.MorphDeltas++
 				}
 			}
 		}

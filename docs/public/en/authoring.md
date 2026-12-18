@@ -1567,12 +1567,18 @@ The model must stand Y up and face +Z or -Z. kiln slices it to find the head (ab
 
 - The shapes are approximations to start a face rig from, not a finished one: check them at full weight against the landmarks before shipping, and expect an artist pass on a hero face. A blink presses the region above the lid line down instead of sliding a lid over the eye, the eye-look shapes shift the eye's surface (a separate eyeball mesh is moved, not turned), and `tongueOut` only pushes the lower lip, since a head rarely has a tongue to move. A head without a mouth opening stretches over `jawOpen` rather than parting its lips.
 - Landmarks that miss, on a stylized head without a nose or a model lying down, misplace every shape; turn the model upright first, and read `face` to see where kiln put them.
-- The `.glb` stores each target for every vertex of a mesh it moves, so the 67 shapes on a 10,000-vertex head add about 16 MB ([nsgo-game#3886](https://github.com/nsgo-dev/nsgo-game/issues/3886)); decimate first, or add only the set you use.
+- The `.glb` stores, per target, only the vertices it moves; `kiln shape compress` shrinks it further (see below), and decimating first or adding only the set you use shrinks it most.
 
 A face rigged with bones rather than shapes bakes into the same names with `kiln shape from-poses`, one shape per pose, each exactly what `kiln shape from-pose` bakes for it. The poses come from a pose library directory (`kiln pose save` files, each named after its file) or an embedded clip whose markers name them; names match the set as `kiln shape check` matches them, and a `-map` file of `set name: pose name` entries covers the rest. Members with no pose are reported, and fail the command with `-strict`. `-drop-bones` then takes the posed face joints out of the skin, folding their weights into their parent, when the shapes stand in for them fully, so face capture and lip sync drive the face by morphs alone; a joint that also holds a vertex no pose moves stays.
 
 ```sh
 kiln shape from-poses rig.glb -poses poses/ -set arkit -map face-map.yaml -drop-bones -o out/rig-arkit.glb
+```
+
+`kiln shape compress` readies a `.glb`'s morph targets, from any tool, for shipping. Each target keeps only the vertices whose delta is longer than `-tolerance` (metres, default 0.1 mm) or, for normals and tangents, `-normal-tolerance`, as a glTF sparse accessor, or densely where that is smaller; `-quantize int16` or `int8` stores them as `KHR_mesh_quantization` integers where the rounding stays within those tolerances. Those integers decode to at most 1 m with no per-target scale, so larger deltas stay float. A target that moves nothing stays, empty, so weights and clips keep their order, and the rest of the file is left as it was. `-json` reports per target the vertices moved, the bytes before and after and the largest error. `kiln export -quantize` stores deltas as integers too, for every vertex.
+
+```sh
+kiln shape compress head.glb -quantize int16 -o out/head-small.glb -json
 ```
 
 A scene sets a weight with `morphWeights` on the object, and a cutscene keys it as `morph.<name>`:

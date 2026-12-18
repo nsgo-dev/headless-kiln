@@ -24,8 +24,8 @@ import (
 
 var shapeCommand = &command{
 	name:    "shape",
-	args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses <model.glb>",
-	summary: "Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, propagate body sliders to outfits, save a pose as a shape and bake a pose library into the ARKit or viseme set",
+	args:    "list|check|mix|blend|split|mirror|prune|rename|normalize|corrective|join|transfer|propagate|from-pose|from-poses|compress <model.glb>",
+	summary: "Inspect, check against the ARKit or viseme set, mix, blend, bake, split, mirror, prune, rename, normalize and author pose-space corrective morph targets (shape keys) on a GLB, join deformed copies as shapes, transfer shapes across topologies, propagate body sliders to outfits, save a pose as a shape, bake a pose library into the ARKit or viseme set and store morph deltas as sparse, optionally quantized, accessors",
 	define:  defineShape,
 }
 
@@ -45,6 +45,7 @@ const (
 	shapeOpPropagate  = "propagate"
 	shapeOpFromPose   = "from-pose"
 	shapeOpFromPoses  = "from-poses"
+	shapeOpCompress   = "compress"
 )
 
 // shapeFlags lists the flags each shape operation accepts besides -json.
@@ -64,6 +65,7 @@ var shapeFlags = map[string][]string{
 	shapeOpPropagate:  {"to", "names", "bind-max-dist", "o-dir"},
 	shapeOpFromPose:   {"clip", "time", "name", "relative-to", "o"},
 	shapeOpFromPoses:  {"poses", "set", "map", "strict", "drop-bones", "o"},
+	shapeOpCompress:   {"tolerance", "normal-tolerance", "quantize", "o"},
 }
 
 type shapeResult struct {
@@ -87,6 +89,7 @@ type shapeResult struct {
 	Propagate  *shapePropagateReport        `json:"propagate,omitempty"`
 	FromPose   *scene.FromPoseReport        `json:"fromPose,omitempty"`
 	FromPoses  *scene.FromPosesReport       `json:"fromPoses,omitempty"`
+	Compress   *scene.MorphCompressReport   `json:"compress,omitempty"`
 }
 
 // shapePropagateReport is what kiln shape propagate carried: the body's morph targets it matched and, per outfit, the file it wrote, the transfer and the outfit's penetration of the body.
@@ -178,6 +181,8 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		strict    bool
 		dropBones bool
 		blendFrom string
+		nrmTol    float64
+		quantize  string
 		factor    float64
 		add       bool
 		asJSON    bool
@@ -209,7 +214,9 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&froms, "from", "join: deformed copy `file` of the model to join as a shape; repeatable")
 	fs.StringVar(&names, "names", "", "join: comma-separated morph target `names`, one per -from (default each file's name); propagate: comma-separated name patterns, path.Match globs, of the body's morph targets to carry (default body_*)")
 	fs.StringVar(&match, "match", "index", "join: vertex correspondence `mode`: index (same parts and vertex order) or position (nearest source vertex within -tolerance)")
-	fs.Float64Var(&tolerance, "tolerance", 1e-4, "join -match position: farthest a model vertex may lie from its source vertex, in `metres`")
+	fs.Float64Var(&tolerance, "tolerance", scene.DefaultMorphPositionTolerance, "join -match position: farthest a model vertex may lie from its source vertex; compress: most a decoded position delta may differ from the source, so shorter deltas are dropped, in `metres`")
+	fs.Float64Var(&nrmTol, "normal-tolerance", scene.DefaultMorphNormalTolerance, "compress: the same for normal and tangent deltas, in unit `lengths`")
+	fs.StringVar(&quantize, "quantize", scene.MorphDeltaFloat, "compress: smallest `type` deltas may take: float, int16 or int8 (KHR_mesh_quantization normalized integers, used where their rounding stays within the tolerance)")
 	fs.BoolVar(&normals, "normals", false, "join: also write NORMAL deltas")
 	fs.StringVar(&source, "source", "", "transfer: source mesh `file` whose morph targets are carried onto the model across topologies")
 	fs.StringVar(&shapes, "shapes", "", "transfer: comma-separated source morph target `names` (default all)")
@@ -231,7 +238,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 		op := strings.ToLower(strings.TrimSpace(args[0]))
 		allowed, ok := shapeFlags[op]
 		if !ok {
-			return usagef("unknown shape operation %q (want list, check, mix, blend, split, mirror, prune, rename, normalize, corrective, join, transfer, propagate, from-pose or from-poses)", op)
+			return usagef("unknown shape operation %q (want list, check, mix, blend, split, mirror, prune, rename, normalize, corrective, join, transfer, propagate, from-pose, from-poses or compress)", op)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -482,6 +489,19 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			if strings.TrimSpace(oDir) == "" {
 				return usagef("-o-dir must name a directory")
 			}
+		case shapeOpCompress:
+			if strings.ToLower(filepath.Ext(inputPath)) != ".glb" {
+				return usagef("shape compress rewrites a .glb, not %s", inputPath)
+			}
+			if math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance < 0 {
+				return usagef("-tolerance must be finite and >= 0, got %v", tolerance)
+			}
+			if math.IsNaN(nrmTol) || math.IsInf(nrmTol, 0) || nrmTol < 0 {
+				return usagef("-normal-tolerance must be finite and >= 0, got %v", nrmTol)
+			}
+			if !slices.Contains([]string{scene.MorphDeltaFloat, scene.MorphDeltaInt16, scene.MorphDeltaInt8}, quantize) {
+				return usagef("-quantize must be float, int16 or int8, got %q", quantize)
+			}
 		case shapeOpFromPose:
 			if strings.TrimSpace(clip) == "" {
 				return usagef("shape from-pose requires -clip <name>")
@@ -503,6 +523,10 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				relPose = &scene.ShapePose{Clip: strings.TrimSpace(rc), Time: v}
 			}
+		}
+
+		if op == shapeOpCompress {
+			return a.compressShapes(&doc, asJSON, inputPath, out, scene.MorphCompressOptions{PositionTolerance: tolerance, NormalTolerance: nrmTol, Quantize: quantize})
 		}
 
 		sc, ds, err := loadMeshInput(inputPath)
@@ -957,4 +981,43 @@ func fromPosesDiagnostics(file string, rep scene.FromPosesReport, strict bool) [
 		})
 	}
 	return ds
+}
+
+// compressShapes rewrites the morph targets of the .glb at inputPath as sparse, optionally quantized, accessors and writes the result to out, leaving everything else in the file as it was.
+func (a *app) compressShapes(doc *shapeResult, asJSON bool, inputPath, out string, opts scene.MorphCompressOptions) error {
+	data, err := os.ReadFile(inputPath)
+	if err != nil {
+		return err
+	}
+	outBytes, rep, err := scene.CompressMorphTargetsGLB(data, opts)
+	if err != nil {
+		return err
+	}
+	doc.Compress = &rep
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	if err := media.WriteFile(out, outBytes); err != nil {
+		return err
+	}
+	doc.File = out
+	doc.Bytes = len(outBytes)
+	if !asJSON {
+		for _, t := range rep.Targets {
+			var parts []string
+			for _, at := range t.Attributes {
+				layout := "sparse"
+				if at.Dense {
+					layout = "dense"
+				}
+				parts = append(parts, fmt.Sprintf("%s %s %s max error %.3g", at.Semantic, layout, at.Type, at.MaxError))
+			}
+			fmt.Fprintf(a.stdout, "%s/%s: %d/%d vertices moved, %d -> %d bytes, %s\n", t.Mesh, t.Name, t.Moved, t.Vertices, t.BytesBefore, t.BytesAfter, strings.Join(parts, ", "))
+		}
+		for _, s := range rep.Skipped {
+			fmt.Fprintf(a.stdout, "skipped %s\n", s)
+		}
+		fmt.Fprintf(a.stdout, "%s (%d targets, %d -> %d bytes)\n", out, len(rep.Targets), rep.BytesBefore, rep.BytesAfter)
+	}
+	return a.finish(asJSON, doc, &doc.result)
 }

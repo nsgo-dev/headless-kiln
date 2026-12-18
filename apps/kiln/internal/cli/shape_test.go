@@ -381,3 +381,81 @@ func TestShapeCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestShapeCLICompress(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "face.glb")
+	writeShapeTestGLB(t, src)
+	list := func(path string) []scene.MorphShapeInfo {
+		t.Helper()
+		code, stdout, stderr := runCapture(t, "shape", "list", "-json", path)
+		if code != ExitOK {
+			t.Fatalf("shape list %s (%d): %s", path, code, stderr)
+		}
+		var res shapeResult
+		if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+			t.Fatal(err)
+		}
+		return res.Shapes
+	}
+	before := list(src)
+	srcBytes, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, q := range []string{"float", "int16"} {
+		out := filepath.Join(dir, "face-"+q+".glb")
+		code, stdout, stderr := runCapture(t, "shape", "compress", "-quantize", q, "-o", out, "-json", src)
+		if code != ExitOK {
+			t.Fatalf("shape compress -quantize %s (%d): %s", q, code, stderr)
+		}
+		var res shapeResult
+		if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+			t.Fatal(err)
+		}
+		if !res.OK || res.Compress == nil || len(res.Compress.Targets) != 3 {
+			t.Fatalf("-quantize %s: %+v", q, res.Compress)
+		}
+		// On four vertices the extension's JSON outweighs what int16 saves, so only the target data has to shrink.
+		var dataBefore, dataAfter int
+		for _, tc := range res.Compress.Targets {
+			dataBefore, dataAfter = dataBefore+tc.BytesBefore, dataAfter+tc.BytesAfter
+		}
+		if dataAfter >= dataBefore || q == "float" && res.Bytes >= len(srcBytes) {
+			t.Errorf("-quantize %s: target data %d -> %d bytes, file %d -> %d", q, dataBefore, dataAfter, len(srcBytes), res.Bytes)
+		}
+		// tiny moves 1e-6 m, under the default tolerance: it stays a target with nothing stored.
+		if tiny := res.Compress.Targets[2]; tiny.Name != "tiny" || tiny.Moved != 0 || tiny.BytesAfter != 0 {
+			t.Errorf("-quantize %s: tiny %+v", q, tiny)
+		}
+		if browUp := res.Compress.Targets[1]; browUp.Moved != 2 {
+			t.Errorf("-quantize %s: browUp %+v", q, browUp)
+		}
+		after := list(out)
+		if len(after) != len(before) {
+			t.Fatalf("-quantize %s: kiln lists %d shapes, want %d", q, len(after), len(before))
+		}
+		for i := range before {
+			if after[i].Name != before[i].Name || math.Abs(after[i].MaxDelta-before[i].MaxDelta) > 1e-4 {
+				t.Errorf("-quantize %s shape %d: %+v, want %+v", q, i, after[i], before[i])
+			}
+		}
+	}
+
+	code, stdout, stderr := runCapture(t, "shape", "compress", "-o", filepath.Join(dir, "text.glb"), src)
+	if code != ExitOK || !strings.Contains(stdout, "face/smile: 4/4 vertices moved") {
+		t.Errorf("text output (%d): %s%s", code, stdout, stderr)
+	}
+	for _, args := range [][]string{
+		{"shape", "compress", "-quantize", "int4", src},
+		{"shape", "compress", "-tolerance", "-1", src},
+		{"shape", "compress", "-normal-tolerance", "NaN", src},
+		{"shape", "compress", filepath.Join(dir, "face.gltf")},
+		{"shape", "list", "-quantize", "int8", src},
+	} {
+		if code, _, _ := runCapture(t, args...); code != ExitUsage {
+			t.Errorf("%v: exit %d, want usage error", args, code)
+		}
+	}
+}

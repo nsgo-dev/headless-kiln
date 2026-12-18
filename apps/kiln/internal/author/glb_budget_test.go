@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -313,5 +314,43 @@ func TestGLBBudgetMissingAndInvalidFile(t *testing.T) {
 	}
 	if _, err := AuditGLBBudget(badPath, GLBBudgetOptions{}); err == nil {
 		t.Fatal("expected error for invalid GLB")
+	}
+}
+
+func TestGLBBudgetMorphCompressedBytes(t *testing.T) {
+	// 300 vertices and one target moving the first ten 1 cm up.
+	const n = 300
+	var bin []byte
+	for i := range n {
+		for _, v := range []float32{float32(i) * 0.01, 0, 0} {
+			bin = binary.LittleEndian.AppendUint32(bin, math.Float32bits(v))
+		}
+	}
+	for i := range n {
+		y := float32(0)
+		if i < 10 {
+			y = 0.01
+		}
+		for _, v := range []float32{0, y, 0} {
+			bin = binary.LittleEndian.AppendUint32(bin, math.Float32bits(v))
+		}
+	}
+	doc := map[string]any{
+		"asset":       map[string]any{"version": "2.0"},
+		"buffers":     []map[string]any{{"byteLength": len(bin)}},
+		"bufferViews": []map[string]any{{"buffer": 0, "byteLength": 12 * n}, {"buffer": 0, "byteOffset": 12 * n, "byteLength": 12 * n}},
+		"accessors": []map[string]any{
+			{"bufferView": 0, "componentType": 5126, "count": n, "type": "VEC3", "min": []float32{0, 0, 0}, "max": []float32{2.99, 0, 0}},
+			{"bufferView": 1, "componentType": 5126, "count": n, "type": "VEC3", "min": []float32{0, 0, 0}, "max": []float32{0, 0.01, 0}},
+		},
+		"meshes": []map[string]any{{"primitives": []map[string]any{{"attributes": map[string]int{"POSITION": 0}, "mode": 0, "targets": []map[string]int{{"POSITION": 1}}}}}},
+	}
+	rep, err := MeasureGLBBudget(glbbTestPackGLB(t, doc, bin))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Ten uint8 indices and ten float VEC3 values.
+	if rep.MorphTargetBytes != 12*n || rep.MorphCompressedBytes != 10*(1+12) {
+		t.Errorf("morph bytes %d -> %d, want %d -> %d", rep.MorphTargetBytes, rep.MorphCompressedBytes, 12*n, 10*13)
 	}
 }

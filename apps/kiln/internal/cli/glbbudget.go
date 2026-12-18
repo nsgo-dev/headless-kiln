@@ -129,6 +129,9 @@ func glbbPrintReport(a *app, rep author.GLBBudgetReport) {
 		float64(rep.TotalVRAMBytes)/mib, float64(rep.GeometryVRAMBytes)/mib, float64(rep.TextureVRAMBytes)/mib)
 	fmt.Fprintf(a.stdout, "  geometry:  %d tris, %d verts, %d draw calls, %d meshes, %d morph targets\n",
 		rep.Triangles, rep.Vertices, rep.DrawCalls, rep.Meshes, rep.MorphTargets)
+	if rep.MorphTargetBytes > 0 {
+		fmt.Fprintf(a.stdout, "  morphs:    %d bytes of deltas, %d after kiln shape compress\n", rep.MorphTargetBytes, rep.MorphCompressedBytes)
+	}
 	fmt.Fprintf(a.stdout, "  assets:    %d materials, %d textures (max dim %dpx), %d skins (max %d joints, %d influences), %d animations\n",
 		rep.Materials, rep.Textures, rep.MaxTextureDim, rep.Skins, rep.MaxSkinJoints, rep.MaxInfluences, rep.Animations)
 

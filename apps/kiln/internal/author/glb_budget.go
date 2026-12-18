@@ -129,6 +129,9 @@ type GLBBudgetReport struct {
 	MaxSkinJoints     int              `json:"maxSkinJoints"`
 	Animations        int              `json:"animations"`
 	MorphTargets      int              `json:"morphTargets"`
+	// MorphTargetBytes is the binary data of the morph target deltas, and MorphCompressedBytes what kiln shape compress at its default tolerances would leave of it, stored as float.
+	MorphTargetBytes     int64 `json:"morphTargetBytes,omitempty"`
+	MorphCompressedBytes int64 `json:"morphCompressedBytes,omitempty"`
 	// MaxInfluences is the most bone influences with a weight above zero one vertex has, across every JOINTS_n / WEIGHTS_n set.
 	MaxInfluences int                  `json:"maxInfluences"`
 	Violations    []GLBBudgetViolation `json:"violations"`
@@ -375,6 +378,15 @@ func MeasureGLBBudget(glbBytes []byte) (GLBBudgetReport, error) {
 		MaxInfluences:     glbbMaxInfluences(doc, binData),
 		Violations:        []GLBBudgetViolation{},
 		Pass:              true,
+	}
+	if morphTargets > 0 {
+		// Files compress cannot read, such as meshopt-compressed ones, leave the two counts at zero.
+		if _, mrep, err := scene.CompressMorphTargetsGLB(glbBytes, scene.MorphCompressOptions{PositionTolerance: scene.DefaultMorphPositionTolerance, NormalTolerance: scene.DefaultMorphNormalTolerance}); err == nil {
+			for _, tc := range mrep.Targets {
+				rep.MorphTargetBytes += int64(tc.BytesBefore)
+				rep.MorphCompressedBytes += int64(tc.BytesAfter)
+			}
+		}
 	}
 	return rep, nil
 }
