@@ -1,0 +1,6 @@
+Timecode,BlendShapeCount,EyeBlinkLeft,JawOpen,MouthSmileLeft,TongueOut,HeadYaw,HeadPitch,HeadRoll,LeftEyeYaw,LeftEyePitch,RightEyeYaw
+10:00:00:00.000,52,0,0,0.2,0,0,0,0,0,0,0
+10:00:00:06.000,52,1,0.4,0.2,1,0.2,0,0,0,0.1,0
+10:00:00:06.000,52,0.5,0.4,0.2,1,0.2,0,0,0,0.1,0
+10:00:00:12.000,52,0,0.8,0.6,0,0.2,0.3,0,0,0,0
+10:00:00:18.000,52,0,0.8,0.6,0,0,0,0.4,0.25,0,0

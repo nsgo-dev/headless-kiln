@@ -1463,6 +1463,8 @@ tracks:
 
 Use numeric morph tracks only. An optional `target` selects a glTF node by name. Otherwise a track applies to every mesh node with that shape. Kiln samples the file in seconds at the output frame rate, looping it when `loop: true` or holding the last key. A body clip keeps its own duration and unkeyed shapes. Reverse and retime follow source time, mirror swaps recognized left and right shape names, loop eases back to the first weights, and join blends toward the next clip’s weights or the model defaults. Spring baking preserves the shape tracks.
 
+A performance captured with Apple ARKit, as Unreal's Live Link Face app records it to CSV, becomes a clip with `kiln clip face hero.glb -livelink take.csv -o hero.glb`. Each blend shape column keys the morph target of the same name (`JawOpen` also finds ARKit's `jawOpen`); `-shape-map EyeBlinkLeft=Blink_L` names the target where the mesh uses its own names, and the columns that match nothing are listed in the output. The head and eye yaw, pitch and roll turn the `Head`, `LeftEye` and `RightEye` joints, those `kiln rig -face-bones` adds, about the model's up, side and forward axes, the eyes within the head. The take is resampled at `-fps`; `-trim start,end` keeps part of it and `-smooth` evens out sensor jitter. `-livelink-fps` (default 60) is the rate the timecodes' frame field counts.
+
 A blink, a smile or an open jaw that an animation dials in by weight is a shape: a named change to the sculpt's frames and primitives, which `kiln sculpt` writes into the `.glb` as a morph target of the same name, at weight 0. Here the lids grow down over the eyes and the jaw frame turns open:
 
 <!-- kiln: face.sculpt.yaml -->
