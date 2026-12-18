@@ -98,3 +98,68 @@ func TestExportUSD(t *testing.T) {
 		}
 	}
 }
+
+func TestExportUSDMaterialX(t *testing.T) {
+	scenePath, _ := writeUSDScene(t)
+	dir := filepath.Dir(scenePath)
+	layer := func(name string, args ...string) string {
+		t.Helper()
+		out := filepath.Join(dir, name)
+		if code, stdout, stderr := runCapture(t, append([]string{"export", scenePath, "-o", out}, args...)...); code != ExitOK {
+			t.Fatalf("export %v: exit %d\n%s\n%s", args, code, stdout, stderr)
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+
+	def := layer("default.usda")
+	if preview := layer("preview.usda", "-usd-material", "preview"); preview != def {
+		t.Fatal("-usd-material preview changed the default layer")
+	}
+	if !strings.Contains(def, "token outputs:surface.connect") || strings.Contains(def, "mtlx") {
+		t.Fatalf("default layer binds more than the preview surface:\n%s", def)
+	}
+
+	for _, tc := range []struct {
+		name          string
+		args          []string
+		preview       bool
+		shader, nodef string
+	}{
+		{"materialx.usda", []string{"-usd-material", "materialx"}, false, "ND_open_pbr_surface_surfaceshader", "ND_UsdPreviewSurface"},
+		{"both.usda", []string{"-usd-material", "both", "-mtlx-shader", "standard_surface"}, true, "ND_standard_surface_surfaceshader", "ND_open_pbr_surface_surfaceshader"},
+	} {
+		got := layer(tc.name, tc.args...)
+		if !strings.Contains(got, "token outputs:mtlx:surface.connect") || !strings.Contains(got, tc.shader) || strings.Contains(got, tc.nodef) {
+			t.Errorf("%s: want a %s network on outputs:mtlx:surface and no %s:\n%s", tc.name, tc.shader, tc.nodef, got)
+		}
+		if strings.Contains(got, "token outputs:surface.connect") != tc.preview {
+			t.Errorf("%s: preview surface bound = %v, want %v", tc.name, !tc.preview, tc.preview)
+		}
+	}
+
+	usdz := filepath.Join(dir, "both.usdz")
+	if code, stdout, stderr := runCapture(t, "export", scenePath, "-o", usdz, "-usd-material", "both"); code != ExitOK {
+		t.Fatalf("export .usdz -usd-material both: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"glb", []string{"-o", filepath.Join(dir, "lift.glb"), "-usd-material", "materialx"}, "-usd-material and -mtlx-shader apply only to .usda and .usdz"},
+		{"fbx shader", []string{"-o", filepath.Join(dir, "lift.fbx"), "-mtlx-shader", "openpbr"}, "-usd-material and -mtlx-shader apply only to .usda and .usdz"},
+		{"unknown mode", []string{"-o", filepath.Join(dir, "x.usda"), "-usd-material", "mdl"}, "-usd-material must be preview, materialx, both"},
+		{"unknown shader", []string{"-o", filepath.Join(dir, "x.usda"), "-usd-material", "both", "-mtlx-shader", "gltf_pbr"}, "-mtlx-shader must be openpbr or standard_surface"},
+		{"shader without network", []string{"-o", filepath.Join(dir, "x.usda"), "-mtlx-shader", "standard_surface"}, "-mtlx-shader needs -usd-material materialx or both"},
+	} {
+		code, _, stderr := runCapture(t, append([]string{"export", scenePath}, tc.args...)...)
+		if code != ExitUsage || !strings.Contains(stderr, tc.want) {
+			t.Errorf("%s: exit %d, stderr %q, want a usage error with %q", tc.name, code, stderr, tc.want)
+		}
+	}
+}

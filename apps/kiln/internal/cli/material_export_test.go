@@ -48,10 +48,49 @@ func TestMaterialExportUsageErrors(t *testing.T) {
 		{"material", "-out-dir", dir, glb},
 		{"material", "-export", "godot", "-shape", "box", glb},
 		{"material", "-export", "godot", filepath.Join(dir, "a.material.yaml")},
+		{"material", "-mtlx-shader", "openpbr", glb},
+		{"material", "-export", "godot", "-mtlx-shader", "openpbr", glb},
+		{"material", "-export", "mtlx", "-mtlx-shader", "gltf_pbr", glb},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Errorf("%v: exit %d, want ExitUsage", args, code)
 		}
+	}
+}
+
+func TestMaterialExportMtlxCLI(t *testing.T) {
+	dir := t.TempDir()
+	glb := texsettingsTestGLB(t, dir)
+	out := filepath.Join(dir, "out")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"material", "-export", "godot,mtlx", "-mtlx-shader", "standard_surface", "-out-dir", out, "-json", glb}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc materialExportResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, stdout.String())
+	}
+	mtlx := 0
+	for _, m := range doc.Materials {
+		for _, a := range m.Assets {
+			if a.Target != "mtlx" {
+				continue
+			}
+			mtlx++
+			if a.File != "mtlx/"+m.Name+".mtlx" || a.Shader != "ND_standard_surface_surfaceshader" {
+				t.Errorf("%s: mtlx asset %+v", m.Name, a)
+			}
+			data, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(a.File)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Contains(data, []byte("<standard_surface ")) {
+				t.Errorf("%s does not hold a standard_surface:\n%s", a.File, data)
+			}
+		}
+	}
+	if mtlx != len(doc.Materials) || mtlx == 0 {
+		t.Fatalf("%d mtlx assets for %d materials", mtlx, len(doc.Materials))
 	}
 }
