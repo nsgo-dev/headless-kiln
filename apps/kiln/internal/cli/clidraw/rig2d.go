@@ -20,7 +20,7 @@ import (
 
 var Rig2dCommand = &cliassemble2.Command{
 	Name:    "rig2d",
-	Summary: "Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file and bone-heat weights, as Spine weighted meshes and a Godot Skeleton2D with Polygon2Ds",
+	Summary: "Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds and Unity 2D Animation sprites",
 	Define:  defineRig2d,
 }
 
@@ -45,7 +45,7 @@ type Rig2dResult struct {
 }
 
 // rig2dEngines are the -engine values.
-var rig2dEngines = []string{"spine", "godot"}
+var rig2dEngines = []string{"spine", "godot", "unity"}
 
 // rig2dParts reads the parts of -in: a PNG is one part named after the file; an Aseprite file gives each visible layer of the frame as a part, bottom to top.
 func rig2dParts(in string, frame int) ([]rig2d.Part, error) {
@@ -106,7 +106,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&skelPath, "skeleton", "", "skeleton YAML `file`: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones (required)")
 	fs.StringVar(&outDir, "o", "", "output `directory` (default out/<name>-rig2d)")
 	fs.StringVar(&name, "name", "", "`name` of the files and of the Godot scene's root (default: -in's file name without extension)")
-	fs.StringVar(&engines, "engine", "spine,godot", "comma-separated engine `files`: spine (<name>.spine.json and its <name>.atlas) and godot (<name>.tscn), both on the <name>.png atlas page")
+	fs.StringVar(&engines, "engine", "spine,godot", "comma-separated engine `files`, all on the <name>.png atlas page: spine (<name>.spine.json and its <name>.atlas), godot (<name>.tscn) and unity (<name>.unity.json and KilnRig2D.cs, which sets the sprites, bones and weighted meshes through the 2D Animation package)")
 	fs.IntVar(&frame, "frame", 0, "Aseprite `frame` whose layers are the parts")
 	fs.Float64Var(&opts.Threshold, "threshold", opts.Threshold, "alpha `fraction` (0-1) a pixel must exceed to be inside a mesh")
 	fs.Float64Var(&opts.MinArea, "min-area", opts.MinArea, "drop islands and holes smaller than this many square `pixels`")
@@ -199,6 +199,17 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				}
 			case "godot":
 				if err := write(filepath.Join(outDir, name+".tscn"), rig.GodotScene(page, name, pageFile)); err != nil {
+					return err
+				}
+			case "unity":
+				data, err := rig.UnityJSON(page, pageFile)
+				if err != nil {
+					return err
+				}
+				if err := write(filepath.Join(outDir, name+".unity.json"), data); err != nil {
+					return err
+				}
+				if err := write(filepath.Join(outDir, "KilnRig2D.cs"), []byte(rig2d.UnityScript)); err != nil {
 					return err
 				}
 			}
