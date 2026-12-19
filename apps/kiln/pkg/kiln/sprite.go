@@ -44,7 +44,7 @@ type SpritePixelArt struct {
 	Oversample int
 	// Filter shrinks each cell: "area" (the default) or "nearest".
 	Filter string
-	// Colors maps the opaque pixels to that many colours chosen by median cut, or PaletteFile (.hex or .png) to a fixed palette, Dithered when set.
+	// Colors maps the opaque pixels to that many colours chosen by median cut, or PaletteFile (.hex, GIMP .gpl, JASC .pal or .png) to a fixed palette, Dithered when set.
 	Colors      int
 	PaletteFile string
 	Dither      bool
