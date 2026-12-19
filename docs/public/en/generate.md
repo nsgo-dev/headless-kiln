@@ -108,6 +108,8 @@ Requests are cached and resumed as `kiln gen`'s are, for the 7 days Tripo keeps 
 
 A Tripo key belongs to one of two sites: international (`ov`, `openapi.tripo3d.ai`) or China mainland (`cn`, `openapi.tripo3d.com`). `kiln tripo login` stores the key with its region, which `-region`, `KILN_TRIPO_REGION` or `TRIPO_REGION` override; kiln never guesses it. By default `login` signs in through the browser: it prints a link and a one-time code and stores the key once the code is approved, and with `-no-wait` it returns at once and the next `login` finishes. This sign-in follows Tripo's official CLI and is not part of Tripo's published API, so where Tripo has not turned it on, `kiln tripo login -key` reads a key made on the console's API keys page from the terminal or stdin. `KILN_TRIPO_API_KEY` or `TRIPO_API_KEY` in the environment come first, and `kiln tripo logout` forgets the stored key.
 
+A generated body can also take a rig you already have instead of a new one: `kiln wrap` fits a rigged template onto it and keeps the template's topology, UVs, skin and clips ([Wrapping a template onto a scan](authoring.md#wrapping-a-template-onto-a-scan)).
+
 ## Keys and endpoints
 
 ```sh
