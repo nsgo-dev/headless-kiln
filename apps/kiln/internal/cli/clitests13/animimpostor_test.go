@@ -313,6 +313,6 @@ func TestAnimimpostor(t *testing.T) {
 		if bytes.Equal(first.Pix, later.Pix) {
 			t.Error("the scene shows the same picture at two times: the sprites do not play")
 		}
-		gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "anim", "animimpostor-scene.png"), later, clitest1.PixelTolerance)
+		gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "animimpostor-scene.png"), later, clitest1.PixelTolerance)
 	})
 }
