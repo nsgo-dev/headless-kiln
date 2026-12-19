@@ -50,4 +50,4 @@ kiln animimpostor hero.glb -clips idle,walk -views 8 -frames 8 -size 64x128 -dep
 - 所有格子共用同一个取景和同一个支点，即根节点静止位置在最低的脚处，所以卡片立在实体的位置上。根节点的位移会从格子中去掉，并按帧以 `rootMotion` 写进 `impostor.json`，由游戏据此移动实体；`-root-motion keep` 则把位移留在画面里。
 - `impostor.json` 给出每个视角的方向和相机坐标轴、每个片段的帧、帧率和是否循环，以及每帧所在的页和偏移。着色器挑出离相机最近的视角（偏航视角下，即从角色看相机的方位角 `atan2(x, z)`，取整到 360° / `-views` 的倍数），按片段的时间选帧，再采样 `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale`。
 - `normal.png` 存放相机空间法线，用于给卡片重新打光；`-depth` 写出 `depth.png`，经由 `bounds` 中的球体，用于视差或深度偏移混合。`-ktx2` 会把每一页另存为 KTX2。
-- `impostor.scene.yaml` 在 NSGo Game 中以 `sprite3d` 播放每个片段的正面视角。`sprite3d` 会循环播放贴图表的所有格子，不能按相机方向挑选格子，所以完整的替身需要你自己的着色器。
+- `impostor.scene.yaml` 在 NSGo Game 中以 `sprite3d` 播放每个片段的正面视角。`sprite3d` 会循环播放贴图表的所有格子，不能按相机方向挑选格子（[nsgo-game#4127](https://github.com/nsgo-dev/nsgo-game/issues/4127)），所以完整的替身需要你自己的着色器。
