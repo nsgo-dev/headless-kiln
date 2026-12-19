@@ -17,7 +17,7 @@ type Vec [2]float64
 // Defaults of Options.
 const (
 	DefaultThreshold  = 0.5
-	DefaultTolerance  = 1.0
+	DefaultTolerance  = 2.0
 	DefaultMinArea    = 4.0
 	DefaultInfluences = 4
 	DefaultMinWeight  = 0.01
@@ -27,7 +27,7 @@ const (
 type Options struct {
 	// Threshold is the alpha, as a fraction of full, a pixel must exceed to be inside a part's mesh; MinArea drops islands and holes of fewer square pixels; Tolerance is the farthest, in pixels, the mesh outline may stray from the traced one.
 	Threshold, MinArea, Tolerance float64
-	// Spacing is the distance in pixels between interior vertices and the longest outline edge; 0 picks a tenth of the part's longer side, at least 4.
+	// Spacing is the distance in pixels between interior vertices and the longest outline edge; 0 picks a sixteenth of the part's longer side, at least 4.
 	Spacing float64
 	// Influences is the most bones that move a vertex, from 1 to 4.
 	Influences int
@@ -225,7 +225,7 @@ func buildMesh(p Part, opts Options) (Mesh, bool, error) {
 	slices.SortStableFunc(isl, func(a, b island) int { return cmp.Compare(b.area, a.area) })
 	spacing := opts.Spacing
 	if spacing == 0 {
-		spacing = max(4, math.Round(max(x1-x0, y1-y0)/10))
+		spacing = max(4, math.Round(max(x1-x0, y1-y0)/16))
 	}
 	// Outline points snap to the triangulator's grid here, so the loops bound exactly the triangles built on them.
 	snap := func(loop []Vec) []Vec {

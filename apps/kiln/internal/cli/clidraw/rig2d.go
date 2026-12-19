@@ -111,7 +111,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&opts.Threshold, "threshold", opts.Threshold, "alpha `fraction` (0-1) a pixel must exceed to be inside a mesh")
 	fs.Float64Var(&opts.MinArea, "min-area", opts.MinArea, "drop islands and holes smaller than this many square `pixels`")
 	fs.Float64Var(&opts.Tolerance, "tolerance", opts.Tolerance, "farthest `pixels` a mesh outline may stray from the traced one")
-	fs.Float64Var(&opts.Spacing, "spacing", 0, "`pixels` between interior vertices and the longest outline edge (0: a tenth of the part's longer side, at least 4)")
+	fs.Float64Var(&opts.Spacing, "spacing", 0, "`pixels` between interior vertices and the longest outline edge (0: a sixteenth of the part's longer side, at least 4)")
 	fs.IntVar(&opts.Influences, "influences", opts.Influences, "most `bones` moving a vertex (1-4)")
 	fs.Float64Var(&opts.MinWeight, "min-weight", opts.MinWeight, "drop influences under this `weight` before normalizing")
 	fs.StringVar(&preview, "preview", "", "write a PNG `file` of the parts with the mesh tinted by bone weights and the bones drawn over it")
