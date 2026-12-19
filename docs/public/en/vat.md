@@ -1,13 +1,13 @@
 ---
 title: Vertex animation textures
-description: Bake skinned, morph and rigid-body animation into textures a game shader plays back, and decode them from vat.json.
+description: Bake skinned, morph, rigid-body and bone animation into textures a game shader plays back, and decode them from vat.json.
 group: Guides
 order: 45
 ---
 
-`kiln vat` turns an animation into a Vertex Animation Texture bundle: a static rest-pose `mesh.glb`, one or two textures holding every frame, and `vat.json`. A game draws the mesh with a vertex shader that reads the textures, so a crowd, a collapse or a shattering prop plays on the GPU without a skeleton or a physics engine. Every bundle's `vat.json` carries a `decode` block that spells out the lookup and the maths below for that bundle's mode and format.
+`kiln vat` turns an animation into a Vertex Animation Texture bundle: a static rest-pose `mesh.glb`, one or two textures holding every frame, and `vat.json`. A game draws the mesh with a vertex shader that reads the textures, so a crowd, a collapse or a shattering prop plays on the GPU without an animation system or a physics engine. Every bundle's `vat.json` carries a `decode` block that spells out the lookup and the maths below for that bundle's mode and format.
 
-## Soft and rigid
+## Modes
 
 `-mode soft`, the default, stores one texel per vertex per frame: the position in `pos` and the normal in `norm`. It handles anything that deforms, from skinned characters to morph targets and cloth.
 
@@ -18,6 +18,14 @@ kiln fracture vase.glb -o shards.glb
 kiln rigidbody shards.glb -ground -o fall.glb
 kiln vat fall.glb -mode rigid -out-dir vase-vat
 ```
+
+`-mode bones` stores each bone's skinning matrix per frame in `bones.exr`, like Unreal's AnimToTexture bone mode and Unity's GPU skinning bakers: three texels per bone per frame, so the texture grows with bones × frames however many vertices the mesh has, and every mesh skinned to the same skeleton shares it. `mesh.glb` keeps the bind-space mesh with `JOINTS_0` and `WEIGHTS_0`, four influences renormalized to sum to 1, and the shader skins it as the engine would. `vat.json`'s `bones` lists the bones in texture order, which is what `JOINTS_0` indexes. A part no skin moves, such as a hat parented to a joint, becomes a bone of its own. Morph targets are refused; bake those with soft mode.
+
+```sh
+kiln vat knight.glb -mode bones -clips idle,walk,run -out-dir knight-vat
+```
+
+The texels hold the rows of each matrix rather than a quaternion and translation, so joint and bind scales, uniform or not, play back exactly and the result matches linear blend skinning vertex for vertex. Matrix entries are signed and unbounded, so bones mode writes `exr-float` (default) or `exr-half` and refuses PNG; half floats keep about three significant digits, enough for small or distant characters.
 
 ## Clips
 
@@ -32,13 +40,15 @@ kiln vat fall.glb -mode rigid -out-dir vase-vat
 | `exr-half` | raw half floats | HDR import without remapping |
 | `exr-float` | raw 32-bit floats | exact positions over large distances |
 
-Import every texture as linear data, not sRGB, with point filtering and no mipmaps or compression; in a PNG rotation texture the alpha channel holds the quaternion's `w`, so it must not be premultiplied.
+Import every texture as linear data, not sRGB, with point filtering and no mipmaps or compression; in a PNG rotation texture the alpha channel holds the quaternion's `w`, so it must not be premultiplied. Bones mode takes only the two EXR formats.
 
 ## Layout
 
 The texture is `texWidth` texels wide. Element `i` (a vertex in soft mode, a piece in rigid mode) sits in column `i % texWidth` and row `i / texWidth` of its frame, so a mesh wider than `-max-width` spends `rowsPerFrame` rows on each frame. Frame `f` of a clip starts at row `clip.startRow + f * rowsPerFrame`, and row 0 is the top of the image.
 
-In soft mode, `TEXCOORD_1` (UV2) holds each vertex's texel centre in the first frame, so the shader adds only the frame's row offset. In rigid mode, `TEXCOORD_1` (UV2) holds `(pieceIndex, pivot.x)` and `TEXCOORD_2` (UV3) holds `(pivot.y, pivot.z)`, where the pivot is the centre of the piece's rest-pose bounds in the space of `POSITION`. `TEXCOORD_0` keeps the model's own UVs.
+In bones mode, bone `b` takes three neighbouring texels, one per matrix row, starting at column `3 * (b % bonesPerRow)` of row `b / bonesPerRow`, with `bonesPerRow = texWidth / 3`; a bone never straddles two rows.
+
+In soft mode, `TEXCOORD_1` (UV2) holds each vertex's texel centre in the first frame, so the shader adds only the frame's row offset. In rigid mode, `TEXCOORD_1` (UV2) holds `(pieceIndex, pivot.x)` and `TEXCOORD_2` (UV3) holds `(pivot.y, pivot.z)`, where the pivot is the centre of the piece's rest-pose bounds in the space of `POSITION`. Bones mode needs no lookup UVs: `mesh.glb` binds `JOINTS_0` and `WEIGHTS_0` to a skin of identity joints only so that importers keep them. `TEXCOORD_0` keeps the model's own UVs.
 
 ## Decoding
 
@@ -66,6 +76,20 @@ vec4 q = texture(rotTex, uvr);
 q = normalize(q * 2.0 - 1.0);                    // PNG; EXR: normalize(q)
 vec3 p = pivotPos + rotate(q, position - pivot);
 vec3 n = rotate(q, normal);
+
+// bones: rows of the world-space matrix joint world * inverse bind
+mat4 bone(float b, float row) {
+    float perRow = texWidth / 3.0;
+    float x = 3.0 * mod(b, perRow), y = row + floor(b / perRow);
+    vec4 r0 = texelFetch(boneTex, ivec2(x, y), 0);
+    vec4 r1 = texelFetch(boneTex, ivec2(x + 1.0, y), 0);
+    vec4 r2 = texelFetch(boneTex, ivec2(x + 2.0, y), 0);
+    return transpose(mat4(r0, r1, r2, vec4(0.0, 0.0, 0.0, 1.0)));
+}
+mat4 m = weights.x * bone(joints.x, row) + weights.y * bone(joints.y, row)
+       + weights.z * bone(joints.z, row) + weights.w * bone(joints.w, row);
+vec3 p = (m * vec4(position, 1.0)).xyz;          // world space
+vec3 n = normalize(mat3(m) * normal);
 ```
 
-To blend between frames, decode both and interpolate: positions linearly, and in rigid mode the quaternions with a normalized lerp, which is safe because each piece's quaternions stay on one hemisphere from frame to frame.
+To blend between frames, decode both and interpolate: positions linearly, and in rigid mode the quaternions with a normalized lerp, which is safe because each piece's quaternions stay on one hemisphere from frame to frame. In bones mode, blend the skinned positions, or the two frames' matrices, which is close enough for neighbouring frames.
