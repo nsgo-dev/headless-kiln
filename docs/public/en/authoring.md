@@ -2868,6 +2868,7 @@ kiln rig2d -in hero.aseprite -skeleton hero.skeleton.yaml -engine spine,godot,un
 - The skeleton file (`kiln spec skeleton2d` lists its keys) lists `bones`, each with a `name`, a `parent` (none for the one root) and `head` and `tail` points in pixels from the canvas's top left, y down; `parts`, keyed by part name, may limit a part to some `bones` and name its slot's `bone`, otherwise the bone carrying most of its weight. Without `-skeleton`, a one-part sprite's skeleton is guessed from its silhouette's medial axis and written as `<name>.skeleton.yaml` to edit and rerun: bumps shorter than the silhouette is thick are dropped, and limbs are cut where they bend and into fifths of its size, with the root at the point nearest its centroid.
 - Weights are bone heat (Baran and Popović 2007): each bone's weight diffuses along the mesh from the vertices that see it as their nearest bone without leaving the part, so weight does not leak across gaps between an arm and the body. Each vertex keeps its `-influences` heaviest bones (at most 4) above `-min-weight`, normalized.
 - The skeleton's origin is the root bone's head. Spine gets `<name>.spine.json` (4.x, y up) with a weighted mesh attachment per slot and `<name>.atlas`; a Spine mesh has a single hull, so a part's second and later regions get slots of their own after it, `<part>-2` and on, on the same bone and region of the atlas. Godot gets `<name>.tscn`, with the Bone2D rests set to the setup pose and one Polygon2D per part holding every region, its first region's outline first and the other vertices counted as internal, which only the editor's outline uses; Unity `<name>.unity.json` and `KilnRig2D.cs`, an editor script that makes each part a sprite of the page pivoted at the origin and sets its bones and weighted mesh, every region's outline among its edges, through the 2D Animation package's data providers, after which a SpriteSkin's Create Bones builds the transforms. NSGo Game gets `<name>.skel.yaml`, a skeletal rig with one weighted mesh attachment per part, and `<name>.json`, the TexturePacker atlas its frames name. `-preview` draws the parts with the mesh tinted by bone weights and the bones over it.
+- There is no Lottie export: a rig is a setup pose without animation, and Lottie has no skinning for its weighted meshes.
 
 ### Tilesets
 
@@ -2895,6 +2896,7 @@ kiln uikit -style scifi -palette ff8a00,14161c -widgets button,panel,progress -s
 - A sprite has one name in every file: widget, part and state, such as `slider_thumb_hover`. A part with no states, such as a panel, is always drawn; checkboxes, toggles and slider thumbs are icons, used at their own size. `*_focusring` sprites hold only the focus ring, for engines that draw focus over the current state.
 - `<name>.json` is TexturePacker JSON (Array) with each sprite's insets as an Aseprite nine-slice, which NSGo Game's `sprite.LoadAtlas` reads into `Atlas.Slices`; `meta.sprites` adds each sprite's padding (shadow and ring room past the widget), text padding and text colour. `<name>-preview.png` lays the kit out as a settings screen.
 - Godot gets a Theme (`.theme.tres`) whose expand margins keep the control's rectangle on the widget's body; Unity a sprite `.meta` per atlas for Image type Sliced, keeping the guid of an earlier one; Unreal one PNG per sprite with Slate brush margins and a script that creates SlateBrushAssets; NSGo Game one PNG per sprite with nine-slice import sidecars and a theme naming them from the project root (the directory with `game.yaml`). Godot has no hover pictures for check boxes, slider grabbers or line edits, and NSGo Game themes cannot picture slider, toggle, checkbox or scrollbar parts, which take the palette's colours there.
+- There is no Lottie export: the states are separate sprites with no transitions between them, and their shading (gloss, soft shadows, bevels lit along the outline, inner glow) is drawn from distance fields that Lottie's fills cannot reproduce.
 
 ### Tile maps
 
@@ -2958,13 +2960,14 @@ Plugging the maps into an engine:
 
 ```sh
 kiln strokes -preset slash -seed 4 -emit slash.strokes.yaml -o slash.png -onion slash-onion.png
-kiln strokes slash.strokes.yaml -scale 0.5 -o slash.png -svg-dir svg
+kiln strokes slash.strokes.yaml -scale 0.5 -o slash.png -svg-dir svg -lottie slash.json
 ```
 
 - A point is `[x, y, pressure, strength]` in pixels from the top left: pressure scales the stroke's `thickness` and strength is its alpha. Lines are round-jointed with `round` or `flat` caps, and `material: fill` or `both` fills the polygon the points close.
 - A layer with `interpolate: true` tweens each stroke toward the same stroke of the next keyframe when their point counts match; the others hold.
 - Modifiers run in order on every frame, as Grease Pencil's do: `build` draws strokes on, erases them or fades them over `length` frames after each keyframe (or after `startFrame`, so tweens do not restart it); `noise` wobbles them and changes every `step` frames, like drawings on twos; `time` loops, reverses or ping-pongs the keyframes a layer shows.
 - Frames render in pure Go, the same on every machine of an architecture, into `kiln smokesim`'s flipbook layout and atlas. SVG frames approximate per-point strength by each stroke's mean.
+- `-lottie` writes the animation as vectors for lottie-web, lottie-android, lottie-ios and the engines' Lottie players: each keyframe is a shape layer, tweens are eased path, width and colour keys, and `build` becomes trim paths that draw strokes on or erase them, and opacity for `fade`. A Lottie stroke has one width, so each stroke is as wide as its thickness at its mean pressure and as opaque as its mean strength. Lottie cannot express noise that changes or `time`, so a layer with them is written frame by frame as still shapes, which the result's `lottieNotes` name, as it does the subtract and divide blends written as difference and color dodge.
 
 ## Common mistakes
 
