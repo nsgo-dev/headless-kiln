@@ -2520,6 +2520,19 @@ kiln damage crate.glb -stages 4 -missing 0.25 -export unity,unreal,godot -out-di
 - Decals need UVs that stay in [0, 1] and do not overlap, since a texel stamped once shows wherever the UVs repeat it; a material without such UVs is left without decals and warned about, so unwrap it first with `kiln uv -project smart`. Dents move vertices, so a model of a few large faces needs `kiln topo -op subdivide` before they show.
 - Each stage records its dent, decal coverage, the chunks gone by then and the `debris` that goes at it, with mass and centre, where a game spawns falling pieces when it swaps the model in. `-export` writes `<name>.damage.<engine>.json` with those in the engine's axes and units; for Unreal also a script that imports every stage as a Static Mesh tagged with its stage and health.
 
+### Edge chips
+
+`kiln chip` cuts worn and chipped edges into a model's geometry: it finds the convex edges sharper than `-angle` degrees and subtracts seeded cutters along them with Kiln's CSG, so the damage shows in silhouette and needs no texture.
+
+```sh
+kiln chip crate.glb -preset wood -amount 0.6 -protect bottom -max-tris 6000 -seed 3 -o out/crate-chipped.glb
+```
+
+- `-preset` picks the cutter: `stone` breaks off angular chunks, `wood` splinters long slivers along the grain (`-grain x|y|z`, `auto` along each edge), `metal` nicks the paint with bevelled notches and leaves shallow dents that keep it. `-amount` is the share of the edge length that gets chipped, `-size` the chip size range in metres (`auto` scales it to the model), `-depth` how deep chips bite relative to their size, `-roughness` how jagged they are and `-noise-freq` how they cluster.
+- Only edges turning by `-angle` or more are chipped, rounded and bevelled ones included, and sharper corners get more chips. `-mask` limits them to materials (`material:Paint|Trim`), a custom vertex attribute (`attr:_WEAR`), the vertex colours' luminance (`color`) or a grayscale texture over the first UVs (`texture:wear.png`); `-protect` keeps faces facing a direction (`bottom` by default, `top`, `±x`, `±y`, `±z`), faces of a material (`material:Base`), or `none` free of cuts, so a prop still stands flat.
+- Untouched faces keep their UVs, normals, tangents, colours and materials. Chip faces take UVs projected along the face they cut into, kept inside that face's UV island, and go into a `<material>_chip` material tinted toward the fresh colour underneath (`-chip-color #rrggbb` sets it, `none` keeps the face's own material). Every vertex carries the `-mask-attr` attribute (`_DAMAGE`), 1 on chip faces and 0 elsewhere, for a shader to dirty them.
+- A drawable that closes a solid stays watertight; open, non-manifold or inward-wound ones are skipped with the reason. Skinned and morphed models are refused, and LODs are dropped, since their triangles no longer match: rebuild them with `kiln lodgen`. `-max-tris` drops the lowest-priority chips until the result fits, and `-json` reports the chips, their shapes, the triangles before and after and whether the result is still watertight.
+
 ### Physics props
 
 `kiln physprop` gives a prop's moving parts their runtime physics: each body's mass, centre of mass and inertia, and the hinges, sliders and fixed joints that hold doors, lids, drawers, drawbridges and signs to their frames, written into the `.glb` as [`KHR_physics_rigid_bodies`](https://github.com/KhronosGroup/glTF/pull/2424) with `<model>.physprop.json` beside it.
