@@ -595,7 +595,7 @@ var modelFlags = map[string]bool{
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
 	"param": true, "seed": true, "no-cache": true, "collider-tolerance": true, "lightmap-res": true, "min-gutter-px": true, "palette": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
-	"anim-penetration": true, "margin": true,
+	"anim-penetration": true, "margin": true, "report": true, "report-out": true,
 }
 
 // modelFindings runs kiln check's geometric checks on a built model: the spatial ones the flags ask for and, with -print, the printability ones, with walls and clearances held to the process's limits.

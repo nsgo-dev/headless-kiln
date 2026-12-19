@@ -161,12 +161,12 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 func checkGraph(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path string) error {
 	var bad []string
 	fs.Visit(func(f *flag.Flag) {
-		if f.Name != "json" {
+		if f.Name != "json" && f.Name != "report" && f.Name != "report-out" {
 			bad = append(bad, "-"+f.Name)
 		}
 	})
 	if len(bad) > 0 {
-		return clicore.Usagef("%s is an animation graph, which check validates against its model and takes only -json; %s apply to scenes and models", path, strings.Join(bad, ", "))
+		return clicore.Usagef("%s is an animation graph, which check validates against its model and takes only -json, -report and -report-out; %s apply to scenes and models", path, strings.Join(bad, ", "))
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

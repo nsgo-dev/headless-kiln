@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "kiln",
+          "informationUri": "https://nsgo.dev/kiln/",
+          "rules": [
+            {
+              "id": "UNEXPECTED_PROPERTY",
+              "name": "UnexpectedProperty",
+              "shortDescription": {
+                "text": "Unexpected property"
+              },
+              "fullDescription": {
+                "text": "glTF-Validator issue UNEXPECTED_PROPERTY: Unexpected property."
+              },
+              "help": {
+                "text": "glTF-Validator issue UNEXPECTED_PROPERTY: Unexpected property. See https://github.com/KhronosGroup/glTF-Validator/blob/main/ISSUES.md"
+              },
+              "helpUri": "https://github.com/KhronosGroup/glTF-Validator/blob/main/ISSUES.md",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "kiln",
+                  "gltf"
+                ]
+              }
+            },
+            {
+              "id": "UNRESOLVED_REFERENCE",
+              "name": "UnresolvedReference",
+              "shortDescription": {
+                "text": "Unresolved reference"
+              },
+              "fullDescription": {
+                "text": "glTF-Validator issue UNRESOLVED_REFERENCE: Unresolved reference: …."
+              },
+              "help": {
+                "text": "glTF-Validator issue UNRESOLVED_REFERENCE: Unresolved reference: …. See https://github.com/KhronosGroup/glTF-Validator/blob/main/ISSUES.md"
+              },
+              "helpUri": "https://github.com/KhronosGroup/glTF-Validator/blob/main/ISSUES.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "kiln",
+                  "gltf"
+                ]
+              }
+            },
+            {
+              "id": "UNUSED_OBJECT",
+              "name": "UnusedObject",
+              "shortDescription": {
+                "text": "Unused object"
+              },
+              "fullDescription": {
+                "text": "glTF-Validator issue UNUSED_OBJECT: This object may be unused."
+              },
+              "help": {
+                "text": "glTF-Validator issue UNUSED_OBJECT: This object may be unused. See https://github.com/KhronosGroup/glTF-Validator/blob/main/ISSUES.md"
+              },
+              "helpUri": "https://github.com/KhronosGroup/glTF-Validator/blob/main/ISSUES.md",
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "tags": [
+                  "kiln",
+                  "gltf"
+                ]
+              }
+            },
+            {
+              "id": "VALUE_NOT_IN_RANGE",
+              "name": "ValueNotInRange",
+              "shortDescription": {
+                "text": "Value not in range"
+              },
+              "fullDescription": {
+                "text": "glTF-Validator issue VALUE_NOT_IN_RANGE: Value … is out of range."
+              },
+              "help": {
+                "text": "glTF-Validator issue VALUE_NOT_IN_RANGE: Value … is out of range. See https://github.com/KhronosGroup/glTF-Validator/blob/main/ISSUES.md"
+              },
+              "helpUri": "https://github.com/KhronosGroup/glTF-Validator/blob/main/ISSUES.md",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "kiln",
+                  "gltf"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "kiln/gltfcheck/"
+      },
+      "columnKind": "unicodeCodePoints",
+      "results": [
+        {
+          "ruleId": "UNEXPECTED_PROPERTY",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "Unexpected property."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/ci-report/bad%20mesh%20&%20%231.gltf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 15,
+                  "startColumn": 7
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "Hero <main>",
+                  "fullyQualifiedName": "/nodes/0/colour",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "9f577343d978a971f84bf2ac267ace87"
+          }
+        },
+        {
+          "ruleId": "UNRESOLVED_REFERENCE",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Unresolved reference: 3."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/ci-report/bad%20mesh%20&%20%231.gltf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 13
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "Body & \"Head\"",
+                  "fullyQualifiedName": "/meshes/0/primitives/0/attributes/POSITION",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "8fdd874ff5d82a7eaaab23a9f9725e1d"
+          }
+        },
+        {
+          "ruleId": "VALUE_NOT_IN_RANGE",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "Value 2 is out of range."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/ci-report/bad%20mesh%20&%20%231.gltf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 35,
+                  "startColumn": 9
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "Skin",
+                  "fullyQualifiedName": "/materials/0/pbrMetallicRoughness/metallicFactor",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "1fb07f7d03637d352ab72a9aee0c19e1"
+          }
+        },
+        {
+          "ruleId": "UNUSED_OBJECT",
+          "ruleIndex": 2,
+          "level": "note",
+          "message": {
+            "text": "This object may be unused."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "clitests13/testdata/ci-report/bad%20mesh%20&%20%231.gltf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 38,
+                  "startColumn": 5
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "Unused",
+                  "fullyQualifiedName": "/materials/1",
+                  "kind": "object"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "kilnFinding/v1": "d4a4fbe587e432186f49bc4d5996b71d"
+          }
+        }
+      ]
+    }
+  ]
+}

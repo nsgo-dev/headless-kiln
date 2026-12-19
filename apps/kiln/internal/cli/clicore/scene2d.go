@@ -25,7 +25,7 @@ var (
 	Render2DFlags  = []string{"size", "ss", "anim", "fps", "loop", "t", "frame", "json", "o", "transparent", "device"}
 	Frames2DFlags  = []string{"size", "ss", "anim", "fps", "loop", "json", "o", "transparent", "range", "only", "gif", "mp4", "sheet", "device"}
 	Inspect2DFlags = []string{"size", "ss", "anim", "fps", "loop", "t", "frame", "json", "render", "track", "device"}
-	Check2DFlags   = []string{"size", "anim", "fps", "loop", "json"}
+	Check2DFlags   = []string{"size", "anim", "fps", "loop", "json", "report", "report-out"}
 )
 
 // only2DFlags returns a usage error naming the first flag set on fs that is not in allowed, which a 2D scene has no use for.
