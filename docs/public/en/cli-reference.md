@@ -9910,6 +9910,7 @@ kiln smear [flags] <rig.glb|.gltf|scene.yaml>
 | `-ghosts copies` | `3` | -style ghosts: number of copies, 1 to 8, spread evenly over -length |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length frames` | `2` | how far back a full smear reaches, in frames of -fps (above 0, at most 16) |
+| `-max-targets n` |  | keep at most n smear morph targets, the strongest, dropping the frames that would play the others (default 0, no limit) |
 | `-o .glb` |  | output .glb file (default out/\<name>-smear.glb) |
 | `-style style` | `stretch` | smear style: stretch pulls the trailing side of fast vertices back along their path; ghosts trails fast triangles with fading translucent copies of where they were |
 | `-threshold speed` | `2` | speed in metres per second above which a vertex smears; the smear is full at twice it |
