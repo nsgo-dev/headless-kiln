@@ -2,7 +2,6 @@ package climesh
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -14,8 +13,8 @@ import (
 
 // addBodyShapes adds the -add-shapes body sliders to sc, loaded from path, on the humanoid bones kiln retargetmap finds in path's skeleton.
 func AddBodyShapes(sc *sceneclothedit1.Scene, path string) ([]scenecore3.AddedShape, *scenebodyshapes.BodyShapesReport, error) {
-	if ext := strings.ToLower(filepath.Ext(path)); ext != ".glb" && ext != ".gltf" {
-		return nil, nil, clicore.Usagef("-add-shapes body needs a .glb or .gltf input, whose skeleton it maps to humanoid bones, not %s", filepath.Base(path))
+	if !clicore.IsMeshModel(path) {
+		return nil, nil, clicore.Usagef("-add-shapes body needs a model file input, whose skeleton it maps to humanoid bones, not %s", filepath.Base(path))
 	}
 	gdoc, err := LoadGLTFModel(path)
 	if err != nil {

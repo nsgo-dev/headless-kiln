@@ -31,7 +31,7 @@ func (c *Common) PoseTime(clip *animimport.Clip) (time.Duration, error) {
 	return 0, nil
 }
 
-// sceneBase is the scene or model file's name without its .yaml (or .yml) and .scene, .cad, .sculpt or .assembly extensions, or a model's .glb, .gltf, .obj or .stl, which names default outputs: pelican.scene.yaml gives pelican, bracket.cad.yaml bracket.
+// sceneBase is the scene or model file's name without its .yaml (or .yml) and .scene, .cad, .sculpt or .assembly extensions, or a model file's extension (IsMeshModel), which names default outputs: pelican.scene.yaml gives pelican, bracket.cad.yaml bracket.
 func SceneBase(path string) string {
 	b := filepath.Base(path)
 	if IsStandaloneModelPath(b) {

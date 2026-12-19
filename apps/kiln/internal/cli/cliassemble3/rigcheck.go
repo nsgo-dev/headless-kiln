@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"math"
-	"os"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
@@ -12,12 +11,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 var RigcheckCommand = &cliassemble2.Command{
 	Name:    "rigcheck",
-	Args:    "<input.glb|.gltf>",
+	Args:    "<model" + clicore.ModelArgExts + ">",
 	Summary: "Audit game-engine rig/skinning integrity and optionally auto-repair vertex weights",
 	Define:  defineRigCheck,
 }
@@ -49,12 +49,11 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("rigcheck takes one .glb or .gltf file, got %d arguments", len(args))
+			return clicore.Usagef("rigcheck takes one model file, got %d arguments", len(args))
 		}
 		inPath := args[0]
-		ext := strings.ToLower(filepath.Ext(inPath))
-		if ext != ".glb" && ext != ".gltf" {
-			return clicore.Usagef("rigcheck input %q must end with .glb or .gltf", inPath)
+		if !clicore.IsMeshModel(inPath) {
+			return clicore.Usagef("rigcheck input %q must be a model file (%s)", inPath, clicore.ModelArgExts)
 		}
 		if maxBones < 1 {
 			return clicore.Usagef("-max-bones must be >= 1, got %d", maxBones)
@@ -82,7 +81,7 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		data, err := os.ReadFile(inPath)
+		data, err := climesh.ReadModelGLTF(inPath)
 		if err != nil {
 			return fail(err)
 		}

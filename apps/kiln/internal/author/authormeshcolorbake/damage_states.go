@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"io/fs"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -103,6 +104,8 @@ type DamageOptions struct {
 	Seed int64
 	// Exports lists the engines, among DamageExportEngines, to write swap sidecars for.
 	Exports []string
+	// OpenModel returns the file system and name the scene loader reads the model at the absolute path abs by, such as a converted .glb served beside a model file of another format; nil reads abs from its directory as it is.
+	OpenModel func(abs string) (fs.FS, string, error)
 }
 
 // DamageChunk is one Voronoi cell of the partial fracture that goes missing.
@@ -297,7 +300,7 @@ func (o *DamageOptions) Normalize() error {
 }
 
 // damageLoadBuilt loads the model at path as a fresh built scene, as kiln meshnoise does.
-func damageLoadBuilt(path string) (*sceneclothedit1.Scene, error) {
+func damageLoadBuilt(path string, open func(string) (fs.FS, string, error)) (*sceneclothedit1.Scene, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, fmt.Errorf("damage: resolve input path: %w", err)
@@ -307,8 +310,15 @@ func damageLoadBuilt(path string) (*sceneclothedit1.Scene, error) {
 	if stem == "" {
 		stem = "model"
 	}
+	var fsys fs.FS = os.DirFS(dir)
+	name := filepath.Base(abs)
+	if open != nil {
+		if fsys, name, err = open(abs); err != nil {
+			return nil, fmt.Errorf("damage: load %s: %w", path, err)
+		}
+	}
 	wrapper := filepath.Join(dir, "_kiln_damage_wrapper.scene.yaml")
-	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, filepath.Base(abs)), scenecore2.LoadOptions{FS: os.DirFS(dir)})
+	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: fsys})
 	if err != nil {
 		return nil, fmt.Errorf("damage: load %s: %w", path, err)
 	}
@@ -350,7 +360,7 @@ func BuildDamageStates(inPath string, opts DamageOptions) (*DamageResult, error)
 	}
 	preset, _ := authormeshislands.LookupDestructMaterial(opts.Material)
 
-	pristine, err := damageLoadBuilt(inPath)
+	pristine, err := damageLoadBuilt(inPath, opts.OpenModel)
 	if err != nil {
 		return nil, err
 	}
@@ -475,7 +485,7 @@ func (p *damagePlan) stage(inPath string, s, removedBefore int) (DamageStage, []
 		Missing: []string{},
 		Debris:  []DamageChunk{},
 	}
-	sc, err := damageLoadBuilt(inPath)
+	sc, err := damageLoadBuilt(inPath, o.OpenModel)
 	if err != nil {
 		return st, nil, err
 	}

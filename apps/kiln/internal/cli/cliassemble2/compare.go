@@ -26,7 +26,7 @@ import (
 // compareCommand compares a model's orthographic silhouettes with reference images framed by the reference's own scale and anchor.
 var CompareCommand = &Command{
 	Name:    "compare",
-	Args:    "<scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.obj|.stl> [file.reference.yaml]",
+	Args:    "<scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + "> [file.reference.yaml]",
 	Summary: "Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts",
 	Define:  defineCompare,
 }

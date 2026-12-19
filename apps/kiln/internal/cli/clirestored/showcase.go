@@ -41,7 +41,7 @@ import (
 // showcaseCommand renders an ArtStation / Marmoset-style multi-panel game asset presentation and technical spec sheet.
 var ShowcaseCommand = &cliassemble2.Command{
 	Name:    "showcase",
-	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
+	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + ">",
 	Summary: "Render a multi-panel game asset presentation and technical spec sheet",
 	Define:  defineShowcase,
 }

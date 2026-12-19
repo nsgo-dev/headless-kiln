@@ -12,13 +12,14 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 var BvhCommand = &Command{
 	Name:    "bvh",
-	Args:    "<input.glb|.gltf>",
+	Args:    "<model" + clicore.ModelArgExts + ">",
 	Summary: "Export a skinned model's clip as Blender-style BVH motion capture for mocap and retargeting tools",
 	Define:  defineBVH,
 }
@@ -51,11 +52,11 @@ func defineBVH(a *App, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("bvh takes one .glb or .gltf file, got %d arguments", len(args))
+			return clicore.Usagef("bvh takes one model file, got %d arguments", len(args))
 		}
 		in := args[0]
-		if ext := strings.ToLower(filepath.Ext(in)); ext != ".glb" && ext != ".gltf" {
-			return clicore.Usagef("bvh input %q must end with .glb or .gltf", in)
+		if !clicore.IsMeshModel(in) {
+			return clicore.Usagef("bvh input %q must be a model file (%s)", in, clicore.ModelArgExts)
 		}
 		if !slices.Contains(animbvh.BVHRotateModes, o.RotateMode) {
 			return clicore.Usagef("-rotate-mode must be one of %s, got %q", strings.Join(animbvh.BVHRotateModes, ", "), o.RotateMode)
@@ -84,7 +85,15 @@ func defineBVH(a *App, fs *flag.FlagSet) func(args []string) error {
 			doc.Error = err.Error()
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
-		model, err := gltf.LoadFS(os.DirFS(filepath.Dir(in)), filepath.Base(in))
+		var model *gltf.Document
+		glb, converted, err := climesh.ImportGLB(in)
+		switch {
+		case err != nil:
+		case converted:
+			model, err = gltf.Load(glb, nil)
+		default:
+			model, err = gltf.LoadFS(os.DirFS(filepath.Dir(in)), filepath.Base(in))
+		}
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", in, err))
 		}

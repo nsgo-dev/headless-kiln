@@ -19,7 +19,7 @@ import (
 
 var AnimgraphCommand = &cliassemble2.Command{
 	Name:    "animgraph",
-	Args:    "<clips-dir|clip.glb> [clip2.glb ...]",
+	Args:    "<clips-dir|clip" + clicore.ModelArgExts + "> [clip2.glb ...]",
 	Summary: "Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine JSON and optional Mermaid state diagram",
 	Define:  defineAnimGraph,
 }
@@ -42,7 +42,7 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 
 	return func(args []string) error {
 		if len(args) == 0 {
-			return clicore.Usagef("animgraph takes a directory of .glb clips or one or more .glb/.gltf clip paths")
+			return clicore.Usagef("animgraph takes a directory of clips or one or more clip model files")
 		}
 		normTmpl, ok := animrootmotion.ValidAnimGraphTemplate(template)
 		if !ok {
@@ -80,8 +80,9 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 					if ent.IsDir() {
 						continue
 					}
-					ext := strings.ToLower(filepath.Ext(ent.Name()))
-					if ext == ".glb" || ext == ".gltf" {
+					// A directory gives the files that carry clips: glTF, FBX, USD and Collada.
+					switch strings.ToLower(filepath.Ext(ent.Name())) {
+					case ".glb", ".gltf", ".fbx", ".usda", ".usdz", ".usd", ".dae":
 						dirFiles = append(dirFiles, filepath.Join(arg, ent.Name()))
 					}
 				}
@@ -89,14 +90,13 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				paths = append(paths, dirFiles...)
 				continue
 			}
-			ext := strings.ToLower(filepath.Ext(arg))
-			if ext != ".glb" && ext != ".gltf" {
-				return clicore.Usagef("animgraph input %q must be a directory or a .glb/.gltf file", arg)
+			if !clicore.IsMeshModel(arg) {
+				return clicore.Usagef("animgraph input %q must be a directory or a model file (%s)", arg, clicore.ModelArgExts)
 			}
 			paths = append(paths, arg)
 		}
 		if len(paths) == 0 {
-			return fail(fmt.Errorf("no .glb or .gltf files found in %v", args))
+			return fail(fmt.Errorf("no .glb, .gltf, .fbx, USD or Collada files found in %v", args))
 		}
 		doc.Inputs = paths
 

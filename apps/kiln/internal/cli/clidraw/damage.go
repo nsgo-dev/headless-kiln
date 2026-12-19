@@ -3,6 +3,7 @@ package clidraw
 import (
 	"flag"
 	"fmt"
+	iofs "io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -22,7 +23,7 @@ import (
 
 var DamageCommand = &cliassemble2.Command{
 	Name:    "damage",
-	Args:    "<prop.glb|.gltf>",
+	Args:    "<prop" + clicore.ModelArgExts + ">",
 	Summary: "Make progressive damage stages of a model (dents, scorch and crack decals, missing pieces) with a health swap manifest and engine sidecars",
 	Define:  defineDamage,
 }
@@ -83,8 +84,8 @@ func defineDamage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("damage takes one input model, got %d arguments", len(args))
 		}
 		inPath := args[0]
-		if ext := strings.ToLower(filepath.Ext(inPath)); ext != ".glb" && ext != ".gltf" {
-			return clicore.Usagef("damage reads a .glb or .gltf model, got %q", inPath)
+		if !clicore.IsMeshModel(inPath) {
+			return clicore.Usagef("damage reads a model file (%s), got %q", clicore.ModelArgExts, inPath)
 		}
 		opts := authormeshcolorbake.DamageOptions{
 			Stages:        stages,
@@ -146,6 +147,18 @@ func defineDamage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		if err := opts.Normalize(); err != nil {
 			return clicore.Usagef("%s", strings.TrimPrefix(err.Error(), "damage: "))
+		}
+		if clicore.IsConvertedModel(inPath) {
+			// Every stage starts from the model as loaded, so convert it once.
+			abs, err := filepath.Abs(inPath)
+			if err != nil {
+				return err
+			}
+			fsys, name, err := climesh.ModelDirFS(abs)
+			if err != nil {
+				return err
+			}
+			opts.OpenModel = func(string) (iofs.FS, string, error) { return fsys, name, nil }
 		}
 		res, err := authormeshcolorbake.BuildDamageStates(inPath, opts)
 		if err != nil {

@@ -30,7 +30,7 @@ import (
 // viewsCommand renders a Blender-style multi-angle orthographic + isometric turnaround sheet of a scene or target object.
 var ViewsCommand = &cliassemble2.Command{
 	Name:    "views",
-	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
+	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + ">",
 	Summary: "Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso)",
 	Define:  defineViews,
 }

@@ -3,7 +3,6 @@ package cliassemble3
 import (
 	"flag"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -16,7 +15,7 @@ import (
 
 var RetargetmapCommand = &cliassemble2.Command{
 	Name:    "retargetmap",
-	Args:    "<model.glb>",
+	Args:    "<model" + clicore.ModelArgExts + ">",
 	Summary: "Detect humanoid skeleton naming conventions, rename rigs across engines (Mixamo, Unreal, Unity, Rigify, VRM) and build source-to-target retarget maps",
 	Define:  defineRetargetmap,
 }
@@ -34,7 +33,7 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.BoolVar(&inspect, "inspect", false, "detect the skeleton's naming convention and map its joints to the 22 canonical humanoid slots and optional fingers (default when neither -to nor -target is given)")
 	fs.StringVar(&toConv, "to", "", "rename mapped skeleton joints to target engine `convention`: mixamo, unreal, unity, rigify or vrm")
 	fs.StringVar(&out, "o", "", "output `file` (.glb) for -to rename (default <stem>.<convention>.glb)")
-	fs.StringVar(&target, "target", "", "target rigged `file` (.glb or .gltf) to compute a direct source-to-target retarget pair map and bone-length scale ratios")
+	fs.StringVar(&target, "target", "", "target rigged model `file` (.glb, .gltf, .fbx, .usda, .usdz, .dae, ...) to compute a direct source-to-target retarget pair map and bone-length scale ratios")
 	fs.BoolVar(&ikBones, "add-ik-bones", false, "with -to unreal, add the mannequin's unskinned IK bones under the skeleton root (ik_foot_root > ik_foot_l, ik_foot_r; ik_hand_root > ik_hand_gun > ik_hand_l, ik_hand_r), inserting a root joint above the hips when there is none, and bake their tracks to follow the feet and hands, ik_hand_gun the right hand, in every clip")
 	fs.StringVar(&mapFile, "map", "", "write the canonical bone map or source-to-target pair map JSON to `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -44,8 +43,8 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		}
 		inPath := args[0]
 		inExt := strings.ToLower(filepath.Ext(inPath))
-		if inExt != ".glb" && inExt != ".gltf" {
-			return clicore.Usagef("retargetmap input %q must end with .glb or .gltf", inPath)
+		if !clicore.IsMeshModel(inPath) {
+			return clicore.Usagef("retargetmap input %q must be a model file (%s)", inPath, clicore.ModelArgExts)
 		}
 		if toConv != "" && target != "" {
 			return clicore.Usagef("-to and -target are mutually exclusive")
@@ -60,8 +59,8 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			if !ok {
 				return clicore.Usagef("-to must be one of %s, got %q", strings.Join(animcore.StandardRigConventions, ", "), toConv)
 			}
-			if inExt != ".glb" {
-				return clicore.Usagef("-to rename requires a .glb input, got %q", inPath)
+			if inExt == ".gltf" {
+				return clicore.Usagef("-to rename requires a binary model input, such as a .glb, not a .gltf: got %q", inPath)
 			}
 			if out == "" {
 				out = strings.TrimSuffix(inPath, filepath.Ext(inPath)) + "." + normConv + ".glb"
@@ -74,9 +73,8 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			return clicore.Usagef("-add-ik-bones requires -to unreal")
 		}
 		if target != "" {
-			tExt := strings.ToLower(filepath.Ext(target))
-			if tExt != ".glb" && tExt != ".gltf" {
-				return clicore.Usagef("-target %q must end with .glb or .gltf", target)
+			if !clicore.IsMeshModel(target) {
+				return clicore.Usagef("-target %q must be a model file (%s)", target, clicore.ModelArgExts)
 			}
 		}
 
@@ -103,7 +101,7 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 
 		switch mode {
 		case "rename":
-			rawGLB, err := os.ReadFile(inPath)
+			rawGLB, err := climesh.ReadModelGLTF(inPath)
 			if err != nil {
 				return fail(err)
 			}

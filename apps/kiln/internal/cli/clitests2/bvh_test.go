@@ -59,7 +59,7 @@ func TestBVHCLIUsageErrors(t *testing.T) {
 		{[]string{in, "-fps", "0"}, "-fps must be 1 to 240"},
 		{[]string{in, "-end", "5"}, "outside clip"},
 		{[]string{in, "-o", filepath.Join(dir, "x.glb")}, "must end with .bvh"},
-		{[]string{filepath.Join(dir, "chain.obj")}, "must end with .glb or .gltf"},
+		{[]string{filepath.Join(dir, "chain.txt")}, "must be a model file"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append([]string{"bvh"}, c.args...)...)
 		if code != clicore.ExitUsage || !strings.Contains(stderr, c.want) {

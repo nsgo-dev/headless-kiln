@@ -165,7 +165,7 @@ func TestRenderVariant(t *testing.T) {
 	}{
 		{[]string{"render", path, "-variant", "green"}, "its variants: red, blue"},
 		{[]string{"render", filepath.Join("testdata", "assets-tiny.glb"), "-variant", "red"}, "has no KHR_materials_variants"},
-		{[]string{"render", filepath.Join("..", "..", "examples", "sculpt", "hard-surface.sculpt.yaml"), "-variant", "red"}, "-variant needs a .glb or .gltf"},
+		{[]string{"render", filepath.Join("..", "..", "examples", "sculpt", "hard-surface.sculpt.yaml"), "-variant", "red"}, "-variant needs a model file"},
 		{[]string{"turntable", path, "-variant", "green"}, "its variants: red, blue"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append(tc.args, "-o", filepath.Join(t.TempDir(), "x.png"))...)

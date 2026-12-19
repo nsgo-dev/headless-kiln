@@ -10,6 +10,8 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbximport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
@@ -17,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // ModelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply, .map, USD or Collada file converted to a .glb served beside it (scenefbximport.FBXModelFS, sceneboids.VoxModelFS, scenelighting.PLYModelFS, scenepagoda.MapModelFS, sceneimport.ModelFS), any other model as it is.
@@ -132,46 +135,61 @@ func ConvertColladaFile(path string) ([]byte, sceneimport.Report, error) {
 	return sceneimport.ConvertCollada(data, os.DirFS(filepath.Dir(path)), ".")
 }
 
-// loadGLTFDocument parses the model at path as a glTF document: a .glb as it is, an .fbx, .vox, .ply, .map, USD or Collada file converted, a .gltf with the files it names.
-func LoadGLTFDocument(path string) (*gltf.Document, error) {
+// ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD or Collada file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. ok is false for a .glb or .gltf, which a caller reads as it is.
+func ImportGLB(path string) (glb []byte, ok bool, err error) {
 	switch {
 	case IsMap(path):
-		glb, _, err := ConvertMapFile(path, scenepagoda.MapOptions{})
-		if err != nil {
-			return nil, err
-		}
-		return gltf.Load(glb, nil)
+		glb, _, err = ConvertMapFile(path, scenepagoda.MapOptions{})
 	case IsVox(path):
-		glb, _, err := ConvertVoxFile(path, sceneboids.VoxOptions{})
-		if err != nil {
-			return nil, err
-		}
-		return gltf.Load(glb, nil)
+		glb, _, err = ConvertVoxFile(path, sceneboids.VoxOptions{})
 	case IsPLY(path):
-		glb, _, err := ConvertPLYFile(path)
-		if err != nil {
-			return nil, err
-		}
-		return gltf.Load(glb, nil)
+		glb, _, err = ConvertPLYFile(path)
 	case IsFBX(path):
-		glb, _, err := ConvertFBXFile(path)
-		if err != nil {
-			return nil, err
-		}
-		return gltf.Load(glb, nil)
+		glb, _, err = ConvertFBXFile(path)
 	case IsUSD(path):
-		glb, _, err := ConvertUSDFile(path)
-		if err != nil {
-			return nil, err
-		}
-		return gltf.Load(glb, nil)
+		glb, _, err = ConvertUSDFile(path)
 	case IsCollada(path):
-		glb, _, err := ConvertColladaFile(path)
+		glb, _, err = ConvertColladaFile(path)
+	case isOBJOrSTL(path):
+		var sc *sceneclothedit1.Scene
+		if sc, _, err = LoadAssetScene(path); err != nil {
+			return nil, true, err
+		}
+		var anims []scenemodel.GLBAnimation
+		clips, _ := scenefbx.ModelClips(sc.Built, 30)
+		for _, mc := range clips {
+			anims = append(anims, mc.Animation)
+		}
+		glb, _, err = sceneexportglb.ExportGLB(sc.Built, anims)
+	default:
+		return nil, false, nil
+	}
+	return glb, true, err
+}
+
+// isOBJOrSTL reports whether path names an .obj or .stl file.
+func isOBJOrSTL(path string) bool {
+	ext := strings.ToLower(filepath.Ext(path))
+	return ext == ".obj" || ext == ".stl"
+}
+
+// ReadModelGLTF returns the model file at path as glTF: a .glb or .gltf file's own bytes, and any other model file converted by ImportGLB.
+func ReadModelGLTF(path string) ([]byte, error) {
+	if glb, ok, err := ImportGLB(path); ok {
+		return glb, err
+	}
+	return os.ReadFile(path)
+}
+
+// loadGLTFDocument parses the model at path as a glTF document: a .glb as it is, any other model file but a .gltf converted by ImportGLB, a .gltf with the files it names.
+func LoadGLTFDocument(path string) (*gltf.Document, error) {
+	if glb, ok, err := ImportGLB(path); ok {
 		if err != nil {
 			return nil, err
 		}
 		return gltf.Load(glb, nil)
-	case strings.EqualFold(filepath.Ext(path), ".glb"):
+	}
+	if strings.EqualFold(filepath.Ext(path), ".glb") {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err

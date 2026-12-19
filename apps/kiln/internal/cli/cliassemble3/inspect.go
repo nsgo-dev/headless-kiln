@@ -46,7 +46,7 @@ import (
 // inspectCommand reports what a scene built, measured on the CPU, with every diagnostic.
 var InspectCommand = &cliassemble2.Command{
 	Name:    "inspect",
-	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
+	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + ">",
 	Summary: "Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render",
 	Define:  defineInspect,
 }
@@ -54,7 +54,7 @@ var InspectCommand = &cliassemble2.Command{
 // checkCommand runs every check that needs no rendering and reports only the findings.
 var CheckCommand = &cliassemble2.Command{
 	Name:    "check",
-	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl | file.animgraph.yaml | directory>...",
+	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + " | file.animgraph.yaml | directory>...",
 	Summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), a model's build findings, clearances, walls and budget, or an animation graph against its model, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error",
 	Define:  defineCheck,
 }

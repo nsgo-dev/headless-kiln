@@ -10,6 +10,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
@@ -19,7 +20,7 @@ import (
 // lightingCommand builds a calibrated Blender-style studio light rig for a 3D asset or injects one into an existing scene YAML.
 var LightingCommand = &Command{
 	Name:    "lighting",
-	Args:    "[asset.glb | scene.yaml]",
+	Args:    "[model" + clicore.ModelArgExts + " | scene.yaml]",
 	Summary: "Build a calibrated studio light rig and exposure report for a GLB asset or scene YAML",
 	Define:  defineLighting,
 }
@@ -72,7 +73,7 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if len(args) != 1 {
-			return clicore.Usagef("expected one .glb asset or scene YAML path, got %d (or pass -list)", len(args))
+			return clicore.Usagef("expected one model file or scene YAML path, got %d (or pass -list)", len(args))
 		}
 
 		resolvedStyle, err := scenelighting.LookupLightingRigStyle(style)
@@ -119,10 +120,10 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		ext := strings.ToLower(filepath.Ext(inPath))
-		isAsset := ext == ".glb" || ext == ".gltf" || ext == ".obj" || ext == ".stl"
+		isAsset := clicore.IsMeshModel(inPath)
 		isScene := ext == ".yaml" || ext == ".yml"
 		if !isAsset && !isScene {
-			return clicore.Usagef("input %q must be a .glb/.gltf/.obj/.stl asset or .scene.yaml file", inPath)
+			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .vox, .ply or .map) or a .scene.yaml file", inPath)
 		}
 
 		out = strings.TrimSpace(out)
@@ -160,28 +161,16 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 			report    scenelighting.LightingRigReport
 			ds        []diag.Diagnostic
 			inputKind string
+			model     *climesh.SceneModel
 		)
 
 		if isAsset {
 			inputKind = "asset"
-			absModel, err := filepath.Abs(inPath)
-			if err != nil {
+			var err error
+			if model, err = climesh.OpenSceneModel(inPath, out); err != nil {
 				return err
 			}
-			if _, err := os.Stat(absModel); err != nil {
-				return err
-			}
-			modelDir := filepath.Dir(absModel)
-			modelBase := filepath.Base(absModel)
-			modelRef := modelBase
-			if out != "-" {
-				if absOut, err := filepath.Abs(out); err == nil {
-					if rel, err := filepath.Rel(filepath.Dir(absOut), absModel); err == nil && !strings.HasPrefix(rel, "..") {
-						modelRef = filepath.ToSlash(rel)
-					}
-				}
-			}
-			doc, report, ds, err = scenelighting.BuildLookdevStage(os.DirFS(modelDir), modelBase, modelRef, opts)
+			doc, report, ds, err = scenelighting.BuildLookdevStage(model.FS, model.Name, model.Ref, opts)
 			if err != nil {
 				return err
 			}
@@ -214,6 +203,13 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
+		var converted string
+		if model != nil {
+			if err := model.WriteConverted(); err != nil {
+				return err
+			}
+			converted = model.Converted
+		}
 		if err := mediaexr.WriteFile(out, encoded); err != nil {
 			return err
 		}
@@ -223,7 +219,11 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 			Input:      inPath,
 			InputKind:  inputKind,
 			Output:     out,
+			Converted:  converted,
 			Report:     report,
+		}
+		if !asJSON && converted != "" {
+			fmt.Fprintln(a.Stdout, converted)
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (style=%s, contrast=%.2g:1, ev100=%.2f, exposure=%.2g, lights=%d)\n",

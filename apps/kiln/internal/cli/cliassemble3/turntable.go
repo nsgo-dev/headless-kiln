@@ -40,7 +40,7 @@ import (
 // turntableCommand orbits a perspective camera 360 degrees around a scene or target object, writing numbered frames, a contact sheet, manifest.json and optional GIF/MP4 without requiring a cutscene.
 var TurntableCommand = &cliassemble2.Command{
 	Name:    "turntable",
-	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
+	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + ">",
 	Summary: "Orbit a camera 360 degrees around the scene (or -target) to numbered frames, sheet, GIF or MP4",
 	Define:  defineTurntable,
 }

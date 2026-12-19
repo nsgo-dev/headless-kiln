@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -26,7 +27,7 @@ import (
 
 var VrmCommand = &cliassemble2.Command{
 	Name:    "vrm",
-	Args:    "<rigged.glb>",
+	Args:    "<rigged" + clicore.ModelArgExts + ">",
 	Summary: "Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose",
 	Define:  defineVRM,
 }
@@ -84,8 +85,8 @@ func defineVRM(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			return clicore.Usagef("vrm takes one rigged model file, got %d arguments", len(args))
 		}
 		inPath := args[0]
-		if ext := strings.ToLower(filepath.Ext(inPath)); ext != ".glb" && ext != ".gltf" {
-			return clicore.Usagef("vrm takes the .glb or .gltf kiln rig writes, got %q", inPath)
+		if !clicore.IsMeshModel(inPath) {
+			return clicore.Usagef("vrm takes a rigged model file, such as the .glb kiln rig writes, got %q", inPath)
 		}
 		if len(authors) == 0 {
 			return clicore.Usagef("vrm needs -author for the avatar's meta")
@@ -122,8 +123,12 @@ func defineVRM(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		dir := filepath.Dir(abs)
 		id := clicore.SanitizeFilePart(stem)
+		fsys, model, err := climesh.ModelDirFS(abs)
+		if err != nil {
+			return err
+		}
 		wrapper := filepath.Join(dir, "_kiln_vrm_wrapper.scene.yaml")
-		sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(id, id, filepath.Base(abs)), scenecore2.LoadOptions{FS: os.DirFS(dir)})
+		sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(id, id, model), scenecore2.LoadOptions{FS: fsys})
 		ds = scenecore4.WrappedModelDiagnostics(wrapper, inPath, ds)
 		if err != nil && sc == nil {
 			return err
