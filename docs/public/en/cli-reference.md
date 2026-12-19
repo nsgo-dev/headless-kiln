@@ -8796,6 +8796,32 @@ kiln animrootmotion [flags] <input.glb>
 | `-o file` |  | output file (.glb), required when -in-place is true |
 | `-root-node name` |  | root or hips bone name (auto-selects highest-hierarchy animated node with translation when omitted) |
 
+## kiln warpwin
+
+Author motion-warping windows (Unreal Motion Warping, Unity MatchTarget) for vault, climb and attack clips from -window spans or contact and lunge detection, measuring each window's root-motion delta and target offset and writing them to glTF extras, a JSON sidecar and Unity or Unreal shaped JSON.
+
+```sh
+kiln warpwin [flags] <anim.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auto contact` |  | detect windows: contact (a vault, climb or mantle: up to each moment hands or feet plant on a raised surface while the body travels on) or lunge (an attack's burst of root speed before impact), comma-separated for both |
+| `-clip name` |  | animation clip name or 0-based index (every clip when listing; required with -window or -auto on a file of several clips) |
+| `-effector joint` |  | -window and -auto lunge: the joint whose position at a window's end is its target offset, such as the striking hand (default: the root itself) |
+| `-effectors joints` |  | -auto contact: comma-separated joints that can plant (default: the rig's hands and feet) |
+| `-engine unity` |  | also write unity (MotionWarpBegin and MotionWarpEnd AnimationEvents with Animator.MatchTarget arguments) or unreal (AnimNotifyState\_MotionWarping notify states) shaped JSON beside -sidecar or -o as \<stem>.warp.\<engine>.json, comma-separated for both |
+| `-fps rate` | `60` | sampling rate of the clip, and of f-suffixed -window times |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lunge-speed speed` | `1.5` | -auto lunge: the least peak ground speed of the root, in m/s |
+| `-min-height meters` | `0.3` | -auto contact: how far a plant must be above the lowest point the effectors reach, in meters, to count as on a raised surface |
+| `-o file` |  | write a copy of the input with the windows in the clip's glTF extras.motion\_warp to this file (.glb) |
+| `-plot file` |  | draw the clip's root trajectory from above, authored and warped toward each -target, with the windows highlighted, to this file (.png) |
+| `-root-node name` |  | root or hips node name whose motion is root motion (default: the highest animated node with a translation channel, preferring root, then hips or pelvis) |
+| `-sidecar file` |  | write every clip's windows to this JSON file |
+| `-target name:x,y,z[,yaw]` |  | -plot: a warp target name:x,y,z\[,yaw\] in the clip's space, meters and degrees, repeatable; each draws one warped playback |
+| `-window name:start:end[:mode]` |  | a warp window name:start:end\[:mode\], repeatable: times in seconds or frames at -fps with an f suffix; mode is translation, rotation, both (default), scale-xy (ground plane only) or scale-z (height only), joined with + such as scale-xy+rotation |
+
 ## kiln animquatfix
 
 Repair non-unit or invalid rotation quaternions and fix antipodal sign-flip spins in GLB animations.
