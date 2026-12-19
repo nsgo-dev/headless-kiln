@@ -1495,6 +1495,43 @@ func buildCaveLayoutMetadata(cf *caveField) (entrance, exit CavePortal, waypoint
 	return entrance, exit, waypoints, sockets
 }
 
+// cavePlanHeight is the height above y = 0, in metres, at which CavePlan cuts the cave: above the floor, which wanders within about half a metre of y = 0, and below its lowest ceiling, so stalagmites and rock bulges show where they would block the way.
+const cavePlanHeight = 1.0
+
+// CavePlan cuts the cave BuildCave would build from spec horizontally at walking height and reports, for a cols by rows grid seen from above (row-major, row 0 at the top), which cells are open. The cave is scaled uniformly to fit inside the grid's one-cell rock border with its length along the grid's longer side, so a grid shaped like the cave fills best.
+func CavePlan(spec CaveSpec, cols, rows int) ([]bool, error) {
+	if cols < 3 || rows < 3 {
+		return nil, fmt.Errorf("scene: cave plan needs at least 3x3 cells, got %dx%d", cols, rows)
+	}
+	norm, err := resolveCaveSpec(spec)
+	if err != nil {
+		return nil, err
+	}
+	cf := buildCaveField(norm)
+	minB, maxB := cf.computeGridBounds()
+	// The cave runs along Z; lay Z along the longer side of the grid.
+	along, across := cols, rows
+	if rows > cols {
+		along, across = rows, cols
+	}
+	spanZ, spanX := maxB[2]-minB[2], maxB[0]-minB[0]
+	step := max(spanZ/float64(along-2), spanX/float64(across-2))
+	midX, midZ := (minB[0]+maxB[0])/2, (minB[2]+maxB[2])/2
+	open := make([]bool, cols*rows)
+	for r := 1; r < rows-1; r++ {
+		for c := 1; c < cols-1; c++ {
+			u, v := c, r
+			if rows > cols {
+				u, v = r, c
+			}
+			z := midZ + (float64(u)+0.5-float64(along)/2)*step
+			x := midX + (float64(v)+0.5-float64(across)/2)*step
+			open[r*cols+c] = cf.eval(x, cavePlanHeight, z) < 0
+		}
+	}
+	return open, nil
+}
+
 // BuildCave generates a deterministic 3D volumetric cave, cavern, mineshaft, lava tube,
 // or ice grotto using a 3D signed distance field polygonized with Marching Cubes.
 // It guarantees a flat walkable floor channel along the cave spine, inward-facing

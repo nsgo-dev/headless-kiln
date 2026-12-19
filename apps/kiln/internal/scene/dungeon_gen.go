@@ -754,6 +754,27 @@ func detectASCIIRooms(g *dungeonGrid) []rect2i {
 	return rects
 }
 
+// DungeonPlan lays out the dungeon BuildDungeon would build from spec, an ASCII map (spec.MapText) or a BSP room-and-corridor layout (spec.Width, Depth, Rooms and Seed), without building its geometry: one row per line in BuildDungeon's tile characters, '#' wall, '.' floor, ' ' void and 'D', 'P', 'S', 'C', 'L' and '@' for the doors, pillars, stairs, chests, lights and player start, each row as wide as the widest.
+func DungeonPlan(spec DungeonSpec) ([]string, error) {
+	norm, err := resolveDungeonSpec(spec)
+	if err != nil {
+		return nil, err
+	}
+	var g *dungeonGrid
+	if norm.mapText != "" {
+		if g, err = parseDungeonASCII(norm.mapText); err != nil {
+			return nil, err
+		}
+	} else {
+		g, _ = generateProceduralDungeon(norm.width, norm.depth, norm.rooms, norm.seed)
+	}
+	rows := make([]string, g.rows)
+	for r := range g.rows {
+		rows[r] = string(g.cells[r])
+	}
+	return rows, nil
+}
+
 // BuildDungeon generates a deterministic 3D game dungeon from either an ASCII tilemap
 // (when spec.MapText is non-empty) or a procedural BSP room-and-corridor layout.
 // Geometry uses world-scale planar UVs (1 UV = 1m), named material slots
