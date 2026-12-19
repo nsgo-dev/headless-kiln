@@ -681,6 +681,8 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-tex-size N\|WxH` | `512` | procedural texture size N\|WxH in texels, each side a power of two in 64..4096 (needs -preset) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor |
+| `-toon` |  | -export: write toon materials of kiln's engine toon shaders (as kiln shader -engine writes them) for unity-urp, godot, unreal, binding each material's base colour, texture and toon look, instead of the engines' lit materials |
+| `-toon-pack dir` |  | -export -toon: kiln shader -type pack output dir whose toon ramp, rim LUT and parameters the toon materials use (default: the default pack's) |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in, keeping their textures/ and unity-\* subfolders (default Assets/Kiln/\<model>) |
 | `-unitypackage file` |  | -export unity-urp or unity-hdrp: also pack the Unity materials and the textures they sample, each with its .meta, into this .unitypackage file |
 
@@ -4076,7 +4078,7 @@ kiln skinbind [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln shader
 
-Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs).
+Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs) and the engine toon shaders that read them.
 
 ```sh
 kiln shader [flags]
@@ -4086,11 +4088,14 @@ kiln shader [flags]
 | --- | --- | --- |
 | `-2d` |  | enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift |
 | `-bands N` | `3` | toon-ramp cel band count N (2-8) |
+| `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal (comma-separated), each in \<out-dir>/\<engine> |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit-color #rrggbb` | `#f5efe6` | toon-ramp lit hex #rrggbb |
 | `-mid-color #rrggbb` | `#8a799e` | toon-ramp midtone hex #rrggbb |
 | `-o .png` |  | output .png file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut) |
 | `-out-dir directory` |  | output directory for pack (toon\_ramp.png, matcap.png, tam.png, rim\_lut.png, shader\_pack.json) or hatch (hatch\_0..3.png + tam.png) |
+| `-outline-color #rrggbb` | `#1a1426` | pack: toon shader outline hex #rrggbb (kiln\_outline\_color in shader\_pack.json) |
+| `-outline-width pixels` | `2` | pack: toon shader outline width in pixels at the render target's height, 0-64 (kiln\_outline\_width) |
 | `-pattern pattern` | `crosshatch` | seamless TAM hatch pattern: crosshatch, halftone, stipple, woodcut |
 | `-power N` | `3` | Fresnel rim exponent N (> 0) |
 | `-preset preset` | `clay` | matcap preset: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch |
