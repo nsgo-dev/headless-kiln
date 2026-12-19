@@ -122,7 +122,7 @@ func spriteshatterDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&opts.Pieces, "pieces", opts.Pieces, fmt.Sprintf("most `shards` (1-%d): one Voronoi seed each, fewer once empty cells drop and small ones merge", spriteshatter.MaxPieces))
 	fs.Int64Var(&opts.Seed, "seed", 0, "random `seed` of the seeds' placement; the same seed gives the same shards")
 	fs.Var(&impact, "impact", "gather seeds around this point, `x,y` pixels from the top left, so shards are small there, and fling shards away from it (default: they fly from the centre)")
-	fs.Float64Var(&opts.ImpactBias, "impact-bias", opts.ImpactBias, "share of seeds, `0-1`, drawn towards -impact")
+	fs.Float64Var(&opts.ImpactBias, "impact-bias", opts.ImpactBias, "`share` of seeds (0-1) drawn towards -impact")
 	fs.BoolVar(&opts.Radial, "radial", false, "cut like cracked glass instead: rings of spokes around -impact (or the centre)")
 	fs.Float64Var(&opts.MinArea, "min-area", opts.MinArea, "merge shards of fewer opaque `pixels` into a neighbour")
 	fs.Float64Var(&opts.Threshold, "threshold", opts.Threshold, "alpha `fraction` (0-1) a pixel must exceed to be inside a collider")

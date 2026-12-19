@@ -3300,6 +3300,23 @@ kiln spritephysics -in hero.png -atlas hero.json -tolerance 1.5 -engine unity,ph
 - Each engine gets its own axes: Godot a `.tscn` whose body holds a `CollisionPolygon2D` per outline (pieces for islands with holes, which its solid build mode cannot take, or for all with `-convex`), in pixels from the pivot, y down, the frames after the first disabled for an AnimationPlayer to switch; Unity a `.unity.json` and `KilnSpritePhysics.cs`, an editor script that sets the paths as each sprite's Custom Physics Shape through the Sprite Editor's data provider (package `com.unity.2d.sprite`; holes are paths of their own); Phaser PhysicsEditor's Matter.js JSON for `this.matter.add.sprite(x, y, key, frame, { shape })`, in pixels from the frame's top left, which Phaser positions by the centre of mass; Box2D a RUBE scene with a body per frame, in metres (`-ppu` pixels each) from the pivot, y up, counter-clockwise.
 - The pivot is the atlas's, or the frame's centre (where a centred Sprite2D draws), unless `-pivot x,y` gives fractions of the untrimmed frame from its top left.
 
+### Shattering sprites
+
+`kiln spriteshatter` breaks a sprite into Voronoi shards for breakable crates, glass and enemies, as Unity's Sprite Shatter assets and Houdini's 2D fracture do. Each shard is a trimmed PNG with its collider, mass and the direction it flies.
+
+```sh
+kiln spriteshatter crate.png -pieces 16 -seed 3 -o out/crate-shards -preview check.png
+kiln spriteshatter enemy.png -pieces 24 -impact 40,22 -min-area 24
+kiln spriteshatter window.png -pieces 30 -radial -impact 64,48
+```
+
+- Seeds land on opaque pixels, spread evenly or, with `-impact x,y`, `-impact-bias` of them drawn towards that point as `kiln fracture` does in 3D, so shards are small there. `-radial` lays them out instead in rings of spokes around the impact point (or the centre), so the cuts run out from it and around it as in cracked glass. One `-seed` always gives the same shards.
+- Each opaque pixel (alpha above 0) goes to the nearest seed, so the shards cover the sprite exactly and never share a pixel. Cells without an opaque pixel are dropped, and shards of fewer than `-min-area` pixels merge into the neighbour they share the longest border with, so `-pieces` is the most shards you get.
+- Colliders are the convex pieces of the outline `kiln spritephysics` traces (`-threshold`, `-tolerance`), cut by each shard's Voronoi cells and trimmed to its rectangle: a shard concave in the sprite's outline gets several pieces of at most 8 vertices, and no two shards' colliders overlap.
+- The output folder holds `shards/<name>.png`, `atlas.png` with every shard packed, and `shatter.json`. For each shard it gives the rectangle on the sprite (`x`, `y` is where its image goes to rebuild the sprite), the atlas `frame`, the `pivot` at its centre of mass (in pixels of the sprite, and as `pivotNorm` fractions of its rectangle), collider `pieces` in pixels from the pivot (y down, clockwise), `area` and `mass` (`-mass` shared by area), and `impulse`, the unit direction from the impact point (or the centre) to the pivot.
+- `-preview` draws the shards pushed outwards with their collider outlines and the impact point as a magenta cross.
+- There is no NSGo Game scene, because NSGo Game's `collider2d` has no polygon shape yet ([nsgo-game#4116](https://github.com/nsgo-dev/nsgo-game/issues/4116)).
+
 ### Sprites as 3D items
 
 `kiln extrude -image` turns a sprite into a held item or pickup, as Blockbench's Generate from image and Minecraft's item models do: a closed mesh textured with the sprite itself, cut out at `-alpha-cutoff` (glTF alphaMode MASK) and single-sided.

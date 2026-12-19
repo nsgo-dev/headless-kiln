@@ -10529,6 +10529,29 @@ kiln spritephysics [flags]
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity shapes and KilnSpritePhysics.cs into this .unitypackage file |
 
+## kiln spriteshatter
+
+Break a sprite into Voronoi shards for 2D destruction, spread evenly, gathered around an impact point or cut radially like glass, each a trimmed PNG with its offset, pivot, convex collider pieces, area-based mass and outward impulse, packed into an atlas with a JSON sidecar.
+
+```sh
+kiln spriteshatter [flags] <sprite.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-impact x,y` |  | gather seeds around this point, x,y pixels from the top left, so shards are small there, and fling shards away from it (default: they fly from the centre) |
+| `-impact-bias share` | `0.7` | share of seeds (0-1) drawn towards -impact |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mass mass` | `1` | the whole sprite's mass, shared between the shards by area |
+| `-min-area pixels` | `16` | merge shards of fewer opaque pixels into a neighbour |
+| `-o folder` |  | output folder for shards/\*.png, atlas.png and shatter.json (default \<sprite>-shatter) |
+| `-pieces shards` | `12` | most shards (1-512): one Voronoi seed each, fewer once empty cells drop and small ones merge |
+| `-preview file` |  | write a PNG file of the shards pushed outwards with their collider outlines |
+| `-radial` |  | cut like cracked glass instead: rings of spokes around -impact (or the centre) |
+| `-seed seed` |  | random seed of the seeds' placement; the same seed gives the same shards |
+| `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be inside a collider |
+| `-tolerance pixels` | `1` | farthest pixels a collider's outline may stray from the traced one |
+
 ## kiln rig2d
 
 Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file or guessed from the silhouette, and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds, Unity 2D Animation sprites and NSGo Game skeletal meshes, optionally with procedural idle, walk, run, jump, attack, hit and death clips.
