@@ -42,7 +42,7 @@ func newRetargetIK(o animcore.RetargetIK, sr, tr *anim3d.Rig, sMap, tMap *anim3d
 	ik.tHips = joint(tr, tMap, "Hips")
 	chain := func(prefix, upper, lower, end string) (int, animcore.RigIKLeg) {
 		s := joint(sr, sMap, prefix+end)
-		leg := resolveRigIKLeg(ik.dst, joint(tr, tMap, prefix+upper), joint(tr, tMap, prefix+lower), joint(tr, tMap, prefix+end))
+		leg := ResolveRigIKLeg(ik.dst, joint(tr, tMap, prefix+upper), joint(tr, tMap, prefix+lower), joint(tr, tMap, prefix+end))
 		if s < 0 {
 			leg.Valid = false
 		}
@@ -231,7 +231,7 @@ func (ik *retargetIKRigs) holdHands(frames [][]math3d.Transform, srcG [][]math3d
 			if bend.LenSq() < 1e-10 {
 				bend = math3d.Vec3{Z: -1}
 			}
-			solveTwoBoneChain(ik.dst, frames[k], arm, goals[i].Pos, e.Add(bend.Norm().Scale(arm.Length)), goals[i].Rot.Norm())
+			SolveTwoBoneChain(ik.dst, frames[k], arm, goals[i].Pos, e.Add(bend.Norm().Scale(arm.Length)), goals[i].Rot.Norm())
 		}
 		g = ik.dst.Globals(frames[k])
 		for i, side := range ik.ikHands {
