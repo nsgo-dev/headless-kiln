@@ -60,11 +60,11 @@ func TestSmearCLIStretchRoundTrip(t *testing.T) {
 	dir, rig, thr := smearRig(t)
 	out := filepath.Join(dir, "stretch.glb")
 	r := runSmear(t, rig, "-threshold", clitest2.Ftoa(thr), "-fps", "12", "-o", out)
-	if len(r.Smeared) == 0 || r.Morphs != len(r.Smeared) || len(r.Drawables) == 0 || r.Smeared[0].Frame == 0 {
+	if len(r.Smeared) == 0 || r.Morphs == 0 || r.Morphs > len(r.Smeared) || len(r.Drawables) == 0 || r.Smeared[0].Frame == 0 {
 		t.Fatalf("report %+v", r.Report)
 	}
 
-	// The file carries the targets Apply writes and its clip turns each frame's on at that frame.
+	// The file carries the targets Apply writes and its clip turns the target each frame plays on at that frame, at the frame's weight.
 	want, _, err := climesh.LoadMeshInput(rig)
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +104,10 @@ func TestSmearCLIStretchRoundTrip(t *testing.T) {
 				}
 			}
 		}
-		first := len(names) - r.Morphs
+		first := slices.IndexFunc(names, func(n string) bool { return strings.HasPrefix(n, "attack_smear_") })
+		if first < 0 {
+			continue
+		}
 		var ch *scenemodel.GLBChannel
 		var times []float32
 		for _, mc := range clips {
@@ -118,14 +121,18 @@ func TestSmearCLIStretchRoundTrip(t *testing.T) {
 		if ch == nil {
 			t.Fatalf("%s: attack has no weights channel", wd.Object)
 		}
-		for i, f := range r.Smeared {
+		for _, f := range r.Smeared {
 			k := slices.IndexFunc(times, func(x float32) bool { return math.Abs(float64(x)-f.Time) < 1e-5 })
 			if k < 0 {
 				t.Fatalf("no key at frame %d (%v s)", f.Frame, f.Time)
 			}
 			for j, w := range ch.Weights[k][first:] {
-				if (j == i) != (w == 1) || (j != i && w != 0) {
-					t.Fatalf("%s at %v s: smear weights %v, want target %d on", wd.Object, f.Time, ch.Weights[k][first:], i)
+				want := 0.0
+				if names[first+j] == f.Morph {
+					want = f.Weight
+				}
+				if math.Abs(float64(w)-want) > 1e-6 {
+					t.Fatalf("%s at %v s: smear weights %v, want %s at %v", wd.Object, f.Time, ch.Weights[k][first:], f.Morph, f.Weight)
 				}
 			}
 		}
@@ -141,6 +148,13 @@ func TestSmearCLIStretchRoundTrip(t *testing.T) {
 	b, _ := os.ReadFile(again)
 	if !bytes.Equal(a, b) {
 		t.Fatal("two bakes differ")
+	}
+
+	if r.Morphs > 1 {
+		capped := runSmear(t, rig, "-threshold", clitest2.Ftoa(thr), "-fps", "12", "-max-targets", "1", "-o", filepath.Join(dir, "capped.glb"))
+		if capped.Morphs != 1 || len(capped.Dropped) == 0 || len(capped.Smeared)+len(capped.Dropped) != len(r.Smeared) {
+			t.Fatalf("-max-targets 1: %+v", capped.Report)
+		}
 	}
 
 	arm := runSmear(t, rig, "-threshold", clitest2.Ftoa(thr), "-fps", "12", "-bones", "upperarm_r", "-o", filepath.Join(dir, "arm.glb"))
@@ -226,6 +240,7 @@ func TestSmearCLIUsageErrors(t *testing.T) {
 		{[]string{"a.glb", "-style", "ghosts", "-ghosts", "9"}, "-ghosts"},
 		{[]string{"a.glb", "-style", "ghosts", "-ghost-opacity", "1.5"}, "-ghost-opacity"},
 		{[]string{"a.glb", "-o", "x.fbx"}, ".glb"},
+		{[]string{"a.glb", "-max-targets", "-1"}, "-max-targets"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append([]string{"smear"}, tc.args...)...)
 		if code != clicore.ExitUsage || !strings.Contains(stderr, tc.want) {

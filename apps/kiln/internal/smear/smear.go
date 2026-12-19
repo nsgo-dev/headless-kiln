@@ -60,6 +60,8 @@ type Options struct {
 	GhostOpacity float64
 	// Bones, when set, limits the smear to the vertices these nodes and their descendants weigh: a skinned vertex by the share of its weights on them, a rigid part wholly when its node is under one.
 	Bones []string
+	// MaxTargets, when above 0, caps the morph targets the smear adds, keeping the strongest and dropping the frames that would play the others.
+	MaxTargets int
 }
 
 // Frame is one smeared frame.
@@ -68,7 +70,9 @@ type Frame struct {
 	Time     float64 `json:"time"`
 	Vertices int     `json:"vertices"`
 	MaxSpeed float64 `json:"maxSpeed"`
-	Morph    string  `json:"morph"`
+	// Morph is the target the frame plays at Weight: frames whose smears are scaled copies of one shape share its target, named after the first of them.
+	Morph  string  `json:"morph,omitempty"`
+	Weight float64 `json:"weight,omitempty"`
 }
 
 // Report says what Apply baked.
@@ -81,7 +85,9 @@ type Report struct {
 	Vertices int     `json:"vertices"`
 	MaxSpeed float64 `json:"maxSpeed"`
 	Smeared  []Frame `json:"smeared"`
-	// Morphs is the number of morph targets added to each smeared drawable, one per smeared frame.
+	// Dropped lists the frames that would smear but whose targets MaxTargets left out, weakest first out.
+	Dropped []Frame `json:"dropped,omitempty"`
+	// Morphs is the number of distinct morph targets the smeared frames play; a drawable carries only those that move it.
 	Morphs int `json:"morphs"`
 	// Drawables names the drawables that gained stretch targets; GhostNode the node StyleGhosts added and Triangles the triangles each of its copies draws.
 	Drawables []string `json:"drawables,omitempty"`
@@ -136,6 +142,8 @@ func (o *Options) Validate() error {
 		return fmt.Errorf("smear: ghosts must be 1 to %d, got %d", MaxGhosts, o.Ghosts)
 	case !(o.GhostOpacity > 0) || o.GhostOpacity > 1:
 		return fmt.Errorf("smear: ghost opacity must be above 0 and at most 1, got %v", o.GhostOpacity)
+	case o.MaxTargets < 0:
+		return fmt.Errorf("smear: max targets must be 0 (no limit) or more, got %d", o.MaxTargets)
 	}
 	return nil
 }
@@ -181,23 +189,22 @@ func Apply(b *scenemodel.Built, o Options) (Report, []scenemodel.GLBAnimation, e
 		return rep, nil, err
 	}
 
-	var added []*scenemodel.Drawable
-	var smeared []int
+	var plays []play
+	var carriers []carrier
 	switch o.Style {
 	case StyleStretch:
-		smeared, added, err = stretch(parts, times, o, &rep)
+		plays, carriers, err = stretch(parts, times, o, &rep)
 	default:
-		smeared, added, err = ghosts(b, parts, times, o, &rep)
+		plays, carriers, err = ghosts(b, parts, times, o, &rep)
 	}
 	if err != nil {
 		return rep, nil, err
 	}
-	if len(smeared) == 0 {
+	if len(plays) == 0 {
 		rep.Warnings = append(rep.Warnings, fmt.Sprintf("no vertex moves faster than %g m/s (the fastest moves %.3g m/s): nothing is smeared; lower -threshold", o.Threshold, rep.MaxSpeed))
 		return rep, animations(clips), nil
 	}
-	rep.Morphs = len(smeared)
-	return rep, playSmears(clips, clip, times, smeared, added), nil
+	return rep, playSmears(clips, clip, times, plays, carriers), nil
 }
 
 func animations(clips []scenefbx.ModelClip) []scenemodel.GLBAnimation {
@@ -492,14 +499,65 @@ func frameMaxSpeed(parts []*part, times []float64, k int, rep *Report) float64 {
 	return fastest
 }
 
-// stretch writes one morph target per smeared frame onto every drawable that smears, moving each fast vertex whose normal faces away from its motion back along its path, by up to Length frames where it faces straight back.
-func stretch(parts []*part, times []float64, o Options, rep *Report) ([]int, []*scenemodel.Drawable, error) {
-	// deltas[k][part] holds frame k's morph deltas in each part's own space, nil where nothing moves.
-	deltas := make([][][]math3d.Vec3, len(times))
-	var smeared []int
+// stretch writes the smeared frames' morph targets onto the drawables they move, moving each fast vertex whose normal faces away from its motion back along its path, by up to Length frames where it faces straight back.
+func stretch(parts []*part, times []float64, o Options, rep *Report) ([]play, []carrier, error) {
+	cand, frames := stretchFrames(parts, times, o, rep)
+	if len(frames) == 0 {
+		return nil, nil, nil
+	}
+	targets, names, plays := settle(rep, "smear", cand, frames, o.MaxTargets)
+	var carriers []carrier
+	for t, td := range targets {
+		for pi, dl := range td.pos {
+			if dl == nil {
+				continue
+			}
+			ci := slices.IndexFunc(carriers, func(c carrier) bool { return c.d == parts[pi].d })
+			if ci < 0 {
+				carriers = append(carriers, carrier{d: parts[pi].d, at: slices.Repeat([]int{-1}, len(targets))})
+				ci = len(carriers) - 1
+			}
+			if c := &carriers[ci]; c.at[t] < 0 {
+				c.at[t] = c.n
+				c.n++
+			}
+		}
+	}
+	for _, c := range carriers {
+		d := c.d
+		news := make([][]scenemodel.MorphTarget, len(d.Parts))
+		for pi := range d.Parts {
+			n := len(d.Parts[pi].Mesh.Positions)
+			for t, td := range targets {
+				if c.at[t] < 0 {
+					continue
+				}
+				mt := scenemodel.MorphTarget{Name: names[t], Positions: make([]math3d.Vec3, n)}
+				for i, p := range parts {
+					if p.d == d && p.pi == pi && td.pos[i] != nil {
+						copy(mt.Positions, td.pos[i])
+					}
+				}
+				news[pi] = append(news[pi], mt)
+			}
+		}
+		if err := appendTargets(d, news); err != nil {
+			return nil, nil, err
+		}
+		rep.Drawables = append(rep.Drawables, label(d))
+	}
+	return plays, carriers, nil
+}
+
+// stretchFrames returns the frames that stretch, each with its deltas in its parts' own space, and records the clip's fastest speed in rep.
+func stretchFrames(parts []*part, times []float64, o Options, rep *Report) ([]Frame, []deltas) {
+	var cand []Frame
+	var frames []deltas
 	for k := 1; k < len(times); k++ {
 		fastest := frameMaxSpeed(parts, times, k, rep)
 		count := 0
+		// d holds frame k's morph deltas in each part's own space, nil where nothing moves.
+		d := deltas{pos: make([][]math3d.Vec3, len(parts))}
 		for pi, p := range parts {
 			for v := range p.mask {
 				f, vel, sp := p.strength(times, k, v, o.Threshold)
@@ -511,62 +569,64 @@ func stretch(parts []*part, times []float64, o Options, rep *Report) ([]int, []*
 					continue
 				}
 				disp := p.past(k, v, float64(f*min(trail, 1))*o.Length).Sub(p.pos[k][v])
-				if disp.LenSq() == 0 {
+				local := p.inv[k][v].MulVec3(disp)
+				if float64(local.Len()) < Epsilon {
 					continue
 				}
-				if deltas[k] == nil {
-					deltas[k] = make([][]math3d.Vec3, len(parts))
+				if d.pos[pi] == nil {
+					d.pos[pi] = make([]math3d.Vec3, len(p.mask))
 				}
-				if deltas[k][pi] == nil {
-					deltas[k][pi] = make([]math3d.Vec3, len(p.mask))
-				}
-				deltas[k][pi][v] = p.inv[k][v].MulVec3(disp)
+				d.pos[pi][v] = local
 				count++
 			}
 		}
 		if count > 0 {
-			smeared = append(smeared, k)
-			rep.Smeared = append(rep.Smeared, Frame{Frame: k, Time: round6(times[k]), Vertices: count, MaxSpeed: round6(fastest), Morph: morphName(rep.Clip, "smear", k)})
+			frames = append(frames, d)
+			cand = append(cand, Frame{Frame: k, Time: round6(times[k]), Vertices: count, MaxSpeed: round6(fastest)})
 		}
 	}
 	rep.MaxSpeed = round6(rep.MaxSpeed)
-	if len(smeared) == 0 {
-		return nil, nil, nil
-	}
-	moves := map[*scenemodel.Drawable]bool{}
-	var drawables []*scenemodel.Drawable
-	for _, k := range smeared {
-		for pi, dl := range deltas[k] {
-			if d := parts[pi].d; dl != nil && !moves[d] {
-				moves[d] = true
-				drawables = append(drawables, d)
-			}
+	return cand, frames
+}
+
+// carrier is a drawable that carries smear targets: at[t] is target t's index among the smear targets it carries, -1 where it lacks it, and n how many it carries.
+type carrier struct {
+	d  *scenemodel.Drawable
+	at []int
+	n  int
+}
+
+// settle compacts the deltas of the frames cand describes into shared targets, fills rep's Smeared, Dropped, Morphs and budget warning, and returns the targets, their names and each kept frame's play.
+func settle(rep *Report, tag string, cand []Frame, frames []deltas, budget int) ([]deltas, []string, []play) {
+	targets, uses := compact(frames, budget)
+	names := make([]string, len(targets))
+	var plays []play
+	for i, f := range cand {
+		u := uses[i]
+		if u.t < 0 {
+			rep.Dropped = append(rep.Dropped, f)
+			continue
 		}
-	}
-	for _, d := range drawables {
-		news := make([][]scenemodel.MorphTarget, len(d.Parts))
-		for pi := range d.Parts {
-			n := len(d.Parts[pi].Mesh.Positions)
-			for _, k := range smeared {
-				mt := scenemodel.MorphTarget{Name: morphName(rep.Clip, "smear", k), Positions: make([]math3d.Vec3, n)}
-				for i, p := range parts {
-					if p.d == d && p.pi == pi && deltas[k][i] != nil {
-						copy(mt.Positions, deltas[k][i])
-					}
-				}
-				news[pi] = append(news[pi], mt)
-			}
+		if names[u.t] == "" {
+			names[u.t] = morphName(rep.Clip, tag, f.Frame)
 		}
-		if err := appendTargets(d, news); err != nil {
-			return nil, nil, err
-		}
-		rep.Drawables = append(rep.Drawables, label(d))
+		f.Morph, f.Weight = names[u.t], round6(float64(u.w))
+		rep.Smeared = append(rep.Smeared, f)
+		plays = append(plays, play{k: f.Frame, t: u.t, w: u.w})
 	}
-	return smeared, drawables, nil
+	rep.Morphs = len(targets)
+	if len(rep.Dropped) > 0 {
+		ks := make([]int, len(rep.Dropped))
+		for i, f := range rep.Dropped {
+			ks[i] = f.Frame
+		}
+		rep.Warnings = append(rep.Warnings, fmt.Sprintf("-max-targets %d dropped the smear of %d frames %v, whose targets were the weakest", budget, len(ks), ks))
+	}
+	return targets, names, plays
 }
 
 // ghosts adds a node drawing Ghosts translucent copies of every triangle that is fast on some frame, collapsed to a point at rest, with one morph target per smeared frame placing copy i where the triangle was i*Length/Ghosts frames before, scaled by how fast its corners move.
-func ghosts(b *scenemodel.Built, parts []*part, times []float64, o Options, rep *Report) ([]int, []*scenemodel.Drawable, error) {
+func ghosts(b *scenemodel.Built, parts []*part, times []float64, o Options, rep *Report) ([]play, []carrier, error) {
 	name := rep.Clip + "_smear_ghosts"
 	for _, root := range sortedLayers(b) {
 		dup := false
@@ -583,6 +643,7 @@ func ghosts(b *scenemodel.Built, parts []*part, times []float64, o Options, rep 
 		ever[pi] = make([]bool, len(p.d.Parts[p.pi].Mesh.Indices)/3)
 	}
 	var smeared []int
+	var cand []Frame
 	for k := 1; k < len(times); k++ {
 		fastest := frameMaxSpeed(parts, times, k, rep)
 		on[k] = make([][]bool, len(parts))
@@ -605,7 +666,7 @@ func ghosts(b *scenemodel.Built, parts []*part, times []float64, o Options, rep 
 		}
 		if tris > 0 {
 			smeared = append(smeared, k)
-			rep.Smeared = append(rep.Smeared, Frame{Frame: k, Time: round6(times[k]), Vertices: 3 * tris, MaxSpeed: round6(fastest), Morph: morphName(rep.Clip, "ghost", k)})
+			cand = append(cand, Frame{Frame: k, Time: round6(times[k]), Vertices: 3 * tris, MaxSpeed: round6(fastest)})
 		}
 	}
 	rep.MaxSpeed = round6(rep.MaxSpeed)
@@ -645,7 +706,8 @@ func ghosts(b *scenemodel.Built, parts []*part, times []float64, o Options, rep 
 		}
 	}
 	gd := &scenemodel.Drawable{Node: node, Object: name}
-	var targets [][]scenemodel.MorphTarget
+	// frames[i] holds smeared frame i's deltas on each copy, a slot per part of gd.
+	frames := make([]deltas, len(smeared))
 	bounds := math3d.AABBEmpty()
 	up := math3d.Vec3{Y: 1}
 	mats := map[[2]uint32]uint32{}
@@ -697,9 +759,8 @@ func ghosts(b *scenemodel.Built, parts []*part, times []float64, o Options, rep 
 			gm.LinearColors = colors
 			ghost := scenemodel.Part{Mesh: gm, VertexColors: colors, MeshID: meshID, Material: ghostMaterial(src.Material, src.MaterialID, g, o), MaterialID: mats[key]}
 			back := o.Length * float64(g) / float64(o.Ghosts)
-			var ts []scenemodel.MorphTarget
-			for _, k := range smeared {
-				mt := scenemodel.MorphTarget{Name: morphName(rep.Clip, "ghost", k), Positions: make([]math3d.Vec3, len(rest)), Normals: make([]math3d.Vec3, len(rest))}
+			for fi, k := range smeared {
+				mt := scenemodel.MorphTarget{Positions: make([]math3d.Vec3, len(rest)), Normals: make([]math3d.Vec3, len(rest))}
 				for i, t := range tris {
 					if !on[k][pi][t] {
 						continue
@@ -713,12 +774,18 @@ func ghosts(b *scenemodel.Built, parts []*part, times []float64, o Options, rep 
 						}
 					}
 				}
-				ts = append(ts, mt)
+				frames[fi].pos, frames[fi].nrm = append(frames[fi].pos, mt.Positions), append(frames[fi].nrm, mt.Normals)
 			}
 			gd.Parts = append(gd.Parts, ghost)
-			targets = append(targets, ts)
 		}
 		rep.Triangles += len(tris)
+	}
+	kept, names, plays := settle(rep, "ghost", cand, frames, o.MaxTargets)
+	targets := make([][]scenemodel.MorphTarget, len(gd.Parts))
+	for pi := range targets {
+		for t, td := range kept {
+			targets[pi] = append(targets[pi], scenemodel.MorphTarget{Name: names[t], Positions: td.pos[pi], Normals: td.nrm[pi]})
+		}
 	}
 	// Two still, collapsed triangles at the corners of everywhere the copies go make every copy's rest bounds hold them, so neither an engine nor kiln's occlusion culling drops a copy by its collapsed rest shape.
 	anchor := []math3d.Vec3{bounds.Min, bounds.Min, bounds.Min, bounds.Max, bounds.Max, bounds.Max}
@@ -754,7 +821,11 @@ func ghosts(b *scenemodel.Built, parts []*part, times []float64, o Options, rep 
 	b.Meshes = max(b.Meshes, int(meshID))
 	b.Materials += len(mats)
 	rep.GhostNode = name
-	return smeared, []*scenemodel.Drawable{gd}, nil
+	at := make([]int, len(kept))
+	for t := range at {
+		at[t] = t
+	}
+	return plays, []carrier{{d: gd, at: at, n: len(kept)}}, nil
 }
 
 // ghostMaterial is m blended at copy g's opacity, without the maps and outline that need tangents or would outline every copy.
@@ -807,26 +878,22 @@ func appendTargets(d *scenemodel.Drawable, news [][]scenemodel.MorphTarget) erro
 	return d.SetMorphWeights(weights)
 }
 
-// playSmears returns the clips with clip resampled on its keys and the frame times, its weights on each of drawables turning the smear target of a frame fully on at that frame, and the other clips' weights of those drawables padded with zeros.
-func playSmears(clips []scenefbx.ModelClip, clip string, times []float64, smeared []int, drawables []*scenemodel.Drawable) []scenemodel.GLBAnimation {
-	slot := make([]int, len(times))
-	for i := range slot {
-		slot[i] = -1
+// playSmears returns the clips with clip resampled on its keys and the frame times, its weights on each carrier turning the target a frame plays on at that frame, at the frame's weight, and the other clips' weights of the carriers padded with zeros.
+func playSmears(clips []scenefbx.ModelClip, clip string, times []float64, plays []play, carriers []carrier) []scenemodel.GLBAnimation {
+	at := make([]*play, len(times))
+	for i := range plays {
+		at[plays[i].k] = &plays[i]
 	}
-	for i, k := range smeared {
-		slot[k] = i
-	}
-	n := len(smeared)
 	out := make([]scenemodel.GLBAnimation, 0, len(clips))
 	for _, mc := range clips {
 		a := mc.Animation
 		if a.Name != clip {
 			for ci := range a.Channels {
 				ch := &a.Channels[ci]
-				for _, d := range drawables {
-					if ch.Path == scenemodel.GLBPathWeights && ch.Node == d.Node {
+				for _, c := range carriers {
+					if ch.Path == scenemodel.GLBPathWeights && ch.Node == c.d.Node {
 						for k := range ch.Weights {
-							ch.Weights[k] = append(ch.Weights[k], make([]float32, n)...)
+							ch.Weights[k] = append(ch.Weights[k], make([]float32, c.n)...)
 						}
 					}
 				}
@@ -841,13 +908,14 @@ func playSmears(clips []scenefbx.ModelClip, clip string, times []float64, smeare
 		slices.Sort(keys)
 		keys = slices.CompactFunc(keys, func(x, y float32) bool { return math.Abs(float64(x-y)) < 1e-6 })
 		a = resample(a, keys)
-		for _, d := range drawables {
+		for _, c := range carriers {
+			d := c.d
 			ci := slices.IndexFunc(a.Channels, func(ch scenemodel.GLBChannel) bool {
 				return ch.Path == scenemodel.GLBPathWeights && ch.Node == d.Node
 			})
 			if ci < 0 {
 				base := d.MorphWeights()
-				base = base[:len(base)-n]
+				base = base[:len(base)-c.n]
 				ch := scenemodel.GLBChannel{Node: d.Node, NodeName: d.Node.Name, Path: scenemodel.GLBPathWeights, Weights: make([][]float32, len(keys))}
 				for k := range keys {
 					ch.Weights[k] = slices.Clone(base)
@@ -857,14 +925,14 @@ func playSmears(clips []scenefbx.ModelClip, clip string, times []float64, smeare
 			}
 			ch := &a.Channels[ci]
 			for k, t := range keys {
-				w := make([]float32, n)
+				w := make([]float32, c.n)
 				j, f := locate(times, float64(t))
-				if s := slot[j]; s >= 0 {
-					w[s] += float32(1 - f)
-				}
-				if j+1 < len(times) {
-					if s := slot[j+1]; s >= 0 {
-						w[s] += float32(f)
+				for i, share := range [2]float64{1 - f, f} {
+					if j+i >= len(times) || at[j+i] == nil {
+						continue
+					}
+					if l := c.at[at[j+i].t]; l >= 0 {
+						w[l] += at[j+i].w * float32(share)
 					}
 				}
 				ch.Weights[k] = append(ch.Weights[k], w...)

@@ -36,7 +36,7 @@ type SmearResult struct {
 func defineSmear(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		clip, style, bones, out string
-		fps, ghosts             int
+		fps, ghosts, maxTargets int
 		threshold, length, opac float64
 		asJSON                  bool
 	)
@@ -47,6 +47,7 @@ func defineSmear(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.IntVar(&fps, "fps", smear.DefaultFPS, "frame `rate` velocities are measured and smear targets baked at, 1 to 240; match the sprite sheet's or the game's animation rate")
 	fs.IntVar(&ghosts, "ghosts", smear.DefaultGhosts, fmt.Sprintf("-style ghosts: number of `copies`, 1 to %d, spread evenly over -length", smear.MaxGhosts))
 	fs.Float64Var(&opac, "ghost-opacity", smear.DefaultGhostOpacity, "-style ghosts: `opacity` of the nearest copy, in (0, 1]; each further copy fades by 1/-ghosts of it")
+	fs.IntVar(&maxTargets, "max-targets", 0, "keep at most `n` smear morph targets, the strongest, dropping the frames that would play the others (default 0, no limit)")
 	fs.StringVar(&bones, "bones", "", "comma-separated bone or node `names` whose vertices may smear, with their descendants (default every vertex)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-smear.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -75,6 +76,8 @@ func defineSmear(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-ghosts must be 1 to %d, got %d", smear.MaxGhosts, ghosts)
 		case !(opac > 0) || opac > 1:
 			return clicore.Usagef("-ghost-opacity must be above 0 and at most 1, got %v", opac)
+		case maxTargets < 0:
+			return clicore.Usagef("-max-targets must be 0 (no limit) or more, got %d", maxTargets)
 		}
 
 		inPath := args[0]
@@ -98,7 +101,7 @@ func defineSmear(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
-		rep, anims, err := smear.Apply(sc.Built, smear.Options{Clip: clip, FPS: fps, Threshold: threshold, Length: length, Style: st, Ghosts: ghosts, GhostOpacity: opac, Bones: clicore.SplitClipList(bones)})
+		rep, anims, err := smear.Apply(sc.Built, smear.Options{Clip: clip, FPS: fps, Threshold: threshold, Length: length, Style: st, Ghosts: ghosts, GhostOpacity: opac, Bones: clicore.SplitClipList(bones), MaxTargets: maxTargets})
 		doc.Report = rep
 		if err != nil {
 			doc.Error = err.Error()

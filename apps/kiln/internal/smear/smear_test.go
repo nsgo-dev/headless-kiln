@@ -98,6 +98,22 @@ func apply(t *testing.T, b *scenemodel.Built, o Options) (Report, []scenemodel.G
 	return rep, anims
 }
 
+// played returns the deltas frame f plays on part pi of d: its target's, scaled by its weight.
+func played(t *testing.T, d *scenemodel.Drawable, pi int, f Frame) []math3d.Vec3 {
+	t.Helper()
+	for _, mt := range d.MorphTargets(pi) {
+		if mt.Name == f.Morph {
+			out := make([]math3d.Vec3, len(mt.Positions))
+			for v, x := range mt.Positions {
+				out[v] = x.Scale(float32(f.Weight))
+			}
+			return out
+		}
+	}
+	t.Fatalf("%s has no target %q for frame %d", d.Object, f.Morph, f.Frame)
+	return nil
+}
+
 func TestNoSmearBelowThreshold(t *testing.T) {
 	for _, tc := range []struct {
 		clip      string
@@ -132,8 +148,8 @@ func TestNoSmearBelowThreshold(t *testing.T) {
 func TestStretchTrailsOppositeVelocity(t *testing.T) {
 	b := fixture(t)
 	rep, anims := apply(t, b, Options{Clip: "swing", FPS: 10, Threshold: 1, Length: 2})
-	// 3 m/s is past twice the threshold, so every frame after the first smears fully, 2 frames of 0.3 m back.
-	if rep.Frames != 11 || len(rep.Smeared) != 10 || rep.Morphs != 10 || math.Abs(rep.MaxSpeed-3) > 1e-4 || len(rep.Drawables) != 1 || rep.Drawables[0] != "blade" {
+	// 3 m/s is past twice the threshold, so every frame after the first smears fully, 2 frames of 0.3 m back; the first reaches only 0.3 m, held at frame 0, so all ten share one target, the first at half weight.
+	if rep.Frames != 11 || len(rep.Smeared) != 10 || rep.Morphs != 1 || math.Abs(rep.MaxSpeed-3) > 1e-4 || len(rep.Drawables) != 1 || rep.Drawables[0] != "blade" {
 		t.Fatalf("report %+v", rep)
 	}
 	blade, anchor := b.Drawables[0], b.Drawables[1]
@@ -141,17 +157,16 @@ func TestStretchTrailsOppositeVelocity(t *testing.T) {
 		t.Fatalf("the still anchor gained targets %q", anchor.MorphTargetNames())
 	}
 	mesh := blade.Parts[0].Mesh
-	targets := blade.MorphTargets(0)
 	vel := math3d.Vec3{X: 3}
-	for i, f := range rep.Smeared {
+	for _, f := range rep.Smeared {
 		want := float32(0.6)
 		if f.Frame == 1 {
 			want = 0.3 // held at frame 0
 		}
-		if targets[i].Name != f.Morph || f.Vertices != 4 {
-			t.Fatalf("frame %+v: target %q", f, targets[i].Name)
+		if f.Morph != "swing_smear_001" || f.Vertices != 4 {
+			t.Fatalf("frame %+v", f)
 		}
-		for v, d := range targets[i].Positions {
+		for v, d := range played(t, blade, 0, f) {
 			n := mesh.Normals[v]
 			if n.X < 0 {
 				if math.Abs(float64(d.X+want)) > 1e-5 || d.Y != 0 || d.Z != 0 {
@@ -183,14 +198,12 @@ func TestStretchTrailsOppositeVelocity(t *testing.T) {
 		t.Fatalf("swing: %d keys, weights %v", len(swing.Times), ch)
 	}
 	for k, w := range ch.Weights {
-		for i := range w {
-			want := float32(0)
-			if i == k-1 {
-				want = 1
-			}
-			if w[i] != want {
-				t.Fatalf("key %d (t=%v) weights %v", k, swing.Times[k], w)
-			}
+		want := float32(0)
+		if k > 0 {
+			want = float32(rep.Smeared[k-1].Weight)
+		}
+		if len(w) != 1 || math.Abs(float64(w[0]-want)) > 1e-6 {
+			t.Fatalf("key %d (t=%v) weights %v, want [%v]", k, swing.Times[k], w, want)
 		}
 	}
 	if tr := swing.Channels[0]; tr.Path != scenemodel.GLBPathTranslation || math.Abs(float64(tr.Translations[4].X)-1.2) > 1e-5 {
@@ -206,7 +219,7 @@ func TestStretchBoneFilterAndRamp(t *testing.T) {
 	if rep.Vertices != 24 || len(rep.Smeared) != 10 {
 		t.Fatalf("report %+v", rep)
 	}
-	d := b.Drawables[0].MorphTargets(0)[5].Positions
+	d := played(t, b.Drawables[0], 0, rep.Smeared[5])
 	want := float32(-2.0 / 3 * 0.2)
 	for v, n := range b.Drawables[0].Parts[0].Mesh.Normals {
 		if n.X < 0 && math.Abs(float64(d[v].X-want)) > 1e-5 {
