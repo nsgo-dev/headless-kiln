@@ -1,0 +1,242 @@
+package cli
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+)
+
+func runPathexport(t *testing.T, args ...string) pathexportResult {
+	t.Helper()
+	code, stdout, stderr := runApp(t, nil, append([]string{"pathexport"}, append(args, "-json")...)...)
+	if code != ExitOK {
+		t.Fatalf("pathexport %v: exit %d: %s %s", args, code, stdout, stderr)
+	}
+	var doc pathexportResult
+	decodeOne(t, stdout, &doc)
+	if !doc.OK || doc.Command != "pathexport" {
+		t.Fatalf("envelope %+v", doc)
+	}
+	return doc
+}
+
+func readJSONFile(t *testing.T, path string, v any) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+}
+
+func TestPathexportCurveAllEngines(t *testing.T) {
+	dir := t.TempDir()
+	curve := filepath.Join(dir, "rail.curve.yaml")
+	if err := os.WriteFile(curve, []byte("spline: catmull-rom\nprofile: rect\nwidth: 0.4\npoints:\n  - [0, 1, 0]\n  - {pos: [4, 1.5, 1], tilt: 30}\n  - [8, 1, 0]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out")
+	doc := runPathexport(t, curve, "-out-dir", out)
+	if doc.From != "curve" || doc.Name != "rail" || len(doc.Paths) != 1 || doc.Paths[0].Points != 3 || doc.Paths[0].Length < 8 {
+		t.Fatalf("result %+v", doc)
+	}
+	var names []string
+	for _, f := range doc.Files {
+		names = append(names, filepath.Base(f))
+	}
+	if got := strings.Join(names, " "); got != "rail.paths.tscn rail.paths.unity.json rail.paths.unity.cs rail.paths.unreal.json rail.paths.unreal.py rail.paths.scene.yaml" {
+		t.Fatalf("files %s", got)
+	}
+	tscn, err := os.ReadFile(filepath.Join(out, "rail.paths.tscn"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tscn), `[node name="rail" type="Path3D" parent="."]`) || !strings.Contains(string(tscn), "metadata/point_width = PackedFloat32Array(0.4, 0.4, 0.4)") {
+		t.Fatalf("godot scene:\n%s", tscn)
+	}
+	raw, err := os.ReadFile(filepath.Join(out, "rail.paths.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sd, err := sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: "rail.paths.scene.yaml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := sd.Layers[0].Objects[0].Path3D; p == nil || len(p.Points) != 3 || math.Abs(float64(p.Points[1].Tilt)-30) > 0.5 {
+		t.Fatalf("nsgo path3d %+v", p)
+	}
+}
+
+func TestPathexportTrackWaypoints(t *testing.T) {
+	dir := t.TempDir()
+	wp := filepath.Join(dir, "gp.json")
+	if code, stdout, stderr := runApp(t, nil, "track", "-layout", "oval", "-samples", "64", "-bank", "12", "-waypoints", wp, "-o", filepath.Join(dir, "gp.glb")); code != ExitOK {
+		t.Fatalf("track: exit %d: %s %s", code, stdout, stderr)
+	}
+	out := filepath.Join(dir, "out")
+	doc := runPathexport(t, wp, "-engine", "unity,unreal", "-out-dir", out)
+	if doc.From != "track" || len(doc.Paths) != 1 || !doc.Paths[0].Closed || doc.Paths[0].Points != 64 || len(doc.Files) != 4 {
+		t.Fatalf("result %+v", doc)
+	}
+	var u struct {
+		Splines []struct {
+			Closed bool `json:"closed"`
+			Data   []struct {
+				Key    string    `json:"key"`
+				Values []float64 `json:"values"`
+			} `json:"data"`
+		} `json:"splines"`
+	}
+	readJSONFile(t, filepath.Join(out, "gp.paths.unity.json"), &u)
+	keys := ""
+	for _, d := range u.Splines[0].Data {
+		keys += d.Key + " "
+		if len(d.Values) != 64 {
+			t.Fatalf("%s has %d values", d.Key, len(d.Values))
+		}
+	}
+	if keys != "width scale bank checkpoint speedFraction " {
+		t.Fatalf("unity data keys %q", keys)
+	}
+}
+
+func TestPathexportLaneGraph(t *testing.T) {
+	dir := t.TempDir()
+	net := filepath.Join(dir, "town.roadnet.yaml")
+	if err := os.WriteFile(net, []byte(roadnetTestFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	graph := filepath.Join(dir, "town.lanes.json")
+	if code, stdout, stderr := runApp(t, nil, "roadnet", net, "-lane-graph", graph, "-o", filepath.Join(dir, "town.glb")); code != ExitOK {
+		t.Fatalf("roadnet: exit %d: %s %s", code, stdout, stderr)
+	}
+	doc := runPathexport(t, graph, "-engine", "godot,nsgo", "-out-dir", dir)
+	if doc.From != "roadnet" || doc.Name != "town.lanes" || len(doc.Paths) < 10 {
+		t.Fatalf("result %+v", doc)
+	}
+	tscn, err := os.ReadFile(filepath.Join(dir, "town.lanes.paths.tscn"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tscn), `metadata/kind = "connection"`) || !strings.Contains(string(tscn), `metadata/turn = "left"`) {
+		t.Fatalf("lane attributes missing from the godot scene")
+	}
+}
+
+func TestPathexportCamtrack(t *testing.T) {
+	dir := t.TempDir()
+	cs := filepath.Join(dir, "orbit.cutscene.yaml")
+	if code, stdout, stderr := runApp(t, nil, "camtrack", "-preset", "orbit", "-angle-deg", "360", "-loop", "-duration", "4", "-fps", "4", "-target", "0,0,0", "-radius", "5", "-o", cs); code != ExitOK {
+		t.Fatalf("camtrack: exit %d: %s %s", code, stdout, stderr)
+	}
+	doc := runPathexport(t, cs, "-engine", "unreal", "-out-dir", dir)
+	if doc.From != "camtrack" || len(doc.Paths) != 1 || !doc.Paths[0].Closed {
+		t.Fatalf("result %+v", doc)
+	}
+	var r struct {
+		Splines []struct {
+			Points []struct {
+				Target *[3]float64 `json:"target"`
+			} `json:"points"`
+			Data map[string][]float64 `json:"data"`
+		} `json:"splines"`
+	}
+	readJSONFile(t, filepath.Join(dir, "orbit.paths.unreal.json"), &r)
+	sp := r.Splines[0]
+	if sp.Points[0].Target == nil || *sp.Points[0].Target != [3]float64{} || len(sp.Data["time"]) != len(sp.Points) || sp.Data["fov"] == nil {
+		t.Fatalf("camera rail %+v", sp)
+	}
+}
+
+func TestPathexportSceneMarkersAndRoad(t *testing.T) {
+	dir := t.TempDir()
+	sc := filepath.Join(dir, "level.scene.yaml")
+	if err := os.WriteFile(sc, []byte(`version: 4
+name: markers
+layers:
+  - name: main
+    objects:
+      - id: ground
+        scaleX: 20
+        scaleZ: 20
+        mesh: plane
+      - id: wp10
+        x: 6
+        posZ: 6
+      - id: wp2
+        x: 6
+        properties:
+          wait: 1.5
+          checkpoint: true
+      - id: wp1
+        rotZ: 0.5
+      - id: other
+        x: 3
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc := runPathexport(t, sc, "-markers", "wp*", "-name", "guard", "-closed", "-spline", "polyline", "-engine", "unity", "-out-dir", dir)
+	if doc.From != "scene" || len(doc.Paths) != 1 || doc.Paths[0].Points != 3 || !doc.Paths[0].Closed {
+		t.Fatalf("result %+v", doc)
+	}
+	var u struct {
+		Splines []struct {
+			Knots []struct {
+				Position [3]float64 `json:"position"`
+				Mode     string     `json:"mode"`
+			} `json:"knots"`
+			Data []struct {
+				Key    string    `json:"key"`
+				Values []float64 `json:"values"`
+			} `json:"data"`
+		} `json:"splines"`
+	}
+	readJSONFile(t, filepath.Join(dir, "guard.paths.unity.json"), &u)
+	k := u.Splines[0].Knots
+	// wp1, wp2, wp10 in natural order; Unity mirrors X.
+	if k[0].Position != [3]float64{} || k[1].Position != [3]float64{-6, 0, 0} || k[2].Position != [3]float64{-6, 0, 6} || k[0].Mode != "Linear" {
+		t.Fatalf("knots %+v", k)
+	}
+	data := map[string][]float64{}
+	for _, d := range u.Splines[0].Data {
+		data[d.Key] = d.Values
+	}
+	if data["wait"][1] != 1.5 || data["checkpoint"][1] != 1 || data["wait"][0] != 0 {
+		t.Fatalf("data %v", data)
+	}
+
+	doc = runPathexport(t, "-from", "road", "-points", "0,0;10,0;20,5", "-width", "6", "-engine", "nsgo", "-out-dir", dir)
+	if doc.Name != "path" || doc.Paths[0].Points != 3 {
+		t.Fatalf("road result %+v", doc)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "path.paths.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "width:\n                - 6.0") {
+		t.Fatalf("road width missing:\n%s", raw)
+	}
+}
+
+func TestPathexportUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	for _, args := range [][]string{
+		{"-points", "0,0,0;1,0,0"},
+		{"-points", "0,0,0;1,0,0", "-out-dir", dir, "-engine", "blender"},
+		{"-points", "0,0,0;1,0,0", "-out-dir", dir, "-markers", "a"},
+		{"-from", "track", "-points", "0,0,0;1,0,0", "-out-dir", dir},
+		{"-out-dir", dir},
+		{filepath.Join(dir, "x.txt"), "-out-dir", dir},
+	} {
+		if code, stdout, stderr := runApp(t, nil, append([]string{"pathexport"}, args...)...); code != ExitUsage {
+			t.Errorf("%v: exit %d, want %d: %s %s", args, code, ExitUsage, stdout, stderr)
+		}
+	}
+}
