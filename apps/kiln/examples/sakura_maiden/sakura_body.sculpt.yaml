@@ -1,0 +1,602 @@
+# Sakura Maiden — Body, bodice, sleek furisode sleeves, draped overskirt, 3-tier swallowtails, ribbons & sandals.
+# Paired with sakura_head.sculpt.yaml + CAD accessories in sakura_maiden.assembly.yaml.
+# +Y up, +Z front, +X = character's left (viewer's right in front.png), -X = character's right.
+version: 1
+name: sakura_body
+resolution: 200
+triangles: 175000
+smoothness: 0.012
+colorBlend: 0.004
+mirror: x
+color: '#f8dfd9'
+roughness: 0.48
+metallic: 0.0
+aoRadius: 0.040
+aoStrength: 0.24
+aoDarken: 0.10
+curvatureRoughness: 0.04
+
+materials:
+  - {name: skin, color: '#f8dfd9', roughness: 0.46, aoDarken: 0.07, subsurface: {amount: 0.22, color: '#f5b2bc', radius: 0.012}}
+  - {name: white_silk, color: '#faf6fd', roughness: 0.44, doubleSided: true, aoDarken: 0.13, sheen: {color: '#e8dff7', strength: 0.28, roughness: 0.40}}
+  - {name: lavender_silk, color: '#c8b6e4', roughness: 0.46, doubleSided: true, aoDarken: 0.15}
+  - {name: violet_silk, color: '#6b5096', roughness: 0.44, doubleSided: true, aoDarken: 0.16}
+  - {name: corset_indigo, color: '#3b2e4f', roughness: 0.40, doubleSided: true, aoDarken: 0.14}
+  - {name: deep_plum, color: '#2e223d', roughness: 0.38, doubleSided: true, aoDarken: 0.12}
+  - {name: ribbon_purple, color: '#644a8e', roughness: 0.36, doubleSided: true, aoDarken: 0.14}
+  - {name: tassel_lilac, color: '#9478bc', roughness: 0.46, doubleSided: true, aoDarken: 0.14}
+  - {name: gold_trim, color: '#dab390', roughness: 0.24, metallic: 0.85, aoDarken: 0.08}
+  - {name: gem_amethyst, color: '#9c68d6', roughness: 0.14, clearcoat: 0.9, aoDarken: 0.04}
+  - {name: shoe_indigo, color: '#352848', roughness: 0.28, metallic: 0.08, aoDarken: 0.12}
+
+groups:
+  - {name: hands, surface: separate, shells: group, resolution: 180, smooth: 1}
+  - {name: bodice, surface: separate, shells: group, resolution: 220, smooth: 2}
+  - {name: sleeves, surface: separate, shells: member, resolution: 220, smooth: 2}
+  - {name: skirt_front, surface: separate, shells: member, resolution: 220, smooth: 2}
+  - {name: skirt_tails, surface: separate, shells: member, resolution: 240, smooth: 3}
+  - {name: ribbons, surface: separate, shells: member, resolution: 220, smooth: 2}
+  - {name: sandals, surface: separate, shells: group, resolution: 200, smooth: 1}
+
+primitives:
+  # =========================================================================
+  # 1. SLENDER ANIME BODY & NATURAL LEG ANATOMY (neck 1.44 -> sole 0.00)
+  # =========================================================================
+  - {name: neck, shape: capsule, material: skin, mirror: false, a: [0, 1.448, -0.008], b: [0, 1.382, -0.008], radius: 0.026, radiusB: 0.029, k: 0.018}
+  - {name: trapezius, shape: ellipsoid, material: skin, pos: [0.046, 1.376, -0.010], radii: [0.060, 0.021, 0.032], rot: [0, 0, -0.22], k: 0.024}
+  - {name: shoulder_cap, shape: sphere, material: skin, pos: [0.114, 1.348, -0.012], radius: 0.030, k: 0.022}
+  - {name: upper_chest, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.320, -0.005], radii: [0.091, 0.060, 0.058], k: 0.025}
+  - {name: bust, shape: ellipsoid, material: skin, pos: [0.041, 1.280, 0.058], radii: [0.048, 0.047, 0.051], rot: [0.10, -0.14, 0], k: 0.020}
+  - {name: ribcage, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.235, -0.005], radii: [0.074, 0.068, 0.055], k: 0.026}
+  - {name: waist, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.145, -0.004], radii: [0.060, 0.066, 0.047], k: 0.030}
+  - {name: pelvis, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.035, -0.002], radii: [0.092, 0.076, 0.066], k: 0.032}
+  - {name: glute, shape: ellipsoid, material: skin, pos: [0.044, 0.995, -0.024], radii: [0.052, 0.064, 0.054], k: 0.026}
+
+  # Arms in elegant A-pose (matching front.png & back.png)
+  - {name: upper_arm, shape: capsule, material: skin, a: [0.116, 1.342, -0.012], b: [0.188, 1.158, -0.018], radius: 0.024, radiusB: 0.0195, k: 0.014}
+  - {name: forearm, shape: capsule, material: skin, a: [0.188, 1.158, -0.018], b: [0.278, 0.980, 0.000], radius: 0.0195, radiusB: 0.0145, k: 0.012}
+  # Delicate sculpted hands & 5 separate slender fingers in dedicated high-res group (zero fragments!)
+  - {name: palm, shape: ellipsoid, group: hands, material: skin, pos: [0.292, 0.960, 0.004], radii: [0.0115, 0.030, 0.023], rot: [0.05, 0.15, 0.60], k: 0.008}
+  - {name: thumb, shape: capsule, group: hands, material: skin, a: [0.280, 0.968, 0.018], b: [0.298, 0.932, 0.036], radius: 0.0052, radiusB: 0.0038, k: 0.004}
+  - {name: finger_index, shape: capsule, group: hands, material: skin, a: [0.305, 0.944, 0.017], b: [0.340, 0.916, 0.026], radius: 0.0046, radiusB: 0.0032, k: 0.0035}
+  - {name: finger_middle, shape: capsule, group: hands, material: skin, a: [0.307, 0.940, 0.006], b: [0.347, 0.910, 0.011], radius: 0.0046, radiusB: 0.0032, k: 0.0035}
+  - {name: finger_ring, shape: capsule, group: hands, material: skin, a: [0.304, 0.940, -0.004], b: [0.338, 0.913, -0.004], radius: 0.0044, radiusB: 0.0030, k: 0.0035}
+  - {name: finger_pinky, shape: capsule, group: hands, material: skin, a: [0.299, 0.944, -0.013], b: [0.326, 0.922, -0.016], radius: 0.0040, radiusB: 0.0028, k: 0.0035}
+
+  # Graceful anatomical anime legs (soft thigh taper, organic patella/knee, sculpted calf curve, slender ankle)
+  - {name: thigh_upper, shape: ellipsoid, material: skin, pos: [0.053, 0.875, 0.005], radii: [0.052, 0.145, 0.055], rot: [0.04, 0, -0.04], k: 0.032}
+  - {name: thigh_lower, shape: capsule, material: skin, a: [0.050, 0.860, 0.006], b: [0.037, 0.568, 0.012], radius: 0.045, radiusB: 0.029, k: 0.028}
+  - {name: knee_soft, shape: ellipsoid, material: skin, pos: [0.037, 0.556, 0.016], radii: [0.028, 0.036, 0.028], k: 0.024}
+  - {name: shin_core, shape: capsule, material: skin, a: [0.037, 0.552, 0.008], b: [0.030, 0.145, -0.006], radius: 0.027, radiusB: 0.0165, k: 0.022}
+  - {name: calf_outer, shape: ellipsoid, material: skin, pos: [0.039, 0.415, -0.008], radii: [0.029, 0.118, 0.033], rot: [-0.04, 0, -0.04], k: 0.026}
+  - {name: calf_inner, shape: ellipsoid, material: skin, pos: [0.032, 0.395, -0.006], radii: [0.024, 0.092, 0.029], rot: [-0.03, 0, 0.04], k: 0.024}
+  - {name: ankle, shape: sphere, material: skin, pos: [0.030, 0.142, -0.005], radius: 0.0165, k: 0.014}
+  # Arched high-heel foot
+  - {name: foot_arch, shape: capsule, material: skin, a: [0.030, 0.132, -0.006], b: [0.030, 0.046, 0.068], radius: 0.017, radiusB: 0.020, k: 0.011}
+  - {name: foot_fore, shape: ellipsoid, material: skin, pos: [0.030, 0.038, 0.076], radii: [0.023, 0.014, 0.036], k: 0.008}
+  - {name: heel_skin, shape: sphere, material: skin, pos: [0.030, 0.118, -0.016], radius: 0.0175, k: 0.008}
+
+  # =========================================================================
+  # 2. REFINED BODICE, SLIM HALTER STRAPS, CORSET & GOLD PIPING (group: bodice)
+  # =========================================================================
+  - name: collar_band
+    shape: panel
+    group: bodice
+    material: corset_indigo
+    mirror: false
+    pos: [0, 1.428, -0.008]
+    thickness: 0.0050
+    conform: 0.0014
+    trim: {width: 0.0038, inset: 0.001, color: '#dab390'}
+    wrap: [[0.030, 0.020], [0.033, -0.024]]
+    outline: [[-0.12, 0], [0.12, 0], [0.12, 0.042], [-0.12, 0.042]]
+  # Slimmer organic halter straps curving cleanly around collarbone
+  - name: halter_strap
+    shape: tube
+    group: bodice
+    material: corset_indigo
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0024, inset: 0.0008, color: '#dab390'}
+    points:
+      - {pos: [0.010, 1.404, 0.024], radius: 0.0034, width: 0.010}
+      - {pos: [0.048, 1.358, 0.042], radius: 0.0034, width: 0.010}
+      - {pos: [0.088, 1.312, 0.034], radius: 0.0034, width: 0.009}
+      - {pos: [0.088, 1.292, -0.028], radius: 0.0034, width: 0.009}
+  # White sculpted bustier bodice (cleanly overlapping upper corset seam)
+  - {name: bustier_cup, shape: ellipsoid, group: bodice, material: white_silk, pos: [0.041, 1.282, 0.060], radii: [0.051, 0.049, 0.053], rot: [0.08, -0.14, 0], k: 0.016}
+  - {name: bustier_bridge, shape: ellipsoid, group: bodice, material: white_silk, mirror: false, pos: [0, 1.280, 0.028], radii: [0.094, 0.048, 0.056], k: 0.018}
+  # Crisp gold under-bust seam trim separating bustier from dark-indigo corset cleanly
+  - name: underbust_gold_trim
+    shape: tube
+    group: bodice
+    material: gold_trim
+    section: ellipse
+    up: [0, 0, 1]
+    points:
+      - {pos: [0.008, 1.242, 0.088], radius: 0.0032, width: 0.0032}
+      - {pos: [0.046, 1.236, 0.082], radius: 0.0032, width: 0.0032}
+      - {pos: [0.082, 1.250, 0.042], radius: 0.0032, width: 0.0032}
+      - {pos: [0.084, 1.256, -0.025], radius: 0.0030, width: 0.0030}
+  # Fitted dark-indigo corset waist
+  - name: corset_shell
+    shape: panel
+    group: bodice
+    material: corset_indigo
+    mirror: false
+    pos: [0, 1.155, -0.004]
+    thickness: 0.0060
+    conform: 0.0018
+    aspect: 0.80
+    trim: {width: 0.0042, inset: 0.002, color: '#dab390'}
+    wrap: [[0.085, 0.092], [0.066, 0.0], [0.091, -0.105]]
+    outline: [[-0.30, 0], [0.30, 0], [0.30, 0.192], [-0.30, 0.192]]
+  # Delicate painted gold princess-seam boning on corset (clean & tailored, no chunky ridges!)
+  - name: corset_gold_boning
+    shape: tube
+    op: paint
+    color: '#e2be98'
+    colorBlend: 0.0012
+    points:
+      - {pos: [0.044, 1.236, 0.068], radius: 0.0028}
+      - {pos: [0.036, 1.158, 0.058], radius: 0.0028}
+      - {pos: [0.046, 1.088, 0.066], radius: 0.0028}
+  # Dark indigo pleated mini underskirt
+  - name: mini_underskirt
+    shape: tube
+    group: bodice
+    material: deep_plum
+    mirror: false
+    closed: true
+    up: [0, 0, 1]
+    gather: {count: 16, depth: 0.009, flare: 0.020, falloff: 1.4}
+    trim: {width: 0.0042, inset: 0.003, color: '#dab390'}
+    points:
+      - {pos: [0, 0.968, 0.104], radius: 0.0040, width: 0.088, twist: -0.24}
+      - {pos: [0.114, 0.968, 0.0], radius: 0.0040, width: 0.088, twist: -0.24}
+      - {pos: [0, 0.968, -0.104], radius: 0.0040, width: 0.088, twist: -0.24}
+      - {pos: [-0.114, 0.968, 0.0], radius: 0.0040, width: 0.088, twist: -0.24}
+
+  # =========================================================================
+  # 3. CRISP, SLIM STRAIGHT-FLARING FURISODE SLEEVES & GLOVES (group: sleeves)
+  # =========================================================================
+  - name: arm_band
+    shape: torus
+    group: sleeves
+    material: corset_indigo
+    pos: [0.140, 1.292, -0.014]
+    radius: 0.0245
+    tubeRadius: 0.0052
+    rot: [0.08, 0.0, 0.42]
+  # Slim straight-flaring outer white kimono sleeve (eliminating balloon puff!)
+  - name: sleeve_upper_cape
+    shape: tube
+    group: sleeves
+    material: white_silk
+    section: stadium
+    up: [0, 0, 1]
+    gradient: [[0, '#faf6fd'], [0.75, '#efe8f9'], [1, '#d8c9ee']]
+    points:
+      - {pos: [0.145, 1.278, -0.016], radius: 0.0050, width: 0.022, twist: 0.34}
+      - {pos: [0.188, 1.180, -0.022], radius: 0.0050, width: 0.036, twist: 0.28}
+      - {pos: [0.236, 1.072, -0.020], radius: 0.0050, width: 0.048, twist: 0.22}
+      - {pos: [0.272, 0.992, -0.014], radius: 0.0044, width: 0.042, twist: 0.16}
+  # Sleek pointed triangular furisode wing draping cleanly down behind forearm
+  - name: sleeve_wing
+    shape: tube
+    group: sleeves
+    material: white_silk
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0042, inset: 0.003, color: '#9f8ac4'}
+    gradient: [[0, '#faf6fd'], [0.65, '#ece4f8'], [1, '#c8b6e4']]
+    points:
+      - {pos: [0.158, 1.235, -0.032], radius: 0.0050, width: 0.024, twist: 0.14}
+      - {pos: [0.200, 1.110, -0.048], radius: 0.0050, width: 0.046, twist: 0.10}
+      - {pos: [0.244, 0.975, -0.056], radius: 0.0050, width: 0.056, twist: 0.06}
+      - {pos: [0.224, 0.845, -0.050], radius: 0.0038, width: 0.007, twist: 0.04}
+  # Soft pale-lavender painted floral petals on lower outer kimono sleeves
+  - {name: sleeve_petal_1, shape: ellipsoid, op: paint, color: '#b8a2d8', pos: [0.225, 1.028, -0.032], radii: [0.016, 0.009, 0.042], rot: [0, 0, 0.35], colorBlend: 0.002}
+  - {name: sleeve_petal_2, shape: ellipsoid, op: paint, color: '#c6b4e2', pos: [0.238, 1.014, -0.034], radii: [0.010, 0.016, 0.042], rot: [0, 0, -0.25], colorBlend: 0.002}
+  - {name: sleeve_petal_3, shape: ellipsoid, op: paint, color: '#d0c0ea', pos: [0.214, 1.008, -0.036], radii: [0.014, 0.010, 0.042], rot: [0, 0, 0.85], colorBlend: 0.002}
+  # Crisp dark-indigo sleeve inner lining visible beneath opening
+  - name: sleeve_lining
+    shape: tube
+    group: sleeves
+    material: corset_indigo
+    section: stadium
+    up: [0, 0, 1]
+    points:
+      - {pos: [0.194, 1.125, -0.030], radius: 0.0044, width: 0.028}
+      - {pos: [0.232, 1.010, -0.040], radius: 0.0044, width: 0.038}
+      - {pos: [0.238, 0.922, -0.038], radius: 0.0038, width: 0.014}
+  # Fingerless dark-indigo wrist gloves with gold cuff trim
+  - name: wrist_glove
+    shape: capsule
+    group: sleeves
+    material: corset_indigo
+    a: [0.245, 1.040, -0.006]
+    b: [0.288, 0.968, 0.004]
+    radius: 0.019
+    radiusB: 0.015
+  - name: glove_gold_trim
+    shape: torus
+    group: sleeves
+    material: gold_trim
+    pos: [0.249, 1.033, -0.005]
+    radius: 0.019
+    tubeRadius: 0.0032
+    rot: [0.1, 0, 0.55]
+
+  # =========================================================================
+  # 4. BODY-HUGGING ASYMMETRIC FRONT OVERSKIRT (group: skirt_front)
+  #    Eliminated forward shield bulge! Hugs hip smoothly with gold border & layered florals
+  # =========================================================================
+  # Deep violet draped panel on character's right (-X, viewer's left in front.png)
+  - name: front_panel_violet
+    shape: tube
+    group: skirt_front
+    material: violet_silk
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0045, inset: 0.002, color: '#dab390'}
+    gradient: [[0, '#3e2e5a'], [0.55, '#5e468a'], [1, '#7a60aa']]
+    points:
+      - {pos: [-0.032, 1.148, 0.056], radius: 0.0045, width: 0.030, twist: 0.22}
+      - {pos: [-0.088, 1.045, 0.092], radius: 0.0048, width: 0.074, twist: 0.28}
+      - {pos: [-0.148, 0.945, 0.108], radius: 0.0048, width: 0.088, twist: 0.30}
+      - {pos: [-0.192, 0.885, 0.098], radius: 0.0038, width: 0.024, twist: 0.24}
+  # Delicate layered pale-lavender floral & falling petal motifs on front violet overskirt
+  - {name: front_floral_p1, shape: ellipsoid, op: paint, mirror: false, color: '#e6d8f8', pos: [-0.118, 0.966, 0.112], radii: [0.007, 0.016, 0.028], rot: [0, 0, 0.08], colorBlend: 0.0012}
+  - {name: front_floral_p2, shape: ellipsoid, op: paint, mirror: false, color: '#dcd0f4', pos: [-0.104, 0.955, 0.114], radii: [0.015, 0.007, 0.028], rot: [0, 0, 0.32], colorBlend: 0.0012}
+  - {name: front_floral_p3, shape: ellipsoid, op: paint, mirror: false, color: '#cdb8ec', pos: [-0.110, 0.940, 0.114], radii: [0.008, 0.015, 0.028], rot: [0, 0, -0.48], colorBlend: 0.0012}
+  - {name: front_floral_p4, shape: ellipsoid, op: paint, mirror: false, color: '#d4c2f0', pos: [-0.130, 0.942, 0.110], radii: [0.014, 0.008, 0.028], rot: [0, 0, 0.62], colorBlend: 0.0012}
+  - {name: front_floral_p5, shape: ellipsoid, op: paint, mirror: false, color: '#e0d2f6', pos: [-0.134, 0.958, 0.108], radii: [0.014, 0.007, 0.028], rot: [0, 0, -0.35], colorBlend: 0.0012}
+  - {name: front_floral_core, shape: ellipsoid, op: paint, mirror: false, color: '#f2dcb4', pos: [-0.118, 0.953, 0.112], radii: [0.0045, 0.0045, 0.028], colorBlend: 0.0008}
+  # Secondary smaller bud & floating lavender petal nearby
+  - {name: front_bud_a, shape: ellipsoid, op: paint, mirror: false, color: '#d6c4f0', pos: [-0.082, 0.992, 0.105], radii: [0.006, 0.012, 0.026], rot: [0, 0, -0.45], colorBlend: 0.0012}
+  - {name: front_bud_b, shape: ellipsoid, op: paint, mirror: false, color: '#cab4ea', pos: [-0.156, 0.922, 0.105], radii: [0.011, 0.006, 0.026], rot: [0, 0, 0.55], colorBlend: 0.0012}
+
+  # Body-hugging white oblique pleated overskirt panels on character's left (+X)
+  - name: front_panel_white_a
+    shape: tube
+    group: skirt_front
+    material: white_silk
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    gradient: [[0, '#faf6fd'], [0.75, '#ece4f8'], [1, '#d6c8eb']]
+    points:
+      - {pos: [0.020, 1.142, 0.060], radius: 0.0045, width: 0.028, twist: -0.16}
+      - {pos: [0.028, 1.038, 0.104], radius: 0.0048, width: 0.056, twist: -0.14}
+      - {pos: [0.014, 0.938, 0.122], radius: 0.0046, width: 0.054, twist: -0.10}
+      - {pos: [-0.006, 0.882, 0.118], radius: 0.0036, width: 0.016, twist: -0.05}
+  - name: front_panel_white_b
+    shape: tube
+    group: skirt_front
+    material: white_silk
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    gradient: [[0, '#faf6fd'], [0.75, '#eae0f7'], [1, '#d0c0e6']]
+    points:
+      - {pos: [0.064, 1.130, 0.056], radius: 0.0045, width: 0.030, twist: -0.30}
+      - {pos: [0.108, 1.018, 0.094], radius: 0.0048, width: 0.058, twist: -0.26}
+      - {pos: [0.150, 0.918, 0.100], radius: 0.0046, width: 0.048, twist: -0.22}
+      - {pos: [0.172, 0.872, 0.090], radius: 0.0036, width: 0.015, twist: -0.18}
+
+  # =========================================================================
+  # 5. MULTI-TIERED SWALLOWTAIL BACK SKIRT (group: skirt_tails)
+  #    Trimmed inner swallowtails & refined 3 tiers for tighter >0.78 IoU +
+  #    delicate multi-petal sakura & gold hem motifs (ZERO polka dots!)
+  # =========================================================================
+  # Inner side-bustle drape filling the side profile smoothly behind the thighs
+  - name: tail_bustle_inner
+    shape: tube
+    group: skirt_tails
+    material: white_silk
+    section: stadium
+    up: [0, 0, 1]
+    gradient: [[0, '#f7f1fc'], [0.7, '#e2d6f4'], [1, '#c4b2e2']]
+    points:
+      - {pos: [0.068, 1.020, -0.025], radius: 0.0052, width: 0.050, twist: -0.65}
+      - {pos: [0.102, 0.840, -0.072], radius: 0.0052, width: 0.068, twist: -0.60}
+      - {pos: [0.125, 0.640, -0.120], radius: 0.0048, width: 0.062, twist: -0.55}
+      - {pos: [0.132, 0.510, -0.148], radius: 0.0038, width: 0.016, twist: -0.50}
+  # Tier 1 (uppermost cascading white silk outer petal wings)
+  - name: tail_tier1_outer
+    shape: tube
+    group: skirt_tails
+    material: white_silk
+    section: stadium
+    up: [0, 0, 1]
+    gradient: [[0, '#faf6fd'], [0.7, '#ece2f7'], [1, '#d2c2e8']]
+    points:
+      - {pos: [0.074, 1.075, -0.040], radius: 0.0056, width: 0.048, twist: -0.42}
+      - {pos: [0.140, 0.940, -0.100], radius: 0.0058, width: 0.072, twist: -0.34}
+      - {pos: [0.202, 0.790, -0.152], radius: 0.0054, width: 0.074, twist: -0.25}
+      - {pos: [0.232, 0.675, -0.178], radius: 0.0042, width: 0.014, twist: -0.18}
+  - name: tail_tier1_back
+    shape: tube
+    group: skirt_tails
+    material: white_silk
+    section: stadium
+    up: [0, 0, 1]
+    gradient: [[0, '#faf6fd'], [0.65, '#eae0f7'], [1, '#d0c0e8']]
+    points:
+      - {pos: [0.048, 1.060, -0.078], radius: 0.0056, width: 0.050, twist: -0.22}
+      - {pos: [0.098, 0.905, -0.148], radius: 0.0058, width: 0.072, twist: -0.18}
+      - {pos: [0.154, 0.740, -0.208], radius: 0.0054, width: 0.072, twist: -0.14}
+      - {pos: [0.184, 0.615, -0.238], radius: 0.0042, width: 0.014, twist: -0.10}
+
+  # Tier 2 (mid pale-lavender/white cascading swallowtails)
+  - name: tail_tier2_outer
+    shape: tube
+    group: skirt_tails
+    material: lavender_silk
+    section: stadium
+    up: [0, 0, 1]
+    gradient: [[0, '#efe6fa'], [0.55, '#d2c2e9'], [1, '#ad97d2']]
+    points:
+      - {pos: [0.080, 1.020, -0.055], radius: 0.0056, width: 0.050, twist: -0.36}
+      - {pos: [0.152, 0.840, -0.125], radius: 0.0058, width: 0.074, twist: -0.26}
+      - {pos: [0.228, 0.640, -0.188], radius: 0.0054, width: 0.074, twist: -0.18}
+      - {pos: [0.274, 0.485, -0.222], radius: 0.0046, width: 0.040, twist: -0.14}
+      - {pos: [0.292, 0.415, -0.236], radius: 0.0038, width: 0.010, twist: -0.10}
+  # Trimmed inner swallowtail wing (eliminating red front-compare overhang!)
+  - name: tail_tier2_inner_swallow
+    shape: tube
+    group: skirt_tails
+    material: lavender_silk
+    section: stadium
+    up: [0, 0, 1]
+    gradient: [[0, '#f6effb'], [0.5, '#dcd0f0'], [1, '#b6a0d8']]
+    points:
+      - {pos: [0.058, 0.960, -0.085], radius: 0.0046, width: 0.028, twist: -0.16}
+      - {pos: [0.128, 0.720, -0.142], radius: 0.0046, width: 0.032, twist: -0.14}
+      - {pos: [0.198, 0.480, -0.180], radius: 0.0042, width: 0.028, twist: -0.10}
+      - {pos: [0.238, 0.310, -0.198], radius: 0.0036, width: 0.014, twist: -0.06}
+      - {pos: [0.252, 0.245, -0.204], radius: 0.0028, width: 0.005, twist: 0.0}
+
+  # Tier 3 (deep royal-violet swallowtail main outer wings with gold trim, anchoring twin diamond pendants!)
+  - name: tail_tier3_violet
+    shape: tube
+    group: skirt_tails
+    material: violet_silk
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0048, inset: 0.003, color: '#dab390'}
+    gradient: [[0, '#4f3b70'], [0.55, '#685094'], [1, '#7a60a8']]
+    points:
+      - {pos: [0.082, 0.990, -0.070], radius: 0.0056, width: 0.048, twist: -0.30}
+      - {pos: [0.162, 0.780, -0.156], radius: 0.0058, width: 0.074, twist: -0.22}
+      - {pos: [0.242, 0.565, -0.226], radius: 0.0056, width: 0.074, twist: -0.15}
+      - {pos: [0.296, 0.405, -0.262], radius: 0.0048, width: 0.036, twist: -0.10}
+      - {pos: [0.312, 0.355, -0.272], radius: 0.0040, width: 0.010, twist: -0.06}
+  # Delicate multi-petal lavender sakura cluster & gold scrollwork lines on back purple swallowtails (NO polka dots!)
+  - {name: back_blossom_p1, shape: ellipsoid, op: paint, color: '#d8c8f2', pos: [0.214, 0.598, -0.222], radii: [0.006, 0.015, 0.032], rot: [0, 0, 0.12], colorBlend: 0.0012}
+  - {name: back_blossom_p2, shape: ellipsoid, op: paint, color: '#d0bee9', pos: [0.226, 0.586, -0.224], radii: [0.014, 0.006, 0.032], rot: [0, 0, 0.38], colorBlend: 0.0012}
+  - {name: back_blossom_p3, shape: ellipsoid, op: paint, color: '#c4b0e4', pos: [0.220, 0.572, -0.226], radii: [0.007, 0.014, 0.032], rot: [0, 0, -0.45], colorBlend: 0.0012}
+  - {name: back_blossom_p4, shape: ellipsoid, op: paint, color: '#cab8e8', pos: [0.204, 0.576, -0.222], radii: [0.013, 0.007, 0.032], rot: [0, 0, 0.65], colorBlend: 0.0012}
+  - {name: back_blossom_p5, shape: ellipsoid, op: paint, color: '#dfd0f6', pos: [0.200, 0.592, -0.220], radii: [0.013, 0.006, 0.032], rot: [0, 0, -0.30], colorBlend: 0.0012}
+  - {name: back_blossom_dot, shape: ellipsoid, op: paint, color: '#f0d8b2', pos: [0.213, 0.585, -0.224], radii: [0.004, 0.004, 0.032], colorBlend: 0.0008}
+  # Delicate gold scrollwork embroidery curves along the deep-purple lower hem panels
+  - name: back_gold_scroll
+    shape: tube
+    op: paint
+    color: '#e0be9a'
+    colorBlend: 0.0012
+    points:
+      - {pos: [0.226, 0.530, -0.236], radius: 0.0032}
+      - {pos: [0.256, 0.485, -0.248], radius: 0.0032}
+      - {pos: [0.264, 0.440, -0.256], radius: 0.0030}
+      - {pos: [0.285, 0.398, -0.265], radius: 0.0028}
+
+  # Center back dark-indigo swallowtail sash panel (matching back.png)
+  - name: back_center_sash
+    shape: tube
+    group: skirt_tails
+    material: corset_indigo
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0042, inset: 0.003, color: '#dab390'}
+    gradient: [[0, '#362a4b'], [0.6, '#503d72'], [1, '#6a5494']]
+    points:
+      - {pos: [0, 1.075, -0.095], radius: 0.0052, width: 0.040}
+      - {pos: [0, 0.920, -0.150], radius: 0.0052, width: 0.052}
+      - {pos: [0, 0.765, -0.184], radius: 0.0052, width: 0.056}
+      - {pos: [0, 0.640, -0.195], radius: 0.0040, width: 0.013}
+  - name: back_center_tassel
+    shape: tube
+    group: skirt_tails
+    material: tassel_lilac
+    mirror: false
+    section: ellipse
+    up: [0, 0, 1]
+    points:
+      - {pos: [0, 0.695, -0.188], radius: 0.0058, width: 0.0058}
+      - {pos: [0, 0.590, -0.194], radius: 0.013, width: 0.013}
+      - {pos: [0, 0.545, -0.194], radius: 0.0048, width: 0.0048}
+
+  # =========================================================================
+  # 6. PROMINENT SHOULDER BOWS, 3D WAIST BOW & THIGH GARTER (group: ribbons)
+  # =========================================================================
+  # Clearly visible rich dark-indigo gold-trimmed shoulder bows + twin trailing ribbons cleanly proud of arm_band
+  - {name: shoulder_bow_knot, shape: sphere, group: ribbons, material: gold_trim, pos: [0.154, 1.294, 0.026], radius: 0.010}
+  - name: shoulder_bow_loop_in
+    shape: tube
+    group: ribbons
+    material: corset_indigo
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0022, inset: 0.0006, color: '#dab390'}
+    gradient: [[0, '#362752'], [0.55, '#4e3975'], [1, '#362752']]
+    points:
+      - {pos: [0.148, 1.296, 0.027], radius: 0.0058, width: 0.013}
+      - {pos: [0.126, 1.310, 0.032], radius: 0.0070, width: 0.018}
+      - {pos: [0.108, 1.300, 0.028], radius: 0.0050, width: 0.013}
+  - name: shoulder_bow_loop_out
+    shape: tube
+    group: ribbons
+    material: corset_indigo
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0022, inset: 0.0006, color: '#dab390'}
+    gradient: [[0, '#362752'], [0.55, '#4e3975'], [1, '#362752']]
+    points:
+      - {pos: [0.160, 1.292, 0.024], radius: 0.0058, width: 0.013}
+      - {pos: [0.182, 1.280, 0.016], radius: 0.0070, width: 0.018}
+      - {pos: [0.200, 1.268, 0.006], radius: 0.0050, width: 0.013}
+  - name: shoulder_bow_tail_front
+    shape: tube
+    group: ribbons
+    material: corset_indigo
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0022, inset: 0.0008, color: '#dab390'}
+    gradient: [[0, '#362752'], [0.55, '#4b3770'], [1, '#3b2e4f']]
+    points:
+      - {pos: [0.158, 1.284, 0.020], radius: 0.0032, width: 0.0095}
+      - {pos: [0.194, 1.218, 0.012], radius: 0.0032, width: 0.012}
+      - {pos: [0.226, 1.158, 0.002], radius: 0.0028, width: 0.011}
+  - name: shoulder_bow_tail_back
+    shape: tube
+    group: ribbons
+    material: corset_indigo
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0022, inset: 0.0008, color: '#dab390'}
+    points:
+      - {pos: [0.158, 1.282, -0.012], radius: 0.0030, width: 0.0095}
+      - {pos: [0.198, 1.206, -0.028], radius: 0.0030, width: 0.012}
+      - {pos: [0.236, 1.132, -0.040], radius: 0.0026, width: 0.011}
+
+  # Richer 3D left-hip (+X) waist bow with gold-framed amethyst center gem, fuller gold-trimmed loops & lilac tassel
+  - {name: waist_bow_gem, shape: ellipsoid, group: ribbons, material: gem_amethyst, mirror: false, pos: [0.066, 1.124, 0.116], radii: [0.009, 0.012, 0.009]}
+  - {name: waist_bow_bezel, shape: torus, group: ribbons, material: gold_trim, mirror: false, pos: [0.066, 1.124, 0.114], radius: 0.011, tubeRadius: 0.0032, rot: [1.57, 0, 0]}
+  - name: waist_bow_loop_l
+    shape: tube
+    group: ribbons
+    material: ribbon_purple
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0024, inset: 0.0006, color: '#dab390'}
+    gradient: [[0, '#5a3f88'], [0.6, '#7a5eb0'], [1, '#644a8e']]
+    points:
+      - {pos: [0.072, 1.126, 0.112], radius: 0.0065, width: 0.014}
+      - {pos: [0.102, 1.140, 0.104], radius: 0.0085, width: 0.024}
+      - {pos: [0.128, 1.132, 0.094], radius: 0.0060, width: 0.018}
+  - name: waist_bow_loop_r
+    shape: tube
+    group: ribbons
+    material: ribbon_purple
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0024, inset: 0.0006, color: '#dab390'}
+    gradient: [[0, '#5a3f88'], [0.6, '#7a5eb0'], [1, '#644a8e']]
+    points:
+      - {pos: [0.060, 1.124, 0.114], radius: 0.0065, width: 0.014}
+      - {pos: [0.032, 1.128, 0.120], radius: 0.0085, width: 0.024}
+      - {pos: [0.006, 1.116, 0.120], radius: 0.0060, width: 0.018}
+  - name: waist_bow_tail_a
+    shape: tube
+    group: ribbons
+    material: ribbon_purple
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0024, inset: 0.001, color: '#dab390'}
+    points:
+      - {pos: [0.054, 1.112, 0.114], radius: 0.0034, width: 0.011}
+      - {pos: [0.044, 1.045, 0.132], radius: 0.0034, width: 0.015}
+      - {pos: [0.034, 0.980, 0.138], radius: 0.0030, width: 0.014}
+  - name: waist_bow_tail_b
+    shape: tube
+    group: ribbons
+    material: ribbon_purple
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0024, inset: 0.001, color: '#dab390'}
+    points:
+      - {pos: [0.078, 1.112, 0.108], radius: 0.0034, width: 0.011}
+      - {pos: [0.098, 1.042, 0.122], radius: 0.0034, width: 0.015}
+      - {pos: [0.116, 0.978, 0.126], radius: 0.0030, width: 0.014}
+  - name: waist_bow_tassel
+    shape: tube
+    group: ribbons
+    material: tassel_lilac
+    mirror: false
+    section: ellipse
+    up: [0, 0, 1]
+    points:
+      - {pos: [0.068, 1.104, 0.118], radius: 0.0046, width: 0.0046}
+      - {pos: [0.076, 1.015, 0.136], radius: 0.0076, width: 0.0076}
+      - {pos: [0.080, 0.910, 0.142], radius: 0.0135, width: 0.0135}
+
+  # Right-thigh (-X) garter cleanly unobstructed on upper-mid thigh (Y=0.805) + gold chain beads + lavender tassel
+  - name: thigh_garter
+    shape: torus
+    group: ribbons
+    material: corset_indigo
+    mirror: false
+    pos: [-0.049, 0.805, 0.006]
+    radius: 0.046
+    tubeRadius: 0.0068
+    rot: [0.06, 0, 0.10]
+  - name: thigh_garter_gold
+    shape: torus
+    group: ribbons
+    material: gold_trim
+    mirror: false
+    pos: [-0.049, 0.811, 0.006]
+    radius: 0.047
+    tubeRadius: 0.0026
+    rot: [0.06, 0, 0.10]
+  # Delicate gold bead chain dropping from garter blossom to hanging lavender tassel
+  - name: garter_chain_bead
+    shape: sphere
+    group: ribbons
+    material: gold_trim
+    mirror: false
+    pos: [-0.096, 0.790, 0.016]
+    radius: 0.0042
+    repeat: {count: 6, offset: [-0.016, -0.095, -0.004]}
+  - name: garter_tassel
+    shape: tube
+    group: ribbons
+    material: tassel_lilac
+    mirror: false
+    section: ellipse
+    up: [0, 0, 1]
+    points:
+      - {pos: [-0.112, 0.690, 0.012], radius: 0.0040, width: 0.0040}
+      - {pos: [-0.116, 0.635, 0.011], radius: 0.0085, width: 0.0085}
+      - {pos: [-0.118, 0.575, 0.010], radius: 0.0115, width: 0.0115}
+
+  # =========================================================================
+  # 7. STRAPPY PLATFORM STILETTO SANDALS (group: sandals, sole flush at Y=0)
+  # =========================================================================
+  - {name: shoe_platform, shape: ellipsoid, group: sandals, material: shoe_indigo, pos: [0.030, 0.017, 0.072], radii: [0.027, 0.017, 0.044], k: 0.003}
+  - {name: shoe_platform_gold, shape: torus, group: sandals, material: gold_trim, pos: [0.030, 0.009, 0.072], radius: 0.028, tubeRadius: 0.0035}
+  - {name: shoe_shank, shape: capsule, group: sandals, material: shoe_indigo, a: [0.030, 0.024, 0.055], b: [0.030, 0.105, -0.015], radius: 0.017, radiusB: 0.019, k: 0.008}
+  - {name: shoe_heel_cup, shape: ellipsoid, group: sandals, material: shoe_indigo, pos: [0.030, 0.115, -0.022], radii: [0.021, 0.028, 0.018], k: 0.006}
+  - {name: shoe_stiletto, shape: capsule, group: sandals, material: gold_trim, a: [0.030, 0.100, -0.020], b: [0.030, 0.005, -0.022], radius: 0.0068, radiusB: 0.0045, k: 0.002}
+  - name: toe_strap_a
+    shape: tube
+    group: sandals
+    material: shoe_indigo
+    section: stadium
+    up: [0, 1, 0]
+    points:
+      - {pos: [0.008, 0.032, 0.068], radius: 0.0032, width: 0.008}
+      - {pos: [0.030, 0.055, 0.076], radius: 0.0032, width: 0.008}
+      - {pos: [0.052, 0.032, 0.068], radius: 0.0032, width: 0.008}
+  - {name: ankle_strap, shape: torus, group: sandals, material: shoe_indigo, pos: [0.030, 0.156, -0.005], radius: 0.022, tubeRadius: 0.0045}
+  - {name: ankle_bow_knot, shape: sphere, group: sandals, material: gold_trim, pos: [0.054, 0.158, -0.005], radius: 0.007}
+  - {name: ankle_bow_loop_a, shape: ellipsoid, group: sandals, material: ribbon_purple, pos: [0.060, 0.174, -0.014], radii: [0.008, 0.018, 0.014], rot: [0.3, 0.2, -0.35]}
+  - {name: ankle_bow_loop_b, shape: ellipsoid, group: sandals, material: ribbon_purple, pos: [0.060, 0.144, -0.018], radii: [0.008, 0.018, 0.014], rot: [-0.3, 0.2, 0.35]}

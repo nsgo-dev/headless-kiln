@@ -1,0 +1,121 @@
+version: 4
+name: Sakura Maiden Showcase
+environment:
+  sky:
+    kind: gradient
+    zenith: '#ccc4df'
+    horizon: '#dbd5ea'
+    ground: '#c2b9d8'
+  ambientColor: '#e6daf0'
+  ambientIntensity: 0.18
+  tonemapping: aces
+  exposure: 0.88
+  antialiasing: msaa4x
+layers:
+  - name: main
+    objects:
+      # Hero 3/4 portrait camera (generous full-figure framing from ahoge to stiletto soles)
+      - id: cam_hero
+        x: 0.82
+        "y": 0.86
+        posZ: 2.66
+        rotX: -0.01
+        rotY: 0.30
+        camera:
+          fov: 38
+          current: true
+
+      # Clean front full-body showcase camera
+      - id: cam_front
+        x: 0.0
+        "y": 0.85
+        posZ: 2.82
+        rotX: 0.0
+        rotY: 0.0
+        camera:
+          fov: 38
+
+      # Clean back full-body showcase camera
+      - id: cam_back
+        x: 0.0
+        "y": 0.85
+        posZ: -2.82
+        rotX: 0.0
+        rotY: 3.14159265
+        camera:
+          fov: 38
+
+      # Tight front face, eyes, hair blossom, earrings & neck jewel close-up
+      - id: cam_face
+        x: 0.0
+        "y": 1.545
+        posZ: 0.50
+        rotX: 0.0
+        rotY: 0.0
+        camera:
+          fov: 34
+
+      # Chest brooch, bustier, corset, off-shoulder sleeves, shoulder bows & waist bow close-up
+      - id: cam_chest
+        x: 0.0
+        "y": 1.185
+        posZ: 0.94
+        rotX: -0.015
+        rotY: 0.0
+        camera:
+          fov: 36
+
+      # Calibrated anime cel-shading studio lighting (rich sakura pinks, warm peach skin, crisp white silk)
+      - id: key_light
+        x: 1.8
+        "y": 2.6
+        posZ: 2.6
+        rotX: -0.56
+        rotY: 0.56
+        light:
+          kind: directional
+          color: '#fff6f2'
+          intensity: 0.86
+          shadows: true
+          shadow:
+            maxDistance: 5
+            softness: 1.5
+
+      - id: fill_light
+        x: -2.2
+        "y": 1.5
+        posZ: 2.2
+        rotX: -0.20
+        rotY: -0.78
+        light:
+          kind: directional
+          color: '#e6ddfa'
+          intensity: 0.24
+
+      - id: rim_light
+        x: -1.4
+        "y": 2.4
+        posZ: -2.4
+        rotX: -0.50
+        rotY: -2.60
+        light:
+          kind: directional
+          color: '#ffebf5'
+          intensity: 0.34
+
+      - id: back_fill
+        x: 0.4
+        "y": 1.4
+        posZ: -2.6
+        rotX: -0.18
+        rotY: 2.98
+        light:
+          kind: directional
+          color: '#f2e8ff'
+          intensity: 0.42
+
+      # Sakura Maiden hybrid sculpt (head + body) + CAD character with soft anime cel-shading & ink outline overlay
+      - id: sakura_maiden
+        model: build/sakura_maiden.glb
+        material: materials/anime_look.material.yaml
+        materialOverlay: true

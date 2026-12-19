@@ -1,0 +1,65 @@
+# Sakura Maiden — Smaller white blossom + gold leaves for both shoulders and right thigh garter.
+# Local origin [0, 0, 0] is blossom center, facing +Z.
+version: 1
+name: ornament_flower
+units: mm
+
+materials:
+  petal_white:
+    color: '#f5eef9'
+    roughness: 0.40
+  petal_lilac:
+    color: '#cfc0e6'
+    roughness: 0.44
+  gold:
+    color: '#dec0a8'
+    roughness: 0.24
+    metallic: 0.86
+  gem_purple:
+    color: '#8f62c8'
+    roughness: 0.14
+    clearcoat: 0.9
+
+parts:
+  - name: petals
+    material: petal_white
+    primitive: loft
+    sections:
+      - [[0, 2.5, 0], [3.5, 4, 1], [0, 5, 2], [-3.5, 4, 1]]
+      - [[0, 15, 2], [9.5, 16, 3.5], [0, 16, 5.5], [-9.5, 16, 3.5]]
+      - [[0, 32, 6], [0.6, 32, 6.5], [0, 32, 7], [-0.6, 32, 6.5]]
+    pattern:
+      kind: radial
+      count: 5
+      axis: z
+      startAngleDeg: 18
+
+  - name: gold_leaves
+    material: gold
+    primitive: loft
+    sections:
+      - [[0, 5, -3], [4, 7, -2], [0, 8, -1], [-4, 7, -2]]
+      - [[0, 22, -2], [9, 23, -1], [0, 23, 0.5], [-9, 23, -1]]
+      - [[0, 38, 0], [0.6, 38, 0.5], [0, 38, 1], [-0.6, 38, 0.5]]
+    pattern:
+      kind: radial
+      count: 4
+      axis: z
+      startAngleDeg: 45
+
+  - name: center_gem
+    material: gem_purple
+    primitive: sphere
+    radius: 4.5
+    segments: 12
+    rings: 8
+    move: [0, 0, 6]
+  - name: center_ring
+    material: gold
+    primitive: torus
+    majorRadius: 5.5
+    minorRadius: 1.4
+    majorSegments: 20
+    minorSegments: 8
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 5]

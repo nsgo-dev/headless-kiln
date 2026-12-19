@@ -1,0 +1,377 @@
+# Sakura Maiden — Lush multi-layered sakura-pink S-wave hair, airy bangs, ahoge, back hair bow & temple ribbons.
+# Separated from sakura_head.sculpt.yaml so the head/face gets its own ultra-dense 2048px eye/face texture!
+version: 1
+name: sakura_hair
+resolution: 220
+triangles: 96000
+smoothness: 0.006
+colorBlend: 0.004
+mirror: x
+color: '#ef9ec3'
+roughness: 0.34
+metallic: 0.0
+aoRadius: 0.035
+aoStrength: 0.24
+aoDarken: 0.14
+curvatureRoughness: 0.04
+
+materials:
+  - {name: hair, color: '#ef9ec3', roughness: 0.34, aoDarken: 0.14, sheen: {color: '#ffd6ea', strength: 0.38, roughness: 0.32}}
+  - {name: corset_indigo, color: '#3b2e4f', roughness: 0.40, doubleSided: true, aoDarken: 0.14}
+  - {name: ribbon_purple, color: '#644a8e', roughness: 0.38, doubleSided: true, aoDarken: 0.14}
+  - {name: gold_trim, color: '#dab390', roughness: 0.24, metallic: 0.85, aoDarken: 0.08}
+
+groups:
+  # shells: member keeps every slender bang wisp, cheek wing, and S-wave curl cleanly separated
+  - {name: hair, surface: separate, shells: member, resolution: 250, smooth: 2}
+  - {name: head_ribbons, surface: separate, shells: member, resolution: 220, smooth: 2}
+
+primitives:
+  # Scalp base cap tucked slightly up & back so clean forehead skin shows behind airy bang gaps
+  - {name: hair_cap, shape: ellipsoid, material: hair, color: '#f4b0cf', mirror: false, pos: [0, 1.594, -0.020], radii: [0.083, 0.084, 0.086]}
+
+  # =========================================================================
+  # 1. GRACEFUL AHOGE, AIRY PARTED BANGS & FEATHERED CHEEK WINGS
+  # =========================================================================
+  - name: ahoge
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    section: crescent
+    edge: 0.40
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [1, '#f9c8de']]
+    points:
+      - {pos: [0.006, 1.664, 0.002], radius: 0.0032, width: 0.0055}
+      - {pos: [-0.008, 1.696, 0.006], radius: 0.0028, width: 0.0052}
+      - {pos: [-0.028, 1.706, 0.008], radius: 0.0024, width: 0.0042}
+      - {pos: [-0.044, 1.692, 0.006], radius: 0.0012, width: 0.0018}
+
+  # Airy slender bangs with delicate gaps revealing softly arched brows & forehead
+  - name: bang_center_a
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    section: crescent
+    edge: 0.38
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.65, '#ef9ec3'], [1, '#e28db6']]
+    points:
+      - {pos: [0.003, 1.658, 0.042], radius: 0.0035, width: 0.0082}
+      - {pos: [0.005, 1.615, 0.082], radius: 0.0035, width: 0.0086}
+      - {pos: [0.002, 1.574, 0.091], radius: 0.0026, width: 0.0050}
+      - {pos: [-0.002, 1.546, 0.091], radius: 0.0012, width: 0.0015}
+  - name: bang_center_b
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    section: crescent
+    edge: 0.38
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.65, '#ef9ec3'], [1, '#e28db6']]
+    points:
+      - {pos: [-0.006, 1.658, 0.040], radius: 0.0034, width: 0.0078}
+      - {pos: [-0.015, 1.616, 0.080], radius: 0.0034, width: 0.0082}
+      - {pos: [-0.014, 1.578, 0.088], radius: 0.0024, width: 0.0048}
+      - {pos: [-0.008, 1.556, 0.089], radius: 0.0012, width: 0.0015}
+  - name: bang_inner_arch
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.38
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.65, '#ef9ec3'], [1, '#df8ab4']]
+    points:
+      - {pos: [0.012, 1.660, 0.036], radius: 0.0038, width: 0.0098}
+      - {pos: [0.028, 1.618, 0.078], radius: 0.0038, width: 0.0102}
+      - {pos: [0.028, 1.584, 0.086], radius: 0.0026, width: 0.0062}
+      - {pos: [0.022, 1.566, 0.086], radius: 0.0012, width: 0.0015}
+  - name: bang_outer_sweep
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.40
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.6, '#ef9ec3'], [1, '#dc86b0']]
+    points:
+      - {pos: [0.020, 1.658, 0.028], radius: 0.0044, width: 0.0130}
+      - {pos: [0.048, 1.612, 0.068], radius: 0.0044, width: 0.0138}
+      - {pos: [0.060, 1.568, 0.070], radius: 0.0035, width: 0.0098}
+      - {pos: [0.066, 1.530, 0.064], radius: 0.0014, width: 0.0018}
+  - name: bang_side_wisp
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.38
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.65, '#ef9ec3'], [1, '#df8ab4']]
+    points:
+      - {pos: [0.032, 1.654, 0.022], radius: 0.0040, width: 0.0110}
+      - {pos: [0.064, 1.598, 0.056], radius: 0.0040, width: 0.0115}
+      - {pos: [0.072, 1.540, 0.056], radius: 0.0030, width: 0.0075}
+      - {pos: [0.068, 1.490, 0.052], radius: 0.0013, width: 0.0018}
+
+  # Refined face-framing cheek locks & feathered anime wing wisps
+  - name: face_frame_main
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.42
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.55, '#ef9ec3'], [1, '#d680ac']]
+    points:
+      - {pos: [0.042, 1.648, 0.016], radius: 0.0052, width: 0.0155}
+      - {pos: [0.074, 1.586, 0.040], radius: 0.0052, width: 0.0165}
+      - {pos: [0.079, 1.518, 0.044], radius: 0.0042, width: 0.0135}
+      - {pos: [0.068, 1.452, 0.040], radius: 0.0030, width: 0.0085}
+      - {pos: [0.056, 1.412, 0.034], radius: 0.0014, width: 0.0020}
+  - name: face_wing_top
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.42
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.55, '#ef9ec3'], [1, '#d882ae']]
+    points:
+      - {pos: [0.054, 1.640, 0.006], radius: 0.0048, width: 0.0145}
+      - {pos: [0.090, 1.584, 0.018], radius: 0.0048, width: 0.0155}
+      - {pos: [0.118, 1.548, 0.012], radius: 0.0036, width: 0.0105}
+      - {pos: [0.145, 1.536, 0.005], radius: 0.0014, width: 0.0018}
+  - name: face_wing_mid
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.42
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.55, '#ef9ec3'], [1, '#d47eaa']]
+    points:
+      - {pos: [0.062, 1.624, -0.006], radius: 0.0050, width: 0.0150}
+      - {pos: [0.096, 1.552, 0.004], radius: 0.0050, width: 0.0155}
+      - {pos: [0.122, 1.505, 0.000], radius: 0.0038, width: 0.0110}
+      - {pos: [0.148, 1.490, -0.008], radius: 0.0014, width: 0.0018}
+  - name: face_wing_low
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.42
+    up: [0, 0, 1]
+    gradient: [[0, '#f4b0ce'], [0.55, '#ec98bf'], [1, '#cf79a6']]
+    points:
+      - {pos: [0.068, 1.605, -0.016], radius: 0.0048, width: 0.0145}
+      - {pos: [0.098, 1.520, -0.010], radius: 0.0048, width: 0.0145}
+      - {pos: [0.116, 1.462, -0.014], radius: 0.0036, width: 0.0095}
+      - {pos: [0.136, 1.436, -0.020], radius: 0.0014, width: 0.0018}
+
+  # =========================================================================
+  # 2. LUSH 16-STRAND CURLING S-WAVE BACK HAIR + FLOWING SIDE TENDRILS
+  # =========================================================================
+  - name: hair_back_under
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    section: crescent
+    edge: 0.42
+    radius: [[0, 0.0065], [0.55, 0.0075], [0.85, 0.0055], [1, 0.0020]]
+    width: [[0, 0.012], [0.45, 0.022], [0.8, 0.018], [1, 0.0035]]
+    gradient: [[0, '#e595bc'], [0.6, '#d984b0'], [1, '#c56e9c']]
+    locks: {pos: [0, 1.555, -0.020], radii: [0.078, 0.084, 0.084], crown: [0.0, 1.644, -0.032], around: [1.95, 4.33], count: 14, length: [0.56, 0.68], lift: 0.005, flare: 0.07, flick: 0.038, sway: [0.022, 1.5], seed: 19}
+
+  - name: hair_curl_c1
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.44
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.50, '#ef9ec3'], [1, '#cf7ca9']]
+    points:
+      - {pos: [0.012, 1.595, -0.078], radius: 0.0075, width: 0.018, twist: 0.10}
+      - {pos: [0.018, 1.430, -0.104], radius: 0.0085, width: 0.022, twist: -0.12}
+      - {pos: [0.044, 1.250, -0.155], radius: 0.0090, width: 0.024, twist: 0.18}
+      - {pos: [0.022, 1.080, -0.205], radius: 0.0085, width: 0.022, twist: -0.16}
+      - {pos: [0.048, 0.940, -0.195], radius: 0.0065, width: 0.016, twist: 0.22}
+      - {pos: [0.026, 0.855, -0.162], radius: 0.0022, width: 0.0035, twist: 0.10}
+  - name: hair_curl_c2
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.44
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.55, '#ef9ec3'], [1, '#d27fac']]
+    points:
+      - {pos: [0.028, 1.590, -0.072], radius: 0.0075, width: 0.019, twist: -0.12}
+      - {pos: [0.048, 1.410, -0.118], radius: 0.0085, width: 0.023, twist: 0.15}
+      - {pos: [0.028, 1.225, -0.178], radius: 0.0090, width: 0.024, twist: -0.18}
+      - {pos: [0.076, 1.055, -0.232], radius: 0.0085, width: 0.023, twist: 0.20}
+      - {pos: [0.042, 0.925, -0.215], radius: 0.0060, width: 0.015, twist: -0.14}
+      - {pos: [0.068, 0.865, -0.180], radius: 0.0022, width: 0.0035, twist: 0.0}
+  - name: hair_curl_m1
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.44
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.50, '#ef9ec3'], [1, '#cf7ca9']]
+    points:
+      - {pos: [0.046, 1.575, -0.062], radius: 0.0080, width: 0.020, twist: 0.14}
+      - {pos: [0.072, 1.385, -0.130], radius: 0.0090, width: 0.025, twist: -0.18}
+      - {pos: [0.118, 1.195, -0.212], radius: 0.0095, width: 0.027, twist: 0.22}
+      - {pos: [0.095, 1.035, -0.268], radius: 0.0085, width: 0.024, twist: -0.20}
+      - {pos: [0.142, 0.925, -0.242], radius: 0.0060, width: 0.016, twist: 0.18}
+      - {pos: [0.102, 0.875, -0.202], radius: 0.0022, width: 0.0035, twist: 0.0}
+  - name: hair_curl_m2
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.44
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.55, '#ec98bf'], [1, '#cc78a6']]
+    points:
+      - {pos: [0.058, 1.560, -0.048], radius: 0.0075, width: 0.018, twist: -0.15}
+      - {pos: [0.102, 1.365, -0.115], radius: 0.0085, width: 0.023, twist: 0.18}
+      - {pos: [0.088, 1.185, -0.188], radius: 0.0085, width: 0.023, twist: -0.20}
+      - {pos: [0.155, 1.045, -0.245], radius: 0.0078, width: 0.021, twist: 0.22}
+      - {pos: [0.175, 0.960, -0.215], radius: 0.0052, width: 0.013, twist: -0.15}
+      - {pos: [0.145, 0.915, -0.182], radius: 0.0020, width: 0.0032, twist: 0.0}
+  - name: hair_curl_upper
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.42
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.6, '#f0a2c6'], [1, '#dc86b2']]
+    points:
+      - {pos: [0.036, 1.605, -0.068], radius: 0.0068, width: 0.016, twist: 0.12}
+      - {pos: [0.065, 1.455, -0.118], radius: 0.0075, width: 0.020, twist: -0.16}
+      - {pos: [0.095, 1.300, -0.178], radius: 0.0075, width: 0.021, twist: 0.20}
+      - {pos: [0.072, 1.165, -0.210], radius: 0.0058, width: 0.015, twist: -0.15}
+      - {pos: [0.105, 1.090, -0.192], radius: 0.0020, width: 0.0032, twist: 0.0}
+  - name: hair_tendril_side
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.42
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.55, '#ef9ec3'], [1, '#d47eaa']]
+    points:
+      - {pos: [0.068, 1.545, -0.036], radius: 0.0060, width: 0.014, twist: 0.20}
+      - {pos: [0.102, 1.355, -0.095], radius: 0.0068, width: 0.017, twist: -0.18}
+      - {pos: [0.155, 1.195, -0.152], radius: 0.0068, width: 0.018, twist: 0.22}
+      - {pos: [0.215, 1.105, -0.180], radius: 0.0052, width: 0.013, twist: -0.16}
+      - {pos: [0.248, 1.055, -0.165], radius: 0.0020, width: 0.0032, twist: 0.0}
+  - name: hair_wisp_outer
+    shape: tube
+    group: hair
+    material: hair
+    section: crescent
+    edge: 0.40
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.55, '#ef9ec3'], [1, '#d884b0']]
+    points:
+      - {pos: [0.062, 1.515, -0.045], radius: 0.0046, width: 0.011}
+      - {pos: [0.115, 1.315, -0.118], radius: 0.0050, width: 0.013}
+      - {pos: [0.192, 1.165, -0.166], radius: 0.0046, width: 0.012}
+      - {pos: [0.256, 1.125, -0.172], radius: 0.0034, width: 0.008}
+      - {pos: [0.282, 1.080, -0.156], radius: 0.0015, width: 0.0022}
+  # Asymmetric sweeping right-side floating tendrils (-X, matching refs/front.png)
+  - name: hair_float_right_main
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    section: crescent
+    edge: 0.42
+    up: [0, 0, 1]
+    gradient: [[0, '#f6b6d2'], [0.55, '#ef9ec3'], [1, '#d47eaa']]
+    points:
+      - {pos: [-0.072, 1.540, -0.036], radius: 0.0066, width: 0.016, twist: -0.15}
+      - {pos: [-0.122, 1.340, -0.098], radius: 0.0072, width: 0.019, twist: 0.18}
+      - {pos: [-0.210, 1.185, -0.152], radius: 0.0072, width: 0.020, twist: -0.20}
+      - {pos: [-0.310, 1.115, -0.176], radius: 0.0056, width: 0.015, twist: 0.16}
+      - {pos: [-0.358, 1.072, -0.160], radius: 0.0020, width: 0.0032, twist: 0.0}
+  - name: hair_float_right_low
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    section: crescent
+    edge: 0.40
+    up: [0, 0, 1]
+    gradient: [[0, '#f4b0ce'], [0.55, '#ec98bf'], [1, '#cf79a6']]
+    points:
+      - {pos: [-0.068, 1.500, -0.052], radius: 0.0056, width: 0.013, twist: 0.15}
+      - {pos: [-0.128, 1.295, -0.125], radius: 0.0062, width: 0.016, twist: -0.18}
+      - {pos: [-0.228, 1.135, -0.174], radius: 0.0058, width: 0.015, twist: 0.18}
+      - {pos: [-0.316, 1.035, -0.180], radius: 0.0042, width: 0.010, twist: -0.14}
+      - {pos: [-0.342, 0.990, -0.160], radius: 0.0016, width: 0.0024, twist: 0.0}
+
+  # =========================================================================
+  # 3. BACK-OF-HEAD BOW & RIGHT-TEMPLE RIBBONS (group: head_ribbons)
+  #    Seated cleanly behind the back-hair S-waves (-Z) with zero hair poking through!
+  # =========================================================================
+  - {name: hair_bow_knot, shape: sphere, group: head_ribbons, material: gold_trim, mirror: false, pos: [0, 1.484, -0.138], radius: 0.012}
+  - name: hair_bow_loop
+    shape: tube
+    group: head_ribbons
+    material: corset_indigo
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0024, inset: 0.0008, color: '#dab390'}
+    gradient: [[0, '#362752'], [0.55, '#4b3770'], [1, '#362752']]
+    points:
+      - {pos: [0.008, 1.486, -0.138], radius: 0.0055, width: 0.014}
+      - {pos: [0.038, 1.496, -0.136], radius: 0.0072, width: 0.023}
+      - {pos: [0.062, 1.484, -0.140], radius: 0.0052, width: 0.016}
+  - name: hair_bow_tail
+    shape: tube
+    group: head_ribbons
+    material: corset_indigo
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.003, inset: 0.001, color: '#dab390'}
+    gradient: [[0, '#362752'], [0.6, '#4c3872'], [1, '#3b2e4f']]
+    points:
+      - {pos: [0.012, 1.472, -0.140], radius: 0.0040, width: 0.012}
+      - {pos: [0.036, 1.355, -0.180], radius: 0.0040, width: 0.017}
+      - {pos: [0.054, 1.225, -0.220], radius: 0.0035, width: 0.020}
+
+  # Right-temple hair flower trailing dark-indigo & purple ribbons (-X)
+  - name: temple_ribbon_a
+    shape: tube
+    group: head_ribbons
+    material: corset_indigo
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    trim: {width: 0.0025, inset: 0.001, color: '#dab390'}
+    points:
+      - {pos: [-0.094, 1.576, 0.010], radius: 0.0032, width: 0.0095}
+      - {pos: [-0.126, 1.492, -0.012], radius: 0.0032, width: 0.013}
+      - {pos: [-0.148, 1.412, -0.025], radius: 0.0028, width: 0.012}
+  - name: temple_ribbon_b
+    shape: tube
+    group: head_ribbons
+    material: ribbon_purple
+    mirror: false
+    section: stadium
+    up: [0, 0, 1]
+    points:
+      - {pos: [-0.088, 1.568, -0.012], radius: 0.0032, width: 0.0085}
+      - {pos: [-0.114, 1.468, -0.042], radius: 0.0032, width: 0.011}
+      - {pos: [-0.130, 1.380, -0.058], radius: 0.0028, width: 0.010}

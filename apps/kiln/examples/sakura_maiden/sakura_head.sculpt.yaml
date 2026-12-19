@@ -1,0 +1,85 @@
+# Sakura Maiden — Dedicated high-resolution head & anime face sculpt ONLY.
+# Separated from hair and body in sakura_maiden.assembly.yaml so the head gets its own 2048x2048 atlas (~5500 px/m)
+# with razor-sharp, zero-pixelation anime eyes, double glints, winged lashes, arched brows, blush, and delicate mouth.
+version: 1
+name: sakura_head
+resolution: 220
+triangles: 36000
+smoothness: 0.012
+colorBlend: 0.0025
+mirror: x
+color: '#f8dfd9'
+roughness: 0.46
+metallic: 0.0
+aoRadius: 0.028
+aoStrength: 0.18
+aoDarken: 0.06
+curvatureRoughness: 0.02
+
+materials:
+  - {name: skin, color: '#f8dfd9', roughness: 0.46, aoDarken: 0.05, subsurface: {amount: 0.22, color: '#f5b2bc', radius: 0.012}}
+
+primitives:
+  # =========================================================================
+  # 1. SOFT HEART-SHAPED ANIME HEAD & FACE (crown ~1.676, eyes 1.530, chin 1.462)
+  #    Smooth rounded cheeks & gentle oval jawline matching refs/face_front.png
+  # =========================================================================
+  - {name: cranium, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.574, -0.004], radii: [0.077, 0.084, 0.082]}
+  - {name: upper_face, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.526, 0.022], radii: [0.070, 0.058, 0.065], k: 0.028}
+  - {name: jaw_soft, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.498, 0.024], radii: [0.055, 0.043, 0.053], k: 0.034}
+  - {name: lower_cheek, shape: ellipsoid, material: skin, pos: [0.034, 1.498, 0.039], radii: [0.0315, 0.029, 0.031], k: 0.032}
+  - {name: chin_oval, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.462, 0.044], radii: [0.0215, 0.0165, 0.0205], k: 0.034}
+  - {name: nose_tip, shape: ellipsoid, material: skin, mirror: false, pos: [0, 1.506, 0.085], radii: [0.0048, 0.0075, 0.0070], rot: [-0.28, 0, 0], k: 0.009}
+  - {name: ear, shape: ellipsoid, material: skin, pos: [0.075, 1.518, -0.004], radii: [0.0095, 0.020, 0.011], rot: [0, -0.25, -0.08], k: 0.008}
+  # Upper neck plug seamlessly joining sakura_body neck inside halter collar
+  - {name: neck_upper, shape: capsule, material: skin, mirror: false, a: [0, 1.472, -0.008], b: [0, 1.418, -0.008], radius: 0.0255, radiusB: 0.0265, k: 0.018}
+
+  # =========================================================================
+  # 2. VECTOR-SHARP PAINTED ANIME FACE (dedicated 2048px atlas @ ~5500 px/m!)
+  #    All op: paint on the same skin material so glints & irises bake smoothly
+  #    per texel with ZERO jagged material-split triangle artifacts!
+  # =========================================================================
+  # Clean white almond sclera (slightly larger, calm level expression)
+  - {name: eye_white, shape: ellipsoid, op: paint, color: '#fffbfe', pos: [0.033, 1.529, 0.080], radii: [0.0225, 0.0172, 0.038], rot: [0, 0, 0.03], colorBlend: 0.0003}
+  # Rich magenta-violet anime iris gradient (dark upper ring -> vibrant orchid -> glowing pastel lilac lower crescent)
+  - {name: iris_outer_ring, shape: ellipsoid, op: paint, color: '#521e5b', pos: [0.032, 1.528, 0.080], radii: [0.0146, 0.0158, 0.038], colorBlend: 0.0004}
+  - {name: iris_mid, shape: ellipsoid, op: paint, color: '#cf68be', pos: [0.032, 1.527, 0.080], radii: [0.0133, 0.0143, 0.038], colorBlend: 0.0008}
+  - {name: iris_top_shade, shape: ellipsoid, op: paint, color: '#5e2464', pos: [0.032, 1.536, 0.080], radii: [0.0138, 0.0080, 0.038], colorBlend: 0.0020}
+  - {name: iris_low_glow, shape: ellipsoid, op: paint, color: '#ffbceb', pos: [0.032, 1.518, 0.080], radii: [0.0106, 0.0062, 0.038], colorBlend: 0.0020}
+  - {name: pupil, shape: ellipsoid, op: paint, color: '#381040', pos: [0.032, 1.529, 0.080], radii: [0.0046, 0.0062, 0.038], colorBlend: 0.0004}
+  # Crisp smooth circular double highlights (pure #ffffff paint, zero mesh split!)
+  - {name: glint_main, shape: ellipsoid, op: paint, color: '#ffffff', pos: [0.0255, 1.535, 0.080], radii: [0.0036, 0.0040, 0.038], colorBlend: 0.0002}
+  - {name: glint_sub, shape: ellipsoid, op: paint, color: '#ffffff', pos: [0.0385, 1.520, 0.080], radii: [0.0020, 0.0020, 0.038], colorBlend: 0.0002}
+  - {name: glint_spark, shape: ellipsoid, op: paint, color: '#ffe6f7', pos: [0.028, 1.519, 0.080], radii: [0.0014, 0.0014, 0.038], colorBlend: 0.0002}
+  # Smoothly arched upper lash line with elegant upward outer cat-wing (matching refs/face_front.png)
+  - name: upper_lash
+    shape: tube
+    op: paint
+    color: '#341a34'
+    colorBlend: 0.0004
+    points:
+      - {pos: [0.012, 1.531, 0.086], radius: 0.0015}
+      - {pos: [0.021, 1.542, 0.084], radius: 0.0026}
+      - {pos: [0.033, 1.5455, 0.080], radius: 0.0032}
+      - {pos: [0.046, 1.543, 0.074], radius: 0.0034}
+      - {pos: [0.055, 1.539, 0.066], radius: 0.0028}
+      - {pos: [0.062, 1.543, 0.060], radius: 0.0014}
+  # Subtle rosy-plum lower lash accent
+  - {name: lower_lash, shape: ellipsoid, op: paint, color: '#a87490', pos: [0.034, 1.513, 0.078], radii: [0.015, 0.0011, 0.036], rot: [0, 0, 0.04], colorBlend: 0.0006}
+  # Delicate upper eyelid fold line
+  - name: eyelid_crease
+    shape: tube
+    op: paint
+    color: '#d49aa8'
+    colorBlend: 0.0005
+    points:
+      - {pos: [0.018, 1.551, 0.084], radius: 0.0008}
+      - {pos: [0.033, 1.554, 0.079], radius: 0.0009}
+      - {pos: [0.049, 1.550, 0.072], radius: 0.0008}
+  # Softly arched pale rose-brown brows (ellipsoid arch guaranteed to hit surface cleanly!)
+  - {name: brow_inner, shape: ellipsoid, op: paint, color: '#9e627e', pos: [0.024, 1.563, 0.078], radii: [0.011, 0.0013, 0.038], rot: [0, 0, 0.14], colorBlend: 0.0006}
+  - {name: brow_outer, shape: ellipsoid, op: paint, color: '#9e627e', pos: [0.044, 1.562, 0.072], radii: [0.012, 0.0012, 0.038], rot: [0, 0, -0.10], colorBlend: 0.0006}
+  # Soft rosy anime cheek blush
+  - {name: blush, shape: ellipsoid, op: paint, color: '#f7b2c2', pos: [0.043, 1.508, 0.074], radii: [0.017, 0.0072, 0.034], colorBlend: 0.011}
+  # Tiny delicate rose mouth (cleanly painted slightly higher & softer, zero grey shadow)
+  - {name: mouth, shape: ellipsoid, op: paint, mirror: false, color: '#d48292', pos: [0, 1.484, 0.076], radii: [0.0068, 0.0012, 0.034], colorBlend: 0.0005}
