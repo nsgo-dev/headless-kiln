@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
 func TestRoadCLIWithTerrainAndCarve(t *testing.T) {
@@ -72,8 +73,8 @@ func TestRoadCLIWithTerrainAndCarve(t *testing.T) {
 	if doc.Stats.TerrainHits != doc.Stats.SamplePoints || doc.Stats.CarvedVertices == 0 {
 		t.Fatalf("expected full terrain hits and carved vertices, got %+v", doc.Stats)
 	}
-	if !doc.Stats.HasTangents || !doc.Stats.HasVertexColors {
-		t.Fatalf("expected tangents and vertex colors: %+v", doc.Stats)
+	if !doc.Stats.HasTangents || doc.Stats.HasVertexColors || doc.Stats.MaskAttribute != scenevertex.RoadMaskAttribute {
+		t.Fatalf("expected tangents, no vertex colors and the %s mask: %+v", scenevertex.RoadMaskAttribute, doc.Stats)
 	}
 
 	for _, p := range []string{roadOut, carveOut} {
@@ -127,6 +128,16 @@ func TestRoadCLIPathAndRiver(t *testing.T) {
 	}
 	if doc.Stats.Mode != "river" || doc.Stats.CurbHeight != 0 {
 		t.Fatalf("unexpected river stats: %+v", doc.Stats)
+	}
+	// Neither output tints its surface with the cross-section mask through COLOR_0.
+	for _, p := range []string{pathOut, riverOut} {
+		glb, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(glb, []byte(`"`+scenevertex.RoadMaskAttribute+`"`)) || bytes.Contains(glb, []byte(`"COLOR_0"`)) {
+			t.Fatalf("%s must carry %s and no COLOR_0", p, scenevertex.RoadMaskAttribute)
+		}
 	}
 }
 

@@ -88,7 +88,7 @@ func defineRoadnet(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&blendWidth, "blend-width", scenewaterbody.DefaultRoadBlendWidth, "carve blend width in `metres` beyond the roads and junctions (>= 0)")
 	fs.BoolVar(&includeTerrain, "include-terrain", false, "put the carved terrain into -o with the network (requires -terrain)")
 	fs.StringVar(&laneGraph, "lane-graph", "", "optional output `.json` lane graph: lane centre lines per direction and the connections through each junction")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the cross-section mask (R centre to edge, G curb and shoulder, A edge fade) in the "+scenevertex.RoadMaskAttribute+" VEC4 attribute instead of COLOR_0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

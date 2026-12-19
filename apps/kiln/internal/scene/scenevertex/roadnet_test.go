@@ -563,7 +563,7 @@ func TestRoadNetMaskNotColour(t *testing.T) {
 			if len(p.VertexColors) > 0 {
 				t.Fatalf("%s: %s carries vertex colours", d.Object, p.Material.Name)
 			}
-			a, ok := p.Mesh.Custom[RoadNetMaskAttribute]
+			a, ok := p.Mesh.Custom[RoadMaskAttribute]
 			if !ok {
 				continue
 			}
@@ -607,7 +607,7 @@ func TestRoadNetMaskNotColour(t *testing.T) {
 			if _, ok := p.Attributes["COLOR_0"]; ok {
 				t.Fatal("a road primitive exports COLOR_0")
 			}
-			if _, ok := p.Attributes[RoadNetMaskAttribute]; ok {
+			if _, ok := p.Attributes[RoadMaskAttribute]; ok {
 				exported++
 			}
 		}

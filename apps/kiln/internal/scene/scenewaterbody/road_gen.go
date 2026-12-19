@@ -129,6 +129,7 @@ type RoadStats struct {
 	Triangles              int     `json:"triangles"`
 	HasTangents            bool    `json:"hasTangents"`
 	HasVertexColors        bool    `json:"hasVertexColors"`
+	MaskAttribute          string  `json:"maskAttribute,omitempty"` // custom vertex attribute holding the cross-section mask (R centre to edge, G curb and shoulder, A edge fade), kept out of COLOR_0
 	CarvedTerrain          bool    `json:"carvedTerrain"`
 	CarvedVertices         int     `json:"carvedVertices,omitempty"`
 	BlendWidth             float64 `json:"blendWidth,omitempty"`
