@@ -193,7 +193,7 @@ An object without `material` draws in a plain default material. `kiln spec mater
 
 ### FBX models
 
-A scene's `model:` loads glTF, OBJ and STL, so kiln reads an `.fbx`, such as a Mixamo download, an asset-store pack or a DCC handoff, by converting it to a `.glb`: `kiln convert hero.fbx -o hero.glb` writes one, and `import`, `rig`, `retarget -from`, `lodgen`, `mesh` and the other commands that take a model file convert an `.fbx` input in memory, except `import`, which writes `hero.fbx.glb` beside it for its scene to load. `-json` reports what the file holds under `fbx` and lists what it left out under `dropped`.
+A scene's `model:` loads glTF, OBJ and STL, so kiln reads an `.fbx`, such as a Mixamo download, an asset-store pack or a DCC handoff, by converting it to a `.glb`: `kiln convert hero.fbx -o hero.glb` writes one, and `render`, `rig`, `retarget -from`, `bvh`, `vrm`, `mesh` and the other commands that take a model file convert an `.fbx` input in memory, except those that write a scene drawing it: `import` writes `hero.fbx.glb` beside the model, and `lighting` and `camera` beside the scene they write, reported as `converted`. `-json` reports what the file holds under `fbx` and lists what it left out under `dropped`.
 
 - Only binary FBX 7.x is read; an ASCII file is refused, so re-export it as binary.
 - The file's own axes and `UnitScaleFactor` are turned to metres with +Y up, right-handed, so `-unit` and `-up` do not apply.
@@ -205,7 +205,7 @@ A scene's `model:` loads glTF, OBJ and STL, so kiln reads an `.fbx`, such as a M
 
 ### USD and Collada models
 
-The commands that take a model file, `rig`, `retarget -from`, `skinbind`, `dqs` and `corrective` among them, read a USD stage (`.usda`, or a `.usdz` package whose first layer is `.usda`) and a Collada 1.4 or 1.5 `.dae` as they read an `.fbx`, and `kiln convert set.usdz -o set.glb` writes the `.glb`; `import` writes `set.usdz.glb` beside it. `-json` reports what the file holds under `usd` or `collada` and lists what it left out under `dropped`.
+The commands that take a model file read a USD stage (`.usda`, or a `.usdz` package whose first layer is `.usda`) and a Collada 1.4 or 1.5 `.dae` as they read an `.fbx`, and `kiln convert set.usdz -o set.glb` writes the `.glb`; `import`, `lighting` and `camera` write `set.usdz.glb` as they do for an `.fbx`. `-json` reports what the file holds under `usd` or `collada` and lists what it left out under `dropped`.
 
 - Binary `.usdc` crate layers are refused as not supported yet; save the stage as `.usda`.
 - `metersPerUnit` and `upAxis`, or Collada's `asset/unit` and `up_axis`, are turned to metres with +Y up, so `-unit` and `-up` do not apply.
