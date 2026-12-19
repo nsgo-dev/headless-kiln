@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -68,7 +69,7 @@ func snowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	for i, m := range snowcover.Materials {
 		names[i] = m.Name
 	}
-	fs.StringVar(&out, "o", "", "output `file`: for a model, the .glb with the shell added (default out/<name>-<material>.glb); for a scene, a new .scene.yaml beside it (default <name>-<material>.scene.yaml), with each object's shell in <scene name>.<object>.glb beside it, drawn as its child <object>_<material>")
+	fs.StringVar(&out, "o", "", "output `file`: for a model, the .glb with the shell added (default out/<name>-<material>.glb); for a scene, a new .scene.yaml beside it (default <name>-<material>.scene.yaml), with each object's shell in <scene name>.<object>.glb beside it, drawn as its child <object>_<material>, or its sibling where it is scaled unevenly")
 	fs.StringVar(&dir, "dir", "0,1,0", "cover `direction` the receiving surfaces face, x,y,z or an axis such as y or -z")
 	fs.Float64Var(&o.Angle, "angle", o.Angle, "largest angle in `degrees` between a receiving surface's normal and the cover direction, below 90")
 	fs.Float64Var(&thickness, "thickness", 0, "cover depth in `metres` where fully exposed (default the material's: "+materialThicknesses()+")")
@@ -151,7 +152,7 @@ func snowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := SnowResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "snow"}, Input: in, Material: mat.Name}
-		part := snowPart{name: mat.Name, color: base, roughness: mat.Roughness}
+		part := snowPart{name: mat.Name, color: base, mat: mat}
 		if isScene {
 			err = snowScene(in, out, o, part, &doc)
 		} else {
@@ -333,7 +334,16 @@ func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResu
 			ob.Skipped = "has no node"
 			continue
 		}
-		w := node.WorldMatrix()
+		// A shell is its object's child, so it moves with it, unless the object is scaled unevenly, where a child would shear: then it is a sibling.
+		parent := sceneobject.FindObjectDoc(sdoc, ob.Object)
+		anchor := node
+		if !uniformScale(parent) {
+			anchor = node.Parent()
+		}
+		w := math3d.Mat4Identity()
+		if anchor != nil {
+			w = anchor.WorldMatrix()
+		}
 		ref := stem + "." + sanitize(ob.Object) + ".glb"
 		glb, err := shellGLB(ob.Object+suffix, part.part(shellMesh(sh, &w), 0, 0))
 		if err != nil {
@@ -343,8 +353,12 @@ func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResu
 			return err
 		}
 		ob.Model = filepath.Join(dir, ref)
-		parent := sceneobject.FindObjectDoc(sdoc, ob.Object)
-		parent.Children = append(parent.Children, sceneformat.ObjectDoc{ID: ob.Object + suffix, Model: ref})
+		shell := sceneformat.ObjectDoc{ID: ob.Object + suffix, Model: ref}
+		if anchor == node {
+			parent.Children = append(parent.Children, shell)
+		} else if !insertAfter(sdoc, ob.Object, shell) {
+			return fmt.Errorf("snow: object %q vanished from the scene file", ob.Object)
+		}
 	}
 	for i := range objects {
 		objects[i].Stats = res.Owners[i]
@@ -365,6 +379,40 @@ func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResu
 	}
 	doc.Output = out
 	return nil
+}
+
+func uniformScale(o *sceneformat.ObjectDoc) bool {
+	get := func(p *float32) float32 {
+		if p == nil {
+			return 1
+		}
+		return *p
+	}
+	x, y, z := get(o.ScaleX), get(o.ScaleY), get(o.ScaleZ)
+	return x == y && y == z
+}
+
+// insertAfter puts obj right after the object id in whichever list of doc holds it.
+func insertAfter(doc *sceneformat.SceneDoc, id string, obj sceneformat.ObjectDoc) bool {
+	var walk func(objs *[]sceneformat.ObjectDoc) bool
+	walk = func(objs *[]sceneformat.ObjectDoc) bool {
+		for i := range *objs {
+			if (*objs)[i].ID == id {
+				*objs = slices.Insert(*objs, i+1, obj)
+				return true
+			}
+			if walk(&(*objs)[i].Children) {
+				return true
+			}
+		}
+		return false
+	}
+	for li := range doc.Layers {
+		if walk(&doc.Layers[li].Objects) {
+			return true
+		}
+	}
+	return false
 }
 
 func appendTris(tris []snowcover.Tri, verts [][3]float64, idx [][3]int32, owner int32, occluder bool) []snowcover.Tri {
@@ -401,17 +449,24 @@ func shellMesh(sh snowcover.Shell, world *math3d.Mat4) render3d.Mesh {
 }
 
 type snowPart struct {
-	name      string
-	color     math3d.Vec4
-	roughness float64
+	name  string
+	color math3d.Vec4
+	mat   snowcover.Material
 }
 
 func (p snowPart) part(m render3d.Mesh, meshID, matID uint32) scenemodel.Part {
+	f3 := func(v [3]float64) [3]float32 { return [3]float32{float32(v[0]), float32(v[1]), float32(v[2])} }
 	return scenemodel.Part{
 		Mesh:       m,
 		MeshID:     meshID,
 		MaterialID: matID,
-		Material:   scenemodel.Material{Name: p.name, BaseColor: p.color, Roughness: float32(p.roughness)},
+		Material: scenemodel.Material{
+			Name:       p.name,
+			BaseColor:  p.color,
+			Roughness:  float32(p.mat.Roughness),
+			Sheen:      render3d.SheenFeature{Color: f3(p.mat.Sheen), Roughness: float32(p.mat.SheenRoughness)},
+			Subsurface: render3d.SubsurfaceFeature{Amount: float32(p.mat.Subsurface), Color: f3(p.mat.SubsurfaceColor), Radius: float32(p.mat.SubsurfaceRadius)},
+		},
 	}
 }
 
