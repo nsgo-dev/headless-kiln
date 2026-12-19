@@ -585,15 +585,7 @@ func (s *usdStage) Material(p *scenemodel.Part) int {
 	if i, ok := s.matIndex[p.MaterialID]; ok {
 		return i
 	}
-	name := s.opts.MaterialNames[p.MaterialID]
-	if name == "" {
-		name = p.Material.Name
-	}
-	if name == "" && len(s.comp.VarNames) > 0 {
-		// The variants name their materials as the model does (variantMaterial), and so does the default they switch from.
-		name = p.MaterialExportName()
-	}
-	name = scenecore.UniqueName(s.matUsed, sceneexportusd.UsdIdent(name), "material_"+strconv.Itoa(len(s.mats)+1))
+	name := sceneexportusd.UniqueMaterialName(s.matUsed, sceneexportusd.MaterialName(p, s.opts.MaterialNames), "material_"+strconv.Itoa(len(s.mats)+1))
 	s.matIndex[p.MaterialID] = len(s.mats)
 	s.mats = append(s.mats, sceneexportusd.UsdMaterial{Id: p.MaterialID, Name: name, Mat: &p.Material, Vc: s.vcMats[p.MaterialID]})
 	return len(s.mats) - 1
