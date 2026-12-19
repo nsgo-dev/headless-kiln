@@ -149,3 +149,21 @@ func TestMetaImporters(t *testing.T) {
 		t.Errorf("glb meta names an importer: %q", m)
 	}
 }
+
+func TestUnguardedEditorLines(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		src  string
+		want []int
+	}{
+		{"guarded", "#if UNITY_EDITOR\nusing UnityEditor;\npublic static class A {\n    [MenuItem(\"Tools/A\")]\n    static void Run() {}\n}\n#endif\n", nil},
+		{"unguarded", "using UnityEditor;\nusing UnityEngine;\npublic static class A {\n    [MenuItem(\"Tools/A\")]\n    static void Run() { UnityEditor.EditorUtility.SetDirty(null); }\n}\n", []int{1, 4, 5}},
+		{"mixed", "using UnityEngine;\n#if UNITY_EDITOR\nusing UnityEditor;\n#endif\npublic class B : MonoBehaviour {\n#if UNITY_EDITOR && !UNITY_2020\n    void OnValidate() { EditorUtility.SetDirty(this); }\n#else\n    void OnValidate() { UnityEditor.EditorUtility.SetDirty(this); }\n#endif\n}\n", []int{9}},
+		{"nested", "#if UNITY_EDITOR\n#if UNITY_2022_1_OR_NEWER\nusing UnityEditor;\n#endif\n#endif\n", nil},
+		{"negated and comments", "// Uses UnityEditor in the editor only.\n#if !UNITY_EDITOR\nclass AssetPostprocessorStub : AssetPostprocessor {}\n#endif\n", []int{3}},
+	} {
+		if got := UnguardedEditorLines([]byte(tc.src)); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: lines %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

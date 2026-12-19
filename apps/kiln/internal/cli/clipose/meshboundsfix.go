@@ -265,7 +265,7 @@ func mbfxRunAnim(a *cliassemble2.App, in, outPath, animList string, fps int, pad
 		case strings.HasSuffix(f.Name, ".bounds.unity.json"):
 			sources = append(sources, unitypackage.Source{File: p, Path: f.Name})
 		case f.Name == authorbuild.AnimBoundsUnityScriptName:
-			// The script uses UnityEditor without an #if UNITY_EDITOR guard, so it goes in an Editor folder, where Unity leaves it out of player builds.
+			// The editor script keeps the Editor folder earlier packages put it in, since its guid derives from its path; its #if UNITY_EDITOR guard already keeps it out of player builds.
 			sources = append(sources, unitypackage.Source{File: p, Path: "Editor/" + f.Name})
 		}
 		if strings.HasSuffix(f.Name, ".bounds.gd") {

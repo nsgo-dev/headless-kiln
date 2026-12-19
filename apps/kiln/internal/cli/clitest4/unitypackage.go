@@ -44,8 +44,19 @@ func ReadUnityPackage(t *testing.T, file, root string) map[string]unitypackage.A
 		if a.Folder && !bytes.Contains(a.Meta, []byte("folderAsset: yes")) {
 			t.Errorf("folder %s: .meta %q", p, a.Meta)
 		}
+		if strings.HasSuffix(p, ".cs") {
+			CheckUnityEditorGuard(t, p, a.Data)
+		}
 	}
 	return out
+}
+
+// CheckUnityEditorGuard fails when the C# script src, named name, uses UnityEditor outside #if UNITY_EDITOR: users drop Kiln's loose scripts into any folder, and outside an Editor folder such a script breaks Unity player builds.
+func CheckUnityEditorGuard(t *testing.T, name string, src []byte) {
+	t.Helper()
+	if lines := unitypackage.UnguardedEditorLines(src); len(lines) > 0 {
+		t.Errorf("%s: UnityEditor outside #if UNITY_EDITOR on lines %v", name, lines)
+	}
 }
 
 // UnityPackageFiles are the files, not folders, of a package relative to root.
