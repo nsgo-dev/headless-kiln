@@ -40,6 +40,8 @@ type App struct {
 	GenCache *gen.Cache `json:"-" yaml:"-" xml:"-"`
 	// genUpload runs the KILN_GEN_UPLOAD_CMD command line; nil runs it through the shell.
 	GenUpload func(ctx context.Context, line string) ([]byte, error) `json:"-" yaml:"-" xml:"-"`
+	// OnResult, when set, sees the result of every document Finish and FinishReport end a command with, as -report collects a command's diagnostics.
+	OnResult func(r *clikit.Result) `json:"-" yaml:"-" xml:"-"`
 }
 
 // command is one subcommand of kiln.

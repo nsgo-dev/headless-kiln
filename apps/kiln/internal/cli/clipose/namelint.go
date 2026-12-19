@@ -1,6 +1,7 @@
 package clipose
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
@@ -60,7 +62,11 @@ func defineNamelint(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&out, "o", "", "with -fix, the output `.glb` for one input file, else a directory the files keep their paths under (required with -fix)")
 	fs.BoolVar(&strict, "strict", false, "report warnings as errors, so any finding exits 1")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	report := clireport.Define(fs)
 	return func(args []string) error {
+		if err := report.Validate(asJSON); err != nil {
+			return clicore.Usagef("%v", err)
+		}
 		engine = strings.ToLower(strings.TrimSpace(engine))
 		if engine == "" {
 			return clicore.Usagef("-engine is required: %s", strings.Join(authorglb.NameLintEngines, ", "))
@@ -129,6 +135,15 @@ func defineNamelint(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			doc.Files = append(doc.Files, fr)
 		}
+		checked := make([]string, 0, len(doc.Files))
+		for _, f := range doc.Files {
+			checked = append(checked, cmp.Or(f.Output, f.File))
+		}
+		stdout := a.Stdout
+		if err := report.Write(stdout, &clireport.Run{Command: "namelint", Inputs: checked, Findings: clireport.Diagnostics(doc.Diagnostics)}); err != nil {
+			return err
+		}
+		a.Stdout = report.Stdout(stdout, a.Stderr)
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) { writeNamelintSummary(w, &doc) })
 	}
 }

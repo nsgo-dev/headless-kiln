@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/gltfvalidate"
 )
 
@@ -29,6 +30,7 @@ func gltfcheckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		ignore      string
 		asJSON      bool
 	)
+	report := clireport.Define(fs)
 	fs.StringVar(&maxSeverity, "max-severity", "hint", "report issues up to this `severity`: error, warning, info or hint")
 	fs.StringVar(&ignore, "ignore", "", "comma-separated issue `codes` to leave out of the report and the exit status")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -36,6 +38,9 @@ func gltfcheckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	return func(args []string) error {
 		if len(args) == 0 {
 			return clikit.Usagef("gltfcheck takes one or more .glb or .gltf files")
+		}
+		if err := report.Validate(asJSON); err != nil {
+			return clikit.Usagef("%v", err)
 		}
 		maxSev, err := gltfvalidate.ParseSeverity(maxSeverity)
 		if err != nil {
@@ -66,6 +71,11 @@ func gltfcheckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if errors > 0 {
 			doc.Error = fmt.Sprintf("%d error(s) in %d of %d file(s)", errors, failed, len(args))
 		}
+		stdout := a.Stdout
+		if err := report.Write(stdout, gltfcheckRun(args, doc.Files)); err != nil {
+			return err
+		}
+		a.Stdout = report.Stdout(stdout, a.Stderr)
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			for _, rep := range doc.Files {
 				gltfvalidate.WriteText(w, rep)
