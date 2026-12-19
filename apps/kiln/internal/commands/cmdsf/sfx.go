@@ -140,7 +140,7 @@ func sfxDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&outDir, "o", ".", "output `dir` for <name>.wav and its <name>.json params file")
 	fs.StringVar(&name, "name", "", "base `name` of the files (default the preset as typed, the params file's name, or <params>-mutant for mutate)")
 	fs.Int64Var(&seed, "seed", 1, "`seed` of the preset, random and mutate draws and of the variants; the same seed writes the same bytes")
-	fs.IntVar(&variants, "variants", 1, "write `N` sounds, <name>-1 to <name>-N: the first is the sound itself and the rest are seeded mutations of it")
+	fs.IntVar(&variants, "variants", 1, "write `N` sounds, <name>-1 to <name>-N with the numbers zero-padded to one width: the first is the sound itself and the rest are seeded mutations of it")
 	fs.Float64Var(&amount, "mutate", 0.05, "how far a mutation moves each parameter it changes, up to this `amount` either way (sfxr's 0.05), for mutate and -variants")
 	fs.IntVar(&rate, "rate", mediasfx.SynthRate, "sample `rate` in Hz; sfxr synthesizes at 44100 and other rates are resampled with a band-limited filter (default the params file's, else 44100)")
 	fs.IntVar(&bits, "bits", 16, "`bits` per sample, 8 or 16, both dithered with TPDF dither (default the params file's, else 16)")
