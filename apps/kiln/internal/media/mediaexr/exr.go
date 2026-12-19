@@ -540,13 +540,24 @@ func DecodeMultiLayerEXR(r io.Reader) (int, int, map[string][]float32, error) {
 	}
 	for row := range h {
 		off := int(binary.LittleEndian.Uint64(data[pos+row*8 : pos+(row+1)*8]))
-		if off+8 > len(data) {
+		if off < 0 || off+8 > len(data) {
 			return 0, 0, nil, errors.New("media: truncated EXR scanline header")
 		}
 		y := int(int32(binary.LittleEndian.Uint32(data[off : off+4])))
 		sz := int(int32(binary.LittleEndian.Uint32(data[off+4 : off+8])))
 		if y < 0 || y >= h || off+8+sz > len(data) {
 			return 0, 0, nil, errors.New("media: invalid EXR scanline bounds")
+		}
+		need := 0
+		for ci := range chNames {
+			if ci < len(chTypes) && chTypes[ci] == 2 {
+				need += 4 * w
+			} else {
+				need += 2 * w
+			}
+		}
+		if sz < need {
+			return 0, 0, nil, fmt.Errorf("media: EXR scanline %d holds %d bytes, want %d", y, sz, need)
 		}
 		cur := off + 8
 		rowBase := y * w
