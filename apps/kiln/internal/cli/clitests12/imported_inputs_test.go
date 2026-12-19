@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
 // importedModel is a model file kiln converts as it reads it, and the .glb kiln convert writes from it, under the same stem in a directory of its own so both load as the same object.
@@ -267,5 +268,39 @@ func TestSceneCommandsConvertImportedModels(t *testing.T) {
 	code, _, stderr := clitest1.RunCapture(t, "lighting", ms[0].src, "-o", "-")
 	if code != clicore.ExitUsage || !strings.Contains(stderr, "name the scene file with -o") {
 		t.Errorf("lighting -o - of %s: exit %d, stderr %q", ms[0].src, code, stderr)
+	}
+}
+
+// TestGLTFInputsUnchanged holds render, compare and rigcheck on a .glb and a .gltf to goldens kiln wrote before these commands took other model formats, so a glTF input still loads as it is: the pixels within the golden tolerance across architectures, and rigcheck's report byte for byte.
+func TestGLTFInputsUnchanged(t *testing.T) {
+	glb := filepath.Join("testdata", "assets-tiny.glb")
+	out := t.TempDir()
+	for _, c := range []struct {
+		golden string
+		args   []string
+	}{
+		{"gltf-render.png", []string{"render", glb, "-size", "64x36", "-device", "cpu"}},
+		{"gltf-compare.png", []string{"compare", glb, "-ref-front", filepath.Join("testdata", "gltf-compare-ref.png"), "-ref-height", "0.5"}},
+	} {
+		png := filepath.Join(out, c.golden)
+		kiln(t, append(c.args, "-o", png)...)
+		golden := filepath.Join("testdata", "golden", c.golden)
+		got := clitest1.ReadPNG(t, png)
+		if *clitest1.Update {
+			if err := gametest.WritePNG(golden, got); err != nil {
+				t.Fatal(err)
+			}
+		}
+		gametest.AssertGoldenTolerant(t, golden, got, clitest1.PixelTolerance)
+	}
+	got := kiln(t, "rigcheck", filepath.Join("testdata", "retarget", "knight.gltf"), "-json")
+	golden := filepath.Join("testdata", "golden", "gltf-rigcheck.json")
+	if *clitest1.Update {
+		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want, err := os.ReadFile(golden); err != nil || string(want) != got {
+		t.Errorf("rigcheck of knight.gltf differs from %s (%v):\n%s", golden, err, got)
 	}
 }
