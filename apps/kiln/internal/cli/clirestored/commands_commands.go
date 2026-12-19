@@ -255,3 +255,6 @@ var (
 	wineryCommand       = cliassemble2.FromKit(cmdw.WineryCommand)
 	WorksiteCommand     = cliassemble2.FromKit(cmdw.WorksiteCommand)
 )
+
+// SpriteshatterCommand sits outside the table so its longer name does not realign every row.
+var SpriteshatterCommand = cliassemble2.FromKit(cmdsp.SpriteshatterCommand)
