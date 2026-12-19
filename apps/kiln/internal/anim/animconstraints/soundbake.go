@@ -121,13 +121,16 @@ func ParseSoundMap(rule string) (SoundMap, error) {
 	return m, m.Check()
 }
 
+// soundMapEntry is one item of a sound map file, whose min and max may be left out.
+type soundMapEntry struct {
+	Target string   `yaml:"target"`
+	Min    *float64 `yaml:"min"`
+	Max    *float64 `yaml:"max"`
+}
+
 // ParseSoundMapYAML parses a YAML or JSON list of {target, min, max}.
 func ParseSoundMapYAML(data []byte) ([]SoundMap, error) {
-	var raw []struct {
-		Target string   `yaml:"target"`
-		Min    *float64 `yaml:"min"`
-		Max    *float64 `yaml:"max"`
-	}
+	var raw []soundMapEntry
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&raw); err != nil && !errors.Is(err, io.EOF) {

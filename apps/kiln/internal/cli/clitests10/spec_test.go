@@ -11,6 +11,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/jsonschema"
 	"github.com/nsgo-dev/game/pkg/resource"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
@@ -27,13 +30,17 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape/soundscaperules"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/physprop/physjoints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevetclinic"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -92,6 +99,43 @@ var kilnFormats = []struct {
 	}},
 	{"ragdoll", ".ragdoll.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := clicore.ParseRagdollRig(d)
+		return errDiag(f, err)
+	}},
+	{"lattice", ".lattice.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := scenemesh.ParseLatticeYAML(d)
+		return errDiag(f, err)
+	}},
+	{"hooks", ".hooks.yaml", func(f string, d []byte) []diag.Diagnostic {
+		hooks, err := sceneclothproxy.ParseHooksYAML(d)
+		for _, h := range hooks {
+			if err == nil {
+				err = sceneclothproxy.ValidateHookSpec(h)
+			}
+		}
+		return errDiag(f, err)
+	}},
+	{"rigidbody", ".bodies.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := sceneboids.ParseRigidBodySpec(d)
+		return errDiag(f, err)
+	}},
+	{"joints", ".joints.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := physjoints.ParseJointsFile(d)
+		return errDiag(f, err)
+	}},
+	{"soundmap", ".soundmap.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := animconstraints.ParseSoundMapYAML(d)
+		return errDiag(f, err)
+	}},
+	{"tween", ".tween.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := animbvh.ParseTweenSpec(d)
+		return errDiag(f, err)
+	}},
+	{"rbf", ".rbf.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := animconstraints.ParseRBFYAML(d)
+		return errDiag(f, err)
+	}},
+	{"ikchain", ".ikchain.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := animrootmotion.ParseIKChainYAML(d)
 		return errDiag(f, err)
 	}},
 }
@@ -183,6 +227,18 @@ func formatFiles(t *testing.T) map[string][]formatFile {
 			t.Fatal(err)
 		}
 		add("kiln spec "+kf.name+kf.suffix, []byte(f.Example))
+		if f.BareKey != "" {
+			// The same file as a bare list, which the decoder and the schema also take.
+			var doc map[string]any
+			if err := yaml.Unmarshal([]byte(f.Example), &doc); err != nil {
+				t.Fatal(err)
+			}
+			bare, err := yaml.Marshal(doc[f.BareKey])
+			if err != nil {
+				t.Fatal(err)
+			}
+			add("kiln spec "+kf.name+" as a list"+kf.suffix, bare)
+		}
 	}
 	return out
 }
@@ -263,7 +319,12 @@ func TestSchemaValidatesFormatFiles(t *testing.T) {
 		if err := yaml.Unmarshal(files[kf.name][0].data, &doc); err != nil {
 			t.Fatal(err)
 		}
-		doc.(map[string]any)["versoin"] = 1
+		switch d := doc.(type) {
+		case map[string]any:
+			d["versoin"] = 1
+		case []any:
+			d[0].(map[string]any)["versoin"] = 1
+		}
 		if errs := formspectest.Validate(schema, doc); len(errs) == 0 {
 			t.Errorf("the %s schema accepts the unknown key versoin", kf.name)
 		}
@@ -284,8 +345,8 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll":
-			continue // its parts, images, string tables, surfaces, rigs or scenes are files the example does not include, and a reference builds nothing
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain":
+			continue // its parts, images, string tables, surfaces, models, rigs or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
 			t.Fatal(err)

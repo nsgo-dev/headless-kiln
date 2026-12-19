@@ -735,7 +735,7 @@ func TestSpecsAPI(t *testing.T) {
 	if len(formats) < 9 {
 		t.Fatalf("Formats() = %v, expected at least 9 formats", formats)
 	}
-	for _, want := range []string{"cad", "sculpt", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "scene"} {
+	for _, want := range []string{"cad", "sculpt", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "scene"} {
 		if !slices.Contains(formats, want) {
 			t.Errorf("Formats() = %v, lacks %s", formats, want)
 		}

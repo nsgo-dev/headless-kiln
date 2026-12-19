@@ -2,6 +2,7 @@ package formspec
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -9,14 +10,29 @@ import (
 // SchemaDraft is the JSON Schema dialect JSONSchema writes.
 const SchemaDraft = "https://json-schema.org/draft/2020-12/schema"
 
-// JSONSchema returns the format's JSON Schema (draft 2020-12) as indented JSON: the root object inline, every other object under $defs. Arithmetic expressions are strings; the schema checks keys, types and enums, while ranges and cross-key rules stay with kiln's diagnostics.
+// JSONSchema returns the format's JSON Schema (draft 2020-12) as indented JSON: the root object inline, every other object under $defs; a List format is a list of its root object and a BareKey format either form, the root then under $defs too. Arithmetic expressions are strings; the schema checks keys, types and enums, while ranges and cross-key rules stay with kiln's diagnostics.
 func JSONSchema(f *Format) ([]byte, error) {
-	root := objectSchema(f.Root, f.Exprs)
+	objs := f.Objects()
+	var root map[string]any
+	switch {
+	case f.List:
+		// A list file keeps its item object under $defs with the rest.
+		root = map[string]any{"type": "array", "items": typeSchema(Ref(f.Root), f.Exprs), "minItems": 1}
+	case f.BareKey != "":
+		fd, ok := f.Root.Field(f.BareKey)
+		if !ok || fd.Type.Kind != KList {
+			return nil, fmt.Errorf("formspec: %s: bare key %q is no list key of %s", f.Name, f.BareKey, f.Root.Name)
+		}
+		root = map[string]any{"anyOf": []any{typeSchema(Ref(f.Root), f.Exprs), typeSchema(fd.Type, f.Exprs)}}
+	default:
+		root = objectSchema(f.Root, f.Exprs)
+		objs = objs[1:]
+	}
 	root["$schema"] = SchemaDraft
 	root["$id"] = "https://kiln.nsgo.dev/schema/" + f.Name + ".json"
 	root["title"] = f.Title
 	defs := map[string]any{}
-	for _, o := range f.Objects()[1:] {
+	for _, o := range objs {
 		defs[o.Name] = objectSchema(o, f.Exprs)
 	}
 	if len(defs) > 0 {
