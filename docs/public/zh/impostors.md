@@ -50,4 +50,20 @@ kiln animimpostor hero.glb -clips idle,walk -views 8 -frames 8 -size 64x128 -dep
 - 所有格子共用同一个取景和同一个支点，即根节点静止位置在最低的脚处，所以卡片立在实体的位置上。根节点的位移会从格子中去掉，并按帧以 `rootMotion` 写进 `impostor.json`，由游戏据此移动实体；`-root-motion keep` 则把位移留在画面里。
 - `impostor.json` 给出每个视角的方向和相机坐标轴、每个片段的帧、帧率和是否循环，以及每帧所在的页和偏移。着色器挑出离相机最近的视角（偏航视角下，即从角色看相机的方位角 `atan2(x, z)`，取整到 360° / `-views` 的倍数），按片段的时间选帧，再采样 `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale`。
 - `normal.png` 存放相机空间法线，用于给卡片重新打光；`-depth` 写出 `depth.png`，经由 `bounds` 中的球体，用于视差或深度偏移混合。`-ktx2` 会把每一页另存为 KTX2。
-- `impostor.scene.yaml` 在 NSGo Game 中以 `sprite3d` 播放每个片段的正面视角。`sprite3d` 会循环播放贴图表的所有格子，不能按相机方向挑选格子（[nsgo-game#4127](https://github.com/nsgo-dev/nsgo-game/issues/4127)），所以完整的替身需要你自己的着色器。
+- `-shader` 为与 `kiln billboard` 相同的目标写出运行时着色器，并填好本次烘焙的视角、取景、页和片段。它挑出离相机最近的偏航视角，或混合最近的两个（`-shader-blend`，默认开启），网格布局则混合最近的三个视角；再在片段的帧范围内取第 `floor(t × fps)` 帧，循环片段回绕，不循环的停在最后一帧；然后采样格子，用 `normal.png` 重新打光，并按 `depth.png` 平移。
+
+```sh
+kiln animimpostor hero.glb -clips idle,walk -views 8 -depth -shader unity-hlsl,unreal-hlsl,godot,wgsl -o out/hero-crowd
+```
+
+每个实例在 `TimeOffset + Speed × Time` 秒处播放片段 `Clip`，所以一个材质就能驱动步调各异的人群：
+
+| 引擎 | 时钟 | 逐实例参数 |
+|---|---|---|
+| Unity | Time 节点接到 `Time` 输入 | `Clip`、`TimeOffset`、`Speed`，来自 `MaterialPropertyBlock` 或实例化属性 |
+| Unreal | Time 节点接到 `Time` 输入 | Instanced Static Mesh 的 `PerInstanceCustomData` 0、1、2，或 Custom Primitive Data |
+| Godot | `TIME` | `instance uniform` `kiln_clip`、`kiln_time_offset`、`kiln_speed`，用 `set_instance_shader_parameter` 设置 |
+| NSGo Game | 物体的 `tint` | 材质参数 `kiln_clip`、`kiln_time_offset`、`kiln_speed` |
+
+- `impostor.scene.yaml` 在 NSGo Game 中为每个片段画一张卡片，经 `impostor.material.yaml` 使用 `shaders/kiln_anim_impostor.wgsl`。NSGo Game 不给自定义着色器提供时钟，材质参数在场景编译时就固定了，所以由游戏把每张卡片的播放位置写进它的 `tint`：红色是片段序号，绿色 × 256 + 蓝色是以毫秒计的时间。白色的 `tint` 则在 `kiln_time` 处播放 `kiln_clip`。WGSL 把每一页绑定为单独的贴图，总共最多 16 张。
+- `-scene-sprites` 改为写出旧的场景，以 `sprite3d` 播放 `strips/` 中每个片段的正面视角。它不需要游戏设置播放位置就能播放，但 `sprite3d` 不能按相机方向挑选格子（[nsgo-game#4127](https://github.com/nsgo-dev/nsgo-game/issues/4127)）。
