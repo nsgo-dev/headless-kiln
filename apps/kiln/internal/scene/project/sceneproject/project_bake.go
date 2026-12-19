@@ -176,8 +176,8 @@ type ProjectCam struct {
 	// persp marks a perspective view, whose points project through the focal lengths fx, fy and principal point cx, cy, in pixels.
 	persp          bool
 	fx, fy, cx, cy float64
-	reg       projectSimilarity
-	lin       []float32 // linear RGB, 3 per pixel
+	reg            projectSimilarity
+	lin            []float32 // linear RGB, 3 per pixel
 	// unflat is lin before Flatten smoothed it, kept for a face texture.
 	unflat  []float32
 	mask    []bool

@@ -126,10 +126,10 @@ type FitTarget struct {
 	Mpp    float64
 	anchor [2]float64
 	// f is the factor the rectangle was downsampled by.
-	f   int
-	Ref mediacore.Mask `json:"-" yaml:"-" xml:"-"`
-	RefDT  []float64      `json:"-" yaml:"-" xml:"-"`
-	Area   int            `json:"-" yaml:"-" xml:"-"`
+	f     int
+	Ref   mediacore.Mask `json:"-" yaml:"-" xml:"-"`
+	RefDT []float64      `json:"-" yaml:"-" xml:"-"`
+	Area  int            `json:"-" yaml:"-" xml:"-"`
 }
 
 // fitBackend abstracts sculpt vs CAD evaluation and splicing for kiln fit.

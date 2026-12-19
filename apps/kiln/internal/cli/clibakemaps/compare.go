@@ -65,8 +65,8 @@ type CompareResult struct {
 
 // compareView is one view's comparison; every length is in metres and every area in square metres, keyed by world axis.
 type CompareView struct {
-	View           string             `json:"view"`
-	Image          string             `json:"image"`
+	View  string `json:"view"`
+	Image string `json:"image"`
 	// Projection is "perspective" for a view seen through its camera, whose lengths are measured at the origin's depth; absent for an orthographic view.
 	Projection     string             `json:"projection,omitempty"`
 	Width          int                `json:"width"`
