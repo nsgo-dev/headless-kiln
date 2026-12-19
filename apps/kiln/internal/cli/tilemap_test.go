@@ -79,6 +79,10 @@ func TestTilemapFromTileset(t *testing.T) {
 	if !found {
 		t.Error("the scene built no tilemap")
 	}
+	// kiln render draws the grid's tiles from the sheet; a scene that drew nothing would fail with empty-render.
+	if code, stdout, stderr := runCapture(t, "render", sceneOut, "-size", "192x128", "-o", filepath.Join(dir, "level.png")); code != ExitOK {
+		t.Errorf("render failed (%d): %s\n%s", code, stderr, stdout)
+	}
 
 	// Through the .tsx, the map names the tileset instead of embedding it.
 	code, stdout, stderr = runCapture(t, "tilemap", "-tileset", tsx, "-gen", "cave", "-size", "30x20", "-tmx", tmx, "-json")
