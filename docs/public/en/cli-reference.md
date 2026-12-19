@@ -1053,10 +1053,10 @@ kiln character [flags] <file.character.yaml>
 
 ## kiln import
 
-Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, MagicaVoxel .vox, .ply mesh or Quake/Valve 220 .map level converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o \<file>.map writes back.
+Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, MagicaVoxel .vox, .ply mesh or Quake/Valve 220 .map level converted to a .glb beside it) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o \<file>.map writes back.
 
 ```sh
-kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply|.map>
+kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -1071,15 +1071,15 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.vox|.ply|.map>
 | `-o file` |  | output scene YAML file (default \<model dir>/\<model stem>.scene.yaml) |
 | `-preview file` |  | optional preview PNG file to render immediately after import |
 | `-size WxH` | `480x360` | preview PNG size WxH (used with -preview) |
-| `-unit unit` |  | length unit the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx states its own) |
-| `-up axis` |  | the model's up axis, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx states its own) |
+| `-unit unit` |  | length unit the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx, USD or Collada file states its own) |
+| `-up axis` |  | the model's up axis, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx, USD or Collada file states its own) |
 
 ## kiln convert
 
-Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, reporting what each leaves out, or any other model kiln import reads.
+Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins and node animations, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, reporting what each leaves out, or any other model kiln import reads.
 
 ```sh
-kiln convert [flags] <model.fbx|.vox|.ply|.map|.gltf|.obj|.stl|.glb>
+kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.gltf|.obj|.stl|.glb>
 ```
 
 | Flag | Default | Description |
