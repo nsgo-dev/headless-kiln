@@ -291,6 +291,15 @@ kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
 - Godot gets a `NavigationMesh` resource of every polygon and, with areas, a scene of one `NavigationRegion3D` per area whose `travel_cost` is its cost. Unity gets a menu command that bakes `NavMeshData` from the polygons with each area in its navigation areas. Unreal, which bakes its own mesh, gets a script placing a `NavModifierVolume` box over each non-walk polygon and left-out surface, with a `NavArea` Blueprint per area; a box fits a rectangular patch exactly and spills past the corners of other shapes. Engine costs are scaled so the cheapest area costs 1, as Unity requires.
 - Without the area and radius flags the mesh is the plain walkable one.
 
+### Playable bounds
+
+`kiln playbounds level.scene.yaml -jump-height 1.2 -agent-radius 0.4 -write-scene -o out/bounds.json` seals a level as Unreal's blocking volumes and kill-Z do: invisible boxes where a player could leave the level, a kill-Z plane under the lowest walkable floor, and the walkable regions a player falls into but never leaves.
+
+- Probes every `-spacing` along the edge of the navigation mesh, built with `-agent-radius` or read from `-navmesh`, find what lies beyond it: a wall taller than `-jump-height` plus a step, a drop or climb onto another floor, or a way out. A player walks off where nothing stands at the edge, and jumps over a lower barrier. Either way they leave when they land on the void, on ground outside the navigation mesh or more than `-max-drop` down.
+- A box `-height` tall and `-thickness` deep stands outward from each way out. Openings narrower than the player stay open, as do pits and obstacles the floor surrounds, which the kill-Z plane `-kill-margin` under the lowest floor catches.
+- Regions connect through `kiln navlink`'s jumps, drops, vaults and climbs, and through the drops and climbs the probes find. A region the player reaches from `-start`, or from the largest region, but cannot return from is `stuck` and warned about; one never reached is `unreachable`.
+- `-write-scene` adds the boxes as one invisible object with a static `body3d` and a `collider3d` of box `shapes`, tagged `kiln-playbounds` and replaced on a rerun. `-glb` copies the level with each box as a `-boxcolonly` collision-only node.
+
 ### Level acoustics
 
 `kiln acoustics level.scene.yaml -engine steamaudio,wwise,godot,unity,unreal -out-dir out/audio` prepares a level for game audio middleware: an acoustic mesh with per-band materials, each room's volume, surfaces and reverberation time, a reverb zone per room and a portal per doorway.
