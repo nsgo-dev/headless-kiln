@@ -33,7 +33,7 @@ Kiln maintains `render.Session` over a single software device and `scenemodel.Re
 ## 2D scenes
 
 - `scene.IsScene2DFile` routes a version 3 scene, or any scene with no 3D content (`SceneDoc.Has3D`, NSGo Game's own rule) that draws sprites, particles or tilemaps, to the 2D path; `render`, `frames`, `inspect` and `check` take it, and the other commands refuse it.
-- `scene.Load2D` builds it with `sceneformat.Build` and NSGo Game's project resolver rooted at the nearest `game.yaml`, with the same skip-and-retry as 3D so each failing object becomes a diagnostic on its line; `anim` binds 2D timeline cutscenes through `cutscene.NewTimelinePlayer`.
+- `scene.Load2D` builds it with `sceneformat.Build` and NSGo Game's project resolver rooted at the nearest `game.yaml`, reading tileset and tile map images into bytes itself because that resolver leaves them URIs the rasterizer cannot load, with the same skip-and-retry as 3D so each failing object becomes a diagnostic on its line; `anim` binds 2D timeline cutscenes through `cutscene.NewTimelinePlayer`.
 - `render.Frame2D` scales the virtual viewport to fit `-size` (times `-ss`) and rasterizes `BuiltScene.Draw` with NSGo Game's deterministic canvas rasterizer (`softraster.RenderOps`, the one behind its golden tests), which samples sprites nearest. It keeps its own viewport fit rather than calling `sceneformat.RenderBuilt`, whose screenshot rasterizer (`softraster.Rasterize`) skips vertices and so `polygon2d` and `line2d` objects.
 
 ## Sprite sheets
