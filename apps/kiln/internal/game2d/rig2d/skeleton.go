@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
 
-// Skeleton is a skeleton file: the bones in canvas pixels from the top left, y down, and optionally which bones may move each part.
+// Skeleton is a skeleton file: the bones in canvas pixels from the top left, y down, optionally which bones may move each part, and the roles of bones the procedural clips should not infer from names and the hierarchy.
 type Skeleton struct {
 	Bones []SkeletonBone          `yaml:"bones"`
 	Parts map[string]SkeletonPart `yaml:"parts,omitempty"`
+	Roles map[string]string       `yaml:"roles,omitempty"`
 }
 
 // SkeletonBone is one bone: its name, its parent's (empty for the one root) and its head and tail.
@@ -119,6 +122,14 @@ func (s *Skeleton) resolve() ([]Bone, error) {
 		}
 		if _, ok := placed[p.Bone]; p.Bone != "" && !ok {
 			return nil, fmt.Errorf("skeleton parts %q: no bone named %q", name, p.Bone)
+		}
+	}
+	for _, bn := range slices.Sorted(maps.Keys(s.Roles)) {
+		if _, ok := placed[bn]; !ok {
+			return nil, fmt.Errorf("skeleton roles: no bone named %q", bn)
+		}
+		if role := s.Roles[bn]; !ValidRole(role) {
+			return nil, fmt.Errorf("skeleton roles %q: unknown role %q, want one of %s", bn, role, strings.Join(BoneRoles, ", "))
 		}
 	}
 	return out, nil

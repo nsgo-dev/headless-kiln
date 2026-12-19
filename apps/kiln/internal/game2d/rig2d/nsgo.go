@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 )
 
-// NSGoSkel returns the NSGo Game skeletal rig (.skel.yaml) in its canonical form: the bones in setup pose in NSGo's screen convention (y down, radians clockwise, the root's head at the origin), one slot per part back to front on its slot bone, and each part as one weighted mesh attachment holding every region, its vertices in the slot bone's space and UVs on the part's frame of the TexturePackerJSON atlas. NSGo Game's meshes have no hull, so nothing is lost by keeping the regions together.
+// NSGoSkel returns the NSGo Game skeletal rig (.skel.yaml) in its canonical form: the bones in setup pose in NSGo's screen convention (y down, radians clockwise, the root's head at the origin), one slot per part back to front on its slot bone, and each part as one weighted mesh attachment holding every region, its vertices in the slot bone's space and UVs on the part's frame of the TexturePackerJSON atlas, and the rig's Animations. NSGo Game's meshes have no hull, so nothing is lost by keeping the regions together.
 func (r *Rig) NSGoSkel() ([]byte, error) {
 	fr := r.frames(false)
 	o := r.Origin()
@@ -35,6 +35,7 @@ func (r *Rig) NSGoSkel() ([]byte, error) {
 		}
 		sd.Skins["default"][m.Name] = skeletal.Attachment{Frame: m.Name, ScaleX: 1, ScaleY: 1, Mesh: mesh}
 	}
+	sd.Animations = r.nsgoAnimations()
 	return skeletal.Encode(sd)
 }
 
