@@ -65,5 +65,5 @@ kiln animimpostor hero.glb -clips idle,walk -views 8 -depth -shader unity-hlsl,u
 | Godot | `TIME` | `instance uniform` `kiln_clip`、`kiln_time_offset`、`kiln_speed`，用 `set_instance_shader_parameter` 设置 |
 | NSGo Game | 物体的 `tint` | 材质参数 `kiln_clip`、`kiln_time_offset`、`kiln_speed` |
 
-- `impostor.scene.yaml` 在 NSGo Game 中为每个片段画一张卡片，经 `impostor.material.yaml` 使用 `shaders/kiln_anim_impostor.wgsl`。NSGo Game 不给自定义着色器提供时钟，材质参数在场景编译时就固定了，所以由游戏把每张卡片的播放位置写进它的 `tint`：红色是片段序号，绿色 × 256 + 蓝色是以毫秒计的时间。白色的 `tint` 则在 `kiln_time` 处播放 `kiln_clip`。WGSL 把每一页绑定为单独的贴图，总共最多 16 张。
+- `impostor.scene.yaml` 在 NSGo Game 中为每个片段画一张卡片，经 `impostor.material.yaml` 使用 `shaders/kiln_anim_impostor.wgsl`。NSGo Game 不给自定义着色器提供时钟，材质参数在场景编译时就固定了（[nsgo-game#4130](https://github.com/nsgo-dev/nsgo-game/issues/4130)），所以由游戏把每张卡片的播放位置写进它的 `tint`：红色是片段序号，绿色 × 256 + 蓝色是以毫秒计的时间。白色的 `tint` 则在 `kiln_time` 处播放 `kiln_clip`。WGSL 把每一页绑定为单独的贴图，总共最多 16 张。
 - `-scene-sprites` 改为写出旧的场景，以 `sprite3d` 播放 `strips/` 中每个片段的正面视角。它不需要游戏设置播放位置就能播放，但 `sprite3d` 不能按相机方向挑选格子（[nsgo-game#4127](https://github.com/nsgo-dev/nsgo-game/issues/4127)）。
