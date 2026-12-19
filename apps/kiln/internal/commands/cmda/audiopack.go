@@ -198,7 +198,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Var(&peak, "true-peak", "true-peak ceiling in `dBTP` (4x oversampled); a limiter acts only where the gain alone would pass it (default -1 with -lufs, none without)")
 	fs.StringVar(&trim, "trim", "", "trim leading and trailing silence below this `level`, such as -60dB, cutting at zero crossings")
 	fs.DurationVar(&preroll, "preroll", 10*time.Millisecond, "`duration` kept before the first frame above -trim")
-	fs.StringVar(&loop, "loop", "", "make each clip loop: crossfade:<duration> folds that much of the tail into the head with an equal-power crossfade, auto picks the length; the loop end is a zero crossing with the head's slope")
+	fs.StringVar(&loop, "loop", "", "make each clip loop by `spec`: crossfade:<duration> folds that much of the tail into the head with an equal-power crossfade, auto picks the length; the loop end is a zero crossing with the head's slope")
 	fs.BoolVar(&mono, "mono", false, "mix stereo clips down to mono")
 	fs.IntVar(&rate, "rate", 0, "resample to this sample `rate` in Hz with a band-limited windowed-sinc filter (0 keeps each clip's)")
 	fs.StringVar(&sprite, "sprite", "", "also concatenate the processed clips into this audio sprite `file` (.wav), with <name>.json, <name>.howler.json and <name>.phaser.json beside it")
