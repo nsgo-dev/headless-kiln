@@ -58,6 +58,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texst"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texsu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texsw"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texsy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/t/text"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/u/texu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/v/texv"
@@ -392,6 +393,7 @@ var (
 	TexstuccowallCommand       = cliassemble2.FromKit(texst.TexstuccowallCommand)
 	TexsuedeCommand            = cliassemble2.FromKit(texsu.TexsuedeCommand)
 	TexswirlCommand            = cliassemble2.FromKit(texsw.TexswirlCommand)
+	TexsynthCommand            = cliassemble2.FromKit(texsy.TexsynthCommand)
 	TextartanCommand           = cliassemble2.FromKit(text.TextartanCommand)
 	TextatamiCommand           = cliassemble2.FromKit(text.TextatamiCommand)
 	TextatamiweaveCommand      = cliassemble2.FromKit(text.TextatamiweaveCommand)
