@@ -1,0 +1,68 @@
+{{define "hlsl_core" -}}
+// kiln:core begin
+// NSGo Game's cel shading (scenemodel's toon fragment stage), with the band colours read from the shader pack's toon_ramp.png instead of mixed from a shadow colour. The functions are members of a struct so that Unreal's Custom expressions, whose code is a function body, can declare them.
+struct {{.Struct}}
+{
+	float smooth_step(float e0, float e1, float x)
+	{
+		float t = saturate((x - e0) / max(e1 - e0, 0.00001));
+		return t * t * (3.0 - 2.0 * t);
+	}
+
+	// ramp_u maps an unclamped N·L to the ramp's U, so the first band edge falls at threshold and the last at N·L 1, as NSGo Game remaps N·L before banding it.
+	float ramp_u(float ndl, float bands, float threshold)
+	{
+		float n = max(bands, 2.0);
+		return saturate(1.0 / n + (ndl - threshold) * ((n - 1.0) / n) / max(1.0 - threshold, 0.001));
+	}
+
+	// shadow_step is the share of a light a surface keeps at shadow visibility vis: a smoothstep across half visibility, so partly lit shadow-map texels cut no stripes into a band.
+	float shadow_step(float vis, float softness)
+	{
+		float w = 0.1 + 0.8 * min(softness, 0.5);
+		return smooth_step(0.5 - w, 0.5 + w, saturate(vis));
+	}
+
+	// specular_step is the cel highlight: pow(N·H, 32) stepped at 1 - size and softened by smoothness, nothing where N·L is not positive.
+	float specular_step(float3 n, float3 l, float3 v, float size, float smoothness)
+	{
+		if (dot(n, l) <= 0.0)
+		{
+			return 0.0;
+		}
+		float3 hs = l + v;
+		float hl = length(hs);
+		if (hl <= 0.00001)
+		{
+			return 0.0;
+		}
+		float x = dot(n, hs / hl);
+		if (x <= 0.0)
+		{
+			return 0.0;
+		}
+		float raw = pow(x, 32.0);
+		float thr = 1.0 - size;
+		if (smoothness <= 0.00001)
+		{
+			return raw >= thr ? 1.0 : 0.0;
+		}
+		return smooth_step(thr - smoothness, thr + smoothness, raw);
+	}
+
+	// outline_offset is the clip-space offset that moves a vertex width pixels along its projected normal clipN, the same in x and y on a viewport of size viewport; multiply it by the clip position's w.
+	float2 outline_offset(float2 clipN, float2 viewport, float width)
+	{
+		float aspect = viewport.x / max(viewport.y, 1.0);
+		float2 screenN = float2(clipN.x * aspect, clipN.y);
+		float len = length(screenN);
+		if (len <= 0.00001)
+		{
+			return float2(0.0, 0.0);
+		}
+		float2 dir = screenN / len;
+		return float2(dir.x / aspect, dir.y) * (width * 2.0 / max(viewport.y, 1.0));
+	}
+};
+// kiln:core end
+{{- end}}

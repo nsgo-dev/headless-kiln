@@ -1,0 +1,30 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="kiln_toon.gdshader" id="1_shader"]
+[ext_resource type="Shader" path="kiln_toon_outline.gdshader" id="2_outline"]
+[ext_resource type="Texture2D" path="../toon_ramp.png" id="3_ramp"]
+[ext_resource type="Texture2D" path="../rim_lut.png" id="4_rim"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_outline"]
+render_priority = 0
+shader = ExtResource("2_outline")
+shader_parameter/kiln_outline_color = Color(0.062745, 0.12549, 0.188235, 1)
+shader_parameter/kiln_outline_width = 3.5
+
+[resource]
+resource_name = "KilnToon"
+render_priority = 0
+next_pass = SubResource("ShaderMaterial_outline")
+shader = ExtResource("1_shader")
+shader_parameter/kiln_base_color = Color(0.752941, 0.501961, 0.25098, 1.0)
+shader_parameter/kiln_toon_ramp = ExtResource("3_ramp")
+shader_parameter/kiln_bands = 4.0
+shader_parameter/kiln_threshold = 0.2
+shader_parameter/kiln_softness = 0.125
+shader_parameter/kiln_ramp_v = 0.25
+shader_parameter/kiln_specular_color = Color(1.0, 0.933333, 0.866667, 1)
+shader_parameter/kiln_specular_size = 0.375
+shader_parameter/kiln_specular_smoothness = 0.0625
+shader_parameter/kiln_rim_lut = ExtResource("4_rim")
+shader_parameter/kiln_rim_strength = 0.75
+shader_parameter/kiln_alpha_cutoff = 0.5
