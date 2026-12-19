@@ -742,7 +742,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if rate == 0 {
 				rate = float64(fps)
 			}
-			files, rep, err := clibakemaps.WriteImportSettings(importEngines, analysed, out, rate)
+			files, rep, err := clibakemaps.WriteImportSettings(importEngines, analysed, out, rate, "")
 			if err != nil {
 				return fmt.Errorf("export -import-sidecar: %w", err)
 			}

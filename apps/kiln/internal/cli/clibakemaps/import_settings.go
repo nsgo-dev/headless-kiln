@@ -22,7 +22,7 @@ import (
 const ClipImportSettings = "import-settings"
 
 // importEnginesUsage describes the files each engine's import settings are, for -engine and -import-sidecar.
-const ImportEnginesUsage = "comma-separated `engines`: unity (<stem>.import.unity.yaml, a ModelImporter fragment for the model's .meta), unreal (<stem>.import.unreal.json and the editor .py that applies it), godot (the model's .import, and <stem>.import.gd when a ground root bone carries travel) or nsgo (the model's NSGo Game import sidecar)"
+const ImportEnginesUsage = "comma-separated `engines`: unity (<stem>.import.unity.yaml, a ModelImporter fragment for the model's .meta), unreal (<stem>.import.unreal.json and the editor .py that applies it, and for a humanoid or quadruped rig <stem>.ikrig.unreal.json and the editor .py that builds its IK Rig and IK Retargeter), godot (the model's .import, and <stem>.import.gd when a ground root bone carries travel) or nsgo (the model's NSGo Game import sidecar)"
 
 // importSettingsReport is what import settings found in the model.
 type ImportSettingsReport struct {
@@ -31,6 +31,16 @@ type ImportSettingsReport struct {
 	// HumanBones counts the humanoid bones the Unity avatar maps, 0 when the model is not a humanoid Unity accepts.
 	HumanBones int    `json:"humanBones"`
 	RootBone   string `json:"rootBone,omitempty"`
+	// IKRig is the Unreal IK Rig written for a humanoid or quadruped, nil without unreal among the engines or for another rig.
+	IKRig *IKRigReport `json:"ikRig,omitempty"`
+}
+
+// IKRigReport is what the Unreal IK Rig sidecar holds: the rig profile, its retarget chains and IK goals, and a humanoid's rest pose, t-pose or a-pose.
+type IKRigReport struct {
+	Profile  string `json:"profile"`
+	Chains   int    `json:"chains"`
+	Goals    int    `json:"goals"`
+	RestPose string `json:"restPose,omitempty"`
 }
 
 type importClipReport struct {
@@ -77,8 +87,8 @@ func GodotResPath(p string) string {
 	return "res://" + filepath.Base(abs)
 }
 
-// writeImportSettings analyses glb, the model as it is or as the .glb of a model exported as .fbx, and writes its import settings for each engine beside model, the file an engine imports, returning the files written and the report.
-func WriteImportSettings(engines []string, glb []byte, model string, fps float64) ([]string, *ImportSettingsReport, error) {
+// writeImportSettings analyses glb, the model as it is or as the .glb of a model exported as .fbx, and writes its import settings for each engine beside model, the file an engine imports, returning the files written and the report. ikTarget is the IK Rig asset the Unreal IK Retargeter maps a humanoid or quadruped onto, empty for the UE5 mannequin's (a quadruped then gets no retargeter).
+func WriteImportSettings(engines []string, glb []byte, model string, fps float64, ikTarget string) ([]string, *ImportSettingsReport, error) {
 	s, err := animimport.AnalyzeImportSettings(glb, filepath.Base(model))
 	if err != nil {
 		return nil, nil, err
@@ -119,6 +129,19 @@ func WriteImportSettings(engines []string, glb []byte, model string, fps float64
 				if err := write(strings.TrimSuffix(p, ext)+".py", animimport.UnrealImportScript()); err != nil {
 					return nil, nil, err
 				}
+				rig, err := animimport.EncodeUnrealIKRig(s, filepath.Base(model), ikTarget)
+				if err != nil {
+					return nil, nil, err
+				}
+				if rig != nil {
+					ik := strings.TrimSuffix(model, filepath.Ext(model)) + ".ikrig.unreal"
+					if err := write(ik+".json", rig); err != nil {
+						return nil, nil, err
+					}
+					if err := write(ik+".py", animimport.UnrealIKRigScript()); err != nil {
+						return nil, nil, err
+					}
+				}
 			}
 		case animimport.EngineGodot:
 			go2 := o
@@ -154,6 +177,12 @@ func WriteImportSettings(engines []string, glb []byte, model string, fps float64
 		}
 	}
 	rep := &ImportSettingsReport{Engines: engines, Clips: []importClipReport{}, HumanBones: len(s.Humanoid), RootBone: s.RootBone}
+	if s.IKRig != nil && slices.Contains(engines, animimport.EngineUnreal) {
+		rep.IKRig = &IKRigReport{Profile: s.IKRig.Profile, Chains: len(s.IKRig.Chains), Goals: len(s.IKRig.Goals)}
+		if s.IKRig.Profile == animimport.IKRigHumanoid {
+			rep.IKRig.RestPose = s.IKRig.RestPose()
+		}
+	}
 	for _, c := range s.Clips {
 		if c.Import != nil {
 			rep.Clips = append(rep.Clips, importClipReport{Name: c.Name, ClipImport: *c.Import})
