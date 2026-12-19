@@ -192,6 +192,9 @@ const (
 	// kiln mesh and kiln bakemaps -lods
 	CodeLODSkipped      = "lod-skipped"
 	CodeLODTargetMissed = "lod-target-missed"
+	// -visible-from on kiln mesh, hlod and lodgen
+	CodeVisibleNoneSeen = "visible-none-seen"
+	CodeVisibleAllSeen  = "visible-all-seen"
 	// kiln meshdirtskirt
 	CodeSkirtNoContact = "skirt-no-contact"
 	CodeSkirtOffGround = "skirt-off-ground"
