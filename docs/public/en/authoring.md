@@ -3184,7 +3184,7 @@ kiln pixellint sheet.png -cell 32x32 -rules orphans,jaggies,doubles -report sari
 | --- | --- | --- |
 | `palette` | error | Colours outside `-palette`, or past `-max-colors` (32) without one: the rarest colours' pixels. |
 | `orphans` | warning | Single visible pixels whose colour matches none of their 8 neighbours. |
-| `jaggies` | warning | Steps of the outline that break their staircase's rhythm, such as 1-2-1-3: a step longer or shorter than both neighbours, unless it alternates with them by one pixel as a straight line does. |
+| `jaggies` | warning | Steps of the outline of the pixels at least half opaque that break their staircase's rhythm, such as 1-2-1-3: a step longer or shorter than both neighbours, unless it alternates with them by one pixel as a straight line does. |
 | `doubles` | warning | The corner pixel of an L in a 1-pixel line, whose two neighbours already touch diagonally. Square corners are kept. |
 | `mixels` | error | Pixels off the art pixel grid, and sprites upscaled by a factor that is not a whole number. |
 | `aa-edges` | warning | Semi-transparent pixels beside clear ones, and outline pixels that blend the outline colour into the fill. |
