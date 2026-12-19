@@ -66,8 +66,8 @@ func ParseTerrainFlattenPads(spec string) ([]TerrainFlattenPad, error) {
 	return pads, nil
 }
 
-// thermalErodeHeightfield moves material downhill wherever the slope to a neighbour exceeds the talus angle, the way loose rock settles into scree. Each iteration is a Jacobi pass over a snapshot, so the result does not depend on traversal order.
-func thermalErodeHeightfield(hf []float64, resX, resZ, iterations int, talusDeg, sizeX, sizeZ, height float64) {
+// thermalErodeHeightfield moves material downhill wherever the slope to a neighbour exceeds the talus angle, the way loose rock settles into scree. Each iteration is a Jacobi pass over a snapshot, so the result does not depend on traversal order. A non-nil talus accumulates the material each cell gives up or receives.
+func thermalErodeHeightfield(hf []float64, resX, resZ, iterations int, talusDeg, sizeX, sizeZ, height float64, talus []float64) {
 	if iterations <= 0 || resX < 2 || resZ < 2 {
 		return
 	}
@@ -125,6 +125,10 @@ func thermalErodeHeightfield(hf []float64, resX, resZ, iterations int, talusDeg,
 					share := amount * excess[k] / total
 					hf[(iz+o.dz)*resX+ix+o.dx] += share
 					hf[i] -= share
+					if talus != nil {
+						talus[(iz+o.dz)*resX+ix+o.dx] += share
+						talus[i] += share
+					}
 				}
 				moved = true
 			}

@@ -106,6 +106,8 @@ type TerrainOptions struct {
 	TalusAngle        float64             // steepest stable slope in degrees for thermal erosion (default 35)
 	FlattenPads       []TerrainFlattenPad // gameplay pads levelled after erosion
 	FlattenBlend      float64             // smoothstep blend ring width around each pad in metres (0 = hard edge)
+
+	ErosionMaps bool // also record where erosion acted in TerrainResult.ErosionMaps
 }
 
 // TerrainStats summarizes a generated terrain mesh and heightfield.
@@ -142,9 +144,10 @@ type TerrainStats struct {
 type TerrainResult struct {
 	Scene       *sceneclothedit1.Scene
 	Stats       TerrainStats
-	Heightfield []float64     // normalized [0, 1] heights in row-major order (z*ResX + x)
-	Splatmap    *image.NRGBA  // RGBA splatmap (R=grass, G=rock, B=sand, A=snow), channel sum == 255
-	HeightImage *image.Gray16 // 16-bit grayscale heightmap
+	Heightfield []float64           // normalized [0, 1] heights in row-major order (z*ResX + x)
+	Splatmap    *image.NRGBA        // RGBA splatmap (R=grass, G=rock, B=sand, A=snow), channel sum == 255
+	HeightImage *image.Gray16       // 16-bit grayscale heightmap
+	ErosionMaps *TerrainErosionMaps // set when TerrainOptions.ErosionMaps is
 }
 
 // BuildTerrain generates a deterministic procedural (or heightmap-loaded) terrain,
@@ -166,10 +169,18 @@ func BuildTerrain(opts TerrainOptions) (*TerrainResult, error) {
 		generateProceduralHeightfield(norm, hf)
 	}
 
-	if norm.ErodeDroplets > 0 {
-		erodeHeightfield(hf, resX, resZ, norm.ErodeDroplets, norm.ErodeRadius, uint64(norm.Seed)^0x9e3779b97f4a7c15)
+	var track *terrainErosionTrack
+	if norm.ErosionMaps {
+		track = newTerrainErosionTrack(len(hf))
 	}
-	thermalErodeHeightfield(hf, resX, resZ, norm.ThermalIterations, norm.TalusAngle, norm.SizeX, norm.SizeZ, norm.Height)
+	if norm.ErodeDroplets > 0 {
+		erodeHeightfield(hf, resX, resZ, norm.ErodeDroplets, norm.ErodeRadius, uint64(norm.Seed)^0x9e3779b97f4a7c15, track)
+	}
+	var talus []float64
+	if track != nil {
+		talus = track.talus
+	}
+	thermalErodeHeightfield(hf, resX, resZ, norm.ThermalIterations, norm.TalusAngle, norm.SizeX, norm.SizeZ, norm.Height, talus)
 	pads, err := flattenTerrainPads(hf, resX, resZ, norm.SizeX, norm.SizeZ, norm.Height, norm.FlattenBlend, norm.FlattenPads)
 	if err != nil {
 		return nil, err
@@ -229,13 +240,17 @@ func BuildTerrain(opts TerrainOptions) (*TerrainResult, error) {
 		stats.TalusAngle = scenescatter.Round6(norm.TalusAngle)
 	}
 
-	return &TerrainResult{
+	res := &TerrainResult{
 		Scene:       sc,
 		Stats:       stats,
 		Heightfield: hf,
 		Splatmap:    splatImg,
 		HeightImage: heightImg,
-	}, nil
+	}
+	if track != nil {
+		res.ErosionMaps = track.maps(resX, resZ, norm.Height)
+	}
+	return res, nil
 }
 
 func normalizeTerrainOptions(opts TerrainOptions) (TerrainOptions, error) {
@@ -621,7 +636,8 @@ func buildGaussianErosionBrush(radius int) []erosionBrushOffset {
 	return brush
 }
 
-func erodeHeightfield(hf []float64, resX, resZ, droplets, radius int, seed uint64) {
+// erodeHeightfield runs droplets of hydraulic erosion over hf. A non-nil track records where water passed and where material was removed and deposited; it never changes the heights.
+func erodeHeightfield(hf []float64, resX, resZ, droplets, radius int, seed uint64, track *terrainErosionTrack) {
 	if droplets <= 0 || resX < 3 || resZ < 3 {
 		return
 	}
@@ -680,6 +696,9 @@ func erodeHeightfield(hf []float64, resX, resZ, droplets, radius int, seed uint6
 			v := pz - float64(cellZ)
 
 			height, gx, gz := sampleHeightAndGrad(px, pz)
+			if track != nil {
+				track.splat(track.flow, resX, cellX, cellZ, u, v, water)
+			}
 
 			dirX = dirX*inertia - gx*(1.0-inertia)
 			dirZ = dirZ*inertia - gz*(1.0-inertia)
@@ -711,6 +730,9 @@ func erodeHeightfield(hf []float64, resX, resZ, droplets, radius int, seed uint6
 					deposit = (sediment - capacity) * depositSpeed
 				}
 				sediment -= deposit
+				if track != nil {
+					track.splat(track.deposit, resX, cellX, cellZ, u, v, deposit)
+				}
 				idx00 := cellZ*resX + cellX
 				hf[idx00] += deposit * (1 - u) * (1 - v)
 				hf[idx00+1] += deposit * u * (1 - v)
@@ -742,6 +764,9 @@ func erodeHeightfield(hf []float64, resX, resZ, droplets, radius int, seed uint6
 						}
 						hf[idx] -= delta
 						sediment += delta
+						if track != nil {
+							track.wear[idx] += delta
+						}
 					}
 				}
 			}
