@@ -71,8 +71,7 @@ func ParseWaterbodyType(name string) (WaterbodyType, error) {
 	return "", fmt.Errorf("unknown waterbody type %q (valid: %s)", name, strings.Join(WaterbodyTypes(), ", "))
 }
 
-// WaterbodyOptions configures procedural river, waterfall, or pond mesh generation
-// with baked shader vertex data (COLOR_0 foam/depth/speed/fade and TEXCOORD_1 flow).
+// WaterbodyOptions configures procedural river, waterfall, or pond mesh generation with baked shader vertex data (WaterMaskAttribute foam/depth/speed/fade and TEXCOORD_1 flow).
 type WaterbodyOptions struct {
 	Name        string        // base mesh and node name (default "waterbody")
 	Type        WaterbodyType // river|waterfall|pond (default river)
@@ -91,6 +90,9 @@ type WaterbodyOptions struct {
 	FlowmapSize int           // flowmap texture resolution in pixels (default 512)
 	Seed        int64         // deterministic seed
 }
+
+// WaterMaskAttribute is the custom vertex attribute (glTF `_WATER_MASK`, four floats) on every part kiln waterbody builds, holding the mask a game's water shader reads: on the water R is the foam mask, G the normalized depth (0 shallow to 1 deep), B the flow speed and A the edge opacity fade; on the riverbed or basin R is 0, G the depth below the water surface, B the wetness and A 1.
+const WaterMaskAttribute = "_WATER_MASK"
 
 // WaterbodyStats summarizes a generated waterbody mesh and its baked shader attributes.
 type WaterbodyStats struct {
@@ -119,6 +121,7 @@ type WaterbodyStats struct {
 	MeanFlowSpeed   float64 `json:"meanFlowSpeed"`
 	HasTangents     bool    `json:"hasTangents"`
 	HasVertexColors bool    `json:"hasVertexColors"`
+	MaskAttribute   string  `json:"maskAttribute,omitempty"` // custom vertex attribute holding the shader mask (R foam, G depth, B flow speed, A edge fade on the water; R 0, G depth below the surface, B wetness, A 1 on the bed), kept out of COLOR_0
 	HasFlowUV1      bool    `json:"hasFlowUV1"`
 	FlowmapSize     int     `json:"flowmapSize,omitempty"`
 }
@@ -160,7 +163,7 @@ type wbPartSpec struct {
 
 // BuildWaterbody generates a procedural river, waterfall, or pond mesh with game-engine
 // shader vertex attributes:
-//   - COLOR_0: R=foam mask, G=normalized depth (0 shallow -> 1 deep), B=flow speed, A=edge opacity fade
+//   - WaterMaskAttribute (not COLOR_0, which glTF multiplies into the base colour): R=foam mask, G=normalized depth (0 shallow -> 1 deep), B=flow speed, A=edge opacity fade
 //   - TEXCOORD_1: normalized 2D world-space flow direction (fx, fz) encoded as (0.5 + 0.5*dir)
 //   - Optional top-down 2D RG flowmap + B foam PNG texture.
 func BuildWaterbody(opts WaterbodyOptions) (*WaterbodyResult, error) {
@@ -201,6 +204,7 @@ func BuildWaterbody(opts WaterbodyOptions) (*WaterbodyResult, error) {
 		Depth:           scenescatter.Round6(norm.depth),
 		HasTangents:     true,
 		HasVertexColors: true,
+		MaskAttribute:   WaterMaskAttribute,
 		HasFlowUV1:      true,
 	}
 
@@ -255,12 +259,12 @@ func BuildWaterbody(opts WaterbodyOptions) (*WaterbodyResult, error) {
 			matNames[matID] = ps.matName
 		}
 
+		// The mask moves out of the colours into WaterMaskAttribute; ps.mesh keeps it in LinearColors for the flowmap bake.
 		part := scenemodel.Part{
-			Mesh:         ps.mesh,
-			MeshID:       nextMeshID,
-			MaterialID:   matID,
-			Material:     ps.mat,
-			VertexColors: ps.vcolors,
+			Mesh:       scenescatter.MaskMesh(ps.mesh, WaterMaskAttribute),
+			MeshID:     nextMeshID,
+			MaterialID: matID,
+			Material:   ps.mat,
 		}
 		nextMeshID++
 
@@ -278,8 +282,11 @@ func BuildWaterbody(opts WaterbodyOptions) (*WaterbodyResult, error) {
 		if len(ps.mesh.Tangents) != nv {
 			stats.HasTangents = false
 		}
-		if len(ps.vcolors) != nv {
+		if len(part.VertexColors) != nv {
 			stats.HasVertexColors = false
+		}
+		if scenescatter.MaskAttributeName(part.Mesh, WaterMaskAttribute) == "" {
+			stats.MaskAttribute = ""
 		}
 		if len(ps.mesh.UV2s) != nv {
 			stats.HasFlowUV1 = false

@@ -15,9 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
 
-// waterbodyCommand generates procedural game rivers, waterfalls and ponds with
-// baked COLOR_0 foam/depth/speed/fade, TEXCOORD_1 flow vectors, optional riverbed/basin
-// geometry and an optional top-down RG flowmap + B foam PNG texture.
+// WaterbodyCommand generates procedural game rivers, waterfalls and ponds with a baked foam/depth/speed/fade mask in the scenewaterbody.WaterMaskAttribute vertex attribute (not COLOR_0), TEXCOORD_1 flow vectors, optional riverbed/basin geometry and an optional top-down RG flowmap + B foam PNG texture.
 var WaterbodyCommand = &clikit.Command{
 	Name:    "waterbody",
 	Summary: "Generate procedural game river, waterfall or pond mesh with flow and foam data",
@@ -70,7 +68,7 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&withBed, "with-bed", false, "include sunken riverbed/bank channel or shoreline basin mesh")
 	fs.StringVar(&flowmapOut, "flowmap", "", "optional output top-down 2D RG flowmap + B foam `.png` texture")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for shoreline noise and ripples")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -flowmap is set)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -flowmap is set), with the shader mask (R foam, G depth, B flow speed, A edge fade) in the "+scenewaterbody.WaterMaskAttribute+" VEC4 attribute instead of COLOR_0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

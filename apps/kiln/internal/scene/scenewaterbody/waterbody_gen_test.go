@@ -7,6 +7,8 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func TestWaterbodyRiverAttributesAndBed(t *testing.T) {
@@ -33,13 +35,17 @@ func TestWaterbodyRiverAttributesAndBed(t *testing.T) {
 	if res.Stats.Parts != 2 || res.Stats.WaterVertices == 0 || res.Stats.BedVertices == 0 {
 		t.Fatalf("unexpected river stats: %+v", res.Stats)
 	}
-	if !res.Stats.HasTangents || !res.Stats.HasVertexColors || !res.Stats.HasFlowUV1 {
-		t.Fatalf("expected tangents, COLOR_0, and TEXCOORD_1: %+v", res.Stats)
+	if !res.Stats.HasTangents || res.Stats.HasVertexColors || res.Stats.MaskAttribute != WaterMaskAttribute || !res.Stats.HasFlowUV1 {
+		t.Fatalf("expected tangents, no COLOR_0, the %s mask and TEXCOORD_1: %+v", WaterMaskAttribute, res.Stats)
 	}
 
 	waterPart := res.Scene.Built.Drawables[0].Parts[0]
 	bedPart := res.Scene.Built.Drawables[1].Parts[0]
 	m := waterPart.Mesh
+	waterMask := wbMask(t, waterPart)
+	if bedMask := wbMask(t, bedPart); bedMask[0].X != 0 || bedMask[0].W != 1 {
+		t.Fatalf("bed mask = %+v, want R 0 and A 1", bedMask[0])
+	}
 
 	// Infer cross-section column count (row 0 has v == 0).
 	nCols := 0
@@ -65,9 +71,9 @@ func TestWaterbodyRiverAttributesAndBed(t *testing.T) {
 		rightIdx := r*nCols + (nCols - 1)
 		midIdx := r*nCols + centerCol
 
-		leftC := waterPart.VertexColors[leftIdx]
-		rightC := waterPart.VertexColors[rightIdx]
-		midC := waterPart.VertexColors[midIdx]
+		leftC := waterMask[leftIdx]
+		rightC := waterMask[rightIdx]
+		midC := waterMask[midIdx]
 
 		bankFoamSum += 0.5 * float64(leftC.X+rightC.X)
 		centerFoamSum += float64(midC.X)
@@ -187,14 +193,15 @@ func TestWaterbodyWaterfallDropAndSplashFoam(t *testing.T) {
 	}
 
 	// Verify flow speed accelerates from top approach to bottom plunge.
-	topSpeed := float64(curtain.VertexColors[0].Z)
-	botSpeed := float64(curtain.VertexColors[len(curtain.VertexColors)-1].Z)
+	curtainMask, poolMask := wbMask(t, curtain), wbMask(t, pool)
+	topSpeed := float64(curtainMask[0].Z)
+	botSpeed := float64(curtainMask[len(curtainMask)-1].Z)
 	if botSpeed <= topSpeed+0.3 {
 		t.Fatalf("expected waterfall plunge speed (%.3f) > approach speed (%.3f)", botSpeed, topSpeed)
 	}
 
 	// Verify splash pool has very high foam at impact center (vertex 0) vs mid-pool.
-	impactFoam := float64(pool.VertexColors[0].X)
+	impactFoam := float64(poolMask[0].X)
 	if impactFoam < 0.75 {
 		t.Fatalf("expected high splash impact foam >= 0.75 at pool center, got %.3f", impactFoam)
 	}
@@ -204,7 +211,7 @@ func TestWaterbodyWaterfallDropAndSplashFoam(t *testing.T) {
 	for i, p := range pool.Mesh.Positions {
 		r := math.Hypot(float64(p.X), float64(p.Z)-poolCenterZ)
 		if r > 2.2 && r < 3.2 {
-			midPoolFoamSum += float64(pool.VertexColors[i].X)
+			midPoolFoamSum += float64(poolMask[i].X)
 			midPoolCount++
 		}
 	}
@@ -238,7 +245,8 @@ func TestWaterbodyPondShorelineFadeAndIrregularity(t *testing.T) {
 
 	water := res.Scene.Built.Drawables[0].Parts[0]
 	// Center vertex (0) must have high depth, low foam, full opacity.
-	centerC := water.VertexColors[0]
+	pondMask := wbMask(t, water)
+	centerC := pondMask[0]
 	if centerC.Y < 0.99 || centerC.W < 0.99 || centerC.X > 0.15 {
 		t.Fatalf("unexpected pond center COLOR_0: %+v", centerC)
 	}
@@ -258,7 +266,7 @@ func TestWaterbodyPondShorelineFadeAndIrregularity(t *testing.T) {
 		if r > maxR {
 			maxR = r
 		}
-		c := water.VertexColors[i]
+		c := pondMask[i]
 		if c.W > 1e-4 {
 			t.Fatalf("pond shoreline vertex %d opacity = %.4f, want 0", i, c.W)
 		}
@@ -325,7 +333,7 @@ func TestWaterbodyFlowmapGLBRoundTripAndDeterminism(t *testing.T) {
 		t.Fatalf("flowmap missing flow/foam signal: nonNeutralFlow=%d nonZeroFoam=%d", nonNeutralFlow, nonZeroFoam)
 	}
 
-	// GLB export determinism and round-trip verification of COLOR_0 and TEXCOORD_1.
+	// GLB export determinism and round-trip verification of the mask attribute and TEXCOORD_1.
 	glbA, repA, err := sceneexportglb.ExportGLB(resA.Scene.Built, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB A: %v", err)
@@ -358,7 +366,34 @@ func TestWaterbodyFlowmapGLBRoundTripAndDeterminism(t *testing.T) {
 	if len(prim.TexCoords1) != len(prim.Positions) {
 		t.Fatalf("decoded GLB missing TEXCOORD_1 (len=%d, verts=%d)", len(prim.TexCoords1), len(prim.Positions))
 	}
-	if len(prim.Colors0) != len(prim.Positions) {
-		t.Fatalf("decoded GLB missing COLOR_0 (len=%d, verts=%d)", len(prim.Colors0), len(prim.Positions))
+	for i, gm := range doc.Meshes {
+		p := gm.Primitives[0]
+		if len(p.Colors0) != 0 {
+			t.Fatalf("mesh %d exports COLOR_0, which glTF multiplies into the base colour", i)
+		}
+		mask, ok := p.Custom[WaterMaskAttribute]
+		if !ok || mask.Components != 4 || len(mask.Data) != 4*len(p.Positions) {
+			t.Fatalf("mesh %d: decoded %s = %+v, want 4 floats per vertex", i, WaterMaskAttribute, mask)
+		}
 	}
+	if got, want := doc.Meshes[0].Primitives[0].Custom[WaterMaskAttribute].Data[:4], wbMask(t, resA.Scene.Built.Drawables[0].Parts[0])[0]; got[0] != want.X || got[1] != want.Y || got[2] != want.Z || got[3] != want.W {
+		t.Fatalf("decoded water mask %v, want %+v", got, want)
+	}
+}
+
+// wbMask returns part's WaterMaskAttribute values, failing when the part carries vertex colours or no four-float mask.
+func wbMask(t *testing.T, part scenemodel.Part) []math3d.Vec4 {
+	t.Helper()
+	if len(part.VertexColors) > 0 || len(part.Mesh.LinearColors) > 0 {
+		t.Fatalf("part carries vertex colours, which glTF multiplies into the base colour")
+	}
+	a, ok := part.Mesh.Custom[WaterMaskAttribute]
+	if !ok || a.Components != 4 || a.Validate(len(part.Mesh.Positions)) != nil {
+		t.Fatalf("part has no valid four-float %s attribute: %+v", WaterMaskAttribute, a.Components)
+	}
+	out := make([]math3d.Vec4, len(part.Mesh.Positions))
+	for i := range out {
+		out[i] = math3d.Vec4{X: a.Data[4*i], Y: a.Data[4*i+1], Z: a.Data[4*i+2], W: a.Data[4*i+3]}
+	}
+	return out
 }
