@@ -81,7 +81,7 @@ func TestSubtitleVisemeCues(t *testing.T) {
 		{Start: 2.9, End: 3.1, Text: "♪"},
 		{Start: 3.5, End: 5, Text: "How are you?"},
 	}
-	cues, warnings, err := SubtitleVisemeCues(subs, "", 150)
+	cues, warnings, err := SubtitleVisemeCues(subs, "", 150, true)
 	if err != nil || len(warnings) > 0 {
 		t.Fatalf("%v %v", warnings, err)
 	}
@@ -111,20 +111,90 @@ func TestSubtitleVisemeCues(t *testing.T) {
 		t.Errorf("no silence at the first cue's end: %v", cues)
 	}
 
-	if _, _, err := SubtitleVisemeCues([]SubtitleCue{{Start: 0, End: 2, Text: "a"}, {Start: 1, End: 3, Text: "b"}}, "", 0); err == nil || !strings.Contains(err.Error(), "overlap") {
+	if _, _, err := SubtitleVisemeCues([]SubtitleCue{{Start: 0, End: 2, Text: "a"}, {Start: 1, End: 3, Text: "b"}}, "", 0, false); err == nil || !strings.Contains(err.Error(), "overlap") {
 		t.Errorf("overlap: err = %v", err)
 	}
-	if _, _, err := SubtitleVisemeCues([]SubtitleCue{{Start: 0, End: 2, Text: "♪ ♪"}}, "", 0); err == nil {
+	if _, _, err := SubtitleVisemeCues([]SubtitleCue{{Start: 0, End: 2, Text: "♪ ♪"}}, "", 0, false); err == nil {
 		t.Error("no words: no error")
 	}
 
 	// Other languages read through TextToVisemesLang.
-	cues, _, err = SubtitleVisemeCues([]SubtitleCue{{Start: 0.5, End: 1.5, Text: "こんにちは"}}, "ja", 0)
+	cues, _, err = SubtitleVisemeCues([]SubtitleCue{{Start: 0.5, End: 1.5, Text: "こんにちは"}}, "ja", 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, want := spoken(cues), parseVisemes(t, "KK OH NN NN IH CH IH AA"); !slices.Equal(got, want) {
 		t.Errorf("ja subtitle = %v, want %v", got, want)
+	}
+}
+
+// closing is the time of the silence after the last spoken viseme.
+func closing(t *testing.T, cues []VisemeCue) float64 {
+	t.Helper()
+	for i := len(cues) - 1; i > 0; i-- {
+		if cues[i].Viseme != VisemeSIL {
+			if i+1 == len(cues) {
+				t.Fatalf("no silence after the last viseme: %v", cues)
+			}
+			return cues[i+1].Time
+		}
+	}
+	t.Fatalf("no spoken visemes: %v", cues)
+	return 0
+}
+
+func TestSubtitleVisemeCuesStretchCap(t *testing.T) {
+	const line = "ni3 hao3, peng2you3 men."
+	natural, _, err := TextToVisemesLang(line, "zh", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := closing(t, natural)
+	if d < 0.9 || d > 1.3 {
+		t.Fatalf("natural duration %v, want about 1 s", d)
+	}
+	sub := func(start, end float64, fill bool) []VisemeCue {
+		t.Helper()
+		cues, _, err := SubtitleVisemeCues([]SubtitleCue{{Start: start, End: end, Text: line}}, "zh", 0, fill)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cues
+	}
+
+	// A 10 s cue speaks the line at about its natural rate, from the cue's start, and rests for the rest.
+	long := sub(2, 12, false)
+	if got, want := closing(t, long), 2+d*MaxLipSubtitleStretch; math.Abs(got-want) > 1e-5 || got > 3.6 {
+		t.Errorf("10 s cue closes at %v, want %v", got, want)
+	}
+	if long[1].Time < 2 || !slices.Equal(spoken(long), spoken(natural)) {
+		t.Errorf("10 s cue = %v", long)
+	}
+	if last := long[len(long)-1]; last.Viseme != VisemeSIL || last.Time > 4 {
+		t.Errorf("10 s cue ends with %+v, want the mouth at rest", last)
+	}
+	// Two runs agree.
+	if again := sub(2, 12, false); !slices.Equal(again, long) {
+		t.Error("two runs differ")
+	}
+
+	// -subtitle-fill stretches it over the whole cue.
+	if got := closing(t, sub(2, 12, true)); math.Abs(got-12) > 1e-5 {
+		t.Errorf("filled 10 s cue closes at %v, want 12", got)
+	}
+	// Within the stretch limit the line still fills its cue.
+	if got := closing(t, sub(2, 2+d*1.1, false)); math.Abs(got-(2+d*1.1)) > 1e-5 {
+		t.Errorf("slightly long cue closes at %v, want its end %v", got, 2+d*1.1)
+	}
+	// A cue shorter than the line compresses it to close on its end.
+	short := sub(2, 2.5, false)
+	if got := closing(t, short); math.Abs(got-2.5) > 1e-5 {
+		t.Errorf("0.5 s cue closes at %v, want 2.5", got)
+	}
+	for _, c := range short {
+		if c.Viseme != VisemeSIL && (c.Time < 2 || c.Time > 2.5) {
+			t.Errorf("viseme %+v outside the 0.5 s cue", c)
+		}
 	}
 }
 
@@ -147,7 +217,7 @@ func TestLipSubtitlesFromTextRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, _, err := SubtitleVisemeCues(parsed, "", 150)
+	again, _, err := SubtitleVisemeCues(parsed, "", 150, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 package authormorph
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -163,6 +164,65 @@ func TestTextToVisemesLangDeterministicTiming(t *testing.T) {
 	}
 	if a[1].Word != "안녕하세요" {
 		t.Errorf("first word label = %q", a[1].Word)
+	}
+}
+
+// timing is cues without their word labels, which follow the line's spaces.
+func timing(cues []VisemeCue) []VisemeCue {
+	out := slices.Clone(cues)
+	for i := range out {
+		out[i].Word = ""
+	}
+	return out
+}
+
+func TestTextToVisemesLangSpacingKeepsTiming(t *testing.T) {
+	for _, tc := range []struct{ lang, spaced, joined string }{
+		{"zh", "ni3 hao3", "ni3hao3"},
+		{"zh", "Nǐ hǎo, zhōng guó péng yǒu!", "Nǐhǎo, zhōngguó péngyǒu!"},
+		{"ja", "こんにちは せかい。 きって を ください", "こんにちはせかい。きってをください"},
+		{"ja", "kon nichi wa", "konnichiwa"},
+		{"ko", "만나서 반갑습니다", "만나서반갑습니다"},
+	} {
+		for _, wpm := range []float64{0, 90, 220} {
+			a, _, err := TextToVisemesLang(tc.spaced, tc.lang, wpm)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, _, err := TextToVisemesLang(tc.joined, tc.lang, wpm)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(timing(a), timing(b)) {
+				t.Errorf("%s %q and %q at %v wpm time differently:\n%v\n%v", tc.lang, tc.spaced, tc.joined, wpm, a, b)
+			}
+		}
+	}
+}
+
+func TestTextToVisemesLangSyllableRate(t *testing.T) {
+	for _, tc := range []struct {
+		lang, text string
+		syllables  float64
+	}{
+		{"zh", "ni3hao3", 2},
+		{"ja", "こんにちは", 5}, // ko n ni chi wa
+		{"ja", "きって", 3},   // ki t te
+		{"ko", "안녕하세요", 5},
+		{"ko", "OK 네", 2}, // the English word is one syllable
+	} {
+		for _, wpm := range []float64{150, 300} {
+			cues, _, err := TextToVisemesLang(tc.text, tc.lang, wpm)
+			if err != nil {
+				t.Fatal(err)
+			}
+			scale := DefaultLipSyncWPM / wpm
+			dur := cues[len(cues)-1].Time - 0.04*scale - 0.08*scale
+			want := tc.syllables * 60 / (wpm * lipSyllablesPerWord[tc.lang])
+			if math.Abs(dur-want) > 1e-5 {
+				t.Errorf("%s %q at %v wpm speaks for %v s, want %v", tc.lang, tc.text, wpm, dur, want)
+			}
+		}
 	}
 }
 

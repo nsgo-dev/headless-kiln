@@ -123,6 +123,41 @@ func TestLipCLISubtitlesInput(t *testing.T) {
 	}
 }
 
+func TestLipCLISubtitlesRestAfterLine(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "vrm-head.glb")
+	clitest4.WriteVRMTestHeadGLB(t, src)
+	in := filepath.Join(dir, "line.srt")
+	if err := os.WriteFile(in, []byte("1\n00:00:00,000 --> 00:00:10,000\nni3 hao3, peng2you3 men.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lastSpoken := func(extra ...string) float64 {
+		t.Helper()
+		cues := filepath.Join(dir, "cues.json")
+		args := append([]string{"lip", "-lang", "zh", "-subtitles", in, "-export-cues", cues, "-o", filepath.Join(dir, "out.glb")}, extra...)
+		if code, stdout, stderr := clitest1.RunCapture(t, append(args, src)...); code != clicore.ExitOK {
+			t.Fatalf("lip %q failed (%d): %s\n%s", extra, code, stderr, stdout)
+		}
+		parsed, err := authormorph.ParseVisemeCuesJSON(must(t, cues))
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := 0.0
+		for _, c := range parsed {
+			if c.Viseme != authormorph.VisemeSIL {
+				last = c.Time
+			}
+		}
+		return last
+	}
+	if got := lastSpoken(); got > 1.6 {
+		t.Errorf("a 10 s cue speaks its 1 s line until %v s", got)
+	}
+	if got := lastSpoken("-subtitle-fill"); got < 8 {
+		t.Errorf("-subtitle-fill speaks a 10 s cue only until %v s", got)
+	}
+}
+
 func TestLipCLILangUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "vrm-head.glb")
@@ -141,6 +176,7 @@ func TestLipCLILangUsageErrors(t *testing.T) {
 		{"-subtitles", filepath.Join(dir, "in.txt")},
 		{"-cues", "0:SIL,0.2:AA,0.4:SIL", "-srt", filepath.Join(dir, "x.srt")},
 		{"-text", "Hi", "-vtt", filepath.Join(dir, "x.srt")},
+		{"-text", "Hi", "-subtitle-fill"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append(append([]string{"lip"}, args...), "-o", out, src)...)
 		if code != clicore.ExitUsage {

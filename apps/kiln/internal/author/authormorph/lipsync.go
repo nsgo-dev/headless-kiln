@@ -292,33 +292,34 @@ func TextToVisemes(text string, wpm float64) ([]VisemeCue, error) {
 	return textToVisemes(text, wpm, wordToVisemes)
 }
 
-// textToVisemes splits text into words and pauses and times the visemes readWord gives each word; a word it reads as none is skipped.
-func textToVisemes(text string, wpm float64, readWord func(string) []Viseme) ([]VisemeCue, error) {
+// lipToken is a word of dialogue, or a pause of that many seconds.
+type lipToken struct {
+	word  string
+	pause float64
+}
+
+// lipTokens splits text into lowercase words and the pauses its punctuation makes, at the speaking rate wpm (0 means DefaultLipSyncWPM); scale is DefaultLipSyncWPM / wpm, which stretches pauses and the silences around the line.
+func lipTokens(text string, wpm float64) (tokens []lipToken, scale float64, err error) {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
-		return nil, errLipNoText
+		return nil, 0, errLipNoText
 	}
 	if wpm == 0 {
 		wpm = DefaultLipSyncWPM
 	}
 	if math.IsNaN(wpm) || math.IsInf(wpm, 0) || wpm <= 0 {
-		return nil, fmt.Errorf("wpm must be finite and > 0, got %v", wpm)
+		return nil, 0, fmt.Errorf("wpm must be finite and > 0, got %v", wpm)
 	}
 
-	type token struct {
-		word  string
-		pause float64
-	}
-	var tokens []token
 	var cur strings.Builder
 	flushWord := func() {
 		if cur.Len() > 0 {
-			tokens = append(tokens, token{word: cur.String()})
+			tokens = append(tokens, lipToken{word: cur.String()})
 			cur.Reset()
 		}
 	}
 
-	scale := DefaultLipSyncWPM / wpm
+	scale = DefaultLipSyncWPM / wpm
 	runes := []rune(trimmed)
 	for i, r := range runes {
 		switch {
@@ -332,19 +333,19 @@ func textToVisemes(text string, wpm float64, readWord func(string) []Viseme) ([]
 			if len(tokens) > 0 && tokens[len(tokens)-1].pause > 0 {
 				tokens[len(tokens)-1].pause = max(tokens[len(tokens)-1].pause, 0.35*scale)
 			} else {
-				tokens = append(tokens, token{pause: 0.35 * scale})
+				tokens = append(tokens, lipToken{pause: 0.35 * scale})
 			}
 		case r == ',' || r == ';' || r == ':':
 			flushWord()
 			if len(tokens) > 0 && tokens[len(tokens)-1].pause > 0 {
 				tokens[len(tokens)-1].pause = max(tokens[len(tokens)-1].pause, 0.18*scale)
 			} else {
-				tokens = append(tokens, token{pause: 0.18 * scale})
+				tokens = append(tokens, lipToken{pause: 0.18 * scale})
 			}
 		case r == '-' || r == '—' || r == '–':
 			flushWord()
 			if len(tokens) > 0 && tokens[len(tokens)-1].pause == 0 {
-				tokens = append(tokens, token{pause: 0.12 * scale})
+				tokens = append(tokens, lipToken{pause: 0.12 * scale})
 			}
 		default:
 			flushWord()
@@ -360,7 +361,19 @@ func textToVisemes(text string, wpm float64, readWord func(string) []Viseme) ([]
 		}
 	}
 	if !hasWords {
-		return nil, errLipNoWords
+		return nil, 0, errLipNoWords
+	}
+	return tokens, scale, nil
+}
+
+// textToVisemes splits text into words and pauses and times the visemes readWord gives each word; a word it reads as none is skipped.
+func textToVisemes(text string, wpm float64, readWord func(string) []Viseme) ([]VisemeCue, error) {
+	tokens, scale, err := lipTokens(text, wpm)
+	if err != nil {
+		return nil, err
+	}
+	if wpm == 0 {
+		wpm = DefaultLipSyncWPM
 	}
 
 	wordBaseDur := 60.0 / wpm
