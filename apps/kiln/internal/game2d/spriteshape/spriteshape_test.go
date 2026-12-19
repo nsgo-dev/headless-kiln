@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
-	"github.com/nsgo-dev/nsgo-game/pkg/physics"
-	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spriteshape/shapespec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scene2d"
+	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 // sprite draws a w by h sprite whose pixel colour is f of its position.
