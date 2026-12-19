@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
-// pcm16Scale is the full-scale value audioconv.EncodeWAV multiplies a sample by before rounding to 16 bits. Its DecodeWAV divides 16-bit samples by 32768 instead, so quantized samples are stored as k/pcm16Scale to make EncodeWAV write exactly k.
+// pcm16Scale is the full-scale value audioconv.EncodeWAV multiplies a sample by before rounding to 16 bits. Its DecodeWAV divides 16-bit samples by 32768 instead, so quantized samples are stored as k/pcm16Scale to make EncodeWAV write exactly k (https://github.com/nsgo-dev/nsgo-game/issues/4131).
 const pcm16Scale = 32767.0
 
 // Options are the steps Prepare runs, in this order: downmix, resample, trim, loop, gain and true-peak limiting, then 16-bit quantization.
