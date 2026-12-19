@@ -33,7 +33,7 @@ func TrimFormat() (*formspec.Format, error) {
 			"TrimStripSpec.tileV":           {Doc: "trim hotspot may overflow the rect along V"},
 			"TrimStripSpec.tags":            {Doc: "labels for trim hotspot -tags; tileable-u and tileable-v also set tileU and tileV"},
 			"TrimStripSpec.padding":         {Unit: "px", Doc: "default the sheet's"},
-			"TrimStripSpec.match":           {Default: "default", Doc: "clauses joined by +, all of which must hold: top, bottom, sides, narrow, narrow:<m>, material:<glob>, part:<glob>, height:[min,max] (face centre Y, m), default (any face)"},
+			"TrimStripSpec.match":           {Default: "default", Doc: "clauses joined by +, all of which must hold: top, bottom, sides, narrow, narrow:<m>, material:<glob>, part:<glob>, height:[min,max] on the face centre's Y in m, or default for any face"},
 		},
 	})
 	if err != nil {
