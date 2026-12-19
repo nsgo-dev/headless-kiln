@@ -1,3 +1,3 @@
 ### Added
 
-- Add `kiln terrain -maps` flow, wear, deposition and talus erosion maps, which `-layer-rules` and `kiln splat -rules` can test. (by @houko)
+- Write flow, wear, deposition and talus erosion maps with `kiln terrain -maps`, and test them in `-layer-rules` and `kiln splat -rules` conditions (by @houko).
