@@ -10516,6 +10516,26 @@ kiln psd [flags] <file.psd|file.ora>
 | `-pow2` | `true` | round the sheet's sides up to powers of two |
 | `-rig2d file` |  | also write a kiln rig2d skeleton file (.skeleton.yaml) of the parts in draw order, each on a bone from its centre, which kiln rig2d -in \<file> -skeleton reads |
 
+## kiln rotsprite
+
+Rotate pixel art by any angle with RotSprite, as Aseprite does, keeping its palette and hard edges, into one image or a sheet of direction frames with a JSON file of each frame's angle and rectangle.
+
+```sh
+kiln rotsprite [flags] <in.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | turn by degrees, counter-clockwise on screen; negative turns clockwise |
+| `-angles angles` |  | write a sheet of frames at these angles instead: start:stop:step with the stop left out (0:360:22.5 is 16 directions), or a list such as 0,45,90 |
+| `-columns int` |  | frames per row of the -angles sheet (default all in one row) |
+| `-crop` |  | keep the image's own size, cutting off what turns beyond it, instead of growing the canvas to fit |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-meta file` |  | the -angles sheet's JSON file of each frame's angle and rectangle (default -o with .json) |
+| `-o file` |  | output PNG file (default \<in>-rotsprite.png) |
+| `-pivot x,y` |  | centre of rotation as x,y pixels from the top left corner of the image (default its centre, w/2,h/2) |
+| `-tolerance int` |  | how far apart, per channel (0-255), two opaque colours may be and still match when the sprite is enlarged; 0 matches exactly |
+
 ## kiln uikit
 
 Draw a game UI skin (buttons, panels, sliders, checkboxes, toggles, progress bars, scrollbars, tabs, tooltips and text fields in their states) as 9-slice sprites in one atlas, with Godot, Unity, Unreal and NSGo Game theme files.
