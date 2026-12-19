@@ -41,6 +41,8 @@ type TerrainResult struct {
 	Export       *sceneterraingen.TerrainExport `json:"export,omitempty"`
 	// HeightmapSource describes a -heightmap read as an elevation grid.
 	HeightmapSource *sceneterraingen.TerrainHeightSource `json:"heightmapSource,omitempty"`
+	// Maps lists the -maps files and how each was normalized.
+	Maps []sceneterraingen.TerrainErosionMapStats `json:"maps,omitempty"`
 }
 
 func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -72,6 +74,8 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		layerRules    string
 		weightMaps    bool
 		collider      string
+		mapsSpec      string
+		mapsOut       string
 		asJSON        bool
 	)
 
@@ -95,11 +99,13 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&uvScale, "uv-scale", sceneterraingen.DefaultTerrainUVScale, "UV0 scale `factor` across the terrain (> 0; 1 maps [0,1] 1:1 to splatmap)")
 	fs.StringVar(&splatmapOut, "splatmap", "", "optional output RGBA splatmap `.png` (R=grass, G=rock, B=sand, A=snow)")
 	fs.StringVar(&heightOut, "height-out", "", "optional output 16-bit grayscale heightmap `.png`")
+	fs.StringVar(&mapsSpec, "maps", "", fmt.Sprintf("also write erosion data maps as 16-bit grayscale PNGs at heightmap resolution: comma-separated `names` from %s, or all (flow, wear and deposition need -erode, talus -thermal)", strings.Join(sceneterraingen.TerrainErosionMapNames(), ", ")))
+	fs.StringVar(&mapsOut, "maps-out", "", "path `prefix` for -maps files, written as <prefix>.<map>.png (default: -o without .glb, else <out-dir>/terrain)")
 	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required unless -export is set)")
 	fs.StringVar(&exportFormat, "export", "", fmt.Sprintf("also export the terrain for an engine terrain system into -out-dir: `format` %s", strings.Join(sceneterraingen.TerrainExportFormats(), ", ")))
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export files")
 	fs.StringVar(&layerBiome, "layer-biome", "", fmt.Sprintf("export layers from this kiln splat biome `preset` instead of grass, rock, sand and snow: %s", strings.Join(mediasprite.SplatBiomes(), ", ")))
-	fs.StringVar(&layerRules, "layer-rules", "", "export layers from kiln splat rules, up to 8 (see kiln splat -rules): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]`")
+	fs.StringVar(&layerRules, "layer-rules", "", "export layers from kiln splat rules, up to 8 (see kiln splat -rules), which may test this terrain's erosion maps: `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t|:map<t...]`")
 	fs.BoolVar(&weightMaps, "weightmaps", false, "with -export nsgo, write one grayscale weight map per layer instead of RGBA splat maps")
 	fs.BoolVar(&layerArray, "layer-array", false, "with -export, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers")
 	fs.StringVar(&collider, "collider", "", "with -export nsgo, also write a scene whose terrain object has a collider3d of this `shape`: heightfield")
@@ -117,6 +123,14 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("-o must end in .glb, got %q", out)
 		}
 		exportOpts, err := parseTerrainExport(exportFormat, outDir, layerBiome, layerRules, weightMaps, collider, layerArray)
+		if err != nil {
+			return err
+		}
+		name := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		if out == "" {
+			name = "terrain"
+		}
+		mapsPlan, err := parseTerrainMaps(mapsSpec, mapsOut, out, outDir, name, layerBiome, layerRules, erode, thermal)
 		if err != nil {
 			return err
 		}
@@ -141,10 +155,6 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("-flatten: %v", err)
 		}
 
-		name := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-		if out == "" {
-			name = "terrain"
-		}
 		opts := sceneterraingen.TerrainOptions{
 			Noise:         noiseControls(),
 			Name:          name,
@@ -166,6 +176,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			TalusAngle:        talus,
 			FlattenPads:       pads,
 			FlattenBlend:      flattenBlend,
+			ErosionMaps:       mapsPlan.record,
 		}
 
 		var heightSource *sceneterraingen.TerrainHeightSource
@@ -225,6 +236,11 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
+		mapStats, err := writeTerrainMaps(res.ErosionMaps, mapsPlan)
+		if err != nil {
+			return err
+		}
+
 		doc := TerrainResult{
 			JSONResult: clicore.JSONResult{
 				Version:     clicore.JsonVersion,
@@ -239,6 +255,7 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			HeightmapOut: heightOut,
 			Stats:        res.Stats,
 			Export:       export,
+			Maps:         mapStats,
 
 			HeightmapSource: heightSource,
 		}
@@ -272,6 +289,9 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 			if heightOut != "" {
 				fmt.Fprintf(w, "  heightmap -> %s\n", heightOut)
+			}
+			for _, m := range mapStats {
+				fmt.Fprintf(w, "  %s map (%s, max %g %s) -> %s\n", m.Name, m.Normalization, m.Max, m.Unit, m.File)
 			}
 			if export != nil {
 				fmt.Fprintf(w, "  %s export (%dx%d heightmap", export.Format, export.Resolution[0], export.Resolution[1])
