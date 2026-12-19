@@ -1,4 +1,4 @@
-package cli
+package clitests9
 
 import (
 	"encoding/json"
@@ -9,16 +9,20 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 )
 
-func runPathexport(t *testing.T, args ...string) pathexportResult {
+func runPathexport(t *testing.T, args ...string) clipose.PathexportResult {
 	t.Helper()
-	code, stdout, stderr := runApp(t, nil, append([]string{"pathexport"}, append(args, "-json")...)...)
-	if code != ExitOK {
+	code, stdout, stderr := clitest1.RunApp(t, nil, append([]string{"pathexport"}, append(args, "-json")...)...)
+	if code != clicore.ExitOK {
 		t.Fatalf("pathexport %v: exit %d: %s %s", args, code, stdout, stderr)
 	}
-	var doc pathexportResult
-	decodeOne(t, stdout, &doc)
+	var doc clipose.PathexportResult
+	clitest1.DecodeOne(t, stdout, &doc)
 	if !doc.OK || doc.Command != "pathexport" {
 		t.Fatalf("envelope %+v", doc)
 	}
@@ -69,7 +73,8 @@ func TestPathexportCurveAllEngines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := sd.Layers[0].Objects[0].Path3D; p == nil || len(p.Points) != 3 || math.Abs(float64(p.Points[1].Tilt)-30) > 0.5 {
+	// The curve's tilt rolls kiln curve's Bishop frame; NSGo Game measures tilt from world up, which on this bent curve is within a degree or two of it.
+	if p := sd.Layers[0].Objects[0].Path3D; p == nil || len(p.Points) != 3 || math.Abs(float64(p.Points[1].Tilt)-30) > 2 {
 		t.Fatalf("nsgo path3d %+v", p)
 	}
 }
@@ -77,7 +82,7 @@ func TestPathexportCurveAllEngines(t *testing.T) {
 func TestPathexportTrackWaypoints(t *testing.T) {
 	dir := t.TempDir()
 	wp := filepath.Join(dir, "gp.json")
-	if code, stdout, stderr := runApp(t, nil, "track", "-layout", "oval", "-samples", "64", "-bank", "12", "-waypoints", wp, "-o", filepath.Join(dir, "gp.glb")); code != ExitOK {
+	if code, stdout, stderr := clitest1.RunApp(t, nil, "track", "-layout", "oval", "-samples", "64", "-bank", "12", "-waypoints", wp, "-o", filepath.Join(dir, "gp.glb")); code != clicore.ExitOK {
 		t.Fatalf("track: exit %d: %s %s", code, stdout, stderr)
 	}
 	out := filepath.Join(dir, "out")
@@ -114,7 +119,7 @@ func TestPathexportLaneGraph(t *testing.T) {
 		t.Fatal(err)
 	}
 	graph := filepath.Join(dir, "town.lanes.json")
-	if code, stdout, stderr := runApp(t, nil, "roadnet", net, "-lane-graph", graph, "-o", filepath.Join(dir, "town.glb")); code != ExitOK {
+	if code, stdout, stderr := clitest1.RunApp(t, nil, "roadnet", net, "-lane-graph", graph, "-o", filepath.Join(dir, "town.glb")); code != clicore.ExitOK {
 		t.Fatalf("roadnet: exit %d: %s %s", code, stdout, stderr)
 	}
 	doc := runPathexport(t, graph, "-engine", "godot,nsgo", "-out-dir", dir)
@@ -133,7 +138,7 @@ func TestPathexportLaneGraph(t *testing.T) {
 func TestPathexportCamtrack(t *testing.T) {
 	dir := t.TempDir()
 	cs := filepath.Join(dir, "orbit.cutscene.yaml")
-	if code, stdout, stderr := runApp(t, nil, "camtrack", "-preset", "orbit", "-angle-deg", "360", "-loop", "-duration", "4", "-fps", "4", "-target", "0,0,0", "-radius", "5", "-o", cs); code != ExitOK {
+	if code, stdout, stderr := clitest1.RunApp(t, nil, "camtrack", "-preset", "orbit", "-angle-deg", "360", "-loop", "-duration", "4", "-fps", "4", "-target", "0,0,0", "-radius", "5", "-o", cs); code != clicore.ExitOK {
 		t.Fatalf("camtrack: exit %d: %s %s", code, stdout, stderr)
 	}
 	doc := runPathexport(t, cs, "-engine", "unreal", "-out-dir", dir)
@@ -220,8 +225,13 @@ layers:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), "width:\n                - 6.0") {
-		t.Fatalf("road width missing:\n%s", raw)
+	sd, err := sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: "path.paths.scene.yaml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pd, _ := sd.Layers[0].Objects[0].Properties["pointData"].(map[string]any)
+	if w, _ := pd["width"].([]any); len(w) != 3 || w[0] != 6.0 {
+		t.Fatalf("road width %v", pd["width"])
 	}
 }
 
@@ -235,8 +245,8 @@ func TestPathexportUsageErrors(t *testing.T) {
 		{"-out-dir", dir},
 		{filepath.Join(dir, "x.txt"), "-out-dir", dir},
 	} {
-		if code, stdout, stderr := runApp(t, nil, append([]string{"pathexport"}, args...)...); code != ExitUsage {
-			t.Errorf("%v: exit %d, want %d: %s %s", args, code, ExitUsage, stdout, stderr)
+		if code, stdout, stderr := clitest1.RunApp(t, nil, append([]string{"pathexport"}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want %d: %s %s", args, code, clicore.ExitUsage, stdout, stderr)
 		}
 	}
 }
