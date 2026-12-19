@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
+	"golang.org/x/image/tiff"
 )
 
 // The DEM fixture: 9x7 samples of 16-bit values spanning 0 to 65535, written as a 16-bit PNG, an Unreal .r16 and an Esri ASCII grid of 500 + value/100 metres with 2 m cells, so the ASCII relief is 655.35 m and its footprint 16 x 12 m.
@@ -324,4 +325,66 @@ func TestSplatCLIFromDEM(t *testing.T) {
 	}
 
 	assertBadHeightmapRes(t, r16, png, "splat", "-out-dir", filepath.Join(dir, "bad"))
+}
+
+// TestHeightmapCLIRGBTIFFMatchesPNG: a plain RGB TIFF is still read as an image, so meshgrid, splat and terrain write the same files from it as from the same image saved as a PNG, and report no heightmapSource.
+func TestHeightmapCLIRGBTIFFMatchesPNG(t *testing.T) {
+	dir := t.TempDir()
+	img := image.NewRGBA(image.Rect(0, 0, 12, 10))
+	for y := range 10 {
+		for x := range 12 {
+			img.SetRGBA(x, y, color.RGBA{R: uint8(x * 20), G: uint8(y * 25), B: uint8((x + y) * 9), A: 255})
+		}
+	}
+	pngPath, tifPath := filepath.Join(dir, "rgb.png"), filepath.Join(dir, "rgb.tif")
+	if err := mediaexr.WritePNG(pngPath, img); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := tiff.Encode(&buf, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tifPath, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	read := func(path string) []byte {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	var source struct {
+		HeightmapSource *sceneterraingen.TerrainHeightSource
+	}
+	for _, c := range []struct {
+		name string
+		args func(hm, out string) []string
+		file string
+	}{
+		{"meshgrid", func(hm, out string) []string {
+			return []string{"meshgrid", "-heightmap", hm, "-segs-x", "15", "-segs-z", "11", "-o", filepath.Join(out, "g.glb")}
+		}, "g.glb"},
+		{"splat", func(hm, out string) []string { return []string{"splat", "-heightmap", hm, "-out-dir", out} }, "splatmap.png"},
+		{"terrain", func(hm, out string) []string {
+			return []string{"terrain", "-heightmap", hm, "-res", "16", "-o", filepath.Join(out, "t.glb")}
+		}, "t.glb"},
+	} {
+		pngOut, tifOut := filepath.Join(dir, c.name+"-png"), filepath.Join(dir, c.name+"-tif")
+		for _, d := range []string{pngOut, tifOut} {
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		runKilnJSON(t, &source, c.args(pngPath, pngOut)...)
+		source.HeightmapSource = nil
+		runKilnJSON(t, &source, c.args(tifPath, tifOut)...)
+		if source.HeightmapSource != nil {
+			t.Fatalf("%s: RGB TIFF reported heightmapSource %+v", c.name, source.HeightmapSource)
+		}
+		if !bytes.Equal(read(filepath.Join(pngOut, c.file)), read(filepath.Join(tifOut, c.file))) {
+			t.Fatalf("%s: %s from the RGB TIFF differs from the PNG's", c.name, c.file)
+		}
+	}
 }
