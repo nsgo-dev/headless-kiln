@@ -454,6 +454,24 @@ edges:
 - Width, scale, look-at targets and data such as a track's `speedFraction`, `checkpoint` and `bank`, a camera's `time` and `fov`, or a marker's numeric properties (`width` and `scale` set those) ride along per point: Godot metadata arrays, Unity `SplineData` by knot, the `pointData` property in NSGo Game, and the Unreal JSON in spline point order. A path's attributes, such as a lane's `edge` or a connection's `turn`, become Godot metadata, NSGo Game properties and Unreal actor tags.
 - Godot 4.3's `Curve3D` cannot close, so a loop repeats its first point. The Unity script needs the Splines package 2.3 or later.
 
+### Cities from OpenStreetMap
+
+`kiln osm` turns an OpenStreetMap file into a city scene, as Blender's Blosm, Houdini's OSM Import and CityEngine do: an `.osm` file as the OSM website, JOSM or osmium export it, or the JSON Overpass returns for `[out:json]`. It reads only the file you give it and fetches nothing; convert a `.pbf` extract with `osmium cat` first.
+
+```sh
+kiln osm block.osm -o out/block.scene.yaml
+kiln osm valley.json -heightmap N46E007.hgt -origin 46.5,7.5 -o out/valley.scene.yaml -json
+```
+
+- Buildings and `building:part`s rise from their footprints, holes such as courtyards included, to `height`, or `building:levels` storeys of `-level-height` (`-levels` when untagged), from `min_height` or `building:min_level`. A `gabled`, `hipped`, `pyramidal` or `skillion` roof is `kiln meshroof`'s on a footprint of four corners that fills most of its rectangle, its ridge along the longer side unless `roof:orientation=across`; other shapes and footprints get a flat roof, counted in `flatRoofs`. An outline with parts inside is left to the parts.
+- Roads vehicles drive on become one `kiln roadnet` network, with `lanes` split between the directions and `width` the carriageway, so nodes two roads share become T, X and Y junctions. Junctions closer than the network can fit merge, and a road it still cannot fit, such as one leaving another at a few degrees, is left out with roadnet's reason. Footways, paths and tunnels are left out; bridges and `layer`s are laid at ground level and counted. The lane graph treats one-way roads as two-way.
+- Railways become `path3d` splines in `<stem>.paths.scene.yaml`, as `kiln pathexport` writes them, with their tags as attributes, and a ballast strip in the scene. Water, parks and land use are flat regions; multipolygons join their rings from as many ways as OSM splits them into.
+- Coordinates go onto the plane tangent to the WGS 84 ellipsoid at `-origin`, by default the middle of the file's bounds: x east, -z north, in metres, exact to millimetres a few kilometres out. The plane leaves out the Earth's curvature, whose ground falls 8 cm below it 1 km away and 2 m at 5 km, so a map wider than a few kilometres bends away from its scene.
+- `-heightmap` reads an elevation grid as `kiln terrain` does: an SRTM tile, a geographic `.asc` or a GeoTIFF in degrees is placed by latitude and longitude, a grid in metres centred on the origin. The terrain becomes the ground model, y = 0 at the origin's elevation; buildings stand on the lowest ground under them, water lies level and the rest follows it.
+- The scene draws `<stem>.ground.glb`, `.landuse.glb`, `.water.glb`, `.roads.glb`, `.railways.glb` and `.buildings.glb`, one node per feature named after it (`building_w123` for way 123, `water_r45` for relation 45), beside `<stem>.lanes.json`. The same file gives the same bytes.
+- OpenStreetMap data is © OpenStreetMap contributors under the ODbL, so every file gets an import sidecar crediting them, as `kiln assets` credits a library's models, which `game credits` lists. A game shipping the result must show the attribution.
+- With `-json`, `report` holds the origin, the extent, the features drawn per category, the road network's statistics and every feature left out with its reason; `unmapped` counts tagged ways and relations no category takes, by key.
+
 ### Blending props into the ground
 
 `kiln meshdirtskirt` lays a thin skirt on the ground around where a rock, wall or prop meets it, opaque at the object and fading to nothing `-width` metres out, so an alpha-blended dirt or grass material hides the hard line where the object enters the terrain.

@@ -1074,6 +1074,24 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.
 | `-unit unit` |  | length unit the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx, USD or Collada file states its own) |
 | `-up axis` |  | the model's up axis, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx, USD or Collada file states its own) |
 
+## kiln osm
+
+Import an OpenStreetMap XML or Overpass JSON file as a city scene: buildings extruded with their heights and roofs, a road network with junctions and a lane graph, railway splines, water, parks and land use, optionally draped over an elevation grid, with OpenStreetMap's attribution beside every file.
+
+```sh
+kiln osm [flags] <map.osm|map.json>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-heightmap file` |  | elevation grid file (SRTM .hgt, Esri .asc or GeoTIFF) to drape the map over: one in degrees is placed by its corner, one in metres centred on the origin |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lane-width metres` | `3.5` | lane width in metres for roads that tag no width |
+| `-level-height metres` | `3` | height of one storey in metres, for building:levels, building:min\_level and roof:levels |
+| `-levels N` | `2` | storeys N of a building that tags no height or levels |
+| `-o file` |  | output scene file ending in .scene.yaml (default \<map dir>/\<map stem>.scene.yaml); the models, lane graph and splines are written beside it as \<scene stem>.\<part>.glb, .lanes.json and .paths.scene.yaml |
+| `-origin lat,lon` |  | lat,lon in degrees at the scene's origin (default the middle of the file's bounds, or of its nodes) |
+
 ## kiln convert
 
 Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins and node animations, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, reporting what each leaves out, or any other model kiln import reads.
