@@ -326,32 +326,11 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				start := entries[i].StartFrame
 				doc.Clips[i].SpriteStartFrame = &start
 			}
-			base := strings.TrimSuffix(sprite, filepath.Ext(sprite))
-			src := filepath.Base(sprite)
-			s := &audiopackSprite{File: sprite, Manifest: base + ".json", Howler: base + ".howler.json", Phaser: base + ".phaser.json", SampleRate: buf.SampleRate, Channels: buf.Channels, Frames: buf.Frames(), Seconds: float64(buf.Frames()) / float64(buf.SampleRate), GapFrames: gapFrames}
-			if err := writeWAV(sprite, buf); err != nil {
-				return err
-			}
-			manifest, err := mediaaudioprep.ManifestJSON(src, buf, gapFrames, entries)
+			files, err := mediaaudioprep.WriteSprite(sprite, buf, gapFrames, entries, writeWAV)
 			if err != nil {
 				return err
 			}
-			howler, err := mediaaudioprep.HowlerJSON(src, buf.SampleRate, entries)
-			if err != nil {
-				return err
-			}
-			phaser, err := mediaaudioprep.PhaserJSON(src, buf.SampleRate, entries)
-			if err != nil {
-				return err
-			}
-			for _, f := range []struct {
-				path string
-				data []byte
-			}{{s.Manifest, manifest}, {s.Howler, howler}, {s.Phaser, phaser}} {
-				if err := mediaexr.WriteFile(f.path, f.data); err != nil {
-					return err
-				}
-			}
+			s := &audiopackSprite{File: files.File, Manifest: files.Manifest, Howler: files.Howler, Phaser: files.Phaser, SampleRate: buf.SampleRate, Channels: buf.Channels, Frames: buf.Frames(), Seconds: float64(buf.Frames()) / float64(buf.SampleRate), GapFrames: gapFrames}
 			doc.Sprite = s
 		}
 

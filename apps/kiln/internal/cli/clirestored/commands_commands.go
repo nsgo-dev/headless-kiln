@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsa"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsi"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsk"
@@ -49,6 +50,7 @@ var (
 	ArmoryCommand       = cliassemble2.FromKit(cmda.ArmoryCommand)
 	AuctionCommand      = cliassemble2.FromKit(cmda.AuctionCommand)
 	AudiopackCommand    = cliassemble2.FromKit(cmda.AudiopackCommand)
+	SfxCommand          = cliassemble2.FromKit(cmdsf.SfxCommand)
 	bakeryCommand       = cliassemble2.FromKit(cmdb.BakeryCommand)
 	BankCommand         = cliassemble2.FromKit(cmdb.BankCommand)
 	BarbershopCommand   = cliassemble2.FromKit(cmdb.BarbershopCommand)
