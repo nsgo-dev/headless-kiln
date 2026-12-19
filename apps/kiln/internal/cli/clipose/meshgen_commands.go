@@ -425,6 +425,7 @@ var (
 	MeshdinerboothCommand       = cliassemble2.FromKit(meshdi.MeshdinerboothCommand)
 	MeshdiningchairCommand      = cliassemble2.FromKit(meshdi.MeshdiningchairCommand)
 	MeshdiningtableCommand      = cliassemble2.FromKit(meshdi.MeshdiningtableCommand)
+	MeshdirtskirtCommand        = cliassemble2.FromKit(meshdi.MeshdirtskirtCommand)
 	MeshdisplaceCommand         = cliassemble2.FromKit(meshdi.MeshdisplaceCommand)
 	MeshdisplaycaseCommand      = cliassemble2.FromKit(meshdi.MeshdisplaycaseCommand)
 	MeshdisplayrackCommand      = cliassemble2.FromKit(meshdi.MeshdisplayrackCommand)
