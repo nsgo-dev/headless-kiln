@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/voxwrite"
 	"github.com/nsgo-dev/nsgo-game/pkg/softraster"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -207,4 +208,29 @@ func godotFloat(v float64) string {
 		s += ".0"
 	}
 	return s
+}
+
+// VoxGrid returns the stack's filled pixels as .vox voxels: layer y, pixel (x, z) is cell (x, y, z), each in its pixel's colour.
+func (st *Stack) VoxGrid() *voxwrite.Grid {
+	g := &voxwrite.Grid{Size: [3]int{st.W, len(st.Layers), st.H}, Cells: make([]int32, st.W*st.H*len(st.Layers))}
+	index := map[color.NRGBA]int32{}
+	for y, l := range st.Layers {
+		for z := range st.H {
+			for x := range st.W {
+				c := l.NRGBAAt(l.Rect.Min.X+x, l.Rect.Min.Y+z)
+				if c.A == 0 {
+					continue
+				}
+				c.A = 255
+				i, ok := index[c]
+				if !ok {
+					g.Swatches = append(g.Swatches, voxwrite.Swatch{R: c.R, G: c.G, B: c.B})
+					i = int32(len(g.Swatches))
+					index[c] = i
+				}
+				g.Cells[(z*len(st.Layers)+y)*st.W+x] = i
+			}
+		}
+	}
+	return g
 }

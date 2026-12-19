@@ -289,13 +289,13 @@ func TestMeshVoxelDeterminismAndGLBRoundTrip(t *testing.T) {
 	opts.Resolution = 4
 	opts.Solid = true
 
-	rep1, err := VoxelMeshGLB(inPath, out1, opts)
+	rep1, err := VoxelMeshFile(inPath, out1, opts)
 	if err != nil {
-		t.Fatalf("VoxelMeshGLB run 1: %v", err)
+		t.Fatalf("VoxelMeshFile run 1: %v", err)
 	}
-	rep2, err := VoxelMeshGLB(inPath, out2, opts)
+	rep2, err := VoxelMeshFile(inPath, out2, opts)
 	if err != nil {
-		t.Fatalf("VoxelMeshGLB run 2: %v", err)
+		t.Fatalf("VoxelMeshFile run 2: %v", err)
 	}
 
 	if rep1.VoxelsOccupied != 64 || rep1.FacesEmitted != 96 || rep1.InternalFacesCulled != 288 || rep1.TrianglesAfter != 192 {
@@ -314,7 +314,7 @@ func TestMeshVoxelDeterminismAndGLBRoundTrip(t *testing.T) {
 		t.Fatalf("read out2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("VoxelMeshGLB output is not byte-deterministic")
+		t.Fatalf("VoxelMeshFile output is not byte-deterministic")
 	}
 
 	doc, err := gltf.Load(b1, nil)
@@ -352,10 +352,10 @@ func TestMeshVoxelInvalidOptions(t *testing.T) {
 	if _, err := VoxelMeshBuilt(&scenemodel.Built{}, DefaultMeshVoxelOptions()); err == nil {
 		t.Fatalf("expected error for empty scene")
 	}
-	if _, err := VoxelMeshGLB("", "out.glb", DefaultMeshVoxelOptions()); err == nil {
+	if _, err := VoxelMeshFile("", "out.glb", DefaultMeshVoxelOptions()); err == nil {
 		t.Fatalf("expected error for empty input path")
 	}
-	if _, err := VoxelMeshGLB("in.glb", "", DefaultMeshVoxelOptions()); err == nil {
+	if _, err := VoxelMeshFile("in.glb", "", DefaultMeshVoxelOptions()); err == nil {
 		t.Fatalf("expected error for empty output path")
 	}
 }

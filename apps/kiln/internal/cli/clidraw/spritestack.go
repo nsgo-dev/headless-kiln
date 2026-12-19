@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/voxwrite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritestack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -40,6 +41,9 @@ type SpritestackResult struct {
 	GodotScript string `json:"godotScript,omitempty"`
 	GodotScene  string `json:"godotScene,omitempty"`
 	Preview     string `json:"preview,omitempty"`
+	// VoxFile is the -vox output and Vox describes it.
+	VoxFile string           `json:"voxFile,omitempty"`
+	Vox     *voxwrite.Report `json:"vox,omitempty"`
 	// Skipped lists the objects left out as the stage (flat floors, ground planes, walls and backdrops) when no -target or -isolate chose what to slice.
 	Skipped []string `json:"skipped,omitempty"`
 	// Source is mesh, for a model or scene sliced at the asked resolution, or vox, for a .vox file sliced voxel by voxel.
@@ -62,6 +66,7 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		out, resPath, anglesArg string
 		target, isolateStr      string
 		hideStr, voxScaleArg    string
+		voxOut                  string
 		width, layers, columns  int
 		previewScale            int
 		ppm, layerHeight, step  float64
@@ -82,6 +87,7 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate, stage included")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.StringVar(&voxScaleArg, "vox-scale", "1", "scale `N` of a .vox file: a whole number makes each voxel NxNxN pixels, 1/N (or 0.5, 0.25 ...) samples every NxNxN block's middle voxel")
+	fs.StringVar(&voxOut, "vox", "", "also write the sliced voxels, one per layer pixel, as a MagicaVoxel .vox `file` of at most 255 colours")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -142,6 +148,9 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".png") {
 			return clicore.Usagef("-o expects a .png output path, got %q", out)
+		}
+		if voxOut != "" && !strings.EqualFold(filepath.Ext(voxOut), ".vox") {
+			return clicore.Usagef("-vox expects a .vox output path, got %q", voxOut)
 		}
 		base := strings.TrimSuffix(out, filepath.Ext(out))
 		doc := SpritestackResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "spritestack", Diagnostics: []diag.Diagnostic{}}, Input: in, GOARCH: runtime.GOARCH}
@@ -218,6 +227,19 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 				return err
 			}
 		}
+		if voxOut != "" {
+			vox, vrep, err := voxwrite.Encode(st.VoxGrid())
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(voxOut), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(voxOut, vox); err != nil {
+				return err
+			}
+			doc.VoxFile, doc.Vox = voxOut, &vrep
+		}
 		doc.Source, doc.Layers, doc.LayerWidth, doc.LayerHeight = st.Source, len(st.Layers), st.W, st.H
 		doc.Columns, doc.Rows = sc.Columns, sc.Rows
 		doc.Voxels, doc.PixelsPerMetre, doc.SliceHeight, doc.Step = st.Voxels, sc.PixelsPerMetre, sc.SliceHeight, step
@@ -226,7 +248,7 @@ func defineSpritestack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			if len(doc.Skipped) > 0 {
 				fmt.Fprintf(w, "  left out as the stage: %s\n", strings.Join(doc.Skipped, ", "))
 			}
-			for _, p := range []string{doc.Sidecar, doc.GodotScript, doc.GodotScene, doc.Preview} {
+			for _, p := range []string{doc.Sidecar, doc.GodotScript, doc.GodotScene, doc.Preview, doc.VoxFile} {
 				if p != "" {
 					fmt.Fprintf(w, "  %s\n", p)
 				}

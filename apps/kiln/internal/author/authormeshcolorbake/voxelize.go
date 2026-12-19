@@ -10,8 +10,10 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/voxwrite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -87,6 +89,9 @@ type VoxelizeReport struct {
 type VoxelizeResult struct {
 	Built  *scenemodel.Built
 	Report VoxelizeReport
+	// grid and palette are the voxels Built was meshed from, for VoxGrid.
+	grid    *voxelArtGrid
+	palette []voxelRGB
 }
 
 func normalizeVoxelizeOptions(opts VoxelizeOptions) (VoxelizeOptions, error) {
@@ -248,8 +253,10 @@ func VoxelizeBuilt(built *scenemodel.Built, opts VoxelizeOptions) (*VoxelizeResu
 	}
 
 	return &VoxelizeResult{
-		Built:  outBuilt,
-		Report: report,
+		Built:   outBuilt,
+		Report:  report,
+		grid:    grid,
+		palette: palette,
 	}, nil
 }
 
@@ -259,6 +266,42 @@ func EncodeVoxelGLB(built *scenemodel.Built) ([]byte, error) {
 		return nil, errors.New("voxelize glb: empty built scene")
 	}
 	return sceneexportglb.EncodeGLBFull(built, nil)
+}
+
+// VoxGrid returns the voxels for a MagicaVoxel .vox file: each surface voxel in its (palette-quantised) colour, turned from the mesh's linear colour to sRGB, and each interior voxel filled by -solid in the colour of the surface voxel a breadth-first walk from the surface reaches it from, which the mesh never shows. Baked AO shades the mesh only.
+func (r *VoxelizeResult) VoxGrid() *voxwrite.Grid {
+	g := r.grid
+	out := &voxwrite.Grid{Size: g.dims, Cells: make([]int32, len(g.occ)), Swatches: make([]voxwrite.Swatch, len(r.palette))}
+	for i, c := range r.palette {
+		out.Swatches[i] = voxwrite.Swatch{
+			R: scenesculpt.LinearToSRGBByte(float64(c.r) / 255),
+			G: scenesculpt.LinearToSRGBByte(float64(c.g) / 255),
+			B: scenesculpt.LinearToSRGBByte(float64(c.b) / 255),
+		}
+	}
+	var queue []int
+	for id, s := range g.surface {
+		if s {
+			out.Cells[id] = int32(g.palIdx[id]) + 1
+			queue = append(queue, id)
+		}
+	}
+	nx, ny := g.dims[0], g.dims[1]
+	for head := 0; head < len(queue); head++ {
+		id := queue[head]
+		i, j, k := id%nx, (id/nx)%ny, id/(nx*ny)
+		for _, n := range [6][3]int{{i - 1, j, k}, {i + 1, j, k}, {i, j - 1, k}, {i, j + 1, k}, {i, j, k - 1}, {i, j, k + 1}} {
+			if !g.isOccupied(n[0], n[1], n[2]) {
+				continue
+			}
+			nid := g.Idx(n[0], n[1], n[2])
+			if out.Cells[nid] == 0 {
+				out.Cells[nid] = out.Cells[id]
+				queue = append(queue, nid)
+			}
+		}
+	}
+	return out
 }
 
 // --- Colored triangle extraction ---
