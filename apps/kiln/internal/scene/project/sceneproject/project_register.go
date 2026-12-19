@@ -34,9 +34,7 @@ func projectSilhouette(parts []ProjectPart, c *ProjectCam) []bool {
 		m := &pp.P.Mesh
 		xs, ys := make([]float64, len(pp.Pos)), make([]float64, len(pp.Pos))
 		for v, p := range pp.Pos {
-			d := scenecore3.Sub3(p, c.pos)
-			xs[v] = float64(w)/2 + scenecore3.Dot3(d, c.right)/c.mpp
-			ys[v] = float64(h)/2 - scenecore3.Dot3(d, c.up)/c.mpp
+			xs[v], ys[v] = c.project(p)
 		}
 		for t := range ProjectTriCount(m) {
 			var px, py [3]float64

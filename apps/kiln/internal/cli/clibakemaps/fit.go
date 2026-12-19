@@ -13,7 +13,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
@@ -126,7 +125,9 @@ type FitTarget struct {
 	W, H   int           `json:"-" yaml:"-" xml:"-"`
 	Mpp    float64
 	anchor [2]float64
-	Ref    mediacore.Mask `json:"-" yaml:"-" xml:"-"`
+	// f is the factor the rectangle was downsampled by.
+	f   int
+	Ref mediacore.Mask `json:"-" yaml:"-" xml:"-"`
 	RefDT  []float64      `json:"-" yaml:"-" xml:"-"`
 	Area   int            `json:"-" yaml:"-" xml:"-"`
 }
@@ -197,7 +198,7 @@ func NewFitTarget(rv ReferenceView, size int) FitTarget {
 	f := max(1, (max(w, h)+size-1)/size)
 	ref := rv.Mask.Downsample(f)
 	a := rv.Spec.Anchor.AnchorPixel()
-	t := FitTarget{Rv: rv, W: ref.W, H: ref.H, Mpp: rv.Spec.MetresPerPixel * float64(f), anchor: [2]float64{a[0] / float64(f), a[1] / float64(f)}, Ref: ref}
+	t := FitTarget{Rv: rv, W: ref.W, H: ref.H, Mpp: rv.Spec.MetresPerPixel * float64(f), anchor: [2]float64{a[0] / float64(f), a[1] / float64(f)}, f: f, Ref: ref}
 	t.RefDT = mediacore.MaskEDT(ref.Bits, ref.W, ref.H)
 	t.Area = ref.Count()
 	return t
@@ -241,7 +242,7 @@ func (e *FitEval) Eval(values []float64) FitScore {
 	s := FitScore{Views: make([]float64, len(e.Targets)), Ok: true}
 	b := f.Bounds()
 	for i, t := range e.Targets {
-		cam, err := scenecore6.ReferenceCamera(t.Rv.Spec.View, t.W, t.H, t.Mpp, t.anchor, t.Rv.Spec.Anchor.AnchorPoint(), b)
+		cam, err := t.Rv.Camera(t.W, t.H, t.f, t.Mpp, t.anchor, b)
 		if err != nil {
 			return FitScore{Total: math.Inf(1)}
 		}
@@ -265,7 +266,7 @@ func (e *FitEval) FullIoU(values []float64) ([]float64, error) {
 	out := make([]float64, len(e.Targets))
 	for i, t := range e.Targets {
 		w, h := t.Rv.Rect.Dx(), t.Rv.Rect.Dy()
-		cam, err := scenecore6.ReferenceCamera(t.Rv.Spec.View, w, h, t.Rv.Spec.MetresPerPixel, t.Rv.Spec.Anchor.AnchorPixel(), t.Rv.Spec.Anchor.AnchorPoint(), m.Bounds())
+		cam, err := t.Rv.FullCamera(m.Bounds())
 		if err != nil {
 			return nil, err
 		}
@@ -307,7 +308,7 @@ func (e *CadFitEval) Eval(values []float64) FitScore {
 	s := FitScore{Views: make([]float64, len(e.Targets)), Ok: true}
 	b := asm.AABB()
 	for i, t := range e.Targets {
-		cam, err := scenecore6.ReferenceCamera(t.Rv.Spec.View, t.W, t.H, t.Mpp, t.anchor, t.Rv.Spec.Anchor.AnchorPoint(), b)
+		cam, err := t.Rv.Camera(t.W, t.H, t.f, t.Mpp, t.anchor, b)
 		if err != nil {
 			return FitScore{Total: math.Inf(1)}
 		}
@@ -331,7 +332,7 @@ func (e *CadFitEval) FullIoU(values []float64) ([]float64, error) {
 	out := make([]float64, len(e.Targets))
 	for i, t := range e.Targets {
 		w, h := t.Rv.Rect.Dx(), t.Rv.Rect.Dy()
-		cam, err := scenecore6.ReferenceCamera(t.Rv.Spec.View, w, h, t.Rv.Spec.MetresPerPixel, t.Rv.Spec.Anchor.AnchorPixel(), t.Rv.Spec.Anchor.AnchorPoint(), m.Bounds())
+		cam, err := t.Rv.FullCamera(m.Bounds())
 		if err != nil {
 			return nil, err
 		}
@@ -507,7 +508,7 @@ func AutoFitSpecs(doc *FitResult, sculpt *scenesculpt.SculptDoc, field *sceneclo
 	var cviews []CompareView
 	for _, rv := range views {
 		w, h := rv.Rect.Dx(), rv.Rect.Dy()
-		cam, err := scenecore6.ReferenceCamera(rv.Spec.View, w, h, rv.Spec.MetresPerPixel, rv.Spec.Anchor.AnchorPixel(), rv.Spec.Anchor.AnchorPoint(), field.Bounds())
+		cam, err := rv.FullCamera(field.Bounds())
 		if err != nil {
 			return nil, err
 		}

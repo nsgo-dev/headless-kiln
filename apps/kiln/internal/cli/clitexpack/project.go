@@ -36,7 +36,7 @@ import (
 var ProjectCommand = &cliassemble2.Command{
 	Name:    "project",
 	Args:    "<model> [<file.reference.yaml>]",
-	Summary: "Paint orthographic concept images onto a model's UV atlas: register each view to the model's silhouette, blend the views by facing, fill what none sees, and write a textured .glb with its base colour and coverage maps",
+	Summary: "Paint concept images onto a model's UV atlas, orthographic views or perspective ones through their solved camera: register each view to the model's silhouette, blend the views by facing, fill what none sees, and write a textured .glb with its base colour and coverage maps",
 	Define:  defineProject,
 }
 
@@ -258,7 +258,7 @@ func defineProject(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 					doc.JSONResult.Diagnostics = append(doc.JSONResult.Diagnostics, scenecore3.ReferenceDiagnostic(refPath, data, fmt.Sprintf("views[%d].image", rv.Index), "re-run kiln reference on the concept image, which keeps each view in colour, or point the view's color at its colour image", "the %s view has no color image and its image's subject is one flat colour, a mask rather than concept art, so it would paint the model that colour", rv.Spec.View))
 					continue
 				}
-				pviews = append(pviews, sceneproject.ProjectView{View: rv.Spec.View, Image: img, Mask: rv.Mask.Bits, MetresPerPixel: rv.Spec.MetresPerPixel, AnchorPixel: rv.Spec.Anchor.AnchorPixel(), AnchorPoint: rv.Spec.Anchor.AnchorPoint()})
+				pviews = append(pviews, sceneproject.ProjectView{View: rv.Spec.View, Image: img, Mask: rv.Mask.Bits, MetresPerPixel: rv.Spec.MetresPerPixel, AnchorPixel: rv.Spec.Anchor.AnchorPixel(), AnchorPoint: rv.Spec.Anchor.AnchorPoint(), Camera: rv.Spec.Camera})
 			}
 			if diag.HasErrors(doc.JSONResult.Diagnostics) {
 				return a.Finish(asJSON, &doc, &doc.JSONResult)

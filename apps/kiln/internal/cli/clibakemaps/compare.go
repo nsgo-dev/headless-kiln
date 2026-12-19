@@ -67,6 +67,8 @@ type CompareResult struct {
 type CompareView struct {
 	View           string             `json:"view"`
 	Image          string             `json:"image"`
+	// Projection is "perspective" for a view seen through its camera, whose lengths are measured at the origin's depth; absent for an orthographic view.
+	Projection     string             `json:"projection,omitempty"`
 	Width          int                `json:"width"`
 	Height         int                `json:"height"`
 	MetresPerPixel float64            `json:"metresPerPixel"`
@@ -134,6 +136,33 @@ type ReferenceView struct {
 	Img   image.Image     `json:"-" yaml:"-" xml:"-"`
 	Rect  image.Rectangle `json:"-" yaml:"-" xml:"-"`
 	Mask  mediacore.Mask
+}
+
+// Camera is the camera that shows rv's rectangle downsampled by the integer factor f into a w x h grid, as a search's masks are (f 1 and the rectangle's size for the rectangle itself): rv's own perspective camera, framing the w f x h f pixels from the rectangle's top-left corner, or the orthographic camera of its view at mpp metres per grid pixel with its anchor at grid pixel anchor. bounds sets the near and far planes.
+func (rv ReferenceView) Camera(w, h, f int, mpp float64, anchor [2]float64, bounds math3d.AABB) (*scene3d.Camera, error) {
+	c := rv.Spec.Camera
+	if c == nil {
+		return scenecore6.ReferenceCamera(rv.Spec.View, w, h, mpp, anchor, rv.Spec.Anchor.AnchorPoint(), bounds)
+	}
+	rw, rh := rv.Rect.Dx(), rv.Rect.Dy()
+	fw, fh := w*f, h*f
+	if fw != rw || fh != rh {
+		// The same lens over a frame grown to whole grid pixels: the focal length and principal point stay, the field of view widens with the height.
+		cc := *c
+		focal := float64(rh) / 2 / math.Tan(c.FOV*math.Pi/360)
+		cc.PrincipalPoint = []float64{float64(rw) / 2, float64(rh) / 2}
+		if len(c.PrincipalPoint) == 2 {
+			cc.PrincipalPoint = c.PrincipalPoint
+		}
+		cc.FOV = 2 * math.Atan(float64(fh)/(2*focal)) * 180 / math.Pi
+		c = &cc
+	}
+	return scenecore6.PerspectiveReferenceCamera(c, fw, fh, bounds)
+}
+
+// FullCamera is the camera that shows rv's rectangle at its own size, scale and anchor.
+func (rv ReferenceView) FullCamera(bounds math3d.AABB) (*scene3d.Camera, error) {
+	return rv.Camera(rv.Rect.Dx(), rv.Rect.Dy(), 1, rv.Spec.MetresPerPixel, rv.Spec.Anchor.AnchorPixel(), bounds)
 }
 
 // directRefFlags holds the direct orthographic reference-image flags shared by kiln compare and kiln fit.
@@ -479,10 +508,34 @@ func LoadReferenceViews(refPath string, data []byte, doc *scenecore6.ReferenceDo
 			}
 			bg = &c
 		}
+		if v.View == scenecore3.ReferencePerspective {
+			if v.Camera == nil {
+				ds = append(ds, scenecore3.ReferenceDiagnostic(refPath, data, fmt.Sprintf("views[%d].view", i), "run kiln reference -perspective "+filepath.Base(refPath)+" to solve the camera from the view's solve measurements", "the perspective view has no camera yet"))
+				continue
+			}
+			v.MetresPerPixel, v.Anchor = perspectiveFrame(v.Camera, rect.Dx(), rect.Dy())
+		}
 		mask, _ := mediacore.ReferenceMask(img, rect, bg)
 		views = append(views, ReferenceView{Index: i, Spec: v, Img: img, Rect: rect, Mask: mask})
 	}
 	return views, ds
+}
+
+// perspectiveFrame is the scale and anchor kiln compare reports a perspective view's lengths in: the world size of a pixel at the origin's depth, and the pixel the origin appears at. They hold exactly only on the plane through the origin facing the camera.
+func perspectiveFrame(c *scenecore5.ReferenceCamera, w, h int) (float64, scenecore3.ReferenceAnchor) {
+	cam, err := scenecore6.PerspectiveReferenceCamera(c, w, h, math3d.AABB{})
+	anchor := scenecore3.ReferenceAnchor{Pixel: []float64{float64(w) / 2, float64(h) / 2}, Point: []float64{0, 0, 0}}
+	if err != nil {
+		return 1, anchor
+	}
+	fx, fy, cx, cy := scenecore5.PerspectiveIntrinsics(cam, w, h)
+	rel := scenecore3.Vec3Scale(scenecore3.V64(cam.Pos), -1)
+	z := scenecore3.Vec3Dot(rel, scenecore3.V64(cam.Forward()))
+	if !(z > 0) {
+		return 1 / fy, anchor
+	}
+	anchor.Pixel = []float64{cx + fx*scenecore3.Vec3Dot(rel, scenecore3.V64(cam.Right()))/z, cy - fy*scenecore3.Vec3Dot(rel, scenecore3.V64(cam.Up()))/z}
+	return z / fy, anchor
 }
 
 // readImage decodes a PNG or JPEG file.
@@ -549,7 +602,7 @@ func (s *SculptModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *
 	if math.IsNaN(t) {
 		return nil
 	}
-	o, d := scenecore5.OrthoPixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
+	o, d := scenecore5.PixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
 	p := [3]float64{o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t}
 	near := s.field.NearestPrimitives(p, 2)
 	for i := range near {
@@ -626,7 +679,7 @@ func (c *cadModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *com
 	t := c.depth[idx]
 	part := &comparePart{Object: c.asm.Parts[pi].Name}
 	if !math.IsNaN(t) {
-		o, d := scenecore5.OrthoPixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
+		o, d := scenecore5.PixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
 		p := [3]float64{o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t}
 		part.Point = &scenecore2.Vec{R4f(p[0]), R4f(p[1]), R4f(p[2])}
 	}
@@ -956,6 +1009,9 @@ func newCompareView(rv ReferenceView, cam *scene3d.Camera, c *mediacore.MaskComp
 		CentroidDelta:  map[string]float64{},
 		Regions:        []CompareRegion{},
 		RegionsOmitted: c.Omitted,
+	}
+	if rv.Spec.Camera != nil {
+		v.Projection = scenecore3.ReferencePerspective
 	}
 	if c.Reference > 0 {
 		v.Area.DeltaPercent = R4f(float64(c.Model-c.Reference) / float64(c.Reference) * 100)

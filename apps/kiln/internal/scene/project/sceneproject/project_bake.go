@@ -22,7 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// ProjectView is one concept image a projection bake paints from: an orthographic view of the model, its colour and subject mask over a W x H rectangle, and where it sits in model space. MetresPerPixel 0 derives the placement from the model: the scale that makes the subject's height (its depth for top and bottom) the model's, with the bottom centre of the subject's box on the bottom centre of the model's.
+// ProjectView is one concept image a projection bake paints from: an orthographic view of the model, or a perspective one seen through its Camera, its colour and subject mask over a W x H rectangle, and where it sits in model space. MetresPerPixel 0 derives the placement from the model: the scale that makes the subject's height (its depth for top and bottom) the model's, with the bottom centre of the subject's box on the bottom centre of the model's.
 type ProjectView struct {
 	View string
 	// Image is the view's colour, W x H; only its RGB is read.
@@ -32,6 +32,8 @@ type ProjectView struct {
 	MetresPerPixel float64
 	AnchorPixel    [2]float64
 	AnchorPoint    math3d.Vec3
+	// Camera, when set, is the perspective camera the image was seen through, which places it instead of the scale and anchor.
+	Camera *scenecore5.ReferenceCamera
 }
 
 // ProjectUV is how a projection bake gets the UVs it paints over.
@@ -169,8 +171,11 @@ type ProjectCam struct {
 	w, h      int
 	pos       [3]float64
 	right, up [3]float64
-	toCam     [3]float64 // unit direction from the model towards the camera
+	toCam     [3]float64 // unit direction from the model towards the camera; a perspective camera's backward axis
 	mpp       float64
+	// persp marks a perspective view, whose points project through the focal lengths fx, fy and principal point cx, cy, in pixels.
+	persp          bool
+	fx, fy, cx, cy float64
 	reg       projectSimilarity
 	lin       []float32 // linear RGB, 3 per pixel
 	// unflat is lin before Flatten smoothed it, kept for a face texture.
@@ -186,13 +191,29 @@ type ProjectCam struct {
 
 // pixel is where world point p falls in the view's image, after group g's registration.
 func (c *ProjectCam) Pixel(p [3]float64, g int) (float64, float64) {
-	d := scenecore3.Sub3(p, c.pos)
-	x := float64(c.w)/2 + scenecore3.Dot3(d, c.right)/c.mpp
-	y := float64(c.h)/2 - scenecore3.Dot3(d, c.up)/c.mpp
+	x, y := c.project(p)
 	if c.grouped && g > GroupAll {
 		return c.regs[g].Apply(x, y)
 	}
 	return c.reg.Apply(x, y)
+}
+
+// project is where world point p falls in the view's image before registration.
+func (c *ProjectCam) project(p [3]float64) (float64, float64) {
+	d := scenecore3.Sub3(p, c.pos)
+	if c.persp {
+		z := -scenecore3.Dot3(d, c.toCam)
+		return c.cx + c.fx*scenecore3.Dot3(d, c.right)/z, c.cy - c.fy*scenecore3.Dot3(d, c.up)/z
+	}
+	return float64(c.w)/2 + scenecore3.Dot3(d, c.right)/c.mpp, float64(c.h)/2 - scenecore3.Dot3(d, c.up)/c.mpp
+}
+
+// towards is the unit direction from world point p towards the camera: toCam for an orthographic view, and towards the camera's position for a perspective one.
+func (c *ProjectCam) towards(p [3]float64) [3]float64 {
+	if c.persp {
+		return scenesculpt.Unit3(scenecore3.Sub3(c.pos, p))
+	}
+	return c.toCam
 }
 
 // projectFaceFillWeight caps the fill's weight on the face and eyes parts, which the concept shows head-on: a generator's features sit elsewhere than the concept's, so any fill blended into a seen face shows as a second, offset eye.
@@ -443,11 +464,12 @@ func (pr *Projector) Sample(p, n, gn [3]float64, faceTest bool, g int) ([3]float
 	var c [3]float64
 	wsum, bestW, bestV := 0.0, 0.0, -1
 	for vi, cam := range pr.Cams {
-		f := scenecore3.Dot3(n, cam.toCam)
+		toCam := cam.towards(p)
+		f := scenecore3.Dot3(n, toCam)
 		if f <= pr.CosMax {
 			continue
 		}
-		if faceTest && scenecore3.Dot3(gn, cam.toCam) <= 0 {
+		if faceTest && scenecore3.Dot3(gn, toCam) <= 0 {
 			continue
 		}
 		x, y := cam.Pixel(p, g)
@@ -460,7 +482,7 @@ func (pr *Projector) Sample(p, n, gn [3]float64, faceTest bool, g int) ([3]float
 			off = gn
 		}
 		orig := scenecore1.Add3(p, scenesculpt.Scale3(off, pr.Eps))
-		if pr.Bvh.AnyHit(orig, cam.toCam, pr.Eps, pr.Far) {
+		if pr.Bvh.AnyHit(orig, toCam, pr.Eps, pr.Far) {
 			continue
 		}
 		w := math.Pow(f, pr.K) * sceneproctex.Smoothstep(pr.CosMax, pr.CosFade, f) * fe
@@ -565,19 +587,34 @@ func PrepareProjectView(ctx context.Context, v ProjectView, parts []ProjectPart,
 	if !slices.Contains(v.Mask, true) {
 		return nil, rep, fmt.Errorf("project: the %s view's mask holds no subject", v.View)
 	}
-	mpp, anchorPx, point := v.MetresPerPixel, v.AnchorPixel, v.AnchorPoint
-	if !(mpp > 0) {
-		var err error
-		mpp, anchorPx, point, err = placeProjectView(v.View, v.Mask, w, h, bounds)
+	var c *ProjectCam
+	mpp := v.MetresPerPixel
+	if v.Camera != nil {
+		cam, err := scenecore6.PerspectiveReferenceCamera(v.Camera, w, h, bounds)
 		if err != nil {
-			return nil, rep, err
+			return nil, rep, fmt.Errorf("project: %w", err)
 		}
+		// A perspective view's scale is that at the depth of the model's centre.
+		fx, fy, cx, cy := scenecore5.PerspectiveIntrinsics(cam, w, h)
+		depth := scenecore3.Dot3(scenecore3.Sub3(scenecore3.V64(bounds.Center()), scenecore3.V64(cam.Pos)), scenecore3.V64(cam.Forward()))
+		mpp = max(depth, 1e-6) / fy
+		c = newProjectCam(cam, w, h, mpp)
+		c.persp, c.fx, c.fy, c.cx, c.cy = true, fx, fy, cx, cy
+	} else {
+		anchorPx, point := v.AnchorPixel, v.AnchorPoint
+		if !(mpp > 0) {
+			var err error
+			mpp, anchorPx, point, err = placeProjectView(v.View, v.Mask, w, h, bounds)
+			if err != nil {
+				return nil, rep, err
+			}
+		}
+		cam, err := scenecore6.ReferenceCamera(v.View, w, h, mpp, anchorPx, point, bounds)
+		if err != nil {
+			return nil, rep, fmt.Errorf("project: %w", err)
+		}
+		c = newProjectCam(cam, w, h, mpp)
 	}
-	cam, err := scenecore6.ReferenceCamera(v.View, w, h, mpp, anchorPx, point, bounds)
-	if err != nil {
-		return nil, rep, fmt.Errorf("project: %w", err)
-	}
-	c := newProjectCam(cam, w, h, mpp)
 	c.mask = v.Mask
 	model := projectSilhouette(parts, c)
 	c.reg, rep.IoUBefore, rep.IoUAfter = registerView(model, v.Mask, w, h, opts)
