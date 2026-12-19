@@ -71,12 +71,11 @@ func (r *CutoutResult) Write(png string) (CutoutFiles, error) {
 
 // SpineAtlas returns the libGDX text atlas Spine 4 runtimes read: the page, then each part's region by its bounds on the page.
 func (r *CutoutRig) SpineAtlas() []byte {
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s\nsize:%d,%d\nfilter:Linear,Linear\n", r.Image, r.Width, r.Height)
+	page := media.LibGDXAtlasPage{Image: r.Image, Width: r.Width, Height: r.Height}
 	for _, p := range r.Parts {
-		fmt.Fprintf(&b, "%s\nbounds:%d,%d,%d,%d\n", p.Name, p.Region[0], p.Region[1], p.Region[2], p.Region[3])
+		page.Regions = append(page.Regions, media.LibGDXAtlasRegion{Name: p.Name, Bounds: p.Region})
 	}
-	return []byte(b.String())
+	return media.EncodeLibGDXAtlas([]media.LibGDXAtlasPage{page})
 }
 
 // SpineJSON returns the Spine 4 skeleton: bones in setup pose, one slot per part in draw order with its region attachment, and each clip's rotate and translate timelines.

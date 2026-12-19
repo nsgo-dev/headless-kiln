@@ -6,9 +6,11 @@ import (
 	"image"
 	_ "image/png"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -40,30 +42,55 @@ type texatlasResult struct {
 	Pad          int                      `json:"pad"`
 	Extrude      int                      `json:"extrude"`
 	Sprites      []media.SpriteAtlasEntry `json:"sprites"`
+	// Rotated and Aliases count the first scale's sprites stored turned and stored once for another name.
+	Rotated int `json:"rotated,omitempty"`
+	Aliases int `json:"aliases,omitempty"`
+	// Pages lists every page of every scale when -multipack or -scales is given; the fields above describe the first.
+	Pages []texatlasPage `json:"pages,omitempty"`
+}
+
+type texatlasPage struct {
+	Scale      float64                  `json:"scale,omitempty"`
+	Page       int                      `json:"page"`
+	Image      string                   `json:"image"`
+	MetaFile   string                   `json:"metaFile"`
+	Width      int                      `json:"width"`
+	Height     int                      `json:"height"`
+	Count      int                      `json:"count"`
+	Efficiency float64                  `json:"efficiency"`
+	Sprites    []media.SpriteAtlasEntry `json:"sprites"`
 }
 
 func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 	var (
-		outDir  string
-		name    string
-		maxSize int
-		pad     int
-		extrude int
-		trim    bool
-		pow2    bool
-		format  string
-		asJSON  bool
+		outDir    string
+		name      string
+		maxSize   int
+		pad       int
+		extrude   int
+		trim      bool
+		pow2      bool
+		format    string
+		rotate    bool
+		multipack bool
+		alias     bool
+		scales    string
+		asJSON    bool
 	)
 
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the packed atlas PNG and metadata file (required)")
-	fs.StringVar(&name, "name", "atlas", "base `name` for output files (<name>.png and <name>.json or <name>.tres)")
+	fs.StringVar(&name, "name", "atlas", "base `name` for output files (<name>.png and <name>.json, .tres, .atlas, .xml or .plist)")
 	fs.IntVar(&maxSize, "max-size", media.DefaultSpriteAtlasMaxSize,
 		fmt.Sprintf("maximum atlas width and height in `pixels` (%d-%d)", media.MinSpriteAtlasMaxSize, media.MaxSpriteAtlasMaxSize))
 	fs.IntVar(&pad, "pad", media.DefaultSpriteAtlasPad, "transparent padding gutter in `pixels` between packed sprites (>= 0)")
 	fs.IntVar(&extrude, "extrude", media.DefaultSpriteAtlasExtrude, "outer edge bleed extrusion in `pixels` around each sprite (>= 0)")
 	fs.BoolVar(&trim, "trim", true, "auto-trim transparent alpha borders while preserving original pivot offsets")
 	fs.BoolVar(&pow2, "pow2", true, "round atlas width and height up to minimal power of two")
-	fs.StringVar(&format, "format", media.SpriteAtlasFormatJSON, "metadata `format`: json, phaser, godot or unity")
+	fs.StringVar(&format, "format", media.SpriteAtlasFormatJSON, "metadata `format`: json, phaser, godot, unity, libgdx, spine, starling or cocos2d")
+	fs.BoolVar(&rotate, "rotate", false, "let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot or unity)")
+	fs.BoolVar(&multipack, "multipack", false, "start a new page <name>-<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file")
+	fs.BoolVar(&alias, "alias", false, "store pixel-identical sprites once, every name pointing at the shared rectangle")
+	fs.StringVar(&scales, "scales", "", "comma-separated `scales`, such as 1,0.5: pack each scale of the sprites as its own <name>@<scale>x variant")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -90,6 +117,26 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return usagef("-format: %v", err)
 		}
+		opts := media.SpriteAtlasOptions{
+			MaxSize: maxSize,
+			Pad:     pad,
+			Extrude: extrude,
+			Trim:    trim,
+			Pow2:    pow2,
+			Alias:   alias,
+		}
+		if rotate {
+			if opts.Rotate, err = media.SpriteAtlasFormatRotation(fmtName); err != nil {
+				return usagef("-rotate: %v", err)
+			}
+		}
+		// A scale of 0 is the single unscaled atlas without an @<scale>x suffix.
+		variants := []float64{0}
+		if strings.TrimSpace(scales) != "" {
+			if variants, err = parseTexAtlasScales(scales); err != nil {
+				return usagef("-scales: %v", err)
+			}
+		}
 
 		paths, err := collectSpritePNGPaths(args)
 		if err != nil {
@@ -113,36 +160,104 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 			})
 		}
 
-		res, err := media.PackSpriteAtlas(inputs, media.SpriteAtlasOptions{
-			MaxSize: maxSize,
-			Pad:     pad,
-			Extrude: extrude,
-			Trim:    trim,
-			Pow2:    pow2,
-		})
-		if err != nil {
-			return err
+		type variant struct {
+			scale  float64
+			suffix string
+			pages  []*media.SpriteAtlasResult
+		}
+		packed := make([]variant, 0, len(variants))
+		for _, s := range variants {
+			v := variant{scale: s}
+			ins := inputs
+			if s != 0 {
+				v.suffix = "@" + strconv.FormatFloat(s, 'f', -1, 64) + "x"
+				if s != 1 {
+					ins = make([]media.SpriteAtlasInput, len(inputs))
+					for i, in := range inputs {
+						ins[i] = media.SpriteAtlasInput{Name: in.Name, Image: media.ScaleSpriteImage(in.Image, s)}
+					}
+				}
+			}
+			if multipack {
+				v.pages, err = media.PackSpriteAtlasPages(ins, opts)
+			} else {
+				var res *media.SpriteAtlasResult
+				res, err = media.PackSpriteAtlas(ins, opts)
+				v.pages = []*media.SpriteAtlasResult{res}
+			}
+			if err != nil {
+				if s != 0 {
+					return fmt.Errorf("scale %g: %w", s, err)
+				}
+				return err
+			}
+			for _, p := range v.pages {
+				p.Scale = s
+			}
+			packed = append(packed, v)
 		}
 
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return fmt.Errorf("create output directory %s: %w", outDir, err)
 		}
 
-		imageBase := cleanName + ".png"
-		imagePath := filepath.Join(outDir, imageBase)
-		if err := media.WritePNG(imagePath, res.Image); err != nil {
-			return err
+		var pages []texatlasPage
+		for _, v := range packed {
+			bases := make([]string, len(v.pages))
+			for i := range v.pages {
+				bases[i] = cleanName + v.suffix
+				if multipack {
+					bases[i] = fmt.Sprintf("%s-%d%s", cleanName, i, v.suffix)
+				}
+			}
+			imageFiles := make([]string, len(v.pages))
+			for i, p := range v.pages {
+				imageFiles[i] = bases[i] + ".png"
+				if err := media.WritePNG(filepath.Join(outDir, imageFiles[i]), p.Image); err != nil {
+					return err
+				}
+			}
+			metaPaths := make([]string, len(v.pages))
+			if multipack && media.SpriteAtlasFormatMultiPage(fmtName) {
+				metaBytes, metaExt, err := media.EncodeSpriteAtlasPages(v.pages, fmtName, imageFiles)
+				if err != nil {
+					return err
+				}
+				metaPath := filepath.Join(outDir, cleanName+v.suffix+metaExt)
+				if err := media.WriteFile(metaPath, metaBytes); err != nil {
+					return err
+				}
+				for i := range metaPaths {
+					metaPaths[i] = metaPath
+				}
+			} else {
+				for i, p := range v.pages {
+					metaBytes, metaExt, err := media.EncodeSpriteAtlasMetadata(p, fmtName, imageFiles[i])
+					if err != nil {
+						return err
+					}
+					metaPaths[i] = filepath.Join(outDir, bases[i]+metaExt)
+					if err := media.WriteFile(metaPaths[i], metaBytes); err != nil {
+						return err
+					}
+				}
+			}
+			for i, p := range v.pages {
+				pages = append(pages, texatlasPage{
+					Scale:      v.scale,
+					Page:       i,
+					Image:      filepath.Join(outDir, imageFiles[i]),
+					MetaFile:   metaPaths[i],
+					Width:      p.Width,
+					Height:     p.Height,
+					Count:      len(p.Entries),
+					Efficiency: p.Efficiency,
+					Sprites:    p.Entries,
+				})
+			}
 		}
 
-		metaBytes, metaExt, err := media.EncodeSpriteAtlasMetadata(res, fmtName, imageBase)
-		if err != nil {
-			return err
-		}
-		metaPath := filepath.Join(outDir, cleanName+metaExt)
-		if err := media.WriteFile(metaPath, metaBytes); err != nil {
-			return err
-		}
-
+		res := packed[0].pages[0]
 		doc := texatlasResult{
 			result: result{
 				Version:     jsonVersion,
@@ -152,11 +267,11 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 			Name:         cleanName,
 			Format:       fmtName,
 			OutDir:       outDir,
-			Image:        imagePath,
-			MetaFile:     metaPath,
+			Image:        pages[0].Image,
+			MetaFile:     pages[0].MetaFile,
 			Width:        res.Width,
 			Height:       res.Height,
-			Count:        len(res.Entries),
+			Count:        len(inputs),
 			Efficiency:   res.Efficiency,
 			TrimSavedPct: res.TrimSavedPct,
 			Trimmed:      res.Trimmed,
@@ -165,11 +280,45 @@ func defineTexAtlas(a *app, fs *flag.FlagSet) func([]string) error {
 			Extrude:      res.Extrude,
 			Sprites:      res.Entries,
 		}
+		for _, p := range packed[0].pages {
+			doc.Aliases += p.Aliases
+			for _, e := range p.Entries {
+				if e.Rotated {
+					doc.Rotated++
+				}
+			}
+		}
+		if multipack || len(packed) > 1 || packed[0].scale != 0 {
+			doc.Pages = pages
+		}
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
-			fmt.Fprintf(w, "packed %d sprites into %dx%d atlas (%.1f%% efficiency, format=%s) -> %s, %s\n",
-				len(res.Entries), res.Width, res.Height, res.Efficiency, fmtName, imagePath, metaPath)
+			if doc.Pages == nil {
+				fmt.Fprintf(w, "packed %d sprites into %dx%d atlas (%.1f%% efficiency, format=%s) -> %s, %s\n",
+					len(res.Entries), res.Width, res.Height, res.Efficiency, fmtName, doc.Image, doc.MetaFile)
+				return
+			}
+			fmt.Fprintf(w, "packed %d sprites into %d page(s) at %d scale(s) (format=%s):\n", len(inputs), len(pages), len(packed), fmtName)
+			for _, p := range pages {
+				fmt.Fprintf(w, "  %dx%d, %d sprites, %.1f%% efficiency -> %s, %s\n", p.Width, p.Height, p.Count, p.Efficiency, p.Image, p.MetaFile)
+			}
 		})
 	}
+}
+
+// parseTexAtlasScales reads -scales: distinct scales above 0 and at most 8.
+func parseTexAtlasScales(raw string) ([]float64, error) {
+	var out []float64
+	for part := range strings.SplitSeq(raw, ",") {
+		s, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+		if err != nil || s <= 0 || s > 8 || math.IsNaN(s) {
+			return nil, fmt.Errorf("want scales above 0 and at most 8, got %q", strings.TrimSpace(part))
+		}
+		if slices.Contains(out, s) {
+			return nil, fmt.Errorf("scale %g is listed twice", s)
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 func collectSpritePNGPaths(args []string) ([]string, error) {
