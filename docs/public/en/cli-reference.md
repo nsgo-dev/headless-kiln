@@ -1851,7 +1851,8 @@ kiln splat [flags]
 | `-biome preset` | `alpine` | built-in biome preset for splatmap rules and procedural PBR layers: alpine, desert, volcanic, coastal, forest |
 | `-contrast N` | `0.2` | height-lerp blend sharpness N (0.01-1.00; lower is sharper, 1.0 approaches linear) |
 | `-height-scale scale` | `16` | vertical elevation scale (> 0) for heightmap slope, concavity and macro normal derivation |
-| `-heightmap .png` |  | input 8-bit or 16-bit grayscale heightmap .png to generate a normalized RGBA splatmap (and optional macro normals for baking) |
+| `-heightmap file` |  | input heightmap file to generate a normalized RGBA splatmap (and optional macro normals for baking): 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief over its cell size sets -height-scale unless given |
+| `-heightmap-res C` |  | samples C or \`CxR\` of a -heightmap .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layer-size pixels` | `128` | procedural biome PBR tile resolution in pixels (16-1024) |
 | `-layers albedo=...;height=...;orm=...;normal=...` |  | optional comma-separated custom PBR layers (up to 8: R/G/B/A of splatmap.png, then of splatmap1.png): a directory with albedo/height/normal/orm PNGs, albedo=...;height=...;orm=...;normal=..., \`albedo;height;orm\[;normal\]\`, or a single albedo image |

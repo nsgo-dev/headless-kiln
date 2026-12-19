@@ -461,7 +461,7 @@ kiln meshdirtskirt camp.scene.yaml -ground hills -uv world -o out/camp-skirt.glb
 
 ### Terrain from elevation data
 
-`kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images.
+`kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images, and `kiln meshgrid`, `kiln meshshrinkwrap` and `kiln splat` read the same `-heightmap` files.
 
 ```sh
 kiln terrain -heightmap N46E007.hgt -res 1024 -o out/alps.glb -json
@@ -473,6 +473,7 @@ kiln terraintile -heightmap valley.tif -tiles 4 -out-dir out/valley
 - `.r16` and `.raw` are 16-bit RAW as `-export unreal` and `-export unity` write them, Unity's with X mirrored, so an exported terrain reads back unchanged. Like a PNG, and like an unsigned TIFF without GeoTIFF tags, they span 0 to `-height`; a RAW that is not square needs `-heightmap-res CxR`.
 - Voids (SRTM's -32768, `NODATA_value`, `GDAL_NODATA`, NaN) are filled from their neighbours, from the edge of the void inward. With `-json`, `heightmapSource` reports the format, size, lowest and highest elevation, cell size and filled voids.
 - `-res` still sets the mesh's vertices, so a larger grid is sampled bilinearly.
+- `kiln meshgrid` and `kiln meshshrinkwrap` map heights in metres the same way: the lowest sample at `-base-y` or y = 0, the relief as `-height-scale` or `-terrain-height`, and the footprint, centred on the origin, as `-width` and `-depth` or `-terrain-size`, each unless given. `kiln splat` sets `-height-scale` to the relief over the cell size, so its slope rules see the real slopes; a grid without a cell size keeps `-height-scale` as for a PNG.
 
 ### Streaming budget
 

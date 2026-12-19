@@ -741,7 +741,7 @@ kiln meshvoxel [flags] <input.glb>
 
 ## kiln meshshrinkwrap
 
-Conform a GLB mesh onto a target GLB surface or PNG terrain heightmap.
+Conform a GLB mesh onto a target GLB surface or terrain heightmap.
 
 ```sh
 kiln meshshrinkwrap [flags] <input.glb>
@@ -750,7 +750,8 @@ kiln meshshrinkwrap [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-axis axis` | `y` | projection axis for project mode: x, y, or z |
-| `-heightmap file` |  | target terrain heightmap PNG file (mutually exclusive with -target) |
+| `-heightmap file` |  | target terrain heightmap file (mutually exclusive with -target): 8/16-bit PNG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -terrain-height and -terrain-size unless given |
+| `-heightmap-res C` |  | samples C or \`CxR\` of a -heightmap .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-method method` |  | wrap method: nearest or project (default nearest for -target, project for -heightmap) |
 | `-o file` |  | output GLB file (required) |
@@ -1693,7 +1694,8 @@ kiln meshgrid [flags]
 | `-color #RRGGBB` | `#889977` | base sRGB #RRGGBB material colour |
 | `-depth depth` | `10` | grid world Z depth centered at 0 (> 0) |
 | `-height-scale metres` | `2` | maximum vertical displacement metres when -heightmap is set (>= 0) |
-| `-heightmap file` |  | optional PNG/JPEG heightmap file for vertical displacement |
+| `-heightmap file` |  | optional heightmap file for vertical displacement: 8/16-bit PNG or JPEG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -height-scale, -width and -depth unless given |
+| `-heightmap-res C` |  | samples C or \`CxR\` of a -heightmap .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material name` | `terrain` | glTF material name |
 | `-o file` |  | output GLB file (required) |
