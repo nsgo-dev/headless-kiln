@@ -59,6 +59,8 @@ type Instance struct {
 	Materials []int
 	// Skin, when set, deforms the mesh; the mesh's points are then in the skin's bind shape, bind_shape_matrix applied.
 	Skin *Skin
+	// Morph, when set, names the targets of Mesh.Targets and their weights.
+	Morph *Morph
 }
 
 // Mesh is a geometry's surface welded into vertices.
@@ -72,6 +74,8 @@ type Mesh struct {
 	// Points is, per vertex, the index of its position in the geometry's POSITION source, which a skin's weights index.
 	Points []int
 	Groups []Group
+	// Targets are the morph targets of an instance's Morph, nil for a geometry drawn as it is.
+	Targets []Target
 }
 
 // Group is the triangles of one primitive element's material symbol.
@@ -96,11 +100,18 @@ type Influence struct {
 	Weight float64
 }
 
-// Clip is an animation clip: the local matrix of each node it moves at each of its times, in seconds.
+// Clip is an animation clip: the local matrix of each node it moves, and the weights of each morph it keys, at each of its times, in seconds.
 type Clip struct {
 	Name     string
 	Times    []float64
 	Channels []Channel
+	Weights  []WeightChannel
+}
+
+// WeightChannel is one morph's weights, every target's, at its clip's times.
+type WeightChannel struct {
+	Morph  *Morph
+	Values [][]float64
 }
 
 // Channel is one node's local matrices at its clip's times.
@@ -127,6 +138,9 @@ type reader struct {
 	inst   int
 	// pending binds skins once every node exists.
 	pending []func()
+	// morphs holds each morph controller read, and morphWeights the controller of each MORPH_WEIGHT source, by id.
+	morphs       map[*elem]*morphState
+	morphWeights map[string]*elem
 }
 
 // maxInstances bounds the nodes instance_node may copy in, so a document instancing itself cannot grow without end.
@@ -141,7 +155,7 @@ func Read(data []byte, dir string) (*Scene, error) {
 	if root.name != "COLLADA" {
 		return nil, fmt.Errorf("collada: the root element is <%s>, not <COLLADA>", root.name)
 	}
-	r := &reader{root: root, ids: map[string]*elem{}, dir: dir, warned: map[string]bool{}, meshes: map[string]*Mesh{}, mats: map[string]int{}}
+	r := &reader{root: root, ids: map[string]*elem{}, dir: dir, warned: map[string]bool{}, meshes: map[string]*Mesh{}, mats: map[string]int{}, morphs: map[*elem]*morphState{}, morphWeights: map[string]*elem{}}
 	r.sc = &Scene{Version: root.attr("version"), Meter: 1, UpAxis: "Y"}
 	var index func(e *elem)
 	index = func(e *elem) {

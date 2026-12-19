@@ -13,52 +13,71 @@ import (
 // maxKeys bounds the keys of one clip after its channels' times are merged.
 const maxKeys = 100000
 
-// controllerInstance reads instance_controller k on node n: a skin binds its geometry to the joints its skeletons hold, a morph draws its base geometry.
+// controllerInstance reads instance_controller k on node n: a skin binds its geometry to the joints its skeletons hold, a morph gives it its targets, and a skin of a morph does both.
 func (r *reader) controllerInstance(n *Node, k *elem, label string) {
 	ctrl := r.ids[urlID(k.attr("url"))]
 	if ctrl == nil || ctrl.name != "controller" {
 		r.warn("controller", label, fmt.Sprintf("instance_controller %s names no controller; left out", k.attr("url")))
 		return
 	}
-	cname := ctrl.attr("name")
-	if cname == "" {
-		cname = ctrl.attr("id")
+	name := func(c *elem) string {
+		if s := c.attr("name"); s != "" {
+			return s
+		}
+		return c.attr("id")
 	}
-	base := func(c *elem, depth int) string {
-		for ; depth < 8 && c != nil; depth++ {
-			var src string
-			if s := c.child("skin"); s != nil {
-				src = urlID(s.attr("source"))
-			} else if m := c.child("morph"); m != nil {
-				r.warn("morph", cname, "morph targets are not imported yet; the base geometry is drawn")
-				src = urlID(m.attr("source"))
-			}
-			next := r.ids[src]
-			if next == nil || next.name != "controller" {
-				return src
-			}
-			if next.child("skin") != nil {
+	cname := name(ctrl)
+	// The chain runs from ctrl through the controllers it deforms to their geometry.
+	var skinCtrl, morphCtrl *elem
+	geo := ""
+	for c, depth := ctrl, 0; c != nil && depth < 8; depth++ {
+		var src string
+		if s := c.child("skin"); s != nil {
+			if skinCtrl != nil {
 				r.warn("controller", cname, "a skin of a skin is read as one skin")
+			} else {
+				skinCtrl = c
 			}
-			c = next
+			src = urlID(s.attr("source"))
+		} else if m := c.child("morph"); m != nil {
+			if morphCtrl != nil {
+				r.warn("morph", cname, "a morph of a morph is read as its outer morph; the inner one's targets are left out")
+			} else {
+				morphCtrl = c
+			}
+			src = urlID(m.attr("source"))
+		} else {
+			break
 		}
-		return ""
-	}
-	skin := ctrl.child("skin")
-	if skin == nil {
-		if in := r.geometryInstance(&elem{name: "instance_geometry", attrs: map[string]string{"url": "#" + base(ctrl, 0)}, kids: k.kids}, label); in != nil {
-			n.Instances = append(n.Instances, in)
+		next := r.ids[src]
+		if next == nil || next.name != "controller" {
+			geo = src
+			break
 		}
-		return
-	}
-	geo := urlID(skin.attr("source"))
-	if c := r.ids[geo]; c != nil && c.name == "controller" {
-		geo = base(c, 1)
+		c = next
 	}
 	src := r.geometry(geo, cname)
 	if src == nil {
 		return
 	}
+	var mo *Morph
+	var targets []Target
+	if morphCtrl != nil {
+		if mo = r.morphController(morphCtrl, name(morphCtrl)); mo != nil {
+			targets = r.morphTargets(morphCtrl, src, mo.Name)
+		}
+	}
+	if skinCtrl == nil {
+		m := src
+		if mo != nil {
+			cp := *src
+			cp.Targets = targets
+			m = &cp
+		}
+		n.Instances = append(n.Instances, &Instance{Mesh: m, Materials: r.bindMaterials(k, m, label), Morph: mo})
+		return
+	}
+	skin := skinCtrl.child("skin")
 	bsm := polymesh.Identity()
 	if v := skin.child("bind_shape_matrix").floats(); len(v) == 16 {
 		bsm = polymesh.FromRows([16]float64(v))
@@ -74,7 +93,21 @@ func (r *reader) controllerInstance(n *Node, k *elem, label string) {
 			m.Normals[i] = bsm.Normal(nv)
 		}
 	}
-	in := &Instance{Mesh: m, Materials: r.bindMaterials(k, m, label)}
+	for _, t := range targets {
+		bt := Target{Positions: make([][3]float64, len(t.Positions))}
+		for i, d := range t.Positions {
+			bt.Positions[i] = bsm.Vector(d)
+		}
+		if t.Normals != nil && m.Normals != nil {
+			bt.Normals = make([][3]float64, len(t.Normals))
+			for i, d := range t.Normals {
+				bn := src.Normals[i]
+				bt.Normals[i] = sub(bsm.Normal([3]float64{bn[0] + d[0], bn[1] + d[1], bn[2] + d[2]}), m.Normals[i])
+			}
+		}
+		m.Targets = append(m.Targets, bt)
+	}
+	in := &Instance{Mesh: m, Materials: r.bindMaterials(k, m, label), Morph: mo}
 	n.Instances = append(n.Instances, in)
 	var roots []string
 	for _, s := range k.all("skeleton") {
@@ -220,9 +253,10 @@ func (r *reader) findJoint(name string, roots []string, byID bool) *Node {
 	return nil
 }
 
-// channel is one animation channel: the values it sets on elements of a node's transform element over its keys.
+// channel is one animation channel: the values it sets on elements of a node's transform element, or on a morph's weights, over its keys.
 type channel struct {
 	node    *Node
+	morph   *Morph
 	xf      int
 	members []int
 	times   []float64
@@ -252,7 +286,7 @@ func (c *channel) eval(t float64) []float64 {
 	return out
 }
 
-// animations reads library_animations into clips: one per animation_clip, or one named animation holding every channel when the document defines no clips.
+// animations reads library_animations into clips of node transforms and morph weights: one per animation_clip, or one named animation holding every channel when the document defines no clips.
 func (r *reader) animations() {
 	lib := r.root.child("library_animations")
 	if lib == nil {
@@ -306,40 +340,87 @@ func (r *reader) animations() {
 	}
 }
 
-// readChannel reads channel element ce: its sampler's keys and the transform element it targets.
-func (r *reader) readChannel(ce *elem, nodes map[string]*Node) *channel {
-	target := ce.attr("target")
-	slash := strings.IndexByte(target, '/')
-	if slash < 0 {
-		r.warn("animation", target, "the channel targets no node transform; left out")
-		return nil
+// morphChannel returns the morph whose weights target addresses, by its MORPH_WEIGHT source's id or its controller's (with any sid path after it), and the weights it sets: the one an (i) index names, else all of them; nil when target names no morph.
+func (r *reader) morphChannel(target string) (*Morph, []int, bool) {
+	id := target
+	if i := strings.IndexAny(target, "/("); i >= 0 {
+		id = target[:i]
 	}
-	node := nodes[target[:slash]]
-	if node == nil {
-		r.warn("animation", target, "the channel's node is not in the visual scene; left out")
-		return nil
-	}
-	rest := target[slash+1:]
-	sid, member := rest, ""
-	if i := strings.IndexAny(rest, ".("); i >= 0 {
-		sid, member = rest[:i], rest[i:]
-	}
-	xi := -1
-	for i, x := range node.xforms {
-		if x.sid == sid {
-			xi = i
+	ctrl := r.morphWeights[id]
+	if ctrl == nil {
+		if e := r.ids[id]; e != nil && e.name == "controller" {
+			ctrl = e
 		}
 	}
-	if xi < 0 {
-		r.warn("animation", target, "the channel targets no transform element of its node; left out")
-		return nil
+	st := r.morphs[ctrl]
+	if st == nil || st.morph == nil {
+		return nil, nil, false
 	}
-	x := node.xforms[xi]
-	members, ok := memberIndices(x, member)
-	if !ok {
-		r.warn("animation", target, fmt.Sprintf("member %q of <%s> is not one the reader sets; left out", member, x.kind))
-		return nil
+	n := len(st.morph.Weights)
+	open := strings.IndexByte(target, '(')
+	if open < 0 {
+		all := make([]int, n)
+		for i := range all {
+			all[i] = i
+		}
+		return st.morph, all, true
 	}
+	end := strings.IndexByte(target[open:], ')')
+	if end < 0 {
+		return st.morph, nil, true
+	}
+	i, err := strconv.Atoi(target[open+1 : open+end])
+	if err != nil || i < 0 || i >= n || open+end+1 != len(target) {
+		return st.morph, nil, true
+	}
+	return st.morph, []int{i}, true
+}
+
+// readChannel reads channel element ce: its sampler's keys and the transform element or morph weights it targets.
+func (r *reader) readChannel(ce *elem, nodes map[string]*Node) *channel {
+	target := ce.attr("target")
+	c := &channel{}
+	if mo, members, ok := r.morphChannel(target); ok {
+		if members == nil {
+			r.warn("animation", target, "the channel targets no weight of its morph; left out")
+			return nil
+		}
+		c.morph, c.members = mo, members
+	} else {
+		slash := strings.IndexByte(target, '/')
+		if slash < 0 {
+			r.warn("animation", target, "the channel targets no node transform or morph weight; left out")
+			return nil
+		}
+		node := nodes[target[:slash]]
+		if node == nil {
+			r.warn("animation", target, "the channel's node is not in the visual scene; left out")
+			return nil
+		}
+		rest := target[slash+1:]
+		sid, member := rest, ""
+		if i := strings.IndexAny(rest, ".("); i >= 0 {
+			sid, member = rest[:i], rest[i:]
+		}
+		xi := -1
+		for i, x := range node.xforms {
+			if x.sid == sid {
+				xi = i
+			}
+		}
+		if xi < 0 {
+			r.warn("animation", target, "the channel targets no transform element of its node; left out")
+			return nil
+		}
+		x := node.xforms[xi]
+		members, ok := memberIndices(x, member)
+		if !ok {
+			r.warn("animation", target, fmt.Sprintf("member %q of <%s> is not one the reader sets; left out", member, x.kind))
+			return nil
+		}
+		c.node, c.xf, c.members = node, xi, members
+	}
+	members := c.members
 	smp := r.ids[urlID(ce.attr("source"))]
 	if smp == nil || smp.name != "sampler" {
 		r.warn("animation", target, "the channel names no sampler; left out")
@@ -361,7 +442,6 @@ func (r *reader) readChannel(ce *elem, nodes map[string]*Node) *channel {
 		r.warn("animation", target, "the sampler's INPUT and OUTPUT keys do not match the target; left out")
 		return nil
 	}
-	c := &channel{node: node, xf: xi, members: members}
 	for k := range in.count {
 		t := in.at(k)[0]
 		if math.IsNaN(t) || math.IsInf(t, 0) || k > 0 && t < c.times[k-1] {
@@ -459,8 +539,17 @@ func (r *reader) sample(name string, cs []*channel) *Clip {
 	}
 	clip := &Clip{Name: name, Times: uniq}
 	byNode := map[*Node][]*channel{}
+	byMorph := map[*Morph][]*channel{}
 	var order []*Node
+	var morphs []*Morph
 	for _, c := range cs {
+		if c.morph != nil {
+			if _, ok := byMorph[c.morph]; !ok {
+				morphs = append(morphs, c.morph)
+			}
+			byMorph[c.morph] = append(byMorph[c.morph], c)
+			continue
+		}
 		if _, ok := byNode[c.node]; !ok {
 			order = append(order, c.node)
 		}
@@ -486,6 +575,22 @@ func (r *reader) sample(name string, cs []*channel) *Clip {
 			ch.Matrices = append(ch.Matrices, m)
 		}
 		clip.Channels = append(clip.Channels, ch)
+	}
+	for _, mo := range morphs {
+		wc := WeightChannel{Morph: mo}
+		for _, t := range uniq {
+			w := append([]float64(nil), mo.Weights...)
+			for _, c := range byMorph[mo] {
+				v := c.eval(t)
+				for k, mi := range c.members {
+					if !math.IsNaN(v[k]) && !math.IsInf(v[k], 0) {
+						w[mi] = v[k]
+					}
+				}
+			}
+			wc.Values = append(wc.Values, w)
+		}
+		clip.Weights = append(clip.Weights, wc)
 	}
 	return clip
 }
