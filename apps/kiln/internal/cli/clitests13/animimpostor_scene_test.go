@@ -148,7 +148,7 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 		}
 	}
 
-	// Raised 15 degrees, the depth atlas shifts the cell but leaves its silhouette close to the cell's own: a ray that first meets a pixel outside the silhouette must stay on the view plane instead of reading that pixel's empty depth as the nearest height and pulling in a stray part of the figure.
+	// Raised 15 degrees, the depth ray-march moves the silhouette toward the figure's raised one but keeps it close to the level view's: a ray must not read the empty depth beside the silhouette as a surface and pull in a stray part of the figure. TestAnimimpostorShaderSceneRaised holds raised views to the figure itself.
 	for _, sh := range shots {
 		docs[0].Tint = impostorshader.PlayheadTint(0, (float64(sh.frame)+0.5)/m.Clips[0].FPS)
 		img, _, err := sess.Frame(tiltedCellCamera(m, sh.view, shift, 15))
@@ -156,8 +156,8 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 			t.Fatal(err)
 		}
 		tilted, _ := opaqueMask(img)
-		if iou := maskIoU(tilted, got[sh]); iou < 0.83 {
-			t.Errorf("view %d frame %d raised 15 degrees: silhouette IoU %.3f against the level view, want at least 0.83", sh.view, sh.frame, iou)
+		if iou := maskIoU(tilted, got[sh]); iou < 0.78 {
+			t.Errorf("view %d frame %d raised 15 degrees: silhouette IoU %.3f against the level view, want at least 0.78", sh.view, sh.frame, iou)
 		}
 	}
 
