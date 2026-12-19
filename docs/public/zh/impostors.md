@@ -31,7 +31,7 @@ kiln billboard -mode octahedral -grid 8 -mesh out/tree-impostor/card.glb -shader
 
 - 有 `depth.png` 时，每个参与混合的帧都会让像素的视线从包围球近侧向远侧均匀步进 8 步，并把第一次穿到表面后方的那一步再二分细化 4 次。视线若从轮廓侧面进入、且比表面深出深度范围的 3% 以上，就是从该帧所见的东西后方穿过：这一帧随即退出混合，而不是把结果变淡。文件开头的 `KILN_MARCH_STEPS`、`KILN_REFINE_STEPS` 和 `KILN_SHELL` 控制这些数值。
 - `depth.png` 存的是直通（非预乘）深度，alpha 沿用渲染结果的 alpha；轮廓旁的空像素填入相邻像素的深度，所以过滤时不会在那里读到零深度。贴图集和着色器要用同一版本的 Kiln 烘焙。
-- 着色器还会给出表面在视线上的距离，让卡片在表面真正所在的位置与地面和其他几何体相交。Godot 在取消注释 `#define KILN_WRITE_DEPTH` 后写入 `DEPTH`。Unity 和 Unreal 的代码输出 `DepthOffset`，分别接 HDRP 的 Depth Offset 和 Unreal 的 Pixel Depth Offset（乘以物体缩放）。两者都只能把像素往远处推，所以位于卡片前方的表面仍保留卡片的深度。URP 和内置管线没有这样的输出。NSGo Game 目前不能写片元深度，卡片保留自身的深度；WGSL 中的 `kiln_clip_depth` 为能写深度的渲染器给出这个值。
+- 着色器还会给出表面在视线上的距离，让卡片在表面真正所在的位置与地面和其他几何体相交。Godot 在取消注释 `#define KILN_WRITE_DEPTH` 后写入 `DEPTH`。Unity 和 Unreal 的代码输出 `DepthOffset`，分别接 HDRP 的 Depth Offset 和 Unreal 的 Pixel Depth Offset（乘以物体缩放）。两者都只能把像素往远处推，所以位于卡片前方的表面仍保留卡片的深度。URP 和内置管线没有这样的输出。NSGo Game 目前不能写片元深度（[nsgo#5097](https://github.com/nsgo-dev/nsgo/issues/5097)），卡片保留自身的深度；WGSL 中的 `kiln_clip_depth` 为能写深度的渲染器给出这个值。
 
 Kiln 的测试用 NSGo Game 编译 WGSL 着色器；在装有 glslang 的环境中，还用它的 HLSL 和 GLSL 前端编译 HLSL 与 Godot 的帧映射代码；CI 中不会用 Unity、Unreal 和 Godot 本身来编译它们。
 
