@@ -548,21 +548,25 @@ kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
 
 ## kiln icon
 
-Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames.
+Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames, or a game's achievement and trophy icons.
 
 ```sh
-kiln icon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir>
+kiln icon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir> | -achievement <manifest>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-achievement file` |  | achievement manifest file (YAML or JSON, keys in kiln spec achievements): draw each achievement's unlocked and locked icons at -platform's sizes into -out-dir, with achievements.json listing them; -rarity is the default rarity |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-drop-shadow` |  | add a soft offset drop shadow behind the item |
+| `-format format` |  | achievement icon format, png or jpg (steam and generic only; default png) |
 | `-fov degrees` | `35` | vertical field of view in degrees (10-90) |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-glyph` |  | draw a padlock badge on locked achievement icons |
+| `-locked look` | `gray` | locked achievement look: gray (no colour, darker), dim (a little colour, darker still) or silhouette (the item's shape in near black) |
 | `-msaa N` |  | multisample count N, 0 (scene default), 1 or 4 |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
 | `-o file` |  | output icon PNG file for single-file mode (default out/\<name>-icon.png) |
@@ -572,9 +576,12 @@ kiln icon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | fi
 | `-pad float` | `0.12` | fractional margin on each side of the framed item (0 to 0.45) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-pitch degrees` | `20` | camera elevation angle in degrees (-89 to 89) |
+| `-platform preset` | `steam` | achievement store preset: steam (256x256, \<id>\_ACHIEVED and \<id>\_UNACHIEVED), xbox (1920x1080 PNG), playstation (240x240 PNG) or generic (256, 128 and 64) |
 | `-rarity tier` | `none` | optional RPG rarity backdrop and rounded border tier: none, common, uncommon, rare, epic or legendary |
 | `-roll degrees` |  | camera roll angle in degrees around the view axis (e.g. 35 for diagonal weapons) |
+| `-sheet file` |  | also write a contact sheet PNG file of every achievement, unlocked beside locked, at the first size |
 | `-size pixels` | `256` | square icon width and height in pixels (16-4096) |
+| `-sizes sizes` |  | comma-separated achievement icon sizes, each N or WxH, replacing -platform's; more than one adds \_\<W>x\<H> to the names |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio-preset preset` | `product` | studio lighting preset: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |

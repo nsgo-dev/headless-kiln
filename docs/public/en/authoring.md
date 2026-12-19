@@ -3356,6 +3356,28 @@ kiln prompts -tokens space,e,south,west,start -font fonts/Inter-Bold.ttf -o ui/h
 - The wheel, the moving mouse, a whole d-pad and stick directions get entries such as `wheel_up`, `dpad` and `left_stick_up` that a game looks up with `GlyphSet.Lookup`, since NSGo Game binds no such inputs. Pressed sprites are in the atlas only, as a glyph-set entry holds one icon.
 - `-devices` picks keyboard, mouse and gamepad, and `-tokens` keeps only the entries for some input tokens or sprite names.
 
+### Achievement and trophy icons
+
+`kiln icon -achievement` draws a game's achievement icons, an unlocked and a locked icon per achievement at a store's sizes, from a YAML or JSON manifest (`kiln spec achievements` lists its keys). Each entry has an `id`, which names its files, a `name`, and one of `model`, `scene` or `image` (2D art framed as it is), with optional `rarity`, `frame` (`none`, `square`, `round` or `circle`) and `bg` colour. `hidden: true` marks a secret achievement.
+
+```sh
+kiln icon -achievement game.achievements.yaml -platform steam -out-dir out/steam -sheet out/achievements.png
+kiln icon -achievement game.achievements.yaml -platform generic -sizes 128,64 -locked silhouette -lock-glyph -format jpg
+```
+
+- Models and scenes render with `kiln icon`'s camera, studio lighting, outline and drop shadow flags, framed on a backdrop in the rarity's colours, `bg`'s, or a neutral slate. `-rarity` gives entries without a rarity theirs, and `-outline` is in pixels at the largest size.
+- `-locked gray` (the default) keeps no colour and 60% of the luma, `dim` keeps 30% of each pixel's saturation at 42% brightness, and `silhouette` draws the item's shape in near black over a gray backdrop. `-lock-glyph` adds a padlock badge that Kiln draws itself.
+- A hidden achievement's locked icon is one gray placeholder with a question mark, the same for every hidden achievement in a frame shape, so it gives nothing away. A hidden entry without art uses it unlocked too.
+- `-sizes` replaces the preset's sizes, each `N` or `WxH`; with more than one size every name ends in `_<W>x<H>`. `-format` picks PNG or JPEG where the store takes both, and JPEG icons are flattened onto black.
+- The output directory gets `achievements.json`, listing each id's files with their variant, size and pixel hash and whether they are the placeholder. `-sheet` also writes a contact sheet with each achievement unlocked beside locked. Rendering defaults to `-device cpu`, so a manifest gives the same bytes on every run within one `GOARCH`.
+
+| Preset | Sizes | Format | Unlocked / locked files | Source |
+| --- | --- | --- | --- | --- |
+| `steam` | 256x256, square, at least 64x64 | PNG, or JPG | `<id>_ACHIEVED`, `<id>_UNACHIEVED` | Steamworks [Step by Step: Achievements](https://partner.steamgames.com/doc/features/achievements/ach_guide): square 256x256 PNG recommended, JPG accepted, as small as 64x64; bulk-uploaded icons named by API name with `_ACHIEVED` or `_UNACHIEVED` are matched automatically |
+| `xbox` | 1920x1080 | PNG | `<id>`, `<id>_locked` | Partner Center [achievement configuration](https://learn.microsoft.com/en-us/gaming/gdk/docs/services/player-data/achievements/event-based/config/live-achievements-eb-portal) and [`xbox xbl achievement-image`](https://learn.microsoft.com/en-us/gaming/gdk/docs/tools/xbox-cli/commands/xbl/achievement-image): one 1920x1080 PNG of at most 20 MiB per achievement. The store takes only the unlocked image; the locked one is for the game's own UI |
+| `playstation` | 240x240 | PNG | `<id>`, `<id>_locked` | Sony publishes trophy requirements only in its partner portal; 240x240 is the size of the icons in PS4 trophy packs. Check the portal and use `-sizes` if it differs |
+| `generic` | 256, 128 and 64 | PNG, or JPG | `<id>_unlocked_<W>x<H>`, `<id>_locked_<W>x<H>` | Kiln's own, for in-game UI |
+
 ### Tile maps
 
 `kiln tilemap` paints a level with a tileset `kiln tileset` rendered: it lays out a plan of open and solid cells, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, and writes a Tiled map (`-tmx`), an LDtk project (`-ldtk`), a Godot 4.3+ scene (`-godot`) and an NSGo Game scene (`-o`).

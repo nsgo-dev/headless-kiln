@@ -273,9 +273,9 @@ func Format() (*formspec.Format, error) {
 		}
 		formatDesc = &formspec.Format{
 			Name:  "achievements",
-			Title: "kiln icon -achievement: a YAML or JSON list of a game's achievements, each drawn unlocked and locked at a store's sizes; run with kiln icon -achievement <file> -platform steam",
+			Title: "kiln achievements: *.achievements.yaml or .json, a game's achievements that kiln icon -achievement draws unlocked and locked at a store's sizes; run with kiln icon -achievement <file> -platform steam",
 			Notes: []string{
-				"Paths resolve against this file's directory. Types: s string, b bool, [t] list. ! required, =default. The file may also be the achievements list alone.",
+				"Paths resolve against this file's directory. Types: s string, b bool, [t] list. ! required, =default.",
 				"Each achievement gives one of model, scene or image, or is hidden. Ids are unique ignoring case.",
 			},
 			Root:    root,
