@@ -30,7 +30,9 @@ func rbfTestArmGLB(t *testing.T, dir string) string {
 	d0, d1 := f32(0, 0.1, 0, 0, 0.1, 0, 0, 0.1, 0)
 	t0, t1 := f32(0, 1, 2)
 	r0, r1 := f32(0, 0, 0, 1, 0, 0, s, c, 0, 0, float32(math.Sqrt2/2), float32(math.Sqrt2/2))
-	view := func(off, n int) map[string]any { return map[string]any{"buffer": 0, "byteOffset": off, "byteLength": n} }
+	view := func(off, n int) map[string]any {
+		return map[string]any{"buffer": 0, "byteOffset": off, "byteLength": n}
+	}
 	doc := map[string]any{
 		"asset":  map[string]any{"version": "2.0"},
 		"scene":  0,
