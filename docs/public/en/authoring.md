@@ -2764,7 +2764,7 @@ kiln pcache ship.glb -mode vertex -attrs position,normal,color -encoding ascii -
 - A `.pcache` has Unity's header: `pcache`, a `comment`, `format binary 1.0` or, with `-encoding ascii`, `format ascii 1.0`, `elements N`, one `property float` line per component (`position.x`, `normal.x`, `color.r`, `uv.x`, `albedo.r` and so on) and `end_header`. Binary values are little-endian float32.
 - `-o fx/rock.exr` or `-format exr` writes float32 RGBA textures, and `.png` writes 16-bit PNGs. The position texture is the `-o` file. Each other attribute gets `rock.<attribute>.exr` beside it, and `rock.json` gives the count, width, height, pixel order and bounds. Point `i` is at pixel `(i mod width, i div width)`, the texture is the smallest square that fits the points, and padding pixels are all zero. Every texture's entry decodes channel `k` as `texel * scale[k] + offset[k]`. PNG positions and UVs span their bounds and normals map from -1..1.
 - `-preview fx/rock.png` draws the mesh beside its points from the same view.
-- NSGo Game's `particles3d` emitters cannot read either file yet. A `points` shape takes inline positions and normals, without colours or UVs, and a `mesh` shape loaded from a file emits nothing. Convert a cache into a `points` shape, or sample the point textures in a shader.
+- NSGo Game's `particles3d` emitters cannot read either file yet. A `points` shape takes inline positions and normals, without colours or UVs ([nsgo-game#4136](https://github.com/nsgo-dev/nsgo-game/issues/4136)), and a `mesh` shape loaded from a file emits nothing ([nsgo-game#4135](https://github.com/nsgo-dev/nsgo-game/issues/4135)). Convert a cache into a `points` shape, or sample the point textures in a shader.
 
 ### Vector fields
 
