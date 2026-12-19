@@ -389,6 +389,24 @@ kiln audiopack out/sfx out/loops/rain.wav -sprite web/sfx.wav -gap 0.25s -json
 - `-sprite web/sfx.wav` concatenates the processed clips, in argument order with each directory's files sorted by name, with `-gap` of digital silence between them. Beside the sprite it writes `sfx.howler.json`, options for `new Howl(...)`, and `sfx.phaser.json` for Phaser 3's `load.audioSprite`. It also writes `sfx.json`, Kiln's manifest with exact frame offsets and each clip's loop points. Every clip must have the same sample rate and channel count, so pass `-rate` and `-mono` when they differ. Howler and Phaser loop only whole clips, which is what `-loop` produces. A partial loop kept from an input appears only in `sfx.json`.
 - Input is WAV only: 8, 16, 24 or 32-bit PCM, or 32 or 64-bit float, mono or stereo. NSGo Game decodes neither OGG nor MP3 ([nsgo-game#4132](https://github.com/nsgo-dev/nsgo-game/issues/4132)), nor WAVs with more than two channels ([nsgo-game#4131](https://github.com/nsgo-dev/nsgo-game/issues/4131)).
 
+### Retro sound effects
+
+`kiln sfx` synthesizes pickup, laser, explosion, powerup, hit, jump and blip sounds as sfxr, bfxr and jsfxr do for game jams and prototypes. The synthesizer is a port of DrPetter's sfxr (MIT). Every WAV gets a params file beside it that renders the same bytes again.
+
+```sh
+kiln sfx laser -seed 7 -variants 5 -o sfx
+kiln sfx coin -variants 4 -lufs -16 -sprite web/coins.wav -o sfx
+kiln sfx sfx/laser-3.json -bits 8 -rate 22050 -o sfx/retro
+kiln sfx mutate sfx/laser-3.json -mutate 0.1 -o sfx
+```
+
+- The presets are sfxr's buttons: `pickup` (or `coin`), `laser` (`shoot`), `explosion`, `powerup`, `hit` (`hurt`), `jump`, `blip` (`select`) and `random`. Each one draws its parameters from `-seed` (default 1), so the same seed writes the same bytes.
+- `-variants 5` writes `laser-1` to `laser-5`. The first is the preset's draw itself and the rest are mutations of it, each seeded by `-seed` and its number. A mutation moves each parameter, with even odds, by up to `-mutate` (sfxr's 0.05) either way. It leaves the wave, minimum frequency and volume alone, and keeps the start above the minimum frequency. `mutate <params.json>` writes one mutation of a sound, named `<params>-mutant`.
+- A params file holds the sample rate, bit depth, the `-lufs` target if any, and every synthesizer parameter, each a slider value of 0 to 1 or -1 to 1. These are the wave (`square`, `sawtooth`, `sine` or `noise`), the envelope (`attack`, `sustain`, `punch`, `decay`), the pitch (`frequency`, `minFrequency`, `slide`, `deltaSlide`), vibrato, arpeggio, duty and duty sweep, repeat, phaser, low-pass with resonance and sweep, high-pass with sweep, `volume` and `noiseSeed`. Unknown or missing keys are errors. Edit a file and render it, or pass `-rate`, `-bits` or `-lufs` to override its output settings.
+- Sound is synthesized at 44.1 kHz with 8x supersampling. `-rate` resamples it with `kiln audiopack`'s band-limited filter, and `-lufs` normalizes it as `kiln audiopack -lufs` does, under a -1 dBTP true-peak ceiling. The result is dithered to 16 bits. With `-bits 8` it is dithered again to unsigned 8-bit PCM. The dither is seeded from the sound's noise seed.
+- `-sprite web/coins.wav` packs the sounds, with `-gap` of silence between them, into one WAV with the Howler.js, Phaser and Kiln JSON that `kiln audiopack -sprite` writes.
+- `-json` reports each file's duration, start pitch, sample peak, true peak, loudness and params path.
+
 ### Scattering by rules
 
 `kiln scatter terrain.glb -rules forest.rules.yaml -seed 7 -o out/forest.glb` places several layers of props in one pass, each kept clear of roads, buildings, areas and the layers placed before it.

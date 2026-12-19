@@ -9458,6 +9458,28 @@ kiln audiopack [flags] <file.wav|dir>...
 | `-trim level` |  | trim leading and trailing silence below this level, such as -60dB, cutting at zero crossings |
 | `-true-peak dBTP` |  | true-peak ceiling in dBTP (4x oversampled); a limiter acts only where the gain alone would pass it (default -1 with -lufs, none without) |
 
+## kiln sfx
+
+Synthesize retro game sound effects as sfxr does (pickup, laser, explosion, powerup, hit, jump, blip, random), with seeded variants, an optional audio sprite and loudness normalization, writing each WAV with a params file that renders it again byte for byte.
+
+```sh
+kiln sfx [flags] <preset|params.json> | mutate <params.json>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bits bits` | `16` | bits per sample, 8 or 16, both dithered with TPDF dither (default the params file's, else 16) |
+| `-gap duration` | `250ms` | duration of silence between sounds in -sprite |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lufs loudness` |  | normalize each sound to this integrated loudness in LUFS under a -1 dBTP true-peak ceiling, as kiln audiopack does (default the params file's, else none) |
+| `-mutate amount` | `0.05` | how far a mutation moves each parameter it changes, up to this amount either way (sfxr's 0.05), for mutate and -variants |
+| `-name name` |  | base name of the files (default the preset as typed, the params file's name, or \<params>-mutant for mutate) |
+| `-o dir` | `.` | output dir for \<name>.wav and its \<name>.json params file |
+| `-rate rate` | `44100` | sample rate in Hz; sfxr synthesizes at 44100 and other rates are resampled with a band-limited filter (default the params file's, else 44100) |
+| `-seed seed` | `1` | seed of the preset, random and mutate draws and of the variants; the same seed writes the same bytes |
+| `-sprite file` |  | also pack the sounds into this audio sprite file (.wav), with \<name>.json, \<name>.howler.json and \<name>.phaser.json beside it, as kiln audiopack -sprite does |
+| `-variants N` | `1` | write N sounds, \<name>-1 to \<name>-N with the numbers zero-padded to one width: the first is the sound itself and the rest are seeded mutations of it |
+
 ## kiln buildmod
 
 Apply a Blender-style Build modifier: faces or islands appear (or disappear) one by one, as a per-face build-time attribute for dissolve shaders and/or a baked morph-target clip.
