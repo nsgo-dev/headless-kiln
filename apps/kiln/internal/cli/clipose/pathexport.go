@@ -68,7 +68,7 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 	fs.StringVar(&name, "name", "", "output file and single-path `name` (default the input's stem, or path)")
 	fs.StringVar(&points, "points", "", "semicolon-separated `x,y,z` control points of a curve, or x,z or x,y,z of a road, instead of a file")
 	fs.StringVar(&markers, "markers", "", "with -from scene, the comma-separated node `names` the path runs through in order; a name with * or ? matches nodes, in natural name order")
-	fs.StringVar(&spline, "spline", scenescatter.CurveSplineCatmullRom, "with -from scene or camtrack, `catmull-rom` through the points or polyline between them")
+	fs.StringVar(&spline, "spline", scenescatter.CurveSplineCatmullRom, "with -from scene or camtrack, the `kind`: catmull-rom through the points or polyline between them")
 	fs.BoolVar(&closed, "closed", false, "close a curve, road, scene or camtrack path into a loop")
 	fs.Float64Var(&width, "width", 0, "path width in `metres` at points whose source has none (a road's default is kiln road's)")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
