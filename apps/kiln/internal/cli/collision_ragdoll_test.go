@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/physics3d"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 )
 
@@ -99,8 +99,8 @@ func TestCollisionRagdollHumanoid(t *testing.T) {
 	}
 
 	// Knees flex the shin back and elbows the forearm forward, and straighten no more than a few degrees past straight.
-	vec := func(a [3]float64) cad.Vec3 { return cad.Vec3{X: a[0], Y: a[1], Z: a[2]} }
-	for child, flex := range map[string]cad.Vec3{"LeftLowerLeg": {Z: -1}, "RightLowerLeg": {Z: -1}, "LeftLowerArm": {Z: 1}, "RightLowerArm": {Z: 1}} {
+	vec := func(a [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: a[0], Y: a[1], Z: a[2]} }
+	for child, flex := range map[string]cadcore.Vec3{"LeftLowerLeg": {Z: -1}, "RightLowerLeg": {Z: -1}, "LeftLowerArm": {Z: 1}, "RightLowerArm": {Z: 1}} {
 		j := jointByChild[child]
 		if j.Bend == nil || j.Bend.MinDeg > 0 || j.Bend.MaxDeg < 90 {
 			t.Errorf("%s bend = %+v, want min <= 0 and max >= 90", child, j.Bend)

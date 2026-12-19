@@ -13,7 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -116,14 +117,14 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		var impactPt *cad.Vec3
+		var impactPt *cadcore.Vec3
 		var impactReport *scene.Vec
 		if strings.TrimSpace(impactStr) != "" {
 			iv, err := parseVec3Flag("-impact", impactStr)
 			if err != nil {
 				return err
 			}
-			v := cad.Vec3{X: float64(iv.X), Y: float64(iv.Y), Z: float64(iv.Z)}
+			v := cadcore.Vec3{X: float64(iv.X), Y: float64(iv.Y), Z: float64(iv.Z)}
 			impactPt = &v
 			arr := v6(v)
 			impactReport = &arr
@@ -158,14 +159,14 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		fres, err := cad.Fracture(mesh, cad.FractureOptions{
+		fres, err := cadcore.Fracture(mesh, cadcore.FractureOptions{
 			Pieces:        pieces,
 			Seed:          seed,
 			Impact:        impactPt,
 			ImpactBias:    impactBias,
 			Margin:        margin,
 			Explode:       explode,
-			InnerMaterial: cad.FractureInnerMaterialName,
+			InnerMaterial: cadcore.FractureInnerMaterialName,
 		})
 		if err != nil {
 			return err
@@ -250,7 +251,7 @@ func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func fractureShardsToScene(name string, shards []cad.FractureShard, innerColor color.RGBA) *scene.Scene {
+func fractureShardsToScene(name string, shards []cadcore.FractureShard, innerColor color.RGBA) *scene.Scene {
 	root := scene3d.NewNode("main")
 
 	outerMat := scenemodel.Material{
@@ -284,7 +285,7 @@ func fractureShardsToScene(name string, shards []cad.FractureShard, innerColor c
 		_ = root.AddChild(n)
 		objects[sh.Name] = n
 
-		tris := sh.Mesh.Triangulate(cad.DefaultMaterialName)
+		tris := sh.Mesh.Triangulate(cadcompile.DefaultMaterialName)
 		d := &scenemodel.Drawable{
 			Node:   n,
 			Object: sh.Name,
@@ -294,7 +295,7 @@ func fractureShardsToScene(name string, shards []cad.FractureShard, innerColor c
 			meshID++
 			mat := outerMat
 			matID := outerMatID
-			if tp.Material == cad.FractureInnerMaterialName {
+			if tp.Material == cadcore.FractureInnerMaterialName {
 				mat = innerMat
 				matID = innerMatID
 				hasInner = true
@@ -312,10 +313,10 @@ func fractureShardsToScene(name string, shards []cad.FractureShard, innerColor c
 	}
 
 	if hasOuter {
-		matNames[outerMatID] = cad.DefaultMaterialName
+		matNames[outerMatID] = cadcompile.DefaultMaterialName
 	}
 	if hasInner {
-		matNames[innerMatID] = cad.FractureInnerMaterialName
+		matNames[innerMatID] = cadcore.FractureInnerMaterialName
 	}
 
 	b := &scenemodel.Built{

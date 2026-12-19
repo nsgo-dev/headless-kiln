@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -57,15 +57,15 @@ func TestInspectMeasureAndContactsOnBoxes(t *testing.T) {
 	if c == nil || len(c.Pairs) != 3 || c.NearGapPairs != 1 || c.IntersectingPairs != 1 || c.DisjointPairs != 1 {
 		t.Fatalf("contacts = %+v, want one near gap, one intersecting and one disjoint pair", c)
 	}
-	want := map[string]cad.ContactState{"left-right": cad.ContactNearGap, "right-bar": cad.ContactIntersecting, "left-bar": cad.ContactDisjoint}
+	want := map[string]cadcore.ContactState{"left-right": cadcore.ContactNearGap, "right-bar": cadcore.ContactIntersecting, "left-bar": cadcore.ContactDisjoint}
 	for _, p := range c.Pairs {
 		if want[p.PartA+"-"+p.PartB] != p.State {
 			t.Errorf("pair %s-%s = %s, want %s", p.PartA, p.PartB, p.State, want[p.PartA+"-"+p.PartB])
 		}
-		if p.State == cad.ContactIntersecting && (p.Clearance != 0 || p.Penetration != 0.2) {
+		if p.State == cadcore.ContactIntersecting && (p.Clearance != 0 || p.Penetration != 0.2) {
 			t.Errorf("intersecting pair %+v, want clearance 0 and penetration 0.2", p)
 		}
-		if p.State == cad.ContactNearGap && p.Clearance != 0.25 {
+		if p.State == cadcore.ContactNearGap && p.Clearance != 0.25 {
 			t.Errorf("near pair %+v, want clearance 0.25", p)
 		}
 	}
@@ -166,7 +166,7 @@ func TestInspectCADThicknessSectionAndContacts(t *testing.T) {
 		t.Errorf("svg %s: %v\n%s", svg, err, data)
 	}
 
-	if c := doc.Contacts; c == nil || c.ContactPairs != 1 || c.Pairs[0].State != cad.ContactTouching {
+	if c := doc.Contacts; c == nil || c.ContactPairs != 1 || c.Pairs[0].State != cadcore.ContactTouching {
 		t.Errorf("contacts = %+v, want the tube touching the plate", c)
 	}
 }

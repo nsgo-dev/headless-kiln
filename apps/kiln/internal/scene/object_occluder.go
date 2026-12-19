@@ -11,8 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // Object occluder modes: the geometry kiln occluder fits inside each object.
@@ -433,16 +432,16 @@ func largestCellBox(cells []bool, dims [3]int) (c0, c1 [3]int, ok bool) {
 // innerHull shrinks the surface's convex hull by the clearance and cuts it back by the plane of every triangle that still meets it, choosing each time the cut that keeps the most volume.
 func (g *occluderSolid) innerHull() (*OccluderMesh, string) {
 	seen := make(map[[3]float64]bool)
-	var pts []cad.Vec3
+	var pts []cadcore.Vec3
 	for _, t := range g.tris {
 		for _, v := range t {
 			if !seen[v] {
 				seen[v] = true
-				pts = append(pts, cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+				pts = append(pts, cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 			}
 		}
 	}
-	hull, err := cad.ConvexHullTriangles(pts)
+	hull, err := cadcore.ConvexHullTriangles(pts)
 	if err != nil {
 		return nil, "surface spans no volume"
 	}

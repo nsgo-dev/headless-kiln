@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -37,7 +37,7 @@ func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON             bool
 	)
 	fs.StringVar(&text, "text", "", "UTF-8 `text` to build, with \\n for a line break and \\\\ for a backslash (required)")
-	fs.StringVar(&fontArg, "font", "regular", "TrueType or OpenType font `file`, or an embedded Go font: "+strings.Join(cad.TextFontNames(), ", "))
+	fs.StringVar(&fontArg, "font", "regular", "TrueType or OpenType font `file`, or an embedded Go font: "+strings.Join(cadcore.TextFontNames(), ", "))
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/text3d.glb)")
 	fbxSmoothing := defineFBXSmoothing(fs)
 	fs.Float64Var(&o.Size, "size", o.Size, "em `size` in metres")
@@ -72,8 +72,8 @@ func defineText3D(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		o.Text = author.UnescapeText3D(text)
 		o.FontName = fontArg
-		if slices.Contains(cad.TextFontNames(), fontArg) {
-			o.Font, _ = cad.TextFont(fontArg)
+		if slices.Contains(cadcore.TextFontNames(), fontArg) {
+			o.Font, _ = cadcore.TextFont(fontArg)
 		} else {
 			data, err := os.ReadFile(fontArg)
 			if err != nil {

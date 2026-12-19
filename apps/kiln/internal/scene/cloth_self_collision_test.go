@@ -2,34 +2,33 @@ package scene
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // clothSelfIntersections counts pairs of triangles that share no vertex and intersect in the final cloth mesh, with the cad BVH tri-tri test.
 func clothSelfIntersections(t *testing.T, res *ClothSimResult) int {
 	t.Helper()
 	mesh := res.Scene.Built.Drawables[0].Parts[0].Mesh
-	tris := make([][3]cad.Vec3, 0, len(mesh.Indices)/3)
+	tris := make([][3]cadcore.Vec3, 0, len(mesh.Indices)/3)
 	ids := make([][3]uint32, 0, len(mesh.Indices)/3)
-	lo := make([]cad.Vec3, 0, len(mesh.Indices)/3)
-	hi := make([]cad.Vec3, 0, len(mesh.Indices)/3)
+	lo := make([]cadcore.Vec3, 0, len(mesh.Indices)/3)
+	hi := make([]cadcore.Vec3, 0, len(mesh.Indices)/3)
 	for i := 0; i+2 < len(mesh.Indices); i += 3 {
-		var tri [3]cad.Vec3
+		var tri [3]cadcore.Vec3
 		var id [3]uint32
 		for k := range 3 {
 			id[k] = mesh.Indices[i+k]
 			p := mesh.Positions[id[k]]
-			tri[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+			tri[k] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 		}
 		tris = append(tris, tri)
 		ids = append(ids, id)
 		l, h := tri[0], tri[0]
 		for _, p := range tri[1:] {
-			l = cad.Vec3{X: min(l.X, p.X), Y: min(l.Y, p.Y), Z: min(l.Z, p.Z)}
-			h = cad.Vec3{X: max(h.X, p.X), Y: max(h.Y, p.Y), Z: max(h.Z, p.Z)}
+			l = cadcore.Vec3{X: min(l.X, p.X), Y: min(l.Y, p.Y), Z: min(l.Z, p.Z)}
+			h = cadcore.Vec3{X: max(h.X, p.X), Y: max(h.Y, p.Y), Z: max(h.Z, p.Z)}
 		}
 		lo, hi = append(lo, l), append(hi, h)
 	}
@@ -52,7 +51,7 @@ func clothSelfIntersections(t *testing.T, res *ClothSimResult) int {
 			if shares(ids[i], ids[j]) {
 				continue
 			}
-			if _, ok := cad.TrisIntersect(tris[i], tris[j]); ok {
+			if _, ok := cadcore.TrisIntersect(tris[i], tris[j]); ok {
 				n++
 			}
 		}

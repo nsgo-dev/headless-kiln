@@ -4,11 +4,10 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"image/color"
 	"math"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 type destructTestGLBDoc struct {
@@ -94,7 +93,7 @@ func readTestVec2Accessor(t *testing.T, doc destructTestGLBDoc, bin []byte, accI
 }
 
 func TestDestructKitAllMaterialPresets(t *testing.T) {
-	box, err := cad.Box(1, 1, 1) // volume = 1.0 m^3
+	box, err := cadcore.Box(1, 1, 1) // volume = 1.0 m^3
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}
@@ -156,12 +155,12 @@ func TestDestructKitAllMaterialPresets(t *testing.T) {
 }
 
 func TestDestructKitChunkNodesCOMCenteringMaterialsAndPlanarUVs(t *testing.T) {
-	box, err := cad.Box(2, 2, 2)
+	box, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}
 	// Shift box off-origin to verify intact.glb preserves origin while fractured chunks center at COM.
-	box.Translate(cad.Vec3{X: 1.0, Y: 0.5, Z: -0.5})
+	box.Translate(cadcore.Vec3{X: 1.0, Y: 0.5, Z: -0.5})
 
 	innerCol := color.RGBA{R: 0xd0, G: 0x60, B: 0x30, A: 0xff}
 	innerRough := 0.91
@@ -328,11 +327,11 @@ func TestDestructKitChunkNodesCOMCenteringMaterialsAndPlanarUVs(t *testing.T) {
 }
 
 func TestDestructKitImpactRadialBiasAndExplosionDir(t *testing.T) {
-	box, err := cad.Box(2, 2, 2)
+	box, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}
-	impact := cad.Vec3{X: 0.9, Y: 0.9, Z: 0.9}
+	impact := cadcore.Vec3{X: 0.9, Y: 0.9, Z: 0.9}
 
 	biased, err := BuildDestructibleKit(box, DestructKitOptions{
 		Chunks:     16,
@@ -358,7 +357,7 @@ func TestDestructKitImpactRadialBiasAndExplosionDir(t *testing.T) {
 	avgDist := func(chunks []DestructChunkRecord) float64 {
 		var sum float64
 		for _, ch := range chunks {
-			d := cad.Vec3{X: ch.CenterOfMass[0], Y: ch.CenterOfMass[1], Z: ch.CenterOfMass[2]}.Sub(impact).Len()
+			d := cadcore.Vec3{X: ch.CenterOfMass[0], Y: ch.CenterOfMass[1], Z: ch.CenterOfMass[2]}.Sub(impact).Len()
 			sum += d
 		}
 		return sum / float64(len(chunks))
@@ -370,12 +369,12 @@ func TestDestructKitImpactRadialBiasAndExplosionDir(t *testing.T) {
 
 	// Verify explosionDir points outward from impact point.
 	for _, ch := range biased.Manifest.Chunks {
-		delta := cad.Vec3{X: ch.CenterOfMass[0], Y: ch.CenterOfMass[1], Z: ch.CenterOfMass[2]}.Sub(impact)
+		delta := cadcore.Vec3{X: ch.CenterOfMass[0], Y: ch.CenterOfMass[1], Z: ch.CenterOfMass[2]}.Sub(impact)
 		if delta.Len() < 1e-6 {
 			continue
 		}
 		wantDir := delta.Norm()
-		gotDir := cad.Vec3{X: ch.ExplosionDir[0], Y: ch.ExplosionDir[1], Z: ch.ExplosionDir[2]}
+		gotDir := cadcore.Vec3{X: ch.ExplosionDir[0], Y: ch.ExplosionDir[1], Z: ch.ExplosionDir[2]}
 		if dot := wantDir.Dot(gotDir); dot < 0.999 {
 			t.Errorf("%s explosionDir=%v does not align with outward vector from impact %v (dot=%v)",
 				ch.Name, gotDir, wantDir, dot)
@@ -384,7 +383,7 @@ func TestDestructKitImpactRadialBiasAndExplosionDir(t *testing.T) {
 }
 
 func TestDestructKitExplodePreview(t *testing.T) {
-	box, err := cad.Box(2, 2, 2)
+	box, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}
@@ -421,11 +420,11 @@ func TestDestructKitExplodePreview(t *testing.T) {
 }
 
 func TestDestructKitDeterminism(t *testing.T) {
-	box, err := cad.Box(1.5, 2.0, 1.0)
+	box, err := cadcore.Box(1.5, 2.0, 1.0)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}
-	impact := cad.Vec3{X: 0.2, Y: 0.4, Z: -0.1}
+	impact := cadcore.Vec3{X: 0.2, Y: 0.4, Z: -0.1}
 	opts := DestructKitOptions{
 		Name:           "pillar",
 		Chunks:         10,
@@ -455,7 +454,7 @@ func TestDestructKitDeterminism(t *testing.T) {
 }
 
 func TestDestructKitInvalidOptions(t *testing.T) {
-	box, err := cad.Box(1, 1, 1)
+	box, err := cadcore.Box(1, 1, 1)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}

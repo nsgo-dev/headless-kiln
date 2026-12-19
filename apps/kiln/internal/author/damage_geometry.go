@@ -7,18 +7,17 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // damageCells are the Voronoi cells of the partial fracture, by seed, and which of them are gone.
 type damageCells struct {
-	seeds   []cad.Vec3
+	seeds   []cadcore.Vec3
 	removed []bool
 }
 
 // nearest returns the seed closest to p other than skip, the cell p lies in when skip is -1.
-func (c *damageCells) nearest(p cad.Vec3, skip int) int {
+func (c *damageCells) nearest(p cadcore.Vec3, skip int) int {
 	best, bestD := -1, math.Inf(1)
 	for i, s := range c.seeds {
 		if i == skip {
@@ -33,13 +32,13 @@ func (c *damageCells) nearest(p cad.Vec3, skip int) int {
 
 // damageClipVert is a corner of a clipped polygon: its world position and its barycentric weights over the source triangle, from which every attribute is interpolated.
 type damageClipVert struct {
-	w cad.Vec3
+	w cadcore.Vec3
 	b [3]float64
 }
 
 // damagePlane holds a point x inside a cell when n.x <= off.
 type damagePlane struct {
-	n   cad.Vec3
+	n   cadcore.Vec3
 	off float64
 }
 
@@ -210,10 +209,10 @@ func damageCutMesh(m render3d.Mesh, colors []math3d.Vec4, wm math3d.Mat4, cut *d
 	if len(tris) == 0 {
 		return m, colors
 	}
-	world := make([]cad.Vec3, len(m.Positions))
+	world := make([]cadcore.Vec3, len(m.Positions))
 	for i, p := range m.Positions {
 		w := wm.TransformPoint(p)
-		world[i] = cad.Vec3{X: float64(w.X), Y: float64(w.Y), Z: float64(w.Z)}
+		world[i] = cadcore.Vec3{X: float64(w.X), Y: float64(w.Y), Z: float64(w.Z)}
 	}
 	hasColors := len(colors) == len(m.Positions)
 	out := render3d.Mesh{}
@@ -278,7 +277,7 @@ func damageCutMesh(m render3d.Mesh, colors []math3d.Vec4, wm math3d.Mat4, cut *d
 }
 
 func damagePolyArea(poly []damageClipVert) float64 {
-	var a cad.Vec3
+	var a cadcore.Vec3
 	for i := 1; i+1 < len(poly); i++ {
 		a = a.Add(poly[i].w.Sub(poly[0].w).Cross(poly[i+1].w.Sub(poly[0].w)))
 	}
@@ -400,7 +399,7 @@ func damageUniqueMeshIDs(b *scenemodel.Built) {
 
 // addCaps closes the holes with the cut faces of the kept chunks that border a removed one, as one drawable with the preset's interior material and planar UVs.
 func (p *damagePlan) addCaps(b *scenemodel.Built, removed []bool) error {
-	capMesh := cad.NewPolyMesh()
+	capMesh := cadcore.NewPolyMesh()
 	for i, sh := range p.capShards {
 		owner := p.shardOwner[i]
 		if removed[owner] {
@@ -410,7 +409,7 @@ func (p *damagePlan) addCaps(b *scenemodel.Built, removed []bool) error {
 			if f.Material != DamageCapMaterialName || len(f.Verts) < 3 {
 				continue
 			}
-			var c cad.Vec3
+			var c cadcore.Vec3
 			for _, vi := range f.Verts {
 				c = c.Add(sh.Mesh.Verts[vi])
 			}
@@ -429,7 +428,7 @@ func (p *damagePlan) addCaps(b *scenemodel.Built, removed []bool) error {
 	if len(capMesh.Faces) == 0 {
 		return nil
 	}
-	parts := triangulateWithPlanarUVs(capMesh, cad.Vec3{}, p.uvOrigin, p.uvScale, DamageCapMaterialName)
+	parts := triangulateWithPlanarUVs(capMesh, cadcore.Vec3{}, p.uvOrigin, p.uvScale, DamageCapMaterialName)
 
 	root := b.Layers["main"]
 	if root == nil {

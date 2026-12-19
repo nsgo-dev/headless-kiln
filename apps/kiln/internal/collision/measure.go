@@ -1,8 +1,6 @@
 package collision
 
-import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
-)
+import "github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 
 // MeasureResolution is the number of voxels along the longest side of the box around a mesh and its colliders that Measure samples.
 const MeasureResolution = 96
@@ -31,14 +29,14 @@ type Coverage struct {
 }
 
 // Measure samples the box around tris and shapes at res voxels along its longest side and reports how the colliders cover the mesh's solid and how far they reach past it.
-func Measure(tris [][3]cad.Vec3, shapes []Shape, res int) Coverage {
-	bb := cad.EmptyBBox()
+func Measure(tris [][3]cadcore.Vec3, shapes []Shape, res int) Coverage {
+	bb := cadcore.EmptyBBox()
 	for _, t := range tris {
 		for _, v := range t {
 			bb.Expand(v)
 		}
 	}
-	sb := make([]cad.BBox, len(shapes))
+	sb := make([]cadcore.BBox, len(shapes))
 	for i, s := range shapes {
 		sb[i] = s.Bounds()
 		bb.Expand(sb[i].Min)
@@ -55,9 +53,9 @@ func Measure(tris [][3]cad.Vec3, shapes []Shape, res int) Coverage {
 	filled := make([][]bool, len(shapes))
 	for si, s := range shapes {
 		if s.Kind == Trimesh {
-			st := make([][3]cad.Vec3, len(s.Tris))
+			st := make([][3]cadcore.Vec3, len(s.Tris))
 			for i, t := range s.Tris {
-				st[i] = [3]cad.Vec3{s.Verts[t[0]], s.Verts[t[1]], s.Verts[t[2]]}
+				st[i] = [3]cadcore.Vec3{s.Verts[t[0]], s.Verts[t[1]], s.Verts[t[2]]}
 			}
 			filled[si] = voxelize(st, bb, res).in
 		}

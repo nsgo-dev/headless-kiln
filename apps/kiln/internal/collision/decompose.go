@@ -1,10 +1,9 @@
 package collision
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // The decomposition follows V-HACD: the mesh is voxelized, the piece whose hull wastes the most volume is cut by the axis-aligned voxel plane that leaves the least wasted volume in its two halves, and that repeats until the pieces are near convex or there are enough of them; then neighbours whose joint hull wastes little are merged. Each piece's hull is exact, the hull of the mesh's surface clipped to the piece's box and of the box corners inside the mesh, so it hugs the mesh instead of its voxels.
@@ -22,9 +21,9 @@ const (
 type piece struct {
 	// lo and hi are the piece's voxel index range; boxMin and boxMax its region in world space, the cut planes that bound it and the mesh's padded bounds elsewhere.
 	lo, hi         [3]int
-	boxMin, boxMax cad.Vec3
+	boxMin, boxMax cadcore.Vec3
 	// polys are the mesh's triangles clipped to the region.
-	polys [][]cad.Vec3
+	polys [][]cadcore.Vec3
 	solid float64
 	h     hull
 	// waste is the volume the piece's hull holds beyond the mesh: hull volume less the voxels inside the mesh.
@@ -35,14 +34,14 @@ type piece struct {
 
 type decomposer struct {
 	g      *grid
-	bvh    *cad.TriBVH
-	bb     cad.BBox
-	inside map[cad.Vec3]bool
+	bvh    *cadcore.TriBVH
+	bb     cadcore.BBox
+	inside map[cadcore.Vec3]bool
 	total  float64
 }
 
 // cornerInside reports whether a region corner lies inside the mesh, by its generalized winding number.
-func (d *decomposer) cornerInside(p cad.Vec3) bool {
+func (d *decomposer) cornerInside(p cadcore.Vec3) bool {
 	if p.X <= d.bb.Min.X || p.Y <= d.bb.Min.Y || p.Z <= d.bb.Min.Z || p.X >= d.bb.Max.X || p.Y >= d.bb.Max.Y || p.Z >= d.bb.Max.Z {
 		return false
 	}
@@ -55,13 +54,13 @@ func (d *decomposer) cornerInside(p cad.Vec3) bool {
 }
 
 // points returns the clipped surface's corners and the region corners inside the mesh, the points whose hull is the hull of the piece of the solid in the region.
-func (d *decomposer) points(polys [][]cad.Vec3, bmin, bmax cad.Vec3) []cad.Vec3 {
-	var pts []cad.Vec3
+func (d *decomposer) points(polys [][]cadcore.Vec3, bmin, bmax cadcore.Vec3) []cadcore.Vec3 {
+	var pts []cadcore.Vec3
 	for _, p := range polys {
 		pts = append(pts, p...)
 	}
 	for i := range 8 {
-		c := cad.Vec3{X: pick(i&1, bmin.X, bmax.X), Y: pick(i&2, bmin.Y, bmax.Y), Z: pick(i&4, bmin.Z, bmax.Z)}
+		c := cadcore.Vec3{X: pick(i&1, bmin.X, bmax.X), Y: pick(i&2, bmin.Y, bmax.Y), Z: pick(i&4, bmin.Z, bmax.Z)}
 		if d.cornerInside(c) {
 			pts = append(pts, c)
 		}
@@ -89,14 +88,14 @@ func (d *decomposer) finish(p *piece) bool {
 }
 
 // clipPoly returns the part of poly with coordinate a at most v (below) or at least v, or nil when that part has no area. Corners on the plane belong to both parts, and an edge is cut only where it passes from one side to the other.
-func clipPoly(poly []cad.Vec3, a int, v float64, below bool) []cad.Vec3 {
-	side := func(p cad.Vec3) float64 {
+func clipPoly(poly []cadcore.Vec3, a int, v float64, below bool) []cadcore.Vec3 {
+	side := func(p cadcore.Vec3) float64 {
 		if below {
 			return v - p.Axis(a)
 		}
 		return p.Axis(a) - v
 	}
-	var out []cad.Vec3
+	var out []cadcore.Vec3
 	for i, cur := range poly {
 		prev := poly[(i+len(poly)-1)%len(poly)]
 		sc, sp := side(cur), side(prev)
@@ -115,7 +114,7 @@ func clipPoly(poly []cad.Vec3, a int, v float64, below bool) []cad.Vec3 {
 	return out
 }
 
-func inPlane(poly []cad.Vec3, a int, v, eps float64) bool {
+func inPlane(poly []cadcore.Vec3, a int, v, eps float64) bool {
 	for _, q := range poly {
 		if math.Abs(q.Axis(a)-v) > eps {
 			return false
@@ -125,8 +124,8 @@ func inPlane(poly []cad.Vec3, a int, v, eps float64) bool {
 }
 
 // polyNormal returns the area-weighted normal of a planar polygon by Newell's method.
-func polyNormal(poly []cad.Vec3) cad.Vec3 {
-	var n cad.Vec3
+func polyNormal(poly []cadcore.Vec3) cadcore.Vec3 {
+	var n cadcore.Vec3
 	for i, c := range poly {
 		nx := poly[(i+1)%len(poly)]
 		n.X += (c.Y - nx.Y) * (c.Z + nx.Z)
@@ -229,26 +228,26 @@ func (d *decomposer) split(p *piece) (*piece, *piece, bool) {
 }
 
 // decompose cuts the solid tris enclose into at most maxPieces convex hulls.
-func decompose(tris [][3]cad.Vec3, maxPieces, res int) ([]Shape, error) {
-	bb := cad.EmptyBBox()
-	bvhTris := make([]cad.BVHTri, len(tris))
+func decompose(tris [][3]cadcore.Vec3, maxPieces, res int) ([]Shape, error) {
+	bb := cadcore.EmptyBBox()
+	bvhTris := make([]cadcore.BVHTri, len(tris))
 	for i, t := range tris {
-		tb := cad.EmptyBBox()
+		tb := cadcore.EmptyBBox()
 		for _, v := range t {
 			bb.Expand(v)
 			tb.Expand(v)
 		}
-		bvhTris[i] = cad.BVHTri{V: t, Normal: t[1].Sub(t[0]).Cross(t[2].Sub(t[0])).Norm(), Bounds: tb, Index: i}
+		bvhTris[i] = cadcore.BVHTri{V: t, Normal: t[1].Sub(t[0]).Cross(t[2].Sub(t[0])).Norm(), Bounds: tb, Index: i}
 	}
-	d := &decomposer{g: voxelize(tris, bb, res), bvh: cad.NewTriBVH(bvhTris), bb: bb, inside: map[cad.Vec3]bool{}}
+	d := &decomposer{g: voxelize(tris, bb, res), bvh: cadcore.NewTriBVH(bvhTris), bb: bb, inside: map[cadcore.Vec3]bool{}}
 	d.total = float64(d.g.count([3]int{}, d.g.n)) * d.g.voxelVolume()
 	if d.total == 0 {
 		return nil, ErrNoVolume
 	}
 	pad := d.g.cell
-	root := &piece{hi: d.g.n, boxMin: bb.Min.Sub(cad.Vec3{X: pad, Y: pad, Z: pad}), boxMax: bb.Max.Add(cad.Vec3{X: pad, Y: pad, Z: pad})}
+	root := &piece{hi: d.g.n, boxMin: bb.Min.Sub(cadcore.Vec3{X: pad, Y: pad, Z: pad}), boxMax: bb.Max.Add(cadcore.Vec3{X: pad, Y: pad, Z: pad})}
 	for _, t := range tris {
-		root.polys = append(root.polys, []cad.Vec3{t[0], t[1], t[2]})
+		root.polys = append(root.polys, []cadcore.Vec3{t[0], t[1], t[2]})
 	}
 	if !d.finish(root) {
 		return nil, ErrNoVolume
@@ -287,9 +286,9 @@ func decompose(tris [][3]cad.Vec3, maxPieces, res int) ([]Shape, error) {
 
 // merge joins, while any pair qualifies, the two pieces whose joint hull wastes the least volume, as long as that is under tol.
 func (d *decomposer) merge(pieces []*piece, tol float64) []*piece {
-	type bounds struct{ min, max cad.Vec3 }
+	type bounds struct{ min, max cadcore.Vec3 }
 	box := func(p *piece) bounds {
-		bb := cad.EmptyBBox()
+		bb := cadcore.EmptyBBox()
 		for _, v := range p.h.verts {
 			bb.Expand(v)
 		}

@@ -10,13 +10,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func makeTestBoxScene(t *testing.T, name, matName string, sx, sy, sz float64, color math3d.Vec4) *scene.Scene {
 	t.Helper()
-	pm, err := cad.Box(sx, sy, sz)
+	pm, err := cadcore.Box(sx, sy, sz)
 	if err != nil {
 		t.Fatalf("cad.Box(%s): %v", name, err)
 	}

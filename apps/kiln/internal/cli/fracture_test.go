@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 func TestFractureCLIGLBExportAndMetadata(t *testing.T) {
@@ -18,7 +17,7 @@ func TestFractureCLIGLBExportAndMetadata(t *testing.T) {
 	outPath := filepath.Join(dir, "crate-shattered.glb")
 
 	// 2x2x2 cube centered at origin (volume = 8 m^3).
-	box, err := cad.Box(2, 2, 2)
+	box, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}
@@ -95,19 +94,19 @@ func TestFractureCLIGLBExportAndMetadata(t *testing.T) {
 
 	hasInnerMat := false
 	for _, m := range doc.Materials {
-		if m.Name == cad.FractureInnerMaterialName {
+		if m.Name == cadcore.FractureInnerMaterialName {
 			hasInnerMat = true
 		}
 	}
 	if !hasInnerMat {
-		t.Errorf("GLB materials %+v missing %q", doc.Materials, cad.FractureInnerMaterialName)
+		t.Errorf("GLB materials %+v missing %q", doc.Materials, cadcore.FractureInnerMaterialName)
 	}
 }
 
 func TestFractureCLIImpactMarginExplodeAndOBJ(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "block.glb")
-	box, err := cad.Box(2, 2, 2)
+	box, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box: %v", err)
 	}

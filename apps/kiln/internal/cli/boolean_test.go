@@ -4,13 +4,12 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 func TestCLIBooleanDifferenceUnionIntersect(t *testing.T) {
@@ -18,13 +17,13 @@ func TestCLIBooleanDifferenceUnionIntersect(t *testing.T) {
 	basePath := filepath.Join(dir, "base.glb")
 	cutterPath := filepath.Join(dir, "cutter.glb")
 
-	base, err := cad.Box(2, 2, 2)
+	base, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box(base): %v", err)
 	}
 	writeCADPolyGLB(t, basePath, "base", base)
 
-	cutter, err := cad.Box(2, 2, 2)
+	cutter, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatalf("cad.Box(cutter): %v", err)
 	}
@@ -98,13 +97,13 @@ func TestCLIBooleanCutMaterialPlacementAndDeterminism(t *testing.T) {
 	basePath := filepath.Join(dir, "wall.glb")
 	cutterPath := filepath.Join(dir, "door.glb")
 
-	base, err := cad.Box(4, 3, 0.5)
+	base, err := cadcore.Box(4, 3, 0.5)
 	if err != nil {
 		t.Fatalf("cad.Box(wall): %v", err)
 	}
 	writeCADPolyGLB(t, basePath, "wall", base)
 
-	cutter, err := cad.Box(1, 2, 1)
+	cutter, err := cadcore.Box(1, 2, 1)
 	if err != nil {
 		t.Fatalf("cad.Box(door): %v", err)
 	}

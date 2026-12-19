@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
@@ -128,7 +128,7 @@ func defineDamage(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			opts.Impact = &cad.Vec3{X: float64(iv.X), Y: float64(iv.Y), Z: float64(iv.Z)}
+			opts.Impact = &cadcore.Vec3{X: float64(iv.X), Y: float64(iv.Y), Z: float64(iv.Z)}
 		}
 		if opts.Exports, err = parseExportEngines(export, author.DamageExportEngines); err != nil {
 			return err

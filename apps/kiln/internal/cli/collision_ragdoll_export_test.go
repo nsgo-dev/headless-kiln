@@ -18,40 +18,40 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 )
 
 // ragdollExportBack undoes an engine's axes and units, independently of the exporter: pos maps a position, quat a rotation and axis a rotation axis back into glTF's frame of the same bone, in metres.
 var ragdollExportBack = map[string]struct {
-	pos, axis func([3]float64) cad.Vec3
+	pos, axis func([3]float64) cadcore.Vec3
 	quat      func([4]float64) [4]float64
 	scale     float64
 }{
 	"unity": {
-		pos:   func(v [3]float64) cad.Vec3 { return cad.Vec3{X: -v[0], Y: v[1], Z: v[2]} },
-		axis:  func(v [3]float64) cad.Vec3 { return cad.Vec3{X: v[0], Y: -v[1], Z: -v[2]} },
+		pos:   func(v [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: -v[0], Y: v[1], Z: v[2]} },
+		axis:  func(v [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: v[0], Y: -v[1], Z: -v[2]} },
 		quat:  func(q [4]float64) [4]float64 { return [4]float64{q[0], -q[1], -q[2], q[3]} },
 		scale: 1,
 	},
 	"unreal": {
-		pos:   func(v [3]float64) cad.Vec3 { return cad.Vec3{X: v[0], Y: v[2], Z: v[1]} },
-		axis:  func(v [3]float64) cad.Vec3 { return cad.Vec3{X: -v[0], Y: -v[2], Z: -v[1]} },
+		pos:   func(v [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: v[0], Y: v[2], Z: v[1]} },
+		axis:  func(v [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: -v[0], Y: -v[2], Z: -v[1]} },
 		quat:  func(q [4]float64) [4]float64 { return [4]float64{-q[0], -q[2], -q[1], q[3]} },
 		scale: 100,
 	},
 	"godot": {
-		pos:   func(v [3]float64) cad.Vec3 { return cad.Vec3{X: v[0], Y: v[1], Z: v[2]} },
-		axis:  func(v [3]float64) cad.Vec3 { return cad.Vec3{X: v[0], Y: v[1], Z: v[2]} },
+		pos:   func(v [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]} },
+		axis:  func(v [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]} },
 		quat:  func(q [4]float64) [4]float64 { return q },
 		scale: 1,
 	},
 }
 
-func rv3(a [3]float64) cad.Vec3 { return cad.Vec3{X: a[0], Y: a[1], Z: a[2]} }
+func rv3(a [3]float64) cadcore.Vec3 { return cadcore.Vec3{X: a[0], Y: a[1], Z: a[2]} }
 
-func testQuatRotate(q [4]float64, v cad.Vec3) cad.Vec3 {
-	u := cad.Vec3{X: q[0], Y: q[1], Z: q[2]}
+func testQuatRotate(q [4]float64, v cadcore.Vec3) cadcore.Vec3 {
+	u := cadcore.Vec3{X: q[0], Y: q[1], Z: q[2]}
 	t := u.Cross(v).Scale(2)
 	return v.Add(t.Scale(q[3])).Add(u.Cross(t))
 }
@@ -153,7 +153,9 @@ func TestCollisionRagdollExport(t *testing.T) {
 				continue
 			}
 			br := rest[b.Bone]
-			world := func(local cad.Vec3) cad.Vec3 { return testQuatRotate(br.Rot, local.Scale(br.Scale)).Add(br.Pos) }
+			world := func(local cadcore.Vec3) cadcore.Vec3 {
+				return testQuatRotate(br.Rot, local.Scale(br.Scale)).Add(br.Pos)
+			}
 			if d := world(back.pos(sb.Center).Scale(1 / back.scale)).Sub(rv3(b.Center)).Len(); d > 1e-5 {
 				t.Errorf("%s %s center is %g m off", engine, b.Bone, d)
 			}

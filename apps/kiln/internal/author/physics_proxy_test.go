@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-func proxyBoxTris(minX, minY, minZ, maxX, maxY, maxZ float64) [][3]cad.Vec3 {
-	v := [8]cad.Vec3{
+func proxyBoxTris(minX, minY, minZ, maxX, maxY, maxZ float64) [][3]cadcore.Vec3 {
+	v := [8]cadcore.Vec3{
 		{X: minX, Y: minY, Z: minZ},
 		{X: maxX, Y: minY, Z: minZ},
 		{X: maxX, Y: maxY, Z: minZ},
@@ -32,29 +32,29 @@ func proxyBoxTris(minX, minY, minZ, maxX, maxY, maxZ float64) [][3]cad.Vec3 {
 		{0, 4, 7}, {0, 7, 3}, // -X
 		{1, 2, 6}, {1, 6, 5}, // +X
 	}
-	tris := make([][3]cad.Vec3, len(idx))
+	tris := make([][3]cadcore.Vec3, len(idx))
 	for i, t := range idx {
-		tris[i] = [3]cad.Vec3{v[t[0]], v[t[1]], v[t[2]]}
+		tris[i] = [3]cadcore.Vec3{v[t[0]], v[t[1]], v[t[2]]}
 	}
 	return tris
 }
 
 // proxyLShapeTris builds a concave L-shaped solid of two perpendicular arms:
 // [0,2]x[0,1]x[0,0.6] and [0,0.6]x[0,1]x[0.6,2].
-func proxyLShapeTris() [][3]cad.Vec3 {
-	var tris [][3]cad.Vec3
+func proxyLShapeTris() [][3]cadcore.Vec3 {
+	var tris [][3]cadcore.Vec3
 	tris = append(tris, proxyBoxTris(0, 0, 0, 2.0, 1.0, 0.6)...)
 	tris = append(tris, proxyBoxTris(0, 0, 0.6, 0.6, 1.0, 2.0)...)
 	return tris
 }
 
 // proxyUVSphereTris builds a high-vertex convex UV sphere for testing max-hull-verts decimation.
-func proxyUVSphereTris(radius float64, rings, segs int) [][3]cad.Vec3 {
-	var tris [][3]cad.Vec3
-	pt := func(r, s int) cad.Vec3 {
+func proxyUVSphereTris(radius float64, rings, segs int) [][3]cadcore.Vec3 {
+	var tris [][3]cadcore.Vec3
+	pt := func(r, s int) cadcore.Vec3 {
 		phi := math.Pi * float64(r) / float64(rings)
 		theta := 2 * math.Pi * float64(s%segs) / float64(segs)
-		return cad.Vec3{
+		return cadcore.Vec3{
 			X: radius * math.Sin(phi) * math.Cos(theta),
 			Y: radius * math.Cos(phi),
 			Z: radius * math.Sin(phi) * math.Sin(theta),
@@ -67,10 +67,10 @@ func proxyUVSphereTris(radius float64, rings, segs int) [][3]cad.Vec3 {
 			p10 := pt(r+1, s)
 			p11 := pt(r+1, s+1)
 			if r > 0 {
-				tris = append(tris, [3]cad.Vec3{p00, p01, p11})
+				tris = append(tris, [3]cadcore.Vec3{p00, p01, p11})
 			}
 			if r < rings-1 {
-				tris = append(tris, [3]cad.Vec3{p00, p11, p10})
+				tris = append(tris, [3]cadcore.Vec3{p00, p11, p10})
 			}
 		}
 	}

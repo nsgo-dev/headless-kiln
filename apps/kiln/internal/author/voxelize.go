@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -153,7 +153,7 @@ func VoxelizeBuilt(built *scenemodel.Built, opts VoxelizeOptions) (*VoxelizeResu
 
 	cell := longest / float64(opts.Resolution)
 	var dims [3]int
-	var origin cad.Vec3
+	var origin cadcore.Vec3
 	center := bb.Min.Add(bb.Max).Scale(0.5)
 	for a := range 3 {
 		dims[a] = max(1, int(math.Ceil(ext.Axis(a)/cell-1e-9)))
@@ -263,15 +263,15 @@ func EncodeVoxelGLB(built *scenemodel.Built) ([]byte, error) {
 // --- Colored triangle extraction ---
 
 type voxelInputTri struct {
-	v     [3]cad.Vec3
+	v     [3]cadcore.Vec3
 	col   [3][3]float64
 	uv    [3][2]float64
 	hasUV bool
 	tex   *image.NRGBA
 }
 
-func extractVoxelTriangles(built *scenemodel.Built) ([]voxelInputTri, cad.BBox) {
-	bb := cad.EmptyBBox()
+func extractVoxelTriangles(built *scenemodel.Built) ([]voxelInputTri, cadcore.BBox) {
+	bb := cadcore.EmptyBBox()
 	var tris []voxelInputTri
 
 	for _, d := range built.Drawables {
@@ -299,11 +299,11 @@ func extractVoxelTriangles(built *scenemodel.Built) ([]voxelInputTri, cad.BBox) 
 				tex = imageToNRGBA(p.Material.BaseColorTexture.Image)
 			}
 
-			wPos := make([]cad.Vec3, nVerts)
+			wPos := make([]cadcore.Vec3, nVerts)
 			vCol := make([][3]float64, nVerts)
 			for i := range nVerts {
 				wp := wm.TransformPoint(m.Positions[i])
-				pt := cad.Vec3{X: float64(wp.X), Y: float64(wp.Y), Z: float64(wp.Z)}
+				pt := cadcore.Vec3{X: float64(wp.X), Y: float64(wp.Y), Z: float64(wp.Z)}
 				wPos[i] = pt
 				bb.Expand(pt)
 
@@ -335,7 +335,7 @@ func extractVoxelTriangles(built *scenemodel.Built) ([]voxelInputTri, cad.BBox) 
 					return
 				}
 				vt := voxelInputTri{
-					v:     [3]cad.Vec3{wPos[i0], wPos[i1], wPos[i2]},
+					v:     [3]cadcore.Vec3{wPos[i0], wPos[i1], wPos[i2]},
 					col:   [3][3]float64{vCol[i0], vCol[i1], vCol[i2]},
 					hasUV: hasUV,
 					tex:   tex,
@@ -381,7 +381,7 @@ type voxelRGB struct {
 
 type voxelArtGrid struct {
 	dims          [3]int
-	origin        cad.Vec3
+	origin        cadcore.Vec3
 	cell          float64
 	occ           []bool
 	surface       []bool
@@ -392,7 +392,7 @@ type voxelArtGrid struct {
 	interiorCount int
 }
 
-func newVoxelArtGrid(dims [3]int, origin cad.Vec3, cell float64) *voxelArtGrid {
+func newVoxelArtGrid(dims [3]int, origin cadcore.Vec3, cell float64) *voxelArtGrid {
 	total := dims[0] * dims[1] * dims[2]
 	dist := make([]float64, total)
 	for i := range dist {
@@ -421,8 +421,8 @@ func (g *voxelArtGrid) isOccupied(i, j, k int) bool {
 	return g.occ[g.idx(i, j, k)]
 }
 
-func (g *voxelArtGrid) center(i, j, k int) cad.Vec3 {
-	return cad.Vec3{
+func (g *voxelArtGrid) center(i, j, k int) cadcore.Vec3 {
+	return cadcore.Vec3{
 		X: g.origin.X + (float64(i)+0.5)*g.cell,
 		Y: g.origin.Y + (float64(j)+0.5)*g.cell,
 		Z: g.origin.Z + (float64(k)+0.5)*g.cell,
@@ -521,7 +521,7 @@ func voxelSRGBToLinear(c float64) float64 {
 }
 
 // triOverlapsCube runs the Akenine-Möller 13-axis SAT triangle-cube overlap test.
-func triOverlapsCube(a, b, c, center cad.Vec3, h float64) bool {
+func triOverlapsCube(a, b, c, center cadcore.Vec3, h float64) bool {
 	v0 := a.Sub(center)
 	v1 := b.Sub(center)
 	v2 := c.Sub(center)
@@ -542,7 +542,7 @@ func triOverlapsCube(a, b, c, center cad.Vec3, h float64) bool {
 	e2 := v0.Sub(v2)
 
 	// 9 edge x box-axis cross products.
-	edges := [3]cad.Vec3{e0, e1, e2}
+	edges := [3]cadcore.Vec3{e0, e1, e2}
 	for _, e := range edges {
 		// X x e = (0, -e.Z, e.Y)
 		ax, ay, az := 0.0, -e.Z, e.Y
@@ -586,7 +586,7 @@ func triOverlapsCube(a, b, c, center cad.Vec3, h float64) bool {
 }
 
 // closestPointOnTriangleBary computes the closest point on triangle (a, b, c) to p and its barycentric coordinates.
-func closestPointOnTriangleBary(p, a, b, c cad.Vec3) (cad.Vec3, float64, float64, float64) {
+func closestPointOnTriangleBary(p, a, b, c cadcore.Vec3) (cadcore.Vec3, float64, float64, float64) {
 	ab := b.Sub(a)
 	ac := c.Sub(a)
 	ap := p.Sub(a)
@@ -1045,8 +1045,8 @@ func buildVoxelMesh(g *voxelArtGrid, palette []voxelRGB, greedy, bakedAO bool) (
 	outputQuads := 0
 
 	emitQuad := func(dir voxelFaceDir, planeCoord, u0, v0, w, h int, cell faceMaskCell) {
-		var p00, p10, p11, p01 cad.Vec3
-		setCorner := func(dst *cad.Vec3, cu, cv int) {
+		var p00, p10, p11, p01 cadcore.Vec3
+		setCorner := func(dst *cadcore.Vec3, cu, cv int) {
 			dst.SetAxis(dir.axis, g.origin.Axis(dir.axis)+float64(planeCoord)*g.cell)
 			dst.SetAxis(dir.uAxis, g.origin.Axis(dir.uAxis)+float64(cu)*g.cell)
 			dst.SetAxis(dir.vAxis, g.origin.Axis(dir.vAxis)+float64(cv)*g.cell)
@@ -1254,8 +1254,8 @@ func computeFaceCornerAO(g *voxelArtGrid, nb [3]int, uAxis, vAxis int) [4]uint8 
 	}
 }
 
-func voxelOccupiedBounds(g *voxelArtGrid) cad.BBox {
-	bb := cad.EmptyBBox()
+func voxelOccupiedBounds(g *voxelArtGrid) cadcore.BBox {
+	bb := cadcore.EmptyBBox()
 	nx, ny, nz := g.dims[0], g.dims[1], g.dims[2]
 	for k := range nz {
 		for j := range ny {
@@ -1263,12 +1263,12 @@ func voxelOccupiedBounds(g *voxelArtGrid) cad.BBox {
 				if !g.occ[g.idx(i, j, k)] {
 					continue
 				}
-				minPt := cad.Vec3{
+				minPt := cadcore.Vec3{
 					X: g.origin.X + float64(i)*g.cell,
 					Y: g.origin.Y + float64(j)*g.cell,
 					Z: g.origin.Z + float64(k)*g.cell,
 				}
-				maxPt := cad.Vec3{
+				maxPt := cadcore.Vec3{
 					X: minPt.X + g.cell,
 					Y: minPt.Y + g.cell,
 					Z: minPt.Z + g.cell,

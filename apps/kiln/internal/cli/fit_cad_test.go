@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -119,11 +120,11 @@ parts:
 			t.Errorf("spliced CAD file lost %q:\n%s", keep, written1)
 		}
 	}
-	parsed, ds := cad.Parse(out1, written1)
+	parsed, ds := cadcore.Parse(out1, written1)
 	if len(ds) > 0 {
 		t.Fatalf("reparse fitted CAD: %v", ds)
 	}
-	if _, ds := cad.Compile(parsed); len(ds) > 0 {
+	if _, ds := cadcompile.Compile(parsed); len(ds) > 0 {
 		t.Fatalf("recompile fitted CAD: %v", ds)
 	}
 

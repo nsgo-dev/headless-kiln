@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
@@ -125,13 +125,13 @@ func defineDestruct(a *app, fs *flag.FlagSet) func(args []string) error {
 			innerRoughPtr = &r
 		}
 
-		var impactPt *cad.Vec3
+		var impactPt *cadcore.Vec3
 		if strings.TrimSpace(impactStr) != "" {
 			iv, err := parseVec3Flag("-impact", impactStr)
 			if err != nil {
 				return err
 			}
-			v := cad.Vec3{X: float64(iv.X), Y: float64(iv.Y), Z: float64(iv.Z)}
+			v := cadcore.Vec3{X: float64(iv.X), Y: float64(iv.Y), Z: float64(iv.Z)}
 			impactPt = &v
 		}
 

@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -135,18 +135,18 @@ type cadOverrides struct {
 }
 
 // apply overrides doc's params for the CAD file at path and returns the diagnostics of names it does not declare.
-func (o cadOverrides) apply(doc *cad.Doc, path string) []diag.Diagnostic {
+func (o cadOverrides) apply(doc *cadcore.Doc, path string) []diag.Diagnostic {
 	if len(o.values) == 0 {
 		return nil
 	}
 	if o.file == "" {
-		ds := cad.OverrideParams(doc, o.values, path, "")
+		ds := cadcore.OverrideParams(doc, o.values, path, "")
 		for i := range ds {
 			ds[i].Message = "-param: " + ds[i].Message
 		}
 		return ds
 	}
-	ds := cad.OverrideParams(doc, o.values, o.file, o.field)
+	ds := cadcore.OverrideParams(doc, o.values, o.file, o.field)
 	if o.raw != nil {
 		for i := range ds {
 			ds[i].Line, ds[i].Column = loaderr.FindField(o.raw, ds[i].Field)

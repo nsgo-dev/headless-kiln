@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -72,7 +72,7 @@ func (h *animClothIntersect) measure(m scene.WorldMesh, frame int, at time.Durat
 	h.record(pairs, hits, frame, at)
 }
 
-func (h *animClothIntersect) record(pairs int, hits []cad.FaceCrossing, frame int, at time.Duration) {
+func (h *animClothIntersect) record(pairs int, hits []cadcore.FaceCrossing, frame int, at time.Duration) {
 	if pairs == 0 {
 		return
 	}
@@ -126,20 +126,20 @@ type animPop struct {
 type animFrameMesh struct {
 	id       string
 	m        scene.WorldMesh
-	lo, hi   cad.Vec3
+	lo, hi   cadcore.Vec3
 	low      int // index of the lowest vertex
 	moved    bool
-	spatial  *cad.SpatialMesh
+	spatial  *cadcore.SpatialMesh
 	restSize float64
 }
 
 func newAnimFrameMesh(m scene.WorldMesh) *animFrameMesh {
 	f := &animFrameMesh{id: m.Object, m: m}
 	inf := math.Inf(1)
-	f.lo, f.hi = cad.Vec3{X: inf, Y: inf, Z: inf}, cad.Vec3{X: -inf, Y: -inf, Z: -inf}
+	f.lo, f.hi = cadcore.Vec3{X: inf, Y: inf, Z: inf}, cadcore.Vec3{X: -inf, Y: -inf, Z: -inf}
 	for i, v := range m.Verts {
-		f.lo = cad.Vec3{X: min(f.lo.X, v[0]), Y: min(f.lo.Y, v[1]), Z: min(f.lo.Z, v[2])}
-		f.hi = cad.Vec3{X: max(f.hi.X, v[0]), Y: max(f.hi.Y, v[1]), Z: max(f.hi.Z, v[2])}
+		f.lo = cadcore.Vec3{X: min(f.lo.X, v[0]), Y: min(f.lo.Y, v[1]), Z: min(f.lo.Z, v[2])}
+		f.hi = cadcore.Vec3{X: max(f.hi.X, v[0]), Y: max(f.hi.Y, v[1]), Z: max(f.hi.Z, v[2])}
 		if v[1] < m.Verts[f.low][1] {
 			f.low = i
 		}
@@ -147,9 +147,9 @@ func newAnimFrameMesh(m scene.WorldMesh) *animFrameMesh {
 	return f
 }
 
-func (f *animFrameMesh) mesh() *cad.SpatialMesh {
+func (f *animFrameMesh) mesh() *cadcore.SpatialMesh {
 	if f.spatial == nil {
-		f.spatial = cad.NewSpatialMesh(toPolyMesh(f.m))
+		f.spatial = cadcore.NewSpatialMesh(toPolyMesh(f.m))
 	}
 	return f.spatial
 }
@@ -161,7 +161,7 @@ func (f *animFrameMesh) overlaps(g *animFrameMesh) bool {
 }
 
 // Outside the named mesh no surface supports the vertex. In particular, never fall back to a phantom plane at the edge of a bridge.
-func groundGap(surface *cad.SpatialMesh, v [3]float64) float64 {
+func groundGap(surface *cadcore.SpatialMesh, v [3]float64) float64 {
 	if surface == nil {
 		return v[1]
 	}
@@ -172,7 +172,7 @@ func groundGap(surface *cad.SpatialMesh, v [3]float64) float64 {
 	return v[1] - y
 }
 
-func (f *animFrameMesh) groundContact(surface *cad.SpatialMesh) (int, float64) {
+func (f *animFrameMesh) groundContact(surface *cadcore.SpatialMesh) (int, float64) {
 	if surface == nil {
 		return f.low, f.lo.Y
 	}
@@ -241,7 +241,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 		rest[f.id] = f
 		order = append(order, f.id)
 	}
-	var surface *cad.SpatialMesh
+	var surface *cadcore.SpatialMesh
 	var support rigidPlatform
 	if platform != "" {
 		ground = platform
@@ -288,7 +288,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 	restHit := map[pairKey]bool{}
 	for i, a := range order {
 		for _, b := range order[i+1:] {
-			if fa, fb := rest[a], rest[b]; fa.overlaps(fb) && cad.QueryPair(fa.mesh(), fb.mesh(), contactTol, 0).State == cad.ContactIntersecting {
+			if fa, fb := rest[a], rest[b]; fa.overlaps(fb) && cadcore.QueryPair(fa.mesh(), fb.mesh(), contactTol, 0).State == cadcore.ContactIntersecting {
 				restHit[pairKey{a, b}] = true
 			}
 		}
@@ -316,7 +316,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 		frames []int
 		depth  float64
 		frame  int
-		point  cad.Vec3
+		point  cadcore.Vec3
 	}
 	hits := map[pairKey]*hit{}
 	var hitOrder []pairKey
@@ -400,8 +400,8 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 				if fb == nil || (!fa.moved && !fb.moved) || restHit[k] || !fa.overlaps(fb) || related(a, b) {
 					continue
 				}
-				q := cad.QueryPair(fa.mesh(), fb.mesh(), contactTol, 0)
-				if q.State != cad.ContactIntersecting {
+				q := cadcore.QueryPair(fa.mesh(), fb.mesh(), contactTol, 0)
+				if q.State != cadcore.ContactIntersecting {
 					continue
 				}
 				h := hits[k]
@@ -448,7 +448,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 				h.frames = append(h.frames, n)
 				if -gap > h.depth {
 					world := worldVerts[vertex]
-					h.depth, h.frame, h.point = -gap, n, cad.Vec3{X: world[0], Y: world[1], Z: world[2]}
+					h.depth, h.frame, h.point = -gap, n, cadcore.Vec3{X: world[0], Y: world[1], Z: world[2]}
 				}
 			}
 			// Planted vertices that drift.
@@ -652,7 +652,7 @@ func measureClothInterval(c *anim.Clip, sc *scene.Scene, hits map[string]*animCl
 	}
 	// At each tick compare both current meshes, even when only one sheet stepped.
 	sample := func(t time.Duration) {
-		meshes := make([]*cad.PolyMesh, len(sc.Built.ClothList))
+		meshes := make([]*cadcore.PolyMesh, len(sc.Built.ClothList))
 		for i, sheet := range sc.Built.ClothList {
 			m := scene.ClothWorldMesh(sheet)
 			if len(m.Tris) == 0 {

@@ -1,16 +1,15 @@
 package collision
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // lBracket is an L-shaped prism: two 2 x 0.5 arms joined at the origin, 1 deep.
-func lBracket(t *testing.T) [][3]cad.Vec3 {
+func lBracket(t *testing.T) [][3]cadcore.Vec3 {
 	t.Helper()
-	m, err := cad.Extrude2D([]cad.Vec2{{X: 0, Y: 0}, {X: 2, Y: 0}, {X: 2, Y: 0.5}, {X: 0.5, Y: 0.5}, {X: 0.5, Y: 2}, {X: 0, Y: 2}}, nil, 1)
+	m, err := cadcore.Extrude2D([]cadcore.Vec2{{X: 0, Y: 0}, {X: 2, Y: 0}, {X: 2, Y: 0.5}, {X: 0.5, Y: 0.5}, {X: 0.5, Y: 2}, {X: 0, Y: 2}}, nil, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,28 +17,28 @@ func lBracket(t *testing.T) [][3]cad.Vec3 {
 }
 
 // cup is an open-topped cylinder cup: outer radius 1, wall 0.1, base 0.15, 1.5 tall.
-func cup(t *testing.T) [][3]cad.Vec3 {
+func cup(t *testing.T) [][3]cadcore.Vec3 {
 	t.Helper()
-	m, err := cad.Revolve([]cad.Vec2{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: 1.5}, {X: 0.9, Y: 1.5}, {X: 0.9, Y: 0.15}, {X: 0, Y: 0.15}}, 32, 0)
+	m, err := cadcore.Revolve([]cadcore.Vec2{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: 1.5}, {X: 0.9, Y: 1.5}, {X: 0.9, Y: 0.15}, {X: 0, Y: 0.15}}, 32, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return m.Triangles()
 }
 
-func cube(c cad.Vec3, h float64) [][3]cad.Vec3 {
-	s := Shape{Kind: Box, Center: c, Axes: [3]cad.Vec3{{X: 1}, {Y: 1}, {Z: 1}}, Half: cad.Vec3{X: h, Y: h, Z: h}}
+func cube(c cadcore.Vec3, h float64) [][3]cadcore.Vec3 {
+	s := Shape{Kind: Box, Center: c, Axes: [3]cadcore.Vec3{{X: 1}, {Y: 1}, {Z: 1}}, Half: cadcore.Vec3{X: h, Y: h, Z: h}}
 	v, tr := s.Mesh()
-	out := make([][3]cad.Vec3, len(tr))
+	out := make([][3]cadcore.Vec3, len(tr))
 	for i, t := range tr {
-		out[i] = [3]cad.Vec3{v[t[0]], v[t[1]], v[t[2]]}
+		out[i] = [3]cadcore.Vec3{v[t[0]], v[t[1]], v[t[2]]}
 	}
 	return out
 }
 
 func TestVoxelizeVolume(t *testing.T) {
 	tris := lBracket(t)
-	bb := cad.EmptyBBox()
+	bb := cadcore.EmptyBBox()
 	for _, tr := range tris {
 		for _, v := range tr {
 			bb.Expand(v)
@@ -54,13 +53,13 @@ func TestVoxelizeVolume(t *testing.T) {
 
 func TestFitShapes(t *testing.T) {
 	// A unit cube turned 30 degrees about Y and lifted.
-	rot := func(p cad.Vec3) cad.Vec3 {
+	rot := func(p cadcore.Vec3) cadcore.Vec3 {
 		c, s := math.Cos(math.Pi/6), math.Sin(math.Pi/6)
-		return cad.Vec3{X: c*p.X + s*p.Z, Y: p.Y + 3, Z: -s*p.X + c*p.Z}
+		return cadcore.Vec3{X: c*p.X + s*p.Z, Y: p.Y + 3, Z: -s*p.X + c*p.Z}
 	}
-	var tris [][3]cad.Vec3
-	for _, tr := range cube(cad.Vec3{}, 0.5) {
-		tris = append(tris, [3]cad.Vec3{rot(tr[0]), rot(tr[1]), rot(tr[2])})
+	var tris [][3]cadcore.Vec3
+	for _, tr := range cube(cadcore.Vec3{}, 0.5) {
+		tris = append(tris, [3]cadcore.Vec3{rot(tr[0]), rot(tr[1]), rot(tr[2])})
 	}
 	for _, mode := range []string{"hull", "box", "capsule"} {
 		m, err := ParseMode(mode)
@@ -89,7 +88,7 @@ func TestFitShapes(t *testing.T) {
 			if s.Radius < math.Sqrt2/2-1e-9 || s.Radius > math.Sqrt2/2+1e-6 {
 				t.Errorf("capsule radius = %g, want %g", s.Radius, math.Sqrt2/2)
 			}
-			if c := s.Center.Sub(cad.Vec3{Y: 3}).Len(); c > 1e-9 {
+			if c := s.Center.Sub(cadcore.Vec3{Y: 3}).Len(); c > 1e-9 {
 				t.Errorf("capsule centre is %g off the cube's", c)
 			}
 		}
@@ -168,7 +167,7 @@ func TestDecomposeIsDeterministic(t *testing.T) {
 }
 
 func TestDecomposeConvexIsOnePiece(t *testing.T) {
-	shapes, err := Fit(cube(cad.Vec3{X: 1}, 0.5), Mode{Kind: "decompose", Pieces: 8})
+	shapes, err := Fit(cube(cadcore.Vec3{X: 1}, 0.5), Mode{Kind: "decompose", Pieces: 8})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,12 +178,12 @@ func TestDecomposeConvexIsOnePiece(t *testing.T) {
 
 func TestCapHullKeepsLimit(t *testing.T) {
 	// A fine sphere has far more than 256 hull corners.
-	var pts []cad.Vec3
+	var pts []cadcore.Vec3
 	for i := range 40 {
 		th := math.Pi * (float64(i) + 0.5) / 40
 		for j := range 40 {
 			ph := 2 * math.Pi * float64(j) / 40
-			pts = append(pts, cad.Vec3{X: math.Sin(th) * math.Cos(ph), Y: math.Cos(th), Z: math.Sin(th) * math.Sin(ph)})
+			pts = append(pts, cadcore.Vec3{X: math.Sin(th) * math.Cos(ph), Y: math.Cos(th), Z: math.Sin(th) * math.Sin(ph)})
 		}
 	}
 	h, err := makeHull(pts)

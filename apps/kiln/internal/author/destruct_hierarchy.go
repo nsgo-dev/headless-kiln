@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -44,7 +44,7 @@ type DestructAnchor struct {
 	HasBelow bool
 	// Node anchors chunks overlapping the named node of the source model, whose world bounds NodeBounds holds.
 	Node       string
-	NodeBounds *cad.BBox
+	NodeBounds *cadcore.BBox
 }
 
 // ParseDestructAnchor parses ground, y<h or node=<name>.
@@ -98,13 +98,13 @@ type destructLooks struct {
 
 // destructPiece is one chunk of the hierarchy; pieces are ordered level by level, children after their parent and in parent order.
 type destructPiece struct {
-	shard    cad.FractureShard
+	shard    cadcore.FractureShard
 	name     string
 	level    int
 	parent   int
 	children []int
-	nodePos  cad.Vec3
-	expDir   cad.Vec3
+	nodePos  cadcore.Vec3
+	expDir   cadcore.Vec3
 	anchored bool
 	cut      []destructCutTri
 	nbrs     []DestructNeighbour
@@ -149,8 +149,8 @@ func destructLevelSeed(seed int64, level, parent int) int64 {
 }
 
 // fractureDestructLevels fractures m with cad.Fracture, then every chunk of each level again for the next.
-func fractureDestructLevels(m *cad.PolyMesh, opts DestructKitOptions, pieces []int) ([]destructPiece, *cad.FractureResult, error) {
-	fres, err := cad.Fracture(m, cad.FractureOptions{
+func fractureDestructLevels(m *cadcore.PolyMesh, opts DestructKitOptions, pieces []int) ([]destructPiece, *cadcore.FractureResult, error) {
+	fres, err := cadcore.Fracture(m, cadcore.FractureOptions{
 		Pieces:        pieces[0],
 		Seed:          opts.Seed,
 		Impact:        opts.Impact,
@@ -170,7 +170,7 @@ func fractureDestructLevels(m *cad.PolyMesh, opts DestructKitOptions, pieces []i
 		for pi := start; pi < end; pi++ {
 			src := out[pi].shard.Mesh.Clone()
 			src.Translate(out[pi].shard.CenterOfMass)
-			sub, err := cad.Fracture(src, cad.FractureOptions{
+			sub, err := cadcore.Fracture(src, cadcore.FractureOptions{
 				Pieces:        pieces[level-1],
 				Seed:          destructLevelSeed(opts.Seed, level, pi),
 				InnerMaterial: DestructInnerMaterialName,
@@ -188,7 +188,7 @@ func fractureDestructLevels(m *cad.PolyMesh, opts DestructKitOptions, pieces []i
 	return out, fres, nil
 }
 
-func buildDestructHierarchy(m *cad.PolyMesh, opts DestructKitOptions, looks destructLooks) (*DestructKitResult, error) {
+func buildDestructHierarchy(m *cadcore.PolyMesh, opts DestructKitOptions, looks destructLooks) (*DestructKitResult, error) {
 	pieces, err := destructLevelPieces(opts)
 	if err != nil {
 		return nil, err
@@ -378,7 +378,7 @@ func buildDestructHierarchy(m *cad.PolyMesh, opts DestructKitOptions, looks dest
 }
 
 // anchorDestructPieces marks the first-level chunks a matches, then hands the mark down to their descendants.
-func anchorDestructPieces(ps []destructPiece, a *DestructAnchor, intact cad.BBox, diag float64) {
+func anchorDestructPieces(ps []destructPiece, a *DestructAnchor, intact cadcore.BBox, diag float64) {
 	if a == nil {
 		return
 	}
@@ -407,14 +407,14 @@ func anchorDestructPieces(ps []destructPiece, a *DestructAnchor, intact cad.BBox
 
 // destructCutTri is one world-space triangle of a chunk's interior cut faces, with its plane n·p = d.
 type destructCutTri struct {
-	v      [3]cad.Vec3
-	n      cad.Vec3
+	v      [3]cadcore.Vec3
+	n      cadcore.Vec3
 	d      float64
-	lo, hi cad.Vec3
+	lo, hi cadcore.Vec3
 }
 
-func destructCutTriangles(sh cad.FractureShard) []destructCutTri {
-	inner := cad.NewPolyMesh()
+func destructCutTriangles(sh cadcore.FractureShard) []destructCutTri {
+	inner := cadcore.NewPolyMesh()
 	inner.Verts = sh.Mesh.Verts
 	for _, f := range sh.Mesh.Faces {
 		if f.Material == DestructInnerMaterialName {
@@ -433,8 +433,8 @@ func destructCutTriangles(sh cad.FractureShard) []destructCutTri {
 		n = n.Norm()
 		c := destructCutTri{v: t, n: n, d: n.Dot(t[0]), lo: t[0], hi: t[0]}
 		for _, p := range t[1:] {
-			c.lo = cad.Vec3{X: min(c.lo.X, p.X), Y: min(c.lo.Y, p.Y), Z: min(c.lo.Z, p.Z)}
-			c.hi = cad.Vec3{X: max(c.hi.X, p.X), Y: max(c.hi.Y, p.Y), Z: max(c.hi.Z, p.Z)}
+			c.lo = cadcore.Vec3{X: min(c.lo.X, p.X), Y: min(c.lo.Y, p.Y), Z: min(c.lo.Z, p.Z)}
+			c.hi = cadcore.Vec3{X: max(c.hi.X, p.X), Y: max(c.hi.Y, p.Y), Z: max(c.hi.Z, p.Z)}
 		}
 		out = append(out, c)
 	}
@@ -473,9 +473,9 @@ func connectDestructPieces(ps []destructPiece, diag, stress, fixed float64) {
 	}
 }
 
-func destructSharedArea(as, bs []destructCutTri, tol float64) (float64, cad.Vec3) {
+func destructSharedArea(as, bs []destructCutTri, tol float64) (float64, cadcore.Vec3) {
 	var area float64
-	var weighted cad.Vec3
+	var weighted cadcore.Vec3
 	for i := range as {
 		a := &as[i]
 		for j := range bs {
@@ -494,16 +494,16 @@ func destructSharedArea(as, bs []destructCutTri, tol float64) (float64, cad.Vec3
 		}
 	}
 	if area <= 0 {
-		return 0, cad.Vec3{}
+		return 0, cadcore.Vec3{}
 	}
 	return area, weighted.Scale(1 / area)
 }
 
 // destructTriOverlap returns the area and centroid of the overlap of two coplanar triangles, clipping a by b in a's plane.
-func destructTriOverlap(a, b *destructCutTri) (float64, cad.Vec3) {
+func destructTriOverlap(a, b *destructCutTri) (float64, cadcore.Vec3) {
 	u, v := planarUVBasis(a.n)
 	o := a.v[0]
-	to2 := func(p cad.Vec3) [2]float64 { d := p.Sub(o); return [2]float64{d.Dot(u), d.Dot(v)} }
+	to2 := func(p cadcore.Vec3) [2]float64 { d := p.Sub(o); return [2]float64{d.Dot(u), d.Dot(v)} }
 	subject := [][2]float64{to2(a.v[0]), to2(a.v[1]), to2(a.v[2])}
 	clip := [][2]float64{to2(b.v[0]), to2(b.v[1]), to2(b.v[2])}
 	if polyArea2(subject) < 0 {
@@ -536,11 +536,11 @@ func destructTriOverlap(a, b *destructCutTri) (float64, cad.Vec3) {
 		poly = next
 	}
 	if len(poly) < 3 {
-		return 0, cad.Vec3{}
+		return 0, cadcore.Vec3{}
 	}
 	a2 := polyArea2(poly)
 	if a2 <= 0 {
-		return 0, cad.Vec3{}
+		return 0, cadcore.Vec3{}
 	}
 	var cx, cy float64
 	for i := range poly {
@@ -565,7 +565,7 @@ func polyArea2(p [][2]float64) float64 {
 }
 
 // buildHierarchyDestructScene lays the chunks out as nodes under one root named after the prop: each chunk under its parent, and only the deepest level drawing, so a parent draws as its children. rest places every chunk at its center of mass; otherwise the exploded node positions are used.
-func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest bool, uvOrigin cad.Vec3, uvScale float64) *scene.Scene {
+func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest bool, uvOrigin cadcore.Vec3, uvScale float64) *scene.Scene {
 	const (
 		outerMatID uint32 = 1
 		innerMatID uint32 = 2
@@ -578,7 +578,7 @@ func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest b
 	var drawables []*scenemodel.Drawable
 	matNames := map[uint32]string{}
 	var meshID uint32
-	pos := func(i int) cad.Vec3 {
+	pos := func(i int) cadcore.Vec3 {
 		if rest {
 			return ps[i].shard.CenterOfMass
 		}
@@ -626,16 +626,16 @@ func buildHierarchyDestructScene(looks destructLooks, ps []destructPiece, rest b
 }
 
 // destructNodeBounds returns the world bounds of the triangles drawn by every node named name, and their descendants, in the model at path.
-func destructNodeBounds(path, name string) (cad.BBox, error) {
+func destructNodeBounds(path, name string) (cadcore.BBox, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return cad.BBox{}, err
+		return cadcore.BBox{}, err
 	}
 	sc, _, err := scene.LoadModelFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), scene.ImportOptions{})
 	if err != nil {
-		return cad.BBox{}, err
+		return cadcore.BBox{}, err
 	}
-	lo := cad.Vec3{X: math.Inf(1), Y: math.Inf(1), Z: math.Inf(1)}
+	lo := cadcore.Vec3{X: math.Inf(1), Y: math.Inf(1), Z: math.Inf(1)}
 	hi := lo.Neg()
 	found := false
 	for _, d := range sc.Built.Drawables {
@@ -657,13 +657,13 @@ func destructNodeBounds(path, name string) (cad.BBox, error) {
 			for _, v := range p.Mesh.Positions {
 				q := w.TransformPoint(v)
 				found = true
-				lo = cad.Vec3{X: min(lo.X, float64(q.X)), Y: min(lo.Y, float64(q.Y)), Z: min(lo.Z, float64(q.Z))}
-				hi = cad.Vec3{X: max(hi.X, float64(q.X)), Y: max(hi.Y, float64(q.Y)), Z: max(hi.Z, float64(q.Z))}
+				lo = cadcore.Vec3{X: min(lo.X, float64(q.X)), Y: min(lo.Y, float64(q.Y)), Z: min(lo.Z, float64(q.Z))}
+				hi = cadcore.Vec3{X: max(hi.X, float64(q.X)), Y: max(hi.Y, float64(q.Y)), Z: max(hi.Z, float64(q.Z))}
 			}
 		}
 	}
 	if !found {
-		return cad.BBox{}, fmt.Errorf("destruct: anchor node %q draws nothing in %s", name, path)
+		return cadcore.BBox{}, fmt.Errorf("destruct: anchor node %q draws nothing in %s", name, path)
 	}
-	return cad.BBox{Min: lo, Max: hi}, nil
+	return cadcore.BBox{Min: lo, Max: hi}, nil
 }

@@ -16,7 +16,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -270,7 +271,7 @@ func checkSceneWithEnv(env *sourceEnv, entryPath string, opts CheckOptions) (*Ch
 			ds = append(ds, scene.CheckBudget(sc, opts.Budget)...)
 		}
 		if opts.MinClearance > 0 || opts.MinWall > 0 {
-			loc := func(object string, _ cad.Vec3) (string, int, int) { return sc.Locate(object, "") }
+			loc := func(object string, _ cadcore.Vec3) (string, int, int) { return sc.Locate(object, "") }
 			ds = append(ds, SpatialFindings(entryPath, SpatialParts(sc), loc, SpatialOptions{
 				MinClearance: opts.MinClearance,
 				MinWall:      opts.MinWall,
@@ -308,7 +309,7 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 			res.Dependencies = env.tracker.list()
 			return res, rerr
 		}
-		var asm *cad.CompiledAssembly
+		var asm *cadcompile.CompiledAssembly
 		sc, asm, ds, err = compileCADWithEnv(env, entryPath, raw, opts.Params, "", "", nil)
 		if err != nil {
 			res.Dependencies = env.tracker.list()
@@ -316,7 +317,7 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 		}
 		if asm != nil {
 			units = asm.Units
-			loc = func(object string, _ cad.Vec3) (string, int, int) {
+			loc = func(object string, _ cadcore.Vec3) (string, int, int) {
 				for _, p := range asm.Parts {
 					if p.Name == object {
 						return "", p.Span.Line, p.Span.Col
@@ -343,7 +344,7 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 		}
 		if cs != nil {
 			sc = cs.Scene
-			loc = func(_ string, at cad.Vec3) (string, int, int) {
+			loc = func(_ string, at cadcore.Vec3) (string, int, int) {
 				near := cs.Field.NearestPrimitives([3]float64{at.X, at.Y, at.Z}, 1)
 				if len(near) == 0 {
 					return "", 0, 0
@@ -385,7 +386,7 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 			return res, err
 		}
 		if sc != nil && doc != nil {
-			loc = func(object string, _ cad.Vec3) (string, int, int) {
+			loc = func(object string, _ cadcore.Vec3) (string, int, int) {
 				id, _, _ := strings.Cut(object, "/")
 				for i, p := range doc.Parts {
 					if p.ID == id {

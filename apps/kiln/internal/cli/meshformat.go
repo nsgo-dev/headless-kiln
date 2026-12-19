@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -263,9 +263,9 @@ func withFeatureSurfaces(b *scenemodel.Built, hints map[*scenemodel.Drawable]sce
 
 // drawableCylinders recognises cylinders on d's parts in mesh coordinates and refits each exactly to the triangles that face away from or toward its axis within one facet's turn of it.
 func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
-	var all [][3]cad.Vec3
-	tri := func(m render3d.Mesh, t int) ([3]cad.Vec3, bool) {
-		var out [3]cad.Vec3
+	var all [][3]cadcore.Vec3
+	tri := func(m render3d.Mesh, t int) ([3]cadcore.Vec3, bool) {
+		var out [3]cadcore.Vec3
 		for k := range 3 {
 			i := t*3 + k
 			if len(m.Indices) >= 3 {
@@ -275,7 +275,7 @@ func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
 				return out, false
 			}
 			p := m.Positions[i]
-			out[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+			out[k] = cadcore.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
 		}
 		return out, true
 	}
@@ -313,15 +313,15 @@ func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
 	}
 	hasAny := false
 	for _, c := range found {
-		axis := cad.Vec3{X: c.Axis[0], Y: c.Axis[1], Z: c.Axis[2]}.Norm()
-		centre := cad.Vec3{X: c.Center[0], Y: c.Center[1], Z: c.Center[2]}
+		axis := cadcore.Vec3{X: c.Axis[0], Y: c.Axis[1], Z: c.Axis[2]}.Norm()
+		centre := cadcore.Vec3{X: c.Center[0], Y: c.Center[1], Z: c.Center[2]}
 		facets := max(c.Facets, 8)
 		span := 1.5 * 2 * math.Pi / float64(facets)
 		loose := max(0.02*c.Radius, 1e-9)
 		type ref struct{ part, tri int }
 		var claimed []ref
-		var pts []cad.Vec3
-		var dirSum cad.Vec3
+		var pts []cadcore.Vec3
+		var dirSum cadcore.Vec3
 		for pi, p := range d.Parts {
 			for t := range count(p.Mesh) {
 				tr, ok := tri(p.Mesh, t)
@@ -382,7 +382,7 @@ func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
 }
 
 // fitCylinderExact fits a circle to pts projected along axis, dropping the worst points until every one left is within a ten-millionth of the radius of it.
-func fitCylinderExact(pts []cad.Vec3, axis, near cad.Vec3) (scene.Surface, bool) {
+func fitCylinderExact(pts []cadcore.Vec3, axis, near cadcore.Vec3) (scene.Surface, bool) {
 	u, v := perpendicular(axis)
 	var cx, cy, r float64
 	use := pts
@@ -424,7 +424,7 @@ func fitCylinderExact(pts []cad.Vec3, axis, near cad.Vec3) (scene.Surface, bool)
 		if worst <= 1e-7*r {
 			break
 		}
-		var kept []cad.Vec3
+		var kept []cadcore.Vec3
 		for i, p := range use {
 			if res[i] <= worst/2 {
 				kept = append(kept, p)
@@ -434,15 +434,15 @@ func fitCylinderExact(pts []cad.Vec3, axis, near cad.Vec3) (scene.Surface, bool)
 	}
 	h := near.Dot(axis)
 	origin := u.Scale(cx).Add(v.Scale(cy)).Add(axis.Scale(h))
-	vec := func(p cad.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
+	vec := func(p cadcore.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
 	return scene.Surface{Kind: scene.SurfaceCylinder, Origin: vec(origin), Axis: vec(axis), Ref: vec(u), Radius: r}, true
 }
 
 // perpendicular returns two unit vectors perpendicular to a and to each other.
-func perpendicular(a cad.Vec3) (u, v cad.Vec3) {
-	helper := cad.Vec3{X: 1}
+func perpendicular(a cadcore.Vec3) (u, v cadcore.Vec3) {
+	helper := cadcore.Vec3{X: 1}
 	if math.Abs(a.X) > 0.9 {
-		helper = cad.Vec3{Y: 1}
+		helper = cadcore.Vec3{Y: 1}
 	}
 	u = a.Cross(helper).Norm()
 	return u, a.Cross(u).Norm()

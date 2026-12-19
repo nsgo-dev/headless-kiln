@@ -18,7 +18,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -57,7 +58,7 @@ func (l *lengthFlag) String() string {
 }
 
 func (l *lengthFlag) Set(s string) error {
-	v, err := cad.ParseLength(s)
+	v, err := cadcore.ParseLength(s)
 	if err != nil {
 		return err
 	}
@@ -138,19 +139,19 @@ func parseSectionPlane(s string) (sectionPlane, error) {
 // spatialPart is one object's mesh prepared for spatial queries.
 type spatialPart struct {
 	id   string
-	poly *cad.PolyMesh
-	mesh *cad.SpatialMesh
+	poly *cadcore.PolyMesh
+	mesh *cadcore.SpatialMesh
 }
 
-func toPolyMesh(m scene.WorldMesh) *cad.PolyMesh {
-	p := cad.NewPolyMesh()
-	p.Verts = make([]cad.Vec3, len(m.Verts))
+func toPolyMesh(m scene.WorldMesh) *cadcore.PolyMesh {
+	p := cadcore.NewPolyMesh()
+	p.Verts = make([]cadcore.Vec3, len(m.Verts))
 	for i, v := range m.Verts {
-		p.Verts[i] = cad.Vec3{X: v[0], Y: v[1], Z: v[2]}
+		p.Verts[i] = cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]}
 	}
-	p.Faces = make([]cad.Face, len(m.Tris))
+	p.Faces = make([]cadcore.Face, len(m.Tris))
 	for i, t := range m.Tris {
-		p.Faces[i] = cad.Face{Verts: []int{int(t[0]), int(t[1]), int(t[2])}}
+		p.Faces[i] = cadcore.Face{Verts: []int{int(t[0]), int(t[1]), int(t[2])}}
 	}
 	return p
 }
@@ -161,7 +162,7 @@ func spatialParts(sc *scene.Scene) []spatialPart {
 	out := make([]spatialPart, len(meshes))
 	for i, m := range meshes {
 		p := toPolyMesh(m)
-		out[i] = spatialPart{id: m.Object, poly: p, mesh: cad.NewSpatialMesh(p)}
+		out[i] = spatialPart{id: m.Object, poly: p, mesh: cadcore.NewSpatialMesh(p)}
 	}
 	return out
 }
@@ -184,7 +185,7 @@ func sig6(v float64) float64 {
 	return r
 }
 
-func v6(v cad.Vec3) scene.Vec { return scene.Vec{r6(v.X), r6(v.Y), r6(v.Z)} }
+func v6(v cadcore.Vec3) scene.Vec { return scene.Vec{r6(v.X), r6(v.Y), r6(v.Z)} }
 
 // measureObjects measures the exact closest distance between the surfaces of object a and object b, each with every object under it; an object that draws nothing measures from its pivot.
 func measureObjects(sc *scene.Scene, a, b string) (*scene.MeasureResult, error) {
@@ -196,29 +197,29 @@ func measureObjects(sc *scene.Scene, a, b string) (*scene.MeasureResult, error) 
 	if err != nil {
 		return nil, err
 	}
-	centre := func(m scene.WorldMesh, pivot scene.Vec) cad.Vec3 {
+	centre := func(m scene.WorldMesh, pivot scene.Vec) cadcore.Vec3 {
 		if len(m.Tris) == 0 {
-			return cad.Vec3{X: pivot[0], Y: pivot[1], Z: pivot[2]}
+			return cadcore.Vec3{X: pivot[0], Y: pivot[1], Z: pivot[2]}
 		}
-		box := cad.EmptyBBox()
+		box := cadcore.EmptyBBox()
 		for _, v := range m.Verts {
-			box.Expand(cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+			box.Expand(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 		}
 		return box.Center()
 	}
 	ca, cb := centre(ma, pa), centre(mb, pb)
-	var q cad.PairQuery
+	var q cadcore.PairQuery
 	switch {
 	case len(ma.Tris) > 0 && len(mb.Tris) > 0:
-		q = cad.QueryPair(cad.NewSpatialMesh(toPolyMesh(ma)), cad.NewSpatialMesh(toPolyMesh(mb)), contactTol, 0)
+		q = cadcore.QueryPair(cadcore.NewSpatialMesh(toPolyMesh(ma)), cadcore.NewSpatialMesh(toPolyMesh(mb)), contactTol, 0)
 	case len(ma.Tris) > 0:
-		q.PointA, q.PointB = cad.NewSpatialMesh(toPolyMesh(ma)).ClosestPoint(cb), cb
+		q.PointA, q.PointB = cadcore.NewSpatialMesh(toPolyMesh(ma)).ClosestPoint(cb), cb
 	case len(mb.Tris) > 0:
-		q.PointA, q.PointB = ca, cad.NewSpatialMesh(toPolyMesh(mb)).ClosestPoint(ca)
+		q.PointA, q.PointB = ca, cadcore.NewSpatialMesh(toPolyMesh(mb)).ClosestPoint(ca)
 	default:
 		q.PointA, q.PointB = ca, cb
 	}
-	if q.State != cad.ContactIntersecting {
+	if q.State != cadcore.ContactIntersecting {
 		q.Clearance = q.PointB.Sub(q.PointA).Len()
 	}
 	return &scene.MeasureResult{
@@ -226,7 +227,7 @@ func measureObjects(sc *scene.Scene, a, b string) (*scene.MeasureResult, error) 
 		B:            b,
 		Distance:     r6(q.Clearance),
 		Touching:     q.Clearance <= 2*scene.IslandGap,
-		Intersecting: q.State == cad.ContactIntersecting,
+		Intersecting: q.State == cadcore.ContactIntersecting,
 		Penetration:  r6(q.Penetration),
 		PointA:       v6(q.PointA),
 		PointB:       v6(q.PointB),
@@ -248,28 +249,28 @@ type contactsInfo struct {
 
 // contactPair is one pair of objects: its state, the exact clearance between their meshes (0 when they intersect) and the nearest point of each.
 type contactPair struct {
-	PartA       string           `json:"partA"`
-	PartB       string           `json:"partB"`
-	State       cad.ContactState `json:"state"`
-	Clearance   float64          `json:"clearance"`
-	PointA      scene.Vec        `json:"pointA"`
-	PointB      scene.Vec        `json:"pointB"`
-	Penetration float64          `json:"penetration,omitempty"`
+	PartA       string               `json:"partA"`
+	PartB       string               `json:"partB"`
+	State       cadcore.ContactState `json:"state"`
+	Clearance   float64              `json:"clearance"`
+	PointA      scene.Vec            `json:"pointA"`
+	PointB      scene.Vec            `json:"pointB"`
+	Penetration float64              `json:"penetration,omitempty"`
 	// query keeps the unrounded measurement for the check diagnostics.
-	query cad.PairQuery
+	query cadcore.PairQuery
 }
 
 func contactsOf(parts []spatialPart, nearGap float64) *contactsInfo {
 	out := &contactsInfo{ContactTol: contactTol, NearGap: nearGap, Pairs: []contactPair{}}
 	for i := range parts {
 		for j := i + 1; j < len(parts); j++ {
-			q := cad.QueryPair(parts[i].mesh, parts[j].mesh, contactTol, nearGap)
+			q := cadcore.QueryPair(parts[i].mesh, parts[j].mesh, contactTol, nearGap)
 			switch q.State {
-			case cad.ContactIntersecting:
+			case cadcore.ContactIntersecting:
 				out.IntersectingPairs++
-			case cad.ContactTouching:
+			case cadcore.ContactTouching:
 				out.ContactPairs++
-			case cad.ContactNearGap:
+			case cadcore.ContactNearGap:
 				out.NearGapPairs++
 			default:
 				out.DisjointPairs++
@@ -302,32 +303,32 @@ type sectionLoop struct {
 	Perimeter float64   `json:"perimeter"`
 	Bounds    scene.Box `json:"bounds"`
 	Points    int       `json:"points"`
-	world     []cad.Vec3
+	world     []cadcore.Vec3
 }
 
 // unproject turns a point of cad.CrossSection's plane coordinates back into world space.
-func (p sectionPlane) unproject(v cad.Vec2) cad.Vec3 {
+func (p sectionPlane) unproject(v cadcore.Vec2) cadcore.Vec3 {
 	switch p.axis {
 	case "x":
-		return cad.Vec3{X: p.coord, Y: v.X, Z: v.Y}
+		return cadcore.Vec3{X: p.coord, Y: v.X, Z: v.Y}
 	case "y":
-		return cad.Vec3{X: v.X, Y: p.coord, Z: -v.Y}
+		return cadcore.Vec3{X: v.X, Y: p.coord, Z: -v.Y}
 	}
-	return cad.Vec3{X: v.X, Y: v.Y, Z: p.coord}
+	return cadcore.Vec3{X: v.X, Y: v.Y, Z: p.coord}
 }
 
 func sectionOf(parts []spatialPart, plane sectionPlane) (*sectionInfo, error) {
 	out := &sectionInfo{Axis: plane.axis, Coord: plane.coord, Loops: []sectionLoop{}}
-	all := cad.EmptyBBox()
+	all := cadcore.EmptyBBox()
 	var area, perim float64
 	for _, p := range parts {
-		cs, err := cad.CrossSection(p.poly, plane.axis, plane.coord)
+		cs, err := cadcore.CrossSection(p.poly, plane.axis, plane.coord)
 		if err != nil {
 			return nil, err
 		}
 		for _, l := range cs.Loops {
-			box := cad.EmptyBBox()
-			world := make([]cad.Vec3, len(l.Points))
+			box := cadcore.EmptyBBox()
+			world := make([]cadcore.Vec3, len(l.Points))
 			for i, pt := range l.Points {
 				world[i] = plane.unproject(pt)
 				box.Expand(world[i])
@@ -350,7 +351,7 @@ func sectionOf(parts []spatialPart, plane sectionPlane) (*sectionInfo, error) {
 
 // sectionSVG draws the loops of s seen from the positive side of the cut axis: x to the right and z down for a y cut, x right and y up for a z cut, -z right and y up for an x cut. Outer loops fill, holes cut out of them.
 func sectionSVG(s *sectionInfo) []byte {
-	view := func(p cad.Vec3) (float64, float64) {
+	view := func(p cadcore.Vec3) (float64, float64) {
 		switch s.Axis {
 		case "x":
 			return -p.Z, -p.Y
@@ -423,7 +424,7 @@ type wallInfo struct {
 	Samples int       `json:"samples"`
 	Thin    int       `json:"thin,omitempty"`
 	MinAt   scene.Vec `json:"minAt"`
-	report  cad.WallThicknessReport
+	report  cadcore.WallThicknessReport
 }
 
 func thicknessOf(parts []spatialPart, minWall float64) map[string]wallInfo {
@@ -436,16 +437,16 @@ func thicknessOf(parts []spatialPart, minWall float64) map[string]wallInfo {
 }
 
 // spatialLocator places a finding about object, near world point at, in its file: the line of the scene object, CAD part, assembly part or nearest sculpt primitive.
-type spatialLocator func(object string, at cad.Vec3) (field string, line, col int)
+type spatialLocator func(object string, at cadcore.Vec3) (field string, line, col int)
 
 func sceneLocator(sc *scene.Scene) spatialLocator {
-	return func(object string, _ cad.Vec3) (string, int, int) { return sc.Locate(object, "") }
+	return func(object string, _ cadcore.Vec3) (string, int, int) { return sc.Locate(object, "") }
 }
 
 // spatialFindings turns the clearance and wall thresholds into error diagnostics on the line of the object to change.
 func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spatialFlags) []diag.Diagnostic {
 	var ds []diag.Diagnostic
-	add := func(code, object string, at cad.Vec3, msg, fix string) {
+	add := func(code, object string, at cadcore.Vec3, msg, fix string) {
 		d := diag.Diagnostic{Severity: diag.Error, Code: code, Stage: diag.StageScene, File: file, Object: object, Message: msg, Fix: fix}
 		if loc != nil {
 			d.Field, d.Line, d.Column = loc(object, at)
@@ -453,7 +454,7 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 		ds = append(ds, d)
 	}
 	u := f.units
-	length, point := func(v float64) string { return cad.FormatLength(v, u) }, func(p cad.Vec3) string { return cad.FormatPoint(p, u) }
+	length, point := func(v float64) string { return cadcore.FormatLength(v, u) }, func(p cadcore.Vec3) string { return cadcore.FormatPoint(p, u) }
 	clearanceLimit, wallLimit := f.clearanceLimit, f.wallLimit
 	if clearanceLimit == "" {
 		clearanceLimit = "-min-clearance " + length(f.minClearance)
@@ -465,7 +466,7 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 		for _, c := range contactsOf(parts, f.minClearance).Pairs {
 			q := c.query
 			switch {
-			case q.State == cad.ContactIntersecting:
+			case q.State == cadcore.ContactIntersecting:
 				msg := fmt.Sprintf("%q and %q intersect", c.PartA, c.PartB)
 				fix := fmt.Sprintf("move %q out of %q to leave at least %s between them, or join them into one part", c.PartB, c.PartA, length(f.minClearance))
 				if q.Penetration > 0 {
@@ -473,7 +474,7 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 					fix = fmt.Sprintf("move %q out of %q by at least %s to leave %s between them, or join them into one part", c.PartB, c.PartA, length(q.Penetration+f.minClearance), length(f.minClearance))
 				}
 				add(diag.CodePartsIntersect, c.PartB, q.PointB, msg, fix)
-			case q.State == cad.ContactNearGap && q.Clearance < f.minClearance:
+			case q.State == cadcore.ContactNearGap && q.Clearance < f.minClearance:
 				away := q.PointB.Sub(q.PointA).Norm().Scale(f.minClearance - q.Clearance)
 				add(diag.CodeClearanceTooSmall, c.PartB, q.PointB,
 					fmt.Sprintf("%q is %s from %q at %s, under %s", c.PartB, length(q.Clearance), c.PartA, point(q.PointB), clearanceLimit),
@@ -499,7 +500,7 @@ func num(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
 
 // unitsName is the short name of the units messages give lengths in.
 func unitsName(units string) string {
-	name, _ := cad.CanonicalUnits(units)
+	name, _ := cadcore.CanonicalUnits(units)
 	return name
 }
 
@@ -546,7 +547,7 @@ func writeSpatialSummary(w io.Writer, doc *inspectResult) {
 	if c := doc.Contacts; c != nil {
 		fmt.Fprintf(w, "contacts: %d intersecting, %d touching, %d near gap, %d disjoint\n", c.IntersectingPairs, c.ContactPairs, c.NearGapPairs, c.DisjointPairs)
 		for _, p := range c.Pairs {
-			if p.State == cad.ContactDisjoint {
+			if p.State == cadcore.ContactDisjoint {
 				continue
 			}
 			fmt.Fprintf(w, "  %s %s - %s: clearance %g m at %s\n", p.State, p.PartA, p.PartB, p.Clearance, fmtVec(p.PointB))
@@ -600,7 +601,7 @@ func loadModelBuild(path string, vars modelVars) (*builtModel, []diag.Diagnostic
 		}
 		return &builtModel{
 			sc: sc,
-			loc: func(object string, _ cad.Vec3) (string, int, int) {
+			loc: func(object string, _ cadcore.Vec3) (string, int, int) {
 				for _, p := range asm.Parts {
 					if p.Name == object {
 						return "", p.Span.Line, p.Span.Col
@@ -619,7 +620,7 @@ func loadModelBuild(path string, vars modelVars) (*builtModel, []diag.Diagnostic
 		}
 		return &builtModel{
 			sc: cs.sc,
-			loc: func(_ string, at cad.Vec3) (string, int, int) {
+			loc: func(_ string, at cadcore.Vec3) (string, int, int) {
 				near := cs.field.NearestPrimitives([3]float64{at.X, at.Y, at.Z}, 1)
 				if len(near) == 0 {
 					return "", 0, 0
@@ -645,7 +646,7 @@ func loadModelBuild(path string, vars modelVars) (*builtModel, []diag.Diagnostic
 	if sc == nil || err != nil {
 		return nil, ds, err
 	}
-	return &builtModel{sc: sc, loc: func(object string, _ cad.Vec3) (string, int, int) {
+	return &builtModel{sc: sc, loc: func(object string, _ cadcore.Vec3) (string, int, int) {
 		id, _, _ := strings.Cut(object, "/")
 		for i, p := range doc.Parts {
 			if p.ID == id {
@@ -659,12 +660,12 @@ func loadModelBuild(path string, vars modelVars) (*builtModel, []diag.Diagnostic
 }
 
 // compileCADFile parses and compiles a *.cad.yaml file into a scene with one object per part. The scene is nil when a diagnostic is an error.
-func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cad.CompiledAssembly, []diag.Diagnostic, error) {
+func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cadcompile.CompiledAssembly, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	parsed, ds := cad.Parse(path, raw)
+	parsed, ds := cadcore.Parse(path, raw)
 	if diag.HasErrors(ds) {
 		return nil, nil, ds, nil
 	}
@@ -682,7 +683,7 @@ func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cad.CompiledAs
 	return buildCADScene(asm), asm, ds, nil
 }
 
-func cadBuildFindings(path string, sc *scene.Scene, asm *cad.CompiledAssembly) []diag.Diagnostic {
+func cadBuildFindings(path string, sc *scene.Scene, asm *cadcompile.CompiledAssembly) []diag.Diagnostic {
 	return author.CADBuildFindings(path, sc, asm)
 }
 

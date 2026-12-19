@@ -17,7 +17,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -444,11 +445,11 @@ func unwrapCAD(sc *scene.Scene) error {
 	return nil
 }
 
-func compileCADWithEnv(env *sourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*scene.Scene, *cad.CompiledAssembly, []diag.Diagnostic, error) {
+func compileCADWithEnv(env *sourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*scene.Scene, *cadcompile.CompiledAssembly, []diag.Diagnostic, error) {
 	if err := env.ctx.Err(); err != nil {
 		return nil, nil, nil, err
 	}
-	parsed, diags := cad.Parse(srcPath, raw)
+	parsed, diags := cadcore.Parse(srcPath, raw)
 	if len(diags) > 0 && diag.HasErrors(diags) {
 		return nil, nil, diags, nil
 	}
@@ -457,7 +458,7 @@ func compileCADWithEnv(env *sourceEnv, srcPath string, raw []byte, params map[st
 		if targetFile == "" {
 			targetFile = srcPath
 		}
-		ods := cad.OverrideParams(parsed, params, targetFile, field)
+		ods := cadcore.OverrideParams(parsed, params, targetFile, field)
 		if len(ods) > 0 {
 			if asmPath == "" {
 				for i := range ods {
@@ -491,7 +492,7 @@ func compileCADWithEnv(env *sourceEnv, srcPath string, raw []byte, params map[st
 		base := baseOf(env, resolved)
 		return scene.LoadMeshTrianglesFS(env.dirFS(dir), base)
 	}
-	asm, compDiags := cad.CompileWith(parsed, cad.CompileOptions{
+	asm, compDiags := cadcompile.CompileWith(parsed, cadcompile.CompileOptions{
 		LoadMesh: meshLoader,
 		Context:  env.ctx,
 	})
@@ -505,7 +506,7 @@ func compileCADWithEnv(env *sourceEnv, srcPath string, raw []byte, params map[st
 	return buildCADScene(asm, srcPath), asm, diags, nil
 }
 
-func buildCADScene(asm *cad.CompiledAssembly, srcPath string) *scene.Scene {
+func buildCADScene(asm *cadcompile.CompiledAssembly, srcPath string) *scene.Scene {
 	root := scene3d.NewNode("main")
 	b := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -535,7 +536,7 @@ func buildCADScene(asm *cad.CompiledAssembly, srcPath string) *scene.Scene {
 		for _, tp := range tris {
 			mName := tp.Material
 			if mName == "" {
-				mName = cad.DefaultMaterialName
+				mName = cadcompile.DefaultMaterialName
 			}
 			mid, ok := matIDByName[mName]
 			if !ok {
@@ -545,7 +546,7 @@ func buildCADScene(asm *cad.CompiledAssembly, srcPath string) *scene.Scene {
 				matNames[mid] = mName
 				if cm, exists := asm.MaterialMap[mName]; exists {
 					matByName[mName] = cm.Material
-				} else if cm, exists := asm.MaterialMap[cad.DefaultMaterialName]; exists {
+				} else if cm, exists := asm.MaterialMap[cadcompile.DefaultMaterialName]; exists {
 					matByName[mName] = cm.Material
 				}
 			}

@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -53,14 +53,14 @@ type NamedShape struct {
 }
 
 // VisualTriangles returns the triangles every visible drawable of sc draws, in world space.
-func VisualTriangles(sc *scene.Scene) [][3]cad.Vec3 {
-	var out [][3]cad.Vec3
+func VisualTriangles(sc *scene.Scene) [][3]cadcore.Vec3 {
+	var out [][3]cadcore.Vec3
 	for _, m := range scene.WorldMeshes(sc) {
 		for _, t := range m.Tris {
-			var tri [3]cad.Vec3
+			var tri [3]cadcore.Vec3
 			for e, i := range t {
 				v := m.Verts[i]
-				tri[e] = cad.Vec3{X: v[0], Y: v[1], Z: v[2]}
+				tri[e] = cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]}
 			}
 			out = append(out, tri)
 		}
@@ -69,7 +69,7 @@ func VisualTriangles(sc *scene.Scene) [][3]cad.Vec3 {
 }
 
 // MeasureColliders samples how shapes cover tris.
-func MeasureColliders(tris [][3]cad.Vec3, shapes []NamedShape) CollisionReport {
+func MeasureColliders(tris [][3]cadcore.Vec3, shapes []NamedShape) CollisionReport {
 	ss := make([]collision.Shape, len(shapes))
 	for i, s := range shapes {
 		ss[i] = s.Shape
@@ -104,10 +104,10 @@ func ModelColliderShapes(sc *scene.Scene) []NamedShape {
 	var out []NamedShape
 	for _, c := range sc.Colliders() {
 		ns := NamedShape{Object: c.Object, Name: c.Node, Trigger: c.Trigger}
-		var pts []cad.Vec3
+		var pts []cadcore.Vec3
 		for _, t := range c.Tris {
 			for _, v := range t {
-				pts = append(pts, cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+				pts = append(pts, cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 			}
 		}
 		switch c.Kind {
@@ -138,12 +138,14 @@ func ModelColliderShapes(sc *scene.Scene) []NamedShape {
 }
 
 func boundsCollider(kind gltf.ColliderKind, w math3d.Mat4, lb math3d.AABB) collision.Shape {
-	col := func(i int) cad.Vec3 { return cad.Vec3{X: float64(w[4*i]), Y: float64(w[4*i+1]), Z: float64(w[4*i+2])} }
-	axes := [3]cad.Vec3{col(0).Norm(), col(1).Norm(), col(2).Norm()}
+	col := func(i int) cadcore.Vec3 {
+		return cadcore.Vec3{X: float64(w[4*i]), Y: float64(w[4*i+1]), Z: float64(w[4*i+2])}
+	}
+	axes := [3]cadcore.Vec3{col(0).Norm(), col(1).Norm(), col(2).Norm()}
 	scale := [3]float64{col(0).Len(), col(1).Len(), col(2).Len()}
 	lc, lh := lb.Center(), lb.HalfExtents()
 	wc := w.TransformPoint(lc)
-	center := cad.Vec3{X: float64(wc.X), Y: float64(wc.Y), Z: float64(wc.Z)}
+	center := cadcore.Vec3{X: float64(wc.X), Y: float64(wc.Y), Z: float64(wc.Z)}
 	half := [3]float64{float64(lh.X) * scale[0], float64(lh.Y) * scale[1], float64(lh.Z) * scale[2]}
 	switch kind {
 	case gltf.ColliderSphere:
@@ -158,9 +160,9 @@ func boundsCollider(kind gltf.ColliderKind, w math3d.Mat4, lb math3d.AABB) colli
 		}
 		u, v := (long+1)%3, (long+2)%3
 		r := max(half[u], half[v])
-		return collision.Shape{Kind: collision.Capsule, Center: center, Axes: [3]cad.Vec3{axes[u], axes[long], axes[v]}, Radius: r, HalfHeight: max(0, half[long]-r)}
+		return collision.Shape{Kind: collision.Capsule, Center: center, Axes: [3]cadcore.Vec3{axes[u], axes[long], axes[v]}, Radius: r, HalfHeight: max(0, half[long]-r)}
 	}
-	return collision.Shape{Kind: collision.Box, Center: center, Axes: axes, Half: cad.Vec3{X: half[0], Y: half[1], Z: half[2]}}
+	return collision.Shape{Kind: collision.Box, Center: center, Axes: axes, Half: cadcore.Vec3{X: half[0], Y: half[1], Z: half[2]}}
 }
 
 // ColliderFindings checks the collision nodes of sc's models against what sc draws.
@@ -172,7 +174,7 @@ func ColliderFindings(file string, sc *scene.Scene, tol float64) ([]diag.Diagnos
 	tris := VisualTriangles(sc)
 	r := MeasureColliders(tris, shapes)
 	if tol <= 0 {
-		bb := cad.EmptyBBox()
+		bb := cadcore.EmptyBBox()
 		for _, t := range tris {
 			for _, v := range t {
 				bb.Expand(v)
@@ -231,4 +233,4 @@ func sig6(v float64) float64 {
 	return r
 }
 
-func v6(v cad.Vec3) scene.Vec { return scene.Vec{r6(v.X), r6(v.Y), r6(v.Z)} }
+func v6(v cadcore.Vec3) scene.Vec { return scene.Vec{r6(v.X), r6(v.Y), r6(v.Z)} }

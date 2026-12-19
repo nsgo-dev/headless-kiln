@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -255,7 +255,7 @@ func TestDamageCutKeepsOutsideAndInterpolates(t *testing.T) {
 		UVs:       []math3d.Vec2{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: 1}, {X: 0, Y: 1}},
 		Indices:   []uint32{0, 1, 2, 0, 2, 3},
 	}
-	cells := &damageCells{seeds: []cad.Vec3{{X: -1}, {X: 1}}, removed: []bool{false, true}}
+	cells := &damageCells{seeds: []cadcore.Vec3{{X: -1}, {X: 1}}, removed: []bool{false, true}}
 	out, _ := damageCutMesh(m, nil, math3d.Mat4Identity(), newDamageCutter(cells, 1e-9))
 	var area float64
 	for _, tri := range mnoiExtractTriangles(&out) {

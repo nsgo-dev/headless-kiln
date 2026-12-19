@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -92,7 +92,7 @@ type DamageOptions struct {
 	// Material is the destruct material preset whose interior colour the caps take and whose density weighs missing chunks.
 	Material string
 	// Impact is the world point damage grows from; nil picks a point on the upper surface from Seed.
-	Impact *cad.Vec3
+	Impact *cadcore.Vec3
 	// Seed drives the decal placement, the impact point, the fracture and the noise.
 	Seed int64
 	// Exports lists the engines, among DamageExportEngines, to write swap sidecars for.
@@ -318,16 +318,16 @@ type damagePlan struct {
 	preset     DestructMaterialPreset
 	boundsMin  [3]float64
 	boundsMax  [3]float64
-	impact     cad.Vec3
+	impact     cadcore.Vec3
 	dent       float64
 	freq       float64
 	stamps     []DecalStampSpec
 	cells      *damageCells
 	order      []int // seed indices in removal order
 	chunks     []DamageChunk
-	capShards  []cad.FractureShard
+	capShards  []cadcore.FractureShard
 	shardOwner []int
-	uvOrigin   cad.Vec3
+	uvOrigin   cadcore.Vec3
 	uvScale    float64
 	boxCells   bool
 	warnings   []string
@@ -400,8 +400,8 @@ func BuildDamageStates(inPath string, opts DamageOptions) (*DamageResult, error)
 		Version:     DamageManifestVersion,
 		Name:        opts.Name,
 		Seed:        opts.Seed,
-		BoundsMin:   vec3Arr6(cad.Vec3{X: lo[0], Y: lo[1], Z: lo[2]}),
-		BoundsMax:   vec3Arr6(cad.Vec3{X: hi[0], Y: hi[1], Z: hi[2]}),
+		BoundsMin:   vec3Arr6(cadcore.Vec3{X: lo[0], Y: lo[1], Z: lo[2]}),
+		BoundsMax:   vec3Arr6(cadcore.Vec3{X: hi[0], Y: hi[1], Z: hi[2]}),
 		ImpactPoint: vec3Arr6(plan.impact),
 	}
 	if plan.cells != nil {
@@ -562,16 +562,16 @@ func (p *damagePlan) fracture(inPath string) error {
 	if err != nil {
 		// Props built from touching parts, such as planks, are rarely one closed solid; the cells then come from the bounding box, which still cuts the surface, but its cut faces would span empty space, so the holes stay open.
 		lo, hi := p.boundsMin, p.boundsMax
-		box, berr := cad.Box(max(hi[0]-lo[0], 1e-4), max(hi[1]-lo[1], 1e-4), max(hi[2]-lo[2], 1e-4))
+		box, berr := cadcore.Box(max(hi[0]-lo[0], 1e-4), max(hi[1]-lo[1], 1e-4), max(hi[2]-lo[2], 1e-4))
 		if berr != nil {
 			return fmt.Errorf("damage: %w", berr)
 		}
-		box.Transform(cad.Mat4Translate(cad.Vec3{X: (lo[0] + hi[0]) / 2, Y: (lo[1] + hi[1]) / 2, Z: (lo[2] + hi[2]) / 2}))
+		box.Transform(cadcore.Mat4Translate(cadcore.Vec3{X: (lo[0] + hi[0]) / 2, Y: (lo[1] + hi[1]) / 2, Z: (lo[2] + hi[2]) / 2}))
 		m = box
 		p.boxCells = true
 		p.warnings = append(p.warnings, fmt.Sprintf("%v; missing pieces are cut by cells of its bounding box, their holes left open and their volumes approximate", strings.TrimPrefix(err.Error(), "damage: ")))
 	}
-	fres, err := cad.Fracture(m, cad.FractureOptions{
+	fres, err := cadcore.Fracture(m, cadcore.FractureOptions{
 		Pieces:        p.opts.Chunks,
 		Seed:          p.opts.Seed,
 		Impact:        &p.impact,
@@ -592,7 +592,7 @@ func (p *damagePlan) fracture(inPath string) error {
 	p.capShards = fres.Shards
 	p.shardOwner = make([]int, len(fres.Shards))
 	vol := make([]float64, len(fres.Seeds))
-	com := make([]cad.Vec3, len(fres.Seeds))
+	com := make([]cadcore.Vec3, len(fres.Seeds))
 	for i, sh := range fres.Shards {
 		o := p.cells.nearest(sh.CenterOfMass, -1)
 		p.shardOwner[i] = o
@@ -636,7 +636,7 @@ func (p *damagePlan) fracture(inPath string) error {
 
 // damageSample is a point on the model's surface with its face normal.
 type damageSample struct {
-	p, n cad.Vec3
+	p, n cadcore.Vec3
 }
 
 // damageSurfaceSamples picks n points on the model's surface, by area, from faces that do not face down, where damage is seen.
@@ -728,8 +728,8 @@ func damageCounts(b *scenemodel.Built) (int, int) {
 
 // damageTri is a world-space triangle of a visible part.
 type damageTri struct {
-	p    [3]cad.Vec3
-	n    cad.Vec3
+	p    [3]cadcore.Vec3
+	n    cadcore.Vec3
 	area float64
 }
 
@@ -749,7 +749,7 @@ func damageWorldTriangles(b *scenemodel.Built) []damageTri {
 				var tri damageTri
 				for c := range 3 {
 					w := wm.TransformPoint(m.Positions[t[c]])
-					tri.p[c] = cad.Vec3{X: float64(w.X), Y: float64(w.Y), Z: float64(w.Z)}
+					tri.p[c] = cadcore.Vec3{X: float64(w.X), Y: float64(w.Y), Z: float64(w.Z)}
 				}
 				cr := tri.p[1].Sub(tri.p[0]).Cross(tri.p[2].Sub(tri.p[0]))
 				l := cr.Len()

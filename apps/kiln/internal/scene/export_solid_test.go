@@ -16,14 +16,13 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 // solidPart is one object of a test scene: a CAD mesh placed at pos with a linear base colour.
 type solidPart struct {
 	name  string
-	mesh  *cad.PolyMesh
+	mesh  *cadcore.PolyMesh
 	pos   math3d.Vec3
 	color math3d.Vec4
 }
@@ -47,7 +46,7 @@ func solidBuilt(t *testing.T, parts ...solidPart) *scenemodel.Built {
 	return b
 }
 
-func mustMesh(m *cad.PolyMesh, err error) *cad.PolyMesh {
+func mustMesh(m *cadcore.PolyMesh, err error) *cadcore.PolyMesh {
 	if err != nil {
 		panic(err)
 	}
@@ -55,16 +54,16 @@ func mustMesh(m *cad.PolyMesh, err error) *cad.PolyMesh {
 }
 
 // holedPlate is a 0.1 x 0.01 x 0.06 m plate, Y up, with one square 0.02 m through hole.
-func holedPlate() *cad.PolyMesh {
-	rect := func(hx, hy float64) []cad.Vec2 {
-		return []cad.Vec2{{X: -hx, Y: -hy}, {X: hx, Y: -hy}, {X: hx, Y: hy}, {X: -hx, Y: hy}}
+func holedPlate() *cadcore.PolyMesh {
+	rect := func(hx, hy float64) []cadcore.Vec2 {
+		return []cadcore.Vec2{{X: -hx, Y: -hy}, {X: hx, Y: -hy}, {X: hx, Y: hy}, {X: -hx, Y: hy}}
 	}
 	outer, hole := rect(0.05, 0.03), rect(0.01, 0.01)
-	return mustMesh(cad.Extrude2D(outer, [][]cad.Vec2{hole}, 0.01))
+	return mustMesh(cadcore.Extrude2D(outer, [][]cadcore.Vec2{hole}, 0.01))
 }
 
 func TestEncode3MFRoundTrip(t *testing.T) {
-	box := mustMesh(cad.Box(0.02, 0.01, 0.03))
+	box := mustMesh(cadcore.Box(0.02, 0.01, 0.03))
 	b := solidBuilt(t,
 		solidPart{name: "box", mesh: box, pos: math3d.Vec3{X: 0.1}, color: math3d.Vec4{X: 1, Y: 0, Z: 0, W: 1}},
 		solidPart{name: "plate", mesh: holedPlate(), color: math3d.Vec4{X: 0.2159, Y: 0.2159, Z: 0.2159, W: 1}},
@@ -150,13 +149,13 @@ func TestEncode3MFRoundTrip(t *testing.T) {
 }
 
 // openBox is a unit cube missing its -X face.
-func openBox() *cad.PolyMesh {
-	m := &cad.PolyMesh{}
+func openBox() *cadcore.PolyMesh {
+	m := &cadcore.PolyMesh{}
 	for _, v := range [][3]float64{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}} {
-		m.Verts = append(m.Verts, cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+		m.Verts = append(m.Verts, cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 	}
 	for _, f := range [][]int{{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4}, {1, 2, 6, 5}, {2, 3, 7, 6}} {
-		m.Faces = append(m.Faces, cad.Face{Verts: f})
+		m.Faces = append(m.Faces, cadcore.Face{Verts: f})
 	}
 	return m
 }
@@ -273,12 +272,12 @@ func stepTopology(t *testing.T, es map[int]stepEntity) (v, e, f, holes, solids i
 func TestEncodeSTEPStructure(t *testing.T) {
 	tests := []struct {
 		name               string
-		mesh               *cad.PolyMesh
+		mesh               *cadcore.PolyMesh
 		unit, lengthUnit   string
 		faces, holes, edge int
 		genus              int
 	}{
-		{"box", mustMesh(cad.Box(0.02, 0.01, 0.03)), "", "SI_UNIT($,.METRE.)", 6, 0, 12, 0},
+		{"box", mustMesh(cadcore.Box(0.02, 0.01, 0.03)), "", "SI_UNIT($,.METRE.)", 6, 0, 12, 0},
 		{"plate", holedPlate(), "mm", "SI_UNIT(.MILLI.,.METRE.)", 10, 2, 24, 1},
 	}
 	for _, tt := range tests {
@@ -322,7 +321,7 @@ func TestEncodeSTEPStructure(t *testing.T) {
 
 func TestEncodeSTEPAssemblyAndUnits(t *testing.T) {
 	b := solidBuilt(t,
-		solidPart{name: "base", mesh: mustMesh(cad.Box(0.08, 0.008, 0.05)), color: math3d.Vec4{X: 1, W: 1}},
+		solidPart{name: "base", mesh: mustMesh(cadcore.Box(0.08, 0.008, 0.05)), color: math3d.Vec4{X: 1, W: 1}},
 		solidPart{name: "lid", mesh: holedPlate(), pos: math3d.Vec3{Y: 0.05}, color: math3d.Vec4{Z: 1, W: 1}},
 	)
 	data, _, err := EncodeSTEP(b, SolidOptions{Unit: "in"})
@@ -366,7 +365,7 @@ func TestEncodeSTEPAssemblyAndUnits(t *testing.T) {
 
 func TestEncodeSTEPRefusesOpenMesh(t *testing.T) {
 	b := solidBuilt(t,
-		solidPart{name: "ok", mesh: mustMesh(cad.Box(1, 1, 1)), color: math3d.Vec4{W: 1}},
+		solidPart{name: "ok", mesh: mustMesh(cadcore.Box(1, 1, 1)), color: math3d.Vec4{W: 1}},
 		solidPart{name: "lid", mesh: openBox(), color: math3d.Vec4{W: 1}},
 	)
 	_, _, err := EncodeSTEP(b, SolidOptions{})
@@ -382,7 +381,7 @@ func TestEncodeSTEPRefusesOpenMesh(t *testing.T) {
 	}
 
 	// An inside-out cube is closed but not a solid.
-	inv := mustMesh(cad.Box(1, 1, 1))
+	inv := mustMesh(cadcore.Box(1, 1, 1))
 	for i := range inv.Faces {
 		f := inv.Faces[i].Verts
 		for a, z := 0, len(f)-1; a < z; a, z = a+1, z-1 {
@@ -397,7 +396,7 @@ func TestEncodeSTEPRefusesOpenMesh(t *testing.T) {
 
 func TestEncodeSTEPMergesOnlyCoplanarTriangles(t *testing.T) {
 	// A cylinder has flat caps, one face each, and a side whose quads each stay one face.
-	cyl := mustMesh(cad.Cylinder(0.01, 0.02, 12))
+	cyl := mustMesh(cadcore.Cylinder(0.01, 0.02, 12))
 	data, _, err := EncodeSTEP(solidBuilt(t, solidPart{name: "cyl", mesh: cyl, color: math3d.Vec4{W: 1}}), SolidOptions{Unit: "mm"})
 	if err != nil {
 		t.Fatal(err)
@@ -444,7 +443,7 @@ func surfacedBuilt(t *testing.T, parts ...solidPart) (*scenemodel.Built, map[*sc
 	hints := map[*scenemodel.Drawable]DrawableSurfaces{}
 	for i, p := range parts {
 		var ds DrawableSurfaces
-		index := map[*cad.Surface]int32{}
+		index := map[*cadcore.Surface]int32{}
 		for _, tp := range p.mesh.Triangulate("") {
 			ids := make([]int32, len(tp.Surfaces))
 			for k, s := range tp.Surfaces {
@@ -456,7 +455,7 @@ func surfacedBuilt(t *testing.T, parts ...solidPart) (*scenemodel.Built, map[*sc
 				if !ok {
 					id = int32(len(ds.Surfaces))
 					index[s] = id
-					v := func(p cad.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
+					v := func(p cadcore.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
 					ds.Surfaces = append(ds.Surfaces, Surface{Kind: SurfaceKind(s.Kind), Origin: v(s.Origin), Axis: v(s.Axis), Ref: v(s.Ref), Radius: s.Radius, Minor: s.Minor, Slope: s.Slope})
 				}
 				ids[k] = id
@@ -469,37 +468,37 @@ func surfacedBuilt(t *testing.T, parts ...solidPart) (*scenemodel.Built, map[*sc
 }
 
 // boredPlate is an 80 x 8 x 50 plate with four through holes of diameter 8 and 32 sides.
-func boredPlate() *cad.PolyMesh {
-	plate := mustMesh(cad.Box(80, 8, 50))
+func boredPlate() *cadcore.PolyMesh {
+	plate := mustMesh(cadcore.Box(80, 8, 50))
 	for _, at := range [][2]float64{{-30, -15}, {30, -15}, {-30, 15}, {30, 15}} {
-		h := mustMesh(cad.Cylinder(4, 20, 32))
-		h.Translate(cad.Vec3{X: at[0], Z: at[1]})
-		plate = mustMesh(cad.Boolean(plate, h, cad.BoolSubtract))
+		h := mustMesh(cadcore.Cylinder(4, 20, 32))
+		h.Translate(cadcore.Vec3{X: at[0], Z: at[1]})
+		plate = mustMesh(cadcore.Boolean(plate, h, cadcore.BoolSubtract))
 	}
 	return plate
 }
 
 func TestEncodeSTEPAnalyticFaces(t *testing.T) {
-	slanted := mustMesh(cad.Cylinder(0.004, 0.04, 32))
-	slanted.Transform(cad.Mat4RotateX(math.Pi / 6))
-	chamfered, _, err := cad.Bevel(mustMesh(cad.Cylinder(0.01, 0.02, 32)), cad.BevelOptions{Edges: cad.EdgeSelector{Kind: "top_rim"}, Width: 0.001})
+	slanted := mustMesh(cadcore.Cylinder(0.004, 0.04, 32))
+	slanted.Transform(cadcore.Mat4RotateX(math.Pi / 6))
+	chamfered, _, err := cadcore.Bevel(mustMesh(cadcore.Cylinder(0.01, 0.02, 32)), cadcore.BevelOptions{Edges: cadcore.EdgeSelector{Kind: "top_rim"}, Width: 0.001})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tests := []struct {
 		name  string
-		mesh  *cad.PolyMesh
+		mesh  *cadcore.PolyMesh
 		want  map[string]int
 		genus int
 	}{
-		{"cylinder", mustMesh(cad.Cylinder(0.01, 0.02, 32)), map[string]int{"CYLINDRICAL_SURFACE": 1, "PLANE": 2, "CIRCLE": 2, "LINE": 1}, 0},
+		{"cylinder", mustMesh(cadcore.Cylinder(0.01, 0.02, 32)), map[string]int{"CYLINDRICAL_SURFACE": 1, "PLANE": 2, "CIRCLE": 2, "LINE": 1}, 0},
 		{"plate", boredPlate(), map[string]int{"CYLINDRICAL_SURFACE": 4, "PLANE": 6, "CIRCLE": 8}, 4},
-		{"frustum", mustMesh(cad.Cone(0.01, 0.004, 0.02, 32)), map[string]int{"CONICAL_SURFACE": 1, "PLANE": 2, "CIRCLE": 2}, 0},
-		{"spike", mustMesh(cad.Cone(0.008, 0, 0.02, 32)), map[string]int{"CONICAL_SURFACE": 1, "PLANE": 1, "CIRCLE": 1}, 0},
-		{"ball", mustMesh(cad.Sphere(0.01, 32, 16)), map[string]int{"SPHERICAL_SURFACE": 1, "PLANE": 0, "CIRCLE": 1}, 0},
-		{"ring", mustMesh(cad.Torus(0.012, 0.003, 48, 24)), map[string]int{"TOROIDAL_SURFACE": 1, "CIRCLE": 2}, 1},
-		{"tube", mustMesh(cad.Pipe(0.008, 0.005, 0.015, 32)), map[string]int{"CYLINDRICAL_SURFACE": 2, "PLANE": 2, "CIRCLE": 4}, 1},
-		{"slanted", mustMesh(cad.Boolean(mustMesh(cad.Box(0.03, 0.01, 0.03)), slanted, cad.BoolSubtract)), map[string]int{"CYLINDRICAL_SURFACE": 1, "PLANE": 6, "ELLIPSE": 2}, 1},
+		{"frustum", mustMesh(cadcore.Cone(0.01, 0.004, 0.02, 32)), map[string]int{"CONICAL_SURFACE": 1, "PLANE": 2, "CIRCLE": 2}, 0},
+		{"spike", mustMesh(cadcore.Cone(0.008, 0, 0.02, 32)), map[string]int{"CONICAL_SURFACE": 1, "PLANE": 1, "CIRCLE": 1}, 0},
+		{"ball", mustMesh(cadcore.Sphere(0.01, 32, 16)), map[string]int{"SPHERICAL_SURFACE": 1, "PLANE": 0, "CIRCLE": 1}, 0},
+		{"ring", mustMesh(cadcore.Torus(0.012, 0.003, 48, 24)), map[string]int{"TOROIDAL_SURFACE": 1, "CIRCLE": 2}, 1},
+		{"tube", mustMesh(cadcore.Pipe(0.008, 0.005, 0.015, 32)), map[string]int{"CYLINDRICAL_SURFACE": 2, "PLANE": 2, "CIRCLE": 4}, 1},
+		{"slanted", mustMesh(cadcore.Boolean(mustMesh(cadcore.Box(0.03, 0.01, 0.03)), slanted, cadcore.BoolSubtract)), map[string]int{"CYLINDRICAL_SURFACE": 1, "PLANE": 6, "ELLIPSE": 2}, 1},
 		// A flat chamfer stays planar facets, which cut the exact cylinder in elliptic arcs.
 		{"chamfer", chamfered, map[string]int{"CYLINDRICAL_SURFACE": 1, "PLANE": 34, "ELLIPSE": 32}, 0},
 	}
@@ -542,13 +541,13 @@ func TestEncodeSTEPAnalyticFaces(t *testing.T) {
 
 func TestEncodeSTEPAnalyticFallsBackToFacets(t *testing.T) {
 	// Two crossing cylinders meet in a curve that is no line, circle or ellipse, so both stay faceted.
-	cross := mustMesh(cad.Cylinder(0.004, 0.03, 32))
-	cross.Transform(cad.Mat4RotateZ(math.Pi / 2))
-	tee := mustMesh(cad.Boolean(mustMesh(cad.Cylinder(0.006, 0.04, 32)), cross, cad.BoolUnion))
+	cross := mustMesh(cadcore.Cylinder(0.004, 0.03, 32))
+	cross.Transform(cadcore.Mat4RotateZ(math.Pi / 2))
+	tee := mustMesh(cadcore.Boolean(mustMesh(cadcore.Cylinder(0.006, 0.04, 32)), cross, cadcore.BoolUnion))
 	// A non-uniform scale makes an ellipsoid of a sphere, which drops its surface.
-	squashed := mustMesh(cad.Sphere(0.01, 16, 8))
-	squashed.Transform(cad.Mat4Scale(cad.Vec3{X: 1, Y: 0.5, Z: 1}))
-	for name, m := range map[string]*cad.PolyMesh{"tee": tee, "squashed": squashed} {
+	squashed := mustMesh(cadcore.Sphere(0.01, 16, 8))
+	squashed.Transform(cadcore.Mat4Scale(cadcore.Vec3{X: 1, Y: 0.5, Z: 1}))
+	for name, m := range map[string]*cadcore.PolyMesh{"tee": tee, "squashed": squashed} {
 		t.Run(name, func(t *testing.T) {
 			b, hints := surfacedBuilt(t, solidPart{name: name, mesh: m, color: math3d.Vec4{W: 1}})
 			data, _, err := EncodeSTEP(b, SolidOptions{Surfaces: hints})

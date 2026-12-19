@@ -2,9 +2,8 @@
 package physprop
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // moments are the mass integrals of a solid about the world origin: mass, the first moments and the second moments xx, yy, zz, xy, yz and zx, each weighted by density. Parts add by adding their moments.
@@ -25,7 +24,7 @@ func (a *moments) add(b moments) {
 }
 
 // solidMoments integrates a closed, outward-wound triangle mesh of uniform density by the divergence theorem, as Eberly's "Polyhedral Mass Properties (Revisited)" does. It works about ref, a point near the mesh, so far-off models keep their precision, and returns the moments about the origin and the signed volume, negative when the triangles wind inward.
-func solidMoments(tris [][3]cad.Vec3, density float64, ref cad.Vec3) (moments, float64) {
+func solidMoments(tris [][3]cadcore.Vec3, density float64, ref cadcore.Vec3) (moments, float64) {
 	var in [10]float64
 	sub := func(w0, w1, w2 float64) (f1, f2, f3, g0, g1, g2 float64) {
 		t0 := w0 + w1
@@ -81,7 +80,7 @@ func solidMoments(tris [][3]cad.Vec3, density float64, ref cad.Vec3) (moments, f
 }
 
 // central returns the centre of mass and the inertia tensor about it from the moments, in kg·m².
-func (mo moments) central() (com cad.Vec3, inertia [3][3]float64) {
+func (mo moments) central() (com cadcore.Vec3, inertia [3][3]float64) {
 	if mo.m == 0 {
 		return com, inertia
 	}
@@ -98,16 +97,16 @@ func (mo moments) central() (com cad.Vec3, inertia [3][3]float64) {
 		{-xy, xx + zz, -yz},
 		{-zx, -yz, xx + yy},
 	}
-	return cad.Vec3{X: c[0], Y: c[1], Z: c[2]}, inertia
+	return cadcore.Vec3{X: c[0], Y: c[1], Z: c[2]}, inertia
 }
 
 // isClosed reports whether every edge of tris, its corners welded where their coordinates are equal, joins exactly two triangles running it in opposite directions: a watertight, consistently wound surface the divergence theorem integrates exactly. Triangles of zero area are left out.
-func isClosed(tris [][3]cad.Vec3) bool {
+func isClosed(tris [][3]cadcore.Vec3) bool {
 	if len(tris) < 4 {
 		return false
 	}
-	ids := map[cad.Vec3]int{}
-	id := func(v cad.Vec3) int {
+	ids := map[cadcore.Vec3]int{}
+	id := func(v cadcore.Vec3) int {
 		if i, ok := ids[v]; ok {
 			return i
 		}
@@ -238,8 +237,8 @@ func transpose(a [3][3]float64) [3][3]float64 {
 	return t
 }
 
-func mulVec(m [3][3]float64, v cad.Vec3) cad.Vec3 {
-	return cad.Vec3{
+func mulVec(m [3][3]float64, v cadcore.Vec3) cadcore.Vec3 {
+	return cadcore.Vec3{
 		X: m[0][0]*v.X + m[0][1]*v.Y + m[0][2]*v.Z,
 		Y: m[1][0]*v.X + m[1][1]*v.Y + m[1][2]*v.Z,
 		Z: m[2][0]*v.X + m[2][1]*v.Y + m[2][2]*v.Z,

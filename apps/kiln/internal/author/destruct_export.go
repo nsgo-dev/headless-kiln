@@ -8,7 +8,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -54,7 +54,7 @@ type DestructSidecarBond struct {
 	BondStrength float64    `json:"bondStrength"`
 }
 
-func writeDestructExports(looks destructLooks, ps []destructPiece, chunks []DestructChunkRecord, manifest DestructManifest, engines []string, uvOrigin cad.Vec3, uvScale float64) ([]DestructExportFile, error) {
+func writeDestructExports(looks destructLooks, ps []destructPiece, chunks []DestructChunkRecord, manifest DestructManifest, engines []string, uvOrigin cadcore.Vec3, uvScale float64) ([]DestructExportFile, error) {
 	if len(engines) == 0 {
 		return nil, nil
 	}

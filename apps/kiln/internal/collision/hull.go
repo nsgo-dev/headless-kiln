@@ -1,21 +1,20 @@
 package collision
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // hull is a convex polyhedron: its corners, its triangles wound counterclockwise seen from outside, and its volume.
 type hull struct {
-	verts []cad.Vec3
+	verts []cadcore.Vec3
 	tris  [][3]int
 	vol   float64
 }
 
 // makeHull returns the convex hull of pts with only the points it uses as corners.
-func makeHull(pts []cad.Vec3) (hull, error) {
-	tris, err := cad.ConvexHullTriangles(pts)
+func makeHull(pts []cadcore.Vec3) (hull, error) {
+	tris, err := cadcore.ConvexHullTriangles(pts)
 	if err != nil {
 		return hull{}, err
 	}
@@ -39,7 +38,7 @@ func makeHull(pts []cad.Vec3) (hull, error) {
 }
 
 // meshVolume returns the signed volume a closed outward-wound triangle mesh encloses, measured from its first corner for precision far from the origin.
-func meshVolume(verts []cad.Vec3, tris [][3]int) float64 {
+func meshVolume(verts []cadcore.Vec3, tris [][3]int) float64 {
 	if len(verts) == 0 {
 		return 0
 	}
@@ -53,13 +52,13 @@ func meshVolume(verts []cad.Vec3, tris [][3]int) float64 {
 }
 
 // planes returns the outward unit normal and offset of each triangle of h.
-func (h hull) planes() ([]cad.Vec3, []float64) {
-	ns := make([]cad.Vec3, 0, len(h.tris))
+func (h hull) planes() ([]cadcore.Vec3, []float64) {
+	ns := make([]cadcore.Vec3, 0, len(h.tris))
 	ds := make([]float64, 0, len(h.tris))
 	for _, t := range h.tris {
 		a, b, c := h.verts[t[0]], h.verts[t[1]], h.verts[t[2]]
 		n := b.Sub(a).Cross(c.Sub(a)).Norm()
-		if n == (cad.Vec3{}) {
+		if n == (cadcore.Vec3{}) {
 			continue
 		}
 		ns = append(ns, n)
@@ -94,8 +93,8 @@ func capHull(h hull, maxVerts int) (hull, error) {
 		add(lo)
 		add(hi)
 	}
-	pick := func() []cad.Vec3 {
-		pts := make([]cad.Vec3, len(sel))
+	pick := func() []cadcore.Vec3 {
+		pts := make([]cadcore.Vec3, len(sel))
 		for k, i := range sel {
 			pts[k] = h.verts[i]
 		}
@@ -104,7 +103,7 @@ func capHull(h hull, maxVerts int) (hull, error) {
 	cur, err := makeHull(pick())
 	// Too few extremes to span a volume: add the corner farthest from their centroid until they do.
 	for err != nil && len(sel) < len(h.verts) {
-		var c cad.Vec3
+		var c cadcore.Vec3
 		for _, i := range sel {
 			c = c.Add(h.verts[i])
 		}

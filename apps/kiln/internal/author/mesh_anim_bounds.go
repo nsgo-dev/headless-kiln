@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -368,8 +368,8 @@ func AnimBoundsInEngine(engine string, b AnimBox) (AnimBox, error) {
 	if !ok {
 		return AnimBox{}, fmt.Errorf("animbounds: unknown engine %q (want %s)", engine, strings.Join(AnimBoundsEngines, ", "))
 	}
-	lo := e.point(cad.Vec3{X: b.Min[0], Y: b.Min[1], Z: b.Min[2]})
-	hi := e.point(cad.Vec3{X: b.Max[0], Y: b.Max[1], Z: b.Max[2]})
+	lo := e.point(cadcore.Vec3{X: b.Min[0], Y: b.Min[1], Z: b.Min[2]})
+	hi := e.point(cadcore.Vec3{X: b.Max[0], Y: b.Max[1], Z: b.Max[2]})
 	var out AnimBox
 	for k := range 3 {
 		out.Min[k], out.Max[k] = math.Min(lo[k], hi[k]), math.Max(lo[k], hi[k])

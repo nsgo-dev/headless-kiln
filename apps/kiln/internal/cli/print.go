@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -45,8 +45,8 @@ func (f *printFlags) define(fs *flag.FlagSet, sf *spatialFlags) {
 
 // printSetup is a resolved -print: the process with every override applied and the orientation to check, nil for automatic.
 type printSetup struct {
-	proc    cad.PrintProcess
-	up      *cad.PrintUp
+	proc    cadcore.PrintProcess
+	up      *cadcore.PrintUp
 	heatmap string
 	// explicit holds the flags that overrode a process limit, so messages name them rather than the process.
 	explicit map[string]bool
@@ -64,13 +64,13 @@ func (f *printFlags) resolve(fs *flag.FlagSet, sf *spatialFlags) (*printSetup, e
 		}
 		return nil, nil
 	}
-	proc, ok := cad.LookupPrintProcess(strings.TrimSpace(f.process))
+	proc, ok := cadcore.LookupPrintProcess(strings.TrimSpace(f.process))
 	if !ok {
 		return nil, usagef("-print must be fdm, sla or sls, got %q", f.process)
 	}
 	ps := &printSetup{heatmap: f.heatmap, explicit: set}
 	if u := strings.TrimSpace(f.up); !strings.EqualFold(u, "auto") {
-		up, ok := cad.ParsePrintUp(u)
+		up, ok := cadcore.ParsePrintUp(u)
 		if !ok {
 			return nil, usagef("-print-up must be auto, +y, -y, +x, -x, +z, -z or a 45-degree tilt such as +x+y, got %q", f.up)
 		}
@@ -106,7 +106,7 @@ func (f *printFlags) resolve(fs *flag.FlagSet, sf *spatialFlags) (*printSetup, e
 		if !(v.X > 0 && v.Y > 0 && v.Z > 0) {
 			return nil, usagef("-print-volume must be three positive lengths in metres, got %q", f.volume)
 		}
-		proc.BuildVolume = cad.Vec3{X: float64(v.X), Y: float64(v.Y), Z: float64(v.Z)}
+		proc.BuildVolume = cadcore.Vec3{X: float64(v.X), Y: float64(v.Y), Z: float64(v.Z)}
 	}
 	ps.proc = proc
 	return ps, nil
@@ -115,8 +115,8 @@ func (f *printFlags) resolve(fs *flag.FlagSet, sf *spatialFlags) (*printSetup, e
 // spatialFlags returns the spatial thresholds check applies along with -print: the process's wall and clearance.
 func (ps *printSetup) spatialFlags(sf spatialFlags) spatialFlags {
 	sf.minWall, sf.minClearance = ps.proc.MinWall, ps.proc.MinClearance
-	sf.wallLimit = ps.limit("min-wall", "minimum wall", cad.FormatLength(sf.minWall, sf.units))
-	sf.clearanceLimit = ps.limit("min-clearance", "minimum clearance", cad.FormatLength(sf.minClearance, sf.units))
+	sf.wallLimit = ps.limit("min-wall", "minimum wall", cadcore.FormatLength(sf.minWall, sf.units))
+	sf.clearanceLimit = ps.limit("min-clearance", "minimum clearance", cadcore.FormatLength(sf.minClearance, sf.units))
 	return sf
 }
 
@@ -205,18 +205,18 @@ type printFeatureInfo struct {
 type printRun struct {
 	setup *printSetup
 	parts []spatialPart
-	rep   cad.PrintReport
+	rep   cadcore.PrintReport
 	info  *printInfo
 }
 
 // runPrint measures the visible objects of sc, each printed as a separate part, against the process.
 func runPrint(sc *scene.Scene, ps *printSetup) (*printRun, error) {
 	parts := spatialParts(sc)
-	pp := make([]cad.PrintPart, len(parts))
+	pp := make([]cadcore.PrintPart, len(parts))
 	for i, p := range parts {
-		pp[i] = cad.PrintPart{Name: p.id, Mesh: p.poly}
+		pp[i] = cadcore.PrintPart{Name: p.id, Mesh: p.poly}
 	}
-	rep, err := cad.AnalyzePrint(pp, ps.proc, ps.up)
+	rep, err := cadcore.AnalyzePrint(pp, ps.proc, ps.up)
 	if err != nil {
 		return nil, usagef("-print: %v", err)
 	}
@@ -239,14 +239,14 @@ func runPrint(sc *scene.Scene, ps *printSetup) (*printRun, error) {
 		info.Orientations = append(info.Orientations, printOrientationInfo{Up: o.Up.Label, SupportArea: sig6(o.SupportArea), Size: v6(o.Size), Fits: o.Fits})
 	}
 	walls := thicknessOf(parts, proc.MinWall)
-	regions := func(rs []cad.PrintRegion) []printRegionInfo {
+	regions := func(rs []cadcore.PrintRegion) []printRegionInfo {
 		var out []printRegionInfo
 		for _, r := range rs {
 			out = append(out, printRegionInfo{Area: sig6(r.Area), Span: r6(r.Span), Center: v6(r.Center)})
 		}
 		return out
 	}
-	feature := func(f *cad.PrintFeature) *printFeatureInfo {
+	feature := func(f *cadcore.PrintFeature) *printFeatureInfo {
 		if f == nil {
 			return nil
 		}
@@ -261,7 +261,7 @@ func runPrint(sc *scene.Scene, ps *printSetup) (*printRun, error) {
 	}
 	if len(parts) > 1 && proc.MinClearance > 0 {
 		for _, c := range contactsOf(parts, proc.MinClearance).Pairs {
-			if c.State == cad.ContactIntersecting || (c.State == cad.ContactNearGap && c.query.Clearance < proc.MinClearance) {
+			if c.State == cadcore.ContactIntersecting || (c.State == cadcore.ContactNearGap && c.query.Clearance < proc.MinClearance) {
 				info.Clearances = append(info.Clearances, c)
 			}
 		}
@@ -279,7 +279,7 @@ func runPrint(sc *scene.Scene, ps *printSetup) (*printRun, error) {
 // findings turns the printability into diagnostics on the line of the object, CAD part, assembly part or sculpt primitive to change. Walls and clearances come from the spatial checks run with the process's limits.
 func (r *printRun) findings(file string, loc spatialLocator, units string) []diag.Diagnostic {
 	var ds []diag.Diagnostic
-	add := func(sev, code, object string, at cad.Vec3, msg, fix string) {
+	add := func(sev, code, object string, at cadcore.Vec3, msg, fix string) {
 		d := diag.Diagnostic{Severity: sev, Code: code, Stage: diag.StageScene, File: file, Object: object, Message: msg, Fix: fix}
 		if loc != nil && object != "" {
 			d.Field, d.Line, d.Column = loc(object, at)
@@ -287,14 +287,14 @@ func (r *printRun) findings(file string, loc spatialLocator, units string) []dia
 		ds = append(ds, d)
 	}
 	rep, proc, info, ps := r.rep, r.rep.Process, r.info, r.setup
-	length, point, area := func(v float64) string { return cad.FormatLength(v, units) }, func(p cad.Vec3) string { return cad.FormatPoint(p, units) }, func(v float64) string { return cad.FormatArea(v, units) }
-	size := func(p cad.Vec3) string { return point(p) + " " + unitsName(units) }
+	length, point, area := func(v float64) string { return cadcore.FormatLength(v, units) }, func(p cadcore.Vec3) string { return cadcore.FormatPoint(p, units) }, func(v float64) string { return cadcore.FormatArea(v, units) }
+	size := func(p cadcore.Vec3) string { return point(p) + " " + unitsName(units) }
 	up := rep.Orientation.Up.Label
 	best := rep.Orientations[0]
 	for _, p := range rep.Parts {
 		t := p.Topology
 		if !t.Watertight {
-			at := cad.Vec3{}
+			at := cadcore.Vec3{}
 			if len(p.Tris) > 0 {
 				at = p.Tris[0][0]
 			}
@@ -337,8 +337,8 @@ func (r *printRun) findings(file string, loc spatialLocator, units string) []dia
 				break
 			}
 		}
-		add(diag.Error, diag.CodePrintTooLarge, "", cad.Vec3{},
-			fmt.Sprintf("the model is %s printed with %s up, larger than %s", size(cad.Vec3{X: info.Size[0], Y: info.Size[1], Z: info.Size[2]}), up, ps.limit("print-volume", "build volume", size(v))),
+		add(diag.Error, diag.CodePrintTooLarge, "", cadcore.Vec3{},
+			fmt.Sprintf("the model is %s printed with %s up, larger than %s", size(cadcore.Vec3{X: info.Size[0], Y: info.Size[1], Z: info.Size[2]}), up, ps.limit("print-volume", "build volume", size(v))),
 			fix)
 	}
 	return ds
@@ -382,20 +382,20 @@ func writePrintSummary(w io.Writer, p *printInfo) {
 
 // printColors are the heatmap's linear vertex colours, in the order a face takes the first flag it has.
 var printColors = []struct {
-	flag cad.PrintFlag
+	flag cadcore.PrintFlag
 	c    math3d.Vec4
 }{
-	{cad.PrintThinPin, math3d.Vec4{X: 0.75, Y: 0.05, Z: 0.75, W: 1}},
-	{cad.PrintSmallHole, math3d.Vec4{X: 0.02, Y: 0.7, Z: 0.75, W: 1}},
-	{cad.PrintThin, math3d.Vec4{X: 0.05, Y: 0.2, Z: 0.9, W: 1}},
-	{cad.PrintLongBridge, math3d.Vec4{X: 1, Y: 0.35, Z: 0.02, W: 1}},
-	{cad.PrintSupport, math3d.Vec4{X: 0.85, Y: 0.03, Z: 0.02, W: 1}},
+	{cadcore.PrintThinPin, math3d.Vec4{X: 0.75, Y: 0.05, Z: 0.75, W: 1}},
+	{cadcore.PrintSmallHole, math3d.Vec4{X: 0.02, Y: 0.7, Z: 0.75, W: 1}},
+	{cadcore.PrintThin, math3d.Vec4{X: 0.05, Y: 0.2, Z: 0.9, W: 1}},
+	{cadcore.PrintLongBridge, math3d.Vec4{X: 1, Y: 0.35, Z: 0.02, W: 1}},
+	{cadcore.PrintSupport, math3d.Vec4{X: 0.85, Y: 0.03, Z: 0.02, W: 1}},
 }
 
 // writePrintHeatmap renders every part at the print orientation, flat-shaded with one colour per face, from above and below side by side.
-func writePrintHeatmap(path string, rep cad.PrintReport) error {
+func writePrintHeatmap(path string, rep cadcore.PrintReport) error {
 	// The picture is drawn at a size of one metre: the framing camera keeps a minimum distance that leaves a small part a speck.
-	bb := cad.EmptyBBox()
+	bb := cadcore.EmptyBBox()
 	for _, p := range rep.Parts {
 		for _, tri := range p.Tris {
 			for _, q := range tri {
@@ -405,7 +405,7 @@ func writePrintHeatmap(path string, rep cad.PrintReport) error {
 	}
 	sz := bb.Size()
 	scale := 1 / max(sz.X, sz.Y, sz.Z, 1e-12)
-	place := func(q cad.Vec3) cad.Vec3 { return rep.Orientation.Rotate(q).Sub(bb.Center()).Scale(scale) }
+	place := func(q cadcore.Vec3) cadcore.Vec3 { return rep.Orientation.Rotate(q).Sub(bb.Center()).Scale(scale) }
 	root := scene3d.NewNode("main")
 	b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{}}
 	grey := math3d.Vec4{X: 0.6, Y: 0.6, Z: 0.6, W: 1}
@@ -416,7 +416,7 @@ func writePrintHeatmap(path string, rep cad.PrintReport) error {
 		var mesh render3d.Mesh
 		var cols []math3d.Vec4
 		for t, tri := range p.Tris {
-			var r [3]cad.Vec3
+			var r [3]cadcore.Vec3
 			for k, q := range tri {
 				r[k] = place(q)
 			}

@@ -2,9 +2,8 @@
 package collision
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
 // Kind is the shape of a collider, named as NSGo Game's collider3d and glTF loaders name it.
@@ -23,17 +22,17 @@ const (
 type Shape struct {
 	Kind Kind
 	// Center and Axes place a box or capsule: Axes is a right-handed orthonormal frame, and a capsule's segment runs along Axes[1].
-	Center cad.Vec3
-	Axes   [3]cad.Vec3
+	Center cadcore.Vec3
+	Axes   [3]cadcore.Vec3
 	// Half is a box's half extents along Axes.
-	Half cad.Vec3
+	Half cadcore.Vec3
 	// Radius and HalfHeight are a sphere or capsule's radius and the half length of a capsule's inner segment.
 	Radius, HalfHeight float64
 	// Verts and Tris are a convex hull's or triangle mesh's corners and its triangles, wound counterclockwise seen from outside.
-	Verts []cad.Vec3
+	Verts []cadcore.Vec3
 	Tris  [][3]int
 
-	normals []cad.Vec3
+	normals []cadcore.Vec3
 	offsets []float64
 }
 
@@ -45,7 +44,7 @@ func convexShape(h hull) Shape {
 }
 
 // HullShape returns the Convex shape around pts, as NSGo Game builds a convex collider from a mesh's points, keeping at most MaxHullVertices corners.
-func HullShape(pts []cad.Vec3) (Shape, error) {
+func HullShape(pts []cadcore.Vec3) (Shape, error) {
 	h, err := makeHull(pts)
 	if err != nil {
 		return Shape{}, ErrNoVolume
@@ -69,7 +68,7 @@ func (s Shape) Volume() float64 {
 }
 
 // Contains reports whether p is inside s or on its surface.
-func (s Shape) Contains(p cad.Vec3) bool {
+func (s Shape) Contains(p cadcore.Vec3) bool {
 	switch s.Kind {
 	case Box:
 		d := p.Sub(s.Center)
@@ -95,8 +94,8 @@ func (s Shape) Contains(p cad.Vec3) bool {
 }
 
 // Bounds returns the world-space bounding box of s.
-func (s Shape) Bounds() cad.BBox {
-	bb := cad.EmptyBBox()
+func (s Shape) Bounds() cadcore.BBox {
+	bb := cadcore.EmptyBBox()
 	verts, _ := s.Mesh()
 	for _, v := range verts {
 		bb.Expand(v)
@@ -111,13 +110,13 @@ const (
 )
 
 // LocalMesh returns the triangles of s in its own frame (centred at Center, axes along Axes), as a glTF collider node holds them: a box's eight corners, a capsule along its local Y axis, or a hull's corners less Center.
-func (s Shape) LocalMesh() ([]cad.Vec3, [][3]int) {
+func (s Shape) LocalMesh() ([]cadcore.Vec3, [][3]int) {
 	switch s.Kind {
 	case Box:
 		h := s.Half
-		var v []cad.Vec3
+		var v []cadcore.Vec3
 		for i := range 8 {
-			v = append(v, cad.Vec3{X: sgn(i&1) * h.X, Y: sgn(i&2) * h.Y, Z: sgn(i&4) * h.Z})
+			v = append(v, cadcore.Vec3{X: sgn(i&1) * h.X, Y: sgn(i&2) * h.Y, Z: sgn(i&4) * h.Z})
 		}
 		// Corner i has +X when bit 0 is set, +Y for bit 1 and +Z for bit 2.
 		return v, [][3]int{
@@ -131,7 +130,7 @@ func (s Shape) LocalMesh() ([]cad.Vec3, [][3]int) {
 	case Sphere, Capsule:
 		return capsuleMesh(s.Radius, s.HalfHeight)
 	}
-	v := make([]cad.Vec3, len(s.Verts))
+	v := make([]cadcore.Vec3, len(s.Verts))
 	for i, p := range s.Verts {
 		v[i] = p.Sub(s.Center)
 	}
@@ -139,12 +138,12 @@ func (s Shape) LocalMesh() ([]cad.Vec3, [][3]int) {
 }
 
 // Mesh returns the triangles of s in world space.
-func (s Shape) Mesh() ([]cad.Vec3, [][3]int) {
+func (s Shape) Mesh() ([]cadcore.Vec3, [][3]int) {
 	if s.Kind == Convex || s.Kind == Trimesh {
 		return s.Verts, s.Tris
 	}
 	v, t := s.LocalMesh()
-	out := make([]cad.Vec3, len(v))
+	out := make([]cadcore.Vec3, len(v))
 	for i, p := range v {
 		out[i] = s.Center.Add(s.Axes[0].Scale(p.X)).Add(s.Axes[1].Scale(p.Y)).Add(s.Axes[2].Scale(p.Z))
 	}
@@ -159,7 +158,7 @@ func sgn(bit int) float64 {
 }
 
 // capsuleMesh tessellates a capsule along Y with radius r and inner half length hh: a pole, capsuleRings rings per hemisphere (sharing the equator when hh is 0) and the other pole.
-func capsuleMesh(r, hh float64) ([]cad.Vec3, [][3]int) {
+func capsuleMesh(r, hh float64) ([]cadcore.Vec3, [][3]int) {
 	type ring struct{ y, rad float64 }
 	var rings []ring
 	for i := 1; i <= capsuleRings; i++ {
@@ -174,14 +173,14 @@ func capsuleMesh(r, hh float64) ([]cad.Vec3, [][3]int) {
 		ph := float64(i) * math.Pi / 2 / capsuleRings
 		rings = append(rings, ring{hh + r*math.Sin(ph), r * math.Cos(ph)})
 	}
-	v := []cad.Vec3{{Y: -hh - r}}
+	v := []cadcore.Vec3{{Y: -hh - r}}
 	for _, rg := range rings {
 		for s := range capsuleSegments {
 			a := 2 * math.Pi * float64(s) / capsuleSegments
-			v = append(v, cad.Vec3{X: rg.rad * math.Cos(a), Y: rg.y, Z: -rg.rad * math.Sin(a)})
+			v = append(v, cadcore.Vec3{X: rg.rad * math.Cos(a), Y: rg.y, Z: -rg.rad * math.Sin(a)})
 		}
 	}
-	v = append(v, cad.Vec3{Y: hh + r})
+	v = append(v, cadcore.Vec3{Y: hh + r})
 	top := len(v) - 1
 	at := func(ri, s int) int { return 1 + ri*capsuleSegments + s%capsuleSegments }
 	var t [][3]int
@@ -201,7 +200,7 @@ func capsuleMesh(r, hh float64) ([]cad.Vec3, [][3]int) {
 }
 
 // frameQuat returns the rotation, as x, y, z, w, that turns the standard axes onto axes.
-func frameQuat(axes [3]cad.Vec3) [4]float64 {
+func frameQuat(axes [3]cadcore.Vec3) [4]float64 {
 	m00, m01, m02 := axes[0].X, axes[1].X, axes[2].X
 	m10, m11, m12 := axes[0].Y, axes[1].Y, axes[2].Y
 	m20, m21, m22 := axes[0].Z, axes[1].Z, axes[2].Z
@@ -236,9 +235,9 @@ func (s Shape) Rotation() [4]float64 {
 }
 
 // Edges returns the edges of s's mesh in world space, leaving out those between coplanar triangles, for drawing s as a wireframe.
-func (s Shape) Edges() [][2]cad.Vec3 {
+func (s Shape) Edges() [][2]cadcore.Vec3 {
 	v, tris := s.Mesh()
-	normals := make([]cad.Vec3, len(tris))
+	normals := make([]cadcore.Vec3, len(tris))
 	for i, t := range tris {
 		normals[i] = v[t[1]].Sub(v[t[0]]).Cross(v[t[2]].Sub(v[t[0]])).Norm()
 	}
@@ -258,13 +257,13 @@ func (s Shape) Edges() [][2]cad.Vec3 {
 			faces[k] = append(faces[k], ti)
 		}
 	}
-	var out [][2]cad.Vec3
+	var out [][2]cadcore.Vec3
 	for _, k := range order {
 		f := faces[k]
 		if len(f) == 2 && normals[f[0]].Dot(normals[f[1]]) > 1-1e-9 {
 			continue
 		}
-		out = append(out, [2]cad.Vec3{v[k.a], v[k.b]})
+		out = append(out, [2]cadcore.Vec3{v[k.a], v[k.b]})
 	}
 	return out
 }

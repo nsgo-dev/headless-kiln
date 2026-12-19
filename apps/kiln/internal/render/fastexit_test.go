@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 )
 
 func TestGlassSpherePath(t *testing.T) {
@@ -100,7 +100,7 @@ func TestGlassCurvedExit(t *testing.T) {
 }
 
 func TestGlassInternalReflection(t *testing.T) {
-	box, err := cad.Box(2, 2, 2)
+	box, err := cadcore.Box(2, 2, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

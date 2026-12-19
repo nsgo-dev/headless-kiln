@@ -20,7 +20,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -771,7 +772,7 @@ func (s *sculptModel) close() {}
 
 // cadModel compares a compiled *.cad.yaml assembly via exact double-precision orthographic triangle rasterization.
 type cadModel struct {
-	asm     *cad.CompiledAssembly
+	asm     *cadcompile.CompiledAssembly
 	depth   []float64
 	partIdx []int32
 }
@@ -781,7 +782,7 @@ func loadCADModel(path, target string, params paramFlag) (compareModel, []diag.D
 	if err != nil {
 		return nil, nil, err
 	}
-	parsed, ds := cad.Parse(path, raw)
+	parsed, ds := cadcore.Parse(path, raw)
 	if diag.HasErrors(ds) || parsed == nil {
 		return nil, ds, nil
 	}
@@ -794,8 +795,8 @@ func loadCADModel(path, target string, params paramFlag) (compareModel, []diag.D
 		return nil, ds, nil
 	}
 	if target != "" {
-		var kept []cad.CompiledPart
-		b := cad.EmptyBBox()
+		var kept []cadcompile.CompiledPart
+		b := cadcore.EmptyBBox()
 		for _, p := range asm.Parts {
 			if p.Name == target || strings.HasPrefix(p.Name, target+"/") {
 				kept = append(kept, p)

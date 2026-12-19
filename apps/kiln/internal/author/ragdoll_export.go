@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 )
 
@@ -21,7 +21,7 @@ const RagdollSidecarVersion = 1
 
 // RagdollBoneRest is a bone's rest transform in model space: its joint's position, its rotation as x, y, z, w and its uniform scale.
 type RagdollBoneRest struct {
-	Pos   cad.Vec3
+	Pos   cadcore.Vec3
 	Rot   [4]float64
 	Scale float64
 }
@@ -87,43 +87,43 @@ type RagdollUnrealLimits struct {
 // ragdollEngine maps Kiln's right-handed Y-up metres into an engine's axes: mirror is the axis change as its own inverse, det its determinant and scale the engine units per metre.
 type ragdollEngine struct {
 	axes   string
-	mirror func(cad.Vec3) cad.Vec3
+	mirror func(cadcore.Vec3) cadcore.Vec3
 	det    float64
 	scale  float64
 }
 
 var ragdollEngines = map[string]ragdollEngine{
 	// Unity's glTF importers (glTFast, UnityGLTF) mirror X into Unity's left-handed space.
-	"unity": {axes: "Unity, left-handed Y up, metres: glTF X mirrored (glTFast, UnityGLTF)", mirror: func(v cad.Vec3) cad.Vec3 { return cad.Vec3{X: -v.X, Y: v.Y, Z: v.Z} }, det: -1, scale: 1},
+	"unity": {axes: "Unity, left-handed Y up, metres: glTF X mirrored (glTFast, UnityGLTF)", mirror: func(v cadcore.Vec3) cadcore.Vec3 { return cadcore.Vec3{X: -v.X, Y: v.Y, Z: v.Z} }, det: -1, scale: 1},
 	// Unreal's glTF importer swaps Y and Z into its left-handed Z-up space and imports metres as centimetres.
-	"unreal": {axes: "Unreal, left-handed Z up, centimetres: glTF Y and Z swapped (Unreal's glTF importer)", mirror: func(v cad.Vec3) cad.Vec3 { return cad.Vec3{X: v.X, Y: v.Z, Z: v.Y} }, det: -1, scale: 100},
-	"godot":  {axes: "Godot, right-handed Y up, metres, as glTF", mirror: func(v cad.Vec3) cad.Vec3 { return v }, det: 1, scale: 1},
+	"unreal": {axes: "Unreal, left-handed Z up, centimetres: glTF Y and Z swapped (Unreal's glTF importer)", mirror: func(v cadcore.Vec3) cadcore.Vec3 { return cadcore.Vec3{X: v.X, Y: v.Z, Z: v.Y} }, det: -1, scale: 100},
+	"godot":  {axes: "Godot, right-handed Y up, metres, as glTF", mirror: func(v cadcore.Vec3) cadcore.Vec3 { return v }, det: 1, scale: 1},
 }
 
 // point maps a position in a bone's glTF frame.
-func (e ragdollEngine) point(v cad.Vec3) [3]float64 { return r6v(e.mirror(v).Scale(e.scale)) }
+func (e ragdollEngine) point(v cadcore.Vec3) [3]float64 { return r6v(e.mirror(v).Scale(e.scale)) }
 
 // axis maps a rotation axis, which a mirror turns over (a pseudovector), so angles about it keep their sign.
-func (e ragdollEngine) axis(v cad.Vec3) [3]float64 { return r6v(e.mirror(v).Scale(e.det)) }
+func (e ragdollEngine) axis(v cadcore.Vec3) [3]float64 { return r6v(e.mirror(v).Scale(e.det)) }
 
 // quat maps a rotation in a bone's glTF frame.
 func (e ragdollEngine) quat(q [4]float64) [4]float64 {
-	v := e.mirror(cad.Vec3{X: q[0], Y: q[1], Z: q[2]}).Scale(e.det)
+	v := e.mirror(cadcore.Vec3{X: q[0], Y: q[1], Z: q[2]}).Scale(e.det)
 	return [4]float64{r6(v.X), r6(v.Y), r6(v.Z), r6(q[3])}
 }
 
 // RagdollSwingAxis returns the swing1 axis every export uses for a joint twisting about the unit axis t: t crossed with forward (+Z), or with up (+Y) when t runs within about 25 degrees of forward.
-func RagdollSwingAxis(t cad.Vec3) cad.Vec3 {
-	ref := cad.Vec3{Z: 1}
+func RagdollSwingAxis(t cadcore.Vec3) cadcore.Vec3 {
+	ref := cadcore.Vec3{Z: 1}
 	if math.Abs(t.Z) > 0.9 {
-		ref = cad.Vec3{Y: 1}
+		ref = cadcore.Vec3{Y: 1}
 	}
 	return t.Cross(ref).Norm()
 }
 
 // ragdollJointFrame returns a joint's world twist axis, swing1 axis, twist range and swings: a hinge's bend range about its axis with no swing.
-func ragdollJointFrame(j collision.RagdollJoint) (t, s1 cad.Vec3, twistMin, twistMax, swing1, swing2 float64) {
-	t = cad.Vec3{X: j.Axis[0], Y: j.Axis[1], Z: j.Axis[2]}.Norm()
+func ragdollJointFrame(j collision.RagdollJoint) (t, s1 cadcore.Vec3, twistMin, twistMax, swing1, swing2 float64) {
+	t = cadcore.Vec3{X: j.Axis[0], Y: j.Axis[1], Z: j.Axis[2]}.Norm()
 	s1 = RagdollSwingAxis(t)
 	if j.Type == collision.JointHinge {
 		twistMin, twistMax = j.HingeLimitsDeg()
@@ -207,7 +207,7 @@ func ragdollSidecar(engine string, rag *collision.Ragdoll, rest map[string]Ragdo
 		br := rest[b.Bone]
 		inv := rqConj(br.Rot)
 		s := br.Scale
-		c := rqRotate(inv, cad.Vec3{X: b.Center[0], Y: b.Center[1], Z: b.Center[2]}.Sub(br.Pos)).Scale(1 / s)
+		c := rqRotate(inv, cadcore.Vec3{X: b.Center[0], Y: b.Center[1], Z: b.Center[2]}.Sub(br.Pos)).Scale(1 / s)
 		rot := e.quat(rqMul(inv, b.Rotation))
 		sb := RagdollSidecarBody{
 			Bone:     b.Bone,
@@ -226,13 +226,13 @@ func ragdollSidecar(engine string, rag *collision.Ragdoll, rest map[string]Ragdo
 			sb.Length = r6(max(b.Height-2*b.Radius, 0) * k)
 		case collision.Box:
 			// A mirror that swaps axes swaps the box's extents with them.
-			h := e.mirror(cad.Vec3{X: b.HalfExtents[0], Y: b.HalfExtents[1], Z: b.HalfExtents[2]})
+			h := e.mirror(cadcore.Vec3{X: b.HalfExtents[0], Y: b.HalfExtents[1], Z: b.HalfExtents[2]})
 			sb.Size = &[3]float64{r6(2 * math.Abs(h.X) * k), r6(2 * math.Abs(h.Y) * k), r6(2 * math.Abs(h.Z) * k)}
 		}
 		if engine == "unity" {
 			d := -1
 			if b.Shape == collision.Capsule {
-				d = ragdollAlignedAxis(rqRotate(rot, cad.Vec3{Y: 1}))
+				d = ragdollAlignedAxis(rqRotate(rot, cadcore.Vec3{Y: 1}))
 			}
 			sb.Direction = &d
 		}
@@ -242,7 +242,7 @@ func ragdollSidecar(engine string, rag *collision.Ragdoll, rest map[string]Ragdo
 		cr := rest[j.Child]
 		inv := rqConj(cr.Rot)
 		t, s1, tmin, tmax, sw1, sw2 := ragdollJointFrame(j)
-		anchor := rqRotate(inv, cad.Vec3{X: j.Anchor[0], Y: j.Anchor[1], Z: j.Anchor[2]}.Sub(cr.Pos)).Scale(1 / cr.Scale)
+		anchor := rqRotate(inv, cadcore.Vec3{X: j.Anchor[0], Y: j.Anchor[1], Z: j.Anchor[2]}.Sub(cr.Pos)).Scale(1 / cr.Scale)
 		tl, s1l := rqRotate(inv, t), rqRotate(inv, s1)
 		sj := RagdollSidecarJoint{
 			Parent:      j.Parent,
@@ -265,7 +265,7 @@ func ragdollSidecar(engine string, rag *collision.Ragdoll, rest map[string]Ragdo
 }
 
 // ragdollAlignedAxis returns the frame axis within half a degree of the unit direction d, or -1.
-func ragdollAlignedAxis(d cad.Vec3) int {
+func ragdollAlignedAxis(d cadcore.Vec3) int {
 	for i := range 3 {
 		if math.Abs(d.Axis(i)) >= math.Cos(0.5*math.Pi/180) {
 			return i
@@ -275,12 +275,12 @@ func ragdollAlignedAxis(d cad.Vec3) int {
 }
 
 // ragdollUnrealLimits assigns a joint's ranges, with t and s1 in the child bone's glTF frame, to the bone axes Unreal limits: twist about X, swing1 about Z and swing2 about Y in Unreal's axes, which are glTF's X, Y and Z of the bone. It picks the assignment that keeps the axes closest.
-func ragdollUnrealLimits(e ragdollEngine, t, s1 cad.Vec3, tmin, tmax, sw1, sw2 float64) *RagdollUnrealLimits {
-	kiln := [3]cad.Vec3{t, s1, t.Cross(s1)}
+func ragdollUnrealLimits(e ragdollEngine, t, s1 cadcore.Vec3, tmin, tmax, sw1, sw2 float64) *RagdollUnrealLimits {
+	kiln := [3]cadcore.Vec3{t, s1, t.Cross(s1)}
 	half := [3]float64{max(math.Abs(tmin), math.Abs(tmax)), sw1, sw2}
 	center := [3]float64{(tmin + tmax) / 2, 0, 0}
 	// The Unreal twist, swing1 and swing2 axes in the bone's frame, mapped back into glTF's axes.
-	unreal := [3]cad.Vec3{e.mirror(cad.Vec3{X: 1}), e.mirror(cad.Vec3{Z: 1}), e.mirror(cad.Vec3{Y: 1})}
+	unreal := [3]cadcore.Vec3{e.mirror(cadcore.Vec3{X: 1}), e.mirror(cadcore.Vec3{Z: 1}), e.mirror(cadcore.Vec3{Y: 1})}
 	best, bestScore := [3]int{}, -1.0
 	for _, p := range [][3]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}} {
 		score := 0.0
@@ -403,16 +403,16 @@ func ragdollNSGoScene(name string, rag *collision.Ragdoll, ignore [][2]string) (
 }
 
 // ragdollNSGoPlaneAxis returns, in world space, the plane axis physics3d.NewSwingTwistJoint completes for twist axis t on a parent body turned by rot: t in the body's frame crossed with +X, or with +Y when t runs within about 25 degrees of X.
-func ragdollNSGoPlaneAxis(rot [4]float64, t cad.Vec3) cad.Vec3 {
+func ragdollNSGoPlaneAxis(rot [4]float64, t cadcore.Vec3) cadcore.Vec3 {
 	tl := rqRotate(rqConj(rot), t)
-	ref := cad.Vec3{X: 1}
+	ref := cadcore.Vec3{X: 1}
 	if math.Abs(tl.X) >= 0.9 {
-		ref = cad.Vec3{Y: 1}
+		ref = cadcore.Vec3{Y: 1}
 	}
 	return rqRotate(rot, tl.Cross(ref).Norm())
 }
 
-func r6v(v cad.Vec3) [3]float64 { return [3]float64{r6(v.X), r6(v.Y), r6(v.Z)} }
+func r6v(v cadcore.Vec3) [3]float64 { return [3]float64{r6(v.X), r6(v.Y), r6(v.Z)} }
 
 // rqMul returns the product a*b of quaternions x, y, z, w: b turned by a.
 func rqMul(a, b [4]float64) [4]float64 {
@@ -427,8 +427,8 @@ func rqMul(a, b [4]float64) [4]float64 {
 func rqConj(q [4]float64) [4]float64 { return [4]float64{-q[0], -q[1], -q[2], q[3]} }
 
 // rqRotate turns v by the unit quaternion q.
-func rqRotate(q [4]float64, v cad.Vec3) cad.Vec3 {
-	u := cad.Vec3{X: q[0], Y: q[1], Z: q[2]}
+func rqRotate(q [4]float64, v cadcore.Vec3) cadcore.Vec3 {
+	u := cadcore.Vec3{X: q[0], Y: q[1], Z: q[2]}
 	t := u.Cross(v).Scale(2)
 	return v.Add(t.Scale(q[3])).Add(u.Cross(t))
 }

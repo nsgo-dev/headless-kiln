@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcompile"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
@@ -126,11 +127,11 @@ func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		var resMesh *cad.PolyMesh
-		var bevRes cad.BevelResult
+		var resMesh *cadcore.PolyMesh
+		var bevRes cadcore.BevelResult
 		if op == "bevel" {
-			resMesh, bevRes, err = cad.Bevel(baseMesh, cad.BevelOptions{
-				Edges:    cad.EdgeSelector{Kind: "sharp", MinAngleDeg: bevelAngle},
+			resMesh, bevRes, err = cadcore.Bevel(baseMesh, cadcore.BevelOptions{
+				Edges:    cadcore.EdgeSelector{Kind: "sharp", MinAngleDeg: bevelAngle},
 				Width:    bevelWidth,
 				Segments: bevelSegments,
 				Clamp:    true,
@@ -143,13 +144,13 @@ func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fmt.Errorf("-tool %s: %w", toolPath, err)
 			}
-			resMesh, err = cad.Boolean(baseMesh, toolMesh, cad.BooleanOp(op))
+			resMesh, err = cadcore.Boolean(baseMesh, toolMesh, cadcore.BooleanOp(op))
 			if err != nil {
 				return err
 			}
 			if bevelWidth > 0 {
-				resMesh, bevRes, err = cad.Bevel(resMesh, cad.BevelOptions{
-					Edges:    cad.EdgeSelector{Kind: "sharp", MinAngleDeg: bevelAngle},
+				resMesh, bevRes, err = cadcore.Bevel(resMesh, cadcore.BevelOptions{
+					Edges:    cadcore.EdgeSelector{Kind: "sharp", MinAngleDeg: bevelAngle},
 					Width:    bevelWidth,
 					Segments: bevelSegments,
 					Clamp:    true,
@@ -220,7 +221,7 @@ func defineCSG(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func loadPolyMesh(path string, repair bool) (*cad.PolyMesh, error) {
+func loadPolyMesh(path string, repair bool) (*cadcore.PolyMesh, error) {
 	verts, tris, err := scene.LoadMeshTriangles(path)
 	if err != nil {
 		return nil, err
@@ -238,7 +239,7 @@ func loadPolyMesh(path string, repair bool) (*cad.PolyMesh, error) {
 				lo[k], hi[k] = min(lo[k], v[k]), max(hi[k], v[k])
 			}
 		}
-		diagLen := cad.Vec3{X: hi[0] - lo[0], Y: hi[1] - lo[1], Z: hi[2] - lo[2]}.Len()
+		diagLen := cadcore.Vec3{X: hi[0] - lo[0], Y: hi[1] - lo[1], Z: hi[2] - lo[2]}.Len()
 		res := meshrepair.Repair(verts, tris, meshrepair.Tolerance(diagLen))
 		repairedTris := make([][3]int32, len(res.Tris))
 		for i, t := range res.Tris {
@@ -254,10 +255,10 @@ func loadPolyMesh(path string, repair bool) (*cad.PolyMesh, error) {
 		path, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
 }
 
-func trianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cad.PolyMesh {
-	m := cad.NewPolyMesh()
+func trianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cadcore.PolyMesh {
+	m := cadcore.NewPolyMesh()
 	for _, v := range verts {
-		m.AddVert(cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+		m.AddVert(cadcore.Vec3{X: v[0], Y: v[1], Z: v[2]})
 	}
 	for _, t := range tris {
 		m.AddFace([]int{int(t[0]), int(t[1]), int(t[2])}, "", false)
@@ -265,12 +266,12 @@ func trianglesToPolyMesh(verts [][3]float64, tris [][3]int32) *cad.PolyMesh {
 	return m
 }
 
-func polyMeshToScene(name string, m *cad.PolyMesh) *scene.Scene {
+func polyMeshToScene(name string, m *cadcore.PolyMesh) *scene.Scene {
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode(name)
 	_ = root.AddChild(n)
 
-	tris := m.Triangulate(cad.DefaultMaterialName)
+	tris := m.Triangulate(cadcompile.DefaultMaterialName)
 	defaultMat := scenemodel.Material{
 		BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1.0},
 		Roughness: 0.5,
@@ -298,6 +299,6 @@ func polyMeshToScene(name string, m *cad.PolyMesh) *scene.Scene {
 	return &scene.Scene{
 		Path:          name + ".glb",
 		Built:         b,
-		MaterialNames: map[uint32]string{1: cad.DefaultMaterialName},
+		MaterialNames: map[uint32]string{1: cadcompile.DefaultMaterialName},
 	}
 }
