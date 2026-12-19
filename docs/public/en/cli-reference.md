@@ -10050,7 +10050,7 @@ kiln spritephysics [flags]
 
 ## kiln rig2d
 
-Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file and bone-heat weights, as Spine weighted meshes and a Godot Skeleton2D with Polygon2Ds.
+Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file or guessed from the silhouette, and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds and Unity 2D Animation sprites.
 
 ```sh
 kiln rig2d [flags]
@@ -10058,7 +10058,7 @@ kiln rig2d [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-engine files` | `spine,godot` | comma-separated engine files: spine (\<name>.spine.json and its \<name>.atlas) and godot (\<name>.tscn), both on the \<name>.png atlas page |
+| `-engine files` | `spine,godot` | comma-separated engine files, all on the \<name>.png atlas page: spine (\<name>.spine.json and its \<name>.atlas), godot (\<name>.tscn) and unity (\<name>.unity.json and KilnRig2D.cs, which sets the sprites, bones and weighted meshes through the 2D Animation package) |
 | `-frame frame` |  | Aseprite frame whose layers are the parts |
 | `-in file` |  | character sprite file: a PNG with alpha (one part), or an Aseprite file whose visible layers are the parts, bottom to top (required) |
 | `-influences bones` | `4` | most bones moving a vertex (1-4) |
@@ -10068,10 +10068,10 @@ kiln rig2d [flags]
 | `-name name` |  | name of the files and of the Godot scene's root (default: -in's file name without extension) |
 | `-o directory` |  | output directory (default out/\<name>-rig2d) |
 | `-preview file` |  | write a PNG file of the parts with the mesh tinted by bone weights and the bones drawn over it |
-| `-skeleton file` |  | skeleton YAML file: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones (required) |
-| `-spacing pixels` |  | pixels between interior vertices and the longest outline edge (0: a tenth of the part's longer side, at least 4) |
+| `-skeleton file` |  | skeleton YAML file: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones; without it a one-part sprite's skeleton is guessed from its silhouette and written as \<name>.skeleton.yaml |
+| `-spacing pixels` |  | pixels between interior vertices and the longest outline edge (0: a sixteenth of the part's longer side, at least 4) |
 | `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be inside a mesh |
-| `-tolerance pixels` | `1` | farthest pixels a mesh outline may stray from the traced one |
+| `-tolerance pixels` | `2` | farthest pixels a mesh outline may stray from the traced one |
 
 ## kiln aseprite
 
