@@ -530,7 +530,7 @@ kiln render out/planet/planet.scene.yaml -device cpu -o out/planet.png
 - Relief is seeded 3D noise on the unit sphere, so it has no seams or pole pinches. The sea level is set so `-ocean` of the surface lies under it, measured on directions spread evenly over the sphere, and every surface point stays between `-radius` and `-radius` plus `-max-elevation`.
 - Biomes use `kiln splat -rules`: altitude is the fraction of `-max-elevation`, and latitude, 0 at the equator and 1 at the poles, is the one data map (`ice=0.4-1:0-0.8:0:2:latitude>0.82`). Each tile carries the weights in its vertices (`_SPLAT`, then `_SPLAT1` past four layers) and in `tiles/<tile>_splat<N>.png`, and its vertex colours blend the layers' preview colours; `preview.png` maps the whole planet.
 - `preview.glb` merges every tile's coarsest LOD and the ocean into one model.
-- `-atmosphere` records a Nishita sky preset, its atmosphere scaled to the planet, on the scene's `atmosphere` object and in `planet.json`, for renders from the surface (`kiln render -sky-preset`) and for engines. NSGo Game's own physical sky cannot take them: it always draws Earth's atmosphere seen from the ground.
+- `-atmosphere` records a Nishita sky preset, its atmosphere scaled to the planet, on the scene's `atmosphere` object and in `planet.json`, for renders from the surface (`kiln render -sky-preset`) and for engines. NSGo Game's own physical sky cannot take them: it always draws Earth's atmosphere seen from the ground ([nsgo-game#4123](https://github.com/nsgo-dev/nsgo-game/issues/4123)).
 - Planets are not eroded: droplet erosion runs on one flat grid, and eroding six faces apart would tear their seams.
 
 ### Streaming budget
