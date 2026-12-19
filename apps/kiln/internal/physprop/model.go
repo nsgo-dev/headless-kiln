@@ -37,6 +37,8 @@ type Options struct {
 	Engines []string
 	// OutDir is where engine files go; empty puts them beside the output model.
 	OutDir string
+	// Buoyancy, when set, floats each body and lays out its pontoons.
+	Buoyancy *BuoyancyOptions
 }
 
 // Body is one dynamic rigid body. CenterOfMass is in its node's space, InertiaOrientation turns its principal axes into the node's axes, and the World fields are the same in model space; inertia is in kg·m².
@@ -58,8 +60,11 @@ type Body struct {
 	// Position and Rotation are the node's world translation and rotation at rest, scale left out.
 	Position [3]float64 `json:"position"`
 	Rotation [4]float64 `json:"rotation"`
+	Buoyancy *Buoyancy  `json:"buoyancy,omitempty"`
 
 	hull []cadcore.Vec3
+	// solid is the closed surface the mass integrated, in model space: the body's triangles or their convex hull.
+	solid [][3]cadcore.Vec3
 	// draws are the nodes whose meshes make the body and colliders its collision-only nodes, which stand in for the meshes as its colliders when there are any.
 	draws, colliders []int
 	surface          string
@@ -176,6 +181,9 @@ type part struct {
 func Analyze(doc *gltf.Document, opts Options) (*Analysis, error) {
 	if opts.Density < 0 || !finite(opts.Density) {
 		return nil, fmt.Errorf("physprop: density must be > 0, got %v", opts.Density)
+	}
+	if bo := opts.Buoyancy; bo != nil && (bo.FluidDensity < 0 || !finite(bo.FluidDensity) || bo.Pontoons < 0 || bo.Pontoons > MaxPontoons) {
+		return nil, fmt.Errorf("physprop: fluid density must be > 0 and pontoons within 0 to %d, got %v and %d", MaxPontoons, bo.FluidDensity, bo.Pontoons)
 	}
 	density := opts.Density
 	if density == 0 {
@@ -331,6 +339,16 @@ func Analyze(doc *gltf.Document, opts Options) (*Analysis, error) {
 		if err != nil {
 			return nil, err
 		}
+		if opts.Buoyancy != nil {
+			bu, warn, err := floatBody(b, nodeWorld(n), *opts.Buoyancy)
+			if err != nil {
+				return nil, err
+			}
+			if warn != "" {
+				an.Warnings = append(an.Warnings, warn)
+			}
+			b.Buoyancy = bu
+		}
 		bodyIndex[i] = len(an.Bodies)
 		an.Bodies = append(an.Bodies, b)
 	}
@@ -440,8 +458,10 @@ func bodyFrom(n gltf.Node, index int, parts []part, masses []MassRule) (Body, st
 		for _, p := range parts {
 			integrate(p.tris, p.density)
 		}
+		b.solid = all
 	case isClosed(all):
 		integrate(all, dens[dominant])
+		b.solid = all
 	default:
 		h, err := collision.HullShape(pts)
 		if err != nil {
@@ -453,6 +473,7 @@ func bodyFrom(n gltf.Node, index int, parts []part, masses []MassRule) (Body, st
 		}
 		b.Source = "hull"
 		integrate(hull, dens[dominant])
+		b.solid = hull
 		warn = fmt.Sprintf("body %s: its triangles do not close a solid; mass and inertia come from their convex hull at %s's %g kg/m³", n.Name, dominant, dens[dominant])
 	}
 	if vol <= 0 || mo.m <= 0 {

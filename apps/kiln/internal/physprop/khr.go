@@ -19,7 +19,7 @@ import (
 // Extension is the glTF extension physprop writes. Colliders name their node's mesh as geometry, so KHR_implicit_shapes is not needed. The extension follows the KHR_physics_rigid_bodies draft (https://github.com/KhronosGroup/glTF/pull/2424) and is listed in extensionsUsed only, so loaders without it still open the model.
 const Extension = "KHR_physics_rigid_bodies"
 
-// JointExtrasKey marks the attachment nodes physprop adds, in their extras.
+// JointExtrasKey marks the attachment and pontoon nodes physprop adds, in their extras.
 const JointExtrasKey = "kiln_physprop"
 
 type khrMotion struct {
@@ -374,6 +374,29 @@ func writeKHR(glb []byte, an *Analysis) ([]byte, error) {
 		}
 		ext[frame].Joint = &khrNodeJoint{ConnectedNode: attach, Joint: k}
 		root.PhysicsJoints = append(root.PhysicsJoints, jointDescription(j))
+	}
+	// Each pontoon is an empty node under its body at its position, its radius in its extras: a world-aligned point the engine's buoyancy samples.
+	for _, b := range an.Bodies {
+		if b.Buoyancy == nil {
+			continue
+		}
+		inv, ok := nodeWorld(an.doc.Nodes[b.Index]).inverse()
+		if !ok {
+			return nil, fmt.Errorf("body %s has a degenerate transform", b.Node)
+		}
+		for _, p := range b.Buoyancy.Pontoons {
+			at := world{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p.Position[0], p.Position[1], p.Position[2], 1}
+			k, err := newNode(p.Name, "pontoon", mulWorld(inv, at))
+			if err != nil {
+				return nil, err
+			}
+			if nodes[k]["extras"], err = json.Marshal(map[string]any{JointExtrasKey: "pontoon", "radius": p.Radius, "forceShare": p.ForceShare}); err != nil {
+				return nil, err
+			}
+			if err := addChild(b.Index, k); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	for i, e := range ext {
