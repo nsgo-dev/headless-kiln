@@ -88,7 +88,7 @@ func (g Grid) Check(ts *Tileset) error {
 	}
 	want := map[Orientation][]Shape{Orthogonal: {Square}, Isometric: {Iso}, Staggered: {Iso}, Hexagonal: {HexPointy, HexFlat}}[g.Orientation]
 	if !slices.Contains(want, ts.Shape) {
-		return fmt.Errorf("tilemap: a %s map takes %s tiles, and %s has %s ones", g.Orientation, want[0], ts.Path, ts.Shape)
+		return fmt.Errorf("tilemap: %s maps take %s tiles, and %s has %s ones", g.Orientation, want[0], ts.Path, ts.Shape)
 	}
 	switch {
 	case g.Orientation == Staggered && ts.Layout == tileset.WangCorner:
