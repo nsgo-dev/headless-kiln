@@ -4610,12 +4610,16 @@ kiln lip [flags] <model.glb>
 | `-jaw-axis axis` | `auto` | the jaw joint's local axis to turn about: x, y or z, or auto for the one whose rotation moves the chin down; the direction is always the one that opens the mouth |
 | `-jaw-max degrees` | `18` | the jaw's widest opening in degrees, on an open vowel (at most 45); left unset, it is halved when viseme shapes open the mouth too |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lang language` | `en` | language -text and -subtitles are read in: en (English spelling rules), ja (kana or Hepburn romaji; give kanji a reading as 漢字{かんじ}), ko (Hangul) or zh (pinyin with tone numbers, marks or none; give Hanzi a reading as 你好{ni3 hao3}) |
 | `-no-blinks` |  | disable periodic eye blink keyframes |
 | `-o file` |  | output animated GLB file (default out/\<name>-lip.glb) |
 | `-set set` | `auto` | morph target set to drive: auto (any known naming), visemes (the Oculus viseme\_ shapes) or arkit (ARKit blend shapes) |
 | `-smooth seconds` | `0.05` | with -audio, co-articulation window in seconds: the shortest a viseme holds and how long each change blends |
-| `-text text` |  | English dialogue text converted to timed visemes (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it |
+| `-srt file` |  | also write the dialogue as SubRip subtitles to file, a cue per phrase timed from the visemes and split at pauses |
+| `-subtitles file` |  | timed dialogue file (.srt or .vtt): each cue's text, read in -lang, is spread over the cue's time span (mutually exclusive with -text, -cues and -audio) |
+| `-text text` |  | dialogue text converted to timed visemes, read in -lang (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it |
 | `-timeline file` |  | optional output JSON file with viseme cues and per-target weight curves |
+| `-vtt file` |  | also write the dialogue as WebVTT subtitles to file, a cue per phrase timed from the visemes and split at pauses |
 | `-wpm minute` | `150` | speaking rate in words per minute for -text |
 
 ## kiln navlink
