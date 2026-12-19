@@ -1915,6 +1915,28 @@ kiln roadnet [flags] [network.yaml | network.json]
 | `-u-turns` |  | allow U-turns at every node in the lane graph |
 | `-uv-scale scale` | `1` | V texture tiling scale along arcLength/width (> 0) |
 
+## kiln pathexport
+
+Export curves, roads, lane graphs, racing lines, patrol routes, camera rails and scene marker chains as Godot Path3D, Unity Splines, Unreal spline and NSGo Game path3d files.
+
+```sh
+kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json | cam.cutscene.yaml | scene.yaml | model]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-closed` |  | close a curve, road, scene or camtrack path into a loop |
+| `-engine engines` | `godot,unity,unreal,nsgo` | comma-separated engines: godot (\<name>.paths.tscn of Path3D nodes), unity (\<name>.paths.unity.json and .cs building Splines package containers), unreal (\<name>.paths.unreal.json and .py placing spline actors) or nsgo (\<name>.paths.scene.yaml of path3d objects) |
+| `-from kind` |  | source kind: curve, road, roadnet, track, patrol, camtrack, scene (default from the file: \*.curve.yaml, kiln track -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, \*.cutscene.yaml, or a scene or model; curve with -points alone) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-markers names` |  | with -from scene, the comma-separated node names the path runs through in order; a name with \* or ? matches nodes, in natural name order |
+| `-name name` |  | output file and single-path name (default the input's stem, or path) |
+| `-out-dir directory` |  | output directory (required) |
+| `-points x,y,z` |  | semicolon-separated x,y,z control points of a curve, or x,z or x,y,z of a road, instead of a file |
+| `-spline catmull-rom` | `catmull-rom` | with -from scene or camtrack, catmull-rom through the points or polyline between them |
+| `-width metres` |  | path width in metres at points whose source has none (a road's default is kiln road's) |
+
 ## kiln water
 
 Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps.
