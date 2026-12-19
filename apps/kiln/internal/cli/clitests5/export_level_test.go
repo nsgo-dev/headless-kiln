@@ -422,7 +422,7 @@ func TestExportLevelRiggedImportSettings(t *testing.T) {
 	if err := os.WriteFile(ref, files[tube+".glb"], 0o644); err != nil {
 		t.Fatal(err)
 	}
-	written, _, err := clibakemaps.WriteImportSettings([]string{"unity", "unreal", "godot", "nsgo"}, files[tube+".glb"], ref, 0)
+	written, _, err := clibakemaps.WriteImportSettings([]string{"unity", "unreal", "godot", "nsgo"}, files[tube+".glb"], ref, 0, "")
 	if err != nil {
 		t.Fatal(err)
 	}

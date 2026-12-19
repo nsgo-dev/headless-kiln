@@ -185,9 +185,9 @@ func TestClipImportSettingsCLI(t *testing.T) {
 func imstIKRig(t *testing.T, r clispatial.ClipResult, ik string) {
 	t.Helper()
 	var doc struct {
-		Profile      string `json:"profile"`
-		RetargetRoot string `json:"retarget_root"`
-		TargetIKRig  string `json:"target_ik_rig"`
+		Profile      string                                    `json:"profile"`
+		RetargetRoot string                                    `json:"retarget_root"`
+		TargetIKRig  string                                    `json:"target_ik_rig"`
 		Chains       []struct{ Name, Start, End, Goal string } `json:"chains"`
 		Goals        []struct{ Name, Bone string }             `json:"goals"`
 		RestPose     struct{ Pose string }                     `json:"rest_pose"`

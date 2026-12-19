@@ -173,7 +173,10 @@ func ikrtGLB(t *testing.T, nodes []ikrtNode) []byte {
 
 // ikrtHumanoid is a humanoid skeleton named as Unity's HumanBodyBones, its arms dropDeg below level from shoulder to hand, with toes and, when fingers is set, three bones of every finger.
 func ikrtHumanoid(fingers bool, dropDeg float64) []ikrtNode {
-	n := func(slot string) string { s, _ := animcore.StandardBoneName(animcore.RigConventionUnity, slot); return s }
+	n := func(slot string) string {
+		s, _ := animcore.StandardBoneName(animcore.RigConventionUnity, slot)
+		return s
+	}
 	out := []ikrtNode{
 		{n("hips"), "", [3]float64{0, 1, 0}},
 		{n("spine"), n("hips"), [3]float64{0, 0.1, 0}},
