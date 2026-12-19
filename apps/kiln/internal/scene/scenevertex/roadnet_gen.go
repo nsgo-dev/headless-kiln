@@ -3,6 +3,7 @@ package scenevertex
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -1528,7 +1529,7 @@ func assembleRoadNetScene(name string, pieces []*roadNetPiece, edges []*rnEdge, 
 			return nil, err
 		}
 		objects[p.name] = node
-		parts := []scenemodel.Part{{Mesh: p.road, MeshID: nextMesh, MaterialID: roadID, Material: roadMat, VertexColors: p.road.LinearColors}}
+		parts := []scenemodel.Part{{Mesh: roadMaskMesh(p.road), MeshID: nextMesh, MaterialID: roadID, Material: roadMat}}
 		nextMesh++
 		if len(p.island.Positions) > 0 {
 			parts = append(parts, scenemodel.Part{Mesh: p.island, MeshID: nextMesh, MaterialID: islandID, Material: islandMat})
@@ -1556,4 +1557,20 @@ func assembleRoadNetScene(name string, pieces []*roadNetPiece, edges []*rnEdge, 
 		Materials: len(matNames),
 	}
 	return &sceneclothedit1.Scene{Path: name + ".roadnet.glb", Built: built, MaterialNames: matNames}, nil
+}
+
+// roadMaskMesh moves m's cross-section mask (R centre to edge, G curb and shoulder, B 0, A edge fade) from its colours into the RoadNetMaskAttribute custom attribute. glTF multiplies COLOR_0 into the base colour, so a mask written there tints the carriageway red and its shoulders green in every viewer.
+func roadMaskMesh(m render3d.Mesh) render3d.Mesh {
+	if len(m.LinearColors) == 0 {
+		return m
+	}
+	data := make([]float32, 0, 4*len(m.LinearColors))
+	for _, c := range m.LinearColors {
+		data = append(data, c.X, c.Y, c.Z, c.W)
+	}
+	custom := make(map[string]render3d.VertexAttribute, len(m.Custom)+1)
+	maps.Copy(custom, m.Custom)
+	custom[RoadNetMaskAttribute] = render3d.VertexAttribute{Format: render3d.VertexAttributeFloat, Components: 4, Data: data}
+	m.Custom, m.LinearColors = custom, nil
+	return m
 }

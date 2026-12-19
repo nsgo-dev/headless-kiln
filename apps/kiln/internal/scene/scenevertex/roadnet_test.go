@@ -553,3 +553,66 @@ func TestRoadUnchanged(t *testing.T) {
 		}
 	}
 }
+
+// TestRoadNetMaskNotColour holds the road surfaces' cross-section mask out of COLOR_0, which glTF multiplies into the base colour and so would tint the asphalt red and its shoulders green, and in the _ROAD_MASK attribute instead, its centre at R 1 and its outer edges at A 0.
+func TestRoadNetMaskNotColour(t *testing.T) {
+	res := buildRoadNetTest(t, "town", nil)
+	masks := 0
+	for _, d := range res.Scene.Built.Drawables {
+		for _, p := range d.Parts {
+			if len(p.VertexColors) > 0 {
+				t.Fatalf("%s: %s carries vertex colours", d.Object, p.Material.Name)
+			}
+			a, ok := p.Mesh.Custom[RoadNetMaskAttribute]
+			if !ok {
+				continue
+			}
+			if len(p.Mesh.LinearColors) > 0 {
+				t.Fatalf("%s: the road surface keeps its mask as colours too", d.Object)
+			}
+			if err := a.Validate(len(p.Mesh.Positions)); err != nil || a.Components != 4 {
+				t.Fatalf("%s: mask %v, %d components", d.Object, err, a.Components)
+			}
+			hiR, loA := float32(0), float32(1)
+			for i := 0; i < len(a.Data); i += 4 {
+				hiR, loA = max(hiR, a.Data[i]), min(loA, a.Data[i+3])
+			}
+			if hiR < 0.99 || loA > 0.01 {
+				t.Fatalf("%s: mask R up to %v, A down to %v", d.Object, hiR, loA)
+			}
+			masks++
+		}
+	}
+	if masks == 0 {
+		t.Fatal("no road surface carries the mask")
+	}
+	glb, _, err := sceneexportglb.ExportGLB(res.Scene.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := int(glb[12]) | int(glb[13])<<8 | int(glb[14])<<16 | int(glb[15])<<24
+	var doc struct {
+		Meshes []struct {
+			Primitives []struct {
+				Attributes map[string]int `json:"attributes"`
+			} `json:"primitives"`
+		} `json:"meshes"`
+	}
+	if err := json.Unmarshal(glb[20:20+n], &doc); err != nil {
+		t.Fatal(err)
+	}
+	exported := 0
+	for _, m := range doc.Meshes {
+		for _, p := range m.Primitives {
+			if _, ok := p.Attributes["COLOR_0"]; ok {
+				t.Fatal("a road primitive exports COLOR_0")
+			}
+			if _, ok := p.Attributes[RoadNetMaskAttribute]; ok {
+				exported++
+			}
+		}
+	}
+	if exported == 0 {
+		t.Fatal("the GLB carries no _ROAD_MASK")
+	}
+}
