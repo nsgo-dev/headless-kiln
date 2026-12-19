@@ -300,7 +300,10 @@ func tslFrame(in, mask *image.NRGBA, r image.Rectangle, opts TexSpriteLightOptio
 		mediatexheight2normal.Th2nBlurSeparable(alpha, tmp, den, fw, fh, kernel, false)
 		for i := range fn {
 			if inside[i] && den[i] > 1e-9 {
-				hf[i] += opts.Relief * (lum[i] - num[i]/den[i])
+				// A flat region's high pass is zero up to rounding (about 1e-16, and it differs between amd64 and arm64's fused multiply-add); dropping that noise keeps flat pixels' normals identical with and without relief on every platform.
+				if d := lum[i] - num[i]/den[i]; math.Abs(d) > 1e-9 {
+					hf[i] += opts.Relief * d
+				}
 			}
 		}
 	}

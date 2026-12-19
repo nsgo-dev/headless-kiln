@@ -90,7 +90,13 @@ func TestTexAtlasDefaultOutputsUnchanged(t *testing.T) {
 			if code := cliassetgraph.Run(append(args, in), strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
 				t.Fatalf("exit %d: %s %s", code, stderr.String(), stdout.String())
 			}
-			report := strings.ReplaceAll(stdout.String(), out, "OUT")
+			// The report is JSON, so on Windows the output directory appears with its backslashes escaped and joined to file names by an escaped backslash; the recorded hashes use the slash form.
+			escaped, err := json.Marshal(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			report := strings.ReplaceAll(stdout.String(), strings.Trim(string(escaped), `"`), "OUT")
+			report = strings.ReplaceAll(report, `OUT\\`, "OUT/")
 			sum := sha256.Sum256([]byte(report))
 			got := texatlasFileHash(t, filepath.Join(out, "hud.png")) + " " + texatlasFileHash(t, filepath.Join(out, "hud"+tc.ext)) + " " + hex.EncodeToString(sum[:8])
 			if w := want[tc.key]; got != w {
