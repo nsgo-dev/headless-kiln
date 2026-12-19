@@ -55,7 +55,7 @@ var linearUnits = map[uint64]float64{9001: 1, 9002: 0.3048, 9003: 1200.0 / 3937.
 // tiffTypeSize is the byte size of each TIFF field type.
 var tiffTypeSize = map[uint16]int{1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
 
-// DecodeGeoTIFF reads the first image of a TIFF holding one band of 8-, 16- or 32-bit integer or 32- or 64-bit float heights in metres. GDAL_NODATA and NaN samples are filled from their neighbours; ModelPixelScale gives the cell size, in degrees for a geographic model and in the projection's linear unit, converted to metres, for a projected one.
+// DecodeGeoTIFF reads the first image of a TIFF holding one band of 8-, 16- or 32-bit integer or 32- or 64-bit float heights in metres. An unsigned TIFF without GeoKeys is read as a grayscale image instead, its full scale the largest sample value. GDAL_NODATA and NaN samples are filled from their neighbours; ModelPixelScale gives the cell size, in degrees for a geographic model and in the projection's linear unit, converted to metres, for a projected one.
 func DecodeGeoTIFF(data []byte) (*Grid, error) {
 	g, err := decodeGeoTIFF(data, MaxSamples)
 	if err != nil {
@@ -225,6 +225,10 @@ func decodeGeoTIFF(data []byte, limit int) (*Grid, error) {
 	}
 	if err := f.georeference(g); err != nil {
 		return nil, err
+	}
+	if _, geo := f.fields[tagGeoKeyDirectory]; !geo && sf == 1 {
+		// An unsigned TIFF without georeferencing is a grayscale heightmap image, scaled like a PNG.
+		g.Metric, g.Full = false, math.Exp2(float64(bps))-1
 	}
 	if g.Filled, err = fillVoids(g.Heights, void, cols, rows); err != nil {
 		return nil, err
