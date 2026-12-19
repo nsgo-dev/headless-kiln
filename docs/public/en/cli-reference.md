@@ -3423,7 +3423,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|scene|material|animation|cutscene|pattern]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern]
 ```
 
 No flags.
@@ -3433,7 +3433,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|scene|material|animation|cutscene|pattern]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern]
 ```
 
 No flags.
@@ -10409,6 +10409,21 @@ kiln tilemap [flags]
 | `-style style` | `tunnel` | cave style of a cave plan: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
 | `-tileset file` |  | the tileset file: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east ("hex": "pointy") or north ("flat"), that border the terrain |
 | `-tmx file` |  | write a Tiled map file of the map's orientation with tile layers and collision, occluder and decor object groups, as XML (.tmx) or, named .tmj or .json, Tiled's JSON map format; it names a .tsx tileset, else embeds the sheet. A scene's tilemap.source reads .tmx and .tmj |
+
+## kiln tilemap3d
+
+Turn a Tiled (.tmx, .tmj) or LDtk (.ldtk) tile map into a 3D level: extruded textured blocks, ramps, cross and billboard sprites and modular kit pieces by a \*.tilemap3d.yaml mapping, merged into chunked .glb models with box or mesh colliders and the map's objects as scene nodes, written as an NSGo Game scene.
+
+```sh
+kiln tilemap3d [flags] <map.tmx | map.tmj | map.ldtk>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-level identifier` |  | LDtk level identifier to build, overriding the mapping file's level (default the first) |
+| `-mapping file` |  | the file (\*.tilemap3d.yaml, see kiln spec tilemap3d) mapping layers, tiles and objects to 3D content (default \<map>.tilemap3d.yaml beside the map) |
+| `-o file` |  | output scene file (\*.scene.yaml); its models and textures go in \<name>\_chunks/ beside it (required) |
 
 ## kiln skill
 

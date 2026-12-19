@@ -69,6 +69,7 @@ img, stats, err := sess.Render(cam)
 7. [室内](interiors.md)：房间贴图集和标记好的窗户，让建筑的每扇窗后都有一个房间；以及带房间、门洞和楼梯的可行走平面布局。
 8. [纹理合成](texture-synthesis.md)：从样本生成的任意尺寸无缝贴图及其 PBR 贴图，以及随机平铺的数据和着色器。
 9. [精灵形状](spriteshape.md)：带平铺填充、按坡度挑选的边缘精灵、转角和碰撞体的 2D 样条地形。
-10. [命令参考](cli-reference.md)：全部命令和参数。
+10. [由瓦片地图生成 3D 关卡](tilemap3d.md)：把 Tiled 和 LDtk 地图搭成分块的 3D 关卡，带方块、坡道、精灵、套件构件、碰撞体和对象节点。
+11. [命令参考](cli-reference.md)：全部命令和参数。
 
 示例 [`pelican`](../../../apps/kiln/examples/pelican/README.md) 和 [`hop`](../../../apps/kiln/examples/hop/README.md)（一个小型 2D 场景）完整演示了场景的写法。Kiln 以 [Apache-2.0 许可证](../../../LICENSE)开源。

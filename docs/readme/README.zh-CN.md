@@ -149,6 +149,7 @@ img, stats, err := sess.Render(cam)
 - [八面体替身](../../docs/public/en/impostors.md)：替身贴图集、生成的用于绘制它们的 Unity、Unreal、Godot 和 WGSL 着色器，以及无需着色器的公告板云。
 - [室内](../../docs/public/en/interiors.md)：带家具的房间贴图集、每扇窗标记一个房间的建筑立面、用于 Unreal、Unity 和 Godot 的室内映射着色器，以及带房间图的可行走平面布局。
 - [精灵形状](../../docs/public/en/spriteshape.md)：世界空间平铺的填充、按法线角度挑选的边缘精灵、转角精灵与碰撞体组成的 2D 样条地形，输出到 NSGo Game、Godot 和 Unity。
+- [由瓦片地图生成 3D 关卡](../../docs/public/en/tilemap3d.md)：把 Tiled 和 LDtk 地图变成由贴图方块、坡道、精灵和套件构件组成的分块 3D 关卡，带合并的碰撞体，地图中的对象成为场景节点。
 - [纹理合成](../../docs/public/en/texture-synthesis.md)：从样本拼贴出的任意尺寸无缝贴图及对齐的 PBR 贴图，以及隐藏重复的随机平铺数据和 GLSL、Unity、Unreal、Godot 与 WGSL 着色器。
 - [鹈鹕示例](../../apps/kiln/examples/pelican/README.md)：演示场景搭建说明。
 - [Hop 示例](../../apps/kiln/examples/hop/README.md)：带精灵图集与时间线过场动画的小型 2D 场景。

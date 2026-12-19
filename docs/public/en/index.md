@@ -69,6 +69,7 @@ img, stats, err := sess.Render(cam)
 7. [Interiors](interiors.md): room atlases and tagged windows that put a room behind every window of a building, and walkable floorplans with rooms, doorways and stairs.
 8. [Texture synthesis](texture-synthesis.md): seamless tiles of any size grown from a sample with their PBR maps, and the data and shaders of stochastic tiling.
 9. [Sprite shapes](spriteshape.md): 2D spline terrain with a tiled fill, edge sprites chosen by slope, corners and colliders.
-10. [Command reference](cli-reference.md): every command and flag.
+10. [3D levels from tile maps](tilemap3d.md): Tiled and LDtk maps built into chunked 3D levels with blocks, ramps, sprites, kit pieces, colliders and object nodes.
+11. [Command reference](cli-reference.md): every command and flag.
 
 The examples [`pelican`](../../../apps/kiln/examples/pelican/README.md) and [`hop`](../../../apps/kiln/examples/hop/README.md), a small 2D scene, walk through complete scenes. Kiln is open source under the [Apache-2.0 License](../../../LICENSE).

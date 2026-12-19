@@ -149,6 +149,7 @@ Read the docs at [nsgo.dev/kiln/docs](https://nsgo.dev/kiln/docs/); their source
 - [Octahedral impostors](docs/public/en/impostors.md): impostor atlases and the generated Unity, Unreal, Godot and WGSL shaders that draw them, and billboard clouds that need no shader.
 - [Interiors](docs/public/en/interiors.md): furnished room atlases, facade windows tagged with a room each, the interior-mapping shader for Unreal, Unity and Godot, and walkable floorplans with their room graph.
 - [Sprite shapes](docs/public/en/spriteshape.md): 2D spline terrain with a world-tiled fill, edge sprites by normal angle, corner sprites and colliders for NSGo Game, Godot and Unity.
+- [3D levels from tile maps](docs/public/en/tilemap3d.md): Tiled and LDtk maps turned into chunked 3D levels of textured blocks, ramps, sprites and kit pieces, with merged colliders and the map's objects as scene nodes.
 - [Texture synthesis](docs/public/en/texture-synthesis.md): seamless tiles of any size quilted from a sample with aligned PBR maps, and the stochastic tiling data and GLSL, Unity, Unreal, Godot and WGSL shaders that hide repetition.
 - [The pelican example](apps/kiln/examples/pelican/README.md): walkthrough of the demo scene.
 - [The hop example](apps/kiln/examples/hop/README.md): a small 2D scene with a sprite atlas and a timeline cutscene.
