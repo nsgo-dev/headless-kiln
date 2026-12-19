@@ -41,7 +41,7 @@ func RigidBodyFormat() (*formspec.Format, error) {
 			"RigidConstraintRule.b":                 {Required: true},
 			"RigidConstraintRule.type":              {Required: true, Enum: RigidConstraintTypes},
 			"RigidConstraintRule.pivot":             {Unit: "m", Doc: "default a's origin"},
-			"RigidConstraintRule.axis":              {Doc: "hinge (default +Y), slider, piston and motor (default +X)"},
+			"RigidConstraintRule.axis":              {Doc: "hinge, default +Y; slider, piston and motor, default +X"},
 			"RigidConstraintRule.angle":             {Unit: "rad", Doc: "hinge and piston [min, max]"},
 			"RigidConstraintRule.distance":          {Unit: "m", Doc: "slider and piston [min, max]"},
 			"RigidConstraintRule.linear":            {Unit: "m", Doc: "generic and generic_spring"},

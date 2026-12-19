@@ -59,7 +59,7 @@ func IKChainFormat() (*formspec.Format, error) {
 			"IKConstraint.tolerance":      {Default: strconv.FormatFloat(IKDefaultTolerance, 'g', -1, 64), Unit: "m", Doc: "stop once the end is this near"},
 			"IKConstraint.weight":         {Default: "1", Doc: "position weight, 0.01..1"},
 			"IKConstraint.rotationWeight": {Doc: "0..1; the last bone takes the target node's orientation"},
-			"IKConstraint.stretch":        {Doc: "ik_stretch 0..1 of the bones bones leaves unset"},
+			"IKConstraint.stretch":        {Doc: "ik_stretch 0..1 of chain bones without their own"},
 			"IKConstraint.influence":      {Default: "1", Doc: "0..1 over the clip's pose, or keys"},
 			"IKConstraint.bones":          {Doc: "by node name, * for every chain bone without its own"},
 			"IKBone.stiffness":            {Doc: "0.." + strconv.FormatFloat(ikMaxStiffness, 'g', -1, 64) + " per axis"},
