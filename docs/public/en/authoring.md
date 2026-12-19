@@ -485,6 +485,21 @@ kiln terraintile -heightmap valley.tif -tiles 4 -out-dir out/valley
 - `-res` still sets the mesh's vertices, so a larger grid is sampled bilinearly.
 - `kiln meshgrid` and `kiln meshshrinkwrap` map heights in metres the same way: the lowest sample at `-base-y` or y = 0, the relief as `-height-scale` or `-terrain-height`, and the footprint, centred on the origin, as `-width` and `-depth` or `-terrain-size`, each unless given. `kiln splat` sets `-height-scale` to the relief over the cell size, so its slope rules see the real slopes; a grid without a cell size keeps `-height-scale` as for a PNG.
 
+### Erosion maps
+
+`kiln terrain -maps` writes where erosion shaped the terrain, as Gaea's Erosion2 Flow, Wear and Deposits outputs and World Machine's flow, wear and deposition channels do, so wet sediment, gully rock and scree can be painted where the water and debris actually went rather than guessed from slope and altitude.
+
+```sh
+kiln terrain -preset mountains -erode 60000 -thermal 40 -maps all -height-out out/valley.height.png -o out/valley.glb -json
+kiln terrain -preset mountains -erode 60000 -export nsgo -out-dir out/valley -layer-rules 'meadow=0-0.6:0-0.4:flow<0.4,silt=0-0.5:0-0.3:deposit>0.15'
+kiln splat -heightmap out/valley.height.png -maps flow=out/valley.flow.png,deposition=out/valley.deposition.png -rules 'meadow=0-0.6:0-0.4:flow<0.4,silt=0-0.5:0-0.3:deposit>0.15' -out-dir out/splat
+```
+
+- `flow` is the water the hydraulic droplets carried over each cell, so it concentrates along valley lines; `wear` and `deposition` are the material they removed and laid down, and `talus` the material `-thermal` moved off or onto each cell, on slopes steeper than `-talus` and at their feet. `flow`, `wear` and `deposition` need `-erode`, `talus` needs `-thermal`.
+- Each map is a 16-bit grayscale PNG on the heightmap's grid, `<prefix>.<map>.png` with the prefix from `-maps-out`, else `-o` without `.glb`. Flow spans orders of magnitude between hillsides and rivers, so it is log-normalized; the others are linear in metres. With `-json`, `maps` records each file's normalization, its raw maximum and unit, mean and coverage.
+- A splat rule may end in conditions on these maps, `map>t` or `map<t` with 0 < t < 1, softened by the rule's falloff like its altitude and slope bands. `-layer-rules` tests the terrain's own maps without writing them; `kiln splat` reads them back with `-maps`, and the same maps give the same splatmap.
+- `kiln terraintile` does not erode, so it has no erosion maps.
+
 ### Streaming budget
 
 `kiln perf out/level-chunks/chunks.json -radius 32 -target mobile` reads the chunks `kiln partition` wrote and reports, at each player position, the memory resident at once: the meshes and textures of every chunk within the load radius, each mesh and image counted once however many chunks carry a copy, against the target's VRAM budget or `-max-vram-mb`. `-strict` fails when any position is over.
