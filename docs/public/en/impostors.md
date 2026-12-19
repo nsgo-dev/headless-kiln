@@ -50,4 +50,20 @@ kiln animimpostor hero.glb -clips idle,walk -views 8 -frames 8 -size 64x128 -dep
 - Every cell shares one framing and the pivot, the root's rest position at the lowest foot, so the card stands on the entity's position. The root's travel is taken out of the cells and written per frame to `impostor.json` as `rootMotion`, for the game to move the entity by; `-root-motion keep` leaves it in.
 - `impostor.json` gives each view's direction and camera axes, each clip's frames, rate and loop, and each frame's page and offset. A shader picks the view nearest the camera (for yaw views, the azimuth `atan2(x, z)` of the camera seen from the character, rounded to a multiple of 360° / `-views`) and the frame from the clip's time, then samples `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale`.
 - `normal.png` holds camera-space normals for relighting the card, and `-depth` writes `depth.png` for parallax or depth-offset blending, through the sphere in `bounds`. `-ktx2` also writes every page as KTX2.
-- `impostor.scene.yaml` plays each clip's front view in NSGo Game as a `sprite3d`. A `sprite3d` loops every cell of its sheet and cannot pick a cell by the camera's direction ([nsgo-game#4127](https://github.com/nsgo-dev/nsgo-game/issues/4127)), so the full impostor needs a shader of your own.
+- `-shader` writes the runtime shader for the same targets as `kiln billboard`, with the bake's views, framing, pages and clips filled in. It picks the yaw view nearest the camera, or blends the two nearest (`-shader-blend`, the default), or blends the three nearest grid views. It then takes the frame `floor(t × fps)` within the clip's range, wrapping a looping clip and holding the last frame of one that does not, samples the cell, relights it from `normal.png` and shifts it by `depth.png`.
+
+```sh
+kiln animimpostor hero.glb -clips idle,walk -views 8 -depth -shader unity-hlsl,unreal-hlsl,godot,wgsl -o out/hero-crowd
+```
+
+An instance plays clip `Clip` at `TimeOffset + Speed × Time` seconds, so one material serves a desynchronised crowd:
+
+| Engine | Clock | Per instance |
+|---|---|---|
+| Unity | `Time` input from the Time node | `Clip`, `TimeOffset`, `Speed` from a `MaterialPropertyBlock` or instanced properties |
+| Unreal | `Time` input from the Time node | `PerInstanceCustomData` 0, 1 and 2 of an Instanced Static Mesh, or Custom Primitive Data |
+| Godot | `TIME` | `instance uniform`s `kiln_clip`, `kiln_time_offset`, `kiln_speed`, set with `set_instance_shader_parameter` |
+| NSGo Game | the object's `tint` | `kiln_clip`, `kiln_time_offset`, `kiln_speed` material params |
+
+- `impostor.scene.yaml` draws one card per clip in NSGo Game with `shaders/kiln_anim_impostor.wgsl` through `impostor.material.yaml`. NSGo Game gives a custom shader no clock and fixes material params when the scene compiles, so the game sets each card's playhead in its `tint`: red is the clip index, and green × 256 + blue is the time in milliseconds. A white tint plays `kiln_clip` at `kiln_time`. The WGSL binds each page as its own texture, up to 16 in all.
+- `-scene-sprites` writes the older scene instead, which plays each clip's front view from `strips/` as a `sprite3d`. It plays without the game setting a playhead, but a `sprite3d` cannot pick a cell by the camera's direction ([nsgo-game#4127](https://github.com/nsgo-dev/nsgo-game/issues/4127)).
