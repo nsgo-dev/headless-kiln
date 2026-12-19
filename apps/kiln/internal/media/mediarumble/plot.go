@@ -46,10 +46,10 @@ func Preview(a Analysis, title string) *image.RGBA {
 	low := image.Rect(x0, wave.Max.Y+previewGap, x1, wave.Max.Y+previewGap+previewBandH)
 	high := image.Rect(x0, low.Max.Y+previewGap, x1, low.Max.Y+previewGap+previewBandH)
 
-	// Time grid every 100 ms, or coarser so labels do not crowd.
-	tick := 100
-	for float64(dur)/float64(tick) > 12 {
-		tick *= 2
+	// Time grid on a 1-2-5 sequence, at most 12 ticks.
+	tick := 10
+	for i := 0; float64(dur)/float64(tick) > 12; i++ {
+		tick = []int{2, 5, 10}[i%3] * pow10(i/3+1)
 	}
 	for ms := 0; ms <= dur; ms += tick {
 		x := xAt(float64(ms))
@@ -169,4 +169,12 @@ func dashed(img *image.RGBA, x, y0, y1 int, c color.RGBA) {
 			fill(img, image.Rect(x, y, x+1, y+1), c)
 		}
 	}
+}
+
+func pow10(n int) int {
+	p := 1
+	for range n {
+		p *= 10
+	}
+	return p
 }

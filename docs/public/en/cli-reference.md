@@ -9533,6 +9533,29 @@ kiln sfx [flags] <preset|params.json> | mutate <params.json>
 | `-sprite file` |  | also pack the sounds into this audio sprite file (.wav), with \<name>.json, \<name>.howler.json and \<name>.phaser.json beside it, as kiln audiopack -sprite does |
 | `-variants N` | `1` | write N sounds, \<name>-1 to \<name>-N with the numbers zero-padded to one width: the first is the sound itself and the rest are seeded mutations of it |
 
+## kiln rumble
+
+Derive controller rumble and haptic patterns from sound effects, as Core Haptics export tools, Nice Vibrations and Wwise motion do: the heavy and light motors follow the sound's low and high band envelopes with pulses at its transients, written as NSGo Game rumble steps (JSON and Go), Apple AHAP or Nice Vibrations .haptic, with a preview plot.
+
+```sh
+kiln rumble [flags] <file.wav|dir|sfx.json|sprite.json>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-crossover Hz` | `150` | Hz splitting the low band, which drives the heavy motor, from the high band, which drives the light motor |
+| `-format format` | `nsgo` | pattern format: nsgo (NSGo Game rumble steps, {version: 1, steps: \[{low, high, ms}\]}, as proposed in nsgo-dev/nsgo-game#4139), ahap (Apple Core Haptics) or unity (Nice Vibrations .haptic) |
+| `-gain factor` | `1` | factor on every strength after the envelope is normalized to the clip's peak; strengths stay within 0..1 |
+| `-gamma exponent` | `1` | exponent on the normalized envelope; below 1 lifts quiet tails, above 1 keeps only the loud part |
+| `-go file` |  | also write every clip's steps as \[\]input.RumbleStep variables for Haptics.PlayPattern to this Go file |
+| `-go-package name` | `rumble` | package name of the -go file |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-ms ms` | `10000` | longest pattern in ms; the rest of a longer sound is left out (0 for no limit) |
+| `-o dir` | `.` | output dir for each clip's pattern, \<name>.rumble.json, \<name>.ahap or \<name>.haptic by -format |
+| `-preview file` |  | plot the waveform, both motors and the transients to this file (.png); with several clips, \<file>-\<name>.png each |
+| `-step-ms ms` | `50` | step length in ms; the motors change at most once a step (NSGo Game's 50 ms mobile pulse interval) |
+| `-threshold strength` | `0.05` | turn a motor off below this strength (0..1) |
+
 ## kiln buildmod
 
 Apply a Blender-style Build modifier: faces or islands appear (or disappear) one by one, as a per-face build-time attribute for dissolve shaders and/or a baked morph-target clip.
