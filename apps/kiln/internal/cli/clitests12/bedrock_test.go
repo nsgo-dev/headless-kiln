@@ -69,8 +69,9 @@ func TestCLIExportBedrockBox(t *testing.T) {
 	for _, b := range g.Geometry[0].Bones {
 		for _, c := range b.Cubes {
 			cubes++
-			if c.Origin != [3]float64{-8, 0, 0} || c.Size != [3]float64{8, 4, 12} {
-				t.Fatalf("cube origin %v size %v, want [-8 0 0] and [8 4 12]", c.Origin, c.Size)
+			// glTF's front at +Z is the entity's front at the file's -Z.
+			if c.Origin != [3]float64{0, 0, -12} || c.Size != [3]float64{8, 4, 12} {
+				t.Fatalf("cube origin %v size %v, want [0 0 -12] and [8 4 12]", c.Origin, c.Size)
 			}
 		}
 	}
@@ -120,13 +121,14 @@ func TestCLIExportBedrockRig(t *testing.T) {
 		t.Fatalf("bones %v", bones)
 	}
 	body, arm := g.Geometry[0].Bones[bi], g.Geometry[0].Bones[ai]
-	if arm.Parent != "body" || arm.Pivot != [3]float64{-4, 12, 0} || body.Pivot != [3]float64{0, 0, 0} {
+	// The arm on the figure's left, glTF's +X, is on the entity's left, the file's +X, as the vanilla player's leftArm is.
+	if arm.Parent != "body" || arm.Pivot != [3]float64{4, 12, 0} || body.Pivot != [3]float64{0, 0, 0} {
 		t.Fatalf("arm %+v body %+v", arm, body)
 	}
 	if len(body.Cubes) != 1 || len(arm.Cubes) != 1 {
 		t.Fatalf("body has %d cubes, arm %d", len(body.Cubes), len(arm.Cubes))
 	}
-	if c := arm.Cubes[0]; c.Origin != [3]float64{-6, 4, -1} || c.Size != [3]float64{2, 8, 2} {
+	if c := arm.Cubes[0]; c.Origin != [3]float64{4, 4, -1} || c.Size != [3]float64{2, 8, 2} {
 		t.Fatalf("arm cube %+v", c)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "figure.animation.json"))
@@ -149,8 +151,8 @@ func TestCLIExportBedrockRig(t *testing.T) {
 	if !ok || !a.Loop || a.Length != 1 || len(a.Bones) != 1 {
 		t.Fatalf("animation:\n%s", data)
 	}
-	// A turn of -60 degrees about glTF's X reads +60 about Bedrock's mirrored X.
-	if r := a.Bones["arm"].Rotation["0.5"]; r != [3]float64{60, 0, 0} {
+	// A turn of -60 degrees about glTF's X swings the arm forward, to +Z; turned to face north, it stays -60 about Bedrock's X, as the vanilla zombie's arms held forward are keyed at -90 (animation.zombie.attack_bare_hand).
+	if r := a.Bones["arm"].Rotation["0.5"]; r != [3]float64{-60, 0, 0} {
 		t.Fatalf("arm rotation at 0.5 s %v:\n%s", r, data)
 	}
 	proj, err := os.ReadFile(filepath.Join(dir, "figure.bbmodel"))

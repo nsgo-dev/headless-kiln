@@ -125,7 +125,7 @@ func parseGeo(t *testing.T, data []byte) geoFile {
 	return f
 }
 
-// boneWorld evaluates the bones of a Bedrock file as Blockbench and the game place them: each bone rotates about its pivot, inside its parent, after taking the file back out of its mirrored X. It returns each bone's world rotation and the map of a file point of that bone to Kiln's world, in units.
+// boneWorld evaluates the bones of a Bedrock file as Blockbench and the game place them: each bone rotates about its pivot, inside its parent, after taking the file back out of its mirrored X into Blockbench's frame. It returns the map of a file point of that bone to Kiln's world, in units, turning Blockbench's frame back by the same half turn.
 func boneWorld(bones []geoFileBone) map[string]func(Vec3) Vec3 {
 	type frame struct {
 		rot   Quat
@@ -144,7 +144,7 @@ func boneWorld(bones []geoFileBone) map[string]func(Vec3) Vec3 {
 			f.org = add(pf.org, qrot(pf.rot, sub(p, pf.pivot)))
 		}
 		frames[b.Name] = f
-		out[b.Name] = func(v Vec3) Vec3 { return add(f.org, qrot(f.rot, sub(mirror(v), f.pivot))) }
+		out[b.Name] = func(v Vec3) Vec3 { return turn(add(f.org, qrot(f.rot, sub(mirror(v), f.pivot)))) }
 	}
 	return out
 }
@@ -170,8 +170,8 @@ func TestBoxIsOneCube(t *testing.T) {
 		t.Fatalf("want one bone with one cube:\n%s", r.Geometry)
 	}
 	c := bones[0].Cubes[0]
-	// Kiln's x 4..12 is Bedrock's -12..-4.
-	approx(t, "origin", c.Origin, Vec3{-12, 0, -8}, 1e-9)
+	// Kiln's x 4..12 and z -8..4 are Bedrock's 4..12 and -4..8: the half turn and the mirror leave X and reverse Z.
+	approx(t, "origin", c.Origin, Vec3{4, 0, -4}, 1e-9)
 	approx(t, "size", c.Size, Vec3{8, 4, 12}, 1e-9)
 	var uv map[string]struct {
 		UV     [2]float64 `json:"uv"`
@@ -247,12 +247,12 @@ func TestSkinnedHierarchyKeepsPivots(t *testing.T) {
 	if len(bones) != 3 || bones[1].Parent != "root" || bones[2].Parent != "upper" {
 		t.Fatalf("hierarchy lost:\n%s", r.Geometry)
 	}
-	approx(t, "upper pivot", bones[1].Pivot, Vec3{-1.6, 8, 0}, 1e-9)
+	approx(t, "upper pivot", bones[1].Pivot, Vec3{1.6, 8, 0}, 1e-9)
 	// The lower bone sits 8 units up its parent's unrotated frame.
-	approx(t, "lower pivot", bones[2].Pivot, Vec3{-1.6, 16, 0}, 1e-9)
-	// A quarter turn about Z stays a quarter turn about Z; the turn about X reverses with the mirrored X.
-	approx(t, "upper rotation", bones[1].Rotation, Vec3{0, 0, 90}, 1e-3)
-	approx(t, "lower rotation", bones[2].Rotation, Vec3{-30, 0, 0}, 1e-3)
+	approx(t, "lower pivot", bones[2].Pivot, Vec3{1.6, 16, 0}, 1e-9)
+	// The half turn reverses turns about X and Z, and Bedrock's mirrored X reverses X and Y again: a turn about X keeps its sign, one about Z reverses.
+	approx(t, "upper rotation", bones[1].Rotation, Vec3{0, 0, -90}, 1e-3)
+	approx(t, "lower rotation", bones[2].Rotation, Vec3{30, 0, 0}, 1e-3)
 	place := boneWorld(bones)
 	for _, b := range bones[1:] {
 		c := b.Cubes[0]
@@ -274,6 +274,80 @@ func TestSkinnedHierarchyKeepsPivots(t *testing.T) {
 				t.Fatalf("%s corner %v lands at %v, not on the source box", b.Name, corner, p)
 			}
 		}
+	}
+}
+
+// TestFacing holds the turn from glTF's front, +Z with the model's left at +X, to the entity's: the vanilla player's face is its head's north face, its cape hangs at +Z of the file and its left arm at +X, so the nose lands north, the left-hand marker at the file's +X (west in Blockbench), the +Z and +X faces' colours on the north and west UVs, and a turn of the head to the model's left still turns it to the entity's left.
+func TestFacing(t *testing.T) {
+	red, green := [4]float64{1, 0, 0, 1}, [4]float64{0, 1, 0, 1}
+	body := boxTris(Vec3{-0.25, 0, -0.125}, Vec3{0.25, 0.5, 0.125}, white)
+	for i := range body {
+		tr := &body[i]
+		switch {
+		case tr.P[0][2] == 0.125 && tr.P[1][2] == 0.125 && tr.P[2][2] == 0.125:
+			tr.Color = [3][4]float64{red, red, red}
+		case tr.P[0][0] == 0.25 && tr.P[1][0] == 0.25 && tr.P[2][0] == 0.25:
+			tr.Color = [3][4]float64{green, green, green}
+		}
+	}
+	body = append(body, boxTris(Vec3{0.25, 0.125, -0.0625}, Vec3{0.3125, 0.25, 0.0625}, white)...)
+	head := append(boxTris(Vec3{-0.125, 0, -0.125}, Vec3{0.125, 0.25, 0.125}, white), boxTris(Vec3{-0.03125, 0.0625, 0.125}, Vec3{0.03125, 0.125, 0.25}, white)...)
+	id := Quat{0, 0, 0, 1}
+	left := Quat{0, math.Sin(math.Pi / 8), 0, math.Cos(math.Pi / 8)}
+	m := &Model{Bones: []Bone{
+		{Name: "body", Parent: -1, Rot: id, Tris: body},
+		{Name: "head", Parent: 0, Origin: Vec3{0, 0.5, 0}, Rot: id, Tris: head},
+	}}
+	pose := func(r Quat) []Pose {
+		return []Pose{{Rot: id, Scale: Vec3{1, 1, 1}}, {Origin: Vec3{0, 0.5, 0}, Rot: r, Scale: Vec3{1, 1, 1}}}
+	}
+	m.Clips = []Clip{{Name: "look", Times: []float64{0, 1}, Poses: [][]Pose{pose(id), pose(left)}}}
+	r := export(t, m, Options{})
+	bones := parseGeo(t, r.Geometry).Geometry[0].Bones
+	if len(bones) != 2 || len(bones[0].Cubes) != 2 || len(bones[1].Cubes) != 2 {
+		t.Fatalf("want two bones of two cubes:\n%s", r.Geometry)
+	}
+	torso, marker := bones[0].Cubes[0], bones[0].Cubes[1]
+	skull, nose := bones[1].Cubes[0], bones[1].Cubes[1]
+	approx(t, "torso origin", torso.Origin, Vec3{-4, 0, -2}, 1e-9)
+	approx(t, "marker origin", marker.Origin, Vec3{4, 2, -1}, 1e-9)
+	approx(t, "nose origin", nose.Origin, Vec3{-0.5, 9, -4}, 1e-9)
+	if nose.Origin[2]+nose.Size[2] > skull.Origin[2]+1e-9 {
+		t.Fatalf("nose %v is not on the north side of the head %v", nose.Origin, skull.Origin)
+	}
+	var uv map[string]struct {
+		UV     [2]float64 `json:"uv"`
+		UVSize [2]float64 `json:"uv_size"`
+	}
+	if err := json.Unmarshal(torso.UV, &uv); err != nil {
+		t.Fatal(err)
+	}
+	for face, want := range map[string][4]float64{"north": red, "west": green, "south": white, "east": white} {
+		f := uv[face]
+		px := r.Texture.NRGBAAt(int(f.UV[0]+f.UVSize[0]/2), int(f.UV[1]+f.UVSize[1]/2))
+		if px.R != linearToSRGB8(want[0]) || px.G != linearToSRGB8(want[1]) || px.B != linearToSRGB8(want[2]) {
+			t.Fatalf("%s face texel %v, want %v", face, px, want)
+		}
+	}
+	var af struct {
+		Animations map[string]struct {
+			Bones map[string]struct {
+				Rotation map[string][3]float64 `json:"rotation"`
+			} `json:"bones"`
+		} `json:"animations"`
+	}
+	if err := json.Unmarshal(r.Animation, &af); err != nil {
+		t.Fatal(err)
+	}
+	key := af.Animations["animation.test.look"].Bones["head"].Rotation["1.0"]
+	approx(t, "head key", key, Vec3{0, -45, 0}, 1e-3)
+	// Read as Blockbench reads the files, the turned head's nose moves from north towards west, the entity's left.
+	pivot := mirror(bones[1].Pivot)
+	rot := quatZYX(scale(mirrorRot(add(bones[1].Rotation, key)), math.Pi/180))
+	centre := mirror(add(nose.Origin, scale(nose.Size, 0.5)))
+	p := add(pivot, qrot(rot, sub(centre, pivot)))
+	if p[0] > -1 || p[2] > -1 {
+		t.Fatalf("the turned nose is at %v in Blockbench's frame, not north-west", p)
 	}
 }
 
@@ -316,7 +390,7 @@ func TestVoxelSphereStaysWithinCubeSize(t *testing.T) {
 	}
 	// Every point of the surface is inside or within a cube of some cube.
 	for _, tr := range m.Bones[0].Tris {
-		p := scale(tr.P[0], UnitsPerMetre)
+		p := scale(turn(tr.P[0]), UnitsPerMetre)
 		ok := false
 		for _, c := range cubes {
 			lo := mirror(Vec3{c.Origin[0] + c.Size[0], c.Origin[1], c.Origin[2]})
@@ -358,8 +432,9 @@ func TestPolyMesh(t *testing.T) {
 	if f.FormatVersion != PolyGeometryFormat || pm == nil || len(pm.Positions) != 4 || len(pm.Polys) != 4 {
 		t.Fatalf("want a 4-face poly mesh:\n%s", r.Geometry)
 	}
-	if !slices.Contains(pm.Positions, [3]float64{-8, 0, 0}) || !slices.Contains(pm.Positions, [3]float64{0, 8, 0}) {
-		t.Fatalf("positions %v not mirrored", pm.Positions)
+	// Turned and mirrored, Kiln's +X stays +X and its +Z becomes -Z.
+	if !slices.Contains(pm.Positions, [3]float64{8, 0, 0}) || !slices.Contains(pm.Positions, [3]float64{0, 8, 0}) || !slices.Contains(pm.Positions, [3]float64{0, 0, -8}) {
+		t.Fatalf("positions %v not turned and mirrored", pm.Positions)
 	}
 	if strings.Contains(string(r.Geometry), "-0,") || strings.Contains(string(r.Geometry), "-0\n") {
 		t.Fatalf("negative zero written:\n%s", r.Geometry)
@@ -415,14 +490,14 @@ func TestAnimationRoundTrips(t *testing.T) {
 		if !ok {
 			t.Fatalf("no arm rotation key at %q:\n%s", key, r.Animation)
 		}
-		got := quatZYX(scale(mirrorRot(add(rest, k)), math.Pi/180))
-		if d := math.Abs(got[0]*locals[i][0] + got[1]*locals[i][1] + got[2]*locals[i][2] + got[3]*locals[i][3]); d < 1-1e-7 {
-			t.Fatalf("arm rotation at %v: key %v gives %v, want %v", tm, k, got, locals[i])
+		got, want := quatZYX(scale(mirrorRot(add(rest, k)), math.Pi/180)), turnQ(locals[i])
+		if d := math.Abs(got[0]*want[0] + got[1]*want[1] + got[2]*want[2] + got[3]*want[3]); d < 1-1e-7 {
+			t.Fatalf("arm rotation at %v: key %v gives %v, want %v", tm, k, got, want)
 		}
 		if s := a.Bones["arm"].Scale[key]; math.Abs(s[1]-(1+tm)) > 1e-4 {
 			t.Fatalf("arm scale at %v: %v", tm, s)
 		}
-		approx(t, "root position", mirror(a.Bones["root"].Position[key]), rootMoves[i], 1e-4)
+		approx(t, "root position", mirror(a.Bones["root"].Position[key]), turn(rootMoves[i]), 1e-4)
 		if _, moved := a.Bones["arm"].Position[key]; moved {
 			t.Fatalf("the arm keys a position although it only rides on its parent:\n%s", r.Animation)
 		}
@@ -443,7 +518,7 @@ func TestEulerNearIsTheSameRotation(t *testing.T) {
 
 func TestBBModelAndDeterminism(t *testing.T) {
 	m := &Model{Bones: []Bone{
-		{Name: "body", Parent: -1, Rot: Quat{0, 0, 0, 1}, Tris: boxTris(Vec3{-0.25, 0, -0.125}, Vec3{0.25, 0.75, 0.125}, white)},
+		{Name: "body", Parent: -1, Rot: Quat{0, 0, 0, 1}, Tris: boxTris(Vec3{-0.25, 0, -0.125}, Vec3{0.25, 0.75, 0.25}, white)},
 		{Name: "head", Parent: 0, Origin: Vec3{0, 0.75, 0}, Rot: Quat{0, 0, 0, 1}, Tris: sphereTris(Vec3{0, 0.2, 0}, 0.2, 12)},
 	}}
 	m.Clips = []Clip{{Name: "nod", Times: []float64{0, 1}, Poses: [][]Pose{
@@ -490,8 +565,8 @@ func TestBBModelAndDeterminism(t *testing.T) {
 	if len(proj.Elements) != a.Report.Cubes || len(proj.Outliner) != 1 || proj.Outliner[0].Name != "body" {
 		t.Fatalf("bbmodel has %d elements and %d roots", len(proj.Elements), len(proj.Outliner))
 	}
-	// The body cube is in Kiln's frame, unmirrored.
-	if proj.Elements[0].From != [3]float64{-4, 0, -2} || proj.Elements[0].To != [3]float64{4, 12, 2} {
+	// The body cube is in Blockbench's frame: Kiln's turned to face north, not mirrored, so its z -2..4 is -4..2.
+	if proj.Elements[0].From != [3]float64{-4, 0, -4} || proj.Elements[0].To != [3]float64{4, 12, 2} {
 		t.Fatalf("body cube %v..%v", proj.Elements[0].From, proj.Elements[0].To)
 	}
 	if !strings.HasPrefix(proj.Textures[0].Source, "data:image/png;base64,") {

@@ -20,7 +20,7 @@ func uuid(id, kind string, n int) string {
 	return strings.Join([]string{h[0:8], h[8:12], h[12:16], h[16:20], h[20:32]}, "-")
 }
 
-// BBModel writes the model as a Blockbench project in its Bedrock entity format, with texture (the atlas as PNG, named textureName) embedded, so it opens in Blockbench as it is. Blockbench keeps Kiln's frame, so nothing is mirrored but the keys, which it holds as Bedrock writes them.
+// BBModel writes the model as a Blockbench project in its Bedrock entity format, with texture (the atlas as PNG, named textureName) embedded, so it opens in Blockbench as it is. The project is in Blockbench's frame, so nothing is mirrored but the keys, which projects of format before 5.0 hold as Bedrock writes them (js/formats/bbmodel.js converts them on load).
 func (r *Result) BBModel(name, textureName string, texture []byte) []byte {
 	g := r.geo
 	w, h, off := g.visibleBounds()

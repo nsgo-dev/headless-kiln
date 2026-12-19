@@ -239,7 +239,7 @@ Kiln reads and writes the brush `.map` files of TrenchBroom, the Quake compilers
 - Every node that draws or deforms something is a bone with its pivot and rest rotation, and a skinned triangle goes to the joint its corners weigh most, since Bedrock bones are rigid.
 - Within a bone, a closed axis-aligned box becomes one cube, a box wrapping another by an even margin becomes the inner cube inflated by it, as a skin's hat layer does, and every other surface is voxelized at `-cube-size` units (a 16th of a block, 1 by default) on a lattice shared by all bones and merged greedily into cubes, or with `-poly-mesh` written as a poly mesh. Turn a part's box to its bone's axes to keep it one cube.
 - Each face is baked from the source's base colour, vertex colours and texture at one texel per unit (per voxel for voxel cubes). Per-face UVs leave out faces other cubes cover; `-box-uv` writes the skin layout instead.
-- Bedrock's X axis is the mirror of glTF's, so the files carry X negated and the X and Y rotations reversed, and the model reads in Blockbench as it does in Kiln. Minecraft's entities face north (-Z); a glTF model facing +Z faces south until it is turned.
+- A Bedrock entity faces north (-Z), as the player's face is its head's north face, so the model's front at +Z becomes the entity's front and its left at +X the entity's left, west in Blockbench and +X in the files, whose X is Blockbench's mirrored: they carry glTF's X as it is and Z negated, and a turn of the head to the model's left stays one to the entity's left.
 - Clips are keyed at their own key times with linear keys: bone rotation added to the rest rotation, position relative to the parent and scale relative to rest. A clip whose last pose is its first loops.
 
 ### Cameras
