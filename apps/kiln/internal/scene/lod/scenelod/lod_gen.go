@@ -102,7 +102,12 @@ type LODGenLevelReport struct {
 	DroppedJoints []string `json:"droppedJoints,omitempty"`
 	// AOMean is the level's mean baked vertex AO, once BakeLODVertexAO has run.
 	AOMean *float64 `json:"aoMean,omitempty"`
-	File   string   `json:"file,omitempty"`
+	// Materials, Textures and TextureBytes are what MeasureLODMaterials found the level drawing with; AtlasSize is the width of the one atlas set a material LOD baked the level's materials into (BakeLODMaterials).
+	Materials    int          `json:"materials"`
+	Textures     []LODTexture `json:"textures,omitempty"`
+	TextureBytes int64        `json:"textureBytes"`
+	AtlasSize    int          `json:"atlasSize,omitempty"`
+	File         string       `json:"file,omitempty"`
 }
 
 // LODGenLevel pairs one LOD level's report with its captured drawable parts and, for drawables whose skin the level binds fewer joints of (ApplyBoneLOD), the skin it draws them with.

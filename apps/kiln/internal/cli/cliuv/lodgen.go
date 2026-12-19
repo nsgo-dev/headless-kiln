@@ -21,7 +21,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenebillboardcloud"
@@ -29,6 +31,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelodgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -85,6 +88,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		aoSource   string
 		aoAttr     string
 		aoDistance float64
+		matLOD     string
 		asJSON     bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for per-level <stem>_LOD<n>.glb files and lods.json manifest (default out/<stem>-lods when -o is unset)")
@@ -106,6 +110,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&aoSource, "ao-source", scenelod.LODAOSourceLOD0, "-vertex-ao `source`: lod0 bakes LOD0 once and gives each coarser vertex the AO of the closest point on LOD0; self bakes every level's vertices against LOD0's geometry as the occluder")
 	fs.StringVar(&aoAttr, "ao-attr", "COLOR_0", "-vertex-ao target `attribute`: COLOR_0 multiplies into existing vertex colors or creates them; another name (COLOR_1 and up, or a leading underscore such as _AO) writes a VEC4 attribute and keeps COLOR_0")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "-vertex-ao ray `length` in metres (0 = a quarter of LOD0's bounding diagonal)")
+	fs.StringVar(&matLOD, "material-lod", "", fmt.Sprintf("material LOD `spec` level[:size],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-%d), else half the previous level's, %d for the first", scenecore3.MaxTextureSize, scenelod.DefaultMaterialAtlasSize))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -174,6 +179,13 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if math.IsNaN(minWeight) || minWeight < 0 || minWeight >= 1 {
 			return clicore.Usagef("-bone-lod-min-weight must be at least 0 and below 1, got %v", minWeight)
+		}
+		var matSizes []int
+		if strings.TrimSpace(matLOD) != "" {
+			var err error
+			if matSizes, err = parseMaterialLOD(matLOD, nLevels); err != nil {
+				return err
+			}
 		}
 		var dropJoint func(level int, name string) bool
 		if strings.TrimSpace(boneLOD) != "" {
@@ -254,6 +266,14 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		}
 
+		if matSizes != nil {
+			mds, err := sceneperf.BakeLODMaterials(sc.Built, chain, matSizes)
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, mds...)
+		}
+
 		var ao *scenevertex.LODVertexAO
 		if vertexAO {
 			if ao, err = scenevertex.BakeLODVertexAO(sc.Built, chain, scenelod.LODVertexAOOptions{
@@ -277,6 +297,8 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return clicore.Usagef("-far-screen: %v", err)
 			}
 		}
+
+		scenelod.MeasureLODMaterials(sc.Built, chain)
 
 		var modelAnims []scenemodel.GLBAnimation
 		clips, _ := scenefbx.ModelClips(sc.Built, 30)
@@ -379,7 +401,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if !asJSON {
 			for _, lv := range doc.Levels {
 				if lv.Billboard != "" {
-					fmt.Fprintf(a.Stdout, "LOD%d (%s billboard): %d tris, %d verts, screenSize %.4f\n", lv.Level, lv.Billboard, lv.Triangles, lv.Vertices, lv.ScreenSize)
+					fmt.Fprintf(a.Stdout, "LOD%d (%s billboard): %d tris, %d verts, screenSize %.4f%s\n", lv.Level, lv.Billboard, lv.Triangles, lv.Vertices, lv.ScreenSize, lodMaterialText(lv))
 					continue
 				}
 				joints := ""
@@ -390,8 +412,8 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				if lv.AOMean != nil {
 					aoText = fmt.Sprintf(", ao %.3f", *lv.AOMean)
 				}
-				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s\n",
-					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, aoText)
+				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s%s\n",
+					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, aoText, lodMaterialText(lv))
 			}
 			if r := doc.VertexAO; r != nil {
 				how := "written as a VEC4 attribute, COLOR_0 kept"
@@ -476,6 +498,73 @@ func parseBoneLOD(spec string, levels int) (func(level int, name string) bool, e
 		}
 		return false
 	}, nil
+}
+
+// lodMaterialText is the text report of lv's materials and textures.
+func lodMaterialText(lv scenelod.LODGenLevelReport) string {
+	s := fmt.Sprintf(", materials %d", lv.Materials)
+	if lv.AtlasSize > 0 {
+		s += fmt.Sprintf(" (%dpx atlas)", lv.AtlasSize)
+	}
+	if len(lv.Textures) > 0 {
+		s += fmt.Sprintf(", textures %d (%.2f MiB)", len(lv.Textures), float64(lv.TextureBytes)/(1<<20))
+	}
+	return s
+}
+
+// lodgenMinAtlas is the narrowest atlas -material-lod halves a level's atlas down to, the smallest a bake makes.
+const lodgenMinAtlas = 64
+
+// parseMaterialLOD parses the -material-lod spec of a chain of levels levels into each level's atlas width, 0 for a level that keeps its materials: every level from the first the spec names on takes the width the spec gives it, else half the previous level's, and the first one DefaultMaterialAtlasSize.
+func parseMaterialLOD(spec string, levels int) ([]int, error) {
+	named := map[int]int{}
+	start, last := -1, -1
+	for _, entry := range strings.Split(spec, ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		lvText, sizeText, hasSize := strings.Cut(entry, ":")
+		lv, err := strconv.Atoi(strings.TrimSpace(lvText))
+		if err != nil {
+			return nil, clicore.Usagef("-material-lod entry %q must be level or level:size, such as 2 or 2:1024", entry)
+		}
+		if lv < 1 || lv >= levels {
+			return nil, clicore.Usagef("-material-lod level %d must name a coarser level of the %d-level chain, 1 to %d", lv, levels, levels-1)
+		}
+		if last >= 0 && lv <= last {
+			return nil, clicore.Usagef("-material-lod levels must increase, got %d after %d", lv, last)
+		}
+		size := 0
+		if hasSize {
+			size, err = strconv.Atoi(strings.TrimSpace(sizeText))
+			if err != nil || !scenecore5.IsValidBakeSize(size) {
+				return nil, clicore.Usagef("-material-lod level %d size %q must be a power of two between %d and %d", lv, strings.TrimSpace(sizeText), lodgenMinAtlas, scenecore3.MaxTextureSize)
+			}
+		}
+		if start < 0 {
+			start = lv
+		}
+		named[lv], last = size, lv
+	}
+	if start < 0 {
+		return nil, clicore.Usagef("-material-lod must name a level, such as 2 or 2:1024,3:512")
+	}
+	sizes := make([]int, levels)
+	prev := 0
+	for i := start; i < levels; i++ {
+		s := named[i]
+		switch {
+		case s == 0 && i == start:
+			s = scenelod.DefaultMaterialAtlasSize
+		case s == 0:
+			s = max(prev/2, lodgenMinAtlas)
+		case prev > 0 && s > prev:
+			return nil, clicore.Usagef("-material-lod level %d atlas %d must not be wider than level %d's %d", i, s, i-1, prev)
+		}
+		sizes[i], prev = s, s
+	}
+	return sizes, nil
 }
 
 func parseLODGenRatios(s string) ([]float64, error) {

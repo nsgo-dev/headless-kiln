@@ -78,6 +78,7 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions
 	if !refSet {
 		return res, errors.New("atlas: model has no visible mesh parts to combine")
 	}
+	hasNormal = hasNormal || opts.Normal
 
 	src := sceneassembly.RebakeSource(scan)
 
