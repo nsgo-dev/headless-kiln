@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 )
 
 // texsettingsTestGLB writes a GLB with a base color and a normal map, and a third image used as both.

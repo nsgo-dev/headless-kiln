@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 )
 
 // iblCommand bakes PBR IBL assets (L2 SH9, diffuse irradiance map, GGX prefiltered specular mips and BRDF LUT).

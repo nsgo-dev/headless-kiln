@@ -3,7 +3,7 @@ package cmdb
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
 	"math"
 	"os"
 	"path/filepath"

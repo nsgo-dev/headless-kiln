@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 // defineTerrainNoiseFlags registers the noise basis, warp, terrace and falloff overrides shared by terrain and terraintile. The returned function reads them after parsing; flags left unset keep the preset's own choice.

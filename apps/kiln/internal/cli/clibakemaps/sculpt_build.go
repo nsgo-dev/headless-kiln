@@ -1,9 +1,9 @@
 package clibakemaps
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // defaultSculptOptions are kiln sculpt's flag defaults.

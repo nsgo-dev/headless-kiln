@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // TrimTexTheme names a built-in AAA procedural PBR trim-sheet theme.

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc"
 )
 
 // previewBinary is the name of the desktop viewer kiln preview launches, without the .exe Windows adds.

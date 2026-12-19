@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // detachedTubeSculpt has a tube standing off the body, which kiln sculpt reports as a sculpt-fragment.

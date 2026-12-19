@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshshrinkwrap"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var MeshscrewCommand = &clikit.Command{

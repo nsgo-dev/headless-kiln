@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
 )
 
 // tripoGenFlags are the flags every generation operation takes; tripoFlags add each operation's own.

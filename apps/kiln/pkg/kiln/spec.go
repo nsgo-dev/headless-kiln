@@ -1,6 +1,6 @@
 package kiln
 
-import "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
+import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 
 // Formats returns the canonical names of the authoring formats described by
 // Spec and Schema: Kiln's own formats first, then NSGo Game's.

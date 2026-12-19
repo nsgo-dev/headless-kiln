@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitexpack"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 )
 
 func TestVehicleCLISingleAndDeterminismJSON(t *testing.T) {

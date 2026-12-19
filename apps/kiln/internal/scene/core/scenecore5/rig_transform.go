@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // GLBRigCounts reports how many skins and animations a GLB carries, so a command that bakes transforms into vertices can tell it would break a rig or drop clips.

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 )
 
 // writeSkinnedPBRScene writes into dir a scene whose capsule body is envelope-skinned to a three-joint chain and wears a material with base colour, normal, ORM and emissive maps, and returns the scene path.

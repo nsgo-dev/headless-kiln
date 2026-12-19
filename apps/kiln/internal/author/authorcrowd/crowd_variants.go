@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
 )
 
 // CrowdPalette names a built-in faction color and PBR material palette for crowd variants.

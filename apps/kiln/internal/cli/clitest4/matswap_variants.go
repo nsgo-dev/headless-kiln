@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clipose"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 )
 
 // writeVariantTestGLB writes the two-slot helmet with a red and a blue variant of its Armor slot, the base Visor darkened before the first -variant.

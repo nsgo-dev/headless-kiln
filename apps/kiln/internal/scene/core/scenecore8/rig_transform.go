@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // TransformRig applies t to a whole GLB without baking it into vertices, so skins and clips keep playing: RescaleRig scales every length, then the rigid part is composed onto each root node and onto the translation and rotation keys of clips that animate a root.

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 )
 
 // ParseNLAInfluence parses influence keys written as ParseEnvelope's "time:value,time:value,..." (";" also separates keys) with values in [0, 1].

@@ -4,12 +4,12 @@ import (
 	"image"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/garment/scenegarmentfit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/basebody"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/garment"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/garment/scenegarmentfit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenegarments"
 )
 
 // outfitIoU compares the outfit with the concept in each view, band by band of height: the top down to the blouse's hem, the sash, the skirt and the boots. In each band the model's clothing is the pixels its pieces show, and the concept's those of its foreground that are not skin, both less what the model's remaining parts (its hair) cover. It returns each band's IoU in the front and back views, and each view's overlay of the whole outfit: grey where both show clothing, red where only the model does and blue where only the concept does.

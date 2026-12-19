@@ -8,8 +8,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )

@@ -7,7 +7,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
 )
 

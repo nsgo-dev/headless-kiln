@@ -8,14 +8,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // How renderSampledFrame renders -motion-blur sub-frames.

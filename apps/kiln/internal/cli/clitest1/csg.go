@@ -4,9 +4,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func WriteCADPolyGLB(t *testing.T, path, name string, m *cadcore.PolyMesh) {

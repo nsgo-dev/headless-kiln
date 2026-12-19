@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 )
 
 // SpineVersion is the Spine editor version the skeleton JSON declares; Spine 4.x runtimes read it.

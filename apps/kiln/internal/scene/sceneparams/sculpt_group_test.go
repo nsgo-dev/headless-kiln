@@ -7,9 +7,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // addRandomGroups declares up to four blend groups on doc, with mixed ops, ks and colorBlends, puts about half the primitives in them, interleaved in file order, gives some primitives colours and some no mirror, and then makes the result valid: a group's first member is a union, and a group holding the first primitive is a union.

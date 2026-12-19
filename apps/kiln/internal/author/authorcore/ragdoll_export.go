@@ -1,8 +1,8 @@
 package authorcore
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // ragdollEngine maps Kiln's right-handed Y-up metres into an engine's axes: mirror is the axis change as its own inverse, det its determinant and scale the engine units per metre.

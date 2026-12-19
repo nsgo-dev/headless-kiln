@@ -8,14 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetannery"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetannery"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // skinmeshCommand converts a branching 3D edge/node graph into a smooth, watertight organic mesh and optional matching glTF armature.

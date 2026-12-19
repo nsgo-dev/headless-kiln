@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 )
 
 func WriteTestRigGLB(t *testing.T, path, convention string, scale, legScale float32, extraBones []string) {

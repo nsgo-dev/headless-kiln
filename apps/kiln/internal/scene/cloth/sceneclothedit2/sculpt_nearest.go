@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // NearestPrimitives ranks the primitives that shape the surface (every one but paints) by the magnitude of their own signed distance at p, joined with their reflection when they mirror, and returns the first n, nearest first; equal distances keep file order. It names the parts a surface point most likely belongs to: a point on a smooth blend between two primitives is near both, which is why callers report more than one.

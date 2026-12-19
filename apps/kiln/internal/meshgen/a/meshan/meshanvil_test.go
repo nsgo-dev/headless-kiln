@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbathtub"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbathtub"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 

@@ -4,14 +4,14 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // loadRenderInputs loads the scene at scenePath through -camera, or stages a model file as loadModelScene does, and, with -anim, loads the cutscene and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).

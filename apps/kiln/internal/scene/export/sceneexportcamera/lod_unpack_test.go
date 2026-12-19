@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // TestUnpackGLBLODs puts MSFT_lod alternates, and the face decals WriteGLBMSFTLOD moved under the body's levels, back beside their finest node under names NSGo Game does not pair, and RepackGLBLODs writes the same chains again.

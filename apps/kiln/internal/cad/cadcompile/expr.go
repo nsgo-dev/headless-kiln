@@ -1,7 +1,7 @@
 package cadcompile
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/expr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/expr"
 )
 
 // EvalExpr deterministically evaluates an arithmetic expression over vars with the functions and constants of package expr.

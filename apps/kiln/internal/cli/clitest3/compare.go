@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
 // writeDiscReference writes a w x h PNG of black discs on white, pixel (px, py) being world (wx, wy) = ((px+0.5-ax)*mpp, (ay-py-0.5)*mpp) in the front view, and returns its path.

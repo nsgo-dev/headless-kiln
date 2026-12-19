@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/toonshader"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/toonshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // matxToonGLB writes a GLB with a textured material, an alpha-masked one and one carrying a toon look in its extras, as kiln mesh -toon writes it.

@@ -6,9 +6,9 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // targetUses lists, per accessor, "SEMANTIC" for each morph target attribute reading it and "" for any other use.

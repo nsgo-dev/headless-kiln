@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 

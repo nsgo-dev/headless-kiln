@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/sdfmesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/sdfmesh"
 )
 
 // Remesh rebuilds a closed mesh as an evenly sized triangle surface by sampling its signed distance on a voxel grid of res cells along its longest side and extracting it with kiln sculpt's Surface Nets mesher. It heals what a boolean or bevel left uneven, at the cost of rounding edges and corners to the voxel size; the result is smooth-shaded with every face tagged remeshed.

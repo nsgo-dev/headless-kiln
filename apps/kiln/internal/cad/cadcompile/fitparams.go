@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"go.yaml.in/yaml/v3"
 )
 

@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 )
 
 // QuantizeGLB stores the vertex attributes of glb as KHR_mesh_quantization integers, as gltfpack does and as Blender's exporter has no option for: positions as normalized int16 over each mesh's bounding cube, with the dequantizing offset and uniform scale folded into the transform of the nodes drawing the mesh, normals and tangents as normalized int8, and texture coordinates and colours as normalized uint16 (int16 for coordinates in [-1, 1]). Morph target deltas, which KHR_mesh_quantization allows only as normalized integers decoding to [-1, 1] with no scale, are stored as normalized int16 positions and int8 normals and tangents when every component fits that range. The old float data is dropped from the binary chunk.

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 )
 
 // TestStrictSchemaErrors holds the schema errors of sculpt, assembly and reference files to one shape: an unknown key on its line and column with the key it likely means and no Go type name, a vector of the wrong length on its line without hiding the file's other errors.

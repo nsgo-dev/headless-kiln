@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshrepair"
 )
 
 // MeshAnalysisOptions chooses which of Blender's Mesh Analysis measures AnalyzeMesh computes.

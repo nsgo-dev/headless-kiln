@@ -13,11 +13,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb/glbrules"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb/glbrules"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"go.yaml.in/yaml/v3"
 )
 

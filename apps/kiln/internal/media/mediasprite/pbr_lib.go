@@ -6,8 +6,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
 
 // PBRMaterial names a built-in seamless tileable procedural PBR material preset.

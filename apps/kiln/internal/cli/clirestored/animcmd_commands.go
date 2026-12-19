@@ -1,12 +1,12 @@
 package clirestored
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/animcmd/animc"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/animcmd/animp"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/animcmd/animq"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/animcmd/animr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/animcmd/anims"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/animcmd/animc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/animcmd/animp"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/animcmd/animq"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/animcmd/animr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/animcmd/anims"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 )
 
 var (

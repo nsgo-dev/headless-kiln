@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 )
 
 // ListSockets inspects a binary glTF (GLB) and returns all empty/socket nodes

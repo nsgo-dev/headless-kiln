@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 )
 
 func TestNavMeshDungeonDoorwaysConnectRooms(t *testing.T) {

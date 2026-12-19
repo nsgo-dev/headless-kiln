@@ -3,7 +3,7 @@ package sceneclothedit2
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // primDetail is primitive cp's detail displacement of its own distance d at (x, y, z), or d when the field evaluates no detail.

@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // Validate checks doc, a value as yaml.v3 decodes a file into any, against the JSON Schema document schema. It supports $ref into $defs, type, enum, properties, additionalProperties, required, items, prefixItems, minItems, maxItems and anyOf, and reports any other validation keyword as an error so a schema it cannot check never passes. It returns one message per problem, each with the JSON pointer of the value.

@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // CompressMorphTargetsGLB stores the POSITION, NORMAL and TANGENT deltas of every morph target of glb as glTF sparse accessors over a zero base: only the vertices whose delta is longer than the tolerance are written (all of them, densely, when that is smaller), and, when opts.Quantize allows it, as KHR_mesh_quantization normalized integers. glTF has no per-target scale for normalized deltas, which decode to [-1, 1], so each attribute takes the smallest allowed type whose rounding of the kept deltas stays within the tolerance, and float otherwise. A target that moves nothing keeps its place, with no data, so mesh weights and weights animation channels, which are not touched, still line up. KHR_mesh_quantization is added to extensionsUsed and extensionsRequired when an integer type is written.

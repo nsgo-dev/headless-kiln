@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // A ray parallel to a slab of a box and starting exactly on that face lies in the slab for every t, so the box must not be rejected: the hit triangles below have an edge on the face, which is where a vertex projected onto a mesh it came from lands.

@@ -7,13 +7,13 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/faceart"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/toon/scenetoonmaterial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/faceart"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/toon/scenetoonmaterial"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 

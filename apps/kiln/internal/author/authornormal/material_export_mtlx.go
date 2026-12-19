@@ -3,9 +3,9 @@ package authornormal
 import (
 	"path/filepath"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportusd"
 )
 
 // ---- MaterialX ----

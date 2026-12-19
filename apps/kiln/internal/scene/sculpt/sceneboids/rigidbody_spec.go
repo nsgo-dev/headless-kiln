@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // RigidBodyFormat describes the kiln rigidbody -bodies file, reflected from the Go types ParseRigidBodySpec decodes, for kiln spec rigidbody.

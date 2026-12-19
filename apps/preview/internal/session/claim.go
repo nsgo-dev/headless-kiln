@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc"
 )
 
 // ForwardWait is how long a kiln-preview that finds the endpoint taken keeps trying to hand its asset over: the owner may still be starting up, between taking the lock and listening.

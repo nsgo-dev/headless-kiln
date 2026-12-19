@@ -11,17 +11,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
 var SpriteCommand = &cliassemble2.Command{

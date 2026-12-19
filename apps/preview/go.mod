@@ -1,9 +1,9 @@
-module github.com/nsgo-dev/kiln-app/apps/preview
+module github.com/nsgo-dev/headless-kiln/apps/preview
 
 go 1.27.5
 
 require (
-	github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0
+	github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0
 	github.com/nsgo-dev/nsgo v0.7.0
 	github.com/nsgo-dev/nsgo-game v0.7.0
 )
@@ -31,4 +31,4 @@ require (
 	golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da // indirect
 )
 
-replace github.com/nsgo-dev/kiln-app/apps/kiln => ../kiln
+replace github.com/nsgo-dev/headless-kiln/apps/kiln => ../kiln

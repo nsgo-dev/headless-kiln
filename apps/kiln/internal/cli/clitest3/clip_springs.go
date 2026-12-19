@@ -3,8 +3,8 @@ package clitest3
 import (
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
 // clipOn runs kiln clip with args on rig, writing it in place, and returns the exit code and report.

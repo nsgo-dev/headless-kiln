@@ -3,7 +3,7 @@ package animconstraints
 import (
 	"reflect"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // SoundMapFormat describes the kiln soundbake -maps file, reflected from the Go type ParseSoundMapYAML decodes, for kiln spec soundmap.

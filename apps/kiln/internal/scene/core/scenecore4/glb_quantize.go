@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // qzWalkViews calls f on every "bufferView" reference in the document, accessors and their sparse data, images and extensions alike, replacing it with the result.

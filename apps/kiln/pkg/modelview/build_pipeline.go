@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
 )
 
 // BuildEvent reports a completed draft or full build of a model source.

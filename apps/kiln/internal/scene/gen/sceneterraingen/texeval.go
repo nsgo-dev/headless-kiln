@@ -6,9 +6,9 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // texEval is a TextureStack instantiated at one size, pattern scale and seed. Every field is a pure function of the texel and of the height maps derived before its stage, so rows evaluate in parallel and the output depends only on the inputs and GOARCH.

@@ -2,12 +2,12 @@ package renderanime
 
 import (
 	"errors"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"
 	"image"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 

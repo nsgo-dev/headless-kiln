@@ -3,7 +3,7 @@ package faceart
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/basebody"
 )
 
 // eyeKit is one eye of the kit: its fissure's rest margins in the world and the parts drawn on it.

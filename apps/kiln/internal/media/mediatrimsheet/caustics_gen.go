@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
 // CausticStyle names a seamless tileable, time-looping caustic and water-normal preset.

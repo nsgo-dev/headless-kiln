@@ -1,11 +1,11 @@
 package sceneobject
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/garment"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenegarments"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // replacedClothing marks, by part and triangle, the generated model's clothing and leftover skin the outfit replaces: all of it, or with keep, the clothing within generatedReach of a library piece. Hair centred below strayBelow and within strayReach of a piece goes too: it is clothing the generated model's segmentation took for hair, ribbons and shards lying on the blouse. It returns how many clothing triangles it kept.

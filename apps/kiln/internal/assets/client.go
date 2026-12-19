@@ -20,7 +20,7 @@ import (
 )
 
 // UserAgent names kiln on every request, as Poly Haven's API terms require of each client; it carries no user or machine details.
-const UserAgent = "kiln-assets/1 (+https://github.com/nsgo-dev/kiln-app)"
+const UserAgent = "kiln-assets/1 (+https://github.com/nsgo-dev/headless-kiln)"
 
 // Defaults of a Client.
 const (

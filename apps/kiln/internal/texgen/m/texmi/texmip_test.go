@@ -12,8 +12,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 func tmipWriteTestPNG(t *testing.T, path string, w, h int) {

@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // IKChainFormat describes the kiln ikchain -iks file, reflected from the Go types ParseIKChainYAML decodes, for kiln spec ikchain.

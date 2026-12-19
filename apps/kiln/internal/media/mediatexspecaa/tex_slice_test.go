@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 func tslcMakeColorGrid(cellW, cellH, margin, spacing int, colors [2][2]color.NRGBA) *image.NRGBA {

@@ -13,11 +13,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitintmask"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
 
 func runTexvolume(t *testing.T, args ...string) clitintmask.TexvolumeResult {

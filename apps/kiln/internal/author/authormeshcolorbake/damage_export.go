@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
 )
 
 // DamageSidecarVersion is the schema version of the engine swap sidecars.

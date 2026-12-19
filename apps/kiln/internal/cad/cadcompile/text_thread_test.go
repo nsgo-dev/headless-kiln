@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // isoThreadVolume is the volume of an ISO 68-1 basic external thread of length l, faceted into n columns per turn: l·pi·<r^2>, the profile's mean squared radius over a pitch, scaled by the n-gon's area ratio.

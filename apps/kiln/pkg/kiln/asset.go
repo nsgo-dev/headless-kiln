@@ -2,8 +2,8 @@ package kiln
 
 import (
 	"context"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 )
 
 // AssetKind identifies the source format of an asset loaded by LoadAsset or Build.

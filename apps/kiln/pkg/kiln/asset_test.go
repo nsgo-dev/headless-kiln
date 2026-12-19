@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
 )
 
 const testMinimalSculptYAML = `version: 1

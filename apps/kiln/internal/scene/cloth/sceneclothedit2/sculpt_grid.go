@@ -5,7 +5,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // primDistanceInterval bounds primDistance(i) over the ball of radius r about (x, y, z): the primitive joined with its reflection by a hard union. For a tube it also appends to segs, when not nil, the sub-segments that can be nearest in the ball or its reflection.

@@ -3,10 +3,10 @@ package sceneuvabf
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvlscm"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvstretch"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvlscm"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvstretch"
 )
 
 // Angle Based Flattening (Sheffer and de Sturler 2001) solved with the ABF++ reduced system (Sheffer, Lévy, Mogilnitsky and Bogomyakov 2005), Blender's default Unwrap method (source/blender/geometry/intern/uv_parametrizer.cc). The solver finds the 2D corner angles closest, in relative squared error, to the 3D ones that still close up into a flat triangulation; LSCM then lays the chart out from those angles.

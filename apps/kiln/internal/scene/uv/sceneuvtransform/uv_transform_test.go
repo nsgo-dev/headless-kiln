@@ -3,7 +3,7 @@ package sceneuvtransform
 import (
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 )
 
 func TestUVUDIMNumberingHelpers(t *testing.T) {

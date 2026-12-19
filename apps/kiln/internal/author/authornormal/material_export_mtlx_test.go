@@ -3,7 +3,7 @@ package authornormal
 import (
 	"bytes"
 	"encoding/xml"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"image/color"
 	"os"
 	"path/filepath"

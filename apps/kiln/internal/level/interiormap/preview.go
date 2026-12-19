@@ -9,10 +9,10 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 )
 
 // CellUV is the interior shader's lookup, the Go reference the engine snippets spell: the point of a room cell, from 0 to 1 with v down, that a window's pixel at window UV (u, v) sees along dir, a view direction in window space (x along +u, y along +v, z into the room) of any length, for a room depth times as deep as it is wide. It casts the ray into the box behind the window and projects the wall it hits the way the bake camera, BackWallRatio(depth) from the back wall, saw it.

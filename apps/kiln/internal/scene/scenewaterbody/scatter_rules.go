@@ -9,11 +9,11 @@ import (
 	"math"
 	"path"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatterrules"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneworldmesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatterrules"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneworldmesh"
 	"go.yaml.in/yaml/v3"
 )
 

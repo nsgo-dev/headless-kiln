@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // appendSolidBoxTris appends an outward-oriented closed box [x0,x1]x[y0,y1]x[z0,z1]

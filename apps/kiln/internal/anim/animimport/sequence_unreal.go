@@ -5,7 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 )
 
 // Unreal: a description (.unreal.json) in Unreal's axes and units and the editor Python script (.unreal.py) that builds a Level Sequence from it with the Sequencer scripting API, which ships enabled with the editor: a spawnable CineCameraActor per camera track with its filmback, keyed transform, focal length, manual focus distance and aperture, a Camera Cut track, a possessable binding for each level actor named after an object a track drives, and the signal markers as marked frames. Event tracks are left out because their endpoints are Director Blueprint functions a script cannot author.

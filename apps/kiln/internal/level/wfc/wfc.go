@@ -4,7 +4,7 @@ package wfc
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"math"
 	"math/bits"
 	"os"

@@ -7,7 +7,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 )
 
 // RescaleRig scales a model uniformly with its armature and clips, the way Blender's Apply Scale on an armature keeps a rig playing: node translations, mesh and morph target positions, inverse bind matrix translations, translation clip keys and camera and light distances are multiplied by Scale, so every node's world matrix becomes S*W*S^-1 and every skinned or rigid vertex lands at exactly Scale times where it was, at rest and at every clip time.

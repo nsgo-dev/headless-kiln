@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // heatCylinder is a capped cylinder of radius r along +Y from 0 to length, rings+1 rings of segs vertices each, wound outward, and the bottom and top cap centres last.

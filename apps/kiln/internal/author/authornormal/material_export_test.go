@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"go.yaml.in/yaml/v3"
 )
 

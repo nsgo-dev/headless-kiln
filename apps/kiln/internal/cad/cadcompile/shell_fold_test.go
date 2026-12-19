@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // TestShellResolvesFolds shells a bevelled box and a bevelled cup at walls from thinner than their 2 mm bottom bevel to thicker than the box's 6 mm vertical rounds. Offsetting a rounded corner inward by more than its radius turns it inside out, so these shells used to fail, and before that came out crossing themselves. Each must now be one closed solid with exactly the volume of the part minus the intersection of its faces' offset half-spaces, which is the true shell of a convex part, and a wall at least as thick as asked; a wall thicker than the cup's radius still fails with a cad-geometry error naming the part, the place and a thickness that works.

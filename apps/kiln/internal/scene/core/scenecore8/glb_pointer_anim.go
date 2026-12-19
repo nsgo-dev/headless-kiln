@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // WritePointerAnimationGLB adds tracks to the clip named clip of glb, creating it when the file has none by that name, as glTF channels whose target path is "pointer" with a KHR_animation_pointer JSON pointer, the way Blender's glTF exporter writes animated material, light and camera properties. A property the file leaves out is written with the value glTF assumes for it, and a texture transform or emissive strength adds its extension to the material, so every pointer resolves and the still model looks the same. The clip's other channels, the other clips and the rest of the file are kept; a channel the clip already has for the same pointer is replaced, its old accessors left unreferenced.

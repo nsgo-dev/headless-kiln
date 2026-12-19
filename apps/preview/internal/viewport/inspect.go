@@ -14,8 +14,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/modelview"
 )
 
 // StatsSnapshot holds viewport and scene inspection metrics for the Stats HUD.

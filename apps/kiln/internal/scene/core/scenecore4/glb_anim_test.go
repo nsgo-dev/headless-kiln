@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 )
 
 // TestSetGLBExtension sets a root extension on a GLB that already has others: they and every other part of the JSON and the BIN chunk are kept, the new one is listed in extensionsUsed once, and setting it again replaces it.

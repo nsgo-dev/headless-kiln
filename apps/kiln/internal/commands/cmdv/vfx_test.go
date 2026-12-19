@@ -3,7 +3,7 @@ package cmdv
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"os"
 	"path/filepath"
 	"testing"

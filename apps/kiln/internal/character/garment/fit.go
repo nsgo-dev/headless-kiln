@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/basebody"
 )
 
 // Measures are the outfit's sizes, heights in world Y and lengths in metres, and its sRGB colours. Defaults gives the template's; a fit to a concept replaces those it reads.

@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/ui"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/camera"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/modelview"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/camera"
 )
 
 var (

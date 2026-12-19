@@ -8,14 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcrowd"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbximport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbximport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 

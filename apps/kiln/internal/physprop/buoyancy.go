@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // DefaultFluidDensity is fresh water's density in kg/m³; seawater is about 1025.

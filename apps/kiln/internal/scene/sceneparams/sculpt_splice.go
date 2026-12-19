@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // SpliceSculptNumbers rewrites, in data, the number of each param to the value at the same index of values, and leaves every other byte as it is, so comments, key order, flow or block style and a JSON layout survive. A value equal to the number already written keeps its text. The result is parsed again with ParseSculpt and must read back every value exactly; otherwise it is an error and nothing is returned.

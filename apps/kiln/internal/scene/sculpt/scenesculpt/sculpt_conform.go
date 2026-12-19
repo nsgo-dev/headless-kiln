@@ -3,7 +3,7 @@ package scenesculpt
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 )
 
 // A conforming panel lies conform metres off the solid the primitives before it built, as cloth lies on a body: its outline still cuts the sheet where the panel's own (u, v) places it, flat or wrapped, but the sheet's offset n is the distance from that solid less conform, read from a grid of it sampled once over the panel's box, and only where the solid lies within the band of the wrap. So a rough wrap only has to come near the body, and the collar, sash or cuff drapes over shoulders, waist and leg however the body is shaped.

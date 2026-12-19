@@ -4,8 +4,8 @@ import (
 	"image"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 )
 
 func TestShadowCatcher_DeterministicAndAlphaOnly(t *testing.T) {

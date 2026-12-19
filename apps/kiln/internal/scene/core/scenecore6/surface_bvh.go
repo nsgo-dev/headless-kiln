@@ -1,7 +1,7 @@
 package scenecore6
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 )
 
 // rayTri returns where the ray o + t·d crosses triangle t, from either side (Möller-Trumbore).

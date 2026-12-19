@@ -9,10 +9,10 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/camera"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/modelview"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/camera"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/loader"
 )
 
 const (

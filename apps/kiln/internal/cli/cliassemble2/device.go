@@ -3,7 +3,7 @@ package cliassemble2
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 )
 
 // warnDevice tells the user, on stderr, that a -device gpu render runs on the cpu; auto falls back silently and only records why.

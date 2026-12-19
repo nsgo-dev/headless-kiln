@@ -8,8 +8,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/gpu"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"
 )
 
 const sphereScene = `version: 4

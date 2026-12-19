@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/scenelighthousegen"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenelighthousegen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )

@@ -1,8 +1,8 @@
 package climesh
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 )
 
 // paintedFace reports whether the model at path has eyes and a mouth painted in its texture, which the vrm set moves with decals; the model's own load errors surface in the step that adds the shapes.

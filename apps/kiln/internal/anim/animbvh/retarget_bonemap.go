@@ -1,8 +1,8 @@
 package animbvh
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 )
 

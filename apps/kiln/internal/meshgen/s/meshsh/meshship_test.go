@@ -11,9 +11,9 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshshrinkwrap"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshshrinkwrap"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshShipCLIAllStylesJSON(t *testing.T) {

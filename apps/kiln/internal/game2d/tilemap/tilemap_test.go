@@ -18,9 +18,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scene2d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scene2d"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
 var update = flag.Bool("update", false, "rewrite the goldens in testdata")

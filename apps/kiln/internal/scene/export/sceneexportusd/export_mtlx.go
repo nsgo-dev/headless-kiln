@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
 )
 
 // EncodeMaterialX writes mats as one MaterialX 1.39 document in linear Rec. 709: per material a node graph NG_<name> of the images and arithmetic it samples, a surface shader SR_<name> of shader (MtlxOpenPBR when empty, or MtlxStandardSurface) and a surfacematerial <name>.

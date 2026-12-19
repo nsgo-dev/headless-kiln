@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
 // Skeleton is a Skeleton prim: its joints by path token, each joint's parent joint (-1 for a root), its bind transform in the skeleton's space and its rest transform relative to its parent joint (restTransforms, else derived from the bind transforms, with an unanimated SkelAnimation's pose over them), and the SkelAnimation bound to it.

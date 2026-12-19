@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/aseprite"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/aseprite"
 )
 
 func asepriteFixture(t *testing.T, name string) *aseprite.File {

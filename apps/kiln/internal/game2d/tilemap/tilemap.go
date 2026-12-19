@@ -6,7 +6,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
 )
 
 // Layer names. Ground and Walls are tile layers painting the open and the solid cells; Decor is an object layer of the plan's markers.

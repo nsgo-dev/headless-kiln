@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // TexMipFile decodes inPath, generates its mipmap chain, writes each level PNG to outDir when it is not empty and the chain to opts.KTX2Path when that is not, and optionally writes a horizontal preview strip PNG to opts.StripPath. With opts.RoughnessFromNormal it raises the roughness of every level after the first from that normal map's variance first.

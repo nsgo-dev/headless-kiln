@@ -3,7 +3,7 @@ package faceart
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/basebody"
 )
 
 // mouthKit is the drawn mouth: an inside that opens from its line, the line along its upper edge, and a dark cavity behind the template's lips.

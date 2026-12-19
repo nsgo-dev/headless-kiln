@@ -3,7 +3,7 @@ package sceneexportcamera
 import (
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 // TestVoxGrid places a two-voxel bar turned 90 degrees about MagicaVoxel's Z and a voxel 3 up as cells in glTF's axes: the bar's -X voxel turns to MagicaVoxel -Y, which is glTF +Z, and the palette comes back exactly.

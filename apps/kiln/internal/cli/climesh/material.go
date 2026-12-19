@@ -3,8 +3,8 @@ package climesh
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 )
 
 type MaterialResult struct {

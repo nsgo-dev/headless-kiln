@@ -7,7 +7,7 @@ import (
 	"math"
 	"path"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // ScatterZone is an area in the XZ plane: exactly one of Layer, Node, Spline, Mesh, NavMesh or Polygon, grown by Distance metres.

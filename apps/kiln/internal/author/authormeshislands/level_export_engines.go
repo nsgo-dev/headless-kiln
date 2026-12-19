@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/particleexport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/particleexport"
 	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )

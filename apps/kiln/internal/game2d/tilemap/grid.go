@@ -6,7 +6,7 @@ import (
 
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
 )
 
 // Orientation is how a map lays its cells out, named as Tiled's map orientation.

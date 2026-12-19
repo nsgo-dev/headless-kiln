@@ -1,7 +1,7 @@
 package sceneprop
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // addOpenBox emits a box's four sides, and its top and bottom when asked.

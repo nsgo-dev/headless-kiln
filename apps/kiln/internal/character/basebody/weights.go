@@ -6,7 +6,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 )
 
 // StandardLandmarks are the template's own skeleton: an anime figure 1.55 m tall in an A-pose, facing +Z with its left toward +X, which the standard weights are bound on.

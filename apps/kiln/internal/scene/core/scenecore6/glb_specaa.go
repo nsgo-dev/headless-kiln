@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // GLBSpecularAAPairs pairs the metallic-roughness image of each material of the glTF document doc, which has n images, with its normal image, keyed by the metallic-roughness image. A pair needs both textures sampled through the same UV set and texture transform, a metallic-roughness image no colour or normal slot samples too (occlusion may share it, since its red channel is left alone), and every material that samples the image to agree on the normal image and scale. materials lists every material with either texture, with the reason when it has no pair.

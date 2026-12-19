@@ -3,7 +3,7 @@ package sceneclothedit1
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 func (s *Scene) ProbeBakeFailedDiag(objectID, field string, err error) diag.Diagnostic {

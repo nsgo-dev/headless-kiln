@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // TestCADSpecPrimitiveDefaults builds each primitive with no parameters and again with every numeric default the description gives written out: both meshes must match, so the defaults kiln spec prints are the ones the compiler uses.

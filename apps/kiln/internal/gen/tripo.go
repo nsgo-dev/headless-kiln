@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
 )
 
 // Tripo's v3 API, as documented at https://developers.tripo3d.ai/en/docs/introduction.md: a task is created with a POST to a generation endpoint, polled with GET /v3/tasks/{task_id} and its files fetched from signed links that expire.

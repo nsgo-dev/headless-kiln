@@ -1,7 +1,7 @@
 package sceneclothedit2
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // trimDepth is how far (x, y, z) lies in from the edge prim i's trim runs along, on the primitive or, mirrored, on whichever of it and its reflection is nearer.

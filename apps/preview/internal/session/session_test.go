@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/viewport"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/watcher"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/loader"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/viewport"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/watcher"
 )
 
 // writeBox writes a CAD box of the given width to dir/name and returns its absolute path.

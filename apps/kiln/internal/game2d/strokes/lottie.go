@@ -7,7 +7,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/lottie"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/lottie"
 )
 
 // Lottie converts the document to a Lottie animation of shape layers (https://lottie.github.io/lottie-spec/1.0/) at the document's size and frame rate, frame Start becoming Lottie frame 0.

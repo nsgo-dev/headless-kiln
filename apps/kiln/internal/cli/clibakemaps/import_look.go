@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 )
 
 // importLook is the lighting, backdrop and materials kiln import -look writes around a model. Toon shading has no energy-conserving specular to darken it and maps N·L straight to flat bands, so the physically based rig, bright enough for PBR, clips toon colours to white: the toon look lights at about a third of the intensity, without tone mapping, so the textures keep their painted colours.

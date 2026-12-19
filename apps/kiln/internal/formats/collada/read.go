@@ -8,7 +8,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
 // Warning is one feature of a document the reader left out or approximated.

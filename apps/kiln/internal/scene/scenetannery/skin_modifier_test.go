@@ -3,7 +3,7 @@ package scenetannery
 import (
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 )
 
 func TestSkinModifierValidationErrors(t *testing.T) {

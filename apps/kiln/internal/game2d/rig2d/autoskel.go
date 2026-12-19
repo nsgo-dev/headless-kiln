@@ -8,7 +8,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 )
 
 // autoSkelSide is the longest side AutoSkeleton thins at; larger silhouettes are sampled down to it first.

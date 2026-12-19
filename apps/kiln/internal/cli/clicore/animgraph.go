@@ -3,8 +3,8 @@ package clicore
 import (
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 )
 
 type AnimgraphResult struct {

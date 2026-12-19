@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 )
 
 // MeshFrame returns the frame of a mesh file of ext (".stl", ".obj", ".glb", ...) in unit (m, cm, mm or in) with up axis up (y or z); an empty unit or up takes the format's default, millimetres and Z for STL and metres and Y for the others.

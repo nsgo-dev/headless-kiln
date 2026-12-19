@@ -10,12 +10,12 @@ import (
 // that cmd/kiln, internal/cli, pkg/kiln, and pkg/previewipc remain headless
 // and never depend on pkg/modelview.
 func TestHeadlessPackagesDoNotImportModelview(t *testing.T) {
-	const forbidden = "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
+	const forbidden = "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/modelview"
 	targets := []string{
-		"github.com/nsgo-dev/kiln-app/apps/kiln/cmd/kiln",
-		"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/...",
-		"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln",
-		"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc",
+		"github.com/nsgo-dev/headless-kiln/apps/kiln/cmd/kiln",
+		"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/...",
+		"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln",
+		"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc",
 	}
 	cmd := exec.Command("go", append([]string{"list", "-f", "{{.ImportPath}} {{join .Deps \" \"}}"}, targets...)...)
 	out, err := cmd.CombinedOutput()

@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/polymesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/usdread"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/usdread"
 )
 
 // usdSkins turns a stage's UsdSkel bindings into skins, morphs and clip channels as UsdSkel defines them: a skinned mesh's points are in its skeleton's space once skel:geomBindTransform moves them, so they are baked into the skeleton's world frame at rest with its offsets, and each joint's inverse bind matrix is the inverse of the skeleton's world times its bindTransforms entry. A mesh bound rigidly (constant influences) to one joint no animation moves is not skinned but placed where the joint holds it, as Kiln writes a mesh that has blend shapes and no skin.

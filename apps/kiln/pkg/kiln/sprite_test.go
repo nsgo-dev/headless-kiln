@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
 )
 
 // TestBakeSprite bakes a named, looping clip mirrored with a point, and two scene files as subjects, through BakeSprite, and loads both atlases with NSGo Game's sprite.LoadAtlas.

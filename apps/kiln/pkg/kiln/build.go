@@ -2,8 +2,8 @@ package kiln
 
 import (
 	"context"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"io/fs"
 )
 

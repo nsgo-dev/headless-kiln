@@ -3,7 +3,7 @@ package cmdf
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"math"
 	"os"
 	"path/filepath"

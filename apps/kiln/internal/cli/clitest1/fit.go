@@ -3,7 +3,7 @@ package clitest1
 import (
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 )
 
 func FitParamByPath(t *testing.T, doc clibakemaps.FitResult, path string) clibakemaps.FitParam {

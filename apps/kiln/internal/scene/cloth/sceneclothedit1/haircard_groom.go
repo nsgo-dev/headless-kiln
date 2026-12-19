@@ -1,7 +1,7 @@
 package sceneclothedit1
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // HairGroom returns the strands BuildHairCards or BuildHairCardsFromGuides traced, or nil for any other scene.

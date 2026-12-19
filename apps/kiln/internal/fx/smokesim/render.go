@@ -5,7 +5,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/motionvec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/motionvec"
 )
 
 // Orthographic views: front looks along -z, side along -x (from the right) and top down -y with -z up the image.

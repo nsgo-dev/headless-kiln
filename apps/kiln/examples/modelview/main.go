@@ -1,5 +1,5 @@
 // Command modelview demonstrates embedding 3D models in an NSGo interface with
-// github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview.
+// github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/modelview.
 //
 // Run from apps/kiln:
 //
@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/modelview"
 )
 
 //go:embed assets/*

@@ -1,7 +1,7 @@
 package scenecore5
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // PickResult is the raycast result for one screen pixel (X, Y) in a W x H viewport.

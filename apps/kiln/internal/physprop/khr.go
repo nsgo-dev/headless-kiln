@@ -11,9 +11,9 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // Extension is the glTF extension physprop writes. Colliders name their node's mesh as geometry, so KHR_implicit_shapes is not needed. The extension follows the KHR_physics_rigid_bodies draft (https://github.com/KhronosGroup/glTF/pull/2424) and is listed in extensionsUsed only, so loaders without it still open the model.

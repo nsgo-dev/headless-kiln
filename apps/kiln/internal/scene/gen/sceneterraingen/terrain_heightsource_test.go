@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // TestTerrainRawImportInvertsExport reads Kiln's own Unreal .r16 and Unity .raw exports back into terrains that export the same bytes again.

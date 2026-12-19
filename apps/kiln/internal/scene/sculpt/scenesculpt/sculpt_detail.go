@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // SculptDetail is one surface-detail layer of a document, blend group or primitive: a noise, cellular or stripe pattern n in [-1, 1] that moves the surface along its normal by Amplitude * n, raising it where n is positive, optionally only inside Region with an edge Falloff wide.

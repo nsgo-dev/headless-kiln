@@ -1,7 +1,7 @@
 package clibakemaps
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 )
 
 // requireModelVars returns a usage error when -param is set for path, which is not a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file, or -seed for one that is not a *.sculpt.yaml or *.assembly.yaml file.

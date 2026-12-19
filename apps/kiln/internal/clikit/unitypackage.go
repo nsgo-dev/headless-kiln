@@ -3,7 +3,7 @@ package clikit
 import (
 	"flag"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/unitypackage"
 )
 
 // UnityPackage is the -unitypackage and -unity-root flags of a command that writes Unity assets, packing them into one .unitypackage for Assets > Import Package; every command that has them checks and packs through it, so they mean the same everywhere.

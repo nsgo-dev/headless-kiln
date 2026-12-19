@@ -8,9 +8,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/motionvec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/motionvec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 )
 
 // motionStep is the frame of c whose pose frame n moves to: the next one, the first after the last of a looping clip, or the clip's end after the last frame of one that plays once. When a clip that plays once ends before the frame after n, backward is set and it is the frame before n, whose motion into n stands in for n's.

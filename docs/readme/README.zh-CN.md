@@ -110,7 +110,7 @@ kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 
 ## Go 库
 
-外部 Go 应用可直接导入 `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln` 嵌入无头渲染器：
+外部 Go 应用可直接导入 `github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln` 嵌入无头渲染器：
 
 ```go
 sc, ds, err := kiln.LoadModel("model.glb", kiln.ModelOptions{NormalizeSize: 2.0, StudioLighting: true})
@@ -133,9 +133,9 @@ img, stats, err := sess.Render(cam)
 
 - `pkg/kiln` 不写 `os.Stdout`/`os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`，并在反复或乱序调用 `Cutscene.Seek(t)` 时保持姿态确定。
 - `kiln.Check`、`kiln.Spec`、`kiln.Schema` 和 `kiln.Build`（支持 `context.Context`、草稿精度与可选限额的 `CacheDir`）在进程内运行与 CLI 相同的创作闭环。
-- 会话默认使用 `kiln.DeviceAuto`：机器有 GPU 且程序用 `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` 链接了 GPU 后端（NSGo 应用已自带）时在 GPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。
-- `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview` 在 NSGo 界面中嵌入任意 Kiln 资产，透明合成，静止时显示静态图，旋转或拖动时实时渲染（见 `apps/kiln/examples/modelview`）。
-- `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kilncli` 让链接了 Kiln 的程序直接充当 `kiln` 命令，只需在 `main` 第一行调用 `kilncli.Dispatch()`；GPU 后端由程序自行链接。
+- 会话默认使用 `kiln.DeviceAuto`：机器有 GPU 且程序用 `import _ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"` 链接了 GPU 后端（NSGo 应用已自带）时在 GPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。
+- `github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/modelview` 在 NSGo 界面中嵌入任意 Kiln 资产，透明合成，静止时显示静态图，旋转或拖动时实时渲染（见 `apps/kiln/examples/modelview`）。
+- `github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kilncli` 让链接了 Kiln 的程序直接充当 `kiln` 命令，只需在 `main` 第一行调用 `kilncli.Dispatch()`；GPU 后端由程序自行链接。
 
 ## 文档
 

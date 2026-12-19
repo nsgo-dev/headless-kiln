@@ -1,7 +1,7 @@
 package clispatial
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 )
 
 // clipAimOffset is the clip operation that writes an aim offset's yaw and pitch pose grid.

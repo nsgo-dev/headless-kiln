@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // navAreaLevel is a 12 x 8 m floor of 1 m cells: stone pads at both ends of the bottom row, a grass strip between them, and a road loop round a water pool that links the pads the long way. Area indices are 0 walk (stone, grass), 1 road and -1 or 2 for water.

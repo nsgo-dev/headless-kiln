@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshglobe"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 

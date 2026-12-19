@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 )
 
 // matxReadTree reads every file under out, keyed by its slash path, with the machine-specific paths of materials.json and textures/manifest.json blanked.

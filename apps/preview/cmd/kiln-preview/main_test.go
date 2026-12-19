@@ -6,7 +6,7 @@ import (
 	"flag"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/viewport"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/viewport"
 )
 
 func TestParseArgs(t *testing.T) {

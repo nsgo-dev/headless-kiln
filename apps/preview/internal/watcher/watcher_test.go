@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/loader"
 )
 
 func TestWatcherDebouncesRapidWrites(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // SculptTubePoint is one control point of a tube primitive: the centre line passes through Pos, where the cross-section is a disc of Radius swept along a segment of half-length Width (a round tube at 0, a flat ribbon above it), turned by Twist radians about the centre line.

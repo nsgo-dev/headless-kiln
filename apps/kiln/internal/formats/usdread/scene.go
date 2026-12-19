@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
 // Scene is a composed stage flattened into what a model importer draws: a node tree with local transforms, triangulated meshes and UsdPreviewSurface materials, in the stage's own units and up axis.

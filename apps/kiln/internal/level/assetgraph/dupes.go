@@ -20,9 +20,9 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/refs"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // imageExts are the image files Build decodes to compare by pixels.

@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/aseprite"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/aseprite"
 )
 
 // AsepriteOptions chooses what FromAseprite packs and how.

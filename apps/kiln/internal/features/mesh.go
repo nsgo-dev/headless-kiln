@@ -3,7 +3,7 @@ package features
 
 import (
 	"cmp"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"math"
 	"slices"
 )

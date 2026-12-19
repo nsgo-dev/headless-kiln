@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 )
 
 // BevelAffect selects what BevelMesh and BevelBuilt bevel, like the Affect setting of Blender's Bevel.
