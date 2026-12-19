@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -261,6 +262,196 @@ func TestSpritestackVox(t *testing.T) {
 	for _, args := range [][]string{{in, "-size", "8"}, {in, "-layers", "2"}, {filepath.Join(dir, "x.cad.yaml"), "-size", "8", "-ppm", "10"}, {in, "-o", filepath.Join(dir, "x.jpg")}} {
 		if code, _, stderr := clitest1.RunCapture(t, append([]string{"spritestack"}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("spritestack %v: exit %d, want usage error\n%s", args, code, stderr)
+		}
+	}
+}
+
+// stackStage is a scene of a model on a ground plane with a sea beyond it, as the pelican example stages its bird: a unit body box with a half-metre head box above it.
+const stackStage = `version: 4
+name: Stage
+layers:
+  - name: main
+    objects:
+      - {id: cam, "y": 6, rotX: -1.5708, camera: {fov: 50, current: true}}
+      - {id: ground, scaleX: 40, scaleZ: 40, mesh: plane}
+      - {id: sea, "y": 0.004, posZ: -26, scaleX: 80, scaleZ: 40, mesh: plane}
+      - id: bird
+        "y": 0.5
+        children:
+          - {id: body, mesh: box}
+          - {id: head, "y": 0.75, mesh: box, scaleX: 0.5, scaleY: 0.5, scaleZ: 0.5}
+`
+
+// layerPixels counts the opaque pixels of each layer.
+func layerPixels(t *testing.T, layers []*image.RGBA) []int {
+	t.Helper()
+	var out []int
+	for _, l := range layers {
+		n := 0
+		for _, c := range layerColors(t, l) {
+			n += c
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// TestSpritestackSceneSubject slices a model standing on a ground plane: by default the flat ground and sea are left out, so the model fills its layers; -isolate, -target and -hide choose objects as kiln sprite does, and the pelican example slices into many layers.
+func TestSpritestackSceneSubject(t *testing.T) {
+	dir := t.TempDir()
+	src := clitest1.WriteTestFile(t, filepath.Join(dir, "stage.scene.yaml"), stackStage)
+	want := func(body, head int) []int {
+		var px []int
+		for range body {
+			px = append(px, 256)
+		}
+		for range head {
+			px = append(px, 64)
+		}
+		return px
+	}
+	for _, c := range []struct {
+		name    string
+		args    []string
+		px      []int
+		skipped []string
+	}{
+		{"default", []string{"-size", "16"}, want(16, 8), []string{"ground", "sea"}},
+		{"isolate", []string{"-size", "16", "-isolate", "bird"}, want(16, 8), nil},
+		{"hide", []string{"-size", "16", "-hide", "head"}, want(16, 0), []string{"ground", "sea"}},
+	} {
+		doc, layers, _ := runStack(t, append([]string{src, "-o", filepath.Join(dir, c.name+".png")}, c.args...)...)
+		if got := layerPixels(t, layers); doc.LayerWidth != 16 || doc.LayerHeight != 16 || !slices.Equal(got, c.px) || !slices.Equal(doc.Skipped, c.skipped) {
+			t.Errorf("%s: %dx%d layers of pixels %v, skipped %v; want 16x16 of %v, skipped %v", c.name, doc.LayerWidth, doc.LayerHeight, got, doc.Skipped, c.px, c.skipped)
+		}
+	}
+	doc, layers, _ := runStack(t, src, "-ppm", "16", "-target", "head", "-o", filepath.Join(dir, "head.png"))
+	if got := layerPixels(t, layers); doc.LayerWidth != 8 || !slices.Equal(got, []int{64, 64, 64, 64, 64, 64, 64, 64}) || doc.Skipped != nil {
+		t.Errorf("-target head: %d wide layers of pixels %v, skipped %v", doc.LayerWidth, got, doc.Skipped)
+	}
+	// The stage alone is all -isolate leaves, so it is sliced: one layer, the 40 m ground at 16 pixels.
+	doc, _, _ = runStack(t, src, "-size", "16", "-isolate", "ground", "-o", filepath.Join(dir, "ground.png"))
+	if doc.Layers != 1 {
+		t.Errorf("-isolate ground: %d layers, want 1", doc.Layers)
+	}
+	for _, args := range [][]string{{src, "-target", "nope"}, {src, "-isolate", "nope"}, {src, "-vox-scale", "2"}} {
+		if code, _, stderr := clitest1.RunCapture(t, append([]string{"spritestack"}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("spritestack %v: exit %d, want usage error\n%s", args, code, stderr)
+		}
+	}
+
+	pelican := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	doc, layers, _ = runStack(t, pelican, "-size", "32", "-o", filepath.Join(dir, "pelican.png"))
+	if doc.Layers < 24 || !slices.Contains(doc.Skipped, "ground") || !slices.Contains(doc.Skipped, "sea") {
+		t.Fatalf("pelican: %d layers, skipped %v; want the bird and bike in many layers without the ground and sea", doc.Layers, doc.Skipped)
+	}
+	empty := 0
+	for _, n := range layerPixels(t, layers) {
+		if n == 0 {
+			empty++
+		}
+	}
+	if empty > doc.Layers/4 {
+		t.Errorf("pelican: %d of %d layers are empty", empty, doc.Layers)
+	}
+}
+
+// TestSpritestackPartsMeet slices a red box overlapping a blue one, the red box's faces running through the blue a fraction of a pixel from blue pixels on its skin: every pixel whose centre lies inside only one box takes that box's colour, so neither colour speckles the other where they meet.
+func TestSpritestackPartsMeet(t *testing.T) {
+	dir := t.TempDir()
+	src := stackCAD(t, dir, "meet", "  - {name: a, material: red, primitive: box, size: [1.06, 1, 1]}\n  - {name: b, material: blue, primitive: box, size: [1, 1, 1], move: [0.5, 0.3, 0.3]}\n")
+	doc, layers, _ := runStack(t, src, "-ppm", "20", "-o", filepath.Join(dir, "meet.png"))
+	if doc.LayerWidth != 31 || doc.LayerHeight != 26 || len(layers) != 26 {
+		t.Fatalf("%d layers of %dx%d, want 26 of 31x26", len(layers), doc.LayerWidth, doc.LayerHeight)
+	}
+	in := func(p, lo, hi [3]float64) bool {
+		return p[0] > lo[0] && p[0] < hi[0] && p[1] > lo[1] && p[1] < hi[1] && p[2] > lo[2] && p[2] < hi[2]
+	}
+	bad := 0
+	for j, l := range layers {
+		b := l.Bounds()
+		for k := range 26 {
+			for i := range 31 {
+				// The 31 pixels' 1.55 m centre on the boxes' 1.53 m.
+				p := [3]float64{-0.54 + (float64(i)+0.5)*0.05, -0.5 + (float64(j)+0.5)*0.05, -0.5 + (float64(k)+0.5)*0.05}
+				inA, inB := in(p, [3]float64{-0.53, -0.5, -0.5}, [3]float64{0.53, 0.5, 0.5}), in(p, [3]float64{0, -0.2, -0.2}, [3]float64{1, 0.8, 0.8})
+				got := l.RGBAAt(b.Min.X+i, b.Min.Y+k)
+				var want color.RGBA
+				switch {
+				case inA && !inB:
+					want = stackRed
+				case inB && !inA:
+					want = stackBlue
+				default:
+					if got.A != 0 && got != stackRed && got != stackBlue {
+						t.Errorf("layer %d pixel (%d, %d) = %v, neither box's colour", j, i, k, got)
+					}
+					continue
+				}
+				if got != want {
+					if bad++; bad <= 10 {
+						t.Errorf("layer %d pixel (%d, %d) at %v = %v, want %v", j, i, k, p, got, want)
+					}
+				}
+			}
+		}
+	}
+	if bad > 0 {
+		t.Errorf("%d pixels inside one box take another colour", bad)
+	}
+}
+
+// TestSpritestackVoxScale scales a .vox file by 2, doubling its layers and pixels in their exact palette colours, and by 1/2, keeping each block's middle voxel, and refuses scales that are not whole or one over whole.
+func TestSpritestackVoxScale(t *testing.T) {
+	dir := t.TempDir()
+	palette := [4][3]uint8{{201, 13, 77}, {12, 250, 3}, {91, 92, 93}, {1, 2, 254}}
+	in := filepath.Join(dir, "checker.vox")
+	if err := os.WriteFile(in, stackVox(palette), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// voxel is the checker's pixel at (x, y) of layer z, y counted from the image's top.
+	voxel := func(x, y, z int) color.RGBA {
+		if (x+(1-y)+z)%2 != 0 {
+			return color.RGBA{}
+		}
+		return color.RGBA{R: palette[z][0], G: palette[z][1], B: palette[z][2], A: 255}
+	}
+	for _, c := range []struct {
+		scale   string
+		w, h, n int
+		ppm     float64
+		src     func(o int) int
+	}{
+		{"2", 6, 4, 8, 20, func(o int) int { return o / 2 }},
+		{"1/2", 2, 1, 2, 5, func(o int) int { return 2*o + 1 }},
+		{"0.5", 2, 1, 2, 5, func(o int) int { return 2*o + 1 }},
+	} {
+		doc, layers, sc := runStack(t, in, "-vox-scale", c.scale, "-o", filepath.Join(dir, "x"+strings.ReplaceAll(c.scale, "/", "-")+".png"))
+		if len(layers) != c.n || sc.LayerSize != [2]int{c.w, c.h} || math.Abs(doc.PixelsPerMetre-c.ppm) > 1e-9 {
+			t.Fatalf("-vox-scale %s: %d layers of %v at %v px/m, want %d of %dx%d at %v", c.scale, len(layers), sc.LayerSize, doc.PixelsPerMetre, c.n, c.w, c.h, c.ppm)
+		}
+		voxels := 0
+		for z, l := range layers {
+			b := l.Bounds()
+			for y := range c.h {
+				for x := range c.w {
+					want := voxel(min(2, c.src(x)), min(1, c.src(y)), min(3, c.src(z)))
+					if got := l.RGBAAt(b.Min.X+x, b.Min.Y+y); got != want {
+						t.Errorf("-vox-scale %s: layer %d pixel (%d, %d) = %v, want %v", c.scale, z, x, y, got, want)
+					}
+					if want.A != 0 {
+						voxels++
+					}
+				}
+			}
+		}
+		if doc.Voxels != voxels {
+			t.Errorf("-vox-scale %s: %d voxels, counted %d", c.scale, doc.Voxels, voxels)
+		}
+	}
+	for _, s := range []string{"0", "-2", "1.5", "3/2", "0.3", "x"} {
+		if code, _, stderr := clitest1.RunCapture(t, "spritestack", in, "-vox-scale", s, "-o", filepath.Join(dir, "bad.png")); code != clicore.ExitUsage {
+			t.Errorf("-vox-scale %s: exit %d, want usage error\n%s", s, code, stderr)
 		}
 	}
 }
