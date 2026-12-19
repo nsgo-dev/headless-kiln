@@ -2492,6 +2492,36 @@ kiln texseamless [flags]
 | `-out file` |  | output 8-bit RGBA PNG file (required) |
 | `-sharpness sharpness` | `1` | mask transition curve sharpness (> 0) |
 
+## kiln texsynth
+
+Grow textures from a sample: quilt a seamless tile of any size with aligned companion maps, or write histogram-preserving stochastic tiling data and shaders.
+
+```sh
+kiln texsynth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bits depth` | `16` | stochastic: depth of the T and LUT PNGs, 8 or 16 |
+| `-companion name=file` |  | companion map name=file the size of -in (normal, roughness, height...), repeatable: quilt cuts it along the same patches and seams, stochastic Gaussianizes it as linear data for the same grid |
+| `-decorrelate` | `true` | stochastic: Gaussianize along each map's principal colour axes rather than R, G and B |
+| `-height pixels` |  | quilt: tile height in pixels (0: twice the sample's) |
+| `-in file` |  | sample or base colour image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lut-width texels` | `256` | stochastic: inverse histogram LUT width in texels (16..4096) |
+| `-mode mode` | `quilt` | synthesis mode: quilt (image quilting into a tile that wraps on both axes) or stochastic (Gaussianized texture, inverse histogram LUT, stochastic.json and shaders for histogram-preserving stochastic tiling of a tileable texture) |
+| `-out file` |  | quilt: output PNG file; each companion is written beside it as \<name>\_\<companion>.png (required) |
+| `-out-dir directory` |  | stochastic: output directory for \<map>\_gauss.png, \<map>\_lut.png, stochastic.json and shaders/ (required) |
+| `-overlap pixels` |  | quilt: overlap between patches in pixels, at most a third of -patch (0: a sixth of -patch, at least 2) |
+| `-patch pixels` |  | quilt: patch size in pixels, at most the sample's shorter side (0: a quarter of it, 8 to 64) |
+| `-preview file` |  | PNG file showing the result over 2x2 repetitions: the quilted tile repeated, or the stochastic tiling drawn by the shaders' Go reference |
+| `-search positions` | `4096` | quilt: most source positions compared per patch, spread over a coarser grid of the sample when it has more |
+| `-seed seed` | `1` | quilt: random seed; the same seed and inputs give the same bytes |
+| `-shader targets` | `glsl` | stochastic: comma-separated runtime shader targets to write into \<-out-dir>/shaders, or none: glsl (GLSL functions), unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader) |
+| `-srgb` | `true` | stochastic: -in is sRGB-encoded colour, which the engine shaders decode to linear; companions are always linear data |
+| `-tolerance fraction` | `0.1` | quilt: pick among the source positions whose overlap error is within this fraction of the best (>= 0) |
+| `-width pixels` |  | quilt: tile width in pixels (0: twice the sample's) |
+
 ## kiln texmip
 
 Generate mipmap chains, preview strips and block-compressed KTX2 or DDS textures with sRGB-linear filtering, normal renormalization, and alpha-cutout preservation.
