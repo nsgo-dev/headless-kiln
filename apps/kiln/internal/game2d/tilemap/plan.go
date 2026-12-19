@@ -7,8 +7,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
-// Generators lists the plans -gen names: a BSP dungeon, a cave cut at walking height and an ASCII map.
-var Generators = []string{"bsp", "cave", "ascii"}
+// Generators lists the plans -gen names: a BSP dungeon, a cave cut at walking height, an ASCII map and a wave function collapse over the tileset's neighbourhoods (WFCPlan).
+var Generators = []string{"bsp", "cave", "ascii", "wfc"}
 
 // Plan is a terrain grid, Width by Height cells row by row from the top, each open (walkable) or solid, with markers on some cells.
 type Plan struct {

@@ -19,9 +19,13 @@ type Tileset struct {
 	// TSX reports whether Path is a Tiled tileset, which a Tiled map can then name instead of embedding the sheet.
 	TSX    bool
 	Layout tileset.Layout
+	// Shape is the tiles' shape: square, iso or one of the hexagons.
+	Shape Shape
 	// Name is the tileset's terrain name.
-	Name                    string
-	TileWidth, TileHeight   int
+	Name                  string
+	TileWidth, TileHeight int
+	// FloorHeight is the height of the map cell a tile covers: its whole cell, or the floor diamond at the bottom of an iso tile, half as tall as wide.
+	FloorHeight             int
 	Columns, TileCount      int
 	ImageWidth, ImageHeight int
 	// Image is the sheet's path, joined to Path's directory.
@@ -30,7 +34,7 @@ type Tileset struct {
 	Masks []int
 }
 
-// LoadTileset reads a tileset from the .json metadata kiln tileset writes beside its sheet or from a Tiled .tsx tileset, such as kiln tileset -tiled writes. Of a .tsx it reads the first wangset, taking its first colour as the terrain and any other as the outside. Isometric tilesets are not supported yet.
+// LoadTileset reads a tileset from the .json metadata kiln tileset writes beside its sheet or from a Tiled .tsx tileset, such as kiln tileset -tiled writes. Of a .tsx it reads the first wangset, taking its first colour as the terrain and any other as the outside. A tileset kiln tileset rendered with -view iso, or a .tsx with an isometric grid, has iso tiles; .json metadata of layout hex has hexagons, pointy or flat as its "hex" says.
 func LoadTileset(path string) (*Tileset, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -47,6 +51,10 @@ func LoadTileset(path string) (*Tileset, error) {
 	}
 	ts.Path = path
 	ts.Image = filepath.Join(filepath.Dir(path), filepath.FromSlash(ts.Image))
+	if ts.Shape == Iso {
+		// kiln tileset draws an iso tile's floor diamond twice as wide as tall along the bottom of its cell.
+		ts.FloorHeight = ts.TileWidth / 2
+	}
 	if err := ts.validate(); err != nil {
 		return nil, fmt.Errorf("tilemap: tileset %s: %w", path, err)
 	}
@@ -55,8 +63,10 @@ func LoadTileset(path string) (*Tileset, error) {
 
 // meta is the part of kiln tileset's sheet metadata a map needs.
 type meta struct {
-	Layout     string `json:"layout"`
-	View       string `json:"view"`
+	Layout string `json:"layout"`
+	View   string `json:"view"`
+	// Hex is "pointy" or "flat" for a hex layout.
+	Hex        string `json:"hex"`
 	Image      string `json:"image"`
 	TileWidth  int    `json:"tileWidth"`
 	TileHeight int    `json:"tileHeight"`
@@ -74,15 +84,29 @@ func parseMeta(data []byte) (*Tileset, error) {
 	if err := json.Unmarshal(data, &m); err != nil {
 		return nil, err
 	}
-	if m.View == "iso" {
-		return nil, fmt.Errorf("isometric tilesets are not supported yet; render the tileset with -view top")
-	}
-	l, err := tileset.ParseLayout(m.Layout)
-	if err != nil {
-		return nil, err
+	shape := Square
+	var l tileset.Layout
+	if tileset.Layout(m.Layout) == Hex {
+		l = Hex
+		switch m.Hex {
+		case "pointy":
+			shape = HexPointy
+		case "flat":
+			shape = HexFlat
+		default:
+			return nil, fmt.Errorf("a hex tileset's \"hex\" must be pointy or flat, got %q", m.Hex)
+		}
+	} else {
+		var err error
+		if l, err = tileset.ParseLayout(m.Layout); err != nil {
+			return nil, err
+		}
+		if m.View == "iso" {
+			shape = Iso
+		}
 	}
 	ts := &Tileset{
-		Layout: l, Name: m.Terrain, TileWidth: m.TileWidth, TileHeight: m.TileHeight,
+		Layout: l, Shape: shape, Name: m.Terrain, TileWidth: m.TileWidth, TileHeight: m.TileHeight, FloorHeight: m.TileHeight,
 		Columns: m.Columns, TileCount: len(m.Tiles), Image: m.Image,
 		ImageWidth: m.Columns * m.TileWidth, ImageHeight: m.Rows * m.TileHeight,
 	}
@@ -128,9 +152,6 @@ func parseTSX(data []byte) (*Tileset, error) {
 	if err := xml.Unmarshal(data, &in); err != nil {
 		return nil, err
 	}
-	if in.Grid != nil && in.Grid.Orientation == "isometric" {
-		return nil, fmt.Errorf("isometric tilesets are not supported yet; render the tileset with -view top")
-	}
 	if len(in.Wangsets) == 0 {
 		return nil, fmt.Errorf("no wangset says which tile fits which neighbours")
 	}
@@ -147,9 +168,12 @@ func parseTSX(data []byte) (*Tileset, error) {
 		return nil, fmt.Errorf("wangset type %q (want corner, edge or mixed)", ws.Type)
 	}
 	ts := &Tileset{
-		TSX: true, Layout: l, Name: in.Name, TileWidth: in.TileWidth, TileHeight: in.TileHeight,
+		TSX: true, Layout: l, Shape: Square, Name: in.Name, TileWidth: in.TileWidth, TileHeight: in.TileHeight, FloorHeight: in.TileHeight,
 		Columns: in.Columns, TileCount: in.TileCount, Image: in.Image.Source,
 		ImageWidth: in.Image.Width, ImageHeight: in.Image.Height,
+	}
+	if in.Grid != nil && in.Grid.Orientation == "isometric" {
+		ts.Shape = Iso
 	}
 	ts.Masks = make([]int, in.TileCount)
 	for i := range ts.Masks {
@@ -201,6 +225,16 @@ func (ts *Tileset) validate() error {
 	if ts.TileWidth <= 0 || ts.TileHeight <= 0 {
 		return fmt.Errorf("tile size %dx%d must be positive", ts.TileWidth, ts.TileHeight)
 	}
+	if ts.FloorHeight <= 0 || ts.FloorHeight > ts.TileHeight {
+		return fmt.Errorf("an iso tile %dx%d is too short for its %dx%d floor diamond", ts.TileWidth, ts.TileHeight, ts.TileWidth, ts.FloorHeight)
+	}
+	if ts.Layout == Hex {
+		for id, m := range ts.Masks {
+			if m >= 64 {
+				return fmt.Errorf("tile %d's hex mask %d has more than six sides", id, m)
+			}
+		}
+	}
 	if ts.Columns <= 0 || ts.TileCount <= 0 {
 		return fmt.Errorf("the sheet needs columns and tiles, got %d columns and %d tiles", ts.Columns, ts.TileCount)
 	}
@@ -223,7 +257,7 @@ func (ts *Tileset) candidates(flip bool) map[int][]Cell {
 	out := map[int][]Cell{}
 	ways := flips[:1]
 	if flip {
-		ways = flips
+		ways = flipsOf(ts.Shape)
 	}
 	for id, mask := range ts.Masks {
 		if mask < 0 {
@@ -232,7 +266,7 @@ func (ts *Tileset) candidates(flip bool) map[int][]Cell {
 		for _, w := range ways {
 			c := w
 			c.Tile = id
-			tm := TransformMask(ts.Layout, mask, c)
+			tm := TransformMask(ts.Shape, ts.Layout, mask, c)
 			out[tm] = append(out[tm], c)
 		}
 	}

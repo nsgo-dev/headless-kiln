@@ -55,6 +55,8 @@ type Options struct {
 	Border string
 	// Budget is how many choices the search may take back; 0 is DefaultBudget.
 	Budget int
+	// Neighbour, when set, replaces the grid's faces with another topology, such as a hexagonal grid's: the cell across direction d (0 to 5) of cell c, by index into Result.Cells, or -1 when there is none. Directions d and d^1 must be opposite, as faces are; the rules' face d is then direction d, and BorderEmpty borders every direction with no neighbour.
+	Neighbour func(c, d int) int
 }
 
 // Failure reasons.
@@ -201,6 +203,7 @@ type solver struct {
 	wlogw          []float64
 	contradictions []Contradiction
 	border         bool
+	topology       func(c, d int) int
 }
 
 func newSolver(r *Rules, o Options) (*solver, error) {
@@ -224,16 +227,17 @@ func newSolver(r *Rules, o Options) (*solver, error) {
 	}
 	s := &solver{
 		r: r, size: o.Size, n: n, words: r.words,
-		doms:    make([]uint64, n*r.words),
-		count:   make([]int, n),
-		noise:   make([]float64, n),
-		pinned:  make([]string, n),
-		inQueue: make([]bool, n),
-		rng:     rand.New(rand.NewPCG(uint64(o.Seed), 0x9e3779b97f4a7c15)),
-		tmp:     newBitset(r.words),
-		allowed: newBitset(r.words),
-		wlogw:   make([]float64, len(r.Variants)),
-		border:  o.Border == BorderEmpty,
+		doms:     make([]uint64, n*r.words),
+		count:    make([]int, n),
+		noise:    make([]float64, n),
+		pinned:   make([]string, n),
+		inQueue:  make([]bool, n),
+		rng:      rand.New(rand.NewPCG(uint64(o.Seed), 0x9e3779b97f4a7c15)),
+		tmp:      newBitset(r.words),
+		allowed:  newBitset(r.words),
+		wlogw:    make([]float64, len(r.Variants)),
+		border:   o.Border == BorderEmpty,
+		topology: o.Neighbour,
 	}
 	if s.border && r.empty < 0 {
 		return nil, fmt.Errorf("wfc: -border empty needs an empty cell among the variants")
@@ -307,6 +311,9 @@ func (s *solver) coords(c int) [3]int {
 
 // neighbour is the cell across face d of c, or -1 past the edge.
 func (s *solver) neighbour(c, d int) int {
+	if s.topology != nil {
+		return s.topology(c, d)
+	}
 	p := s.coords(c)
 	for i := range 3 {
 		p[i] += dirStep[d][i]
@@ -320,8 +327,12 @@ func (s *solver) neighbour(c, d int) int {
 // initial applies the border and the pins' consequences, recording every cell they empty.
 func (s *solver) initial() bool {
 	if s.border {
+		dirs := []int{PosX, NegX, PosZ, NegZ}
+		if s.topology != nil {
+			dirs = []int{0, 1, 2, 3, 4, 5}
+		}
 		for c := range s.n {
-			for _, d := range []int{PosX, NegX, PosZ, NegZ} {
+			for _, d := range dirs {
 				if s.neighbour(c, d) >= 0 {
 					continue
 				}
@@ -540,7 +551,7 @@ func (s *solver) contradiction(c int) {
 	for d := range 6 {
 		nb := s.neighbour(c, d)
 		if nb < 0 {
-			if s.border && d != PosY && d != NegY {
+			if s.border && (s.topology != nil || d != PosY && d != NegY) {
 				ct.Neighbours = append(ct.Neighbours, Neighbour{Dir: DirNames[d], Border: true, Options: []string{EmptyPiece}})
 			}
 			continue

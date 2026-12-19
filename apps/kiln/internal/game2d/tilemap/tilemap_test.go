@@ -28,7 +28,7 @@ var update = flag.Bool("update", false, "rewrite the goldens in testdata")
 // fullTileset is a tileset drawing every neighbourhood of layout l once, in kiln tileset's sheet order, as 16-pixel tiles four to a row.
 func fullTileset(l tileset.Layout) *Tileset {
 	tiles := tileset.Tiles(l)
-	ts := &Tileset{Layout: l, Name: "ground", TileWidth: 16, TileHeight: 16, Columns: 4, TileCount: len(tiles), Image: "sheet.png"}
+	ts := &Tileset{Layout: l, Shape: Square, Name: "ground", TileWidth: 16, TileHeight: 16, FloorHeight: 16, Columns: 4, TileCount: len(tiles), Image: "sheet.png"}
 	ts.ImageWidth, ts.ImageHeight = 64, 16*((len(tiles)+3)/4)
 	for _, t := range tiles {
 		ts.Masks = append(ts.Masks, t.Mask)
@@ -185,7 +185,7 @@ func TestFlipFillsMissingTiles(t *testing.T) {
 	for i, mask := range ts.Masks {
 		dup := false
 		for _, f := range flips[1:] {
-			if kept[TransformMask(tileset.Blob, mask, f)] {
+			if kept[TransformMask(Square, tileset.Blob, mask, f)] {
 				dup = true
 			}
 		}
@@ -220,7 +220,7 @@ func TestFlipFillsMissingTiles(t *testing.T) {
 		if c.Empty() {
 			continue
 		}
-		if got := TransformMask(tileset.Blob, ts.Masks[c.Tile], c); got != full.Masks[want.Tile] {
+		if got := TransformMask(Square, tileset.Blob, ts.Masks[c.Tile], c); got != full.Masks[want.Tile] {
 			t.Errorf("cell %d: tile %+v fits %08b, want %08b", i, c, got, full.Masks[want.Tile])
 		}
 		if c.FlipH || c.FlipV || c.FlipD {
@@ -248,7 +248,7 @@ func TestTransformMask(t *testing.T) {
 		{tileset.WangCorner, 1, 2, cw},
 		{tileset.WangCorner, 1 | 2, 8 | 4, Cell{FlipH: true}},
 	} {
-		if got := TransformMask(tc.l, tc.mask, tc.c); got != tc.want {
+		if got := TransformMask(Square, tc.l, tc.mask, tc.c); got != tc.want {
 			t.Errorf("%s %08b under %+v = %08b, want %08b", tc.l, tc.mask, tc.c, got, tc.want)
 		}
 	}
