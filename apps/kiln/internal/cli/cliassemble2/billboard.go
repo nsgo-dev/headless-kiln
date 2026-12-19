@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenebillboardcloud"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -66,19 +68,23 @@ func defineBillboard(a *App, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 		shaderList   string
 		shaderOut    string
+		cloudPlanes  int
+		cloudError   float64
 	)
 
-	fs.StringVar(&mode, "mode", climesh.BillboardModeOctahedral, "far-LOD bake `mode`: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris) or quad (1 card = 2 tris)")
-	fs.StringVar(&out, "o", "", "output `directory` for -mode octahedral (default out/<name>-impostor) or output `.glb` file for -mode cross|tri|quad (default out/<name>-billboard.glb)")
+	fs.StringVar(&mode, "mode", climesh.BillboardModeOctahedral, "far-LOD bake `mode`: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris), quad (1 card = 2 tris) or cloud (a billboard cloud: cards fitted to the model's surfaces, one quad each)")
+	fs.StringVar(&out, "o", "", "output `directory` for -mode octahedral (default out/<name>-impostor) or output `.glb` file for -mode cross|tri|quad|cloud (default out/<name>-billboard.glb)")
 	fs.StringVar(&meshOut, "mesh", "", "optional single-quad impostor card `.glb` file to write in -mode octahedral, sized to the bounding sphere")
 	fs.IntVar(&grid, "grid", mediatexdelight.ImpostorDefaultGrid, fmt.Sprintf("octahedral grid resolution `N` (%d-%d, produces NxN views) for -mode octahedral", mediatexdelight.ImpostorMinGrid, mediatexdelight.ImpostorMaxGrid))
 	fs.BoolVar(&hemi, "hemi", true, "bake upper-hemisphere octahedral directions (ground-based props/trees); set -hemi=false for full-sphere assets")
-	fs.IntVar(&atlasSize, "atlas-size", mediatexdelight.ImpostorDefaultAtlasSize, fmt.Sprintf("target atlas width in `pixels` (%d-%d)", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
+	fs.IntVar(&atlasSize, "atlas-size", mediatexdelight.ImpostorDefaultAtlasSize, fmt.Sprintf("target atlas width in `pixels` (%d-%d); for -mode cloud the largest atlas edge", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
 	fs.BoolVar(&normals, "normals", true, "bake a pixel-aligned normal atlas (normal.png in octahedral mode, or <stem>_normal.png + embedded NormalTexture in cross-card modes)")
 	fs.StringVar(&normalSpace, "normal-space", mediatexdelight.ImpostorNormalSpaceTangent, "normal atlas coordinate `space` for -mode octahedral: tangent (camera/tangent space) or world (world space)")
 	fs.StringVar(&shaderList, "shader", "", "comma-separated runtime impostor shader `targets` to write for -mode octahedral, with the bake's constants filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader)")
 	fs.StringVar(&shaderOut, "shader-out", "", "output `directory` for -shader files (default <-o>/shaders)")
 	fs.BoolVar(&depth, "depth", true, "bake a pixel-aligned linear normalized depth atlas (depth.png) in -mode octahedral")
+	fs.IntVar(&cloudPlanes, "cloud-planes", scenebillboardcloud.DefaultMaxPlanes, fmt.Sprintf("most cards `N` of -mode cloud (1-%d); triangles no card takes within the budget are left out and counted in the JSON", scenebillboardcloud.MaxPlanesLimit))
+	fs.Float64Var(&cloudError, "cloud-error", scenebillboardcloud.DefaultError, fmt.Sprintf("distance a triangle may lie from its -mode cloud card, as a `fraction` of the bounding diagonal (above 0, at most %g)", scenebillboardcloud.MaxError))
 	fs.Float64Var(&alphaCutoff, "alpha-cutoff", scenevfx.DefaultBillboardAlphaCutoff, "alpha mask `cutoff` in [0, 1] for generated billboard/impostor GLB materials")
 	fs.BoolVar(&unlit, "unlit", false, "mark generated billboard/impostor GLB materials as unlit")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a studio lighting rig")
@@ -100,9 +106,16 @@ func defineBillboard(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		mode = strings.ToLower(strings.TrimSpace(mode))
 		switch mode {
-		case climesh.BillboardModeOctahedral, climesh.BillboardModeCross, climesh.BillboardModeTri, climesh.BillboardModeQuad:
+		case climesh.BillboardModeOctahedral, climesh.BillboardModeCross, climesh.BillboardModeTri, climesh.BillboardModeQuad, climesh.BillboardModeCloud:
 		default:
-			return clicore.Usagef("-mode must be octahedral, cross, tri or quad, got %q", mode)
+			return clicore.Usagef("-mode must be octahedral, cross, tri, quad or cloud, got %q", mode)
+		}
+		cloudOpts, err := ParseCloudOptions(cloudPlanes, cloudError)
+		if err != nil {
+			return err
+		}
+		if stray := setFlags(fs, "cloud-planes", "cloud-error"); len(stray) > 0 && mode != climesh.BillboardModeCloud {
+			return clicore.Usagef("%s needs -mode cloud", strings.Join(stray, " and "))
 		}
 		if atlasSize < mediatexdelight.ImpostorMinAtlasSize || atlasSize > mediatexdelight.ImpostorMaxAtlasSize {
 			return clicore.Usagef("-atlas-size must be between %d and %d, got %d", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize, atlasSize)
@@ -233,6 +246,11 @@ func defineBillboard(a *App, fs *flag.FlagSet) func(args []string) error {
 				shaderOut = filepath.Join(out, "shaders")
 			}
 			err = a.runOctahedralImpostor(in.Sc.Built, target, bounds, stem, out, meshOut, grid, hemi, atlasSize, normals, normalSpace, depth, alphaCutoff, unlit, shaderTargets, shaderOut, c, &doc)
+		} else if mode == climesh.BillboardModeCloud {
+			if out == "" {
+				out = filepath.Join("out", stem+"-billboard.glb")
+			}
+			err = a.runCloudBillboard(in.Sc.Built, target, bounds, stem, out, cloudOpts, atlasSize, normals, alphaCutoff, unlit, c, &doc)
 		} else {
 			if out == "" {
 				out = filepath.Join("out", stem+"-billboard.glb")
@@ -680,4 +698,26 @@ func (a *App) runCrossCardBillboard(
 		}
 	}
 	return nil
+}
+
+// setFlags returns the names, with their dash, of the flags among names the command line set.
+func setFlags(fs *flag.FlagSet, names ...string) []string {
+	var out []string
+	fs.Visit(func(f *flag.Flag) {
+		if slices.Contains(names, f.Name) {
+			out = append(out, "-"+f.Name)
+		}
+	})
+	return out
+}
+
+// ParseCloudOptions checks the -cloud-planes and -cloud-error flags of kiln billboard and kiln lodgen.
+func ParseCloudOptions(planes int, errFrac float64) (scenebillboardcloud.Options, error) {
+	if planes < 1 || planes > scenebillboardcloud.MaxPlanesLimit {
+		return scenebillboardcloud.Options{}, clicore.Usagef("-cloud-planes must be between 1 and %d, got %d", scenebillboardcloud.MaxPlanesLimit, planes)
+	}
+	if math.IsNaN(errFrac) || errFrac <= 0 || errFrac > scenebillboardcloud.MaxError {
+		return scenebillboardcloud.Options{}, clicore.Usagef("-cloud-error must be above 0 and at most %g, got %v", scenebillboardcloud.MaxError, errFrac)
+	}
+	return scenebillboardcloud.Options{MaxPlanes: planes, Error: errFrac}, nil
 }

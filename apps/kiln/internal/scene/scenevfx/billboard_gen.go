@@ -23,6 +23,8 @@ const (
 	BillboardModeCross    = "cross"
 	BillboardModeTri      = "tri"
 	BillboardModeImpostor = "impostor"
+	// BillboardModeCloud draws BillboardSpec.Cards, the planes of a billboard cloud.
+	BillboardModeCloud = "cloud"
 
 	DefaultBillboardAlphaCutoff = 0.5
 )
@@ -42,6 +44,15 @@ type BillboardSpec struct {
 	NormalName  string
 	AlphaCutoff float64
 	Unlit       bool
+	// Cards are the quads of BillboardModeCloud, in world space; Center, Width and Height then only describe the cloud in BillboardMeshStats.
+	Cards []BillboardCard
+}
+
+// BillboardCard is one quad of a billboard cloud: its corners counter-clockwise from the bottom left seen from the front, its front normal, and the [u0, v0, u1, v1] rectangle of the atlas it shows, v0 at the top.
+type BillboardCard struct {
+	Corners [4]math3d.Vec3
+	Normal  math3d.Vec3
+	UV      [4]float64
 }
 
 // BillboardMeshStats summarizes a generated billboard or impostor card mesh.
@@ -73,32 +84,29 @@ func BillboardAngles(mode string) ([]float64, error) {
 	}
 }
 
-// BuildBillboardMesh generates a deterministic, double-sided, alpha-masked
-// low-poly billboard mesh (1, 2 or 3 crossed vertical quads, or a single
-// impostor card) with UVs, normals, glTF tangents and optional embedded
-// albedo/normal textures.
+// BuildBillboardMesh generates a deterministic, double-sided, alpha-masked low-poly billboard mesh (1, 2 or 3 crossed vertical quads, a single impostor card, or the cards of a billboard cloud) with UVs, normals, glTF tangents and optional embedded albedo/normal textures.
 func BuildBillboardMesh(spec BillboardSpec) (*sceneclothedit1.Scene, BillboardMeshStats, error) {
 	mode := strings.ToLower(strings.TrimSpace(spec.Mode))
-	angles, err := BillboardAngles(mode)
-	if err != nil {
-		return nil, BillboardMeshStats{}, err
+	cards := spec.Cards
+	if mode == BillboardModeCloud {
+		if len(cards) == 0 {
+			return nil, BillboardMeshStats{}, errors.New("scene: billboard cloud has no cards")
+		}
+	} else {
+		angles, err := BillboardAngles(mode)
+		if err != nil {
+			return nil, BillboardMeshStats{}, err
+		}
+		if len(spec.UVRects) > 0 && len(spec.UVRects) != len(angles) {
+			return nil, BillboardMeshStats{}, fmt.Errorf("scene: billboard mode %q expects %d UV rects, got %d", mode, len(angles), len(spec.UVRects))
+		}
+		cards = billboardCards(angles, spec)
 	}
 	if !isFiniteF64(spec.Width) || spec.Width <= 0 {
 		return nil, BillboardMeshStats{}, fmt.Errorf("scene: billboard width must be positive, got %v", spec.Width)
 	}
 	if !isFiniteF64(spec.Height) || spec.Height <= 0 {
 		return nil, BillboardMeshStats{}, fmt.Errorf("scene: billboard height must be positive, got %v", spec.Height)
-	}
-
-	uvRects := spec.UVRects
-	if len(uvRects) == 0 {
-		uvRects = make([][4]float64, len(angles))
-		step := 1.0 / float64(len(angles))
-		for i := range angles {
-			uvRects[i] = [4]float64{float64(i) * step, 0, float64(i+1) * step, 1}
-		}
-	} else if len(uvRects) != len(angles) {
-		return nil, BillboardMeshStats{}, fmt.Errorf("scene: billboard mode %q expects %d UV rects, got %d", mode, len(angles), len(uvRects))
 	}
 
 	cutoff := spec.AlphaCutoff
@@ -114,40 +122,16 @@ func BuildBillboardMesh(spec BillboardSpec) (*sceneclothedit1.Scene, BillboardMe
 		nodeName = "billboard_" + mode
 	}
 
-	nCards := len(angles)
+	nCards := len(cards)
 	positions := make([]math3d.Vec3, 0, nCards*4)
 	normals := make([]math3d.Vec3, 0, nCards*4)
 	uvs := make([]math3d.Vec2, 0, nCards*4)
 	indices := make([]uint32, 0, nCards*6)
-
-	halfW := float32(spec.Width * 0.5)
-	halfH := float32(spec.Height * 0.5)
-	up := math3d.Vec3{Y: 1}
-
-	for i, azDeg := range angles {
-		azRad := azDeg * math.Pi / 180.0
-		sinA := float32(math.Sin(azRad))
-		cosA := float32(math.Cos(azRad))
-
-		// Camera viewing from azimuth azDeg sits along dir = (sinA, 0, cosA).
-		// Its right vector is (-dir) x Y = (cosA, 0, -sinA), so R x Y = dir.
-		right := math3d.Vec3{X: cosA, Z: -sinA}
-		normal := math3d.Vec3{X: sinA, Z: cosA}
-
-		dx := right.Scale(halfW)
-		dy := up.Scale(halfH)
-
-		p0 := spec.Center.Sub(dx).Sub(dy) // bottom-left
-		p1 := spec.Center.Add(dx).Sub(dy) // bottom-right
-		p2 := spec.Center.Add(dx).Add(dy) // top-right
-		p3 := spec.Center.Sub(dx).Add(dy) // top-left
-
-		r := uvRects[i]
-		u0, v0, u1, v1 := float32(r[0]), float32(r[1]), float32(r[2]), float32(r[3])
-
+	for _, c := range cards {
+		u0, v0, u1, v1 := float32(c.UV[0]), float32(c.UV[1]), float32(c.UV[2]), float32(c.UV[3])
 		base := uint32(len(positions))
-		positions = append(positions, p0, p1, p2, p3)
-		normals = append(normals, normal, normal, normal, normal)
+		positions = append(positions, c.Corners[:]...)
+		normals = append(normals, c.Normal, c.Normal, c.Normal, c.Normal)
 		uvs = append(uvs,
 			math3d.Vec2{X: u0, Y: v1}, // bottom-left
 			math3d.Vec2{X: u1, Y: v1}, // bottom-right
@@ -244,6 +228,40 @@ func BuildBillboardMesh(spec BillboardSpec) (*sceneclothedit1.Scene, BillboardMe
 		AlphaCutoff: scenescatter.Round6(cutoff),
 	}
 	return sc, stats, nil
+}
+
+// billboardCards returns the vertical cards of a regular layout: one per azimuth of angles, spec.Width by spec.Height about spec.Center, each showing its spec.UVRects entry or its share of a horizontal strip.
+func billboardCards(angles []float64, spec BillboardSpec) []BillboardCard {
+	halfW := float32(spec.Width * 0.5)
+	halfH := float32(spec.Height * 0.5)
+	up := math3d.Vec3{Y: 1}
+	cards := make([]BillboardCard, len(angles))
+	for i, azDeg := range angles {
+		azRad := azDeg * math.Pi / 180.0
+		sinA := float32(math.Sin(azRad))
+		cosA := float32(math.Cos(azRad))
+
+		// Camera viewing from azimuth azDeg sits along dir = (sinA, 0, cosA).
+		// Its right vector is (-dir) x Y = (cosA, 0, -sinA), so R x Y = dir.
+		right := math3d.Vec3{X: cosA, Z: -sinA}
+		dx := right.Scale(halfW)
+		dy := up.Scale(halfH)
+		uv := [4]float64{float64(i) / float64(len(angles)), 0, float64(i+1) / float64(len(angles)), 1}
+		if i < len(spec.UVRects) {
+			uv = spec.UVRects[i]
+		}
+		cards[i] = BillboardCard{
+			Corners: [4]math3d.Vec3{
+				spec.Center.Sub(dx).Sub(dy), // bottom-left
+				spec.Center.Add(dx).Sub(dy), // bottom-right
+				spec.Center.Add(dx).Add(dy), // top-right
+				spec.Center.Sub(dx).Add(dy), // top-left
+			},
+			Normal: math3d.Vec3{X: sinA, Z: cosA},
+			UV:     uv,
+		}
+	}
+	return cards
 }
 
 // BoundingSphere returns a tight bounding sphere centered at bounds.Center()
