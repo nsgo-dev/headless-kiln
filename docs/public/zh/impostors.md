@@ -1,6 +1,6 @@
 ---
 title: 八面体替身
-description: 把模型烘焙成八面体替身贴图集，并用生成的着色器在 Unity、Unreal、Godot 或 NSGo Game 中绘制。
+description: 把模型烘焙成八面体替身贴图集，并用生成的着色器在 Unity、Unreal、Godot 或 NSGo Game 中绘制；或烘焙成不需要着色器的公告板云。
 group: 指南
 order: 46
 ---
@@ -28,3 +28,13 @@ kiln billboard -mode octahedral -grid 8 -mesh out/tree-impostor/card.glb -shader
 - 着色器按引擎的 glTF 导入器的方式把 Kiln 的坐标轴映射到引擎：Unity 镜像 X 轴，Unreal 交换 Y 和 Z 并把米换算成厘米。以其他方式导入的卡片需要修改那一行 `FromEngine` 坐标重排。
 
 Kiln 的测试用 NSGo Game 编译 WGSL 着色器；在装有 glslang 的环境中，还用它的 HLSL 和 GLSL 前端编译 HLSL 与 Godot 的帧映射代码；CI 中不会用 Unity、Unreal 和 Godot 本身来编译它们。
+
+## 公告板云
+
+远景层级需要从各个方向看都站得住、又不想依赖运行时着色器时，`kiln billboard -mode cloud` 会把卡片贴合到模型自身的表面上，而不是让卡片交叉穿过模型中心，方法来自 Décoret 等人的 *Billboard Clouds for Extreme Model Simplification*（2003）。每张卡片代表与它距离在 `-cloud-error`（包围盒对角线的一个比例）以内的三角形，并显示这些三角形单独渲染的样子，所以结果是一个普通的 `.glb`，由透明度裁剪的四边形组成；从上方和卡片之间的角度看，它仍保留轮廓，而交叉卡片在这些角度会缩成一条线。`kiln lodgen -far-lod cloud` 会把它追加为层级链的最后一级。
+
+```sh
+kiln billboard -mode cloud -cloud-planes 12 -o out/tree-cloud.glb tree.glb
+```
+
+`-cloud-planes` 用完后仍没有卡片的三角形不会被绘制；JSON 里的 `cloud` 会统计它们，并给出顶点被移动的最大距离。提高卡片数直到这类三角形很少；如果树干这样的细长部分被拆成彼此分开的几张卡片，就调低误差。
