@@ -19,7 +19,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -97,7 +99,7 @@ type Options struct {
 	Image string
 	Load  Loader
 	// OnDevice, when set, is called once with the device the first session opened on.
-	OnDevice func(render.DeviceInfo)
+	OnDevice func(rendercore.DeviceInfo)
 }
 
 // Result is a baked sheet.
@@ -109,7 +111,7 @@ type Result struct {
 	MotionSheet *image.RGBA
 	Atlas       *Atlas
 	Diagnostics []diag.Diagnostic
-	Device      render.DeviceInfo
+	Device      rendercore.DeviceInfo
 	// Workers is the most cells rendered at once.
 	Workers int
 	// Empty says a sprite without subjects had nothing visible to frame; Sheet and Atlas are nil.
@@ -197,8 +199,8 @@ func (o *Options) validate() error {
 	if !o.Ortho && (!finite(o.FOV) || o.FOV < 10 || o.FOV > 120) {
 		return usagef("-fov must be between 10 and 120 degrees, got %v", o.FOV)
 	}
-	if o.SS < 1 || o.SS > render.MaxSS {
-		return usagef("-ss must be between 1 and %d, got %d", render.MaxSS, o.SS)
+	if o.SS < 1 || o.SS > rendercore.MaxSS {
+		return usagef("-ss must be between 1 and %d, got %d", rendercore.MaxSS, o.SS)
 	}
 	if o.MSAA != 1 && o.MSAA != 4 {
 		return usagef("-msaa must be 1 or 4, got %d", o.MSAA)
@@ -223,7 +225,7 @@ func (o *Options) validate() error {
 			return usagef("-ss cannot be combined with -pixel-art: -oversample sets its internal size")
 		}
 	}
-	if _, err := render.ParseShading(o.Shading); err != nil {
+	if _, err := rendercore.ParseShading(o.Shading); err != nil {
 		return usagef("-shading: %v", err)
 	}
 	for _, list := range []struct {
@@ -751,7 +753,7 @@ func Bake(o Options) (*Result, error) {
 	if o.PixelArt != nil {
 		scale = o.PixelArt.Oversample
 	}
-	rOpts := render.Options{W: o.W * scale, H: o.H * scale, SS: o.SS, MSAA: o.MSAA, Transparent: o.Transparent, Shading: o.Shading, Device: o.Device}
+	rOpts := rendercore.Options{W: o.W * scale, H: o.H * scale, SS: o.SS, MSAA: o.MSAA, Transparent: o.Transparent, Shading: o.Shading, Device: o.Device}
 	deviceSet := false
 	var pool []*world // the scene's copies: cur and its replicas
 	for _, p := range plans {
@@ -948,18 +950,18 @@ func projectAnchorPivot(cam *scene3d.Camera, anchor math3d.Vec3, w, h int) (floa
 }
 
 // renderCells renders the cells of p, which pool's first world holds posed at rest with p's visibility, side by side on that world and replicas of it, and blits them into grid (and any companion normal/depth grids). The first session fixes the device every later one opens on.
-func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *render.Options, deviceSet *bool, res *Result, at *Atlas, grid, normalGrid, depthGrid *image.RGBA, motion *motionCells, scale int) error {
+func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rendercore.Options, deviceSet *bool, res *Result, at *Atlas, grid, normalGrid, depthGrid *image.RGBA, motion *motionCells, scale int) error {
 	if len(cells) == 0 {
 		return nil
 	}
 	type worker struct {
 		w    *world
-		sess *render.Session
+		sess *renderanime.Session
 	}
-	open := func(w *world) (*render.Session, error) {
+	open := func(w *world) (*renderanime.Session, error) {
 		ro := *rOpts
 		ro.Particles3D = w.particles
-		s, err := render.NewSession(w.sc.Built, ro)
+		s, err := renderanime.NewSession(w.sc.Built, ro)
 		if err != nil {
 			return nil, err
 		}
@@ -986,7 +988,7 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 	}
 	nw := 1
 	// On the hardware GPU cells render on one replica unless -workers sets more, as kiln frames' do.
-	if parallel.HistoryFree(main.sc.Built) && (o.Workers > 0 || res.Device.Device != render.DeviceGPU) {
+	if parallel.HistoryFree(main.sc.Built) && (o.Workers > 0 || res.Device.Device != rendercore.DeviceGPU) {
 		nw = parallel.Workers(o.Workers, len(cells))
 	}
 	if missing := nw - len(*pool); missing > 0 {
@@ -1008,7 +1010,7 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		restore, err := scene.ApplyVisibility(w.sc.Built, p.isolate, o.Hide)
 		if err == nil {
 			defer restore()
-			var s *render.Session
+			var s *renderanime.Session
 			if s, err = open(w); err == nil {
 				ws = append(ws, worker{w, s})
 				continue
@@ -1040,18 +1042,18 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 	parallel.Ordered(ws, len(cells), func(x worker, k int) cell {
 		f := at.Frames[cells[k]]
 		cam := *p.cams[f.DirIndex]
-		var snap *render.VelocitySnapshot
+		var snap *renderpasses.VelocitySnapshot
 		if o.Motion {
 			c := ci[f.Clip]
 			to, backward := motionStep(x.w.clips[c], o.Clips[c].Loop, f.Frame)
 			x.w.pose(c, to)
-			snap = render.CaptureVelocitySnapshot(x.w.sc.Built, &cam, backward)
+			snap = renderpasses.CaptureVelocitySnapshot(x.w.sc.Built, &cam, backward)
 		}
 		if len(o.Clips) > 0 {
 			x.w.pose(ci[f.Clip], f.Frame)
 		}
 		img, _, err := x.sess.Frame(&cam)
-		if err != nil && !errors.Is(err, render.ErrEmptyRender) {
+		if err != nil && !errors.Is(err, rendercore.ErrEmptyRender) {
 			return cell{err: fmt.Errorf("%s: %w", f.Name, err)}
 		}
 		if o.PixelArt != nil {

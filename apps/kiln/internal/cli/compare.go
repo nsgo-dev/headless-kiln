@@ -24,7 +24,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -548,7 +551,7 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.File = out
-		doc.PixelSHA256 = render.PixelHash(sheet)
+		doc.PixelSHA256 = renderanime.PixelHash(sheet)
 		diag.Sort(doc.Diagnostics)
 		if !asJSON {
 			fmt.Fprintln(a.stdout, out)
@@ -812,7 +815,7 @@ func loadCADModel(path, target string, params paramFlag) (compareModel, []diag.D
 		asm = &filtered
 	}
 	if len(asm.Parts) == 0 || asm.Bounds.IsEmpty() {
-		return nil, append(ds, emptyRenderDiag(path, nil, render.Stats{})), nil
+		return nil, append(ds, emptyRenderDiag(path, nil, renderlookdev.Stats{})), nil
 	}
 	return &cadModel{asm: asm}, ds, nil
 }
@@ -983,7 +986,7 @@ func newSceneCompareModel(path string, sc *scene.Scene, target string, ds []diag
 	}
 	if !ok {
 		restore()
-		return nil, append(ds, emptyRenderDiag(path, nil, render.Stats{})), nil
+		return nil, append(ds, emptyRenderDiag(path, nil, renderlookdev.Stats{})), nil
 	}
 	return &sceneModel{sc: sc, box: box, ids: objectIDColors(sc.Built), restore: restore}, ds, nil
 }
@@ -1024,7 +1027,7 @@ func loadSceneModel(path, target string) (compareModel, []diag.Diagnostic, error
 	}
 	if !ok {
 		restore()
-		return nil, append(in.ds, emptyRenderDiag(path, nil, render.Stats{})), nil
+		return nil, append(in.ds, emptyRenderDiag(path, nil, renderlookdev.Stats{})), nil
 	}
 	return &sceneModel{sc: in.sc, box: box, ids: objectIDColors(in.sc.Built), restore: restore}, in.ds, nil
 }
@@ -1054,12 +1057,12 @@ func objectIDColors(b *scenemodel.Built) []idColor {
 func (s *sceneModel) bounds() math3d.AABB { return s.box }
 
 func (s *sceneModel) silhouette(cam *scene3d.Camera, w, h int) (media.Mask, error) {
-	sess, err := render.NewSession(s.sc.Built, render.Options{W: w, H: h})
+	sess, err := renderanime.NewSession(s.sc.Built, rendercore.Options{W: w, H: h})
 	if err != nil {
 		return media.Mask{}, err
 	}
 	defer sess.Close()
-	img, err := sess.FramePass(cam, render.PassID)
+	img, err := sess.FramePass(cam, renderpasses.PassID)
 	if err != nil {
 		return media.Mask{}, err
 	}

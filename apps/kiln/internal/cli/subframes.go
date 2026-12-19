@@ -10,7 +10,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -38,7 +41,7 @@ const (
 type subframeReplica struct {
 	sc   *scene.Scene
 	clip *anim.Clip
-	sess *render.Session
+	sess *renderanime.Session
 }
 
 // subframePool holds the replicas one command renders -motion-blur sub-frames on in parallel. It builds them lazily, keeps them for the whole command so every frame reuses them, and Close closes their sessions. A nil pool keeps sub-frames serial.
@@ -85,14 +88,14 @@ func (p *subframePool) Close() error {
 //
 // Smoke domains keep sub-frames serial because their grids depend on history: SmokeDomain.SeekTime in NSGo Game steps the simulation forward from wherever it last stood and reads the source and domain transforms at the current pose for every catch-up step, so a replica that jumps from sub-frame k-W to k steps different grids than the main scene stepping through every sub-frame when a cutscene moves a source or the domain.
 func parallelSubframes(pool *subframePool, sc *scene.Scene, c *common, o *outputFlags) int {
-	if pool == nil || subframeMode == subframeSerial || o.motionBlur < 2 || o.renderer == rendererPathtrace || o.panorama == render.PanoramaEquirect || len(sc.Built.SmokeDomains) > 0 {
+	if pool == nil || subframeMode == subframeSerial || o.motionBlur < 2 || o.renderer == rendererPathtrace || o.panorama == renderpasses.PanoramaEquirect || len(sc.Built.SmokeDomains) > 0 {
 		return 0
 	}
 	if subframeMode == subframeParallel {
 		return max(2, min(o.motionBlur, maxSubframeReplicas))
 	}
 	// Sub-frames on the hardware GPU stay serial, as its frames do (see framesWorkers).
-	if c.sessionDevice() == render.DeviceGPU {
+	if c.sessionDevice() == rendercore.DeviceGPU {
 		return 0
 	}
 	outW, outH := o.outputSize(c)
@@ -124,7 +127,7 @@ func replicaBuilder(scenePath string, c *common, o *outputFlags, main *scene.Sce
 		shareBakedProbes(main, in.sc)
 		r := &subframeReplica{sc: in.sc, clip: in.clip}
 		if o.renderer != rendererPathtrace {
-			r.sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
+			r.sess, err = renderanime.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 			if err != nil {
 				return nil, err
 			}
@@ -177,22 +180,22 @@ func shareBakedProbes(src, dst *scene.Scene) {
 
 // sampleAccumulator averages a frame's -motion-blur samples, in the integer accumulator for 8- and 16-bit PNG or the floating-point one, whose sums depend on the order samples arrive in, for linear formats.
 type sampleAccumulator struct {
-	acc   *render.Accumulator
-	lin   *render.LinearAccumulator
-	last  render.Stats
+	acc   *renderanime.Accumulator
+	lin   *renderpasses.LinearAccumulator
+	last  renderlookdev.Stats
 	empty int
 }
 
 func newSampleAccumulator(w, h int, format string) *sampleAccumulator {
-	if render.IsLinearFormat(format) {
-		return &sampleAccumulator{lin: render.NewLinearAccumulator(w, h)}
+	if rendercore.IsLinearFormat(format) {
+		return &sampleAccumulator{lin: renderpasses.NewLinearAccumulator(w, h)}
 	}
-	return &sampleAccumulator{acc: render.NewAccumulator(w, h, format == render.FormatPNG16)}
+	return &sampleAccumulator{acc: renderanime.NewAccumulator(w, h, format == rendercore.FormatPNG16)}
 }
 
 // add adds one rendered sample; err is nil or render.ErrEmptyRender, which counts the sample as empty and still adds its image.
-func (a *sampleAccumulator) add(img image.Image, lin *render.LinearImage, prev *image.RGBA, st render.Stats, err error) {
-	if errors.Is(err, render.ErrEmptyRender) {
+func (a *sampleAccumulator) add(img image.Image, lin *renderpasses.LinearImage, prev *image.RGBA, st renderlookdev.Stats, err error) {
+	if errors.Is(err, rendercore.ErrEmptyRender) {
 		a.empty++
 	}
 	st.SamplesTraced += a.last.SamplesTraced
@@ -244,7 +247,7 @@ func (a *sampleAccumulator) addParallel(reps []*subframeReplica, times []time.Du
 				}
 				img, lin, prev, st, serr := renderSample(cam)
 				if !commit(k, func() {
-					if serr != nil && !errors.Is(serr, render.ErrEmptyRender) {
+					if serr != nil && !errors.Is(serr, rendercore.ErrEmptyRender) {
 						stopped, failed, err = true, true, serr
 						return
 					}

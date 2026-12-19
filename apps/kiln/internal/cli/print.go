@@ -16,7 +16,9 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -452,7 +454,7 @@ func writePrintHeatmap(path string, rep cadcore.PrintReport) error {
 	out := image.NewRGBA(image.Rect(0, 0, 2*w, h))
 	for i, view := range [][2]float32{{32, 24}, {212, -32}} {
 		cam := scene.OrbitCamera(wb, view[0], view[1], 0, 38, 1)
-		img, _, err := render.FastPreview(b, cam, render.FastPreviewOptions{W: w, H: h, Shading: render.ShadingLit, Workers: 1})
+		img, _, err := renderanime.FastPreview(b, cam, renderlookdev.FastPreviewOptions{W: w, H: h, Shading: rendercore.ShadingLit, Workers: 1})
 		if err != nil {
 			return err
 		}

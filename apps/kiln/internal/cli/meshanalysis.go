@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -102,7 +102,7 @@ func manDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("meshanalysis: %s has no visible geometry to preview", args[0])
 			}
 			cam := scene.OrbitCamera(bounds, float32(az), float32(el), 0, 40, float32(sz.W)/float32(sz.H))
-			img, _ := render.RenderTriangleHeat(built, cam, sz.W, sz.H, image.Rectangle{}, heat.Heat(show))
+			img, _ := renderlookdev.RenderTriangleHeat(built, cam, sz.W, sz.H, image.Rectangle{}, heat.Heat(show))
 			if err := media.WritePNG(out, img); err != nil {
 				return fmt.Errorf("meshanalysis: %w", err)
 			}

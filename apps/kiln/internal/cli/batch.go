@@ -21,7 +21,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -349,7 +352,7 @@ func runBatchJob(
 		size:             size{W: 960, H: 540},
 		ss:               1,
 		fxaa:             "auto",
-		fxaaMode:         render.FXAAAuto,
+		fxaaMode:         rendercore.FXAAAuto,
 		fogShadowSamples: 4,
 		anim:             animPath,
 		camera:           strings.TrimSpace(jb.Camera),
@@ -402,27 +405,27 @@ func runBatchJob(
 	}
 
 	o := &outputFlags{
-		format:     render.FormatPNG,
-		shading:    render.ShadingLit,
+		format:     rendercore.FormatPNG,
+		shading:    rendercore.ShadingLit,
 		renderer:   rendererRaster,
 		spp:        64,
 		bounces:    3,
 		seed:       1,
 		probes:     "auto",
 		motionBlur: 1,
-		shutter:    render.DefaultShutter,
-		wireColor:  render.DefaultWireframeColor,
-		ipd:        render.DefaultIPD,
+		shutter:    renderanime.DefaultShutter,
+		wireColor:  renderlookdev.DefaultWireframeColor,
+		ipd:        renderlookdev.DefaultIPD,
 	}
 	if strings.TrimSpace(jb.Format) != "" {
 		o.format = strings.ToLower(strings.TrimSpace(jb.Format))
-		if err := render.ValidateFormat(o.format); err != nil {
+		if err := renderpasses.ValidateFormat(o.format); err != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, err
 		}
 	}
 	if strings.TrimSpace(jb.Shading) != "" {
 		o.shading = strings.ToLower(strings.TrimSpace(jb.Shading))
-		if _, err := render.ParseShading(o.shading); err != nil {
+		if _, err := rendercore.ParseShading(o.shading); err != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, err
 		}
 	}
@@ -482,7 +485,7 @@ func runBatchJob(
 	}
 	if strings.TrimSpace(jb.ToneMap) != "" {
 		o.tonemap = strings.ToLower(strings.TrimSpace(jb.ToneMap))
-		if _, _, err := render.ParseToneMap(o.tonemap); err != nil {
+		if _, _, err := rendercore.ParseToneMap(o.tonemap); err != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, err
 		}
 	}
@@ -506,7 +509,7 @@ func runBatchJob(
 	o.hideIDs = jb.Hide
 	if strings.TrimSpace(jb.Stereo) != "" {
 		o.stereo = strings.ToLower(strings.TrimSpace(jb.Stereo))
-		if err := render.ValidateStereo(o.stereo); err != nil {
+		if err := renderlookdev.ValidateStereo(o.stereo); err != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, err
 		}
 		if jb.IPD != nil {
@@ -523,7 +526,7 @@ func runBatchJob(
 
 	out := strings.TrimSpace(jb.Out)
 	if out == "" {
-		out = filepath.Join("out", sanitizeFilePart(name)+render.FormatExt(o.format))
+		out = filepath.Join("out", sanitizeFilePart(name)+renderpasses.FormatExt(o.format))
 	}
 
 	in, err := loadCached(scenePath, animPath, c.fps)
@@ -570,10 +573,10 @@ func runBatchJob(
 		defer in.clip.Pose(0)
 	}
 
-	var sess *render.Session
-	var info render.DeviceInfo
+	var sess *renderanime.Session
+	var info rendercore.DeviceInfo
 	if o.renderer == rendererPathtrace {
-		hw, selected, openErr := render.OpenPathDevice(c.sessionDevice())
+		hw, selected, openErr := rendercore.OpenPathDevice(c.sessionDevice())
 		if openErr != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, openErr
 		}
@@ -587,7 +590,7 @@ func runBatchJob(
 			a.warnDevice(info)
 		}
 	} else {
-		sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
+		sess, err = renderanime.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 		if err != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, err
 		}
@@ -620,13 +623,13 @@ func runBatchJob(
 	if sf.noCam {
 		return batchJobResult{Name: name, Scene: scenePath}, errors.New("scene has no camera")
 	}
-	if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+	if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 		return batchJobResult{Name: name, Scene: scenePath}, ferr
 	}
 
 	auxList := o.auxPasses()
 	var auxImgs map[string]*image.RGBA
-	var auxChans map[string][]render.PassChannel
+	var auxChans map[string][]renderpasses.PassChannel
 	if len(auxList) > 0 {
 		if in.clip != nil {
 			in.clip.Pose(poseT)
@@ -656,7 +659,7 @@ func runBatchJob(
 	if len(o.passes) > 0 {
 		res.Passes = make(map[string]string, len(o.passes))
 	}
-	if o.format == render.FormatEXR && len(o.passes) > 0 {
+	if o.format == rendercore.FormatEXR && len(o.passes) > 0 {
 		pixHash, werr := writeMultiLayerEXR(out, o, sf, auxImgs, auxChans)
 		if werr != nil {
 			return res, werr
@@ -682,7 +685,7 @@ func runBatchJob(
 			}
 			res.PixelSHA256 = pixHash
 			if len(o.passes) > 0 {
-				res.Passes[render.PassBeauty] = out
+				res.Passes[renderpasses.PassBeauty] = out
 			}
 		}
 		for _, p := range auxList {

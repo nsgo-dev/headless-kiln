@@ -21,7 +21,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/tileset"
 )
@@ -198,7 +199,7 @@ func defineTileset(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		defer os.RemoveAll(workDir)
-		c := &common{size: cell, ss: ss, msaa: msaa, fxaaMode: render.FXAAOff, device: parsedDevice, json: jsonOut, renders: true}
+		c := &common{size: cell, ss: ss, msaa: msaa, fxaaMode: rendercore.FXAAOff, device: parsedDevice, json: jsonOut, renders: true}
 		cam := tilesetCamera(kit, iso, cellMetres, cell)
 		sheet := image.NewRGBA(image.Rect(0, 0, cell.W*columns, cell.H*rows))
 		for i, t := range tiles {
@@ -221,7 +222,7 @@ func defineTileset(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := writePNGFile(out, sheet); err != nil {
 			return err
 		}
-		doc.Output, doc.Count, doc.PixelHash = out, len(tiles), render.PixelHash(sheet)
+		doc.Output, doc.Count, doc.PixelHash = out, len(tiles), renderanime.PixelHash(sheet)
 		doc.Image = filepath.Base(out)
 		meta, err := json.MarshalIndent(doc.tilesetMeta, "", "  ")
 		if err != nil {
@@ -523,9 +524,9 @@ func (a *app) renderTilesetTile(kit *tilesetKit, ps []tileset.Placement, cellMet
 	}
 	scene.ApplyStudioLightingWith(sc.Built, scene.StudioOptions{Preset: preset, RotateDeg: studioRotate})
 	opts := c.renderOptions()
-	opts.Shading = render.ShadingLit
+	opts.Shading = rendercore.ShadingLit
 	opts.Transparent = true
-	sess, err := render.NewSession(sc.Built, opts)
+	sess, err := renderanime.NewSession(sc.Built, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -538,7 +539,7 @@ func (a *app) renderTilesetTile(kit *tilesetKit, ps []tileset.Placement, cellMet
 	if closeErr := sess.Close(); closeErr != nil && ferr == nil {
 		ferr = closeErr
 	}
-	if errors.Is(ferr, render.ErrEmptyRender) {
+	if errors.Is(ferr, rendercore.ErrEmptyRender) {
 		return img, nil
 	}
 	if ferr != nil {

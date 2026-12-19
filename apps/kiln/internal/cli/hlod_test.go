@@ -15,7 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -145,7 +146,7 @@ func TestHLODMerge(t *testing.T) {
 	}
 
 	// Near, the camera sees the props and not their proxies; far, the reverse.
-	sess, err := render.NewSession(sc.Built, render.Options{W: 32, H: 32, MSAA: 1})
+	sess, err := renderanime.NewSession(sc.Built, rendercore.Options{W: 32, H: 32, MSAA: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

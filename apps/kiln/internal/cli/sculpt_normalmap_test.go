@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -174,7 +175,7 @@ layers:
 	if edit != nil {
 		edit(sc)
 	}
-	sess, err := render.NewSession(sc.Built, render.Options{W: w, H: h, Shading: shading})
+	sess, err := renderanime.NewSession(sc.Built, rendercore.Options{W: w, H: h, Shading: shading})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,9 +247,9 @@ func TestSculptNormalMapClay(t *testing.T) {
 	meshed := strings.ReplaceAll(strings.ReplaceAll(ribbedBallYAML, "%s", "mesh"), "resolution: 40\ntriangles: 600\n", "resolution: 160\n")
 	sculptIn(t, dir, "meshed", meshed, filepath.Join(dir, "meshed.glb"))
 	const w, h = 160, 90
-	want := litFrame(t, dir, "meshed.glb", render.ShadingClay, w, h, nil)
-	baked := litFrame(t, dir, "baked.glb", render.ShadingClay, w, h, nil)
-	bare := litFrame(t, dir, "baked.glb", render.ShadingClay, w, h, func(sc *scene.Scene) {
+	want := litFrame(t, dir, "meshed.glb", rendercore.ShadingClay, w, h, nil)
+	baked := litFrame(t, dir, "baked.glb", rendercore.ShadingClay, w, h, nil)
+	bare := litFrame(t, dir, "baked.glb", rendercore.ShadingClay, w, h, func(sc *scene.Scene) {
 		for _, d := range sc.Built.Drawables {
 			for i := range d.Parts {
 				if d.Parts[i].Material.NormalTexture == nil {

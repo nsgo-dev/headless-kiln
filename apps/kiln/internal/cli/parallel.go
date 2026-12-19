@@ -10,7 +10,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -37,10 +39,10 @@ func orderedJobs[W, R any](workers []W, n int, work func(w W, k int) R, commit f
 //
 // A run on the hardware GPU renders on one replica unless -workers sets more: a frame there takes milliseconds, the replicas would share one GPU and queue on it, and each would still hold a whole copy of the scene (on an M4 Pro, 24 pelican frames at 320x180 took 6 ms each on one replica and 12 ms each on four, for about the same wall time).
 func framesWorkers(n int, sc *scene.Scene, c *common, o *outputFlags, jobs int) int {
-	if o.renderer == rendererPathtrace || o.fast || o.panorama == render.PanoramaEquirect || !historyFree(sc.Built) {
+	if o.renderer == rendererPathtrace || o.fast || o.panorama == renderpasses.PanoramaEquirect || !historyFree(sc.Built) {
 		return 1
 	}
-	if n == 0 && c.sessionDevice() == render.DeviceGPU {
+	if n == 0 && c.sessionDevice() == rendercore.DeviceGPU {
 		return 1
 	}
 	if outW, outH := o.outputSize(c); n == 0 && outW*outH*c.ss*c.ss > maxParallelSubframePixels {
@@ -53,7 +55,7 @@ func framesWorkers(n int, sc *scene.Scene, c *common, o *outputFlags, jobs int) 
 type frameWorker struct {
 	sc        *scene.Scene
 	clip      *anim.Clip
-	sess      *render.Session
+	sess      *renderanime.Session
 	pool      *subframePool
 	warnedFOV bool
 }
@@ -63,7 +65,7 @@ type frameOut struct {
 	sf       *sampledFrame
 	err      error
 	aux      []*image.RGBA
-	auxChans map[string][]render.PassChannel
+	auxChans map[string][]renderpasses.PassChannel
 	auxErr   error
 }
 
@@ -81,7 +83,7 @@ func (w *frameWorker) render(n int, c *common, o *outputFlags, tracks map[string
 		out.sf.noCam = !ok
 	}
 	sf := out.sf
-	if sf.noCam || diag.HasErrors(sf.extra) || (out.err != nil && !errors.Is(out.err, render.ErrEmptyRender)) {
+	if sf.noCam || diag.HasErrors(sf.extra) || (out.err != nil && !errors.Is(out.err, rendercore.ErrEmptyRender)) {
 		return out
 	}
 	if o.wantsBeauty() && !exrPasses {

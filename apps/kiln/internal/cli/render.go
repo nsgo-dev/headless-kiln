@@ -19,7 +19,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -115,13 +118,13 @@ type renderResult struct {
 	// deviceDoc records the device the frame rendered on.
 	deviceDoc
 	// GOARCH is recorded because pixels are exact only within one architecture.
-	GOARCH       string                    `json:"goarch"`
-	PixelSHA256  string                    `json:"pixelSha256,omitempty"`
-	MS           int64                     `json:"ms"`
-	Render       *renderStats              `json:"render,omitempty"`
-	TexelDensity *render.TexelDensityStats `json:"texelDensity,omitempty"`
-	Overdraw     *render.OverdrawStats     `json:"overdraw,omitempty"`
-	Cameras      []cameraRenderResult      `json:"cameras,omitempty"`
+	GOARCH       string                           `json:"goarch"`
+	PixelSHA256  string                           `json:"pixelSha256,omitempty"`
+	MS           int64                            `json:"ms"`
+	Render       *renderStats                     `json:"render,omitempty"`
+	TexelDensity *renderlookdev.TexelDensityStats `json:"texelDensity,omitempty"`
+	Overdraw     *renderlookdev.OverdrawStats     `json:"overdraw,omitempty"`
+	Cameras      []cameraRenderResult             `json:"cameras,omitempty"`
 }
 
 // cameraRenderResult records one camera's output when -all-cameras is set.
@@ -130,14 +133,14 @@ type cameraRenderResult struct {
 	GPULightSamples uint64 `json:"gpuLightSamples,omitempty"`
 	SamplesTraced   uint64 `json:"samplesTraced,omitempty"`
 
-	Camera       string                    `json:"camera"`
-	File         string                    `json:"file"`
-	PixelSHA256  string                    `json:"pixelSha256,omitempty"`
-	Passes       map[string]string         `json:"passes,omitempty"`
-	LightGroups  []lightGroupResult        `json:"lightGroups,omitempty"`
-	TexelDensity *render.TexelDensityStats `json:"texelDensity,omitempty"`
-	Overdraw     *render.OverdrawStats     `json:"overdraw,omitempty"`
-	MS           int64                     `json:"ms"`
+	Camera       string                           `json:"camera"`
+	File         string                           `json:"file"`
+	PixelSHA256  string                           `json:"pixelSha256,omitempty"`
+	Passes       map[string]string                `json:"passes,omitempty"`
+	LightGroups  []lightGroupResult               `json:"lightGroups,omitempty"`
+	TexelDensity *renderlookdev.TexelDensityStats `json:"texelDensity,omitempty"`
+	Overdraw     *renderlookdev.OverdrawStats     `json:"overdraw,omitempty"`
+	MS           int64                            `json:"ms"`
 }
 
 // lightGroupResult records one per-light direct-lighting output written by -light-groups.
@@ -157,12 +160,12 @@ type renderStats struct {
 	Particles    int    `json:"particles,omitempty"`
 }
 
-func statsOf(st render.Stats) *renderStats {
+func statsOf(st renderlookdev.Stats) *renderStats {
 	return &renderStats{TotalItems: st.TotalItems, VisibleItems: st.VisibleItems, CulledItems: st.CulledItems, DrawCalls: st.DrawCalls, Triangles: st.Triangles, Particles: st.Particles}
 }
 
 // withParticles has the session draw the particles3d emitters of clip's active control-track clips; o is unchanged without a clip.
-func withParticles(o render.Options, clip *anim.Clip) render.Options {
+func withParticles(o rendercore.Options, clip *anim.Clip) rendercore.Options {
 	if clip != nil {
 		o.Particles3D = clip.ActiveParticles3D
 	}
@@ -220,7 +223,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			if allCameras {
 				out = filepath.Join("out", sceneBase(scenePath)+"-cameras")
 			} else {
-				out = filepath.Join("out", sceneBase(scenePath)+render.FormatExt(o.format))
+				out = filepath.Join("out", sceneBase(scenePath)+renderpasses.FormatExt(o.format))
 			}
 		}
 		in, err := loadRenderInputs(scenePath, c)
@@ -252,7 +255,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			ev := o.exposureEV
 			doc.ExposureEV = &ev
 		}
-		if o.shading != render.ShadingLit {
+		if o.shading != rendercore.ShadingLit {
 			doc.Shading = o.shading
 		}
 		if o.renderer == rendererPathtrace {
@@ -305,7 +308,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.Frame, doc.T = c.frame, t.Seconds()
-		var sess *render.Session
+		var sess *renderanime.Session
 		if o.renderer != rendererPathtrace && !o.fast {
 			if o.probes == "auto" {
 				// Bake unbaked probes at the authored pose, before posing the timeline.
@@ -316,19 +319,19 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
 				diag.Sort(doc.Diagnostics)
 			}
-			sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
+			sess, err = renderanime.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 			if err != nil {
 				return err
 			}
 			c.pinDevice(sess.DeviceInfo())
 			doc.MSAA = sess.Options().MSAA
-			doc.FXAA = sess.Options().FXAA == render.FXAAOn
+			doc.FXAA = sess.Options().FXAA == rendercore.FXAAOn
 			doc.FogShadowSamples = sess.Options().FogShadowSamples
 		} else if o.fast {
 			doc.MSAA = 1
 			c.pinDevice(c.cpuDevice(reasonFast))
 		} else {
-			hw, info, openErr := render.OpenPathDevice(c.sessionDevice())
+			hw, info, openErr := rendercore.OpenPathDevice(c.sessionDevice())
 			if openErr != nil {
 				return openErr
 			}
@@ -362,13 +365,13 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if o.wantsIDMap() {
-				doc.IDMap = render.ObjectIDMap(in.sc.Built)
+				doc.IDMap = renderpasses.ObjectIDMap(in.sc.Built)
 			}
 			if o.wantsMaterialIDMap() {
-				doc.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
+				doc.MaterialIDMap = renderpasses.MaterialIDMap(in.sc.Built)
 			}
 			if o.wantsCryptomatteManifest() {
-				doc.CryptomatteManifest = render.CryptomatteManifest(in.sc.Built)
+				doc.CryptomatteManifest = renderpasses.CryptomatteManifest(in.sc.Built)
 			}
 			auxList := o.auxPasses()
 			var fps int
@@ -409,20 +412,20 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				if len(sf.extra) > 0 {
 					doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
 				}
-				if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+				if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 					restoreCam()
 					if sess != nil {
 						_ = sess.Close()
 					}
 					return ferr
 				}
-				if errors.Is(ferr, render.ErrEmptyRender) {
+				if errors.Is(ferr, rendercore.ErrEmptyRender) {
 					doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, sf.stats))
 				} else {
 					blank.add(0, camName, sf.preview)
 				}
 				var auxImgs map[string]*image.RGBA
-				var auxChans map[string][]render.PassChannel
+				var auxChans map[string][]renderpasses.PassChannel
 				if len(auxList) > 0 {
 					if in.clip != nil {
 						in.clip.Pose(t)
@@ -439,7 +442,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				restoreCam()
 
-				camOut := filepath.Join(out, sanitizeFilePart(camName)+render.FormatExt(o.format))
+				camOut := filepath.Join(out, sanitizeFilePart(camName)+renderpasses.FormatExt(o.format))
 				doc.SamplesTraced += sf.stats.SamplesTraced
 				doc.GPUReadbacks += sf.stats.GPUReadbacks
 				doc.GPULightSamples += sf.stats.GPULightSamples
@@ -447,7 +450,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				if len(o.passes) > 0 {
 					cr.Passes = make(map[string]string, len(o.passes))
 				}
-				if o.format == render.FormatEXR && len(o.passes) > 0 {
+				if o.format == rendercore.FormatEXR && len(o.passes) > 0 {
 					pixHash, werr := writeMultiLayerEXR(camOut, o, sf, auxImgs, auxChans)
 					if werr != nil {
 						if sess != nil {
@@ -477,7 +480,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 						}
 						cr.PixelSHA256 = pixHash
 						if len(o.passes) > 0 {
-							cr.Passes[render.PassBeauty] = camOut
+							cr.Passes[renderpasses.PassBeauty] = camOut
 						}
 						if !c.json {
 							fmt.Fprintln(a.stdout, camOut)
@@ -569,13 +572,13 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			return a.finish(c.json, &doc, &doc.result)
 		}
-		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+		if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 			if sess != nil {
 				_ = sess.Close()
 			}
 			return ferr
 		}
-		if errors.Is(ferr, render.ErrEmptyRender) {
+		if errors.Is(ferr, rendercore.ErrEmptyRender) {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, sf.stats))
 		} else {
 			blank.add(0, "", sf.preview)
@@ -593,7 +596,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		// Render any auxiliary AOV passes on the same session before closing it.
 		auxList := o.auxPasses()
 		var auxImgs map[string]*image.RGBA
-		var auxChans map[string][]render.PassChannel
+		var auxChans map[string][]renderpasses.PassChannel
 		if len(auxList) > 0 {
 			if in.clip != nil {
 				in.clip.Pose(t)
@@ -613,18 +616,18 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if o.wantsIDMap() {
-			doc.IDMap = render.ObjectIDMap(in.sc.Built)
+			doc.IDMap = renderpasses.ObjectIDMap(in.sc.Built)
 		}
 		if o.wantsMaterialIDMap() {
-			doc.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
+			doc.MaterialIDMap = renderpasses.MaterialIDMap(in.sc.Built)
 		}
 		if o.wantsCryptomatteManifest() {
-			doc.CryptomatteManifest = render.CryptomatteManifest(in.sc.Built)
+			doc.CryptomatteManifest = renderpasses.CryptomatteManifest(in.sc.Built)
 		}
 		if len(o.passes) > 0 {
 			doc.Passes = make(map[string]string, len(o.passes))
 		}
-		if o.format == render.FormatEXR && len(o.passes) > 0 {
+		if o.format == rendercore.FormatEXR && len(o.passes) > 0 {
 			pixHash, err := writeMultiLayerEXR(out, o, sf, auxImgs, auxChans)
 			if err != nil {
 				return err
@@ -653,7 +656,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				doc.File, doc.PixelSHA256, doc.MS, doc.Render = out, pixHash, sf.stats.Elapsed.Milliseconds(), statsOf(sf.stats)
 				if len(o.passes) > 0 {
-					doc.Passes[render.PassBeauty] = out
+					doc.Passes[renderpasses.PassBeauty] = out
 				}
 				if !c.json {
 					fmt.Fprintln(a.stdout, out)
@@ -825,7 +828,7 @@ func (c *common) poseTime(clip *anim.Clip) (time.Duration, error) {
 }
 
 // frameCamera returns the camera a frame posed at t renders through: the cutscene's once one of its camera clips has started (see anim.Clip.Camera), else the scene's current camera, which -camera may have chosen. track names the cutscene camera track, empty for the scene's camera.
-func frameCamera(clip *anim.Clip, t time.Duration, sess *render.Session) (cam *scene3d.Camera, track string, ok bool) {
+func frameCamera(clip *anim.Clip, t time.Duration, sess *renderanime.Session) (cam *scene3d.Camera, track string, ok bool) {
 	if clip != nil {
 		if cam, ok := clip.Camera(t); ok {
 			return cam, clip.CameraTrack(t), true
@@ -850,7 +853,7 @@ func noCameraDiag(file string) diag.Diagnostic {
 }
 
 // emptyRenderDiag reports a frame, or the frames listed, in which nothing was drawn; st is the last such frame's stats.
-func emptyRenderDiag(file string, frames []int, st render.Stats) diag.Diagnostic {
+func emptyRenderDiag(file string, frames []int, st renderlookdev.Stats) diag.Diagnostic {
 	msg := fmt.Sprintf("nothing was drawn: %d of %d draw items survived culling", st.VisibleItems, st.TotalItems)
 	fix := "aim the camera at the scene; kiln inspect reports which objects are outside the view"
 	switch {
@@ -898,13 +901,13 @@ func sceneBase(path string) string {
 
 // clearRGBA is render.ClearColor (0xRRGGBBAA) as the 8-bit pixel the renderer writes, which the GIF palette keeps exact.
 func clearRGBA() color.RGBA {
-	c := render.ClearColor
+	c := rendercore.ClearColor
 	return color.RGBA{R: uint8(c >> 24), G: uint8(c >> 16), B: uint8(c >> 8), A: uint8(c)}
 }
 
 // renderOptions returns the render.Options the shared flags ask for.
-func (c *common) renderOptions() render.Options {
-	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa, FXAA: c.fxaaMode, ShadowRes: c.shadow, FogShadowSamples: c.fogShadowSamples, Device: c.sessionDevice()}
+func (c *common) renderOptions() rendercore.Options {
+	return rendercore.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa, FXAA: c.fxaaMode, ShadowRes: c.shadow, FogShadowSamples: c.fogShadowSamples, Device: c.sessionDevice()}
 }
 
 func sanitizeFilePart(name string) string {

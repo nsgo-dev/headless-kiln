@@ -20,7 +20,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -93,8 +94,8 @@ func (in *inputs2D) frame2D(c *common, transparent bool, t time.Duration) (*imag
 	if in.clip != nil {
 		in.clip.Pose(t)
 	}
-	img, bg := render.Frame2D(in.sc.Built2D, render.Options2D{W: c.size.W, H: c.size.H, SS: c.ss, Transparent: transparent})
-	return img, render.Blank2D(img, bg)
+	img, bg := rendercore.Frame2D(in.sc.Built2D, rendercore.Options2D{W: c.size.W, H: c.size.H, SS: c.ss, Transparent: transparent})
+	return img, rendercore.Blank2D(img, bg)
 }
 
 // emptyRender2DDiag reports frames of a 2D scene in which nothing was drawn.
@@ -126,7 +127,7 @@ func render2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, out, scenePat
 		result: result{Version: jsonVersion, Command: "render", Diagnostics: in.ds},
 		Scene:  scenePath, Anim: c.anim, T: c.t,
 		Width: c.size.W, Height: c.size.H, SS: c.ss,
-		Format: render.FormatPNG, Transparent: o.transparent,
+		Format: rendercore.FormatPNG, Transparent: o.transparent,
 		Renderer:  renderer2D,
 		deviceDoc: deviceDocOf(c.cpuDevice(reason2D)),
 		GOARCH:    runtime.GOARCH,
@@ -148,7 +149,7 @@ func render2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, out, scenePat
 	if err := writePNGFile(out, img); err != nil {
 		return err
 	}
-	doc.File, doc.PixelSHA256, doc.MS = out, render.PixelHash(img), time.Since(t0).Milliseconds()
+	doc.File, doc.PixelSHA256, doc.MS = out, renderanime.PixelHash(img), time.Since(t0).Milliseconds()
 	if blank {
 		doc.Diagnostics = append(doc.Diagnostics, emptyRender2DDiag(scenePath, nil))
 	}
@@ -200,7 +201,7 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 	m.Anim, m.AnimSHA256 = c.anim, media.SHA256(clip.Data)
 	m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
 	m.Width, m.Height, m.SS = c.size.W, c.size.H, c.ss
-	m.Format, m.Transparent = render.FormatPNG, o.transparent
+	m.Format, m.Transparent = rendercore.FormatPNG, o.transparent
 	var imgs []*image.RGBA
 	var empty []int
 	for i, n := range frames {
@@ -214,7 +215,7 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 		if err := media.WritePNG(filepath.Join(f.out, name), img); err != nil {
 			return err
 		}
-		mf := media.ManifestFrame{Frame: n, T: t.Seconds(), File: name, CameraTrack: clip.CameraTrack(t), PixelSHA256: render.PixelHash(img), MS: time.Since(t0).Milliseconds()}
+		mf := media.ManifestFrame{Frame: n, T: t.Seconds(), File: name, CameraTrack: clip.CameraTrack(t), PixelSHA256: renderanime.PixelHash(img), MS: time.Since(t0).Milliseconds()}
 		m.Rendered = append(m.Rendered, mf)
 		if f.gif || f.sheet {
 			imgs = append(imgs, img)
@@ -380,7 +381,7 @@ func inspect2D(a *app, fs *flag.FlagSet, c *common, doRender bool, track, sceneP
 	if doRender {
 		t0 := time.Now()
 		img, blank := in.frame2D(c, false, t)
-		doc.Render = &inspectRender{Width: c.size.W, Height: c.size.H, SS: c.ss, PixelSHA256: render.PixelHash(img), MS: time.Since(t0).Milliseconds(), deviceDoc: deviceDocOf(c.cpuDevice(reason2D))}
+		doc.Render = &inspectRender{Width: c.size.W, Height: c.size.H, SS: c.ss, PixelSHA256: renderanime.PixelHash(img), MS: time.Since(t0).Milliseconds(), deviceDoc: deviceDocOf(c.cpuDevice(reason2D))}
 		if blank {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRender2DDiag(scenePath, nil))
 		}

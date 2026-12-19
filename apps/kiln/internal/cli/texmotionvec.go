@@ -16,7 +16,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 )
 
 var texmotionvecCommand = &command{
@@ -132,7 +132,7 @@ func defineTexmotionvec(a *app, fs *flag.FlagSet) func([]string) error {
 		doc := texmotionvecResult{
 			result: result{Version: jsonVersion, Command: "texmotionvec", Diagnostics: []diag.Diagnostic{}},
 			Sheet:  args[0], File: out, Cols: cols, Rows: rows, Frames: frames, CellWidth: cw, CellHeight: ch, Loop: loop,
-			MotionRange: rng, MaxOffset: math.Round(most*1e6) / 1e6, GOARCH: runtime.GOARCH, PixelSHA256: render.PixelHash(mv),
+			MotionRange: rng, MaxOffset: math.Round(most*1e6) / 1e6, GOARCH: runtime.GOARCH, PixelSHA256: renderanime.PixelHash(mv),
 			MS: time.Since(t0).Milliseconds(),
 		}
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {

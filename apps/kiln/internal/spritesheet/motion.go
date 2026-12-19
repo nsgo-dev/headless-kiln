@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 )
 
 // motionStep is the frame of c whose pose frame n moves to: the next one, the first after the last of a looping clip, or the clip's end after the last frame of one that plays once. When a clip that plays once ends before the frame after n, backward is set and it is the frame before n, whose motion into n stands in for n's.
@@ -29,9 +29,9 @@ func motionStep(c *anim.Clip, loop bool, n int) (to int, backward bool) {
 }
 
 // motionCell is the motion, in pixels of a w x h cell, of the surface cam sees at each pixel of built's current pose to where snap holds it, rasterised with the depth test the colour pass draws with. Pixels the beauty cell leaves transparent, or that show no surface, do not move; a covered pixel the rasteriser misses, on an anti-aliased edge, takes the motion of a neighbour that it hits, as the normal map does.
-func motionCell(built *scenemodel.Built, cam *scene3d.Camera, snap *render.VelocitySnapshot, beauty *image.RGBA, w, h int, transparent bool) *motionvec.Field {
+func motionCell(built *scenemodel.Built, cam *scene3d.Camera, snap *renderpasses.VelocitySnapshot, beauty *image.RGBA, w, h int, transparent bool) *motionvec.Field {
 	f := motionvec.NewField(w, h)
-	gb := render.RenderGBufferWithVelocity(built, cam, w, h, image.Rectangle{}, snap)
+	gb := renderpasses.RenderGBufferWithVelocity(built, cam, w, h, image.Rectangle{}, snap)
 	if !gb.HasNextPos {
 		return f
 	}

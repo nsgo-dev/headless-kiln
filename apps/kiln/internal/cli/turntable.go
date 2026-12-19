@@ -18,7 +18,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -95,11 +98,11 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&sheet, "sheet", true, "write contact.png with every turntable frame labelled by number")
 	fs.BoolVar(&gif, "gif", false, "also write a seamlessly looping anim.gif")
 	fs.BoolVar(&mp4, "mp4", false, "also write anim.mp4 with ffmpeg, which must be on PATH")
-	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
+	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each frame")
 	fs.StringVar(&wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
 	fs.BoolVar(&transparent, "transparent", false, "write background as alpha 0 in RGBA PNG (excludes -gif and -mp4)")
-	fs.StringVar(&format, "format", render.FormatPNG, "output image `format`: png, png16, hdr or exr")
+	fs.StringVar(&format, "format", rendercore.FormatPNG, "output image `format`: png, png16, hdr or exr")
 	fs.StringVar(&probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto or off")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
@@ -131,21 +134,21 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if sz.W*ss > maxEdge || sz.H*ss > maxEdge {
 			return usagef("-size %s with -ss %d renders at %dx%d, larger than %dx%d", sz.String(), ss, sz.W*ss, sz.H*ss, maxEdge, maxEdge)
 		}
-		var fxaaMode render.FXAAMode
+		var fxaaMode rendercore.FXAAMode
 		switch strings.ToLower(strings.TrimSpace(fxaa)) {
 		case "auto":
-			fxaaMode = render.FXAAAuto
+			fxaaMode = rendercore.FXAAAuto
 		case "on":
-			fxaaMode = render.FXAAOn
+			fxaaMode = rendercore.FXAAOn
 		case "off":
-			fxaaMode = render.FXAAOff
+			fxaaMode = rendercore.FXAAOff
 		default:
 			return usagef("-fxaa must be auto, on or off, got %q", fxaa)
 		}
 		if fogShadowSamples < 0 || fogShadowSamples > render3d.MaxFogVolumeShadowSamples {
 			return usagef("-fog-shadow-samples must be between 0 and %d, got %d", render3d.MaxFogVolumeShadowSamples, fogShadowSamples)
 		}
-		if !render.ValidShadowRes(shadow) {
+		if !rendercore.ValidShadowRes(shadow) {
 			return usagef("-shadow-res must be a power of two from %d to %d, got %d", render3d.MinShadowResolution, render3d.MaxShadowResolution, shadow)
 		}
 		if frameCount < 2 || frameCount > 360 {
@@ -168,20 +171,20 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-margin must be between 0.5 and 4, got %v", margin)
 		}
 		format = strings.ToLower(strings.TrimSpace(format))
-		if err := render.ValidateFormat(format); err != nil {
+		if err := renderpasses.ValidateFormat(format); err != nil {
 			return usagef("-%s", err.Error())
 		}
-		if transparent && format == render.FormatHDR {
+		if transparent && format == rendercore.FormatHDR {
 			return usagef("-transparent cannot be used with -format hdr")
 		}
 		if transparent && (gif || mp4) {
 			return usagef("-transparent cannot be used with -gif or -mp4")
 		}
-		if mp4 && render.IsLinearFormat(format) {
+		if mp4 && rendercore.IsLinearFormat(format) {
 			return usagef("-mp4 requires PNG frames (-format png or png16), got -format %s", format)
 		}
 		shading = strings.ToLower(strings.TrimSpace(shading))
-		if _, err := render.ParseShading(shading); err != nil {
+		if _, err := rendercore.ParseShading(shading); err != nil {
 			return usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", shading)
 		}
 		lightsMode = strings.ToLower(strings.TrimSpace(lightsMode))
@@ -192,11 +195,11 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if probes != "auto" && probes != "off" {
 			return usagef("-probes must be auto or off, got %q", probes)
 		}
-		wireCol := render.DefaultWireframeColor
+		wireCol := renderlookdev.DefaultWireframeColor
 		if !wireframe && strings.TrimSpace(wireframeColor) != "" {
 			return usagef("-wireframe-color needs -wireframe")
 		}
-		if wireframe && render.IsLinearFormat(format) {
+		if wireframe && rendercore.IsLinearFormat(format) {
 			return usagef("-wireframe cannot be used with linear HDR -format %s", format)
 		}
 		if strings.TrimSpace(wireframeColor) != "" {
@@ -276,7 +279,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-target: %v", err)
 		}
 		if !ok {
-			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, render.Stats{}))
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, renderlookdev.Stats{}))
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		if lightsMode == "auto" {
@@ -304,7 +307,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		opts := render.Options{
+		opts := rendercore.Options{
 			W:                sz.W,
 			H:                sz.H,
 			SS:               ss,
@@ -318,7 +321,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			Device:           device,
 			DOF:              dof,
 		}
-		sess, err := render.NewSession(sc.Built, opts)
+		sess, err := renderanime.NewSession(sc.Built, opts)
 		if err != nil {
 			return err
 		}
@@ -329,26 +332,26 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		m.FPS, m.Frames, m.Loop, m.Length = fps, frameCount, true, float64(frameCount)/float64(fps)
 		m.Width, m.Height, m.SS = sz.W, sz.H, ss
 		m.MSAA = sess.Options().MSAA
-		m.FXAA = sess.Options().FXAA == render.FXAAOn
+		m.FXAA = sess.Options().FXAA == rendercore.FXAAOn
 		m.FogShadowSamples = sess.Options().FogShadowSamples
 		m.Format, m.Transparent, m.Wireframe = format, transparent, wireframe
 		info := sess.DeviceInfo()
 		m.SetDevice(info.Device, info.Backend, info.Adapter, info.Fallback)
 		a.warnDevice(info)
-		if shading != render.ShadingLit {
+		if shading != rendercore.ShadingLit {
 			m.Shading = shading
 		}
 
 		aspect := float32(sz.W) / float32(sz.H)
 		elevRad := math3d.DegToRad(float32(elevation))
 		dist := scene.TurntableDistance(bounds, elevRad, float32(fov), aspect, float32(margin), fit == "box", frameCount)
-		ext := render.FormatExt(format)
-		isLinear := render.IsLinearFormat(format)
+		ext := renderpasses.FormatExt(format)
+		isLinear := rendercore.IsLinearFormat(format)
 		keep := gif || sheet
 		var imgs []*image.RGBA
 		var frameNums []int
 		var empty []int
-		var emptyStats render.Stats
+		var emptyStats renderlookdev.Stats
 
 		for i := range frameCount {
 			n := i + 1
@@ -364,7 +367,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 				sf.img, sf.preview, sf.stats, ferr = sess.FrameImage(cam)
 			}
 			switch {
-			case errors.Is(ferr, render.ErrEmptyRender):
+			case errors.Is(ferr, rendercore.ErrEmptyRender):
 				empty, emptyStats = append(empty, n), sf.stats
 			case ferr != nil:
 				return fmt.Errorf("frame %d: %w", n, ferr)

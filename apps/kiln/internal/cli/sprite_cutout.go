@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
@@ -124,7 +124,7 @@ func runSpriteCutout(a *app, fs *flag.FlagSet, args []string, f spriteCutoutFlag
 	doc.Directions, doc.Frames = 1, len(rig.Parts)
 	doc.Cutout = &spriteCutout{Files: files, CutoutRig: rig}
 	doc.deviceDoc = deviceDocOf(res.Device)
-	doc.PixelSHA256 = render.PixelHashImage(res.Sheet)
+	doc.PixelSHA256 = renderanime.PixelHashImage(res.Sheet)
 	doc.MS = time.Since(t0).Milliseconds()
 	if !f.asJSON {
 		fmt.Fprintf(a.stdout, "%s (%dx%d, %d parts, %d bones, %d clips)\n%s\n%s\n%s\n%s\n", files.Image, rig.Width, rig.Height, len(rig.Parts), len(rig.Bones), len(rig.Animations), files.Spine, files.SpineAtlas, files.Skel, files.Atlas)

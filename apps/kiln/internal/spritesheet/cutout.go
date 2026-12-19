@@ -17,7 +17,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -53,7 +54,7 @@ type CutoutOptions struct {
 	Image string
 	Load  Loader
 	// OnDevice, when set, is called once with the device the first session opened on.
-	OnDevice func(render.DeviceInfo)
+	OnDevice func(rendercore.DeviceInfo)
 }
 
 // CutoutBone is one bone of the 2D skeleton in its setup pose, in Spine's convention: X and Y in pixels relative to its parent with +Y up, Rotation in degrees counter-clockwise.
@@ -134,7 +135,7 @@ type CutoutResult struct {
 	Sheet       *image.NRGBA
 	Rig         *CutoutRig
 	Diagnostics []diag.Diagnostic
-	Device      render.DeviceInfo
+	Device      rendercore.DeviceInfo
 }
 
 func (o *CutoutOptions) validate() error {
@@ -158,13 +159,13 @@ func (o *CutoutOptions) validate() error {
 	if o.FPS < 1 || o.FPS > anim.MaxFPS {
 		return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, o.FPS)
 	}
-	if o.SS < 1 || o.SS > render.MaxSS {
-		return usagef("-ss must be between 1 and %d, got %d", render.MaxSS, o.SS)
+	if o.SS < 1 || o.SS > rendercore.MaxSS {
+		return usagef("-ss must be between 1 and %d, got %d", rendercore.MaxSS, o.SS)
 	}
 	if o.MSAA != 1 && o.MSAA != 4 {
 		return usagef("-msaa must be 1 or 4, got %d", o.MSAA)
 	}
-	if _, err := render.ParseShading(o.Shading); err != nil {
+	if _, err := rendercore.ParseShading(o.Shading); err != nil {
 		return usagef("-shading: %v", err)
 	}
 	if o.Load == nil {
@@ -291,7 +292,7 @@ func BakeCutout(o CutoutOptions) (*CutoutResult, error) {
 	depthHalf := (hi[2]-lo[2])/2 + 1
 	reach := math.Max(hi[0]-lo[0], hi[1]-lo[1]) + 1
 	pad := o.Margin + 2
-	rOpts := render.Options{SS: o.SS, MSAA: o.MSAA, Transparent: true, Shading: o.Shading, Device: o.Device}
+	rOpts := rendercore.Options{SS: o.SS, MSAA: o.MSAA, Transparent: true, Shading: o.Shading, Device: o.Device}
 	restore := sub.hideAll()
 	defer restore()
 
@@ -316,7 +317,7 @@ func BakeCutout(o CutoutOptions) (*CutoutResult, error) {
 		cam.LookAt(centre, v.up)
 		ro := rOpts
 		ro.W, ro.H = w, h
-		sess, err := render.NewSession(sub.b, ro)
+		sess, err := renderanime.NewSession(sub.b, ro)
 		if err != nil {
 			return res, err
 		}

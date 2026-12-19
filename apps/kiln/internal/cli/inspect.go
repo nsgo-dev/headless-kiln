@@ -19,7 +19,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -352,7 +353,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 
 // renderOnce renders the scene's current pose, at t of the cutscene when there is one, for kiln inspect -render and records the stats and which nodes survived culling.
 func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *scene3d.Camera, scenePath string, t time.Duration) error {
-	sess, err := render.NewSession(in.sc.Built, withParticles(c.renderOptions(), in.clip))
+	sess, err := renderanime.NewSession(in.sc.Built, withParticles(c.renderOptions(), in.clip))
 	if err != nil {
 		return err
 	}
@@ -366,7 +367,7 @@ func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *sc
 		}
 	}
 	img, st, ferr := sess.Frame(cam)
-	if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+	if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 		return errors.Join(ferr, sess.Close())
 	}
 	for i := range doc.Nodes {
@@ -381,7 +382,7 @@ func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *sc
 	}
 	doc.Render = &inspectRender{
 		Width: c.size.W, Height: c.size.H, SS: c.ss, MSAA: st.MSAA, FXAA: st.FXAA, FogShadowSamples: st.FogShadowSamples,
-		PixelSHA256: render.PixelHash(img), MS: st.Elapsed.Milliseconds(),
+		PixelSHA256: renderanime.PixelHash(img), MS: st.Elapsed.Milliseconds(),
 		deviceDoc:   deviceDocOf(info),
 		renderStats: *statsOf(st),
 	}

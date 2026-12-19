@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -637,13 +637,13 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 			}
-			img, _ := render.RenderSkinWeights(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H))
+			img, _ := renderlookdev.RenderSkinWeights(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H))
 			if err := writePNGFile(preview, img); err != nil {
 				return err
 			}
 			doc.Preview = preview
 			for i := range doc.Bones {
-				doc.Bones[i].Color = render.WeightColorHex(i)
+				doc.Bones[i].Color = renderlookdev.WeightColorHex(i)
 			}
 		}
 		if !asJSON {

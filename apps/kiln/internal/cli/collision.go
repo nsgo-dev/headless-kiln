@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -187,15 +187,15 @@ var (
 )
 
 // colliderSegments returns the wireframes of the colliders of sc's models for render -colliders.
-func colliderSegments(sc *scene.Scene) []render.Segment {
-	var out []render.Segment
+func colliderSegments(sc *scene.Scene) []renderlookdev.Segment {
+	var out []renderlookdev.Segment
 	for _, ns := range modelColliderShapes(sc) {
 		col, hid := colliderColor, colliderHiddenColor
 		if ns.Trigger {
 			col, hid = triggerColor, triggerHiddenColor
 		}
 		for _, e := range ns.Shape.Edges() {
-			out = append(out, render.Segment{
+			out = append(out, renderlookdev.Segment{
 				A:     math3d.Vec3{X: float32(e[0].X), Y: float32(e[0].Y), Z: float32(e[0].Z)},
 				B:     math3d.Vec3{X: float32(e[1].X), Y: float32(e[1].Y), Z: float32(e[1].Z)},
 				Color: col, Hidden: hid,

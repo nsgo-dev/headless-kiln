@@ -22,7 +22,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/skeletal"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -309,7 +310,7 @@ func TestSpriteCutout(t *testing.T) {
 	// The parts put back together against the whole character drawn from the side, at rest and posed.
 	box := image.Rect(int(rig.Bounds[0])-4, -int(rig.Bounds[1]+rig.Bounds[3])-4, int(rig.Bounds[0]+rig.Bounds[2])+4, -int(rig.Bounds[1])+4)
 	draw := func() image.Image {
-		sess, err := render.NewSession(in.sc.Built, render.Options{W: box.Dx(), H: box.Dy(), MSAA: 4, Transparent: true, Device: render.DeviceCPU})
+		sess, err := renderanime.NewSession(in.sc.Built, rendercore.Options{W: box.Dx(), H: box.Dy(), MSAA: 4, Transparent: true, Device: rendercore.DeviceCPU})
 		if err != nil {
 			t.Fatal(err)
 		}

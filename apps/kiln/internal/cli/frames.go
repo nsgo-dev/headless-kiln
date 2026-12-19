@@ -15,7 +15,10 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -151,7 +154,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if f.mp4 && render.IsLinearFormat(o.format) {
+		if f.mp4 && rendercore.IsLinearFormat(o.format) {
 			return usagef("-mp4 requires PNG frames (-format png or png16), got -format %s", o.format)
 		}
 		if f.mp4 && frames[len(frames)-1]-frames[0]+1 != len(frames) {
@@ -178,7 +181,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
 		m.Width, m.Height, m.SS = outW, outH, c.ss
 		m.Format, m.Transparent, m.Panorama = o.format, o.transparent, o.panorama
-		if o.shading != render.ShadingLit {
+		if o.shading != rendercore.ShadingLit {
 			m.Shading = o.shading
 		}
 		m.MotionPath = o.motionPathIDs
@@ -197,23 +200,23 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			m.ExposureEV = &ev
 		}
 		if o.wantsIDMap() {
-			m.IDMap = render.ObjectIDMap(in.sc.Built)
+			m.IDMap = renderpasses.ObjectIDMap(in.sc.Built)
 		}
 		if o.wantsMaterialIDMap() {
-			m.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
+			m.MaterialIDMap = renderpasses.MaterialIDMap(in.sc.Built)
 		}
 		if o.wantsCryptomatteManifest() {
-			m.CryptomatteManifest = render.CryptomatteManifest(in.sc.Built)
+			m.CryptomatteManifest = renderpasses.CryptomatteManifest(in.sc.Built)
 		}
 		if o.motionBlur > 1 {
 			m.MotionBlur, m.Shutter = o.motionBlur, o.shutter
 		}
 
-		var sess *render.Session
+		var sess *renderanime.Session
 		if o.renderer == rendererPathtrace {
 			m.AdaptiveError = o.adaptive
 			m.Renderer, m.SPP, m.Bounces, m.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
-			hw, info, openErr := render.OpenPathDevice(c.sessionDevice())
+			hw, info, openErr := rendercore.OpenPathDevice(c.sessionDevice())
 			if openErr != nil {
 				return openErr
 			}
@@ -227,14 +230,14 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			m.MSAA = 1
 			c.pinDevice(c.cpuDevice(reasonFast))
 		} else {
-			sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
+			sess, err = renderanime.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 			if err != nil {
 				return err
 			}
 			// Replicas and sub-frame replicas open on the device this first session chose, so every frame of the run renders on it.
 			c.pinDevice(sess.DeviceInfo())
 			m.MSAA = sess.Options().MSAA
-			m.FXAA = sess.Options().FXAA == render.FXAAOn
+			m.FXAA = sess.Options().FXAA == rendercore.FXAAOn
 			m.FogShadowSamples = sess.Options().FogShadowSamples
 			// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
 			defer sess.Close()
@@ -270,12 +273,12 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		keep := f.gif || f.sheet
 		var imgs []*image.RGBA
 		var empty []int
-		var emptyStats render.Stats
+		var emptyStats renderlookdev.Stats
 		var dofDropped []int
 		var dofCamera string
 		auxList := o.auxPasses()
-		exrPasses := o.format == render.FormatEXR && len(o.passes) > 0
-		ext := render.FormatExt(o.format)
+		exrPasses := o.format == rendercore.FormatEXR && len(o.passes) > 0
+		ext := renderpasses.FormatExt(o.format)
 		var (
 			stopDoc bool  // a frame's diagnostics end the command with the document
 			loopErr error // a frame failed
@@ -303,7 +306,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 				return false
 			}
 			switch {
-			case errors.Is(out.err, render.ErrEmptyRender):
+			case errors.Is(out.err, rendercore.ErrEmptyRender):
 				empty, emptyStats = append(empty, n), sf.stats
 			case out.err != nil:
 				loopErr = fmt.Errorf("frame %d: %w", n, out.err)

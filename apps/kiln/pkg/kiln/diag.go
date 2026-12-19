@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -20,7 +20,7 @@ var (
 	// ErrNotBuilt is returned when a scene or model could not be built; the accompanying diagnostics explain why.
 	ErrNotBuilt = scene.ErrNotBuilt
 	// ErrEmptyRender is returned by Session.Render together with the rendered image and stats when nothing was drawn.
-	ErrEmptyRender = render.ErrEmptyRender
+	ErrEmptyRender = rendercore.ErrEmptyRender
 )
 
 // Suggest is a concrete edit that resolves a diagnostic: move Object by PosDelta (metres, parent space of the object's rest pose).

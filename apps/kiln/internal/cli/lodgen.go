@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -402,7 +402,7 @@ func (a *app) lodgenFarCard(b *scenemodel.Built, stem, mode string, atlasSize in
 	if !ok {
 		return nil, fmt.Errorf("lodgen: model has no visible geometry for the far card")
 	}
-	c := &common{size: size{W: 64, H: 64}, ss: 1, msaa: 4, fxaa: "off", fxaaMode: render.FXAAOff, device: render.DeviceCPU, json: asJSON, renders: true}
+	c := &common{size: size{W: 64, H: 64}, ss: 1, msaa: 4, fxaa: "off", fxaaMode: rendercore.FXAAOff, device: rendercore.DeviceCPU, json: asJSON, renders: true}
 	k, err := a.bakeCrossCard(b, "", bounds, mode, atlasSize, true, c)
 	if err != nil {
 		return nil, err

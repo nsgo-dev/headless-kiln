@@ -7,9 +7,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/nsgo/core"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 )
 
 // cellKind is what a cell of the atlas holds.
@@ -197,7 +196,7 @@ func (k *Kit) Atlas() *image.RGBA {
 		}
 		// Each cell is drawn with its pad, the edge texels repeated by drawing past the window, so filtering at its border reads its own colours.
 		w, h := c.Size.X+2*cellPad, c.Size.Y+2*cellPad
-		img := render.RasterDrawing(&p.d, w, h, atlasSS, bg)
+		img := rendercore.RasterDrawing(&p.d, w, h, atlasSS, bg)
 		draw.Draw(out, image.Rect(c.At.X-cellPad, c.At.Y-cellPad, c.At.X+c.Size.X+cellPad, c.At.Y+c.Size.Y+cellPad), img, image.Point{}, draw.Src)
 	}
 	return out
@@ -591,5 +590,5 @@ func (k *Kit) SkinTexture(skin, hair RGB, hairline float64, size int) *image.RGB
 		poly(ellipse(Ellipse{tick.C, tick.RX * sc, tick.RY * sc}, 32), rgba(shade, 0.08))
 	}
 	poly(ellipse(tick, 32), rgba(shade, 0.45))
-	return render.RasterDrawing(&d, size, size, atlasSS, rgba(skin, 1))
+	return rendercore.RasterDrawing(&d, size, size, atlasSS, rgba(skin, 1))
 }

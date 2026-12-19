@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -199,16 +199,16 @@ func defineProbes(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		normPreset := ""
 		if strings.TrimSpace(skyPreset) != "" {
-			p, err := render.ParseNishitaPreset(skyPreset)
+			p, err := renderpasses.ParseNishitaPreset(skyPreset)
 			if err != nil {
 				return usagef("-%v", err)
 			}
 			normPreset = p
-			nOpts, err := render.NishitaPresetOptions(p)
+			nOpts, err := renderpasses.NishitaPresetOptions(p)
 			if err != nil {
 				return usagef("-%v", err)
 			}
-			skyRes, err := render.GenerateNishitaSky(nOpts, 128, 64)
+			skyRes, err := renderpasses.GenerateNishitaSky(nOpts, 128, 64)
 			if err != nil {
 				return err
 			}
@@ -345,7 +345,7 @@ func parseProbeGrid3Flag(flagName, raw string) ([3]int, error) {
 
 // makeEquirectSkySampler bilinearly samples a linear HDR equirectangular skybox matching
 // render.GenerateNishitaSky's parameterization: u = 0.5 + atan2(z,x)/(2*pi), v = acos(y)/pi.
-func makeEquirectSkySampler(env *render.LinearImage) func([3]float64) [3]float64 {
+func makeEquirectSkySampler(env *renderpasses.LinearImage) func([3]float64) [3]float64 {
 	if env == nil || env.Width <= 0 || env.Height <= 0 {
 		return nil
 	}

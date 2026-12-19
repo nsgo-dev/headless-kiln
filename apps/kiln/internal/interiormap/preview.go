@@ -9,7 +9,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -62,7 +63,7 @@ func RenderPreview(b *scenemodel.Built, rep FacadeReport, atlas image.Image, ar 
 
 	restore := scene.ApplyStudioLightingWith(b, scene.StudioOptions{})
 	defer restore()
-	sess, err := render.NewSession(b, render.Options{W: opts.W, H: opts.H, MSAA: 4, Device: opts.Device})
+	sess, err := renderanime.NewSession(b, rendercore.Options{W: opts.W, H: opts.H, MSAA: 4, Device: opts.Device})
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +96,7 @@ func RenderPreview(b *scenemodel.Built, rep FacadeReport, atlas image.Image, ar 
 			b.Drawables[s.d].Parts[s.p].Material = s.m
 		}
 	}()
-	msess, err := render.NewSession(b, render.Options{W: opts.W, H: opts.H, MSAA: 1, FXAA: render.FXAAOff, ToneMap: "none", ExposureSet: true, Transparent: true, Device: device})
+	msess, err := renderanime.NewSession(b, rendercore.Options{W: opts.W, H: opts.H, MSAA: 1, FXAA: rendercore.FXAAOff, ToneMap: "none", ExposureSet: true, Transparent: true, Device: device})
 	if err != nil {
 		return nil, err
 	}

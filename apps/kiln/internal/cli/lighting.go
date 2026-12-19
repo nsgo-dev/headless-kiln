@@ -14,13 +14,13 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // litShading reports whether shading reads the scene's lights: lit draws with them and clay keeps them under its grey material.
 func litShading(shading string) bool {
-	return shading == render.ShadingLit || shading == render.ShadingClay
+	return shading == rendercore.ShadingLit || shading == rendercore.ShadingClay
 }
 
 // noLightsDiags is kiln check's no-lights warning for a render whose shading reads the scene's lights and that -studio does not light.

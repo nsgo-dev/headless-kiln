@@ -7,7 +7,8 @@ import (
 	"image/draw"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -92,7 +93,7 @@ func BakeAtlas(ctx context.Context, opts AtlasOptions) (*image.RGBA, AtlasReport
 	atlas := image.NewRGBA(image.Rect(0, 0, cols*cell, rows*cell))
 	device := opts.Device
 	if device == "" {
-		device = render.DeviceCPU
+		device = rendercore.DeviceCPU
 	}
 	cam := roomCamera()
 	for vi, v := range opts.Variants {
@@ -104,7 +105,7 @@ func BakeAtlas(ctx context.Context, opts AtlasOptions) (*image.RGBA, AtlasReport
 			if err != nil {
 				return nil, AtlasReport{}, fmt.Errorf("room %d %s: %w", ri, v.Name, err)
 			}
-			sess, err := render.NewSession(built, render.Options{W: cell, H: cell, MSAA: 4, FXAA: render.FXAAOff, Device: device})
+			sess, err := renderanime.NewSession(built, rendercore.Options{W: cell, H: cell, MSAA: 4, FXAA: rendercore.FXAAOff, Device: device})
 			if err != nil {
 				return nil, AtlasReport{}, err
 			}

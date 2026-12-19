@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -180,7 +180,7 @@ func renderCompanionCell(
 	if !wantNormal && !wantDepth {
 		return nil, nil
 	}
-	gb := render.RenderGBuffer(built, cam, w, h, image.Rectangle{})
+	gb := renderpasses.RenderGBuffer(built, cam, w, h, image.Rectangle{})
 	right := cam.Right()
 	up := cam.Up()
 	negFwd := cam.Forward().Scale(-1)
@@ -262,7 +262,7 @@ func renderCompanionCell(
 }
 
 // nearestGBufferHit searches the 8 immediate neighbors of (x, y) in deterministic order (cardinals before diagonals) for a hit pixel.
-func nearestGBufferHit(gb *render.GBuffer, x, y int) (int, bool) {
+func nearestGBufferHit(gb *renderpasses.GBuffer, x, y int) (int, bool) {
 	offsets := [8][2]int{
 		{0, -1}, {-1, 0}, {1, 0}, {0, 1},
 		{-1, -1}, {1, -1}, {-1, 1}, {1, 1},

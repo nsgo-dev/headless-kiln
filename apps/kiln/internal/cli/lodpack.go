@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -377,8 +377,8 @@ func defineLODPack(a *app, fs *flag.FlagSet) func(args []string) error {
 				ss:       1,
 				msaa:     0,
 				fxaa:     "auto",
-				fxaaMode: render.FXAAAuto,
-				device:   render.DeviceCPU,
+				fxaaMode: rendercore.FXAAAuto,
+				device:   rendercore.DeviceCPU,
 				json:     asJSON,
 				renders:  true,
 			}

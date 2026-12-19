@@ -18,7 +18,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -551,7 +552,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				restoreLight := scene.ApplyStudioLighting(sc.Built)
 				defer restoreLight()
 				if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
-					sess, serr := render.NewSession(sc.Built, render.Options{W: 480, H: 480, MSAA: 4})
+					sess, serr := renderanime.NewSession(sc.Built, rendercore.Options{W: 480, H: 480, MSAA: 4})
 					if serr != nil {
 						return fmt.Errorf("preview session: %w", serr)
 					}
@@ -683,7 +684,7 @@ func renderProcTexPreview(res *scene.ProcTexResult, name, shape string, w, h int
 	if !ok {
 		return "", fmt.Errorf("material preview stage missing camera")
 	}
-	sess, serr := render.NewSession(sc.Built, render.Options{W: w, H: h, MSAA: 4})
+	sess, serr := renderanime.NewSession(sc.Built, rendercore.Options{W: w, H: h, MSAA: 4})
 	if serr != nil {
 		return "", serr
 	}
@@ -695,7 +696,7 @@ func renderProcTexPreview(res *scene.ProcTexResult, name, shape string, w, h int
 	if err := writePNGFile(outPath, img); err != nil {
 		return "", err
 	}
-	return render.PixelHash(img), nil
+	return renderanime.PixelHash(img), nil
 }
 
 func applyProcTexToSpecimen(b *scenemodel.Built, res *scene.ProcTexResult, name string) {

@@ -1,0 +1,168 @@
+package renderanime
+
+import (
+	"errors"
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"
+	"image"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/nsgo/gpu"
+)
+
+// requireHardwareGPU skips t on a machine, such as a CI runner, with no hardware GPU.
+func requireHardwareGPU(t *testing.T) {
+	t.Helper()
+	r, err := rendercore.NewHardwareRenderer(1, 1, gpu.FormatUndefined)
+	if errors.Is(err, gpu.ErrUnsupported) {
+		t.Skipf("no hardware GPU: %v", err)
+	}
+	if err != nil {
+		t.Fatalf("NewHardwareRenderer: %v", err)
+	}
+	r.Close()
+}
+
+// withoutHardwareGPU makes the hardware renderer's constructor fail as it does on a machine with no GPU.
+func withoutHardwareGPU(t *testing.T) {
+	t.Helper()
+	old := rendercore.NewHardwareRenderer
+	rendercore.NewHardwareRenderer = func(int, int, gpu.TextureFormat) (*gpu.HardwareRenderer, error) {
+		return nil, gpu.Error{Code: gpu.ErrUnsupported, Message: "no hardware GPU device: simulated"}
+	}
+	t.Cleanup(func() { rendercore.NewHardwareRenderer = old })
+}
+
+func TestParseDevice(t *testing.T) {
+	for in, want := range map[string]string{"": rendercore.DeviceCPU, "cpu": rendercore.DeviceCPU, "gpu": rendercore.DeviceGPU, "auto": rendercore.DeviceAuto} {
+		if got, err := rendercore.ParseDevice(in); err != nil || got != want {
+			t.Errorf("ParseDevice(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	if _, err := rendercore.ParseDevice("metal"); err == nil {
+		t.Error("ParseDevice(metal) succeeded, want an error")
+	}
+	if _, err := NewSession(loadBasic(t), rendercore.Options{W: 8, H: 8, Device: "vulkan"}); err == nil {
+		t.Error("NewSession with Device vulkan succeeded, want an error")
+	}
+}
+
+func TestDeviceDefaultsToCPU(t *testing.T) {
+	s := newSession(t, loadBasic(t), rendercore.Options{W: 16, H: 9})
+	want := rendercore.DeviceInfo{Requested: rendercore.DeviceCPU, Device: rendercore.DeviceCPU, Backend: rendercore.BackendSoftware}
+	if got := s.DeviceInfo(); got != want {
+		t.Errorf("DeviceInfo = %+v, want %+v", got, want)
+	}
+	cam, _ := s.Camera()
+	_, st, err := s.Frame(cam)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Device != rendercore.DeviceCPU || st.Backend != rendercore.BackendSoftware {
+		t.Errorf("Stats device = %q/%q, want cpu/software", st.Device, st.Backend)
+	}
+}
+
+func TestDeviceGPUFailsWithoutHardware(t *testing.T) {
+	withoutHardwareGPU(t)
+	_, err := NewSession(loadBasic(t), rendercore.Options{W: 16, H: 9, Device: rendercore.DeviceGPU})
+	if !errors.Is(err, rendercore.ErrNoHardwareGPU) {
+		t.Fatalf("NewSession(-device gpu) without a GPU = %v, want ErrNoHardwareGPU", err)
+	}
+}
+
+func TestDeviceAutoFallsBackToCPU(t *testing.T) {
+	withoutHardwareGPU(t)
+	b := loadBasic(t)
+	s := newSession(t, b, rendercore.Options{W: 16, H: 9, Device: rendercore.DeviceAuto, MSAA: 4})
+	info := s.DeviceInfo()
+	if info.Requested != rendercore.DeviceAuto || info.Device != rendercore.DeviceCPU || info.Backend != rendercore.BackendSoftware || info.Fallback == "" {
+		t.Fatalf("DeviceInfo = %+v, want auto falling back to cpu with a reason", info)
+	}
+	cam, _ := s.Camera()
+	got, _, err := s.Frame(cam)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cpu := newSession(t, b, rendercore.Options{W: 16, H: 9, MSAA: 4})
+	cam, _ = cpu.Camera()
+	want, _, err := cpu.Frame(cam)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got.Pix) != string(want.Pix) {
+		t.Error("auto falling back to cpu drew other pixels than cpu")
+	}
+}
+
+func TestDeviceCPUShadingRecordsReason(t *testing.T) {
+	s := newSession(t, loadBasic(t), rendercore.Options{W: 16, H: 9, Device: rendercore.DeviceGPU, Shading: rendercore.ShadingMatcap})
+	if info := s.DeviceInfo(); info.Device != rendercore.DeviceCPU || info.Fallback == "" {
+		t.Errorf("DeviceInfo = %+v, want cpu with a reason for -shading matcap", info)
+	}
+}
+
+// TestHardwareMatchesSoftware renders the basic scene on both devices in each configuration kiln uses and holds the hardware frame close to the software one.
+func TestHardwareMatchesSoftware(t *testing.T) {
+	requireHardwareGPU(t)
+	b := loadBasic(t)
+	for _, tc := range []struct {
+		name string
+		o    rendercore.Options
+	}{
+		{"png", rendercore.Options{W: 64, H: 36, MSAA: 1}},
+		{"msaa4", rendercore.Options{W: 64, H: 36, MSAA: 4}},
+		{"ss2", rendercore.Options{W: 64, H: 36, SS: 2, MSAA: 1}},
+		{"transparent-msaa4", rendercore.Options{W: 64, H: 36, MSAA: 4, Transparent: true}},
+		{"normal", rendercore.Options{W: 64, H: 36, Shading: rendercore.ShadingNormal}},
+		{"png16", rendercore.Options{W: 64, H: 36, Format: rendercore.FormatPNG16}},
+		{"exr", rendercore.Options{W: 64, H: 36, Format: rendercore.FormatEXR}},
+		{"hdr", rendercore.Options{W: 64, H: 36, Format: rendercore.FormatHDR}},
+		{"falsecolor", rendercore.Options{W: 64, H: 36, ToneMap: rendercore.ToneMapFalseColor}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hw := tc.o
+			hw.Device = rendercore.DeviceGPU
+			hs := newSession(t, b, hw)
+			if info := hs.DeviceInfo(); info.Device != rendercore.DeviceGPU || info.Backend == "" || info.Backend == rendercore.BackendSoftware || info.Fallback != "" {
+				t.Fatalf("DeviceInfo = %+v, want the hardware GPU", info)
+			}
+			ss := newSession(t, b, tc.o)
+			hcam, _ := hs.Camera()
+			himg, hst, err := hs.Frame(hcam)
+			if err != nil {
+				t.Fatalf("hardware Frame: %v", err)
+			}
+			if hst.Device != rendercore.DeviceGPU {
+				t.Errorf("Stats.Device = %q, want gpu", hst.Device)
+			}
+			scam, _ := ss.Camera()
+			simg, _, err := ss.Frame(scam)
+			if err != nil {
+				t.Fatalf("software Frame: %v", err)
+			}
+			if ratio := offRatio(himg, simg, 24); ratio > 0.05 {
+				t.Errorf("%.1f%% of the hardware pixels differ from the software ones by more than 24", ratio*100)
+			}
+			if _, err := hs.FramePass(hcam, renderpasses.PassDepth); err != nil {
+				t.Errorf("hardware depth pass: %v", err)
+			}
+		})
+	}
+}
+
+// offRatio is the fraction of pixels of a and b, the same size, with a channel further apart than tol.
+func offRatio(a, b *image.RGBA, tol int) float64 {
+	off := 0
+	for i := 0; i < len(a.Pix); i += 4 {
+		for c := range 4 {
+			d := int(a.Pix[i+c]) - int(b.Pix[i+c])
+			if d > tol || d < -tol {
+				off++
+				break
+			}
+		}
+	}
+	return float64(off) / float64(len(a.Pix)/4)
+}

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 )
 
 // renderJSON runs kiln render -json on the fixture with extra flags into a new file and returns the exit code and the document.
@@ -42,7 +42,7 @@ func TestRenderJSONPosed(t *testing.T) {
 	if doc.Render == nil || doc.Render.VisibleItems == 0 || doc.Render.Triangles == 0 || doc.MS < 0 {
 		t.Errorf("render stats = %+v, ms %d", doc.Render, doc.MS)
 	}
-	if h := render.PixelHash(readPNG(t, doc.File)); h != doc.PixelSHA256 || len(h) != 64 {
+	if h := renderanime.PixelHash(readPNG(t, doc.File)); h != doc.PixelSHA256 || len(h) != 64 {
 		t.Errorf("PNG hashes to %s, document says %s", h, doc.PixelSHA256)
 	}
 }

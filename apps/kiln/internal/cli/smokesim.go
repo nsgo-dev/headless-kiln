@@ -14,7 +14,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
@@ -317,7 +317,7 @@ func defineSmokesim(a *app, fs *flag.FlagSet) func([]string) error {
 			Frames: frames, Cols: min(cols, frames), Rows: (frames + min(cols, frames) - 1) / min(cols, frames),
 			CellWidth: cw, CellHeight: ch, Width: sheet.Atlas.Width, Height: sheet.Atlas.Height, FPS: fps, Loop: loop, LoopFrames: loopFrames,
 			Steps: baked.Steps, PeakDensity: math.Round(baked.PeakDensity*1e6) / 1e6,
-			GOARCH: runtime.GOARCH, PixelSHA256: render.PixelHash(sheet.Sheet),
+			GOARCH: runtime.GOARCH, PixelSHA256: renderanime.PixelHash(sheet.Sheet),
 		}
 		if doc.Atlas, doc.ImportSidecar, err = sheet.Write(out, atlasFormat); err != nil {
 			return err

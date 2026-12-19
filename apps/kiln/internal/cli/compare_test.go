@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 )
 
 // disc is a filled circle in world units, for drawing analytic references.
@@ -197,7 +197,7 @@ func TestCompareSceneOverRegion(t *testing.T) {
 	_, stdout1, _ := runApp(t, nil, "compare", sc, ref, "-o", out, "-json")
 	img1 := readPNG(t, out)
 	_, stdout2, _ := runApp(t, nil, "compare", sc, ref, "-o", out, "-json")
-	if stdout1 != stdout2 || render.PixelHash(img1) != render.PixelHash(readPNG(t, out)) {
+	if stdout1 != stdout2 || renderanime.PixelHash(img1) != renderanime.PixelHash(readPNG(t, out)) {
 		t.Error("two runs differ")
 	}
 

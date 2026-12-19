@@ -23,7 +23,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallax"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 )
 
 var parallaxCommand = &command{
@@ -299,7 +302,7 @@ func defineParallax(a *app, fs *flag.FlagSet) func(args []string) error {
 				ss:        ss,
 				msaa:      msaa,
 				fxaa:      "off",
-				fxaaMode:  render.FXAAOff,
+				fxaaMode:  rendercore.FXAAOff,
 				device:    parsedDevice,
 				json:      asJSON,
 				renders:   true,
@@ -317,7 +320,7 @@ func defineParallax(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			rig, ok := parallaxCamera(in.sc.Built, dir, projection == "ortho", float32(fov), float32(distance), sz.W, c.size.W, sz.H)
 			if !ok {
-				doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(input, nil, render.Stats{}))
+				doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(input, nil, renderlookdev.Stats{}))
 				diag.Sort(doc.Diagnostics)
 				return a.finish(asJSON, &doc, &doc.result)
 			}
@@ -660,9 +663,9 @@ func (a *app) renderParallaxBand(b *scenemodel.Built, cam *scene3d.Camera, c *co
 		return image.NewRGBA(image.Rect(0, 0, w, h)), nil
 	}
 	opts := c.renderOptions()
-	opts.Shading = render.ShadingLit
+	opts.Shading = rendercore.ShadingLit
 	opts.Transparent = true
-	sess, err := render.NewSession(b, opts)
+	sess, err := renderanime.NewSession(b, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -672,10 +675,10 @@ func (a *app) renderParallaxBand(b *scenemodel.Built, cam *scene3d.Camera, c *co
 		a.warnDevice(*c.pinned)
 	}
 	img, _, err := sess.Frame(cam)
-	if err != nil && !errors.Is(err, render.ErrEmptyRender) {
+	if err != nil && !errors.Is(err, rendercore.ErrEmptyRender) {
 		return nil, err
 	}
-	if img == nil || errors.Is(err, render.ErrEmptyRender) {
+	if img == nil || errors.Is(err, rendercore.ErrEmptyRender) {
 		return image.NewRGBA(image.Rect(0, 0, w, h)), nil
 	}
 	if img.Rect.Min != (image.Point{}) {
@@ -692,7 +695,7 @@ func parallaxMeanDepth(b *scenemodel.Built, cam *scene3d.Camera, img *image.RGBA
 		return bd.HarmonicMean()
 	}
 	w, h := img.Rect.Dx(), img.Rect.Dy()
-	gb := render.RenderGBuffer(b, cam, w, h, image.Rect(0, 0, w, h))
+	gb := renderpasses.RenderGBuffer(b, cam, w, h, image.Rect(0, 0, w, h))
 	inv, wsum := 0.0, 0.0
 	if gb != nil && gb.W == w && gb.H == h {
 		for i, hit := range gb.Hit {

@@ -20,7 +20,10 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/impostorshader"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -205,7 +208,7 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 			ss:        ss,
 			msaa:      msaa,
 			fxaa:      "off",
-			fxaaMode:  render.FXAAOff,
+			fxaaMode:  rendercore.FXAAOff,
 			device:    parsedDevice,
 			json:      asJSON,
 			renders:   true,
@@ -245,7 +248,7 @@ func defineBillboard(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-target: %v", err)
 		}
 		if !ok {
-			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(inputPath, nil, render.Stats{}))
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(inputPath, nil, renderlookdev.Stats{}))
 			diag.Sort(doc.Diagnostics)
 			return a.finish(asJSON, &doc, &doc.result)
 		}
@@ -312,10 +315,10 @@ func (a *app) runOctahedralImpostor(
 	opts := c.renderOptions()
 	opts.W = cellSize
 	opts.H = cellSize
-	opts.Shading = render.ShadingLit
+	opts.Shading = rendercore.ShadingLit
 	opts.Transparent = true
 
-	sess, err := render.NewSession(built, opts)
+	sess, err := renderanime.NewSession(built, opts)
 	if err != nil {
 		return err
 	}
@@ -347,7 +350,7 @@ func (a *app) runOctahedralImpostor(
 		}
 		cam := impostorOrthoCamera(center, radius, dir)
 		albedo, _, ferr := sess.Frame(cam)
-		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+		if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 			return fmt.Errorf("billboard octahedral cell (%d,%d): %w", cell.Row, cell.Col, ferr)
 		}
 		if albedo == nil {
@@ -444,7 +447,7 @@ func (a *app) runOctahedralImpostor(
 		Center: [3]float64{billboardRound6(float64(center.X)), billboardRound6(float64(center.Y)), billboardRound6(float64(center.Z))},
 		Radius: billboardRound6(float64(radius)),
 	}
-	pixelHash := render.PixelHash(albedoAtlas)
+	pixelHash := renderanime.PixelHash(albedoAtlas)
 	manifest := media.ImpostorManifest{
 		Version:        1,
 		Mode:           billboardModeOctahedral,
@@ -657,10 +660,10 @@ func (a *app) bakeCrossCard(
 	opts := c.renderOptions()
 	opts.W = cellW
 	opts.H = cellH
-	opts.Shading = render.ShadingLit
+	opts.Shading = rendercore.ShadingLit
 	opts.Transparent = true
 
-	sess, err := render.NewSession(built, opts)
+	sess, err := renderanime.NewSession(built, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -687,7 +690,7 @@ func (a *app) bakeCrossCard(
 		cam.LookAt(center, math3d.Vec3{Y: 1})
 
 		albedo, _, ferr := sess.Frame(cam)
-		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+		if ferr != nil && !errors.Is(ferr, rendercore.ErrEmptyRender) {
 			return nil, fmt.Errorf("billboard %s view %d: %w", mode, i, ferr)
 		}
 		if albedo == nil {
@@ -772,7 +775,7 @@ func (a *app) runCrossCardBillboard(
 	doc.CellWidth = card.CellW
 	doc.CellHeight = card.CellH
 	doc.Views = card.Views
-	doc.PixelSHA256 = render.PixelHash(card.Albedo)
+	doc.PixelSHA256 = renderanime.PixelHash(card.Albedo)
 
 	if !c.json {
 		fmt.Fprintf(a.stdout, "%s (%d tris, %d bytes)\n%s\n", outGLB, stats.Triangles, len(glbBytes), albedoPath)
@@ -814,7 +817,7 @@ func renderBillboardCompanions(
 	normalSpace string,
 	wantDepth bool,
 ) (normalImg, depthImg *image.RGBA) {
-	gb := render.RenderGBuffer(built, cam, w, h, image.Rectangle{})
+	gb := renderpasses.RenderGBuffer(built, cam, w, h, image.Rectangle{})
 	right := cam.Right()
 	up := cam.Up()
 	negFwd := cam.Forward().Scale(-1)
@@ -895,7 +898,7 @@ func renderBillboardCompanions(
 	return normalImg, depthImg
 }
 
-func billboardNearestHit(gb *render.GBuffer, x, y int) (int, bool) {
+func billboardNearestHit(gb *renderpasses.GBuffer, x, y int) (int, bool) {
 	offsets := [8][2]int{
 		{0, -1}, {-1, 0}, {1, 0}, {0, 1},
 		{-1, -1}, {1, -1}, {-1, 1}, {1, 1},

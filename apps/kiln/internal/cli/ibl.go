@@ -10,7 +10,9 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 )
 
 // iblCommand bakes PBR IBL assets (L2 SH9, diffuse irradiance map, GGX prefiltered specular mips and BRDF LUT).
@@ -51,7 +53,7 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 		irradianceOut   string
 		irradianceSize  = size{W: 64, H: 32}
 		prefilterDir    string
-		prefilterFormat = render.FormatHDR
+		prefilterFormat = rendercore.FormatHDR
 		mips            = 5
 		prefilterSize   = size{W: 128, H: 64}
 		samples         = 64
@@ -67,7 +69,7 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&irradianceOut, "irradiance", "", "output diffuse irradiance equirectangular map `file` (.hdr, .exr or .png)")
 	fs.Var(&irradianceSize, "irradiance-size", "diffuse irradiance map size `WxH` (default 64x32)")
 	fs.StringVar(&prefilterDir, "prefilter-dir", "", "output `directory` for GGX prefiltered specular roughness mip chain (mip_0..mip_N)")
-	fs.StringVar(&prefilterFormat, "prefilter-format", render.FormatHDR, "image `format` for prefiltered mips in -prefilter-dir: hdr, exr or png")
+	fs.StringVar(&prefilterFormat, "prefilter-format", rendercore.FormatHDR, "image `format` for prefiltered mips in -prefilter-dir: hdr, exr or png")
 	fs.IntVar(&mips, "mips", 5, "number of GGX prefilter roughness mip `levels` (1-10)")
 	fs.Var(&prefilterSize, "prefilter-size", "base (mip 0) resolution `WxH` for -prefilter-dir (default 128x64)")
 	fs.IntVar(&samples, "samples", 64, "Hammersley GGX importance `samples` per texel for prefilter and BRDF LUT (1-4096)")
@@ -113,7 +115,7 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(exposureEV) || math.IsInf(exposureEV, 0) {
 			return usagef("-exposure must be a finite EV value, got %v", exposureEV)
 		}
-		if _, _, err := render.ParseToneMap(tonemap); err != nil {
+		if _, _, err := rendercore.ParseToneMap(tonemap); err != nil {
 			return usagef("-%v", err)
 		}
 
@@ -127,7 +129,7 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		prefilterFormat = strings.ToLower(strings.TrimSpace(prefilterFormat))
 		switch prefilterFormat {
-		case render.FormatHDR, render.FormatEXR, render.FormatPNG:
+		case rendercore.FormatHDR, rendercore.FormatEXR, rendercore.FormatPNG:
 		default:
 			return usagef("-prefilter-format must be hdr, exr or png, got %q", prefilterFormat)
 		}
@@ -143,17 +145,17 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 			result: result{Version: jsonVersion, Command: "ibl"},
 		}
 
-		var envImg *render.LinearImage
+		var envImg *renderpasses.LinearImage
 		if skyPreset != "" {
-			normPreset, err := render.ParseNishitaPreset(skyPreset)
+			normPreset, err := renderpasses.ParseNishitaPreset(skyPreset)
 			if err != nil {
 				return usagef("-%v", err)
 			}
-			opts, err := render.NishitaPresetOptions(normPreset)
+			opts, err := renderpasses.NishitaPresetOptions(normPreset)
 			if err != nil {
 				return usagef("-%v", err)
 			}
-			skyRes, err := render.GenerateNishitaSky(opts, skySize.W, skySize.H)
+			skyRes, err := renderpasses.GenerateNishitaSky(opts, skySize.W, skySize.H)
 			if err != nil {
 				return err
 			}
@@ -168,10 +170,10 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Source = envPath
 		}
 
-		var sh render.SH9
+		var sh renderpasses.SH9
 		if envImg != nil {
 			if irradianceOut != "" {
-				irrImg, computedSH, err := render.BakeIrradiance(envImg, irradianceSize.W, irradianceSize.H)
+				irrImg, computedSH, err := renderpasses.BakeIrradiance(envImg, irradianceSize.W, irradianceSize.H)
 				if err != nil {
 					return err
 				}
@@ -183,7 +185,7 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.IrradianceFile = irradianceOut
 				doc.IrradianceHash = hash
 			} else {
-				computedSH, err := render.ComputeSH9(envImg)
+				computedSH, err := renderpasses.ComputeSH9(envImg)
 				if err != nil {
 					return err
 				}
@@ -196,17 +198,17 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err := os.MkdirAll(prefilterDir, 0o755); err != nil {
 					return err
 				}
-				prefOpts := render.IBLPrefilterOptions{
+				prefOpts := renderpasses.IBLPrefilterOptions{
 					Width:   prefilterSize.W,
 					Height:  prefilterSize.H,
 					Mips:    mips,
 					Samples: samples,
 				}
-				prefMips, err := render.BakePrefilteredEnv(envImg, prefOpts)
+				prefMips, err := renderpasses.BakePrefilteredEnv(envImg, prefOpts)
 				if err != nil {
 					return err
 				}
-				ext := render.FormatExt(prefilterFormat)
+				ext := renderpasses.FormatExt(prefilterFormat)
 				doc.PrefilterDir = prefilterDir
 				doc.PrefilterMips = make([]iblMipResult, len(prefMips))
 				for i, m := range prefMips {
@@ -228,7 +230,7 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if brdfLUTOut != "" {
-			lutImg, err := render.BakeBRDFLUT(lutSize, samples)
+			lutImg, err := renderpasses.BakeBRDFLUT(lutSize, samples)
 			if err != nil {
 				return err
 			}
@@ -242,16 +244,16 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err := media.WriteEXR(brdfLUTOut, exrImg); err != nil {
 					return err
 				}
-				hash = render.PixelHashLinear(lutImg)
+				hash = renderpasses.PixelHashLinear(lutImg)
 			case ".png":
-				rgba, err := render.LinearDataToRGBA(lutImg)
+				rgba, err := renderpasses.LinearDataToRGBA(lutImg)
 				if err != nil {
 					return err
 				}
 				if err := media.WritePNG(brdfLUTOut, rgba); err != nil {
 					return err
 				}
-				hash = render.PixelHashImage(rgba)
+				hash = renderanime.PixelHashImage(rgba)
 			}
 			doc.BRDFLUTFile = brdfLUTOut
 			doc.BRDFLUTSize = lutSize
@@ -261,7 +263,7 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !asJSON {
 			var parts []string
 			if len(doc.SH9) == 9 {
-				parts = append(parts, render.FormatSH9Summary(sh))
+				parts = append(parts, renderpasses.FormatSH9Summary(sh))
 			}
 			if doc.IrradianceFile != "" {
 				parts = append(parts, fmt.Sprintf("irradiance=%s", doc.IrradianceFile))
@@ -281,17 +283,17 @@ func defineIBL(a *app, fs *flag.FlagSet) func(args []string) error {
 func iblOutputFormat(path string) (string, error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".hdr":
-		return render.FormatHDR, nil
+		return rendercore.FormatHDR, nil
 	case ".exr":
-		return render.FormatEXR, nil
+		return rendercore.FormatEXR, nil
 	case ".png":
-		return render.FormatPNG, nil
+		return rendercore.FormatPNG, nil
 	default:
 		return "", fmt.Errorf("%q must end in .hdr, .exr or .png", path)
 	}
 }
 
-func loadIBLEnvironment(path string) (*render.LinearImage, error) {
+func loadIBLEnvironment(path string) (*renderpasses.LinearImage, error) {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".hdr" && ext != ".exr" {
 		return nil, usagef("input environment %q must end in .hdr or .exr", path)
@@ -302,45 +304,45 @@ func loadIBLEnvironment(path string) (*render.LinearImage, error) {
 	}
 	if ext == ".exr" {
 		if exrImg, err := media.DecodeEXR(bytes.NewReader(data)); err == nil {
-			return &render.LinearImage{
+			return &renderpasses.LinearImage{
 				Width:  exrImg.Width,
 				Height: exrImg.Height,
 				Pix:    exrImg.Pix,
 			}, nil
 		}
 	}
-	return render.DecodeHDR(bytes.NewReader(data))
+	return renderpasses.DecodeHDR(bytes.NewReader(data))
 }
 
-func writeIBLLinearOutput(outPath, format string, img *render.LinearImage, exposureEV float64, tonemap string) (string, error) {
+func writeIBLLinearOutput(outPath, format string, img *renderpasses.LinearImage, exposureEV float64, tonemap string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return "", err
 	}
 	switch format {
-	case render.FormatHDR:
+	case rendercore.FormatHDR:
 		var buf bytes.Buffer
-		if err := render.EncodeHDR(&buf, img); err != nil {
+		if err := renderpasses.EncodeHDR(&buf, img); err != nil {
 			return "", err
 		}
 		if err := media.WriteFile(outPath, buf.Bytes()); err != nil {
 			return "", err
 		}
-		return render.PixelHashLinear(img), nil
-	case render.FormatEXR:
+		return renderpasses.PixelHashLinear(img), nil
+	case rendercore.FormatEXR:
 		exrImg := &media.LinearImage{Width: img.Width, Height: img.Height, Pix: img.Pix}
 		if err := media.WriteEXR(outPath, exrImg); err != nil {
 			return "", err
 		}
-		return render.PixelHashLinear(img), nil
-	case render.FormatPNG:
-		rgba, err := render.ToneMapLinearToRGBA(img, exposureEV, tonemap)
+		return renderpasses.PixelHashLinear(img), nil
+	case rendercore.FormatPNG:
+		rgba, err := renderpasses.ToneMapLinearToRGBA(img, exposureEV, tonemap)
 		if err != nil {
 			return "", err
 		}
 		if err := media.WritePNG(outPath, rgba); err != nil {
 			return "", err
 		}
-		return render.PixelHashImage(rgba), nil
+		return renderanime.PixelHashImage(rgba), nil
 	default:
 		return "", fmt.Errorf("unsupported IBL output format %q", format)
 	}
