@@ -149,7 +149,7 @@ func TestRigCheckCLI(t *testing.T) {
 	t.Run("usage_errors", func(t *testing.T) {
 		cases := [][]string{
 			{"rigcheck"},
-			{"rigcheck", filepath.Join(dir, "foo.obj")},
+			{"rigcheck", filepath.Join(dir, "foo.txt")},
 			{"rigcheck", cleanPath, "-fix"},
 			{"rigcheck", cleanPath, "-o", filepath.Join(dir, "out.glb")},
 			{"rigcheck", cleanPath, "-fix", "-o", filepath.Join(dir, "out.obj")},

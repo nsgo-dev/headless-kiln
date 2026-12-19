@@ -47,7 +47,7 @@ kiln score [flags] <character.glb>
 Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG.
 
 ```sh
-kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
+kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -158,7 +158,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-td-tex-size px` | `1024` | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
-| `-variant name` |  | draw a .glb or .gltf with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
+| `-variant name` |  | draw a model file with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
 | `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
 | `-vignette amount` |  | smooth radial edge darkening amount in \[0, 1\] (0 disables) |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
@@ -293,7 +293,7 @@ kiln frames [flags] <scene.yaml>
 Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso).
 
 ```sh
-kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
+kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -335,7 +335,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 Orbit a camera 360 degrees around the scene (or -target) to numbered frames, sheet, GIF or MP4.
 
 ```sh
-kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
+kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -373,7 +373,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-target id` |  | optional object id (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else |
 | `-transparent` |  | write background as alpha 0 in RGBA PNG (excludes -gif and -mp4) |
-| `-variant name` |  | draw a .glb or .gltf with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
+| `-variant name` |  | draw a model file with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each frame |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
 
@@ -382,7 +382,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 Render a multi-panel game asset presentation and technical spec sheet.
 
 ```sh
-kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
+kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -2893,7 +2893,7 @@ kiln grip [flags] <rig.glb>
 Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose.
 
 ```sh
-kiln vrm [flags] <rigged.glb>
+kiln vrm [flags] <rigged.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -3091,7 +3091,7 @@ kiln reference [flags] <image.png | image.jpg>
 Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts.
 
 ```sh
-kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.obj|.stl> [file.reference.yaml]
+kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map> [file.reference.yaml]
 ```
 
 | Flag | Default | Description |
@@ -3141,7 +3141,7 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render.
 
 ```sh
-kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
+kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -3200,7 +3200,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), a model's build findings, clearances, walls and budget, or an animation graph against its model, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error.
 
 ```sh
-kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl | file.animgraph.yaml | directory>...
+kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map | file.animgraph.yaml | directory>...
 ```
 
 | Flag | Default | Description |
@@ -3732,7 +3732,7 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 Make progressive damage stages of a model (dents, scorch and crack decals, missing pieces) with a health swap manifest and engine sidecars.
 
 ```sh
-kiln damage [flags] <prop.glb|.gltf>
+kiln damage [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -4006,7 +4006,7 @@ kiln emitter [flags]
 Detect humanoid skeleton naming conventions, rename rigs across engines (Mixamo, Unreal, Unity, Rigify, VRM) and build source-to-target retarget maps.
 
 ```sh
-kiln retargetmap [flags] <model.glb>
+kiln retargetmap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -4016,7 +4016,7 @@ kiln retargetmap [flags] <model.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map file` |  | write the canonical bone map or source-to-target pair map JSON to file |
 | `-o file` |  | output file (.glb) for -to rename (default \<stem>.\<convention>.glb) |
-| `-target file` |  | target rigged file (.glb or .gltf) to compute a direct source-to-target retarget pair map and bone-length scale ratios |
+| `-target file` |  | target rigged model file (.glb, .gltf, .fbx, .usda, .usdz, .dae, ...) to compute a direct source-to-target retarget pair map and bone-length scale ratios |
 | `-to convention` |  | rename mapped skeleton joints to target engine convention: mixamo, unreal, unity, rigify or vrm |
 
 ## kiln lighting
@@ -4024,7 +4024,7 @@ kiln retargetmap [flags] <model.glb>
 Build a calibrated studio light rig and exposure report for a GLB asset or scene YAML.
 
 ```sh
-kiln lighting [flags] [asset.glb | scene.yaml]
+kiln lighting [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map | scene.yaml]
 ```
 
 | Flag | Default | Description |
@@ -4278,7 +4278,7 @@ kiln skybox [flags]
 Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine JSON and optional Mermaid state diagram.
 
 ```sh
-kiln animgraph [flags] <clips-dir|clip.glb> [clip2.glb ...]
+kiln animgraph [flags] <clips-dir|clip.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map> [clip2.glb ...]
 ```
 
 | Flag | Default | Description |
@@ -4489,7 +4489,7 @@ kiln ruins [flags]
 Build a calibrated game-genre camera rig, frustum and controller manifest for a GLB asset or scene YAML.
 
 ```sh
-kiln camera [flags] [asset.glb | scene.yaml]
+kiln camera [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map | scene.yaml]
 ```
 
 | Flag | Default | Description |
@@ -5689,7 +5689,7 @@ kiln cyber [flags]
 Audit game-engine rig/skinning integrity and optionally auto-repair vertex weights.
 
 ```sh
-kiln rigcheck [flags] <input.glb|.gltf>
+kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -9255,7 +9255,7 @@ kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 Export a skinned model's clip as Blender-style BVH motion capture for mocap and retargeting tools.
 
 ```sh
-kiln bvh [flags] <input.glb|.gltf>
+kiln bvh [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
