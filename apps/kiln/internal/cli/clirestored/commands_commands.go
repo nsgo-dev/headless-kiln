@@ -114,6 +114,7 @@ var (
 	GlassworksCommand   = cliassemble2.FromKit(cmdg.GlassworksCommand)
 	GlbbudgetCommand    = cliassemble2.FromKit(cmdg.GlbbudgetCommand)
 	glbtexCommand       = cliassemble2.FromKit(cmdg.GlbtexCommand)
+	GltfcheckCommand    = cliassemble2.FromKit(cmdg.GltfcheckCommand)
 	GrassCommand        = cliassemble2.FromKit(cmdg.GrassCommand)
 	GraveyardCommand    = cliassemble2.FromKit(cmdg.GraveyardCommand)
 	greenhouseCommand   = cliassemble2.FromKit(cmdg.GreenhouseCommand)
