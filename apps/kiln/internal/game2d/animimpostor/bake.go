@@ -83,7 +83,7 @@ type Options struct {
 	OnDevice func(rendercore.DeviceInfo)
 }
 
-// Result is a baked impostor: its atlas pages and their metadata.
+// Result is a baked impostor: its atlas pages and their metadata. Depth's pages hold straight depth as mediatexdelight.ImpostorDepthStraight leaves it, not premultiplied colour.
 type Result struct {
 	Albedo, Normal, Depth []*image.RGBA
 	Meta                  *Metadata
@@ -424,6 +424,9 @@ func Bake(b *scenemodel.Built, o Options) (*Result, error) {
 			albedo[page][k] = img
 			if o.Normal || o.Depth {
 				n, d := spritesheet.CompanionCell(b, &cam, img, center.Add(s.shift), radius, o.W, o.H, true, o.Normal, o.Depth)
+				if d != nil {
+					mediatexdelight.ImpostorDepthStraight(d)
+				}
 				normal[page][k], depth[page][k] = n, d
 			}
 		}

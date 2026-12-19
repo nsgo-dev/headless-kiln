@@ -353,6 +353,7 @@ func (a *App) runOctahedralImpostor(
 				normalCells[i] = nImg
 			}
 			if wantDepth {
+				mediatexdelight.ImpostorDepthStraight(dImg)
 				depthCells[i] = dImg
 			}
 		}
@@ -390,7 +391,7 @@ func (a *App) runOctahedralImpostor(
 	}
 	if depthAtlas != nil {
 		depthPath = filepath.Join(outDir, "depth.png")
-		if err := mediaexr.WritePNG(depthPath, depthAtlas); err != nil {
+		if err := mediaexr.WritePNG(depthPath, mediatexdelight.StraightView(depthAtlas)); err != nil {
 			return err
 		}
 	}

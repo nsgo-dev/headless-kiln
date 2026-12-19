@@ -78,12 +78,17 @@ func (r *Result) Write(dir string, wo WriteOptions) ([]string, error) {
 	}
 	m.Atlas.Albedo, m.Atlas.Normal, m.Atlas.Depth, m.Atlas.KTX2 = nil, nil, nil, nil
 	for _, set := range []struct {
-		kind  string
-		pages []*image.RGBA
-		names *[]string
-		srgb  bool
-	}{{"albedo", r.Albedo, &m.Atlas.Albedo, true}, {"normal", r.Normal, &m.Atlas.Normal, false}, {"depth", r.Depth, &m.Atlas.Depth, false}} {
-		for p, img := range set.pages {
+		kind     string
+		pages    []*image.RGBA
+		names    *[]string
+		srgb     bool
+		straight bool
+	}{{"albedo", r.Albedo, &m.Atlas.Albedo, true, false}, {"normal", r.Normal, &m.Atlas.Normal, false, false}, {"depth", r.Depth, &m.Atlas.Depth, false, true}} {
+		for p, page := range set.pages {
+			var img image.Image = page
+			if set.straight {
+				img = mediatexdelight.StraightView(page)
+			}
 			name := pageName(set.kind, p) + ".png"
 			if err := put(name, func(path string) error { return mediaexr.WritePNG(path, img) }); err != nil {
 				return written, err
