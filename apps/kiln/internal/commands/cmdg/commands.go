@@ -9,6 +9,7 @@ var Commands = []*clikit.Command{
 	GlassworksCommand,
 	GlbbudgetCommand,
 	GlbtexCommand,
+	GltfcheckCommand,
 	GrassCommand,
 	GraveyardCommand,
 	GreenhouseCommand,
