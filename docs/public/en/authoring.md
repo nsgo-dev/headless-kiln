@@ -3114,6 +3114,22 @@ kiln spriteslice -in props.png -o sprites/props.json -min-area 64 -merge-gap 6
 - Every frame stays where it is on the sheet, listed as trimmed from one cell all frames share, with its anchor on the cell's pivot. `bottom-center` anchors each frame under the middle of its lowest pixels, which a weapon held out does not move; `baseline` lowers that anchor to the bottom of the frame's row, so a jump keeps its height above the ground; `centroid` takes the alpha-weighted centre, for effects.
 - `-overlay` writes the sheet with each frame's box in its row's colour and its anchor marked, to check the slicing before importing it.
 
+### Rotating pixel art
+
+`kiln rotsprite` rotates pixel art by any angle with RotSprite, the method Aseprite uses. It adds no blur, as bilinear filtering does, and fewer jaggies than nearest-neighbour. Every output pixel is a colour of the input or transparent.
+
+```sh
+kiln rotsprite ship.png -angle 30 -o ship-30.png
+kiln rotsprite ship.png -angles 0:360:22.5 -columns 8 -o sprites/ship-dirs.png
+kiln rotsprite sword.png -angles 0,45,90,135 -pivot 3,28 -crop -o sprites/swing.png
+```
+
+- The sprite is enlarged 8 times with three passes of Scale2x, rotated with nearest-neighbour sampling, and shrunk back with one sample per 8x8 block. The sample's place in the block is chosen once per rotation, as the place where most blocks show their commonest colour, so one-pixel lines and outlines keep their width. Multiples of 90 degrees move pixels exactly, and 360 degrees returns the input.
+- Positive angles turn counter-clockwise on screen. `-pivot x,y` sets the centre of rotation in pixels from the image's top left corner; the default is its centre, `w/2,h/2`.
+- The canvas grows to hold the rotated sprite unless `-crop` keeps the input's size. Fully transparent pixels count as one colour, and partly transparent pixels are kept as colours of their own, never blended.
+- `-angles` takes `start:stop:step`, with the stop left out, or a list. It writes a sheet with one cell per angle, `-columns` to a row, every cell the same size with the pivot at the same place. A JSON file beside it (`-meta`, default the sheet's name with `.json`) lists each frame's angle and rectangle, the cell's pivot, and where the cell lies on the input's canvas.
+- `-tolerance` lets opaque colours that differ by up to that much per channel match while enlarging, for art with near-duplicate shades. Inputs are limited to 512x512 pixels.
+
 ### Stacked sprites
 
 `kiln spritestack` cuts a model into the layers of a stacked sprite, the pseudo-3D of SpriteStack.io and of GameMaker, Godot and Unity top-down games: the game draws a model's top-down cross-sections from the bottom up, each turned by the object's angle about the same pivot and a pixel above the one below, so turning one angle turns a solid-looking object without a sheet per direction.
