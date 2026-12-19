@@ -111,7 +111,7 @@ func Load(file, level string) (*Source, error) {
 	return s, nil
 }
 
-// The LDtk fields NSGo Game's loader does not keep: IntGrid layers' values (it turns them into collision flags; tilemap.buildLDtkLevel) and tiles' enum tags.
+// The LDtk fields NSGo Game's loader does not keep: IntGrid layers' values (it turns them into collision flags; tilemap.buildLDtkLevel, https://github.com/nsgo-dev/nsgo-game/issues/4126) and tiles' enum tags (https://github.com/nsgo-dev/nsgo-game/issues/4125).
 type ldtkSide struct {
 	Defs struct {
 		Tilesets []struct {
@@ -205,7 +205,7 @@ func (s *Source) readLDtk(data []byte, level string) error {
 	return nil
 }
 
-// tiledTileClasses are the tiles of a Tiled tileset with their class, which NSGo Game's Tiled loader reads but does not keep (tilemap.tiledTile).
+// tiledTileClasses are the tiles of a Tiled tileset with their class, which NSGo Game's Tiled loader reads but does not keep (tilemap.tiledTile, https://github.com/nsgo-dev/nsgo-game/issues/4125).
 type tiledTileClasses struct {
 	FirstGID uint32 `json:"firstgid" xml:"firstgid,attr"`
 	Source   string `json:"source" xml:"source,attr"`
