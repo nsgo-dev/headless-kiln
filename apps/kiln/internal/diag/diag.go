@@ -224,6 +224,9 @@ const (
 	CodeSculptShapeSelfIntersect  = "sculpt-shape-self-intersect"
 	CodeSculptShapeDropped        = "sculpt-shape-dropped"
 
+	// lip sync
+	CodeLipUnreadText = "lip-unread-text"
+
 	// shape key sets
 	CodeShapeSetMissing   = "shape-set-missing"
 	CodeShapeSetMisnamed  = "shape-set-misnamed"
