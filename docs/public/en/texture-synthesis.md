@@ -49,7 +49,7 @@ kiln texsynth -mode stochastic -in rocks_tile.png -companion normal=rocks_tile_n
 - With `-decorrelate`, the default, each map is remapped along its principal colour axes, as the papers do, so blending its channels independently does not produce colours the map never had.
 - Import T and the LUT as linear data, not sRGB: T with repeat wrapping and mipmaps, the LUT without mipmaps. The shaders decode an sRGB base map (`-srgb`) after the lookup.
 - The LUT is not prefiltered per mip level as Deliot and Heitz's is, so at a distance the texture's contrast drifts toward its median colour.
-- NSGo Game uploads textures at 8 bits per channel, so there T keeps 256 levels even from a 16-bit PNG.
+- NSGo Game uploads textures at 8 bits per channel, so there T keeps 256 levels even from a 16-bit PNG ([nsgo-game#4118](https://github.com/nsgo-dev/nsgo-game/issues/4118)).
 - Alpha is ignored.
 
 Kiln's tests compile the WGSL shader with NSGo Game and, where glslang is installed, the GLSL, Godot and HLSL code with its GLSL and HLSL front ends; Unity, Unreal and Godot themselves do not compile them in CI.

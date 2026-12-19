@@ -115,7 +115,7 @@ func TestLDtkMatchesTMX(t *testing.T) {
 			}
 		}
 		if m.Unit != 1 {
-			// NSGo Game's LDtk loader maps IntGrid cells onto the level's cells whatever the layer's grid size, so it misplaces the half-tile cells of a wang-corner map.
+			// NSGo Game's LDtk loader maps IntGrid cells onto the level's cells whatever the layer's grid size, so it misplaces the half-tile cells of a wang-corner map (https://github.com/nsgo-dev/nsgo-game/issues/4119).
 			continue
 		}
 		// The TMX's collision rectangles cover exactly the cells the project's IntGrid makes solid.
