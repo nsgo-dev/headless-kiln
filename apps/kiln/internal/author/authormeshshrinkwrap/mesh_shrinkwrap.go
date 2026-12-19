@@ -40,6 +40,8 @@ type MeshShrinkwrapOptions struct {
 	TargetPath string
 	// HeightmapPath is the path to a PNG terrain heightmap (mutually exclusive with TargetPath).
 	HeightmapPath string
+	// Heightmap is a decoded heightmap that ShrinkwrapMeshGLB uses instead of reading HeightmapPath; an elevation grid from sceneterraingen.LoadTerrainHeightmap is sampled at full precision.
+	Heightmap image.Image
 	// Method selects the wrap strategy: "nearest" (default for GLB target) or "project" (default for heightmap).
 	Method string
 	// Axis selects the projection axis ("x", "y", or "z", default "y") for project mode.
@@ -51,6 +53,8 @@ type MeshShrinkwrapOptions struct {
 	PreserveHeight bool
 	// TerrainSize is the world XZ extent of the heightmap in metres (0 fits to source mesh XZ bounds).
 	TerrainSize float64
+	// TerrainSizeZ is the heightmap's Z extent in metres when it differs from TerrainSize (0 uses TerrainSize).
+	TerrainSizeZ float64
 	// TerrainHeight is the peak vertical elevation in metres for heightmap value 1.0 (default 1.0).
 	TerrainHeight float64
 	// Strength blends between the original and wrapped vertex position in [0, 1] (default 1.0).
@@ -146,6 +150,9 @@ func mshwNormalizeOptions(o *MeshShrinkwrapOptions, isHeightmap bool) error {
 	if !mshwIsFiniteFloat(o.TerrainSize) || o.TerrainSize < 0 {
 		return fmt.Errorf("meshshrinkwrap: terrain-size must be finite and >= 0, got %v", o.TerrainSize)
 	}
+	if !mshwIsFiniteFloat(o.TerrainSizeZ) || o.TerrainSizeZ < 0 {
+		return fmt.Errorf("meshshrinkwrap: terrain size along Z must be finite and >= 0, got %v", o.TerrainSizeZ)
+	}
 	if !mshwIsFiniteFloat(o.TerrainHeight) {
 		return fmt.Errorf("meshshrinkwrap: terrain-height must be finite, got %v", o.TerrainHeight)
 	}
@@ -167,7 +174,7 @@ type mshwPartRef struct {
 
 // ShrinkwrapMeshBuilt wraps all visible drawable parts in source in place onto
 // either a target Built scene surface (using exact point-to-triangle BVH queries
-// or Möller-Trumbore ray-triangle projection) or a PNG heightmap image.
+// or Möller-Trumbore ray-triangle projection) or a heightmap image.
 // Exactly one of target and heightImg must be non-nil.
 func ShrinkwrapMeshBuilt(source *scenemodel.Built, target *scenemodel.Built, heightImg image.Image, opts MeshShrinkwrapOptions) (MeshShrinkwrapReport, error) {
 	if source == nil {
@@ -363,7 +370,7 @@ func ShrinkwrapMeshGLB(inPath, outPath string, opts MeshShrinkwrapOptions) (Mesh
 	}
 
 	hasTarget := strings.TrimSpace(opts.TargetPath) != ""
-	hasHeightmap := strings.TrimSpace(opts.HeightmapPath) != ""
+	hasHeightmap := strings.TrimSpace(opts.HeightmapPath) != "" || opts.Heightmap != nil
 	if hasTarget && hasHeightmap {
 		return MeshShrinkwrapReport{}, errors.New("meshshrinkwrap: -target and -heightmap are mutually exclusive")
 	}
@@ -389,6 +396,8 @@ func ShrinkwrapMeshGLB(inPath, outPath string, opts MeshShrinkwrapOptions) (Mesh
 			return MeshShrinkwrapReport{}, err
 		}
 		tgtBuilt = tgtSc.Built
+	} else if opts.Heightmap != nil {
+		heightImg = opts.Heightmap
 	} else {
 		img, err := mshwLoadPNG(opts.HeightmapPath)
 		if err != nil {
@@ -434,6 +443,9 @@ func mshwSampleHeightmapTarget(orig [3]float64, grid []float64, w, h int, initMi
 		half := opts.TerrainSize * 0.5
 		u = (orig[0] + half) / opts.TerrainSize
 		v = (orig[2] + half) / opts.TerrainSize
+		if opts.TerrainSizeZ > 0 {
+			v = (orig[2] + opts.TerrainSizeZ*0.5) / opts.TerrainSizeZ
+		}
 	} else {
 		spanX := initMax[0] - initMin[0]
 		spanZ := initMax[2] - initMin[2]
@@ -475,6 +487,14 @@ func mshwExtractLumaGrid(img image.Image) ([]float64, int, int) {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	grid := make([]float64, w*h)
+	if src, ok := img.(interface{ NormalizedAt(x, y int) float64 }); ok {
+		for y := range h {
+			for x := range w {
+				grid[y*w+x] = src.NormalizedAt(b.Min.X+x, b.Min.Y+y)
+			}
+		}
+		return grid, w, h
+	}
 	const inv65535 = 1.0 / 65535.0
 	for y := range h {
 		row := y * w

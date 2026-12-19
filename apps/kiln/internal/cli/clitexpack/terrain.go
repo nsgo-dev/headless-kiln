@@ -332,18 +332,9 @@ func loadTerrainHeightmap(fs *flag.FlagSet, path, resFlag string, height, sizeX,
 	if path == "" {
 		return nil, nil, clicore.Usagef("-heightmap-res needs -heightmap")
 	}
-	var cols, rows int
-	if resFlag != "" {
-		var err error
-		if cols, rows, err = parseTerrainRes(resFlag); err != nil {
-			return nil, nil, clicore.Usagef("-heightmap-res: %v", err)
-		}
-		if cols <= 0 || rows <= 0 {
-			return nil, nil, clicore.Usagef("-heightmap-res must be positive, got %q", resFlag)
-		}
-		if ext := strings.ToLower(filepath.Ext(path)); ext != ".r16" && ext != ".raw" && ext != ".r32" {
-			return nil, nil, clicore.Usagef("-heightmap-res applies to .r16, .raw and .r32 heightmaps, not %s", ext)
-		}
+	cols, rows, err := sceneterraingen.ParseTerrainHeightmapRes(path, resFlag)
+	if err != nil {
+		return nil, nil, clicore.Usagef("%v", err)
 	}
 	img, src, err := sceneterraingen.LoadTerrainHeightmap(path, cols, rows)
 	if err != nil {

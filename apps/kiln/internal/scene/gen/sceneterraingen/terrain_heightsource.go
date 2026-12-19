@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/dem"
@@ -65,13 +66,50 @@ func (g *terrainHeightGrid) At(x, y int) color.Color {
 	return color.Gray16{Y: uint16(math.Round(g.norm[y*g.cols+x] * 65535))}
 }
 
+// NormalizedAt returns the sample at x, y in [0, 1] at full precision, which other heightmap readers prefer to the 16-bit gray of At.
+func (g *terrainHeightGrid) NormalizedAt(x, y int) float64 {
+	return g.norm[y*g.cols+x]
+}
+
+// IsTerrainHeightmapGrid reports whether LoadTerrainHeightmap reads path as an elevation grid rather than an image.
+func IsTerrainHeightmapGrid(path string) bool {
+	ext := strings.ToLower(filepath.Ext(path))
+	for _, e := range TerrainHeightmapExtensions {
+		if e == ext {
+			return true
+		}
+	}
+	return false
+}
+
+// ParseTerrainHeightmapRes parses a -heightmap-res value, `C` or `CxR`, for the heightmap at path into the cols and rows LoadTerrainHeightmap takes; an empty value gives zero, a square RAW file.
+func ParseTerrainHeightmapRes(path, res string) (cols, rows int, err error) {
+	if res == "" {
+		return 0, 0, nil
+	}
+	s := strings.TrimSpace(strings.ToLower(res))
+	a, b, ok := strings.Cut(s, "x")
+	if !ok {
+		b = a
+	}
+	cols, err1 := strconv.Atoi(strings.TrimSpace(a))
+	rows, err2 := strconv.Atoi(strings.TrimSpace(b))
+	if err1 != nil || err2 != nil {
+		return 0, 0, fmt.Errorf("-heightmap-res: want N or NxN with integers, got %q", s)
+	}
+	if cols <= 0 || rows <= 0 {
+		return 0, 0, fmt.Errorf("-heightmap-res must be positive, got %q", res)
+	}
+	if ext := strings.ToLower(filepath.Ext(path)); ext != ".r16" && ext != ".raw" && ext != ".r32" {
+		return 0, 0, fmt.Errorf("-heightmap-res applies to .r16, .raw and .r32 heightmaps, not %s", ext)
+	}
+	return cols, rows, nil
+}
+
 // LoadTerrainHeightmap reads a heightmap: an elevation grid when its extension is one of TerrainHeightmapExtensions, otherwise an 8- or 16-bit image such as a PNG, for which the source is nil. cols and rows give a RAW file's size; zero reads it as a square.
 func LoadTerrainHeightmap(path string, cols, rows int) (image.Image, *TerrainHeightSource, error) {
 	ext := strings.ToLower(filepath.Ext(path))
-	isGrid := false
-	for _, e := range TerrainHeightmapExtensions {
-		isGrid = isGrid || e == ext
-	}
+	isGrid := IsTerrainHeightmapGrid(path)
 	raw := ext == ".r16" || ext == ".raw" || ext == ".r32"
 	if (cols != 0 || rows != 0) && !raw {
 		return nil, nil, fmt.Errorf("terrain: heightmap %s: a size applies only to .r16, .raw and .r32 files", path)

@@ -3,11 +3,13 @@ package meshgr
 import (
 	"flag"
 	"fmt"
+	"image"
 	"math"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
 var MeshgridCommand = &clikit.Command{
@@ -19,6 +21,8 @@ var MeshgridCommand = &clikit.Command{
 type mgrdResult struct {
 	clikit.Result
 	authorcrowd.MeshGridReport
+	// HeightmapSource describes a -heightmap read as an elevation grid.
+	HeightmapSource *sceneterraingen.TerrainHeightSource `json:"heightmapSource,omitempty"`
 }
 
 func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -30,6 +34,7 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		segsX         int
 		segsZ         int
 		heightmapPath string
+		heightmapRes  string
 		heightScale   float64
 		baseY         float64
 		uvTileU       float64
@@ -45,7 +50,8 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", defaults.Depth, "grid world Z `depth` centered at 0 (> 0)")
 	fs.IntVar(&segsX, "segs-x", defaults.SegsX, "quad subdivisions along X in [1, 512]")
 	fs.IntVar(&segsZ, "segs-z", defaults.SegsZ, "quad subdivisions along Z in [1, 512]")
-	fs.StringVar(&heightmapPath, "heightmap", "", "optional PNG/JPEG heightmap `file` for vertical displacement")
+	fs.StringVar(&heightmapPath, "heightmap", "", "optional heightmap `file` for vertical displacement: 8/16-bit PNG or JPEG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -height-scale, -width and -depth unless given")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or `CxR` of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.Float64Var(&heightScale, "height-scale", defaults.HeightScale, "maximum vertical displacement `metres` when -heightmap is set (>= 0)")
 	fs.Float64Var(&baseY, "base-y", defaults.BaseY, "base elevation offset in `metres`")
 	fs.Float64Var(&uvTileU, "uv-tile-u", defaults.UVTileU, "UV repeat count along U (> 0)")
@@ -91,12 +97,42 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-skirt must be finite and >= 0, got %v", skirtDepth)
 		}
 
+		heightmapPath = strings.TrimSpace(heightmapPath)
+		var heightSource *sceneterraingen.TerrainHeightSource
+		var heightmap image.Image
+		if heightmapRes != "" || sceneterraingen.IsTerrainHeightmapGrid(heightmapPath) {
+			if heightmapPath == "" {
+				return clikit.Usagef("-heightmap-res needs -heightmap")
+			}
+			cols, rows, err := sceneterraingen.ParseTerrainHeightmapRes(heightmapPath, heightmapRes)
+			if err != nil {
+				return clikit.Usagef("%v", err)
+			}
+			if heightmap, heightSource, err = sceneterraingen.LoadTerrainHeightmap(heightmapPath, cols, rows); err != nil {
+				return err
+			}
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			if r := heightSource.Relief(); r > 0 && !set["height-scale"] {
+				heightScale = r
+			}
+			if x, z, ok := heightSource.Footprint(); ok && heightSource.Metric {
+				if !set["width"] {
+					width = x
+				}
+				if !set["depth"] {
+					depth = z
+				}
+			}
+		}
+
 		opts := authorcrowd.MeshGridOptions{
 			Width:         width,
 			Depth:         depth,
 			SegsX:         segsX,
 			SegsZ:         segsZ,
-			HeightmapPath: strings.TrimSpace(heightmapPath),
+			HeightmapPath: heightmapPath,
+			Heightmap:     heightmap,
 			HeightScale:   heightScale,
 			BaseY:         baseY,
 			UVTileU:       uvTileU,
@@ -112,8 +148,9 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mgrdResult{
-			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "meshgrid"},
-			MeshGridReport: rep,
+			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshgrid"},
+			MeshGridReport:  rep,
+			HeightmapSource: heightSource,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d grid, %.4gx%.4gm, %d verts, %d tris, skirt=%d tris, y=[%.4g..%.4g])\n",
