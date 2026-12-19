@@ -19,7 +19,7 @@ import (
 // TestClipQuadruped rigs autorig's test dog with the quadruped template and generates its trot, a gait picked by speed and its idle with kiln clip quadruped: the roles are guessed from the template's bone names, the paws stay planted, each paw marks a footstep a cycle into the written clip, and a bad gait or auto without a speed is a usage error.
 func TestClipQuadruped(t *testing.T) {
 	dir := t.TempDir()
-	rig, _ := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "dog.obj"), "-template", "quadruped")
+	rig, _ := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "dog.obj"), "-template", "quadruped")
 	run := func(args ...string) clispatial.ClipResult {
 		t.Helper()
 		code, st, stderr := clitest1.RunCapture(t, append(append([]string{"clip", "quadruped"}, args...), "-o", rig, "-json", rig)...)

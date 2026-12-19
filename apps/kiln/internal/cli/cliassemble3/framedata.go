@@ -19,8 +19,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/framedata"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
 var FramedataCommand = &cliassemble2.Command{

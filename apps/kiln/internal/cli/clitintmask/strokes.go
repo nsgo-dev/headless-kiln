@@ -14,11 +14,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/strokes"
 )
 
 // strokesCommand renders Grease Pencil-style 2D stroke animation into a flipbook.

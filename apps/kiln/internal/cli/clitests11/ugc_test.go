@@ -46,7 +46,7 @@ func runUGC(t *testing.T, args ...string) (clirestored.UgcResult, string) {
 // TestUGCRoblox turns kiln rig's humanoid into an R15 avatar: its joints renamed and folded into the 15 parts under Root and HumanoidRootNode, the 19 _Att meshes on their parts, written in studs, and the same file each run.
 func TestUGCRoblox(t *testing.T) {
 	dir := t.TempDir()
-	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "human.obj"))
+	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "human.obj"))
 	check, _ := runUGC(t, rigged, "-platform", "roblox")
 	if check.Passed || ugcRule(t, check.UGCReport, "r15_bones").Status != authorglb.UGCFail || !ugcRule(t, check.UGCReport, "r15_bones").Fixable {
 		t.Fatalf("the rig passed as R15: %+v", check.Rules)
@@ -156,7 +156,7 @@ func TestUGCRoblox(t *testing.T) {
 // TestUGCVRChat ranks kiln rig's I-posed humanoid, and the fix turns it into a T-pose and gives its viseme_ shapes the vrc.v_ names VRChat's Auto Detect finds, written as FBX.
 func TestUGCVRChat(t *testing.T) {
 	dir := t.TempDir()
-	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "ipose.obj"))
+	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "ipose.obj"))
 	shaped := filepath.Join(dir, "shaped.glb")
 	if code, st, stderr := clitest1.RunCapture(t, "mesh", rigged, "-add-shapes", "visemes", "-o", shaped, "-json"); code != clicore.ExitOK {
 		t.Fatalf("mesh -add-shapes: exit %d\n%s\n%s", code, st, stderr)
@@ -254,7 +254,7 @@ func withCageNodes(t *testing.T, path, inner, outer string) []byte {
 // TestUGCRobloxClothing names a layered accessory's loosely named cages after its render mesh, as Roblox requires, and binds it to the R15 rig.
 func TestUGCRobloxClothing(t *testing.T) {
 	dir := t.TempDir()
-	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "human.obj"))
+	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "human.obj"))
 	in := filepath.Join(dir, "shirt.glb")
 	if err := os.WriteFile(in, withCageNodes(t, rigged, "inner cage", "Outer_Cage"), 0o644); err != nil {
 		t.Fatal(err)

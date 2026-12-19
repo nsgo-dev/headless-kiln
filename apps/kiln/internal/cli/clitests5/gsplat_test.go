@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliuv"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gsplat"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/gsplat"
 )
 
 // writeTestSplats writes a ball of opaque splats and one faint floater far off as an INRIA .ply.

@@ -26,9 +26,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
 // cutoutSpine is the part of a Spine 4 skeleton JSON the cutout writes.

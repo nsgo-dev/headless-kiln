@@ -41,7 +41,7 @@ func loadSprings(t *testing.T, path string) *anim3d.SpringBones {
 // TestRigSpringBones rigs the clothed figure with chains: the output carries one VRMC_springBone spring per chain, which NSGo Game loads, its hair kept out of the head and chest and its skirt out of the legs, and no joint that swings starts inside a collider; kiln mesh keeps the springs when it rewrites the model, as a LOD chain too.
 func TestRigSpringBones(t *testing.T) {
 	dir := t.TempDir()
-	out, rr := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
+	out, rr := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
 	if len(rr.SpringBones) == 0 {
 		t.Fatal("the rig report has no springBones")
 	}
@@ -118,7 +118,7 @@ func TestRigSpringBones(t *testing.T) {
 // TestVRM exports the clothed figure, rigged with chains and given ARKit and viseme shapes, as a VRM 1.0 avatar: every required human bone maps to the joint named for it, the preset expressions bind the shapes they fall back to, the springs and MToon materials are there, the arms stand level in a T-pose with the mesh following and few triangles torn, -pose rest warns that it keeps them off it, and NSGo Game loads the file and its springs.
 func TestVRM(t *testing.T) {
 	dir := t.TempDir()
-	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
+	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
 	shaped := filepath.Join(dir, "shaped.glb")
 	if code, st, stderr := clitest1.RunCapture(t, "mesh", rigged, "-add-shapes", "arkit,visemes", "-o", shaped, "-json"); code != clicore.ExitOK {
 		t.Fatalf("mesh -add-shapes: exit %d\n%s\n%s", code, st, stderr)

@@ -5,7 +5,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshopt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/meshopt"
 )
 
 const (

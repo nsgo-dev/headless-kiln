@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/importsettings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 )
 

@@ -32,7 +32,7 @@ var (
 func aofRig(t *testing.T) (dir, rig string) {
 	t.Helper()
 	dir = t.TempDir()
-	rig, _ = clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"))
+	rig, _ = clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"))
 	if code, r := clitest3.ClipOn(t, rig, "idle", "-springs", "off"); code != clicore.ExitOK {
 		t.Fatalf("clip idle: exit %d %s", code, r.Error)
 	}

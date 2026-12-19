@@ -9,12 +9,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/aseprite"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/aseprite"
 )
 
 func asepriteFixture(t *testing.T, name string) *aseprite.File {
 	t.Helper()
-	data, err := os.ReadFile("../aseprite/testdata/" + name)
+	data, err := os.ReadFile("../../formats/aseprite/testdata/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}

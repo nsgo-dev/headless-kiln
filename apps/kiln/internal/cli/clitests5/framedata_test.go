@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/framedata"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
 )
 
 // framedataRig makes the skinned template's rig with a one-second right attack whose hit_start and hit_end bound 0.3 to 0.5 s and iframe_start and iframe_end 0.1 to 0.2 s, and a jab that keeps only the hit event kiln clip attack writes, and returns the directory and the rig.

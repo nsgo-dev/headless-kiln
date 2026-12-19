@@ -9,7 +9,7 @@ import (
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fontatlas"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/fontatlas"
 )
 
 // Font is one parsed font of a fallback chain, with its metrics in ems.

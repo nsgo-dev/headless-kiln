@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallax"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/parallax"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 )
 

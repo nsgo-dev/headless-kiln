@@ -7,7 +7,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
 )
 
 // V3 is a point or direction in the body's world: Y up, the character facing +Z with its left toward +X.

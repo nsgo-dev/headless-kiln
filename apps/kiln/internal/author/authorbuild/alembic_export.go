@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/alembic"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormorph"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/alembic"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"

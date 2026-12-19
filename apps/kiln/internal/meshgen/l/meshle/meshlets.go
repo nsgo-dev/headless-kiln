@@ -7,7 +7,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshopt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/meshopt"
 )
 
 var MeshletsCommand = &clikit.Command{

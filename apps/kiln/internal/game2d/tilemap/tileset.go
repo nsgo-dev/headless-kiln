@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/tileset"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
 )
 
 // Tileset is a tile sheet with the neighbourhood each tile is drawn for, read from the metadata kiln tileset writes beside its sheet or from a Tiled tileset with a wangset.

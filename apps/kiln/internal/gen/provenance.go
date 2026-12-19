@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/importsettings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
 )
 
 // ProvenanceSuffix is appended to a generated file's name for its provenance sidecar.
