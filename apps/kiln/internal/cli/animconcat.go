@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animconcatCommand = &command{
@@ -19,7 +18,7 @@ var animconcatCommand = &command{
 
 type acncResult struct {
 	result
-	*anim.AnimConcatReport
+	*animslice.AnimConcatReport
 }
 
 func acncDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -74,7 +73,7 @@ func acncDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ConcatAnimGLB(in, out, anim.AnimConcatOptions{
+		rep, err := animslice.ConcatAnimGLB(in, out, animslice.AnimConcatOptions{
 			Clips:    clips,
 			OutName:  outName,
 			BlendSec: blendSec,

@@ -2,13 +2,12 @@ package cli
 
 import (
 	"bytes"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 // writeShotScene writes a scene with a camera and a box, and returns its path.
@@ -43,7 +42,7 @@ func TestCamTrackLensAndExportCameras(t *testing.T) {
 	}
 	var ct camTrackResult
 	decodeOne(t, stdout, &ct)
-	if ct.FocalLength != 50 || ct.Lens != anim.LensPath(cut) {
+	if ct.FocalLength != 50 || ct.Lens != animimport.LensPath(cut) {
 		t.Fatalf("camtrack result %+v, want focal length 50 and the lens sidecar", ct)
 	}
 	yaml, err := os.ReadFile(cut)
@@ -53,8 +52,8 @@ func TestCamTrackLensAndExportCameras(t *testing.T) {
 	if !bytes.Contains(yaml, []byte("focalLength: 50")) || bytes.Contains(yaml, []byte("fov:")) {
 		t.Errorf("cutscene keys no 50 mm focalLength or still a fov:\n%s", yaml)
 	}
-	lens, err := anim.ReadLens(cut)
-	if err != nil || lens["cam"] != (anim.Lens{FocusTarget: "hero", FStop: 2.8}) {
+	lens, err := animimport.ReadLens(cut)
+	if err != nil || lens["cam"] != (animimport.Lens{FocusTarget: "hero", FStop: 2.8}) {
 		t.Fatalf("lens sidecar %v %v", lens, err)
 	}
 

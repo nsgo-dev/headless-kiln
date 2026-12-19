@@ -3,13 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 type syncSidecar struct {
@@ -75,7 +74,7 @@ func TestClipEventsSyncMarkers(t *testing.T) {
 		}
 		feet := map[string]int{}
 		for i, m := range s.SyncMarkers {
-			want := map[string]string{"footstep_l": anim.SyncMarkerLeft, "footstep_r": anim.SyncMarkerRight}[steps.Events.Events[i].Name]
+			want := map[string]string{"footstep_l": animimport.SyncMarkerLeft, "footstep_r": animimport.SyncMarkerRight}[steps.Events.Events[i].Name]
 			if m.Name != want || math.Abs(m.Time-steps.Events.Events[i].Time) > 1e-4 {
 				t.Errorf("%s: marker %d is %+v, want %s at %g", s.Name, i, m, want, steps.Events.Events[i].Time)
 			}
@@ -85,7 +84,7 @@ func TestClipEventsSyncMarkers(t *testing.T) {
 			feet[m.Name]++
 			phase[s.Name+m.Name] = m.Phase
 		}
-		if feet[anim.SyncMarkerLeft] != n || feet[anim.SyncMarkerRight] != n {
+		if feet[animimport.SyncMarkerLeft] != n || feet[animimport.SyncMarkerRight] != n {
 			t.Errorf("%s: %v markers per foot, want %d each", s.Name, feet, n)
 		}
 		total += len(s.SyncMarkers)
@@ -96,12 +95,12 @@ func TestClipEventsSyncMarkers(t *testing.T) {
 	if res.SyncMarkers == nil || *res.SyncMarkers != total {
 		t.Errorf("report counts %v sync markers, want %d", res.SyncMarkers, total)
 	}
-	for _, foot := range []string{anim.SyncMarkerLeft, anim.SyncMarkerRight} {
+	for _, foot := range []string{animimport.SyncMarkerLeft, animimport.SyncMarkerRight} {
 		if w, r := phase["walk"+foot], phase["run"+foot]; math.Abs(w-r) > 0.05 {
 			t.Errorf("%s: walk phase %g, run phase %g, want them in phase", foot, w, r)
 		}
 	}
-	if p := phase["walk"+anim.SyncMarkerRight]; math.Abs(p-0.5) > 0.1 {
+	if p := phase["walk"+animimport.SyncMarkerRight]; math.Abs(p-0.5) > 0.1 {
 		t.Errorf("right plant at phase %g, want about half a cycle after the left", p)
 	}
 

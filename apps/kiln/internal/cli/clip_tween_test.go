@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -106,11 +106,11 @@ func TestClipCurveCyclesAndEnvelopeCLI(t *testing.T) {
 	// 2. Curve -cycles repeat-offset -cycle-count 3.
 	repOff := clipRun(t, dir, "curve",
 		"-clip", "walk",
-		"-cycles", anim.CycleRepeatOffset,
+		"-cycles", animbvh.CycleRepeatOffset,
 		"-cycle-count", "3",
 		"-name", "walk_3x",
 	)
-	if repOff.FCurve == nil || repOff.FCurve.Cycles != anim.CycleRepeatOffset || repOff.FCurve.CycleCount != 3 {
+	if repOff.FCurve == nil || repOff.FCurve.Cycles != animbvh.CycleRepeatOffset || repOff.FCurve.CycleCount != 3 {
 		t.Fatalf("unexpected repeat-offset report: %+v", repOff.FCurve)
 	}
 	if math.Abs(repOff.FCurve.Duration-3*walkDur) > 1e-3 {
@@ -120,11 +120,11 @@ func TestClipCurveCyclesAndEnvelopeCLI(t *testing.T) {
 	// 3. Curve -cycles mirrored -cycle-count 2.
 	repMir := clipRun(t, dir, "curve",
 		"-clip", "walk",
-		"-cycles", anim.CycleMirrored,
+		"-cycles", animbvh.CycleMirrored,
 		"-cycle-count", "2",
 		"-name", "walk_pingpong",
 	)
-	if repMir.FCurve == nil || repMir.FCurve.Cycles != anim.CycleMirrored || repMir.FCurve.CycleCount != 2 {
+	if repMir.FCurve == nil || repMir.FCurve.Cycles != animbvh.CycleMirrored || repMir.FCurve.CycleCount != 2 {
 		t.Fatalf("unexpected mirrored report: %+v", repMir.FCurve)
 	}
 

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -21,7 +21,7 @@ var animmergeCommand = &command{
 type animmergeResult struct {
 	result
 	Output string `json:"output,omitempty"`
-	*anim.AnimMergeReport
+	*animslice.AnimMergeReport
 }
 
 func defineAnimMerge(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -79,19 +79,19 @@ func defineAnimMerge(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		sources := make([]anim.AnimMergeSource, 0, len(animPaths))
+		sources := make([]animslice.AnimMergeSource, 0, len(animPaths))
 		for _, p := range animPaths {
 			data, err := os.ReadFile(p)
 			if err != nil {
 				return fail(err)
 			}
-			sources = append(sources, anim.AnimMergeSource{
+			sources = append(sources, animslice.AnimMergeSource{
 				Name: p,
 				GLB:  data,
 			})
 		}
 
-		outGLB, rep, err := anim.MergeGLBAnimations(baseGLB, sources, anim.AnimMergeOptions{
+		outGLB, rep, err := animslice.MergeGLBAnimations(baseGLB, sources, animslice.AnimMergeOptions{
 			BaseFile:       basePath,
 			KeepBaseClips:  keepBaseClips,
 			RenameFromFile: renameFromFile,

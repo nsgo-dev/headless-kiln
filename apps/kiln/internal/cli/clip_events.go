@@ -12,15 +12,15 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func init() {
-	clipFlags[anim.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "feet", "map", "export", "curves", "sync-markers", "sync-group"}
-	clipFlags[anim.ClipBlend2D] = []string{"clips", "duration"}
+	clipFlags[animimport.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "feet", "map", "export", "curves", "sync-markers", "sync-group"}
+	clipFlags[animimport.ClipBlend2D] = []string{"clips", "duration"}
 }
 
 type clipEventsFlags struct {
@@ -71,7 +71,7 @@ func (f *clipEventsFlags) run(a *app, fs *flag.FlagSet, op, in, out, name, src, 
 		}
 	})
 
-	if op == anim.ClipEvents {
+	if op == animimport.ClipEvents {
 		return f.runEvents(a, in, out, name, src, mapFile, fps, shiftSet, outSet, asJSON)
 	}
 	return f.runBlend2D(a, in, out, name, clips, clipsSet, fps, dur, durSet, asJSON)
@@ -101,10 +101,10 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 		return usagef("clip events: -shift must be finite, got %g", f.shift)
 	}
 
-	var addSpecs []anim.ClipEventSpec
+	var addSpecs []animimport.ClipEventSpec
 	if strings.TrimSpace(f.add) != "" {
 		var err error
-		addSpecs, err = anim.ParseEventSpecs(f.add, fps)
+		addSpecs, err = animimport.ParseEventSpecs(f.add, fps)
 		if err != nil {
 			return usagef("clip events: %v", err)
 		}
@@ -129,7 +129,7 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 		}
 	}
 
-	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: anim.ClipEvents, Input: in}
+	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: animimport.ClipEvents, Input: in}
 	fail := func(err error) error {
 		doc.Error = err.Error()
 		return a.finish(asJSON, &doc, &doc.result)
@@ -152,7 +152,7 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}
 
-	an, rep, err := anim.EditClipEvents(model, anim.ClipEventsOptions{
+	an, rep, err := animimport.EditClipEvents(model, animimport.ClipEventsOptions{
 		Clip:          src,
 		Add:           addSpecs,
 		Remove:        removeNames,
@@ -189,7 +189,7 @@ func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, 
 	var outBytes []byte
 	var replaced []string
 	if name == src {
-		outBytes, err = anim.SetClipEventsGLB(glb, slices.IndexFunc(model.Animations, func(c gltf.Animation) bool { return c.Name == src }), an.Events)
+		outBytes, err = animimport.SetClipEventsGLB(glb, slices.IndexFunc(model.Animations, func(c gltf.Animation) bool { return c.Name == src }), an.Events)
 	} else {
 		an.Name = name
 		outBytes, replaced, err = scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
@@ -230,11 +230,11 @@ func (f *clipEventsFlags) runExport(a *app, in, out, src, mapFile string, fps in
 	if out == "" {
 		out = engineEventsPath(in, f.export)
 	}
-	if want := anim.EngineEventsExt(f.export); !strings.EqualFold(filepath.Ext(out), want) {
+	if want := animimport.EngineEventsExt(f.export); !strings.EqualFold(filepath.Ext(out), want) {
 		return usagef("-o %q must end with %s for -export %s", out, want, f.export)
 	}
 
-	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: anim.ClipEvents, Input: in, Clip: src}
+	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: animimport.ClipEvents, Input: in, Clip: src}
 	fail := func(err error) error {
 		doc.Error = err.Error()
 		return a.finish(asJSON, &doc, &doc.result)
@@ -262,14 +262,14 @@ func (f *clipEventsFlags) runExport(a *app, in, out, src, mapFile string, fps in
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}
-	clips, err := anim.EngineClipsFromGLTF(model)
+	clips, err := animimport.EngineClipsFromGLTF(model)
 	if err != nil {
 		return fail(err)
 	}
-	if err := anim.AttachRootMotionCurves(clips, curves); err != nil {
+	if err := animimport.AttachRootMotionCurves(clips, curves); err != nil {
 		return fail(err)
 	}
-	rate := anim.GLTFFrameRate(model)
+	rate := animimport.GLTFFrameRate(model)
 	if rate == 0 {
 		rate = float64(fps)
 	}
@@ -280,7 +280,7 @@ func (f *clipEventsFlags) runExport(a *app, in, out, src, mapFile string, fps in
 			if src != "" && clips[i].Name != src {
 				continue
 			}
-			s, err := anim.DetectSyncMarkers(model, i, int(min(240, max(1, rate))), bm, feet)
+			s, err := animimport.DetectSyncMarkers(model, i, int(min(240, max(1, rate))), bm, feet)
 			if err != nil {
 				return fail(fmt.Errorf("clip %q: sync markers: %w", clips[i].Name, err))
 			}
@@ -293,13 +293,13 @@ func (f *clipEventsFlags) runExport(a *app, in, out, src, mapFile string, fps in
 		doc.SyncMarkers = &markers
 	}
 	if src != "" {
-		i := slices.IndexFunc(clips, func(c anim.EngineClip) bool { return c.Name == src })
+		i := slices.IndexFunc(clips, func(c animimport.EngineClip) bool { return c.Name == src })
 		if i < 0 {
 			return fail(fmt.Errorf("the model has no clip %q", src))
 		}
 		clips = clips[i : i+1]
 	}
-	files, err := writeEngineEvents(f.export, clips, anim.EngineEventsOptions{Model: filepath.Base(in), FPS: rate}, out)
+	files, err := writeEngineEvents(f.export, clips, animimport.EngineEventsOptions{Model: filepath.Base(in), FPS: rate}, out)
 	if err != nil {
 		return fail(err)
 	}
@@ -322,7 +322,7 @@ func (f *clipEventsFlags) runBlend2D(a *app, in, out, name, clips string, clipsS
 	if !clipsSet || strings.TrimSpace(clips) == "" {
 		return usagef(`clip blend2d needs -clips, e.g. -clips "walk_fwd:0.5,walk_left:0.5"`)
 	}
-	inputs, err := anim.ParseBlend2DInputs(clips)
+	inputs, err := animimport.ParseBlend2DInputs(clips)
 	if err != nil {
 		return usagef("clip blend2d: %v", err)
 	}
@@ -345,7 +345,7 @@ func (f *clipEventsFlags) runBlend2D(a *app, in, out, name, clips string, clipsS
 		name = strings.Join(parts, "_")
 	}
 
-	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: anim.ClipBlend2D, Input: in}
+	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: animimport.ClipBlend2D, Input: in}
 	fail := func(err error) error {
 		doc.Error = err.Error()
 		return a.finish(asJSON, &doc, &doc.result)
@@ -360,7 +360,7 @@ func (f *clipEventsFlags) runBlend2D(a *app, in, out, name, clips string, clipsS
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}
 
-	an, rep, err := anim.BlendClips2D(model, anim.Blend2DOptions{
+	an, rep, err := animimport.BlendClips2D(model, animimport.Blend2DOptions{
 		Inputs:   inputs,
 		FPS:      fps,
 		Duration: dur,

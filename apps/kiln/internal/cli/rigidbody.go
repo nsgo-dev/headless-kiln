@@ -13,7 +13,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -28,20 +29,20 @@ var rigidbodyCommand = &command{
 
 type rigidbodyResult struct {
 	result
-	Input      string                   `json:"input"`
-	File       string                   `json:"file,omitempty"`
-	Bytes      int                      `json:"bytes,omitempty"`
-	Clip       string                   `json:"clip"`
-	FPS        int                      `json:"fps"`
-	Frames     int                      `json:"frames"`
-	Substeps   int                      `json:"substeps"`
-	Iterations int                      `json:"solverIterations"`
-	Keys       int                      `json:"keys"`
-	Active     int                      `json:"active"`
-	Passive    int                      `json:"passive"`
-	SettledAt  int                      `json:"settledAtFrame"`
-	Decimated  *anim.AnimDecimateReport `json:"decimated,omitempty"`
-	Bodies     []scene.RigidBodyReport  `json:"bodies"`
+	Input      string                             `json:"input"`
+	File       string                             `json:"file,omitempty"`
+	Bytes      int                                `json:"bytes,omitempty"`
+	Clip       string                             `json:"clip"`
+	FPS        int                                `json:"fps"`
+	Frames     int                                `json:"frames"`
+	Substeps   int                                `json:"substeps"`
+	Iterations int                                `json:"solverIterations"`
+	Keys       int                                `json:"keys"`
+	Active     int                                `json:"active"`
+	Passive    int                                `json:"passive"`
+	SettledAt  int                                `json:"settledAtFrame"`
+	Decimated  *animrootmotion.AnimDecimateReport `json:"decimated,omitempty"`
+	Bodies     []scene.RigidBodyReport            `json:"bodies"`
 	// Constraints, Broken and Breaks appear only when the world has constraints.
 	Constraints []scene.RigidConstraintReport `json:"constraints,omitempty"`
 	Broken      int                           `json:"broken,omitempty"`
@@ -363,7 +364,7 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 			doc.Bytes = len(glb)
 		}
 		if eventsFor != "" {
-			files, err := writeEngineEvents(eventsFor, anim.EngineClipsFromAnimations(anims), anim.EngineEventsOptions{Model: filepath.Base(out), FPS: float64(fps)}, engineEventsPath(out, eventsFor))
+			files, err := writeEngineEvents(eventsFor, animimport.EngineClipsFromAnimations(anims), animimport.EngineEventsOptions{Model: filepath.Base(out), FPS: float64(fps)}, engineEventsPath(out, eventsFor))
 			if err != nil {
 				return fail(err)
 			}
@@ -399,20 +400,20 @@ func defineRigidbody(a *app, fs *flag.FlagSet) func([]string) error {
 }
 
 // decimateRigidClip writes glb to out with the clip's keys thinned by anim.DecimateAnimGLB, which reads and writes files.
-func decimateRigidClip(glb []byte, out, clip string, posTol, rotTolDeg float64) (anim.AnimDecimateReport, error) {
+func decimateRigidClip(glb []byte, out, clip string, posTol, rotTolDeg float64) (animrootmotion.AnimDecimateReport, error) {
 	tmp, err := os.CreateTemp(filepath.Dir(out), ".rigidbody-*.glb")
 	if err != nil {
-		return anim.AnimDecimateReport{}, err
+		return animrootmotion.AnimDecimateReport{}, err
 	}
 	defer os.Remove(tmp.Name())
 	if _, err := tmp.Write(glb); err != nil {
 		tmp.Close()
-		return anim.AnimDecimateReport{}, err
+		return animrootmotion.AnimDecimateReport{}, err
 	}
 	if err := tmp.Close(); err != nil {
-		return anim.AnimDecimateReport{}, err
+		return animrootmotion.AnimDecimateReport{}, err
 	}
-	rep, err := anim.DecimateAnimGLB(tmp.Name(), out, anim.AnimDecimateOptions{
+	rep, err := animrootmotion.DecimateAnimGLB(tmp.Name(), out, animrootmotion.AnimDecimateOptions{
 		Clip:      clip,
 		PosTol:    posTol,
 		PosTolSet: true,

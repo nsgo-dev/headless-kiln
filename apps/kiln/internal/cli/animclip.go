@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -23,7 +23,7 @@ type animclipResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	*anim.AnimClipReport
+	*animslice.AnimClipReport
 }
 
 func defineAnimClip(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -80,7 +80,7 @@ func defineAnimClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(err)
 			}
-			rep, err := anim.ListGLBAnimClips(glb)
+			rep, err := animslice.ListGLBAnimClips(glb)
 			if err != nil {
 				return fail(err)
 			}
@@ -115,7 +115,7 @@ func defineAnimClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-end (%g) must be greater than -start (%g)", endSec, startSec)
 		}
 
-		var splits []anim.AnimSplitSpec
+		var splits []animslice.AnimSplitSpec
 		if strings.TrimSpace(splitSpec) != "" {
 			if visited["start"] || visited["end"] {
 				return usagef("-split cannot be combined with -start or -end")
@@ -124,7 +124,7 @@ func defineAnimClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-split cannot be combined with -rename")
 			}
 			var err error
-			splits, err = anim.ParseAnimSplitSpecs(splitSpec)
+			splits, err = animslice.ParseAnimSplitSpecs(splitSpec)
 			if err != nil {
 				return usagef("-split: %v", err)
 			}
@@ -140,7 +140,7 @@ func defineAnimClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		outGLB, rep, err := anim.ProcessGLBAnimClips(glb, anim.AnimClipOptions{
+		outGLB, rep, err := animslice.ProcessGLBAnimClips(glb, animslice.AnimClipOptions{
 			Clip:       clipName,
 			Split:      splits,
 			KeepSource: keepSource,

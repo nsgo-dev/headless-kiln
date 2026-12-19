@@ -3,12 +3,11 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"math"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animauditCommand = &command{
@@ -20,7 +19,7 @@ var animauditCommand = &command{
 
 type aaudResult struct {
 	result
-	*anim.AnimAuditReport
+	*animimport.AnimAuditReport
 }
 
 func aaudDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -33,8 +32,8 @@ func aaudDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to audit (default all clips)")
-	fs.IntVar(&maxKeys, "max-keys", anim.DefaultAnimAuditMaxKeys, "per-channel keyframe budget `threshold` before warning")
-	fs.Float64Var(&constantTol, "constant-tol", anim.DefaultAnimAuditConstantTol, "value `tolerance` for detecting constant/redundant channels")
+	fs.IntVar(&maxKeys, "max-keys", animimport.DefaultAnimAuditMaxKeys, "per-channel keyframe budget `threshold` before warning")
+	fs.Float64Var(&constantTol, "constant-tol", animimport.DefaultAnimAuditConstantTol, "value `tolerance` for detecting constant/redundant channels")
 	fs.BoolVar(&checkLoop, "check-loop", false, "warn when start/end loop seam exceeds 0.01 m or 2.0 deg")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero when the audit fails (for CI gating)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -62,7 +61,7 @@ func aaudDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.AuditAnimGLB(in, anim.AnimAuditOptions{
+		rep, err := animimport.AuditAnimGLB(in, animimport.AnimAuditOptions{
 			Clip:              clipName,
 			MaxKeysPerChannel: maxKeys,
 			ConstantTol:       constantTol,
@@ -90,7 +89,7 @@ func aaudDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func aaudPrintReport(a *app, rep anim.AnimAuditReport) {
+func aaudPrintReport(a *app, rep animimport.AnimAuditReport) {
 	if len(rep.Clips) > 0 {
 		tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "CLIP\tDURATION\tFPS\tCHANNELS\tKEYS\tCONST\tNODES\tLOOP_POS\tLOOP_ROT\tROOT_DELTA")

@@ -1,11 +1,10 @@
 package cli
 
 import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 func TestClipLayerCombineInfluence(t *testing.T) {
@@ -14,7 +13,7 @@ func TestClipLayerCombineInfluence(t *testing.T) {
 	clipRun(t, dir, "hit")
 
 	rep := clipRun(t, dir, "layer", "-clip", "run", "-overlay", "hit", "-mode", "combine", "-mask", "upper_body", "-influence", "0:0;0.2:1;0.6:1;0.8:0", "-name", "run_hit_combine")
-	if rep.NLA == nil || rep.NLA.Mode != anim.NLAModeCombine || rep.NLA.AddRef != anim.NLAAddRefRest {
+	if rep.NLA == nil || rep.NLA.Mode != animcore.NLAModeCombine || rep.NLA.AddRef != animcore.NLAAddRefRest {
 		t.Fatalf("combine should default to the rest reference: %+v", rep.NLA)
 	}
 	if len(rep.NLA.Influence) != 4 || rep.NLA.Weight != 1 {
@@ -22,7 +21,7 @@ func TestClipLayerCombineInfluence(t *testing.T) {
 	}
 
 	repSub := clipRun(t, dir, "mix", "-clip", "run", "-overlay", "hit", "-mode", "subtract", "-add-ref", "rest", "-weight", "0.5", "-name", "run_hit_sub")
-	if repSub.NLA.Mode != anim.NLAModeSubtract || repSub.NLA.AddRef != anim.NLAAddRefRest {
+	if repSub.NLA.Mode != animcore.NLAModeSubtract || repSub.NLA.AddRef != animcore.NLAAddRefRest {
 		t.Fatalf("unexpected subtract report: %+v", repSub.NLA)
 	}
 

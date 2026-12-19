@@ -8,15 +8,14 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/cutscene"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 )
 
 func TestCamTrackCLIAllPresetsAndCheck(t *testing.T) {
 	scenePath := copyPelicanScene(t)
 	tmpDir := t.TempDir()
 
-	for _, preset := range anim.AllCamPresets {
+	for _, preset := range animbvh.AllCamPresets {
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(tmpDir, preset+".cutscene.yaml")
 			var stdout, stderr bytes.Buffer
@@ -141,7 +140,7 @@ func TestCamTrackCLIStandaloneExplicitTargetAndPoints(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &rep); err != nil {
 		t.Fatalf("unmarshal json: %v", err)
 	}
-	if !rep.OK || rep.Camera != anim.DefaultCameraID || rep.Target != [3]float64{0, 1, 0} || rep.Radius != 4 {
+	if !rep.OK || rep.Camera != animbvh.DefaultCameraID || rep.Target != [3]float64{0, 1, 0} || rep.Radius != 4 {
 		t.Fatalf("unexpected report: %+v", rep)
 	}
 

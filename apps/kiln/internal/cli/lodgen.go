@@ -15,7 +15,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
@@ -83,7 +83,7 @@ func defineLODGen(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads) or quad (1 card), with an alpha-cutout material")
 	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize")
 	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", media.ImpostorMinAtlasSize, media.ImpostorMaxAtlasSize))
-	fs.StringVar(&boneLOD, "bone-lod", "", "skeleton LOD `spec` level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is "+strings.Join(anim.BoneGroups, ", ")+" or a glob on joint names such as *_twist*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor")
+	fs.StringVar(&boneLOD, "bone-lod", "", "skeleton LOD `spec` level:groups;...: the joints each coarser level drops from its skin, such as 2:fingers,face,twist;3:helpers; a group is "+strings.Join(animimport.BoneGroups, ", ")+" or a glob on joint names such as *_twist*, and a level also drops what finer levels drop; a dropped joint's weights move to its nearest kept ancestor")
 	fs.Float64Var(&minWeight, "bone-lod-min-weight", 0, "drop from each coarser level's skin the joints whose largest influence on that level is below `weight` (0 keeps them), folding their weights into their nearest kept ancestor")
 	fs.BoolVar(&vertexAO, "vertex-ao", false, "bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch")
 	fs.IntVar(&aoSamples, "ao-samples", 32, fmt.Sprintf("-vertex-ao hemisphere rays per vertex `N` (1-%d)", scene.MaxVertexBakeSamples))
@@ -443,9 +443,9 @@ func parseBoneLOD(spec string, levels int) (func(level int, name string) bool, e
 			switch {
 			case g == "":
 				continue
-			case slices.Contains(anim.BoneGroups, strings.ToLower(g)):
+			case slices.Contains(animimport.BoneGroups, strings.ToLower(g)):
 				group := strings.ToLower(g)
-				rules = append(rules, rule{lv, func(name string) bool { return anim.BoneInGroup(name, group) }})
+				rules = append(rules, rule{lv, func(name string) bool { return animimport.BoneInGroup(name, group) }})
 			case strings.ContainsAny(g, "*?["):
 				pat := strings.ToLower(g)
 				if _, err := path.Match(pat, ""); err != nil {
@@ -456,7 +456,7 @@ func parseBoneLOD(spec string, levels int) (func(level int, name string) bool, e
 					return ok
 				}})
 			default:
-				return nil, usagef("-bone-lod group %q must be %s, or a glob on joint names such as *_twist*", g, strings.Join(anim.BoneGroups, ", "))
+				return nil, usagef("-bone-lod group %q must be %s, or a glob on joint names such as *_twist*", g, strings.Join(animimport.BoneGroups, ", "))
 			}
 		}
 		if len(rules) == n {

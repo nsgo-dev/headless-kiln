@@ -2,12 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 func TestClipMotionMatchDatabaseAndSearch(t *testing.T) {
@@ -37,7 +36,7 @@ func TestClipMotionMatchDatabaseAndSearch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read db.json: %v", err)
 	}
-	var db anim.MotionDatabase
+	var db animclipedit.MotionDatabase
 	if err := json.Unmarshal(rawDB, &db); err != nil {
 		t.Fatalf("unmarshal db.json: %v", err)
 	}

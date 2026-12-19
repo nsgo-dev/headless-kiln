@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +20,7 @@ var AnimresampleCommand = &clikit.Command{
 
 type arsmResult struct {
 	clikit.Result
-	*anim.AnimResampleFPSReport
+	*animrootmotion.AnimResampleFPSReport
 }
 
 func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -32,7 +32,7 @@ func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		keepStep   bool
 		asJSON     bool
 	)
-	defaults := anim.DefaultAnimResampleFPSOptions()
+	defaults := animrootmotion.DefaultAnimResampleFPSOptions()
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.Float64Var(&fps, "fps", defaults.FPS, "target uniform sampling rate in `fps` (1..240)")
 	fs.StringVar(&clip, "clip", "", "target animation clip `name` or 0-based index (default all clips)")
@@ -66,7 +66,7 @@ func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := anim.ResampleAnimFPSGLB(in, out, anim.AnimResampleFPSOptions{
+		rep, err := animrootmotion.ResampleAnimFPSGLB(in, out, animrootmotion.AnimResampleFPSOptions{
 			FPS:        fps,
 			Clip:       clip,
 			IncludeEnd: includeEnd,

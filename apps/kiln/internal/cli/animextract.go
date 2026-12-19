@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animextractCommand = &command{
@@ -18,7 +17,7 @@ var animextractCommand = &command{
 
 type aextResult struct {
 	result
-	*anim.AnimExtractReport
+	*animslice.AnimExtractReport
 }
 
 func aextDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -66,7 +65,7 @@ func aextDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ExtractAnimGLB(in, out, anim.AnimExtractOptions{
+		rep, err := animslice.ExtractAnimGLB(in, out, animslice.AnimExtractOptions{
 			Clip:        clip,
 			Mask:        mask,
 			InvertMask:  invertMask,

@@ -11,7 +11,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -29,7 +30,7 @@ type rigikResult struct {
 	Output   string   `json:"output,omitempty"`
 	Clip     string   `json:"clip,omitempty"`
 	Replaced []string `json:"replaced,omitempty"`
-	*anim.RigIKReport
+	*animbvh.RigIKReport
 }
 
 func defineRigIK(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -51,7 +52,7 @@ func defineRigIK(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output `file` (.glb) preserving meshes, skins, UVs and materials (default <stem>.rigik.glb)")
 	fs.StringVar(&clipName, "clip", "", "animation clip `name` to post-process (default the first clip in the model)")
 	fs.StringVar(&outName, "name", "", "output clip `name`, replacing any clip with that name (default the source clip's name)")
-	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("sample rate in frames per second `N` (1-%d)", anim.MaxFPS))
+	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("sample rate in frames per second `N` (1-%d)", animcore.MaxFPS))
 	fs.BoolVar(&lockFeet, "lock-feet", true, "detect stance contact windows and pin feet with analytical two-bone leg IK to eliminate foot sliding")
 	fs.Float64Var(&heightThresh, "height-thresh", 0.08, "maximum foot height above -floor-y in `metres` to detect stance contact")
 	fs.Float64Var(&speedThresh, "speed-thresh", 0.35, "maximum foot speed in `m/s` to detect stance contact")
@@ -76,8 +77,8 @@ func defineRigIK(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o %q must end with .glb", out)
 		}
-		if fps < 1 || fps > anim.MaxFPS {
-			return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+		if fps < 1 || fps > animcore.MaxFPS {
+			return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, fps)
 		}
 		if math.IsNaN(heightThresh) || math.IsInf(heightThresh, 0) || heightThresh < 0 {
 			return usagef("-height-thresh must be finite and nonnegative, got %g", heightThresh)
@@ -121,7 +122,7 @@ func defineRigIK(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(fmt.Errorf("load %s: %w", inPath, err))
 		}
 
-		an, rep, err := anim.ApplyRigIK(model, anim.RigIKOptions{
+		an, rep, err := animbvh.ApplyRigIK(model, animbvh.RigIKOptions{
 			Clip:         clipName,
 			FPS:          fps,
 			LockFeet:     lockFeet,

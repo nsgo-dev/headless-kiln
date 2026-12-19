@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo/gpu"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
@@ -267,7 +267,7 @@ func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
 	}
 	fs.IntVar(&c.shadow, "shadow-res", 0, "width and height in `texels` of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it")
 	fs.StringVar(&c.anim, "anim", "", "timeline cutscene `file` (*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument")
-	fs.IntVar(&c.fps, "fps", anim.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim, 1-%d: the clip has round(length*N) frames, and frame n is posed at t=(n-1)/N", anim.MaxFPS))
+	fs.IntVar(&c.fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim, 1-%d: the clip has round(length*N) frames, and frame n is posed at t=(n-1)/N", animcore.MaxFPS))
 	fs.BoolVar(&c.loop, "loop", false, "-anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames")
 	fs.StringVar(&c.camera, "camera", "", "render through the camera with this `id` instead of the scene's current camera: a camera object, or a glTF camera node of a model as <object>/<node name> or <object>/#<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts")
 	fs.BoolVar(&c.json, "json", false, "write one JSON document to stdout, also on failure")
@@ -306,8 +306,8 @@ func (c *common) validate(fs *flag.FlagSet) error {
 		}
 		c.device = d
 	}
-	if c.fps < 1 || c.fps > anim.MaxFPS {
-		return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, c.fps)
+	if c.fps < 1 || c.fps > animcore.MaxFPS {
+		return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, c.fps)
 	}
 	if c.anim == "" {
 		var flags []string

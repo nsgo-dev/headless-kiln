@@ -11,13 +11,14 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 func init() {
-	clipFlags[anim.ClipDatabase] = []string{"clips", "map"}
-	clipFlags[anim.ClipSearch] = []string{"from", "at", "to", "top", "db", "map"}
+	clipFlags[animclipedit.ClipDatabase] = []string{"clips", "map"}
+	clipFlags[animclipedit.ClipSearch] = []string{"from", "at", "to", "top", "db", "map"}
 }
 
 type motionMatchFlags struct {
@@ -55,7 +56,7 @@ func (f *motionMatchFlags) run(a *app, op, in, out, mapFile string, fps int, asJ
 	if fps < 1 || fps > 240 {
 		return usagef("-fps must be 1 to 240, got %d", fps)
 	}
-	if op == anim.ClipDatabase {
+	if op == animclipedit.ClipDatabase {
 		if out == "" {
 			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".motiondb.json"
 		}
@@ -97,8 +98,8 @@ func (f *motionMatchFlags) run(a *app, op, in, out, mapFile string, fps int, asJ
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}
 
-	if op == anim.ClipDatabase {
-		db, rep, err := anim.BuildMotionDatabase(model, anim.MotionDatabaseOptions{
+	if op == animclipedit.ClipDatabase {
+		db, rep, err := animrootmotion.BuildMotionDatabase(model, animclipedit.MotionDatabaseOptions{
 			Clips: splitClipList(f.clips),
 			FPS:   fps,
 			Map:   bm,
@@ -123,20 +124,20 @@ func (f *motionMatchFlags) run(a *app, op, in, out, mapFile string, fps int, asJ
 		return a.finish(asJSON, &doc, &doc.result)
 	}
 
-	var prebuilt *anim.MotionDatabase
+	var prebuilt *animclipedit.MotionDatabase
 	if f.db != "" {
 		raw, err := os.ReadFile(f.db)
 		if err != nil {
 			return fail(err)
 		}
-		var loaded anim.MotionDatabase
+		var loaded animclipedit.MotionDatabase
 		if err := json.Unmarshal(raw, &loaded); err != nil {
 			return fail(fmt.Errorf("load database %s: %w", f.db, err))
 		}
 		prebuilt = &loaded
 	}
 
-	rep, err := anim.SearchMotionTransitions(model, anim.MotionSearchOptions{
+	rep, err := animrootmotion.SearchMotionTransitions(model, animclipedit.MotionSearchOptions{
 		FromClip: f.from,
 		At:       f.at,
 		ToClips:  splitClipList(f.to),

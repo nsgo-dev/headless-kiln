@@ -20,7 +20,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -601,7 +602,7 @@ func (f *budgetFitter) influences(pass int) error {
 	if n > 4 {
 		n = 4
 	}
-	out, sr, err := anim.PruneSkinWeightsGLB(f.data, anim.SkinPruneOptions{MaxInfluences: n, Threshold: anim.DefaultSkinPruneThreshold, WeightFormat: anim.SkinWeightFloat})
+	out, sr, err := animconstraints.PruneSkinWeightsGLB(f.data, animconstraints.SkinPruneOptions{MaxInfluences: n, Threshold: animconstraints.DefaultSkinPruneThreshold, WeightFormat: animconstraints.SkinWeightFloat})
 	if err != nil {
 		return fmt.Errorf("%s: %w", bfStepInfluences, err)
 	}
@@ -686,8 +687,8 @@ func bfBoneCandidates(b *scenemodel.Built, sk *scenemodel.Skin) []int {
 			return 0
 		}
 		name := sk.Joints[j].Name
-		for i, g := range []string{anim.BoneGroupHelpers, anim.BoneGroupTwist, anim.BoneGroupFingers, anim.BoneGroupFace} {
-			if anim.BoneInGroup(name, g) {
+		for i, g := range []string{animimport.BoneGroupHelpers, animimport.BoneGroupTwist, animimport.BoneGroupFingers, animimport.BoneGroupFace} {
+			if animimport.BoneInGroup(name, g) {
 				return i + 1
 			}
 		}

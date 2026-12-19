@@ -2,14 +2,14 @@ package kiln
 
 import (
 	"errors"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"io/fs"
 	"time"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 // DefaultFPS is the default cutscene frame rate when CutsceneOptions.FPS is zero.
-const DefaultFPS = anim.DefaultFPS
+const DefaultFPS = animcore.DefaultFPS
 
 // CutsceneOptions configures LoadCutscene and LoadCutsceneFS.
 type CutsceneOptions struct {
@@ -23,7 +23,7 @@ type CutsceneOptions struct {
 
 // Cutscene is a timeline cutscene (*.cutscene.yaml) bound to a built Scene for deterministic seeking.
 type Cutscene struct {
-	clip *anim.Clip
+	clip *animimport.Clip
 }
 
 // LoadCutscene reads a *.cutscene.yaml file from disk and binds it to sc.
@@ -32,7 +32,7 @@ func LoadCutscene(cutscenePath string, sc *Scene, opts CutsceneOptions) (*Cutsce
 	if sc == nil || sc.inner == nil || sc.inner.Built == nil {
 		return nil, nil, ErrNotBuilt
 	}
-	clip, ds, err := anim.Load(cutscenePath, sc.inner, anim.Options{
+	clip, ds, err := animimport.Load(cutscenePath, sc.inner, animimport.Options{
 		FPS:    opts.FPS,
 		Loop:   opts.Loop,
 		Aspect: opts.Aspect,
@@ -54,7 +54,7 @@ func LoadCutsceneFS(fsys fs.FS, cutscenePath string, sc *Scene, opts CutsceneOpt
 	if sc == nil || sc.inner == nil || sc.inner.Built == nil {
 		return nil, nil, ErrNotBuilt
 	}
-	clip, ds, err := anim.LoadFS(fsys, cutscenePath, sc.inner, anim.Options{
+	clip, ds, err := animimport.LoadFS(fsys, cutscenePath, sc.inner, animimport.Options{
 		FPS:    opts.FPS,
 		Loop:   opts.Loop,
 		Aspect: opts.Aspect,

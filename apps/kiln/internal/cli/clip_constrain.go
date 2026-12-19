@@ -9,12 +9,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func init() {
-	clipFlags[anim.EditConstrain] = []string{"clip", "map", "constraints", "rule"}
+	clipFlags[animconstraints.EditConstrain] = []string{"clip", "map", "constraints", "rule"}
 }
 
 // constraintRuleFlags collects repeatable -rule flags.
@@ -30,7 +30,7 @@ func (r *constraintRuleFlags) Set(v string) error {
 type constrainFlags struct {
 	file   string
 	rules  constraintRuleFlags
-	parsed []anim.BoneConstraint
+	parsed []animconstraints.BoneConstraint
 }
 
 func (cf *constrainFlags) register(fs *flag.FlagSet) {
@@ -44,7 +44,7 @@ func (cf *constrainFlags) validate() error {
 	}
 	cf.parsed = cf.parsed[:0]
 	for _, raw := range cf.rules {
-		c, err := anim.ParseConstraintRule(raw)
+		c, err := animconstraints.ParseConstraintRule(raw)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -54,13 +54,13 @@ func (cf *constrainFlags) validate() error {
 }
 
 func (cf *constrainFlags) run(model *gltf.Document, src string, bm *anim3d.BoneMap, fps int, doc *clipResult) (scene.GLBNodeAnimation, string, error) {
-	var stack []anim.BoneConstraint
+	var stack []animconstraints.BoneConstraint
 	if cf.file != "" {
 		data, err := os.ReadFile(cf.file)
 		if err != nil {
 			return scene.GLBNodeAnimation{}, "", err
 		}
-		fromFile, err := anim.ParseConstraintYAML(data)
+		fromFile, err := animconstraints.ParseConstraintYAML(data)
 		if err != nil {
 			return scene.GLBNodeAnimation{}, "", fmt.Errorf("%s: %w", cf.file, err)
 		}
@@ -68,7 +68,7 @@ func (cf *constrainFlags) run(model *gltf.Document, src string, bm *anim3d.BoneM
 	}
 	stack = append(stack, cf.parsed...)
 
-	an, rep, err := anim.ApplyConstraints(model, anim.ConstrainOptions{
+	an, rep, err := animconstraints.ApplyConstraints(model, animconstraints.ConstrainOptions{
 		Clip:        src,
 		Constraints: stack,
 		Map:         bm,

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -148,7 +148,7 @@ func TestAnimRootMotionCLIInPlaceJSONAndCurve(t *testing.T) {
 	var env struct {
 		Command string `json:"command"`
 		OK      bool   `json:"ok"`
-		anim.AnimRootMotionReport
+		animslice.AnimRootMotionReport
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal stdout json: %v\nraw: %s", err, stdout.String())
@@ -186,7 +186,7 @@ func TestAnimRootMotionCLIInPlaceJSONAndCurve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read curve json: %v", err)
 	}
-	var curveRep anim.AnimRootMotionReport
+	var curveRep animslice.AnimRootMotionReport
 	if err := json.Unmarshal(curveBytes, &curveRep); err != nil {
 		t.Fatalf("unmarshal curve json: %v", err)
 	}

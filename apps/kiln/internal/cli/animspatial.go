@@ -10,7 +10,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -225,7 +226,7 @@ func nearestVert(verts [][3]float64, at [3]float64) (int, float64) {
 //   - skin-self-intersect: the triangles of a skinned object that one joint weighs most cross those of another joint that is neither the same nor its parent or child, or of another part of the object such as a garment, which they do not at rest.
 //
 // It leaves the scene in the pose Load found it in.
-func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string) (*animContactsInfo, []diag.Diagnostic, error) {
+func animContactFindings(c *animimport.Clip, sc *scene.Scene, ground, platform string) (*animContactsInfo, []diag.Diagnostic, error) {
 	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}, SkinCollapses: []animSkinCollapse{}, SkinIntersections: []animSkinIntersect{}, ChainHits: []animChainHits{}}
 	if sc == nil || sc.Built == nil || c.Frames < 1 {
 		return info, nil, nil
@@ -551,7 +552,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 	}
 	fps := float64(c.FPS)
 	if fps <= 0 {
-		fps = anim.DefaultFPS
+		fps = animcore.DefaultFPS
 	}
 	info.Timing = timingOf(speeds, fps, c.Frames)
 	for _, id := range order {
@@ -645,7 +646,7 @@ func popsOf(poses []math3d.Transform, rest *animFrameMesh) (*animPop, []int) {
 }
 
 // Seek in chronological order across different cloth rates. Only cloth diagnostics consume these poses. Other tests compare the original output frames.
-func measureClothInterval(c *anim.Clip, sc *scene.Scene, hits map[string]*animClothIntersect, pairs map[[2]string]*animClothIntersect, frame int) {
+func measureClothInterval(c *animimport.Clip, sc *scene.Scene, hits map[string]*animClothIntersect, pairs map[[2]string]*animClothIntersect, frame int) {
 	at, end := c.Time(frame), c.Length()
 	if frame < c.Frames {
 		end = min(end, c.Time(frame+1))

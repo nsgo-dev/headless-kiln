@@ -15,7 +15,9 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
@@ -54,7 +56,7 @@ type inspectResult struct {
 	// Skins has one record per skin of the scene, glTF and envelope alike; present with -skins.
 	Skins []scene.SkinInfo `json:"skins,omitempty"`
 	// Animation is what the sweep over every frame measured; present with -anim.
-	Animation *anim.Analysis `json:"animation,omitempty"`
+	Animation *animimport.Analysis `json:"animation,omitempty"`
 	// Tracks holds, for each -track id, its world position at every frame: tracks[id][n-1] is frame n.
 	Tracks     map[string][]scene.Vec        `json:"tracks,omitempty"`
 	TrackStats map[string]trackStatsInfo     `json:"trackStats,omitempty"`
@@ -125,7 +127,7 @@ type checkResult struct {
 	// Collision is how the models' collision nodes cover what the scene draws; present when a model has some.
 	Collision *collisionReport `json:"collision,omitempty"`
 	// AnimPenetration is the body capsules -anim-penetration fitted and what it found in each clip; present with -anim-penetration.
-	AnimPenetration *anim.PenetrationReport `json:"animPenetration,omitempty"`
+	AnimPenetration *animconstraints.PenetrationReport `json:"animPenetration,omitempty"`
 }
 
 func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -288,7 +290,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Scene.Frame, doc.Scene.Time = c.frame, t.Seconds()
 			// Sweep poses every frame and puts the scene back, so the pose to inspect comes after it.
-			analysis, sds := anim.Sweep(in.clip, tracked)
+			analysis, sds := animimport.Sweep(in.clip, tracked)
 			doc.Diagnostics = append(doc.Diagnostics, sds...)
 			doc.Animation = analysis
 			doc.Tracks = roundTracks(analysis.Tracks)
@@ -428,7 +430,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if animPlatform != "" && animGround != "" {
 			return usagef("choose either -anim-platform or -anim-ground")
 		}
-		if (animGround != "" || animPlatform != "") && (!animContacts || c.anim == "" || isModelFile(path) || scene.IsScene2DFile(path) || anim.IsGraphFile(path)) {
+		if (animGround != "" || animPlatform != "") && (!animContacts || c.anim == "" || isModelFile(path) || scene.IsScene2DFile(path) || animclipedit.IsGraphFile(path)) {
 			return usagef("-anim-ground or -anim-platform needs a 3D scene, -anim and -anim-contacts")
 		}
 		if err := requireModelVars(sf.vars, path); err != nil {
@@ -444,7 +446,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if scene.IsScene2DFile(path) {
 			return check2D(a, fs, c, path)
 		}
-		if anim.IsGraphFile(path) {
+		if animclipedit.IsGraphFile(path) {
 			return checkGraph(a, fs, c, path)
 		}
 		if _, err := sf.validate(); err != nil {
@@ -527,7 +529,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if in.sc.Built != nil {
 			opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow}
 			if in.clip != nil {
-				_, sds := anim.Sweep(in.clip, nil)
+				_, sds := animimport.Sweep(in.clip, nil)
 				doc.Diagnostics = append(doc.Diagnostics, sds...)
 				if animContacts {
 					info, cds, err := animContactFindings(in.clip, in.sc, animGround, animPlatform)
@@ -711,7 +713,7 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 }
 
 // cutsceneCamera returns the cutscene camera the pose at t is seen through and its track's label, or nil when the scene's camera is.
-func cutsceneCamera(clip *anim.Clip, t time.Duration) (*scene3d.Camera, string) {
+func cutsceneCamera(clip *animimport.Clip, t time.Duration) (*scene3d.Camera, string) {
 	if cam, ok := clip.Camera(t); ok {
 		return cam, clip.CameraTrack(t)
 	}

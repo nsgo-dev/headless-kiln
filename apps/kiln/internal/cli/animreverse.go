@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animreverseCommand = &command{
@@ -18,7 +17,7 @@ var animreverseCommand = &command{
 
 type arevResult struct {
 	result
-	*anim.AnimReverseReport
+	*animclipedit.AnimReverseReport
 }
 
 func arevDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -60,7 +59,7 @@ func arevDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ReverseAnimGLB(in, out, anim.AnimReverseOptions{
+		rep, err := animclipedit.ReverseAnimGLB(in, out, animclipedit.AnimReverseOptions{
 			Clip:     clip,
 			Name:     name,
 			PingPong: pingpong,

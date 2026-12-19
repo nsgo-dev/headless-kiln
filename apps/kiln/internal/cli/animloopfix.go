@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animloopfixCommand = &command{
@@ -19,7 +18,7 @@ var animloopfixCommand = &command{
 
 type alfxResult struct {
 	result
-	*anim.AnimLoopFixReport
+	*animslice.AnimLoopFixReport
 }
 
 func alfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -73,7 +72,7 @@ func alfxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.FixAnimLoopGLB(in, out, anim.AnimLoopFixOptions{
+		rep, err := animslice.FixAnimLoopGLB(in, out, animslice.AnimLoopFixOptions{
 			Mode:                m,
 			BlendFraction:       blend,
 			Clip:                clip,

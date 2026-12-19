@@ -15,7 +15,12 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -30,53 +35,53 @@ var clipCommand = &command{
 
 // clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
 var clipFlags = map[string][]string{
-	anim.GaitWalk:         {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
-	anim.GaitRun:          {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
-	anim.GaitIdle:         {"map", "duration", "sway"},
-	anim.GaitIdleAlt:      {"map", "duration"},
-	anim.GaitAttack:       {"map", "duration", "intensity", "side"},
-	anim.GaitAttack1:      {"map", "duration", "intensity", "side"},
-	anim.GaitAttack2:      {"map", "duration", "intensity", "side"},
-	anim.GaitJump:         {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
-	anim.GaitHit:          {"map", "duration", "intensity"},
-	anim.GaitCast:         {"map", "duration", "intensity"},
-	anim.GaitCrouch:       {"map", "duration", "intensity"},
-	anim.GaitDodge:        {"map", "duration", "intensity", "side", "distance", "in-place"},
-	anim.GaitBlock:        {"map", "duration", "intensity", "side"},
-	anim.GaitStrafeL:      {"map", "duration", "intensity", "in-place"},
-	anim.GaitStrafeR:      {"map", "duration", "intensity", "in-place"},
-	anim.GaitDeath:        {"map", "duration", "intensity"},
-	anim.GaitInteract:     {"map", "duration", "intensity", "side"},
-	anim.GaitClimb:        {"map", "duration", "intensity"},
-	anim.GaitSit:          {"map", "duration", "intensity"},
-	anim.GaitWave:         {"map", "duration", "intensity", "side"},
-	anim.GaitCheer:        {"map", "duration", "intensity"},
-	anim.GaitTalk:         {"map", "duration", "intensity"},
-	anim.GaitSleep:        {"map", "duration", "intensity"},
-	anim.GaitPatrolLook:   {"map", "duration", "intensity"},
-	anim.GaitGuardSalute:  {"map", "duration", "intensity", "side"},
-	anim.GaitPickupGround: {"map", "duration", "intensity", "side"},
-	clipQuadruped:         {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration", "side"},
-	clipCreature:          {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration"},
-	anim.EditMirror:       {"clip", "map"},
-	anim.EditReverse:      {"clip"},
-	anim.EditRetime:       {"clip", "speed", "trim"},
-	anim.EditLoop:         {"clip", "map", "blend", "anchor"},
-	anim.EditJoin:         {"clip", "next", "map", "blend", "anchor", "match"},
-	anim.EditLayer:        {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
-	anim.EditMix:          {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
-	anim.EditCurve:        {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
-	clipSprings:           {"clip", "map"},
-	clipFace:              {"livelink", "livelink-fps", "shape-map", "map", "trim", "smooth", "smooth-window"},
-	clipGraph:             {"graph", "state", "set", "duration"},
+	animcore.GaitWalk:        {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
+	animcore.GaitRun:         {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
+	animcore.GaitIdle:        {"map", "duration", "sway"},
+	animcore.GaitIdleAlt:     {"map", "duration"},
+	animcore.GaitAttack:      {"map", "duration", "intensity", "side"},
+	animcore.GaitAttack1:     {"map", "duration", "intensity", "side"},
+	animcore.GaitAttack2:     {"map", "duration", "intensity", "side"},
+	animcore.GaitJump:        {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
+	animcore.GaitHit:         {"map", "duration", "intensity"},
+	animcore.GaitCast:        {"map", "duration", "intensity"},
+	animbvh.GaitCrouch:       {"map", "duration", "intensity"},
+	animbvh.GaitDodge:        {"map", "duration", "intensity", "side", "distance", "in-place"},
+	animbvh.GaitBlock:        {"map", "duration", "intensity", "side"},
+	animbvh.GaitStrafeL:      {"map", "duration", "intensity", "in-place"},
+	animbvh.GaitStrafeR:      {"map", "duration", "intensity", "in-place"},
+	animbvh.GaitDeath:        {"map", "duration", "intensity"},
+	animbvh.GaitInteract:     {"map", "duration", "intensity", "side"},
+	animbvh.GaitClimb:        {"map", "duration", "intensity"},
+	animbvh.GaitSit:          {"map", "duration", "intensity"},
+	animbvh.GaitWave:         {"map", "duration", "intensity", "side"},
+	animbvh.GaitCheer:        {"map", "duration", "intensity"},
+	animbvh.GaitTalk:         {"map", "duration", "intensity"},
+	animbvh.GaitSleep:        {"map", "duration", "intensity"},
+	animbvh.GaitPatrolLook:   {"map", "duration", "intensity"},
+	animbvh.GaitGuardSalute:  {"map", "duration", "intensity", "side"},
+	animbvh.GaitPickupGround: {"map", "duration", "intensity", "side"},
+	clipQuadruped:            {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration", "side"},
+	clipCreature:             {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration"},
+	animclipedit.EditMirror:  {"clip", "map"},
+	animclipedit.EditReverse: {"clip"},
+	animclipedit.EditRetime:  {"clip", "speed", "trim"},
+	animclipedit.EditLoop:    {"clip", "map", "blend", "anchor"},
+	animclipedit.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
+	animcore.EditLayer:       {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
+	animcore.EditMix:         {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
+	animbvh.EditCurve:        {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
+	clipSprings:              {"clip", "map"},
+	clipFace:                 {"livelink", "livelink-fps", "shape-map", "map", "trim", "smooth", "smooth-window"},
+	clipGraph:                {"graph", "state", "set", "duration"},
 }
 
 // clipGenerated are the clip operations that generate a clip rather than edit one.
 var clipGenerated = []string{
-	anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.GaitIdleAlt,
-	anim.GaitAttack, anim.GaitAttack1, anim.GaitAttack2, anim.GaitJump, anim.GaitHit, anim.GaitCast,
-	anim.GaitCrouch, anim.GaitDodge, anim.GaitBlock, anim.GaitStrafeL, anim.GaitStrafeR, anim.GaitDeath, anim.GaitInteract, anim.GaitClimb,
-	anim.GaitSit, anim.GaitWave, anim.GaitCheer, anim.GaitTalk, anim.GaitSleep, anim.GaitPatrolLook, anim.GaitGuardSalute, anim.GaitPickupGround,
+	animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt,
+	animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast,
+	animbvh.GaitCrouch, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitClimb,
+	animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround,
 }
 
 // clipGraph is the clip operation that samples an animation graph, clipSprings the one that only bakes a clip's springs, clipQuadruped the one that generates a quadruped's gaits and clipCreature a bird's, serpent's, hexapod's or spider's.
@@ -100,37 +105,37 @@ type clipResult struct {
 	// Sidecars are the files clip events -export writes beside -o.
 	Sidecars []string `json:"sidecars,omitempty"`
 	// SyncMarkers is how many foot-plant sync markers clip events -export -sync-markers wrote.
-	SyncMarkers  *int                       `json:"syncMarkers,omitempty"`
-	Replaced     []string                   `json:"replaced,omitempty"`
-	Expressions  int                        `json:"expressions,omitempty"`
-	Gait         *anim.GaitReport           `json:"gait,omitempty"`
-	Quadruped    *anim.QuadrupedReport      `json:"quadruped,omitempty"`
-	Creature     *anim.CreatureReport       `json:"creature,omitempty"`
-	Edit         *anim.EditReport           `json:"edit,omitempty"`
-	NLA          *anim.NLAReport            `json:"nla,omitempty"`
-	FCurve       *anim.FCurveReport         `json:"fcurve,omitempty"`
-	Tween        *anim.TweenReport          `json:"tween,omitempty"`
-	Constrain    *anim.ConstrainReport      `json:"constrain,omitempty"`
-	RootMotion   *anim.RootMotionReport     `json:"rootMotion,omitempty"`
-	SpeedCurve   *anim.SpeedCurveReport     `json:"speedCurve,omitempty"`
-	MotionDB     *anim.MotionDatabaseReport `json:"motionDatabase,omitempty"`
-	MotionSearch *anim.MotionSearchReport   `json:"motionSearch,omitempty"`
-	Events       *anim.ClipEventsReport     `json:"events,omitempty"`
-	Blend2D      *anim.Blend2DReport        `json:"blend2d,omitempty"`
-	AimOffset    *aimOffsetReport           `json:"aimOffset,omitempty"`
+	SyncMarkers  *int                               `json:"syncMarkers,omitempty"`
+	Replaced     []string                           `json:"replaced,omitempty"`
+	Expressions  int                                `json:"expressions,omitempty"`
+	Gait         *animcore.GaitReport               `json:"gait,omitempty"`
+	Quadruped    *animclipedit.QuadrupedReport      `json:"quadruped,omitempty"`
+	Creature     *animclipedit.CreatureReport       `json:"creature,omitempty"`
+	Edit         *animclipedit.EditReport           `json:"edit,omitempty"`
+	NLA          *animcore.NLAReport                `json:"nla,omitempty"`
+	FCurve       *animbvh.FCurveReport              `json:"fcurve,omitempty"`
+	Tween        *animbvh.TweenReport               `json:"tween,omitempty"`
+	Constrain    *animconstraints.ConstrainReport   `json:"constrain,omitempty"`
+	RootMotion   *animrootmotion.RootMotionReport   `json:"rootMotion,omitempty"`
+	SpeedCurve   *animrootmotion.SpeedCurveReport   `json:"speedCurve,omitempty"`
+	MotionDB     *animclipedit.MotionDatabaseReport `json:"motionDatabase,omitempty"`
+	MotionSearch *animclipedit.MotionSearchReport   `json:"motionSearch,omitempty"`
+	Events       *animimport.ClipEventsReport       `json:"events,omitempty"`
+	Blend2D      *animimport.Blend2DReport          `json:"blend2d,omitempty"`
+	AimOffset    *aimOffsetReport                   `json:"aimOffset,omitempty"`
 	// Transitions are the turn, start, stop or pivot clips generated, in the order -angle gives them.
 	Transitions []transitionReport `json:"transitions,omitempty"`
 	// Traversals are the vault or mantle clips -from-navlink generated, one per height, with the links each serves.
 	Traversals []traversalReport `json:"traversals,omitempty"`
 	// Import is what clip import-settings found and wrote.
-	Import *importSettingsReport `json:"import,omitempty"`
-	Graph  *anim.GraphReport     `json:"graph,omitempty"`
+	Import *importSettingsReport     `json:"import,omitempty"`
+	Graph  *animclipedit.GraphReport `json:"graph,omitempty"`
 	// Springs is what the spring bake simulated, absent when the rig has no chains or -springs is off.
-	Springs *anim.SpringReport `json:"springs,omitempty"`
+	Springs *animbvh.SpringReport `json:"springs,omitempty"`
 	// Depenetrate is what clip depenetrate found and corrected in each clip.
-	Depenetrate *anim.PenetrationReport `json:"depenetrate,omitempty"`
+	Depenetrate *animconstraints.PenetrationReport `json:"depenetrate,omitempty"`
 	// LiveLink is what clip face -livelink matched in the face capture.
-	LiveLink *anim.LiveLinkReport `json:"liveLink,omitempty"`
+	LiveLink *animbvh.LiveLinkReport `json:"liveLink,omitempty"`
 }
 
 func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -145,11 +150,11 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		maskChildren                      bool
 		sets                              graphSettings
 		fps, cycles                       int
-		g                                 anim.GaitOptions
-		e                                 anim.EditOptions
-		nla                               anim.NLAOptions
+		g                                 animcore.GaitOptions
+		e                                 animclipedit.EditOptions
+		nla                               animcore.NLAOptions
 		influence                         string
-		fc                                anim.FCurveOptions
+		fc                                animbvh.FCurveOptions
 		tf                                tweenFlags
 		cf                                constrainFlags
 		rmf                               rootMotionFlags
@@ -164,14 +169,14 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or alone with clip face")
 	fs.StringVar(&liveLink, "livelink", "", "face: an Apple ARKit face capture `file` (.csv) as Unreal's Live Link Face app records it, keying each blend shape column onto the morph target of that name and the head and eye yaw, pitch and roll (radians) onto the Head, LeftEye and RightEye joints")
-	fs.Float64Var(&liveLinkFPS, "livelink-fps", anim.DefaultLiveLinkFPS, "face: the `rate` the -livelink recording was made at, which its timecodes' frame field counts")
+	fs.Float64Var(&liveLinkFPS, "livelink-fps", animbvh.DefaultLiveLinkFPS, "face: the `rate` the -livelink recording was made at, which its timecodes' frame field counts")
 	fs.StringVar(&shapeMap, "shape-map", "", "face: morph targets the -livelink columns drive where the mesh does not use ARKit's names, `column=target,...` or a YAML or JSON file mapping columns to targets")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join, layer, mix, curve, constrain, rootmotion, speedcurve: the rig's clip `name` to edit")
 	fs.StringVar(&nla.Overlay, "overlay", "", "layer, mix: overlay clip `name` layered onto -clip")
-	fs.StringVar(&nla.Mode, "mode", anim.NLAModeReplace, "layer, mix: Blender NLA blend mode, `replace`, add, combine (location adds, scale multiplies, rotation post-multiplies: additive layers), subtract or multiply; rootmotion: `in-place` or extract")
-	fs.StringVar(&nla.AddRef, "add-ref", anim.NLAAddRefFirst, "layer, mix (-mode add, subtract, combine): reference pose the overlay is measured against, `first` (overlay frame 0) or rest (rig rest pose); combine defaults to rest")
+	fs.StringVar(&nla.Mode, "mode", animcore.NLAModeReplace, "layer, mix: Blender NLA blend mode, `replace`, add, combine (location adds, scale multiplies, rotation post-multiplies: additive layers), subtract or multiply; rootmotion: `in-place` or extract")
+	fs.StringVar(&nla.AddRef, "add-ref", animcore.NLAAddRefFirst, "layer, mix (-mode add, subtract, combine): reference pose the overlay is measured against, `first` (overlay frame 0) or rest (rig rest pose); combine defaults to rest")
 	fs.StringVar(&mask, "mask", "", "layer, mix, curve: bone mask preset (upper_body, lower_body, arms, head, spine, all) or comma-separated bone `names`")
 	fs.BoolVar(&maskChildren, "mask-children", true, "layer, mix, curve: expand explicit bones in -mask to their hierarchy descendants")
 	fs.Float64Var(&nla.Offset, "offset", 0, "layer, mix: overlay start time in `seconds`")
@@ -229,8 +234,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
 	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it); face: seconds of the -livelink recording to keep, from its first frame")
 	fs.Float64Var(&e.Blend, "blend", 0, "loop or join: `seconds` to ease into the first pose or overlap with the next clip (default a quarter of the shorter length); depenetrate: whole frames to ease each correction in and out over (default 3)")
-	fs.Float64Var(&penMargin, "margin", anim.DefaultPenetrationMargin, "depenetrate: clearance in `metres` each forearm, hand and shin keeps from the capsules fitted around the body's rest skin")
-	fs.StringVar(&springs, "springs", anim.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them")
+	fs.Float64Var(&penMargin, "margin", animconstraints.DefaultPenetrationMargin, "depenetrate: clearance in `metres` each forearm, hand and shin keeps from the capsules fitted around the body's rest skin")
+	fs.StringVar(&springs, "springs", animbvh.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them")
 	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle_alt, crouch, strafe_l, strafe_r, climb, sit, talk, sleep, patrol_look and loop as cycles, the one-shot actions not, and other clips by whether their last pose is their first")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -284,7 +289,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(wrong) > 0 {
 			return usagef("clip %s does not take %s", op, strings.Join(wrong, ", "))
 		}
-		if op == anim.ClipDatabase || op == anim.ClipSearch {
+		if op == animclipedit.ClipDatabase || op == animclipedit.ClipSearch {
 			return mmf.run(a, op, in, out, mapFile, fps, asJSON)
 		}
 		if op == clipImportSettings {
@@ -296,7 +301,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if op == clipDepenetrate {
 			return runDepenetrate(a, fs, in, out, mapFile, mmf.clips, penMargin, e.Blend, fps, asJSON)
 		}
-		if op == anim.ClipEvents || op == anim.ClipBlend2D {
+		if op == animimport.ClipEvents || op == animimport.ClipBlend2D {
 			return evf.run(a, fs, op, in, out, name, src, mmf.clips, mapFile, fps, g.Duration, durationSet, asJSON)
 		}
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
@@ -308,13 +313,13 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o %q must end with .glb", out)
 		}
-		if springs != anim.SpringsBake && springs != anim.SpringsLive && springs != anim.SpringsOff {
+		if springs != animbvh.SpringsBake && springs != animbvh.SpringsLive && springs != animbvh.SpringsOff {
 			return usagef("-springs must be bake, live or off, got %q", springs)
 		}
 		if springLoop != "auto" && springLoop != "yes" && springLoop != "no" {
 			return usagef("-spring-loop must be auto, yes or no, got %q", springLoop)
 		}
-		if op == clipSprings && springs == anim.SpringsOff {
+		if op == clipSprings && springs == animbvh.SpringsOff {
 			return usagef("clip springs bakes or clears the springs, so it takes -springs bake or live")
 		}
 		if fps < 1 || fps > 240 {
@@ -344,54 +349,54 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-livelink-fps must be above 0 and at most 1000, got %v", liveLinkFPS)
 		}
 		quad := op == clipQuadruped
-		if quad && !slices.Contains(anim.QuadrupedGaits, lf.gait) {
-			return usagef("clip quadruped -gait must be %s, got %q", strings.Join(anim.QuadrupedGaits, ", "), lf.gait)
+		if quad && !slices.Contains(animclipedit.QuadrupedGaits, lf.gait) {
+			return usagef("clip quadruped -gait must be %s, got %q", strings.Join(animclipedit.QuadrupedGaits, ", "), lf.gait)
 		}
-		if quad && lf.gait == anim.QuadAuto && !travelSpeedSet {
+		if quad && lf.gait == animclipedit.QuadAuto && !travelSpeedSet {
 			return usagef("clip quadruped -gait auto picks the gait for -travel-speed, so it needs one")
 		}
 		creature := op == clipCreature
 		creatureGait := ""
 		if creature && flagSet(fs, "gait") {
-			if !slices.Contains(anim.CreatureGaits, lf.gait) {
-				return usagef("clip creature -gait must be %s, got %q", strings.Join(anim.CreatureGaits, ", "), lf.gait)
+			if !slices.Contains(animclipedit.CreatureGaits, lf.gait) {
+				return usagef("clip creature -gait must be %s, got %q", strings.Join(animclipedit.CreatureGaits, ", "), lf.gait)
 			}
 			creatureGait = lf.gait
 		}
-		if !gen && !graph && !quad && !creature && op != clipFace && op != anim.EditTween && src == "" {
+		if !gen && !graph && !quad && !creature && op != clipFace && op != animbvh.EditTween && src == "" {
 			return usagef("clip %s needs -clip, the clip to edit", op)
 		}
 		if e.Match < 0 || math.IsNaN(e.Match) || math.IsInf(e.Match, 0) {
 			return usagef("-match must be finite and nonnegative")
 		}
 		if e.Anchor != "auto" && e.Anchor != "hips" && e.Anchor != "left" && e.Anchor != "right" {
-			if op != anim.EditJoin || e.Anchor != "velocity" {
+			if op != animclipedit.EditJoin || e.Anchor != "velocity" {
 				return usagef("-anchor must be auto, hips, left, right or (join only) velocity")
 			}
 		}
-		if op == anim.EditJoin && e.Next == "" {
+		if op == animclipedit.EditJoin && e.Next == "" {
 			return usagef("clip join needs -next, the second clip")
 		}
-		isLayer := op == anim.EditLayer || op == anim.EditMix
-		isCurve := op == anim.EditCurve
+		isLayer := op == animcore.EditLayer || op == animcore.EditMix
+		isCurve := op == animbvh.EditCurve
 		if isLayer {
 			if nla.Overlay == "" {
 				return usagef("clip %s needs -overlay, the overlay clip", op)
 			}
-			if !slices.Contains(anim.NLAModes, nla.Mode) {
-				return usagef("-mode must be %s, got %q", strings.Join(anim.NLAModes, ", "), nla.Mode)
+			if !slices.Contains(animcore.NLAModes, nla.Mode) {
+				return usagef("-mode must be %s, got %q", strings.Join(animcore.NLAModes, ", "), nla.Mode)
 			}
-			if nla.AddRef != anim.NLAAddRefFirst && nla.AddRef != anim.NLAAddRefRest {
+			if nla.AddRef != animcore.NLAAddRefFirst && nla.AddRef != animcore.NLAAddRefRest {
 				return usagef("-add-ref must be first or rest, got %q", nla.AddRef)
 			}
-			if !addRefSet && nla.Mode == anim.NLAModeCombine {
-				nla.AddRef = anim.NLAAddRefRest
+			if !addRefSet && nla.Mode == animcore.NLAModeCombine {
+				nla.AddRef = animcore.NLAAddRefRest
 			}
 			if influence != "" {
 				if len(envelopeSet) > 0 {
 					return usagef("-influence replaces %s", strings.Join(envelopeSet, ", "))
 				}
-				keys, err := anim.ParseNLAInfluence(influence)
+				keys, err := animbvh.ParseNLAInfluence(influence)
 				if err != nil {
 					return usagef("-influence: %v", err)
 				}
@@ -433,7 +438,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-simplify must be finite and nonnegative, got %g", fc.Simplify)
 			}
 			if limitRot != "" {
-				lim, err := anim.ParseRotLimits(limitRot)
+				lim, err := animbvh.ParseRotLimits(limitRot)
 				if err != nil {
 					return usagef("%v", err)
 				}
@@ -447,12 +452,12 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("clip curve needs at least one modifier (-step > 1, -noise, -smooth, -simplify, -limit-rot, -fix-flips, -cycles or -envelope)")
 			}
 		}
-		if op == anim.EditTween {
+		if op == animbvh.EditTween {
 			if err := tf.validateTween(); err != nil {
 				return err
 			}
 		}
-		if op == anim.EditConstrain {
+		if op == animconstraints.EditConstrain {
 			if err := cf.validate(); err != nil {
 				return err
 			}
@@ -464,7 +469,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-blend must be finite")
 		}
 		cycles = 1
-		if op == anim.GaitWalk || op == anim.GaitRun || quad || creature {
+		if op == animcore.GaitWalk || op == animcore.GaitRun || quad || creature {
 			if cyclesStr != "" {
 				v, err := strconv.Atoi(cyclesStr)
 				if err != nil || v < 1 || v > 100 {
@@ -499,14 +504,14 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if g.Land != "one" && g.Land != "both" {
 			return usagef("-land must be one or both, got %q", g.Land)
 		}
-		if op == anim.GaitJump && g.Land == "both" {
+		if op == animcore.GaitJump && g.Land == "both" {
 			side := false
 			fs.Visit(func(f *flag.Flag) { side = side || f.Name == "side" })
 			if side {
 				return usagef("clip jump takes -side only with -land one, whose leading foot it picks")
 			}
 		}
-		if gen && op != anim.GaitWalk && op != anim.GaitRun && op != anim.GaitIdle {
+		if gen && op != animcore.GaitWalk && op != animcore.GaitRun && op != animcore.GaitIdle {
 			// An action's length defaults from the rig, and idle_alt's to its own, not the idle's 4 s.
 			set := false
 			fs.Visit(func(f *flag.Flag) { set = set || f.Name == "duration" })
@@ -537,11 +542,11 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if name == "" {
 			switch {
-			case quad && lf.gait != anim.QuadAuto:
+			case quad && lf.gait != animclipedit.QuadAuto:
 				name = lf.gait
 			case gen || op == clipFace:
 				name = op
-			case op == anim.EditJoin:
+			case op == animclipedit.EditJoin:
 				name = src + "_" + e.Next
 			case isLayer:
 				name = src + "_" + nla.Overlay
@@ -549,7 +554,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				name = state
 			case graph:
 				name = op
-			case op == anim.EditTween:
+			case op == animbvh.EditTween:
 			default:
 				name = src
 			}
@@ -579,13 +584,13 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		var summary string
 		switch {
 		case op == clipFace:
-			springs = anim.SpringsOff
+			springs = animbvh.SpringsOff
 			if liveLink != "" {
 				data, err := os.ReadFile(liveLink)
 				if err != nil {
 					return fail(err)
 				}
-				take, err := anim.ParseLiveLinkCSV(data, liveLinkFPS)
+				take, err := animbvh.ParseLiveLinkCSV(data, liveLinkFPS)
 				if err != nil {
 					return fail(fmt.Errorf("%s: %w", liveLink, err))
 				}
@@ -593,8 +598,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err != nil {
 					return fail(fmt.Errorf("-shape-map: %w", err))
 				}
-				var rep anim.LiveLinkReport
-				an, rep, err = anim.LiveLinkClip(model, take, anim.LiveLinkOptions{FPS: fps, Start: e.Start, End: e.End, Smooth: fc.Smooth, SmoothWindow: fc.SmoothWindow, ShapeMap: sm, Map: bm})
+				var rep animbvh.LiveLinkReport
+				an, rep, err = animbvh.LiveLinkClip(model, take, animbvh.LiveLinkOptions{FPS: fps, Start: e.Start, End: e.End, Smooth: fc.Smooth, SmoothWindow: fc.SmoothWindow, ShapeMap: sm, Map: bm})
 				if err != nil {
 					return fail(fmt.Errorf("%s: %w", liveLink, err))
 				}
@@ -612,13 +617,13 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(err)
 			}
-			gr, gdoc, ds := anim.CheckGraph(graphFile, data, in)
+			gr, gdoc, ds := animclipedit.CheckGraph(graphFile, data, in)
 			if gr == nil {
 				doc.Diagnostics = append(doc.Diagnostics, ds...)
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			var rep anim.GraphReport
-			an, rep, err = anim.GraphClip(gdoc, gr, anim.GraphOptions{State: state, Set: sets, Duration: g.Duration, FPS: fps})
+			var rep animclipedit.GraphReport
+			an, rep, err = animclipedit.GraphClip(gdoc, gr, animclipedit.GraphOptions{State: state, Set: sets, Duration: g.Duration, FPS: fps})
 			if err != nil {
 				return fail(err)
 			}
@@ -629,8 +634,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				summary += fmt.Sprintf(", %s: %s", layer, strings.Join(rep.States[layer], " > "))
 			}
 		case quad:
-			var rep anim.QuadrupedReport
-			an, rep, err = anim.Quadruped(model, anim.QuadrupedOptions{Gait: lf.gait, Map: bm, FPS: fps, Cycles: cycles, Stride: g.Stride, TravelSpeed: g.TravelSpeed, StepHeight: g.StepHeight, Bounce: g.Bounce, InPlace: g.InPlace, Duration: g.Duration, Lead: g.Side})
+			var rep animclipedit.QuadrupedReport
+			an, rep, err = animclipedit.Quadruped(model, animclipedit.QuadrupedOptions{Gait: lf.gait, Map: bm, FPS: fps, Cycles: cycles, Stride: g.Stride, TravelSpeed: g.TravelSpeed, StepHeight: g.StepHeight, Bounce: g.Bounce, InPlace: g.InPlace, Duration: g.Duration, Lead: g.Side})
 			if err != nil {
 				return fail(err)
 			}
@@ -639,12 +644,12 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				name = rep.Gait
 			}
 			summary = fmt.Sprintf("%.4g s, %d frames, plant error %.2g m", rep.Duration, rep.Frames, rep.PlantError)
-			if rep.Gait != anim.QuadIdle {
+			if rep.Gait != animclipedit.QuadIdle {
 				summary += fmt.Sprintf(", stride %.4g m, %.4g m/s, duty %.3g, %d footsteps", rep.Stride, rep.Speed, rep.Duty, len(rep.Events))
 			}
 		case creature:
-			var rep anim.CreatureReport
-			an, rep, err = anim.Creature(model, anim.CreatureOptions{Gait: creatureGait, Map: bm, FPS: fps, Cycles: cycles, Stride: g.Stride, TravelSpeed: g.TravelSpeed, StepHeight: g.StepHeight, Bounce: g.Bounce, InPlace: g.InPlace, Duration: g.Duration})
+			var rep animclipedit.CreatureReport
+			an, rep, err = animclipedit.Creature(model, animclipedit.CreatureOptions{Gait: creatureGait, Map: bm, FPS: fps, Cycles: cycles, Stride: g.Stride, TravelSpeed: g.TravelSpeed, StepHeight: g.StepHeight, Bounce: g.Bounce, InPlace: g.InPlace, Duration: g.Duration})
 			if err != nil {
 				return fail(err)
 			}
@@ -659,7 +664,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if rep.Duty > 0 {
 				summary += fmt.Sprintf(", duty %.3g, plant error %.2g m, %d footsteps", rep.Duty, rep.PlantError, len(rep.Events))
 			}
-			if rep.Gait == anim.CreatureUndulate {
+			if rep.Gait == animclipedit.CreatureUndulate {
 				summary += fmt.Sprintf(", tail swing %.3g m, slip %.2g m", rep.Amplitude, rep.Slip)
 			}
 			if rep.Frequency > 0 {
@@ -683,7 +688,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				g.Ground = surface.HeightAt
 				if platformAnim != "" {
-					motion, ds, err := anim.Load(platformAnim, sc, anim.Options{FPS: fps})
+					motion, ds, err := animimport.Load(platformAnim, sc, animimport.Options{FPS: fps})
 					doc.Diagnostics = append(doc.Diagnostics, ds...)
 					if err != nil {
 						return fail(err)
@@ -700,8 +705,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 					g.Platform = support.sampler(sc, motion)
 				}
 			}
-			var rep anim.GaitReport
-			an, rep, err = anim.Gait(model, g)
+			var rep animcore.GaitReport
+			an, rep, err = animbvh.Gait(model, g)
 			if err != nil {
 				return fail(err)
 			}
@@ -710,13 +715,13 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			for _, e := range rep.Events {
 				summary += fmt.Sprintf(", %s at %.4g s", e.Name, e.Time)
 			}
-			if op == anim.GaitJump {
+			if op == animcore.GaitJump {
 				summary += fmt.Sprintf(", %.4g m high, %.4g m forward", rep.Height, rep.Distance)
 			}
 			if rep.ObstacleHeight > 0 {
 				summary += traversalSummary(rep)
 			}
-			if op == anim.GaitWalk || op == anim.GaitRun {
+			if op == animcore.GaitWalk || op == animcore.GaitRun {
 				summary += fmt.Sprintf(", stride %.4g m, %.4g steps/min", rep.Stride, rep.Cadence)
 				if !rep.InPlace {
 					summary += fmt.Sprintf(", %.4g m/s", rep.Speed)
@@ -724,8 +729,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		case isLayer:
 			nla.Base, nla.Mask, nla.MaskChildren, nla.Map, nla.FPS = src, mask, maskChildren, bm, fps
-			var rep anim.NLAReport
-			an, rep, err = anim.LayerClips(model, nla)
+			var rep animcore.NLAReport
+			an, rep, err = animrootmotion.LayerClips(model, nla)
 			if err != nil {
 				return fail(err)
 			}
@@ -739,8 +744,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		case isCurve:
 			fc.Clip, fc.Mask, fc.MaskChildren, fc.Map, fc.FPS = src, mask, maskChildren, bm, fps
-			var rep anim.FCurveReport
-			an, rep, err = anim.ApplyFCurve(model, fc)
+			var rep animbvh.FCurveReport
+			an, rep, err = animrootmotion.ApplyFCurve(model, fc)
 			if err != nil {
 				return fail(err)
 			}
@@ -749,22 +754,22 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			for _, ev := range rep.Events {
 				summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
 			}
-		case op == anim.EditTween:
+		case op == animbvh.EditTween:
 			an, name, summary, err = tf.run(model, name, bm, fps, fpsSet, &doc)
 			if err != nil {
 				return fail(err)
 			}
-		case op == anim.EditConstrain:
+		case op == animconstraints.EditConstrain:
 			an, summary, err = cf.run(model, src, bm, fps, &doc)
 			if err != nil {
 				return fail(err)
 			}
-		case op == anim.EditRootMotion:
+		case op == animrootmotion.EditRootMotion:
 			glb, model, an, summary, err = rmf.runRootMotion(glb, model, src, nla.Mode, modeSet, bm, fps, &doc)
 			if err != nil {
 				return fail(err)
 			}
-		case op == anim.EditSpeedCurve:
+		case op == animrootmotion.EditSpeedCurve:
 			an, summary, err = rmf.runSpeedCurve(model, src, g.Duration, durationSet, fps, &doc)
 			if err != nil {
 				return fail(err)
@@ -773,15 +778,15 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			e.Op, e.Clip, e.Map, e.FPS = op, src, bm, fps
 			if op == clipSprings {
 				// The springs are baked into the clip resampled as it is.
-				e.Op, e.Speed, e.Start, e.End = anim.EditRetime, 1, 0, 0
+				e.Op, e.Speed, e.Start, e.End = animclipedit.EditRetime, 1, 0, 0
 			}
-			var rep anim.EditReport
-			an, rep, err = anim.EditClip(model, e)
+			var rep animclipedit.EditReport
+			an, rep, err = animclipedit.EditClip(model, e)
 			if err != nil {
 				return fail(err)
 			}
 			rep.Op = op
-			if op == anim.EditJoin {
+			if op == animclipedit.EditJoin {
 				src += " and " + e.Next
 				if e.Match > 0 {
 					src += fmt.Sprintf(" from %.6g s", rep.NextStart)
@@ -794,18 +799,18 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		an.Name = name
-		if springs != anim.SpringsOff {
+		if springs != animbvh.SpringsOff {
 			loop := springLoop == "yes"
 			if springLoop == "auto" {
 				switch op {
-				case clipQuadruped, clipCreature, anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.GaitIdleAlt, anim.GaitCrouch, anim.GaitStrafeL, anim.GaitStrafeR, anim.GaitClimb, anim.GaitSit, anim.GaitTalk, anim.GaitSleep, anim.GaitPatrolLook, anim.GaitShimmy, anim.EditLoop:
+				case clipQuadruped, clipCreature, animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt, animbvh.GaitCrouch, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitClimb, animbvh.GaitSit, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitShimmy, animclipedit.EditLoop:
 					loop = g.Ground == nil
-				case anim.GaitAttack, anim.GaitAttack1, anim.GaitAttack2, anim.GaitJump, anim.GaitHit, anim.GaitCast, anim.GaitDodge, anim.GaitBlock, anim.GaitDeath, anim.GaitInteract, anim.GaitWave, anim.GaitCheer, anim.GaitGuardSalute, anim.GaitPickupGround, anim.GaitVault, anim.GaitMantle, anim.GaitLedgeHang:
+				case animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitGuardSalute, animbvh.GaitPickupGround, animbvh.GaitVault, animbvh.GaitMantle, animbvh.GaitLedgeHang:
 				default:
-					loop = anim.ClipLoops(model, an)
+					loop = animbvh.ClipLoops(model, an)
 				}
 			}
-			var rep *anim.SpringReport
+			var rep *animbvh.SpringReport
 			var ds []diag.Diagnostic
 			an, rep, ds, err = bakeClipSprings(model, an, loop, bm, springs, in, op == clipSprings)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
@@ -816,7 +821,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			switch {
 			case rep == nil && op == clipSprings:
 				return fail(fmt.Errorf("clip springs: %s has no VRMC_springBone setup; rig it with kiln rig -chains hair,skirt", in))
-			case rep != nil && springs == anim.SpringsLive:
+			case rep != nil && springs == animbvh.SpringsLive:
 				summary += fmt.Sprintf(", %d spring chains left live", rep.Chains)
 			case rep != nil:
 				summary += fmt.Sprintf(", %d spring chains baked (swing %.3g deg", rep.Chains, rep.Swing)
@@ -831,7 +836,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fail(err)
 			}
-			count, err := anim.BakeExpressions(model, &an, data, fps)
+			count, err := animcore.BakeExpressions(model, &an, data, fps)
 			if err != nil {
 				return fail(fmt.Errorf("%s: %w", expressions, err))
 			}
@@ -843,7 +848,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if doc.Graph != nil {
 			doc.Graph.RestoreCurves(&an, model, doc.Springs != nil, expressions != "")
-		} else if op == anim.EditRetime {
+		} else if op == animclipedit.EditRetime {
 			doc.Edit.RestoreCurves(&an, model, doc.Springs != nil, expressions != "")
 		}
 		outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
@@ -862,10 +867,10 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // bakeClipSprings simulates the rig's springs into an, or keys them live, as -springs asks, returning warnings for a rig whose spring setup is missing or from an older kiln rig; required makes a missing setup an error.
-func bakeClipSprings(model *gltf.Document, an scene.GLBNodeAnimation, loop bool, bm *anim3d.BoneMap, springs, in string, required bool) (scene.GLBNodeAnimation, *anim.SpringReport, []diag.Diagnostic, error) {
+func bakeClipSprings(model *gltf.Document, an scene.GLBNodeAnimation, loop bool, bm *anim3d.BoneMap, springs, in string, required bool) (scene.GLBNodeAnimation, *animbvh.SpringReport, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic
-	an, rep, err := anim.BakeSprings(model, an, anim.SpringOptions{Loop: loop, Map: bm, Live: springs == anim.SpringsLive})
-	if errors.Is(err, anim.ErrNoSpringSetup) && !required {
+	an, rep, err := animbvh.BakeSprings(model, an, animbvh.SpringOptions{Loop: loop, Map: bm, Live: springs == animbvh.SpringsLive})
+	if errors.Is(err, animbvh.ErrNoSpringSetup) && !required {
 		ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: in,
 			Message: "the hair and skirt chains hang still in the clip: " + err.Error(), Fix: "rig the model again with kiln rig -chains hair,skirt, or pass -springs off"})
 		err = nil

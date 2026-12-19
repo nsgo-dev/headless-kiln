@@ -3,10 +3,9 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animmirrorxCommand = &command{
@@ -20,7 +19,7 @@ type amrxResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	*anim.AnimMirrorXReport
+	*animslice.AnimMirrorXReport
 }
 
 func amrxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -65,7 +64,7 @@ func amrxDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.MirrorAnimXGLB(in, out, anim.AnimMirrorXOptions{
+		rep, err := animslice.MirrorAnimXGLB(in, out, animslice.AnimMirrorXOptions{
 			Clip:   clip,
 			SwapLR: swapLR,
 			Rename: rename,

@@ -12,8 +12,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 )
 
 // locoRig is autorig's humanoid with an idle, a walk and a run, the clips its transitions leave from and come to.
@@ -92,7 +93,7 @@ func (c locoClip) yaw(t *testing.T, k int) float64 {
 }
 
 // rootCurves runs rootmotion -mode curve with every distance-matching curve on clip of rig.
-func rootCurves(t *testing.T, rig, clip string) anim.RootMotionCurveManifest {
+func rootCurves(t *testing.T, rig, clip string) animrootmotion.RootMotionCurveManifest {
 	t.Helper()
 	code, st, stderr := runCapture(t, "rootmotion", rig, "-mode", "curve", "-clip", clip, "-match-curves", "distance-to-stop,distance-from-start,remaining-turn", "-json")
 	var r rootmotionResult
@@ -104,10 +105,10 @@ func rootCurves(t *testing.T, rig, clip string) anim.RootMotionCurveManifest {
 }
 
 // footContacts runs contact detection on clip with its default thresholds.
-func footContacts(t *testing.T, doc *gltf.Document, clip string) []anim.AnimFootContact {
+func footContacts(t *testing.T, doc *gltf.Document, clip string) []animcore.AnimFootContact {
 	t.Helper()
 	ai := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == clip })
-	contacts, err := anim.DetectFootContacts(doc, ai, nil, 30, 0, 0)
+	contacts, err := animrootmotion.DetectFootContacts(doc, ai, nil, 30, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func footContacts(t *testing.T, doc *gltf.Document, clip string) []anim.AnimFoot
 func checkPlanted(t *testing.T, doc *gltf.Document, c locoClip, clip string, tol float64) {
 	t.Helper()
 	ai := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == clip })
-	contacts, err := anim.DetectFootContacts(doc, ai, nil, 30, 0.01, 0.1)
+	contacts, err := animrootmotion.DetectFootContacts(doc, ai, nil, 30, 0.01, 0.1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +215,7 @@ func TestClipTurn(t *testing.T) {
 				continue
 			}
 			onsets++
-			if !slices.ContainsFunc(tr.Events, func(e anim.GaitEvent) bool { return math.Abs(e.Time-ct.Start) <= 1.5/30 }) {
+			if !slices.ContainsFunc(tr.Events, func(e animcore.GaitEvent) bool { return math.Abs(e.Time-ct.Start) <= 1.5/30 }) {
 				t.Errorf("%s: %s lands at %.3g s with no footstep there: %v", tr.Clip, ct.Foot, ct.Start, tr.Events)
 			}
 		}
@@ -371,8 +372,8 @@ func TestClipStartStop(t *testing.T) {
 		}
 		manifests = append(manifests, m)
 	}
-	for _, engine := range anim.Engines {
-		side := filepath.Join(dir, "loco.events."+engine+anim.EngineEventsExt(engine))
+	for _, engine := range animimport.Engines {
+		side := filepath.Join(dir, "loco.events."+engine+animimport.EngineEventsExt(engine))
 		if code, stdout, stderr := runCapture(t, "clip", "events", out, "-export", engine, "-curves", strings.Join(manifests, ","), "-o", side); code != ExitOK {
 			t.Fatalf("-export %s -curves: exit %d\n%s\n%s", engine, code, stdout, stderr)
 		}

@@ -17,7 +17,9 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -52,7 +54,7 @@ func clipRun(t *testing.T, dir string, args ...string) clipResult {
 }
 
 // playClip writes a cutscene playing the rig's clip on the template scene's hero for length and loads both, returning the cutscene path, the scene and the bound cutscene.
-func playClip(t *testing.T, dir, clip string, length time.Duration) (string, *scene.Scene, *anim.Clip) {
+func playClip(t *testing.T, dir, clip string, length time.Duration) (string, *scene.Scene, *animimport.Clip) {
 	t.Helper()
 	cut := filepath.Join(dir, clip+".cutscene.yaml")
 	body := fmt.Sprintf("version: 2\nkind: timeline\nscene: skinned.scene.yaml\nlength: %s\ntracks:\n  - id: play\n    kind: animation\n    target: hero\n    clips:\n      - {start: 0s, duration: %s, gltfClip: %s}\n", length, length, clip)
@@ -61,7 +63,7 @@ func playClip(t *testing.T, dir, clip string, length time.Duration) (string, *sc
 	if err != nil {
 		t.Fatalf("load scene: %v %v", err, ds)
 	}
-	c, ds, err := anim.Load(cut, sc, anim.Options{FPS: 30})
+	c, ds, err := animimport.Load(cut, sc, animimport.Options{FPS: 30})
 	if err != nil || c == nil || diag.HasErrors(ds) {
 		t.Fatalf("load cutscene: %v %v", err, ds)
 	}
@@ -81,7 +83,7 @@ func heroJoints(sc *scene.Scene) map[string]math3d.Vec3 {
 }
 
 // groundContact poses every frame of c and returns how far a vertex of the hero's skin within 5 mm of the ground drifts horizontally while it stays there, and the lowest any vertex goes.
-func groundContact(t *testing.T, sc *scene.Scene, c *anim.Clip) (slip, low float64) {
+func groundContact(t *testing.T, sc *scene.Scene, c *animimport.Clip) (slip, low float64) {
 	t.Helper()
 	type plant struct{ x, z float64 }
 	planted := map[int]plant{}
@@ -314,7 +316,7 @@ func TestClipEdits(t *testing.T) {
 	dir := clipRig(t)
 	clipRun(t, dir, "walk", "-cadence", "120", "-in-place")
 	m := clipRun(t, dir, "mirror", "-clip", "walk", "-name", "walk_m").Edit
-	want := []anim.MirrorPair{{Left: "upperarm_l", Right: "upperarm_r"}, {Left: "thigh_l", Right: "thigh_r"}, {Left: "shin_l", Right: "shin_r"}, {Left: "foot_l", Right: "foot_r"}}
+	want := []animclipedit.MirrorPair{{Left: "upperarm_l", Right: "upperarm_r"}, {Left: "thigh_l", Right: "thigh_r"}, {Left: "shin_l", Right: "shin_r"}, {Left: "foot_l", Right: "foot_r"}}
 	if m == nil || !slices.Equal(m.Pairs, want) || m.Frames != 31 {
 		t.Fatalf("mirror report = %+v, want pairs %v over 31 frames", m, want)
 	}
@@ -511,7 +513,7 @@ func TestRetargetBVH(t *testing.T) {
 	}
 
 	// The capture's joints, posed from the parsed file.
-	b, err := anim.ParseBVH([]byte(clipBVH))
+	b, err := animbvh.ParseBVH([]byte(clipBVH))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -877,7 +879,7 @@ tracks:
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load: %v %v", err, ds)
 	}
-	c, ds, err := anim.Load(cutPath, sc, anim.Options{FPS: 30})
+	c, ds, err := animimport.Load(cutPath, sc, animimport.Options{FPS: 30})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("animation: %v %v", err, ds)
 	}
@@ -985,7 +987,7 @@ tracks:
       - {start: 0s, duration: 750ms, gltfClip: face, speed: 2, loop: true, easeIn: 500ms, hold: true}
       - {start: 1500ms, duration: 250ms, gltfClip: face, clipOffset: 500ms}
 `)
-	c, ds, err := anim.Load(cutPath, sc, anim.Options{FPS: 30})
+	c, ds, err := animimport.Load(cutPath, sc, animimport.Options{FPS: 30})
 	if err != nil || c == nil || diag.HasErrors(ds) {
 		t.Fatalf("timeline: %v %v", err, ds)
 	}
@@ -1095,7 +1097,7 @@ tracks:
 		if err != nil || diag.HasErrors(ds) {
 			t.Fatalf("scene: %v %v", err, ds)
 		}
-		player, ds, err := anim.Load(file, sc, anim.Options{FPS: 30})
+		player, ds, err := animimport.Load(file, sc, animimport.Options{FPS: 30})
 		if err != nil || player == nil || len(ds) != 0 {
 			t.Fatalf("actor: %v %v", err, ds)
 		}
@@ -1135,7 +1137,7 @@ func TestActorStateKeepsExplicitAnimation(t *testing.T) {
     clips:
       - {start: 0s, duration: 1s, action: state, state: walk}
 `)
-	player, ds, err := anim.Load(file, sc, anim.Options{})
+	player, ds, err := animimport.Load(file, sc, animimport.Options{})
 	if err != nil || player == nil || diag.HasErrors(ds) || !hasCode(ds, diag.CodeAnimUnsupported) {
 		t.Fatalf("expected only the explicit animation to play: %v %v", err, ds)
 	}
@@ -1162,7 +1164,7 @@ tracks:
 		t.Fatalf("scene %v %v", err, ds)
 	}
 	doc := sc.Built.Models["hero"].Doc
-	c, ds, err := anim.Load(file, sc, anim.Options{FPS: 60})
+	c, ds, err := animimport.Load(file, sc, animimport.Options{FPS: 60})
 	if err != nil || c == nil || len(ds) > 0 {
 		t.Fatalf("load graph %v %v", err, ds)
 	}
@@ -1184,7 +1186,7 @@ tracks:
 	}
 	c.Reset()
 	writeTestFile(t, graph, strings.ReplaceAll(heroGraph, "resting", "other"))
-	if c, ds, _ := anim.Load(file, sc, anim.Options{}); c != nil || !diag.HasErrors(ds) {
+	if c, ds, _ := animimport.Load(file, sc, animimport.Options{}); c != nil || !diag.HasErrors(ds) {
 		t.Fatal("unknown graph state accepted")
 	}
 }

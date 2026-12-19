@@ -12,7 +12,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -27,13 +27,13 @@ var gripCommand = &command{
 
 type gripResult struct {
 	result
-	Input     string              `json:"input"`
-	Output    string              `json:"output,omitempty"`
-	Prop      string              `json:"prop,omitempty"`
-	Placement *anim.GripPlacement `json:"placement,omitempty"`
-	Clip      string              `json:"clip,omitempty"`
-	GLB       string              `json:"glb,omitempty"`
-	*anim.GripReport
+	Input     string                 `json:"input"`
+	Output    string                 `json:"output,omitempty"`
+	Prop      string                 `json:"prop,omitempty"`
+	Placement *animbvh.GripPlacement `json:"placement,omitempty"`
+	Clip      string                 `json:"clip,omitempty"`
+	GLB       string                 `json:"glb,omitempty"`
+	*animbvh.GripReport
 }
 
 func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
@@ -44,10 +44,10 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.pose.yaml) (default <stem>.<preset or grip>-<hand>.pose.yaml)")
 	fs.StringVar(&hand, "hand", "right", "the `hand` to pose: left, right, or both (presets only)")
-	fs.StringVar(&preset, "preset", "", fmt.Sprintf("a hand shape without a prop, by `name`: %s", strings.Join(anim.HandPresets, ", ")))
+	fs.StringVar(&preset, "preset", "", fmt.Sprintf("a hand shape without a prop, by `name`: %s", strings.Join(animbvh.HandPresets, ", ")))
 	fs.StringVar(&prop, "prop", "", "the held `prop`: a .glb file, put in the palm by its socket_grip node or else kept in the rig's model space, or the name of a node of the rig")
 	fs.BoolVar(&inPlace, "in-place", false, "keep a prop .glb where it is instead of putting its socket_grip node in the palm")
-	fs.Float64Var(&skin, "skin", anim.DefaultGripSkin, "the gap in `metres` the fingers stop at from the prop")
+	fs.Float64Var(&skin, "skin", animbvh.DefaultGripSkin, "the gap in `metres` the fingers stop at from the prop")
 	fs.Float64Var(&maxCurl, "max-curl", 1, "scale each finger joint's range of curl by `factor` (0-2]")
 	fs.StringVar(&name, "name", "", "the pose's `name` (default the preset, or grip)")
 	fs.StringVar(&clip, "clip", "", "also hold the hand pose over the rig's `clip`, replacing its finger curves, and write the rig to -glb")
@@ -61,8 +61,8 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 		if (preset == "") == (prop == "") {
 			return usagef("grip needs either -preset or -prop")
 		}
-		if preset != "" && !slices.Contains(anim.HandPresets, preset) {
-			return usagef("-preset must be one of %s, got %q", strings.Join(anim.HandPresets, ", "), preset)
+		if preset != "" && !slices.Contains(animbvh.HandPresets, preset) {
+			return usagef("-preset must be one of %s, got %q", strings.Join(animbvh.HandPresets, ", "), preset)
 		}
 		var hands []int
 		switch hand {
@@ -126,7 +126,7 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return fail(fmt.Errorf("grip: %w", err))
 		}
-		o := anim.GripOptions{Hands: hands, Preset: preset, Skin: skin, MaxCurl: maxCurl, Name: name, Source: filepath.Base(in)}
+		o := animbvh.GripOptions{Hands: hands, Preset: preset, Skin: skin, MaxCurl: maxCurl, Name: name, Source: filepath.Base(in)}
 		if prop != "" {
 			if isGLBPath(prop) {
 				praw, err := os.ReadFile(prop)
@@ -137,9 +137,9 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 				if err != nil {
 					return fail(fmt.Errorf("grip: prop: %w", err))
 				}
-				tris, socket := anim.PropTriangles(pdoc, -1)
+				tris, socket := animbvh.PropTriangles(pdoc, -1)
 				if socket != nil && !inPlace {
-					placed, place, err := anim.PlaceGripProp(rig, hands[0], tris, *socket, skin)
+					placed, place, err := animbvh.PlaceGripProp(rig, hands[0], tris, *socket, skin)
 					if err != nil {
 						return fail(err)
 					}
@@ -151,13 +151,13 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 				if ni < 0 {
 					return fail(fmt.Errorf("grip: the rig has no node %q", prop))
 				}
-				o.Prop, _ = anim.PropTriangles(rig, ni)
+				o.Prop, _ = animbvh.PropTriangles(rig, ni)
 			}
 			if len(o.Prop) == 0 {
 				return fail(fmt.Errorf("grip: the prop %q has no triangles", prop))
 			}
 		}
-		asset, rep, err := anim.HandPose(rig, o)
+		asset, rep, err := animbvh.HandPose(rig, o)
 		if err != nil {
 			return fail(err)
 		}
@@ -167,7 +167,7 @@ func defineGrip(a *app, fs *flag.FlagSet) func([]string) error {
 			return fail(err)
 		}
 		if clip != "" {
-			an, _, err := anim.OverrideClip(rig, clip, asset)
+			an, _, err := animbvh.OverrideClip(rig, clip, asset)
 			if err != nil {
 				return fail(err)
 			}

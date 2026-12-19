@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -156,8 +156,8 @@ func (o *CutoutOptions) validate() error {
 	if !finite(o.PPM) || o.PPM < 0 {
 		return usagef("-ppm must be a positive number of pixels per metre, got %v", o.PPM)
 	}
-	if o.FPS < 1 || o.FPS > anim.MaxFPS {
-		return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, o.FPS)
+	if o.FPS < 1 || o.FPS > animcore.MaxFPS {
+		return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, o.FPS)
 	}
 	if o.SS < 1 || o.SS > rendercore.MaxSS {
 		return usagef("-ss must be between 1 and %d, got %d", rendercore.MaxSS, o.SS)

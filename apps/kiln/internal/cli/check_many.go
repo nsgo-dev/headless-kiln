@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -62,7 +62,7 @@ func checkFiles(args []string) (files []string, many bool, err error) {
 				}
 				return nil
 			}
-			if isSceneFileName(p) || isModelFile(p) || anim.IsGraphFile(p) {
+			if isSceneFileName(p) || isModelFile(p) || animclipedit.IsGraphFile(p) {
 				found = append(found, p)
 			}
 			return nil

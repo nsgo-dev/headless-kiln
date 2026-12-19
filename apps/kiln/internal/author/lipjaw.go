@@ -7,8 +7,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 )
 
 // The jaw modes LipSyncOptions.Jaw takes: auto drives a jaw joint when the rig has one, on requires one and off leaves the jaw alone.
@@ -77,7 +76,7 @@ type lipJaw struct {
 
 // findLipJaw finds the rig's jaw joint through the shared humanoid bone map, under any naming the map knows, and the local axis that opens it; nil when the rig has none.
 func findLipJaw(doc *gltf.Document, axisOpt string) *lipJaw {
-	bm, err := anim.DetectRigBoneMap(doc)
+	bm, err := animcore.DetectRigBoneMap(doc)
 	if err != nil {
 		return nil
 	}

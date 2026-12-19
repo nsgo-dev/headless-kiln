@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -257,7 +257,7 @@ func defineBoids(a *app, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 		if decimate > 0 {
-			drep, err := anim.DecimateAnimGLB(out, out, anim.AnimDecimateOptions{
+			drep, err := animrootmotion.DecimateAnimGLB(out, out, animrootmotion.AnimDecimateOptions{
 				Clip: scene.BoidsClipName, PosTol: decimate, PosTolSet: true, RotTolDeg: decimateRot, RotTolSet: true,
 			})
 			if err != nil {

@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -48,7 +48,7 @@ func writeCylinderGLB(t *testing.T, path string, r, l float64, n int) {
 		"asset":   map[string]any{"version": "2.0"},
 		"scene":   0,
 		"scenes":  []map[string]any{{"nodes": []int{0, 1}}},
-		"nodes":   []map[string]any{{"name": "handle", "mesh": 0}, {"name": anim.GripSocket}},
+		"nodes":   []map[string]any{{"name": "handle", "mesh": 0}, {"name": animbvh.GripSocket}},
 		"meshes":  []map[string]any{{"name": "handle", "primitives": []map[string]any{{"attributes": map[string]int{"POSITION": 0}, "indices": 1}}}},
 		"buffers": []map[string]any{{"byteLength": len(bin)}},
 		"bufferViews": []map[string]any{
@@ -83,10 +83,10 @@ func writeCylinderGLB(t *testing.T, path string, r, l float64, n int) {
 
 type gripTestResult struct {
 	result
-	Output    string              `json:"output"`
-	Placement *anim.GripPlacement `json:"placement"`
-	GLB       string              `json:"glb"`
-	anim.GripReport
+	Output    string                 `json:"output"`
+	Placement *animbvh.GripPlacement `json:"placement"`
+	GLB       string                 `json:"glb"`
+	animbvh.GripReport
 }
 
 func runGrip(t *testing.T, args ...string) (int, gripTestResult, string) {
@@ -226,7 +226,7 @@ func TestGripAutorigCylinder(t *testing.T) {
 func TestGripPresetsAndClip(t *testing.T) {
 	dir := t.TempDir()
 	rig, _ := rigModel(t, dir, plainToonRigSource(t, dir), "-body")
-	for _, p := range anim.HandPresets {
+	for _, p := range animbvh.HandPresets {
 		code, r, stderr := runGrip(t, rig, "-preset", p, "-hand", "both")
 		if code != ExitOK || r.Bones != 30 || !strings.HasSuffix(r.Output, "."+p+"-both.pose.yaml") {
 			t.Fatalf("%s: exit %d bones %d output %s %s", p, code, r.Bones, r.Output, stderr)
@@ -241,7 +241,7 @@ func TestGripPresetsAndClip(t *testing.T) {
 	}
 	before := loadDoc(t, rig)
 	out := filepath.Join(dir, "held.glb")
-	code, r, stderr := runGrip(t, rig, "-preset", anim.HandSword, "-clip", "idle", "-glb", out)
+	code, r, stderr := runGrip(t, rig, "-preset", animbvh.HandSword, "-clip", "idle", "-glb", out)
 	if code != ExitOK || r.GLB != out {
 		t.Fatalf("grip -clip: %d %+v %s", code, r, stderr)
 	}

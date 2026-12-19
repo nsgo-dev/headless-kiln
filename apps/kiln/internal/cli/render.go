@@ -16,7 +16,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -165,7 +165,7 @@ func statsOf(st renderlookdev.Stats) *renderStats {
 }
 
 // withParticles has the session draw the particles3d emitters of clip's active control-track clips; o is unchanged without a clip.
-func withParticles(o rendercore.Options, clip *anim.Clip) rendercore.Options {
+func withParticles(o rendercore.Options, clip *animimport.Clip) rendercore.Options {
 	if clip != nil {
 		o.Particles3D = clip.ActiveParticles3D
 	}
@@ -695,7 +695,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 // renderInputs is a loaded scene and, when an animation was given, the cutscene bound to it.
 type renderInputs struct {
 	sc   *scene.Scene
-	clip *anim.Clip // nil without -anim, when nothing was built, or when the cutscene has errors
+	clip *animimport.Clip // nil without -anim, when nothing was built, or when the cutscene has errors
 	ds   []diag.Diagnostic
 	// animFailed is set when -anim was given but the cutscene or an animation file it plays did not load cleanly against the scene, so the scene cannot be posed as the animation means.
 	animFailed bool
@@ -786,7 +786,7 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 	if c.anim == "" || sc == nil {
 		return in, nil
 	}
-	clip, ads, err := anim.Load(c.anim, sc, anim.Options{FPS: c.fps, Loop: c.loop, Aspect: float32(c.size.W) / float32(c.size.H)})
+	clip, ads, err := animimport.Load(c.anim, sc, animimport.Options{FPS: c.fps, Loop: c.loop, Aspect: float32(c.size.W) / float32(c.size.H)})
 	if err != nil {
 		return nil, err
 	}
@@ -807,7 +807,7 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 }
 
 // poseTime returns the time -t or -frame asks for in clip: 0 when neither is given or there is no clip.
-func (c *common) poseTime(clip *anim.Clip) (time.Duration, error) {
+func (c *common) poseTime(clip *animimport.Clip) (time.Duration, error) {
 	if clip == nil {
 		return 0, nil
 	}
@@ -828,7 +828,7 @@ func (c *common) poseTime(clip *anim.Clip) (time.Duration, error) {
 }
 
 // frameCamera returns the camera a frame posed at t renders through: the cutscene's once one of its camera clips has started (see anim.Clip.Camera), else the scene's current camera, which -camera may have chosen. track names the cutscene camera track, empty for the scene's camera.
-func frameCamera(clip *anim.Clip, t time.Duration, sess *renderanime.Session) (cam *scene3d.Camera, track string, ok bool) {
+func frameCamera(clip *animimport.Clip, t time.Duration, sess *renderanime.Session) (cam *scene3d.Camera, track string, ok bool) {
 	if clip != nil {
 		if cam, ok := clip.Camera(t); ok {
 			return cam, clip.CameraTrack(t), true

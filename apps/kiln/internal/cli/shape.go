@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -659,7 +659,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 
 			restore := scene.SnapshotNodeLocals(sc.Built)
-			var animClip *anim.Clip
+			var animClip *animimport.Clip
 			if animSpec != "" {
 				if dur, ok := scene.GLTFClipDuration(sc.Built, animSpec); ok {
 					poseT := 0.0
@@ -678,7 +678,7 @@ func defineShape(a *app, fs *flag.FlagSet) func(args []string) error {
 						return err
 					}
 				} else {
-					clip, ads, err := anim.Load(animSpec, sc, anim.Options{FPS: fps})
+					clip, ads, err := animimport.Load(animSpec, sc, animimport.Options{FPS: fps})
 					if err != nil {
 						restore()
 						return err

@@ -1,0 +1,269 @@
+package animcore
+
+import (
+	"math"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/math3d"
+)
+
+// Gait kinds Gait generates.
+const (
+	GaitWalk = "walk"
+	GaitRun  = "run"
+	GaitIdle = "idle"
+	// GaitIdleAlt is a second idle loop, a look round with a weight shift each way.
+	GaitIdleAlt = "idle_alt"
+	// GaitAttack, GaitAttack1, GaitAttack2, GaitJump, GaitHit and GaitCast are one-shot actions: a melee swing (attack and attack1 are the same horizontal swing), an overhead chop, a crouch, takeoff, flight and landing, a reaction to a blow from the front, and a two-handed spell thrown forward.
+	GaitAttack  = "attack"
+	GaitAttack1 = "attack1"
+	GaitAttack2 = "attack2"
+	GaitJump    = "jump"
+	GaitHit     = "hit"
+	GaitCast    = "cast"
+)
+
+// GaitOptions configures Gait. A zero stride, cadence, step height, bounce, arm swing, foot roll, duration, sway, intensity, height or distance takes the kind's default, scaled to the rig's leg length.
+type GaitOptions struct {
+	// Kind is GaitWalk, GaitRun, GaitIdle, GaitIdleAlt or an action.
+	Kind string
+	// Map maps the humanoid roles to the rig's bone names; nil uses VRM 1.0 roles with name inference for missing joints.
+	Map *anim3d.BoneMap
+	// FPS is the key rate; a walk or run cycle and an idle are rounded to whole frames of it, so the clip loops on a frame.
+	FPS int
+	// Cycles is how many walk or run cycles (two steps each) the clip holds.
+	Cycles int
+	// Stride is the distance in metres one foot travels per cycle, Cadence the steps per minute, StepHeight how high in metres a swinging foot lifts, Bounce the hips' rise and fall in metres and ArmSwing the arms' swing either side of hanging, in degrees.
+	Stride, Cadence, StepHeight, Bounce, ArmSwing float64
+	// TravelSpeed targets metres per second before in-place removal. Zero preserves the authored stride.
+	TravelSpeed float64
+	// Ground returns the static terrain height at world X,Z for travelling walks and runs.
+	Ground func(x, z float64) (float64, bool)
+	// Stairs fits each plant to a level tread instead of a tangent plane.
+	Stairs bool
+	// Platform maps the support mesh's rest world space to its rigid pose at each key time in seconds.
+	Platform func(seconds float64) (math3d.Transform, error)
+	// InPlace keeps the hips over the origin, so the planted feet slide back instead of the body travelling forward.
+	InPlace bool
+	// FootRoll is the walk's or run's toe-off pitch in degrees: each foot strikes with its heel, rolls flat and peels off its toe. FlatFeet instead keeps each foot flat for its whole contact.
+	FootRoll float64
+	FlatFeet bool
+	// Duration is an idle's or action's length in seconds; an idle holds two breaths and one side-to-side sway of Sway metres, held a moment on each leg.
+	Duration, Sway float64
+	// Intensity scales how far an attack or jump moves from standing, 1 by default.
+	Intensity float64
+	// Side is the arm an attack swings, or the foot a one-footed jump lands on first: "left" or "right" (the default, but for attack2's left).
+	Side string
+	// Land is how a jump lands: "both" feet together (the default), or "one", the Side foot first and the other a few frames later.
+	Land string
+	// Height is how far in metres a jump lifts the hips above where they leave the ground, and Distance how far forward it lands; InPlace jumps straight up.
+	Height, Distance float64
+	// ObstacleHeight and ObstacleDepth are a traversal's obstacle: how far its top is above the ground and how deep it is along +Z, in metres.
+	ObstacleHeight, ObstacleDepth float64
+	// Angle is how far in degrees a turn or pivot turns, toward the character's left when positive, in Steps steps (0: two a quarter turn).
+	Angle float64
+	Steps int
+	// Stand is the standing pose a turn, start or stop leaves from or comes to rest in, GaitIdle (the default) or GaitIdleAlt, and Gait the walk or run a start, stop or pivot moves in, GaitWalk by default; both take the options above as Gait would generate them.
+	Stand, Gait string
+}
+
+// GaitEvent is a clip event Gait marks, a footstep, an attack's hit, a cast's release and a jump's takeoff and landing, or one EditClip carries over.
+type GaitEvent struct {
+	Time    float64 `json:"time"`
+	Name    string  `json:"name"`
+	Payload string  `json:"payload,omitempty"`
+}
+
+// GaitBone is a humanoid role and the rig bone it drives.
+type GaitBone struct {
+	Role string `json:"role"`
+	Bone string `json:"bone"`
+}
+
+// GaitReport is what Gait generated.
+type GaitReport struct {
+	Kind     string  `json:"kind"`
+	Duration float64 `json:"duration"`
+	Frames   int     `json:"frames"`
+	// LegLength is the rigs' mean hip-to-ankle length the defaults scale with.
+	LegLength float64 `json:"legLength"`
+	// Stride to ArmSwing are the walk or run parameters used, after defaults and rounding the cycle to whole frames; Speed is the hips' travel in metres per second, 0 in place.
+	Stride     float64 `json:"stride,omitempty"`
+	Cadence    float64 `json:"cadence,omitempty"`
+	Speed      float64 `json:"speed,omitempty"`
+	StepHeight float64 `json:"stepHeight,omitempty"`
+	Bounce     float64 `json:"bounce,omitempty"`
+	ArmSwing   float64 `json:"armSwing,omitempty"`
+	Sway       float64 `json:"sway,omitempty"`
+	InPlace    bool    `json:"inPlace,omitempty"`
+	// FootRoll and HeelStrike are the walk's or run's toe-off and heel-strike pitches in degrees, 0 with flat feet; Heel and Toe are how far in metres behind and ahead of the ankle the feet roll about their heels and toes.
+	FootRoll   float64 `json:"footRoll,omitempty"`
+	HeelStrike float64 `json:"heelStrike,omitempty"`
+	Heel       float64 `json:"heel,omitempty"`
+	Toe        float64 `json:"toe,omitempty"`
+	// Side, Land, Intensity, Height, Distance and AirTime are the attack's or jump's parameters after defaults; a jump's height and air time are those of the whole frames it spends off the ground, until its first foot lands.
+	Side      string  `json:"side,omitempty"`
+	Land      string  `json:"land,omitempty"`
+	Intensity float64 `json:"intensity,omitempty"`
+	Height    float64 `json:"height,omitempty"`
+	Distance  float64 `json:"distance,omitempty"`
+	AirTime   float64 `json:"airTime,omitempty"`
+	// Stand, Gait, Angle and Steps are a transition's standing pose, gait, turn in degrees and steps after defaults; Distance is how far its hips' ground point travels, and Stride to Speed are the gait's.
+	Stand string  `json:"stand,omitempty"`
+	Gait  string  `json:"gait,omitempty"`
+	Angle float64 `json:"angle,omitempty"`
+	Steps int     `json:"steps,omitempty"`
+	// ObstacleHeight, ObstacleDepth and ObstacleFront are a traversal's obstacle after defaults, a box across X whose near face is ObstacleFront metres ahead of the rig's origin; Variant is a mantle's, low or high; Rise is how far the hips end above where they start; HandError is the largest distance in metres between a hand holding the obstacle and the point it holds.
+	ObstacleHeight float64 `json:"obstacleHeight,omitempty"`
+	ObstacleDepth  float64 `json:"obstacleDepth,omitempty"`
+	ObstacleFront  float64 `json:"obstacleFront,omitempty"`
+	Variant        string  `json:"variant,omitempty"`
+	Rise           float64 `json:"rise,omitempty"`
+	HandError      float64 `json:"handError,omitempty"`
+	// HipDrop is how far the hips sit below their rest height on average, so the legs reach every foot placement with the knees short of straight.
+	HipDrop float64 `json:"hipDrop"`
+	// PlantError is the largest distance in metres between a planted foot's contact (its heel, ankle or toe as it rolls) and the point it is planted on, over every frame the foot is down.
+	PlantError float64    `json:"plantError"`
+	Bones      []GaitBone `json:"bones"`
+	// Unmapped lists the humanoid roles the rig has no bone for, which the clip leaves out.
+	Unmapped []string `json:"unmapped,omitempty"`
+	// Events are the clip events written with the clip, each on a frame.
+	Events []GaitEvent `json:"events,omitempty"`
+}
+
+// gaitRoles are the roles every gait needs: the hips carry the body and the legs plant the feet.
+var GaitRoles = []string{"Hips", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"}
+
+// gaitParams are a walk's or run's shape: duty is the share of a cycle a foot is down, reach the share of the leg's length the knee may straighten to, and the angles are in radians.
+type GaitParams struct {
+	Duty, Reach                      float64 `json:"-" yaml:"-" xml:"-"`
+	Stride, Cadence, StepH, Bounce   float64 `json:"-" yaml:"-" xml:"-"`
+	Arm, Elbow, ElbowSwing           float64 `json:"-" yaml:"-" xml:"-"`
+	Yaw, Roll, Lean, Lateral         float64
+	Run, Idle                        bool    `json:"-" yaml:"-" xml:"-"`
+	Breath, Sway, Duration, KneeBend float64 `json:"-" yaml:"-" xml:"-"`
+	// foot is the foot roll of a walk or run, nil with flat feet.
+	Foot *footRoll `json:"-" yaml:"-" xml:"-"`
+}
+
+// footRoll shapes a walk's or run's foot roll: the foot lands pitched heel radians toe up and rolls flat about its heel over the first heelEnd of its contact, then from toeStart of it peels its heel up about its toe to toe radians at toe-off. In the swing the foot's lift peaks at liftPeak of it, early, as the heel kicks up behind, so the knee is low again by the time the leg reaches forward.
+type footRoll struct {
+	Heel, Toe         float64 `json:"-" yaml:"-" xml:"-"`
+	HeelEnd, ToeStart float64
+	LiftPeak          float64 `json:"-" yaml:"-" xml:"-"`
+}
+
+// maxRollLift is how far, in leg lengths, a foot roll may lift the heel at toe-off or the toe tip at heel strike: about a person's.
+const MaxRollLift = 0.12
+
+// gaitLeg is one leg's joints and rest geometry.
+type GaitLeg struct {
+	Side         float64 `json:"-" yaml:"-" xml:"-"` // +1 left (+X), -1 right
+	Upper, Lower int     `json:"-" yaml:"-" xml:"-"`
+	Foot         int
+	Length       float64     `json:"-" yaml:"-" xml:"-"`
+	Ankle        math3d.Vec3 // rest model-space ankle
+	PhaseOffset  float64     `json:"-" yaml:"-" xml:"-"`
+	// sole is the foot's side view in rest model space, the lower convex hull of its skin from heel to toe tip; soleLocal is the same points in the foot joint's frame and soleY the lowest height of them, the ground the foot stands on.
+	Sole, SoleLocal       []math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
+	SoleY                 float32       `json:"-" yaml:"-" xml:"-"`
+	LeftWidth, RightWidth float32       // Lateral spans from the ankle along +X and -X.
+}
+
+// rolled returns where the ankle is when the foot is moved by off from rest and pitched pitch radians toe up, standing on the point of its sole lowest at that pitch, with that point, which stays where it would touch the ground with the foot flat, in model space and in the foot joint's frame. Each point of the sole so touches down where it lands when the foot rolls flat, and the foot never dips below the ground.
+func (l GaitLeg) Rolled(pitch float64, off math3d.Vec3) (ankle, contact, pivot math3d.Vec3) {
+	c, s := 0, math.Sin(pitch)
+	cs := math.Cos(pitch)
+	for i, p := range l.Sole {
+		if float64(p.Y)*cs+float64(p.Z)*s < float64(l.Sole[c].Y)*cs+float64(l.Sole[c].Z)*s {
+			c = i
+		}
+	}
+	at := l.Sole[c]
+	contact = math3d.Vec3{X: at.X, Y: l.SoleY, Z: at.Z}.Add(off)
+	return contact.Add(RotX(-pitch).RotateVec3(l.Ankle.Sub(at))), contact, l.SoleLocal[c]
+}
+
+// heelZ and toeZ are how far behind and ahead of the ankle the sole reaches.
+func (l GaitLeg) HeelZ() float64 { return float64(l.Ankle.Z - l.Sole[0].Z) }
+
+func (l GaitLeg) ToeZ() float64 { return float64(l.Sole[len(l.Sole)-1].Z - l.Ankle.Z) }
+
+// gaitArm is one arm's joints and the rest correction that hangs it.
+type GaitArm struct {
+	Shoulder     int     `json:"-" yaml:"-" xml:"-"`
+	Side         float64 `json:"-" yaml:"-" xml:"-"`
+	Upper, Lower int     `json:"-" yaml:"-" xml:"-"` // lower is -1 when the rig has no LowerArm
+	Hand         int     `json:"-" yaml:"-" xml:"-"` // -1 when the rig has no Hand
+	// length is the rest distance from the upper arm's joint through the elbow to the hand's, 0 without a lower arm and hand.
+	Length float64     `json:"-" yaml:"-" xml:"-"`
+	Hang   math3d.Quat `json:"-" yaml:"-" xml:"-"`
+}
+
+// gaitDefaults returns the default shape of a gait for legs S metres long, nil for an unknown kind. Cadence scales with the square root of leg length, as walking speed does across body sizes, from a person's 110 steps a minute walking and 165 running on 0.9 m legs.
+func GaitDefaults(kind string, S float64) *GaitParams {
+	deg := math.Pi / 180
+	froude := math.Sqrt(0.9 / S)
+	switch kind {
+	case GaitWalk:
+		return &GaitParams{Duty: 0.6, Reach: 0.985, Stride: 1.3 * S, Cadence: 110 * froude, StepH: 0.08 * S, Bounce: 0.02 * S,
+			Arm: 18 * deg, Elbow: 10 * deg, ElbowSwing: 12 * deg, Yaw: 5 * deg, Roll: 3 * deg, Lean: 3 * deg, Lateral: 0.02 * S,
+			Foot: &footRoll{Heel: 15 * deg, Toe: 30 * deg, HeelEnd: 0.18, ToeStart: 0.55, LiftPeak: 0.4}}
+	case GaitRun:
+		return &GaitParams{Duty: 0.38, Reach: 0.97, Stride: 1.9 * S, Cadence: 165 * froude, StepH: 0.22 * S, Bounce: 0.04 * S,
+			Arm: 32 * deg, Elbow: 80 * deg, ElbowSwing: 10 * deg, Yaw: 8 * deg, Roll: 3 * deg, Lean: 10 * deg, Run: true,
+			Foot: &footRoll{Heel: 10 * deg, Toe: 40 * deg, HeelEnd: 0.2, ToeStart: 0.35, LiftPeak: 0.4}}
+	case GaitIdle:
+		return &GaitParams{Idle: true, Reach: 0.99, Duration: 4, Sway: 0.025 * S, Breath: 1.5 * deg, Roll: 1.5 * deg, Elbow: 8 * deg, KneeBend: 0.02 * S}
+	}
+	return nil
+}
+
+// idleShift is where the idle's weight is at tau of its loop, from 1 over the left leg to -1 over the right: it rests on the left leg, leans a little further onto it as it gathers itself, crosses quickly past the right leg and settles back onto it, then does the same the other way.
+func IdleShift(tau float64) float64 {
+	keys := [][2]float64{{0, 1}, {0.12, 1.12}, {0.25, -1.08}, {0.36, -1}, {0.5, -1}, {0.62, -1.12}, {0.75, 1.08}, {0.86, 1}, {1, 1}}
+	tau -= math.Floor(tau)
+	for i := 1; i < len(keys); i++ {
+		if a, b := keys[i-1], keys[i]; tau <= b[0] {
+			return a[1] + (b[1]-a[1])*Ease((tau-a[0])/(b[0]-a[0]))
+		}
+	}
+	return 1
+}
+
+// footPose is where a foot is at a time: its ankle target and its pitch in radians toe up; while down, the point it is held on, and that point in the foot joint's frame, zero for the ankle.
+type FootPose struct {
+	Ankle         math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
+	Pitch         float64     `json:"-" yaml:"-" xml:"-"`
+	Incline, Bank float64     // Terrain rotation, applied after the foot's own roll.
+	// yaw turns the foot about the vertical, toward the rig's left, after its roll and the terrain's.
+	Yaw     float64 `json:"-" yaml:"-" xml:"-"`
+	Down    bool
+	Contact math3d.Vec3
+	Pivot   math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
+}
+
+// bodyPose is the pose of everything above the legs: the hips' model-space position and turn, the absolute turns of the spine to the head, each arm's turn and elbow bend, and what sets the detail layer. upperChest turns the UpperChest of a rig that has one, which otherwise follows the chest; the zero quaternion leaves it following the chest.
+type BodyPose struct {
+	HipsPos                                       math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
+	HipsRot, Spine, Chest, UpperChest, Neck, Head math3d.Quat `json:"-" yaml:"-" xml:"-"`
+	ArmRot, ShoulderRot                           func(a GaitArm) math3d.Quat
+	ElbowOf                                       func(a GaitArm) float64 `json:"-" yaml:"-" xml:"-"`
+	Detail                                        func(d *DetailState)
+}
+
+// smoothCycle eases s in [0, 1] from 0 to 1 with zero speed at both ends.
+func SmoothCycle(s float64) float64 { return s - math.Sin(2*math.Pi*s)/(2*math.Pi) }
+
+// ease eases x in [0, 1] from 0 to 1 along a half cosine, with zero speed at both ends.
+func Ease(x float64) float64 { return (1 - math.Cos(math.Pi*x)) / 2 }
+
+// frac returns x's fractional part in [0, 1).
+func Frac(x float64) float64 { return x - math.Floor(x) }
+
+func (f FootPose) TerrainRotation() math3d.Quat {
+	return RotX(-f.Incline).Mul(RotZ(f.Bank))
+}
+
+// r6 rounds x to six decimals for reports.
+func R6(x float64) float64 { return math.Round(x*1e6) / 1e6 }

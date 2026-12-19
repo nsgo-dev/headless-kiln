@@ -18,7 +18,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -356,7 +356,7 @@ func runBatchJob(
 		fogShadowSamples: 4,
 		anim:             animPath,
 		camera:           strings.TrimSpace(jb.Camera),
-		fps:              anim.DefaultFPS,
+		fps:              animcore.DefaultFPS,
 		device:           runDevice.device,
 		pinned:           runDevice.pinned,
 	}

@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -532,7 +532,7 @@ func fixRoblox(glb []byte, o UGCOptions) ([]byte, UGCFixReport, error) {
 		fr.Applied = append(fr.Applied, fmt.Sprintf("downscaled textures to at most %dpx", robloxMaxTextureDim))
 	}
 	if failing("influences") {
-		if out, _, err = anim.PruneSkinWeightsGLB(out, anim.SkinPruneOptions{MaxInfluences: robloxMaxInfluences, WeightFormat: anim.SkinWeightFloat}); err != nil {
+		if out, _, err = animconstraints.PruneSkinWeightsGLB(out, animconstraints.SkinPruneOptions{MaxInfluences: robloxMaxInfluences, WeightFormat: animconstraints.SkinWeightFloat}); err != nil {
 			return nil, fr, err
 		}
 		fr.Applied = append(fr.Applied, "kept each vertex's four strongest influences")

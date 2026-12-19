@@ -9,7 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -22,7 +23,7 @@ var splineikCommand = &command{
 
 type splineikResult struct {
 	result
-	*anim.SplineIKReport
+	*animrootmotion.SplineIKReport
 }
 
 // splineikList parses comma-separated numbers, one per curve point.
@@ -58,10 +59,10 @@ func splineikDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&spline, "spline", "", "curve interpolation `type`: catmull-rom (default), bezier or polyline")
 	fs.StringVar(&twist, "twist", "", "per-point tilt in `degrees`, comma-separated, rolling the bones about the curve")
 	fs.StringVar(&radius, "radius", "", "per-point radius `factors`, comma-separated, for -use-curve-radius")
-	fs.StringVar(&fit, "fit", anim.SplineIKFitCurve, "`mode`: curve scales the chain to span the whole curve, chain keeps its length")
+	fs.StringVar(&fit, "fit", animrootmotion.SplineIKFitCurve, "`mode`: curve scales the chain to span the whole curve, chain keeps its length")
 	fs.BoolVar(&even, "even", false, "space the joints evenly instead of by bone length")
-	fs.StringVar(&yScale, "y-scale", anim.SplineIKYScaleFit, "bone Y scale `mode`: fit stretches each bone to its joints, none keeps the rest scale, bone-original the clip's")
-	fs.StringVar(&xzScale, "xz-scale", anim.SplineIKXZScaleNone, "bone X and Z scale `mode`: none (rest), bone-original (the clip's), inverse or volume-preserve of the Y stretch")
+	fs.StringVar(&yScale, "y-scale", animrootmotion.SplineIKYScaleFit, "bone Y scale `mode`: fit stretches each bone to its joints, none keeps the rest scale, bone-original the clip's")
+	fs.StringVar(&xzScale, "xz-scale", animrootmotion.SplineIKXZScaleNone, "bone X and Z scale `mode`: none (rest), bone-original (the clip's), inverse or volume-preserve of the Y stretch")
 	fs.BoolVar(&useRadius, "use-curve-radius", false, "scale the bones' X and Z by the curve's point radius")
 	fs.StringVar(&influence, "influence", "1", "blend over the clip's pose, a `number` in [0, 1] or t:v,t:v keys")
 	fs.StringVar(&clip, "clip", "", "animation `clip` to sample and write (defaults to the first)")
@@ -85,8 +86,8 @@ func splineikDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if tip == "" {
 			return usagef("splineik needs -chain <tip joint>")
 		}
-		if fps < 0 || fps > anim.MaxFPS {
-			return usagef("-fps must be between 0 and %d, got %d", anim.MaxFPS, fps)
+		if fps < 0 || fps > animcore.MaxFPS {
+			return usagef("-fps must be between 0 and %d, got %d", animcore.MaxFPS, fps)
 		}
 		if newClip != "" {
 			if clip != "" {
@@ -98,7 +99,7 @@ func splineikDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else if frames != 0 {
 			return usagef("-frames applies only to -new-clip")
 		}
-		for _, m := range [][]string{{"fit", fit, anim.SplineIKFitChain, anim.SplineIKFitCurve}, {"y-scale", yScale, anim.SplineIKYScaleNone, anim.SplineIKYScaleFit, anim.SplineIKYScaleOriginal}, {"xz-scale", xzScale, anim.SplineIKXZScaleNone, anim.SplineIKXZScaleOriginal, anim.SplineIKXZScaleInverse, anim.SplineIKXZScaleVolume}} {
+		for _, m := range [][]string{{"fit", fit, animrootmotion.SplineIKFitChain, animrootmotion.SplineIKFitCurve}, {"y-scale", yScale, animrootmotion.SplineIKYScaleNone, animrootmotion.SplineIKYScaleFit, animrootmotion.SplineIKYScaleOriginal}, {"xz-scale", xzScale, animrootmotion.SplineIKXZScaleNone, animrootmotion.SplineIKXZScaleOriginal, animrootmotion.SplineIKXZScaleInverse, animrootmotion.SplineIKXZScaleVolume}} {
 			if !slices.Contains(m[2:], m[1]) {
 				return usagef("-%s must be one of %s, got %q", m[0], strings.Join(m[2:], ", "), m[1])
 			}
@@ -159,13 +160,13 @@ func splineikDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				spec.Points[i].Radius = &v
 			}
 		}
-		inf, err := anim.ParseSplineIKInfluence(influence)
+		inf, err := animrootmotion.ParseSplineIKInfluence(influence)
 		if err != nil {
 			return usagef("-influence: %v", err)
 		}
 
 		doc := splineikResult{result: result{Version: jsonVersion, Command: "splineik"}}
-		rep, err := anim.ApplySplineIKFile(in, out, anim.SplineIKOptions{
+		rep, err := animrootmotion.ApplySplineIKFile(in, out, animrootmotion.SplineIKOptions{
 			Clip: clip, NewClip: newClip, Frames: frames, FPS: fps, Tip: tip, Count: count, Curve: spec, Hooks: hookNodes,
 			Fit: fit, Even: even, YScale: yScale, XZScale: xzScale, UseCurveRadius: useRadius, Influence: inf,
 		})

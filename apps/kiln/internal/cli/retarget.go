@@ -10,7 +10,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -29,7 +30,7 @@ type retargetResult struct {
 	To       string   `json:"to"`
 	Output   string   `json:"output,omitempty"`
 	Replaced []string `json:"replaced,omitempty"`
-	anim.RetargetReport
+	animcore.RetargetReport
 }
 
 func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -87,7 +88,7 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if boneMapSpec != "" && (mapFile != "auto" || fromMap != "auto") {
 			return usagef("-bone-map replaces -map and -from-map")
 		}
-		var ik anim.RetargetIK
+		var ik animcore.RetargetIK
 		for p := range strings.SplitSeq(ikSpec, ",") {
 			switch p = strings.TrimSpace(p); p {
 			case "":
@@ -126,7 +127,7 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", to, err))
 		}
-		opts := anim.RetargetOptions{FPS: fps, NoRootScale: noRootScale, IK: ik}
+		opts := animcore.RetargetOptions{FPS: fps, NoRootScale: noRootScale, IK: ik}
 		if boneMapSpec != "" {
 			bm, err := loadRetargetBoneMap(boneMapSpec)
 			if err != nil {
@@ -156,13 +157,13 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 			*m.dst = bm
 		}
 		var anims []scene.GLBNodeAnimation
-		var rep anim.RetargetReport
+		var rep animcore.RetargetReport
 		if ext == ".bvh" {
 			data, rerr := os.ReadFile(from)
 			if rerr != nil {
 				return fail(rerr)
 			}
-			b, perr := anim.ParseBVH(data)
+			b, perr := animbvh.ParseBVH(data)
 			if perr != nil {
 				return fail(fmt.Errorf("%s: %w", from, perr))
 			}
@@ -170,13 +171,13 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 			if name == "" {
 				name = strings.TrimSuffix(filepath.Base(from), filepath.Ext(from))
 			}
-			anims, rep, err = anim.RetargetBVH(b, name, dst, opts)
+			anims, rep, err = animbvh.RetargetBVH(b, name, dst, opts)
 		} else {
 			src, lerr := loadGLTFDocument(from)
 			if lerr != nil {
 				return fail(fmt.Errorf("load %s: %w", from, lerr))
 			}
-			anims, rep, err = anim.Retarget(src, dst, opts)
+			anims, rep, err = animbvh.Retarget(src, dst, opts)
 		}
 		doc.RetargetReport = rep
 		if err != nil {
@@ -218,15 +219,15 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // loadRetargetBoneMap reads -bone-map: inline pairs when it holds an =, a file otherwise.
-func loadRetargetBoneMap(spec string) (anim.RetargetBoneMap, error) {
+func loadRetargetBoneMap(spec string) (animcore.RetargetBoneMap, error) {
 	if strings.Contains(spec, "=") {
-		return anim.ParseRetargetBoneMap(spec)
+		return animcore.ParseRetargetBoneMap(spec)
 	}
 	data, err := os.ReadFile(spec)
 	if err != nil {
-		return anim.RetargetBoneMap{}, err
+		return animcore.RetargetBoneMap{}, err
 	}
-	m, err := anim.DecodeRetargetBoneMap(data)
+	m, err := animcore.DecodeRetargetBoneMap(data)
 	if err != nil {
 		return m, fmt.Errorf("%s: %w", spec, err)
 	}
@@ -234,7 +235,7 @@ func loadRetargetBoneMap(spec string) (anim.RetargetBoneMap, error) {
 }
 
 // droppedDiagnostic warns that the source clips move bones whose motion the written clips leave out, listing them: those with no humanoid role first, then those whose role the target does not map, or under a direct bone map those it leaves out.
-func droppedDiagnostic(from string, dropped []anim.RetargetDropped, direct bool) diag.Diagnostic {
+func droppedDiagnostic(from string, dropped []animcore.RetargetDropped, direct bool) diag.Diagnostic {
 	if direct {
 		names := make([]string, len(dropped))
 		for i, d := range dropped {

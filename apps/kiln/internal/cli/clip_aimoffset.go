@@ -13,7 +13,8 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -39,7 +40,7 @@ func (f *aimOffsetFlags) register(fs *flag.FlagSet) {
 }
 
 type aimOffsetReport struct {
-	anim.AimOffsetReport
+	animimport.AimOffsetReport
 	Engine string `json:"engine"`
 	// GraphMaxErrorDeg is the largest aim error NSGo Game's anim3d plays the written graph with, at the grid's samples.
 	GraphMaxErrorDeg *float64 `json:"graphMaxErrorDeg,omitempty"`
@@ -66,23 +67,23 @@ func (f *aimOffsetFlags) run(a *app, fs *flag.FlagSet, in, out, mapFile, engine 
 		return usagef("-o %q must end with .glb", out)
 	}
 	if engine == "" {
-		engine = anim.EngineNSGo
+		engine = animimport.EngineNSGo
 	}
 	engine = strings.ToLower(engine)
-	if !slices.Contains(anim.ImportEngines, engine) {
-		return usagef("-engine %q: want one of %s", engine, strings.Join(anim.ImportEngines, ", "))
+	if !slices.Contains(animimport.ImportEngines, engine) {
+		return usagef("-engine %q: want one of %s", engine, strings.Join(animimport.ImportEngines, ", "))
 	}
-	o := anim.AimOffsetOptions{Engine: engine, Ref: f.ref}
+	o := animimport.AimOffsetOptions{Engine: engine, Ref: f.ref}
 	var err error
-	if o.Yaw, err = anim.ParseAimOffsetRange(f.yaw, 180); err != nil {
+	if o.Yaw, err = animimport.ParseAimOffsetRange(f.yaw, 180); err != nil {
 		return usagef("-yaw: %v", err)
 	}
-	if o.Pitch, err = anim.ParseAimOffsetRange(f.pitch, 89); err != nil {
+	if o.Pitch, err = animimport.ParseAimOffsetRange(f.pitch, 89); err != nil {
 		return usagef("-pitch: %v", err)
 	}
 	if name, at, ok := strings.Cut(f.ref, "@"); ok {
 		o.Ref = name
-		if o.RefTime, err = strconv.ParseFloat(at, 64); err != nil || o.RefTime < 0 || name == anim.AimOffsetRest {
+		if o.RefTime, err = strconv.ParseFloat(at, 64); err != nil || o.RefTime < 0 || name == animimport.AimOffsetRest {
 			return usagef("-ref %q: want a clip name with an optional @seconds, or rest", f.ref)
 		}
 	}
@@ -117,11 +118,11 @@ func (f *aimOffsetFlags) run(a *app, fs *flag.FlagSet, in, out, mapFile, engine 
 		if err != nil {
 			return fail(err)
 		}
-		if o.Chain, err = anim.DefaultAimOffsetChain(model, bm); err != nil {
+		if o.Chain, err = animimport.DefaultAimOffsetChain(model, bm); err != nil {
 			return fail(err)
 		}
 	}
-	clips, rep, err := anim.AimOffsetClips(model, o)
+	clips, rep, err := animimport.AimOffsetClips(model, o)
 	if err != nil {
 		return fail(err)
 	}
@@ -140,33 +141,33 @@ func (f *aimOffsetFlags) run(a *app, fs *flag.FlagSet, in, out, mapFile, engine 
 	var sidecar string
 	var data []byte
 	switch engine {
-	case anim.EngineNSGo:
-		sidecar, data = stem+".animgraph.yaml", anim.AimOffsetGraph(filepath.Base(out), rep)
-	case anim.EngineUnreal:
-		sidecar, data = stem+".py", anim.AimOffsetUnreal(rep)
-	case anim.EngineUnity:
+	case animimport.EngineNSGo:
+		sidecar, data = stem+".animgraph.yaml", animimport.AimOffsetGraph(filepath.Base(out), rep)
+	case animimport.EngineUnreal:
+		sidecar, data = stem+".py", animimport.AimOffsetUnreal(rep)
+	case animimport.EngineUnity:
 		meta, err := os.ReadFile(out + ".meta")
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fail(err)
 		}
-		guid, ids := anim.UnityMetaClipIDs(meta)
-		sidecar, data = stem+".unity.yaml", anim.AimOffsetUnity(rep, guid, ids)
-	case anim.EngineGodot:
-		sidecar, data = stem+".tres", anim.AimOffsetGodot(rep)
+		guid, ids := animimport.UnityMetaClipIDs(meta)
+		sidecar, data = stem+".unity.yaml", animimport.AimOffsetUnity(rep, guid, ids)
+	case animimport.EngineGodot:
+		sidecar, data = stem+".tres", animimport.AimOffsetGodot(rep)
 	}
 	if err := media.WriteFile(sidecar, data); err != nil {
 		return fail(err)
 	}
 	doc.Sidecars = []string{sidecar}
-	if engine == anim.EngineNSGo {
-		g, gdoc, ds := anim.CheckGraph(sidecar, data, out)
+	if engine == animimport.EngineNSGo {
+		g, gdoc, ds := animclipedit.CheckGraph(sidecar, data, out)
 		if g == nil {
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		var worst float64
 		for _, s := range rep.Samples {
-			e, err := anim.AimOffsetGraphError(g, gdoc, rep, s.Yaw, s.Pitch)
+			e, err := animimport.AimOffsetGraphError(g, gdoc, rep, s.Yaw, s.Pitch)
 			if err != nil {
 				return fail(err)
 			}

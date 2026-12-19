@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animbreakdownCommand = &command{
@@ -19,7 +18,7 @@ var animbreakdownCommand = &command{
 
 type abkdResult struct {
 	result
-	*anim.AnimBreakdownReport
+	*animclipedit.AnimBreakdownReport
 }
 
 func abkdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -36,7 +35,7 @@ func abkdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 	fs.StringVar(&clip, "clip", "", "animation clip `name` to edit (required when the GLB has more than one clip)")
-	fs.StringVar(&mode, "mode", anim.AnimBreakdownModeBreakdown, "`mode`: breakdown (insert or replace the key at -time), push, relax, neighbor or ease")
+	fs.StringVar(&mode, "mode", animclipedit.AnimBreakdownModeBreakdown, "`mode`: breakdown (insert or replace the key at -time), push, relax, neighbor or ease")
 	fs.Float64Var(&factor, "factor", 0.5, "slider `value`: breakdown [0,1] from previous to next key; push [0,1) and relax [0,1], where push undoes relax by the same factor; neighbor and ease [-1,1], negative leans left or eases out")
 	fs.Float64Var(&at, "time", 0, "edit the key at this time in `seconds` (excludes -from/-to; required by breakdown)")
 	fs.Float64Var(&from, "from", 0, "first `seconds` of the key range to edit, inclusive (with -to)")
@@ -64,7 +63,7 @@ func abkdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
 		m := strings.ToLower(strings.TrimSpace(mode))
-		if err := anim.ValidateAnimBreakdownFactor(m, factor); err != nil {
+		if err := animclipedit.ValidateAnimBreakdownFactor(m, factor); err != nil {
 			return usagef("-mode/-factor: %v", err)
 		}
 		start, end := at, at
@@ -74,7 +73,7 @@ func abkdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		case set["from"] != set["to"]:
 			return usagef("-from and -to must be given together")
 		case set["from"]:
-			if m == anim.AnimBreakdownModeBreakdown {
+			if m == animclipedit.AnimBreakdownModeBreakdown {
 				return usagef("-mode breakdown inserts one key, so it takes -time, not -from/-to")
 			}
 			start, end = from, to
@@ -87,7 +86,7 @@ func abkdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if end < start {
 			return usagef("-from %v must not be after -to %v", start, end)
 		}
-		if _, err := anim.ParseAnimSmoothChannels(channels); err != nil {
+		if _, err := animclipedit.ParseAnimSmoothChannels(channels); err != nil {
 			return usagef("-channels: %v", err)
 		}
 		var jointList []string
@@ -98,7 +97,7 @@ func abkdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := abkdResult{result: result{Version: jsonVersion, Command: "animbreakdown"}}
-		rep, err := anim.BreakdownAnimGLB(in, out, anim.AnimBreakdownOptions{
+		rep, err := animclipedit.BreakdownAnimGLB(in, out, animclipedit.AnimBreakdownOptions{
 			Clip:     clip,
 			Mode:     m,
 			Factor:   factor,

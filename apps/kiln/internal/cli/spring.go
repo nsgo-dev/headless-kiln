@@ -9,7 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -24,7 +25,7 @@ type springResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	*anim.SpringBakeReport
+	*animrootmotion.SpringBakeReport
 }
 
 func defineSpring(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -45,14 +46,14 @@ func defineSpring(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb) with baked spring-bone rotation keyframes (default <stem>.spring.glb)")
 	fs.StringVar(&bonesCSV, "bones", "", "comma-separated bone `patterns` (names, substrings, or globs like Tail,Hair_*; default auto-detects secondary-motion chains)")
-	fs.StringVar(&preset, "preset", "", "physics `preset`: "+strings.Join(anim.SpringPresetNames(), ", ")+" (explicit flags override preset values)")
+	fs.StringVar(&preset, "preset", "", "physics `preset`: "+strings.Join(animrootmotion.SpringPresetNames(), ", ")+" (explicit flags override preset values)")
 	fs.StringVar(&clipName, "clip", "", "animation clip `name` to bake (default the first clip in the model)")
 	fs.Float64Var(&stiffness, "stiffness", 0.35, "spring restoring stiffness in `0..1`")
 	fs.Float64Var(&damping, "damping", 0.25, "velocity damping drag in `0..1`")
 	fs.Float64Var(&gravity, "gravity", -9.81, "vertical gravity acceleration along world Y in `m/s^2`")
 	fs.StringVar(&windStr, "wind", "", "optional constant world-space wind acceleration `x,y,z` in m/s^2")
 	fs.Float64Var(&maxAngle, "max-angle", 45, "maximum angular swing deflection from rest direction in `degrees` (0-180)")
-	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("bake sample rate in frames per second `N` (1-%d)", anim.MaxFPS))
+	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("bake sample rate in frames per second `N` (1-%d)", animcore.MaxFPS))
 	fs.IntVar(&substeps, "substeps", 4, "fixed physics substeps per frame `N` (1-64)")
 	fs.BoolVar(&loop, "loop", true, "run a 1-cycle warm-up pre-roll and close residual seam so cyclic animations loop cleanly")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -79,14 +80,14 @@ func defineSpring(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(preset) != "" {
 			norm := strings.ToLower(strings.TrimSpace(preset))
 			valid := false
-			for _, p := range anim.SpringPresetNames() {
+			for _, p := range animrootmotion.SpringPresetNames() {
 				if p == norm {
 					valid = true
 					break
 				}
 			}
 			if !valid {
-				return usagef("-preset must be one of %s, got %q", strings.Join(anim.SpringPresetNames(), ", "), preset)
+				return usagef("-preset must be one of %s, got %q", strings.Join(animrootmotion.SpringPresetNames(), ", "), preset)
 			}
 		}
 
@@ -102,8 +103,8 @@ func defineSpring(a *app, fs *flag.FlagSet) func(args []string) error {
 		if visited["max-angle"] && (math.IsNaN(maxAngle) || math.IsInf(maxAngle, 0) || maxAngle < 0 || maxAngle > 180) {
 			return usagef("-max-angle must be in [0, 180], got %g", maxAngle)
 		}
-		if fps < 1 || fps > anim.MaxFPS {
-			return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+		if fps < 1 || fps > animcore.MaxFPS {
+			return usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, fps)
 		}
 		if substeps < 1 || substeps > 64 {
 			return usagef("-substeps must be between 1 and 64, got %d", substeps)
@@ -127,7 +128,7 @@ func defineSpring(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		opts := anim.SpringBakeOptions{
+		opts := animrootmotion.SpringBakeOptions{
 			Clip:     clipName,
 			Bones:    bones,
 			Preset:   preset,
@@ -167,7 +168,7 @@ func defineSpring(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		outGLB, rep, err := anim.BakeSpringBones(glb, opts)
+		outGLB, rep, err := animrootmotion.BakeSpringBones(glb, opts)
 		if err != nil {
 			return fail(err)
 		}

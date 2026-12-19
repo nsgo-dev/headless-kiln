@@ -13,7 +13,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sound"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -36,7 +36,7 @@ type audiobakeAudio struct {
 type audiobakeResult struct {
 	result
 	Audio *audiobakeAudio `json:"audio,omitempty"`
-	*anim.AudioBakeReport
+	*animconstraints.AudioBakeReport
 	BeatsOut string `json:"beatsOut,omitempty"`
 }
 
@@ -60,26 +60,26 @@ func audiobakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		wav      string
 		targets  constraintRuleFlags
-		ao       anim.AudioAnalysisOptions
-		o        anim.AudioBakeOptions
+		ao       animconstraints.AudioAnalysisOptions
+		o        animconstraints.AudioBakeOptions
 		beatsOut string
 		out      string
 		asJSON   bool
 	)
 	fs.StringVar(&wav, "sound", "", "16-bit PCM `file` (.wav), required; stereo is mixed to mono")
-	fs.StringVar(&o.Signal, "signal", anim.AudioSignalEnvelope, "`signal` to key: envelope (RMS loudness), onset (a pulse on each beat onset, falling over -release), low, mid or high (band amplitude); each is 1 at its loudest")
+	fs.StringVar(&o.Signal, "signal", animconstraints.AudioSignalEnvelope, "`signal` to key: envelope (RMS loudness), onset (a pulse on each beat onset, falling over -release), low, mid or high (band amplitude); each is 1 at its loudest")
 	fs.Var(&targets, "target", "`target` keyed from -min to -max (repeatable): <node>/translation.x|y|z, <node>/rotation.x|y|z (degrees composed onto the rotation), <node>/scale.x|y|z, <node>/morph:<name>, a node glob such as 'Bar*' driving every match, or a single-value pointer such as material:<name>.emissiveStrength or light:<node>.intensity")
 	fs.Float64Var(&o.Min, "min", 0, "`value` written for silence")
 	fs.Float64Var(&o.Max, "max", 1, "`value` written where the signal times -gain reaches 1")
 	fs.Float64Var(&o.Gain, "gain", 1, "`factor` on the signal before it is clamped to 0..1 and mapped onto -min..-max")
-	fs.Float64Var(&ao.Attack, "attack", anim.DefaultAudioAttack, "envelope and band rise time in `seconds` to 90% of a step")
-	fs.Float64Var(&ao.Release, "release", anim.DefaultAudioRelease, "envelope and band fall time, and onset pulse length, in `seconds` to 10%")
-	fs.Float64Var(&ao.OnsetThreshold, "onset-threshold", anim.DefaultAudioOnsetThreshold, "how far the spectral flux must rise above its local mean to count as an onset, as a `fraction` of its peak; raise it to keep only strong beats")
-	fs.Float64Var(&ao.MinGap, "min-gap", anim.DefaultAudioMinGap, "shortest time in `seconds` between two onsets")
-	fs.Float64Var(&ao.LowHz, "low-hz", anim.DefaultAudioLowHz, "`Hz` where the low band ends and the mid band starts")
-	fs.Float64Var(&ao.HighHz, "high-hz", anim.DefaultAudioHighHz, "`Hz` where the mid band ends and the high band starts")
-	fs.IntVar(&o.FPS, "fps", anim.DefaultAudioFPS, "key `rate` per second (1-240), also the frame numbers in -beats-out")
-	fs.StringVar(&o.Clip, "clip", anim.DefaultAudioClip, "animation `clip` to key, rewritten in place when the model has it (keeping its other node channels), else appended")
+	fs.Float64Var(&ao.Attack, "attack", animconstraints.DefaultAudioAttack, "envelope and band rise time in `seconds` to 90% of a step")
+	fs.Float64Var(&ao.Release, "release", animconstraints.DefaultAudioRelease, "envelope and band fall time, and onset pulse length, in `seconds` to 10%")
+	fs.Float64Var(&ao.OnsetThreshold, "onset-threshold", animconstraints.DefaultAudioOnsetThreshold, "how far the spectral flux must rise above its local mean to count as an onset, as a `fraction` of its peak; raise it to keep only strong beats")
+	fs.Float64Var(&ao.MinGap, "min-gap", animconstraints.DefaultAudioMinGap, "shortest time in `seconds` between two onsets")
+	fs.Float64Var(&ao.LowHz, "low-hz", animconstraints.DefaultAudioLowHz, "`Hz` where the low band ends and the mid band starts")
+	fs.Float64Var(&ao.HighHz, "high-hz", animconstraints.DefaultAudioHighHz, "`Hz` where the mid band ends and the high band starts")
+	fs.IntVar(&o.FPS, "fps", animconstraints.DefaultAudioFPS, "key `rate` per second (1-240), also the frame numbers in -beats-out")
+	fs.StringVar(&o.Clip, "clip", animconstraints.DefaultAudioClip, "animation `clip` to key, rewritten in place when the model has it (keeping its other node channels), else appended")
 	fs.StringVar(&beatsOut, "beats-out", "", "write the onsets as JSON to `file`: {bpm, beats: [{time, frame, strength}]}; with no input model, only analyse")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required with an input model")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -110,8 +110,8 @@ func audiobakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-o and -target need an input .glb")
 			}
 		}
-		if !slices.Contains(anim.AudioSignals, o.Signal) {
-			return usagef("-signal must be one of %s, got %q", strings.Join(anim.AudioSignals, ", "), o.Signal)
+		if !slices.Contains(animconstraints.AudioSignals, o.Signal) {
+			return usagef("-signal must be one of %s, got %q", strings.Join(animconstraints.AudioSignals, ", "), o.Signal)
 		}
 		for _, c := range []struct {
 			name string
@@ -136,7 +136,7 @@ func audiobakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-clip must not be empty")
 		}
 		for _, t := range targets {
-			if err := anim.CheckAudioTarget(t); err != nil {
+			if err := animconstraints.CheckAudioTarget(t); err != nil {
 				return usagef("-target: %v", err)
 			}
 		}
@@ -155,7 +155,7 @@ func audiobakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := audiobakeResult{result: result{Version: jsonVersion, Command: "audiobake"}}
-		an, err := anim.AnalyzeAudio(anim.SoundMono(pcm), pcm.SampleRate, ao)
+		an, err := animconstraints.AnalyzeAudio(animconstraints.SoundMono(pcm), pcm.SampleRate, ao)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
@@ -169,9 +169,9 @@ func audiobakeDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Error = err.Error()
 				return a.finish(asJSON, &doc, &doc.result)
 			}
-			var rep anim.AudioBakeReport
-			res, rep, err = anim.BakeAudio(glb, an, o)
-			if errors.Is(err, anim.ErrSoundTarget) {
+			var rep animconstraints.AudioBakeReport
+			res, rep, err = animconstraints.BakeAudio(glb, an, o)
+			if errors.Is(err, animconstraints.ErrSoundTarget) {
 				return usagef("%v", err)
 			}
 			if err != nil {

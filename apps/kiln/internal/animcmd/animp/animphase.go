@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 )
 
@@ -20,7 +20,7 @@ var AnimphaseCommand = &clikit.Command{
 
 type aphsResult struct {
 	clikit.Result
-	*anim.AnimPhaseReport
+	*animslice.AnimPhaseReport
 }
 
 func aphsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -82,7 +82,7 @@ func aphsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.Result)
 		}
 
-		rep, err := anim.ShiftAnimPhaseGLB(in, out, anim.AnimPhaseOptions{
+		rep, err := animslice.ShiftAnimPhaseGLB(in, out, animslice.AnimPhaseOptions{
 			Clip:     clipName,
 			Phase:    phase,
 			ShiftSec: shiftSec,

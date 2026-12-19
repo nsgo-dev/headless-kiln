@@ -7,8 +7,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 )
 
 func TestClipLayerAndMix(t *testing.T) {
@@ -30,7 +29,7 @@ func TestClipLayerAndMix(t *testing.T) {
 	if rep.NLA == nil {
 		t.Fatal("expected NLA report in clipResult")
 	}
-	if rep.Clip != "run_hit" || rep.NLA.Mode != anim.NLAModeAdd || rep.NLA.AddRef != anim.NLAAddRefFirst {
+	if rep.Clip != "run_hit" || rep.NLA.Mode != animcore.NLAModeAdd || rep.NLA.AddRef != animcore.NLAAddRefFirst {
 		t.Fatalf("unexpected NLA report: %+v", rep.NLA)
 	}
 	if len(rep.NLA.MaskedBones) == 0 || !slices.Contains(rep.NLA.MaskedBones, "spine") {
@@ -50,7 +49,7 @@ func TestClipLayerAndMix(t *testing.T) {
 		"-repeat", "2",
 		"-name", "run_arms",
 	)
-	if repMix.NLA == nil || repMix.NLA.Mode != anim.NLAModeReplace || repMix.NLA.Repeat != 2 {
+	if repMix.NLA == nil || repMix.NLA.Mode != animcore.NLAModeReplace || repMix.NLA.Repeat != 2 {
 		t.Fatalf("unexpected mix report: %+v", repMix.NLA)
 	}
 

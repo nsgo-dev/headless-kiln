@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -24,7 +24,7 @@ type animbakeResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	*anim.AnimCompressReport
+	*animcore.AnimCompressReport
 	// Quantize reports the outputs -quantize stored as integers, after compression.
 	Quantize *scene.AnimQuantizeReport `json:"quantize,omitempty"`
 }
@@ -45,10 +45,10 @@ func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb), which may be the input (default <input stem>.baked.glb)")
 	fs.Float64Var(&fps, "fps", 0, "optional target uniform sample rate in `Hz` (e.g. 30 or 24); 0 keeps original timestamps")
-	fs.Float64Var(&posTol, "pos-tol", anim.DefaultCompressPosTol, "maximum translation error in `metres` for Douglas-Peucker keyframe decimation")
-	fs.Float64Var(&rotTol, "rot-tol", anim.DefaultCompressRotTolDeg, "maximum rotation error in `degrees` for SLERP Douglas-Peucker keyframe decimation")
-	fs.Float64Var(&scaleTol, "scale-tol", anim.DefaultCompressScaleTol, "maximum scale error `tolerance` for Douglas-Peucker keyframe decimation")
-	fs.Float64Var(&weightTol, "weight-tol", anim.DefaultCompressWeightTol, "maximum morph weight error `tolerance` for Douglas-Peucker keyframe decimation")
+	fs.Float64Var(&posTol, "pos-tol", animcore.DefaultCompressPosTol, "maximum translation error in `metres` for Douglas-Peucker keyframe decimation")
+	fs.Float64Var(&rotTol, "rot-tol", animcore.DefaultCompressRotTolDeg, "maximum rotation error in `degrees` for SLERP Douglas-Peucker keyframe decimation")
+	fs.Float64Var(&scaleTol, "scale-tol", animcore.DefaultCompressScaleTol, "maximum scale error `tolerance` for Douglas-Peucker keyframe decimation")
+	fs.Float64Var(&weightTol, "weight-tol", animcore.DefaultCompressWeightTol, "maximum morph weight error `tolerance` for Douglas-Peucker keyframe decimation")
 	fs.BoolVar(&stripStatic, "strip-static", true, "collapse constant tracks down to a single 1-frame keyframe")
 	fs.BoolVar(&dropRest, "drop-rest", false, "drop constant tracks whose value matches the node's rest pose within tolerance")
 	fs.StringVar(&clipList, "clip", "", "optional comma-separated clip `names` to compress (default all clips)")
@@ -109,7 +109,7 @@ func defineAnimBake(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		outGLB, rep, err := anim.CompressGLBAnimations(glb, anim.AnimCompressOptions{
+		outGLB, rep, err := animcore.CompressGLBAnimations(glb, animcore.AnimCompressOptions{
 			FPS:         fps,
 			PosTol:      posTol,
 			RotTolDeg:   rotTol,

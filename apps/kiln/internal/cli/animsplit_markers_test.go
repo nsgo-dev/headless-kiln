@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -23,7 +23,7 @@ func asplMarkedGLB(t *testing.T, dir string, events ...scene.GLBClipEvent) strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	marked, err := anim.SetClipEventsGLB(glb, 0, events)
+	marked, err := animimport.SetClipEventsGLB(glb, 0, events)
 	if err != nil {
 		t.Fatal(err)
 	}

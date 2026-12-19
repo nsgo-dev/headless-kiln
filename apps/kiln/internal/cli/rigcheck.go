@@ -9,7 +9,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -24,7 +24,7 @@ type rigcheckResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	*anim.RigCheckReport
+	*animbvh.RigCheckReport
 }
 
 func defineRigCheck(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -37,8 +37,8 @@ func defineRigCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		out       string
 		asJSON    bool
 	)
-	fs.IntVar(&maxBones, "max-bones", anim.DefaultRigCheckMaxBones, "maximum allowed bone count `N` (e.g. 64 for mobile, 128 for desktop)")
-	fs.Float64Var(&tolerance, "tolerance", anim.DefaultRigCheckTolerance, "vertex weight sum normalization `tolerance`")
+	fs.IntVar(&maxBones, "max-bones", animbvh.DefaultRigCheckMaxBones, "maximum allowed bone count `N` (e.g. 64 for mobile, 128 for desktop)")
+	fs.Float64Var(&tolerance, "tolerance", animbvh.DefaultRigCheckTolerance, "vertex weight sum normalization `tolerance`")
 	fs.BoolVar(&humanoid, "humanoid", false, "warn when core humanoid bones are missing")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero when rig status is fail (for CI gating)")
 	fs.BoolVar(&fix, "fix", false, "repair vertex skin weights and write the fixed .glb to -o")
@@ -85,16 +85,16 @@ func defineRigCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		opts := anim.RigCheckOptions{
+		opts := animbvh.RigCheckOptions{
 			MaxBones:  maxBones,
 			Tolerance: tolerance,
 			Humanoid:  humanoid,
 			BaseDir:   filepath.Dir(inPath),
 		}
 
-		var rep anim.RigCheckReport
+		var rep animbvh.RigCheckReport
 		if fix {
-			outBytes, fixRep, err := anim.FixRigGLB(data, opts)
+			outBytes, fixRep, err := animbvh.FixRigGLB(data, opts)
 			if err != nil {
 				return fail(err)
 			}
@@ -104,7 +104,7 @@ func defineRigCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Output = out
 			rep = fixRep
 		} else {
-			checkRep, err := anim.CheckRig(data, opts)
+			checkRep, err := animbvh.CheckRig(data, opts)
 			if err != nil {
 				return fail(err)
 			}
@@ -112,10 +112,10 @@ func defineRigCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc.RigCheckReport = &rep
-		if strict && rep.Status == anim.RigCheckStatusFail {
+		if strict && rep.Status == animbvh.RigCheckStatusFail {
 			errCount := 0
 			for _, iss := range rep.Issues {
-				if iss.Severity == anim.RigCheckError {
+				if iss.Severity == animbvh.RigCheckError {
 					errCount++
 				}
 			}
@@ -129,7 +129,7 @@ func defineRigCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func printRigCheckReport(a *app, inPath, outPath string, rep anim.RigCheckReport) {
+func printRigCheckReport(a *app, inPath, outPath string, rep animbvh.RigCheckReport) {
 	if len(rep.Issues) > 0 {
 		tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "SEVERITY\tCODE\tCOUNT\tMESSAGE")

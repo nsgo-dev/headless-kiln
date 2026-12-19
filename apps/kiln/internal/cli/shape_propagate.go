@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -123,7 +123,7 @@ func bodyShapeOffsets(body *scenemodel.Built, path string) (map[string][]scene.B
 	if err != nil {
 		return nil, err
 	}
-	bm, err := anim.DetectRigBoneMap(gdoc)
+	bm, err := animcore.DetectRigBoneMap(gdoc)
 	if err != nil {
 		return nil, err
 	}

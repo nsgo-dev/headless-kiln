@@ -3,12 +3,11 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"math"
 	"path"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var fcurveCommand = &command{
@@ -20,7 +19,7 @@ var fcurveCommand = &command{
 
 type fcurveResult struct {
 	result
-	*anim.FCurveStackReport
+	*animrootmotion.FCurveStackReport
 }
 
 // fcurveMods collects repeatable -mod flags in order.
@@ -72,9 +71,9 @@ func fcurveDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(mods) == 0 {
 			return usagef("fcurve requires at least one -mod, e.g. -mod stepped:step=2")
 		}
-		parsed := make([]anim.FCurveModifier, 0, len(mods))
+		parsed := make([]animrootmotion.FCurveModifier, 0, len(mods))
 		for _, spec := range mods {
-			m, err := anim.ParseFCurveModifier(spec)
+			m, err := animrootmotion.ParseFCurveModifier(spec)
 			if err != nil {
 				return usagef("-mod: %v", err)
 			}
@@ -83,7 +82,7 @@ func fcurveDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if _, err := path.Match(node, ""); err != nil {
 			return usagef("-node %q is not a valid glob: %v", node, err)
 		}
-		if _, err := anim.ParseFCurvePaths(paths); err != nil {
+		if _, err := animrootmotion.ParseFCurvePaths(paths); err != nil {
 			return usagef("-path: %v", err)
 		}
 		if fps != 0 && (math.IsNaN(fps) || fps < 1 || fps > 240) {
@@ -94,7 +93,7 @@ func fcurveDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := fcurveResult{result: result{Version: jsonVersion, Command: "fcurve"}}
-		rep, err := anim.ApplyFCurveStackGLB(in, out, anim.FCurveStackOptions{
+		rep, err := animrootmotion.ApplyFCurveStackGLB(in, out, animrootmotion.FCurveStackOptions{
 			Clip:      clip,
 			Node:      node,
 			Paths:     paths,

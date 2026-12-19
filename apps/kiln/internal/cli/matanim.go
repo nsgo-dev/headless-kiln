@@ -3,12 +3,11 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var matanimCommand = &command{
@@ -20,7 +19,7 @@ var matanimCommand = &command{
 
 type matanimResult struct {
 	result
-	*anim.MatAnimReport
+	*animrootmotion.MatAnimReport
 }
 
 func matanimDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -36,7 +35,7 @@ func matanimDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&file, "spec", "", "YAML `file`: {clip, fps, curves: [{target, keys: [{t, value, ease}], modifiers: [...]}]}, or a bare list of curves")
 	fs.Var(&keys, "key", "keyed `curve` (repeatable, after the -spec curves): '<target> = <t>:<value>[@<ease>]; ... [| <modifier>]...', a vector's components separated by commas, e.g. 'material:Rune.emissiveStrength = 0:1; 0.5:6@sine-in-out; 1:1 | cycles'. Targets are material:<name>.<property> (emissiveFactor, emissiveStrength, baseColorFactor, metallicFactor, roughnessFactor, alphaCutoff, or <texture>.offset|scale|rotation of baseColorTexture, metallicRoughnessTexture, normalTexture, occlusionTexture, emissiveTexture), light:<node>.<property> (intensity, color, range, spot.innerConeAngle, spot.outerConeAngle) and camera:<node>.<property> (yfov, znear, zfar, xmag, ymag), in glTF units (radians for angles); #N names a material or node by index. Eases are linear (default), constant, bezier (Blender's auto-clamped) or an easing such as sine-in-out; modifiers are fcurve's stepped, noise and cycles")
-	fs.StringVar(&clip, "clip", "", "clip `name` to write into, created when the file has none by that name (default the spec's clip, else "+anim.DefaultMatAnimClip+")")
+	fs.StringVar(&clip, "clip", "", "clip `name` to write into, created when the file has none by that name (default the spec's clip, else "+animrootmotion.DefaultMatAnimClip+")")
 	fs.Float64Var(&fps, "fps", 0, "bake `rate` for curves with eases or modifiers glTF cannot carry, also the frame unit of modifier parameters (0 uses the spec's, else 30)")
 	fs.Float64Var(&end, "end", 0, "bake curves to this time in `seconds`, so cycles and noise run past the last key")
 	fs.Int64Var(&seed, "seed", 0, "noise `seed`")
@@ -63,18 +62,18 @@ func matanimDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if file == "" && len(keys) == 0 {
 			return usagef("matanim needs -spec <file> or at least one -key")
 		}
-		var spec anim.MatAnimSpec
+		var spec animrootmotion.MatAnimSpec
 		if file != "" {
 			data, err := os.ReadFile(file)
 			if err != nil {
 				return usagef("-spec: %v", err)
 			}
-			if spec, err = anim.ParseMatAnimYAML(data); err != nil {
+			if spec, err = animrootmotion.ParseMatAnimYAML(data); err != nil {
 				return usagef("%s: %v", file, err)
 			}
 		}
 		for _, k := range keys {
-			c, err := anim.ParseMatAnimKey(k)
+			c, err := animrootmotion.ParseMatAnimKey(k)
 			if err != nil {
 				return usagef("-key: %v", err)
 			}
@@ -88,7 +87,7 @@ func matanimDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := matanimResult{result: result{Version: jsonVersion, Command: "matanim"}}
-		rep, err := anim.ApplyMatAnimFile(in, out, anim.MatAnimOptions{Clip: clip, FPS: fps, End: end, Seed: seed, Curves: spec.Curves})
+		rep, err := animrootmotion.ApplyMatAnimFile(in, out, animrootmotion.MatAnimOptions{Clip: clip, FPS: fps, End: end, Seed: seed, Curves: spec.Curves})
 		doc.MatAnimReport = &rep
 		if err != nil {
 			doc.Error = err.Error()

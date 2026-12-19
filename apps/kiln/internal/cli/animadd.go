@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animaddCommand = &command{
@@ -19,7 +18,7 @@ var animaddCommand = &command{
 
 type aaddResult struct {
 	result
-	*anim.AnimAddReport
+	*animimport.AnimAddReport
 }
 
 func aaddDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -37,7 +36,7 @@ func aaddDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&modeStr, "mode", string(anim.AnimAddExtract), "additive `mode`: extract or apply")
+	fs.StringVar(&modeStr, "mode", string(animimport.AnimAddExtract), "additive `mode`: extract or apply")
 	fs.StringVar(&baseClip, "base-clip", "", "target clip in extract mode or base locomotion clip `name` in apply mode (defaults to animation 0)")
 	fs.StringVar(&refClip, "ref-clip", "", "reference pose clip `name` in extract mode (defaults to -base-clip at -ref-time)")
 	fs.Float64Var(&refTime, "ref-time", 0.0, "reference pose sample time in `seconds` within -ref-clip (extract mode)")
@@ -65,7 +64,7 @@ func aaddDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb", out)
 		}
 
-		mode, err := anim.ParseAnimAddMode(modeStr)
+		mode, err := animimport.ParseAnimAddMode(modeStr)
 		if err != nil {
 			return usagef("-mode: %v", err)
 		}
@@ -87,7 +86,7 @@ func aaddDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ProcessAnimAddGLB(in, out, anim.AnimAddOptions{
+		rep, err := animimport.ProcessAnimAddGLB(in, out, animimport.AnimAddOptions{
 			Mode:         mode,
 			BaseClip:     baseClip,
 			RefClip:      refClip,

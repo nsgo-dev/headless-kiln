@@ -12,7 +12,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -42,7 +43,7 @@ func heroDir(t *testing.T, sc *scene.Scene, name string, ref math3d.Mat4, dir ma
 }
 
 // poseGolden returns the world position of every clip joint at each of frames of c, for a pose golden.
-func poseGolden(sc *scene.Scene, c *anim.Clip, frames ...int) []retargetPoseAt {
+func poseGolden(sc *scene.Scene, c *animimport.Clip, frames ...int) []retargetPoseAt {
 	var golden []retargetPoseAt
 	for _, f := range frames {
 		at := time.Duration(f) * time.Second / 30
@@ -123,7 +124,7 @@ func TestClipAttack(t *testing.T) {
 		name := "attack_" + side
 		r := clipRun(t, dir, "attack", "-side", side, "-name", name)
 		g := r.Gait
-		if g.Frames != 29 || g.Side != side || g.PlantError > 1e-5 || len(g.Events) != 1 || g.Events[0] != (anim.GaitEvent{Time: 0.5, Name: "hit", Payload: side}) {
+		if g.Frames != 29 || g.Side != side || g.PlantError > 1e-5 || len(g.Events) != 1 || g.Events[0] != (animcore.GaitEvent{Time: 0.5, Name: "hit", Payload: side}) {
 			t.Fatalf("attack report = %+v, want 29 frames with a %s hit at 0.5 s", g, side)
 		}
 		if ev := clipEvents(t, dir, name); len(ev) != 1 || ev[0].Name != "hit" || ev[0].Payload != side || math.Abs(float64(ev[0].Time)-0.5) > 1e-6 {
@@ -226,7 +227,7 @@ func TestClipJump(t *testing.T) {
 
 	// A one-footed landing sets the leading foot down on the land frame, the land event naming it, and the other a few frames later, each where the two-footed jump lands it.
 	one := clipRun(t, dir, "jump", "-land", "one", "-side", "left", "-name", "jump_one").Gait
-	if one.Land != "one" || one.Side != "left" || one.PlantError > 1e-5 || len(one.Events) != 2 || one.Events[1] != (anim.GaitEvent{Time: 0.9, Name: "land", Payload: "left"}) {
+	if one.Land != "one" || one.Side != "left" || one.PlantError > 1e-5 || len(one.Events) != 2 || one.Events[1] != (animcore.GaitEvent{Time: 0.9, Name: "land", Payload: "left"}) {
 		t.Fatalf("one-footed jump report = %+v, want a left-footed landing at 0.9 s", one)
 	}
 	if ev := clipEvents(t, dir, "jump_one"); len(ev) != 2 || ev[1].Name != "land" || ev[1].Payload != "left" || math.Abs(float64(ev[1].Time)-0.9) > 1e-6 {

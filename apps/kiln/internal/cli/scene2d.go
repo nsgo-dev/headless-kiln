@@ -17,7 +17,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -53,7 +53,7 @@ func only2DFlags(fs *flag.FlagSet, scenePath string, allowed []string) error {
 // inputs2D is a loaded 2D scene and, with -anim, the cutscene bound to it.
 type inputs2D struct {
 	sc   *scene.Scene
-	clip *anim.Clip
+	clip *animimport.Clip
 	ds   []diag.Diagnostic
 }
 
@@ -70,7 +70,7 @@ func load2DInputs(scenePath string, c *common) (*inputs2D, error) {
 	if c.anim == "" || sc.Built2D == nil {
 		return in, nil
 	}
-	clip, ads, err := anim.Load(c.anim, sc, anim.Options{FPS: c.fps, Loop: c.loop})
+	clip, ads, err := animimport.Load(c.anim, sc, animimport.Options{FPS: c.fps, Loop: c.loop})
 	if err != nil {
 		return nil, err
 	}

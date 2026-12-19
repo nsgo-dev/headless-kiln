@@ -8,8 +8,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 )
 
 // vmJoint is one joint of the source skeleton, with its rest world transform, scale dropped.
@@ -133,7 +132,7 @@ func vmLoadSource(glb []byte) (*vmSource, error) {
 		}
 		src.joints = append(src.joints, vmJoint{name: doc.Nodes[n].Name, parent: parent, bind: vmXfFromMat(vmMat4(doc.Nodes[n].WorldMatrix))})
 	}
-	bm, err := anim.DetectRigBoneMap(doc)
+	bm, err := animcore.DetectRigBoneMap(doc)
 	if err != nil {
 		return nil, err
 	}

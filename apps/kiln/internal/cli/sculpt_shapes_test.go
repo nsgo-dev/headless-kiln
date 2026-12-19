@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -142,7 +142,7 @@ func TestSculptShapes(t *testing.T) {
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load scene: %v %v", err, ds)
 	}
-	clip, ds, err := anim.Load(filepath.Join(dir, "blink.cutscene.yaml"), sc, anim.Options{FPS: 4})
+	clip, ds, err := animimport.Load(filepath.Join(dir, "blink.cutscene.yaml"), sc, animimport.Options{FPS: 4})
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load cutscene: %v %v", err, ds)
 	}

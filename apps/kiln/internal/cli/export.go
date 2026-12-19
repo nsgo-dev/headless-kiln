@@ -14,7 +14,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -44,7 +45,7 @@ type exportResult struct {
 	FPS            int            `json:"fps,omitempty"`
 	Textures       *textureReport `json:"textures,omitempty"`
 	// DeformOnly reports the bones -deform-only stripped.
-	DeformOnly *anim.DeformOnlyReport `json:"deformOnly,omitempty"`
+	DeformOnly *animconstraints.DeformOnlyReport `json:"deformOnly,omitempty"`
 	// Quantize reports the accessors -quantize rewrote.
 	Quantize *scene.QuantizeReport `json:"quantize,omitempty"`
 	// QuantizeAnim reports the animation outputs -quantize-anim rewrote.
@@ -366,7 +367,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			if format != "glb" && format != "fbx" {
 				return usagef("-import-sidecar needs a .glb or .fbx output, not .%s", format)
 			}
-			if format == "fbx" && slices.Contains(importEngines, anim.EngineNSGo) {
+			if format == "fbx" && slices.Contains(importEngines, animimport.EngineNSGo) {
 				return usagef("-import-sidecar nsgo needs a .glb output, which NSGo Game imports")
 			}
 		}
@@ -416,12 +417,12 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		type loadedClip struct {
 			name string
 			file string
-			clip *anim.Clip
+			clip *animimport.Clip
 		}
 		var clips []loadedClip
 		usedNames := map[string]bool{}
 		for _, spec := range animList.items {
-			clip, ads, lerr := anim.Load(spec.file, sc, anim.Options{FPS: fps})
+			clip, ads, lerr := animimport.Load(spec.file, sc, animimport.Options{FPS: fps})
 			if lerr != nil {
 				return lerr
 			}
@@ -444,11 +445,11 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		var exportCams []scene.ExportCamera
 		if cameras {
 			for _, lc := range clips {
-				lens, err := anim.ReadLens(lc.file)
+				lens, err := animimport.ReadLens(lc.file)
 				if err != nil {
 					return usagef("-cameras: %v", err)
 				}
-				cams, dropped, err := lc.clip.SampleCameras(fps, anim.CameraOptions{Clip: lc.name, FocusTarget: focusOn, Lens: lens})
+				cams, dropped, err := lc.clip.SampleCameras(fps, animimport.CameraOptions{Clip: lc.name, FocusTarget: focusOn, Lens: lens})
 				if err != nil {
 					return usagef("-cameras: %v", err)
 				}
@@ -473,7 +474,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		// seq is the cutscene -sequence writes; the export fills in its model and events.
-		var seq *anim.Sequence
+		var seq *animimport.Sequence
 		if seqFor != "" {
 			s, ds, err := exportSequence(clips[0].clip, clips[0].file, clips[0].name, fps, focusOn, format)
 			if err != nil {
@@ -564,9 +565,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return nil, nil, fmt.Errorf("export: %w", err)
 			}
-			glb, drep, err := anim.DeformOnlyGLB(glb, anim.DeformOnlyOptions{Keep: keepNames})
+			glb, drep, err := animconstraints.DeformOnlyGLB(glb, animconstraints.DeformOnlyOptions{Keep: keepNames})
 			if err != nil {
-				if errors.Is(err, anim.ErrNotAJoint) {
+				if errors.Is(err, animconstraints.ErrNotAJoint) {
 					return nil, nil, usagef("-keep-bones: %v", err)
 				}
 				return nil, nil, fmt.Errorf("export -deform-only: %w", err)
@@ -641,9 +642,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fmt.Errorf("export: %w", err)
 			}
 			if deformOnly {
-				var drep anim.DeformOnlyReport
-				if outBytes, drep, err = anim.DeformOnlyGLB(outBytes, anim.DeformOnlyOptions{Keep: keepNames}); err != nil {
-					if errors.Is(err, anim.ErrNotAJoint) {
+				var drep animconstraints.DeformOnlyReport
+				if outBytes, drep, err = animconstraints.DeformOnlyGLB(outBytes, animconstraints.DeformOnlyOptions{Keep: keepNames}); err != nil {
+					if errors.Is(err, animconstraints.ErrNotAJoint) {
 						return usagef("-keep-bones: %v", err)
 					}
 					return fmt.Errorf("export -deform-only: %w", err)
@@ -768,8 +769,8 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 		}
-		engineClips := anim.EngineClipsFromAnimations(written)
-		if err := anim.AttachRootMotionCurves(engineClips, eventCurves); err != nil {
+		engineClips := animimport.EngineClipsFromAnimations(written)
+		if err := animimport.AttachRootMotionCurves(engineClips, eventCurves); err != nil {
 			return usagef("-events-curves: %v", err)
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
@@ -786,7 +787,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			if rate == 0 {
 				rate = float64(fps)
 			}
-			files, err := writeEngineEvents(eventsFor, engineClips, anim.EngineEventsOptions{Model: filepath.Base(out), FPS: rate}, engineEventsPath(out, eventsFor))
+			files, err := writeEngineEvents(eventsFor, engineClips, animimport.EngineEventsOptions{Model: filepath.Base(out), FPS: rate}, engineEventsPath(out, eventsFor))
 			if err != nil {
 				return err
 			}

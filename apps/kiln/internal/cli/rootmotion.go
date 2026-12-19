@@ -10,7 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -26,7 +27,7 @@ type rootmotionResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Curve  string `json:"curve,omitempty"`
-	*anim.RootMotionCurveManifest
+	*animrootmotion.RootMotionCurveManifest
 }
 
 func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -47,14 +48,14 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb) for inplace, extract and bake modes (default <stem>.inplace.glb, <stem>.rootmotion.glb or <stem>.baked.glb)")
-	fs.StringVar(&mode, "mode", anim.RootMotionExtInPlace, "processing `mode`: inplace (strip travel), extract (transfer to Root bone), bake (add -velocity and -yaw-rate travel back), or curve (read-only analysis)")
+	fs.StringVar(&mode, "mode", animrootmotion.RootMotionExtInPlace, "processing `mode`: inplace (strip travel), extract (transfer to Root bone), bake (add -velocity and -yaw-rate travel back), or curve (read-only analysis)")
 	fs.StringVar(&clipName, "clip", "", "animation clip `name` to process (default the first clip in the model)")
 	fs.StringVar(&rootBone, "root-bone", "", "source hips or root bone `name` (default auto-detected via rig bone map)")
 	fs.StringVar(&targetRoot, "target-root", "Root", "ground-level root bone `name` created or reused in -mode extract; -mode bake moves it when it is an ancestor of the hips, otherwise the hips")
 	fs.BoolVar(&lockXZ, "lock-xz", true, "strip or extract horizontal XZ travel")
 	fs.BoolVar(&lockY, "lock-y", false, "strip or extract vertical Y travel (default false preserves natural walk bounce)")
 	fs.BoolVar(&lockYaw, "lock-yaw", false, "strip or extract Y-axis yaw heading rotation")
-	fs.Float64Var(&fps, "fps", 0, fmt.Sprintf("optional uniform sample rate in `Hz` (0 keeps original keyframes, max %d)", anim.MaxFPS))
+	fs.Float64Var(&fps, "fps", 0, fmt.Sprintf("optional uniform sample rate in `Hz` (0 keeps original keyframes, max %d)", animcore.MaxFPS))
 	fs.StringVar(&velocity, "velocity", "", "bake: world travel `x,y,z` in m/s added to the clip, turning with -yaw-rate")
 	fs.Float64Var(&yawRate, "yaw-rate", 0, "bake: heading turn in `degrees` per second added around the hips' starting ground point")
 	fs.StringVar(&curveOut, "curve", "", "optional output `file` (.json) for the per-frame velocity and yaw-rate curve manifest")
@@ -72,21 +73,21 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		normMode := strings.ToLower(strings.TrimSpace(mode))
 		switch normMode {
-		case "", anim.RootMotionExtInPlace, anim.RootMotionInPlace:
-			normMode = anim.RootMotionExtInPlace
-		case anim.RootMotionExtExtract:
-			normMode = anim.RootMotionExtExtract
-		case anim.RootMotionExtCurve:
-			normMode = anim.RootMotionExtCurve
-		case anim.RootMotionExtBake:
-			normMode = anim.RootMotionExtBake
+		case "", animrootmotion.RootMotionExtInPlace, animrootmotion.RootMotionInPlace:
+			normMode = animrootmotion.RootMotionExtInPlace
+		case animrootmotion.RootMotionExtExtract:
+			normMode = animrootmotion.RootMotionExtExtract
+		case animrootmotion.RootMotionExtCurve:
+			normMode = animrootmotion.RootMotionExtCurve
+		case animrootmotion.RootMotionExtBake:
+			normMode = animrootmotion.RootMotionExtBake
 		default:
 			return usagef("-mode must be inplace, extract, bake, or curve, got %q", mode)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		var bakeVel [3]float64
-		if normMode == anim.RootMotionExtBake {
+		if normMode == animrootmotion.RootMotionExtBake {
 			for _, n := range []string{"lock-xz", "lock-y", "lock-yaw"} {
 				if set[n] {
 					return usagef("-%s cannot be used with -mode bake", n)
@@ -109,7 +110,7 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-velocity and -yaw-rate need -mode bake")
 		}
 
-		if normMode == anim.RootMotionExtCurve {
+		if normMode == animrootmotion.RootMotionExtCurve {
 			if out != "" {
 				return usagef("-o cannot be used with -mode curve; use -curve <motion.json> or -json")
 			}
@@ -117,9 +118,9 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 			if out == "" {
 				suffix := ".inplace.glb"
 				switch normMode {
-				case anim.RootMotionExtExtract:
+				case animrootmotion.RootMotionExtExtract:
 					suffix = ".rootmotion.glb"
-				case anim.RootMotionExtBake:
+				case animrootmotion.RootMotionExtBake:
 					suffix = ".baked.glb"
 				}
 				out = strings.TrimSuffix(in, filepath.Ext(in)) + suffix
@@ -131,14 +132,14 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 		if curveOut != "" && !strings.EqualFold(filepath.Ext(curveOut), ".json") {
 			return usagef("-curve %q must end with .json", curveOut)
 		}
-		if fps < 0 || math.IsNaN(fps) || math.IsInf(fps, 0) || fps > float64(anim.MaxFPS) {
-			return usagef("-fps must be in [0, %d], got %v", anim.MaxFPS, fps)
+		if fps < 0 || math.IsNaN(fps) || math.IsInf(fps, 0) || fps > float64(animcore.MaxFPS) {
+			return usagef("-fps must be in [0, %d], got %v", animcore.MaxFPS, fps)
 		}
 
 		curves := splitClipList(match)
 		for _, c := range curves {
-			if !slices.Contains(anim.MatchCurveNames, c) {
-				return usagef("-match-curves %q: want %s", c, strings.Join(anim.MatchCurveNames, ", "))
+			if !slices.Contains(animrootmotion.MatchCurveNames, c) {
+				return usagef("-match-curves %q: want %s", c, strings.Join(animrootmotion.MatchCurveNames, ", "))
 			}
 		}
 
@@ -156,7 +157,7 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		outGLB, manifest, err := anim.ProcessGLBRootMotion(glb, anim.RootMotionExtOptions{
+		outGLB, manifest, err := animrootmotion.ProcessGLBRootMotion(glb, animrootmotion.RootMotionExtOptions{
 			Clip:           clipName,
 			Mode:           normMode,
 			RootBone:       rootBone,
@@ -174,7 +175,7 @@ func defineRootMotion(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		if normMode != anim.RootMotionExtCurve {
+		if normMode != animrootmotion.RootMotionExtCurve {
 			if err := media.WriteFile(out, outGLB); err != nil {
 				return fail(err)
 			}

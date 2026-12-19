@@ -22,7 +22,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
@@ -1507,7 +1507,7 @@ func (o *outputFlags) passOptions(c *common) renderpasses.PassOptions {
 }
 
 // captureFrameVelocity samples the scene and camera at an adjacent animation frame (t+dt, or t-dt at the end of a non-looping clip) and restores the pose at t.
-func captureFrameVelocity(sc *scene.Scene, clip *anim.Clip, sess *renderanime.Session, c *common, o *outputFlags, t time.Duration) *renderpasses.VelocitySnapshot {
+func captureFrameVelocity(sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags, t time.Duration) *renderpasses.VelocitySnapshot {
 	if sc == nil || sc.Built == nil || clip == nil {
 		return nil
 	}
@@ -1541,7 +1541,7 @@ func captureFrameVelocity(sc *scene.Scene, clip *anim.Clip, sess *renderanime.Se
 }
 
 // renderAuxPasses renders all auxiliary AOV passes in auxList, using sess.FramePass for GPU passes when sess is non-nil and deterministic software G-buffer passes for extended passes or whenever sess is nil (-fast / -renderer pathtrace).
-func renderAuxPasses(sc *scene.Scene, clip *anim.Clip, t time.Duration, sess *renderanime.Session, sf *sampledFrame, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]renderpasses.PassChannel, error) {
+func renderAuxPasses(sc *scene.Scene, clip *animimport.Clip, t time.Duration, sess *renderanime.Session, sf *sampledFrame, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]renderpasses.PassChannel, error) {
 	if len(auxList) == 0 {
 		return nil, nil, nil
 	}
@@ -1590,7 +1590,7 @@ func renderAuxPasses(sc *scene.Scene, clip *anim.Clip, t time.Duration, sess *re
 }
 
 // applyOnionSkin renders N previous and N next animation frames and composites tinted ghosts behind sf.
-func applyOnionSkin(sf *sampledFrame, sc *scene.Scene, clip *anim.Clip, sess *renderanime.Session, c *common, o *outputFlags, curFrame int, curT time.Duration, warnedFOV *bool) error {
+func applyOnionSkin(sf *sampledFrame, sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags, curFrame int, curT time.Duration, warnedFOV *bool) error {
 	if o.onionSkin <= 0 || clip == nil || sf == nil || sf.preview == nil || curFrame <= 0 {
 		return nil
 	}
@@ -1778,7 +1778,7 @@ func (o *outputFlags) depthRangeSlice() []float32 {
 }
 
 // prepareMotionPaths validates ids against the scene and sweeps the animation once to collect world-space trajectories (restoring the rest pose).
-func prepareMotionPaths(sc *scene.Scene, clip *anim.Clip, ids []string) (map[string][][3]float32, error) {
+func prepareMotionPaths(sc *scene.Scene, clip *animimport.Clip, ids []string) (map[string][][3]float32, error) {
 	if len(ids) == 0 || clip == nil {
 		return nil, nil
 	}
@@ -1787,7 +1787,7 @@ func prepareMotionPaths(sc *scene.Scene, clip *anim.Clip, ids []string) (map[str
 			return nil, usagef("-motion-path: unknown object id %q", id)
 		}
 	}
-	analysis, _ := anim.Sweep(clip, ids)
+	analysis, _ := animimport.Sweep(clip, ids)
 	return analysis.Tracks, nil
 }
 
@@ -1820,7 +1820,7 @@ func projectMotionPaths(cam *scene3d.Camera, w, h int, ids []string, tracks map[
 }
 
 // poseFrameIndex returns the 1-based frame index for kiln render's current pose (-frame if set, else nearest frame to t).
-func poseFrameIndex(c *common, clip *anim.Clip, t time.Duration) int {
+func poseFrameIndex(c *common, clip *animimport.Clip, t time.Duration) int {
 	if clip == nil || clip.Frames <= 0 {
 		return 0
 	}
@@ -2206,7 +2206,7 @@ type cameraFunc func(at time.Duration) (*scene3d.Camera, string, bool)
 // renderSampledFrame renders one output frame at time t, handling -renderer pathtrace, -format hdr|exr|png16|png, -panorama equirect, and -motion-blur N. pool, when non-nil, holds replicas of sc that -motion-blur may render sub-frames on in parallel (see parallelSubframes); nil keeps every sub-frame on sc.
 func renderSampledFrame(
 	sc *scene.Scene,
-	clip *anim.Clip,
+	clip *animimport.Clip,
 	sess *renderanime.Session,
 	pool *subframePool,
 	c *common,
@@ -2327,7 +2327,7 @@ func dofDroppedDiag(sc *scene.Scene, camera string, frames []int) diag.Diagnosti
 }
 
 // sampleRenderer returns the functions renderSampledFrame renders one sample with and picks a sample's camera with, bound to one scene, its clip and its session (nil for the path tracer).
-func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *renderanime.Session, c *common, o *outputFlags) (sampleFunc, cameraFunc) {
+func sampleRenderer(sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Session, c *common, o *outputFlags) (sampleFunc, cameraFunc) {
 	isLinear := rendercore.IsLinearFormat(o.format)
 	var terrainCache renderlookdev.TerrainTextureCache
 	// renderOne renders cam, with dof replacing o.dof for the path tracer; the session takes it from its own options.
@@ -2549,7 +2549,7 @@ func parseVec3Flag(flagName, s string) (math3d.Vec3, error) {
 }
 
 // resolveCamera chooses the effective camera for a frame according to -orbit, -cam-pos, -view, -frame-object, -look-at, and -focal-length.
-func resolveCamera(sc *scene.Scene, clip *anim.Clip, sess *renderanime.Session, at time.Duration, aspect float32, o *outputFlags) (*scene3d.Camera, string, bool) {
+func resolveCamera(sc *scene.Scene, clip *animimport.Clip, sess *renderanime.Session, at time.Duration, aspect float32, o *outputFlags) (*scene3d.Camera, string, bool) {
 	// -orbit and -cam-pos take the scene camera's field of view, so a free camera matches the shot it replaces; -focal-length overrides it, and 40 degrees stands in when the scene has no perspective camera.
 	fovDeg := float32(40)
 	if o.focalLength > 0 {

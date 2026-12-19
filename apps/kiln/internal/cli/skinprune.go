@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
@@ -23,7 +23,7 @@ type skinpruneResult struct {
 	result
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
-	*anim.SkinPruneReport
+	*animconstraints.SkinPruneReport
 }
 
 func defineSkinPrune(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -35,10 +35,10 @@ func defineSkinPrune(a *app, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.IntVar(&maxInfluences, "max-influences", anim.DefaultSkinPruneMaxInfluences, "maximum active bone influences per vertex `N` (1..4)")
-	fs.Float64Var(&threshold, "threshold", anim.DefaultSkinPruneThreshold, "drop weights below `threshold` while keeping the strongest bone")
+	fs.IntVar(&maxInfluences, "max-influences", animconstraints.DefaultSkinPruneMaxInfluences, "maximum active bone influences per vertex `N` (1..4)")
+	fs.Float64Var(&threshold, "threshold", animconstraints.DefaultSkinPruneThreshold, "drop weights below `threshold` while keeping the strongest bone")
 	fs.IntVar(&quantize, "quantize", 0, "quantize weights to integer steps of 1/`N` (0 disables, e.g. 255 for 8-bit)")
-	fs.StringVar(&weightFormat, "weight-format", anim.SkinWeightFloat, "WEIGHTS_0 storage `format`: float, or normalized u8 or u16 summing exactly to 255 or 65535 per vertex, which also narrows JOINTS_0 to u8 when joint indices fit")
+	fs.StringVar(&weightFormat, "weight-format", animconstraints.SkinWeightFloat, "WEIGHTS_0 storage `format`: float, or normalized u8 or u16 summing exactly to 255 or 65535 per vertex, which also narrows JOINTS_0 to u8 when joint indices fit")
 	fs.StringVar(&out, "o", "", "output `file` (.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -60,7 +60,7 @@ func defineSkinPrune(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-quantize must be >= 0, got %d", quantize)
 		}
 		switch weightFormat {
-		case anim.SkinWeightFloat, anim.SkinWeightU8, anim.SkinWeightU16:
+		case animconstraints.SkinWeightFloat, animconstraints.SkinWeightU8, animconstraints.SkinWeightU16:
 		default:
 			return usagef("-weight-format must be float, u8 or u16, got %q", weightFormat)
 		}
@@ -85,13 +85,13 @@ func defineSkinPrune(a *app, fs *flag.FlagSet) func(args []string) error {
 			return fail(err)
 		}
 
-		opts := anim.SkinPruneOptions{
+		opts := animconstraints.SkinPruneOptions{
 			MaxInfluences: maxInfluences,
 			Threshold:     threshold,
 			Quantize:      quantize,
 			WeightFormat:  weightFormat,
 		}
-		outBytes, rep, err := anim.PruneSkinWeightsGLB(data, opts)
+		outBytes, rep, err := animconstraints.PruneSkinWeightsGLB(data, opts)
 		if err != nil {
 			return fail(err)
 		}

@@ -3,11 +3,10 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
 	"math"
 	"path/filepath"
 	"strings"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 )
 
 var animposeCommand = &command{
@@ -19,7 +18,7 @@ var animposeCommand = &command{
 
 type aposResult struct {
 	result
-	*anim.AnimPoseReport
+	*animslice.AnimPoseReport
 }
 
 func aposDefine(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -38,7 +37,7 @@ func aposDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clip, "clip", "", "source animation clip `name` (clip 0 when omitted)")
 	fs.Float64Var(&sampleTime, "time", 0, "sample instant in `seconds` (clamped to [0, duration]; excludes -phase)")
 	fs.Float64Var(&phase, "phase", 0, "normalized sample phase in `[0,1]` (e.g. 0.5 for mid-pose; excludes -time)")
-	fs.StringVar(&modeStr, "mode", string(anim.AnimPoseModeClip), "output `mode`: clip or rest")
+	fs.StringVar(&modeStr, "mode", string(animslice.AnimPoseModeClip), "output `mode`: clip or rest")
 	fs.StringVar(&name, "name", "", "output clip `name` in clip mode (default <clip>_pose)")
 	fs.Float64Var(&duration, "duration", 0.033333, "static pose clip duration in `seconds` in clip mode (1 frame at 30fps)")
 	fs.BoolVar(&appendTo, "append", true, "keep existing clips and append pose clip in clip mode (false replaces clips)")
@@ -83,7 +82,7 @@ func aposDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(duration) || math.IsInf(duration, 0) || duration < 0 {
 			return usagef("-duration must be finite and >= 0, got %v", duration)
 		}
-		mode, err := anim.ParseAnimPoseMode(modeStr)
+		mode, err := animslice.ParseAnimPoseMode(modeStr)
 		if err != nil {
 			return usagef("%v", err)
 		}
@@ -96,7 +95,7 @@ func aposDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		rep, err := anim.ExtractAnimPoseGLB(in, out, anim.AnimPoseOptions{
+		rep, err := animslice.ExtractAnimPoseGLB(in, out, animslice.AnimPoseOptions{
 			Clip:           clip,
 			Time:           sampleTime,
 			HasTime:        hasTime,
@@ -115,7 +114,7 @@ func aposDefine(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		doc.AnimPoseReport = &rep
 		if !asJSON {
-			if rep.Mode == anim.AnimPoseModeClip {
+			if rep.Mode == animslice.AnimPoseModeClip {
 				fmt.Fprintf(a.stdout, "animpose: mode=clip clip=%s t=%.3fs (phase=%.3f) -> %s (dur=%.6gs append=%t channels=%d nodes=%d total=%d)\n",
 					rep.SourceClip, rep.SampleTime, rep.SamplePhase, rep.OutputClip, rep.OutputDuration, rep.Append, rep.ChannelsPosed, rep.NodesPosed, rep.TotalAnimations)
 			} else {

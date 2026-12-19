@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 )
 
 // aofChain is the autorigged humanoid's aim chain with the right upper arm following, and aofWeights its aim bones' shares.
@@ -174,12 +174,12 @@ func TestClipAimOffset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, gdoc, ds := anim.CheckGraph(graph, data, "")
+	g, gdoc, ds := animclipedit.CheckGraph(graph, data, "")
 	if g == nil {
 		t.Fatalf("graph does not load: %+v", ds)
 	}
 	for _, p := range [][2]float64{{22.5, 15}, {-67.5, -45}, {10, 50}, {-30, 5}, {80, -20}, {67.5, -15}, {80, 0}, {90, -20}} {
-		e, err := anim.AimOffsetGraphError(g, gdoc, rep.AimOffsetReport, p[0], p[1])
+		e, err := animimport.AimOffsetGraphError(g, gdoc, rep.AimOffsetReport, p[0], p[1])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -266,7 +266,7 @@ func TestClipAimOffsetEngines(t *testing.T) {
 	r := aofRun(t, rig, unreal, append(args, "-engine", "unreal")...)
 	ud := loadDoc(t, unreal)
 	near("unreal aim_y45_p0", rotation(ud, "aim_y45_p0", head, 0), aim)
-	near("unreal aim_ref", rotation(ud, anim.AimOffsetRefClip, head, 0), ref[head].Rot)
+	near("unreal aim_ref", rotation(ud, animimport.AimOffsetRefClip, head, 0), ref[head].Rot)
 	py, _ := os.ReadFile(r.Sidecars[0])
 	if !strings.HasSuffix(r.Sidecars[0], "unreal.aimoffset.py") || !strings.Contains(string(py), `"clip": "aim_y-45_p0"`) || !strings.Contains(string(py), "AAT_ROTATION_OFFSET_MESH_SPACE") || strings.Contains(string(py), "__") {
 		t.Errorf("unreal script %s:\n%s", r.Sidecars[0], py)
