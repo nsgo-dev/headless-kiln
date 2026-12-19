@@ -33,6 +33,43 @@ A model built to match drawings has its own step before any of these: `kiln comp
 
 Before a `.glb` or `.gltf` leaves for an engine or a store, `kiln gltfcheck model.glb` holds it to the glTF 2.0 specification and the ratified extensions Kiln writes. It checks the GLB container, the JSON schema, extension declarations, references, buffer and view bounds, strides and alignment, attribute formats, accessor `min`/`max`, sparse data, indices, NaN and Inf values, unit normals and tangents, skin weights and joints, animation keys and quaternions, node transforms, cameras, lights, image signatures and unused objects. Each finding carries the Khronos glTF-Validator's issue code, severity and JSON pointer, and `-json` writes the validator's report shape, so its tooling and documentation apply. It exits 1 on any error; `-max-severity warning` hides infos and hints, and `-ignore CODE,...` leaves codes out of the report and the exit status. Extensions it does not validate, such as `EXT_lightmap`, are reported as `UNSUPPORTED_EXTENSION` infos.
 
+### CI reports
+
+`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit` and `rigcheck` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
+
+- JUnit has one testcase per checked file and rule, named by the code: an error fails it with one `<failure>` listing every error, and warnings and infos go in its `<system-out>`. A file without findings is one passing testcase named after the command.
+- SARIF lists each code as a rule, linking to this guide's [Diagnostic codes](#diagnostic-codes) or the glTF-Validator's issue list, and each finding as an `error`, `warning` or `note` result. URIs are percent-encoded; findings name the node, mesh, material or clip they are about as logical locations, and a finding without a line, such as one inside a `.glb`, sits on line 1.
+- The same findings give the same bytes: findings are sorted, a report holds no timestamps, and paths under the working directory are written relative to it.
+
+Run the checks from the repository root so the paths match the checkout:
+
+<!-- kiln: .github/workflows/assets.yml -->
+```yaml
+name: assets
+on: pull_request
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: nsgo-dev/headless-kiln
+          path: .kiln
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .kiln/apps/kiln/go.mod
+      - run: cd .kiln/apps/kiln && go install ./cmd/kiln
+      - run: kiln gltfcheck -report sarif -report-out gltfcheck.sarif assets/*.glb
+      - if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: gltfcheck.sarif
+          category: kiln-gltfcheck
+```
+
 ## Scene files
 
 By default, 3D scene assets resolve from the directory containing the scene. For a scene under `game/scenes/` that names `assets/tree.glb` under `game/`, use `kiln render game/scenes/town.scene.yaml -asset-root game`. The project directory must contain the scene. The same flag works with `check`, `inspect`, `frames`, `views` and `turntable`. Automatic lightmap sidecars stay beside the scene.

@@ -3371,6 +3371,8 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-print-overhang degrees` |  | with -print, the steepest degrees from vertical a downward face prints at without support, instead of the process's |
 | `-print-up side` | `+y` | with -print, the side of the model that faces up the build direction: +y, -y, +x, -x, +z, -z, a 45-degree tilt such as +x+y, or auto for the one needing the least support |
 | `-print-volume x,y,z` |  | with -print, the build volume x,y,z in metres, y up the build direction, instead of the process's |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-require-grounded` |  | fail if asset bottom minY deviates from y=0 by more than 0.01 m |
 | `-require-uv` |  | fail if any visible mesh part lacks UV coordinates |
 | `-require-watertight` |  | fail if any visible mesh is non-watertight or has inverted winding |
@@ -3391,6 +3393,8 @@ kiln gltfcheck [flags] <file.glb | file.gltf>...
 | `-ignore codes` |  | comma-separated issue codes to leave out of the report and the exit status |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-severity severity` | `hint` | report issues up to this severity: error, warning, info or hint |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 
 ## kiln assetgraph
 
@@ -5872,6 +5876,8 @@ kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-bones N` | `128` | maximum allowed bone count N (e.g. 64 for mobile, 128 for desktop) |
 | `-o file` |  | output file (.glb) when -fix is set |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-strict` |  | exit non-zero when rig status is fail (for CI gating) |
 | `-tolerance tolerance` | `0.001` | vertex weight sum normalization tolerance |
 
@@ -10008,6 +10014,8 @@ kiln namelint [flags] <model.glb | directory>...
 | `-fix` |  | write a copy of each file with its names fixed to -o; only names (and the uris of images beside the file) change |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | with -fix, the output .glb for one input file, else a directory the files keep their paths under (required with -fix) |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-rules file` |  | YAML file overriding the engine's rules: maxLength, invalidChars, nodeInvalidChars, kinds.\<kind>.prefixes, extraPrefixes and case, textureSuffixes.\<role>, and remove |
 | `-strict` |  | report warnings as errors, so any finding exits 1 |
 
@@ -10664,6 +10672,8 @@ kiln animaudit [flags] <input.glb>
 | `-constant-tol tolerance` | `1e-05` | value tolerance for detecting constant/redundant channels |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-keys threshold` | `1000` | per-channel keyframe budget threshold before warning |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-strict` |  | exit non-zero when the audit fails (for CI gating) |
 
 ## kiln animblend
@@ -11579,6 +11589,8 @@ kiln mataudit [flags] <input.glb>
 | `-max-materials count` | `16` | maximum material slot count before warning |
 | `-o file` |  | optional output GLB file; when set, writes the fixed GLB |
 | `-prune-unused` |  | remove unreferenced materials and remap indices when writing -o |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-strict` |  | exit non-zero if any warning or error issue is reported |
 
 ## kiln mipchain
