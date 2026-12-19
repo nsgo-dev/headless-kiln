@@ -143,7 +143,7 @@ func projectRoot(scenePath string) (string, string) {
 	return dir, filepath.Base(scenePath)
 }
 
-// imageResolver2D gives sceneformat.Build the images of tilesets and Tiled and LDtk maps as file bytes. Without an Image method Build leaves them bare URIs, which softraster.RenderOps, the rasterizer render.Frame2D draws with, cannot load, so their tiles drew nothing.
+// imageResolver2D gives sceneformat.Build the images of tilesets and Tiled and LDtk maps as file bytes. Without an Image method Build leaves them bare URIs, which softraster.RenderOps, the rasterizer render.Frame2D draws with, cannot load, so their tiles drew nothing (https://github.com/nsgo-dev/nsgo-game/issues/4109).
 type imageResolver2D struct{ *project.Resolver }
 
 // Image reads the image at the project path p.
