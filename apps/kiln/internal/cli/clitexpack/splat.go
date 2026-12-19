@@ -61,6 +61,7 @@ type SplatManifest struct {
 	Albedo       string                       `json:"albedo,omitempty"`
 	Normal       string                       `json:"normal,omitempty"`
 	ORM          string                       `json:"orm,omitempty"`
+	Maps         map[string]string            `json:"maps,omitempty"`
 }
 
 type SplatResult struct {
@@ -80,6 +81,7 @@ type SplatResult struct {
 	Normal       string                       `json:"normal,omitempty"`
 	ORM          string                       `json:"orm,omitempty"`
 	ManifestFile string                       `json:"manifestFile"`
+	Maps         map[string]string            `json:"maps,omitempty"`
 	Layers       []splatLayerCoverage         `json:"layers"`
 	TerrainStats *splatTerrainStats           `json:"terrainStats,omitempty"`
 	PixelStats   *mediasprite.SplatPixelStats `json:"pixelStats,omitempty"`
@@ -104,6 +106,7 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		normalStrength float64
 		seed           int64
 		outDir         string
+		mapsSpec       string
 		asJSON         bool
 	)
 
@@ -112,7 +115,8 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&splatmapPath, "splatmap", "", "input RGBA splatmap `.png` to bake height-lerp PBR composite textures (albedo, normal, ORM); give two comma-separated files for 5-8 layers")
 	fs.StringVar(&biomeSpec, "biome", string(mediasprite.DefaultSplatBiome),
 		fmt.Sprintf("built-in biome `preset` for splatmap rules and procedural PBR layers: %s", strings.Join(mediasprite.SplatBiomes(), ", ")))
-	fs.StringVar(&rulesSpec, "rules", "", "optional comma-separated overrides for up to 8 splatmap layer rules (rules 5-8 add splatmap1.png): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]`")
+	fs.StringVar(&rulesSpec, "rules", "", fmt.Sprintf("optional comma-separated overrides for up to 8 splatmap layer rules (rules 5-8 add splatmap1.png), each optionally ending in conditions on -maps data maps (%s; deposit is short for deposition) with a threshold in (0, 1): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t|:map<t...]`", strings.Join(mediasprite.SplatMaps(), ", ")))
+	fs.StringVar(&mapsSpec, "maps", "", "data maps that -rules conditions test, as comma-separated `map=file.png` pairs the size of -heightmap, such as the flow and deposition maps of kiln terrain -maps")
 	fs.StringVar(&layersSpec, "layers", "", "optional comma-separated custom PBR layers (up to 8: R/G/B/A of splatmap.png, then of splatmap1.png): a directory with albedo/height/normal/orm PNGs, `albedo=...;height=...;orm=...;normal=...`, `albedo;height;orm[;normal]`, or a single albedo image")
 	fs.BoolVar(&bakeComposite, "bake", false, "also bake height-lerp albedo.png, normal.png and orm.png when generating a splatmap from -heightmap")
 	fs.Float64Var(&noiseAmt, "noise", mediasprite.DefaultSplatNoise,
@@ -169,6 +173,19 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			rules, err = mediasprite.ParseSplatLayerRules(rulesSpec, base[:])
 			if err != nil {
 				return clicore.Usagef("-rules: %v", err)
+			}
+		}
+
+		dataMaps, mapFiles, err := loadSplatDataMaps(mapsSpec)
+		if err != nil {
+			return err
+		}
+		if dataMaps != nil && !(hasHeightmap && !hasSplatmap) {
+			return clicore.Usagef("-maps applies when generating a splatmap from -heightmap without -splatmap")
+		}
+		for _, m := range mediasprite.SplatRulesMaps(rules) {
+			if dataMaps[m] == nil {
+				return clicore.Usagef("-rules tests the %s map; give it with -maps %s=<file.png>", m, m)
 			}
 		}
 
@@ -265,6 +282,7 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				HeightScale:  heightScale,
 				HeightScaleZ: heightScaleZ,
 				Seed:         seed,
+				Maps:         dataMaps,
 			})
 			if err != nil {
 				return err
@@ -368,6 +386,7 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			Layers:       layerCov,
 			TerrainStats: terrainStats,
 			PixelStats:   pixelStats,
+			Maps:         mapFiles,
 		}
 		if doGenerate {
 			manifest.Noise = noiseAmt
@@ -418,6 +437,7 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			TerrainStats:    terrainStats,
 			PixelStats:      pixelStats,
 			HeightmapSource: heightSource,
+			Maps:            mapFiles,
 		}
 		if doGenerate {
 			doc.Noise = noiseAmt
@@ -461,6 +481,36 @@ func splatHeightScales(fs *flag.FlagSet, src *sceneterraingen.TerrainHeightSourc
 		return heightScale, 0
 	}
 	return r / src.CellSize[0], r / src.CellSize[1]
+}
+
+// loadSplatDataMaps reads -maps, returning nil maps when it is empty.
+func loadSplatDataMaps(spec string) (map[mediasprite.SplatMap]image.Image, map[string]string, error) {
+	if strings.TrimSpace(spec) == "" {
+		return nil, nil, nil
+	}
+	maps := map[mediasprite.SplatMap]image.Image{}
+	files := map[string]string{}
+	for _, entry := range strings.Split(spec, ",") {
+		name, path, ok := strings.Cut(strings.TrimSpace(entry), "=")
+		path = strings.TrimSpace(path)
+		if !ok || path == "" {
+			return nil, nil, clicore.Usagef("-maps: want map=file.png, got %q", entry)
+		}
+		m, err := mediasprite.ParseSplatMap(name)
+		if err != nil {
+			return nil, nil, clicore.Usagef("-maps: %v", err)
+		}
+		if maps[m] != nil {
+			return nil, nil, clicore.Usagef("-maps: %s given twice", m)
+		}
+		img, err := DecodeTextureImage(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		maps[m] = img
+		files[string(m)] = path
+	}
+	return maps, files, nil
 }
 
 func loadSplatLayersSpec(spec string) ([]mediasprite.SplatMaterialLayer, error) {

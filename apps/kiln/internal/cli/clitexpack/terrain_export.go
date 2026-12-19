@@ -48,17 +48,16 @@ func parseTerrainExport(format, outDir, layerBiome, layerRules string, weightMap
 	return &sceneterraingen.TerrainExportOptions{Format: f, LayerWeightMaps: weightMaps, Collider: collider != ""}, nil
 }
 
-// writeTerrainExport exports res for an engine into outDir. -layer-biome and -layer-rules regenerate the layers exactly as kiln splat -heightmap would from the terrain's 16-bit heightmap with default settings.
+// writeTerrainExport exports res for an engine into outDir. -layer-biome and -layer-rules regenerate the layers exactly as kiln splat -heightmap would from the terrain's 16-bit heightmap and erosion maps with default settings.
 func writeTerrainExport(res *sceneterraingen.TerrainResult, opts sceneterraingen.TerrainExportOptions, outDir, layerBiome, layerRules string, layerArray bool) (*sceneterraingen.TerrainExport, error) {
 	biome := mediasprite.DefaultSplatBiome
 	if layerBiome != "" || layerRules != "" {
 		if layerBiome != "" {
 			biome = mediasprite.SplatBiome(layerBiome)
 		}
-		base := mediasprite.BiomeLayerRules(biome)
-		rules, err := mediasprite.ParseSplatLayerRules(layerRules, base[:])
+		rules, err := terrainLayerRules(layerBiome, layerRules)
 		if err != nil {
-			return nil, clicore.Usagef("-layer-rules: %v", err)
+			return nil, err
 		}
 		gen, err := mediasprite.GenerateSplatmap(mediasprite.SplatGenerateOptions{
 			Heightmap:   res.HeightImage,
@@ -68,6 +67,7 @@ func writeTerrainExport(res *sceneterraingen.TerrainResult, opts sceneterraingen
 			Contrast:    mediasprite.DefaultSplatContrast,
 			HeightScale: mediasprite.DefaultSplatHeightScale,
 			Seed:        mediasprite.DefaultSplatSeed,
+			Maps:        terrainSplatMaps(res.ErosionMaps),
 		})
 		if err != nil {
 			return nil, err
