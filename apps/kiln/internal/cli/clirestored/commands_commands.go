@@ -153,6 +153,7 @@ var (
 	officeCommand       = cliassemble2.FromKit(cmdo.OfficeCommand)
 	OilrigCommand       = cliassemble2.FromKit(cmdo.OilrigCommand)
 	orchardCommand      = cliassemble2.FromKit(cmdo.OrchardCommand)
+	OsmCommand          = cliassemble2.FromKit(cmdo.OsmCommand)
 	Outline3dCommand    = cliassemble2.FromKit(cmdo.Outline3dCommand)
 	OutpostCommand      = cliassemble2.FromKit(cmdo.OutpostCommand)
 	pagodaCommand       = cliassemble2.FromKit(cmdp.PagodaCommand)

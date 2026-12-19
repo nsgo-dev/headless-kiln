@@ -10,6 +10,7 @@ var Commands = []*clikit.Command{
 	OfficeCommand,
 	OilrigCommand,
 	OrchardCommand,
+	OsmCommand,
 	Outline3dCommand,
 	OutpostCommand,
 }
