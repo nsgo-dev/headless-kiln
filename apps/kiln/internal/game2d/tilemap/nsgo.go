@@ -46,8 +46,11 @@ func (m *Map) NSGoRow(l TileLayer, y int) string {
 	return strings.Join(cells, " ")
 }
 
-// NSGo writes the map as an NSGo Game 2D scene: a "map" layer holding a layered tile grid of the YAML tileset at tilesetFile (its path from the project root, as NSGoTileset writes it), a "collision" layer of static box colliders, one per collision rectangle, and, with the decor layer, a "decor" layer of empty objects grouped by marker kind.
+// NSGo writes an orthogonal map as an NSGo Game 2D scene: a "map" layer holding a layered tile grid of the YAML tileset at tilesetFile (its path from the project root, as NSGoTileset writes it), a "collision" layer of static box colliders, one per collision rectangle, and, with the decor layer, a "decor" layer of empty objects grouped by marker kind. A scene's inline tile grid has no orientation, so other maps reach NSGo Game as Tiled maps, which its tilemap loader lays out in every orientation.
 func (m *Map) NSGo(name, tilesetFile string) ([]byte, error) {
+	if m.Grid.Orientation != Orthogonal {
+		return nil, fmt.Errorf("tilemap: an NSGo Game scene's inline tile grid is orthogonal, so a %s map cannot be one; write it as a Tiled map, which NSGo Game's tilemap loader reads", m.Grid.Orientation)
+	}
 	ts := m.Tileset
 	grid := &sceneformat.TilemapDoc{
 		TileWidth: ts.TileWidth, TileHeight: ts.TileHeight, Width: m.Width, Height: m.Height,

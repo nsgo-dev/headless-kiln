@@ -4,6 +4,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
+	_ "image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,7 +26,7 @@ import (
 // TilemapCommand paints a 2D tile map from a dungeon or cave plan with a tileset kiln tileset rendered.
 var TilemapCommand = &cliassemble2.Command{
 	Name:    "tilemap",
-	Summary: "Lay out a 2D tile map (BSP dungeon, cave or ASCII map) with a kiln tileset's blob or Wang autotile rules, with collision rectangles, as a Tiled map, a Godot 4 scene and an NSGo Game scene",
+	Summary: "Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, a Godot 4 scene and an NSGo Game scene",
 	Define:  defineTilemap,
 }
 
@@ -40,23 +42,31 @@ type tilemapLayerDoc struct {
 
 type TilemapResult struct {
 	clicore.JSONResult
-	Tileset    string            `json:"tileset"`
-	Layout     string            `json:"layout"`
-	Gen        string            `json:"gen"`
-	Seed       int64             `json:"seed"`
-	Width      int               `json:"width"`
-	Height     int               `json:"height"`
-	TileWidth  int               `json:"tileWidth"`
-	TileHeight int               `json:"tileHeight"`
-	Layers     []tilemapLayerDoc `json:"layers"`
+	Tileset string `json:"tileset"`
+	Layout  string `json:"layout"`
+	Gen     string `json:"gen"`
+	// Orientation, StaggerAxis and StaggerIndex are the map's grid in Tiled's terms; the stagger is set on staggered and hexagonal maps only.
+	Orientation  string            `json:"orientation"`
+	StaggerAxis  string            `json:"staggerAxis,omitempty"`
+	StaggerIndex string            `json:"staggerIndex,omitempty"`
+	Seed         int64             `json:"seed"`
+	Width        int               `json:"width"`
+	Height       int               `json:"height"`
+	TileWidth    int               `json:"tileWidth"`
+	TileHeight   int               `json:"tileHeight"`
+	Layers       []tilemapLayerDoc `json:"layers"`
 	// OpenCells and SolidCells count the plan's cells.
-	OpenCells  int    `json:"openCells"`
-	SolidCells int    `json:"solidCells"`
-	Collision  int    `json:"collisionRects"`
-	Markers    int    `json:"markers"`
-	TMX        string `json:"tmx,omitempty"`
-	Godot      string `json:"godot,omitempty"`
-	Scene      string `json:"scene,omitempty"`
+	OpenCells  int `json:"openCells"`
+	SolidCells int `json:"solidCells"`
+	Collision  int `json:"collisionRects"`
+	// Occluders counts the walls tiles given a light occluder.
+	Occluders int    `json:"occluders,omitempty"`
+	Markers   int    `json:"markers"`
+	TMX       string `json:"tmx,omitempty"`
+	Godot     string `json:"godot,omitempty"`
+	// GodotTileset is the TileSet kiln tilemap wrote for the Godot scene, when kiln tileset's would not do.
+	GodotTileset string `json:"godotTileset,omitempty"`
+	Scene        string `json:"scene,omitempty"`
 	// SceneTileset is the NSGo Game YAML tileset the scene's grid places.
 	SceneTileset string `json:"sceneTileset,omitempty"`
 }
@@ -64,26 +74,31 @@ type TilemapResult struct {
 func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		tilesetPath, gen, mapPath, layersStr, caveStyle string
+		orientation, staggerAxis, staggerIndex          string
 		tmxOut, godotOut, godotTileset, out             string
 		mapSize                                         = clicore.Size{W: 48, H: 32}
 		seed                                            int64
 		rooms                                           int
-		flip, nav, asJSON                               bool
+		flip, nav, occluders, asJSON                    bool
 	)
-	fs.StringVar(&tilesetPath, "tileset", "", "the tileset `file`: the .json kiln tileset writes beside its sheet, or a Tiled .tsx with a wangset (kiln tileset -tiled); top-down tilesets only")
-	fs.StringVar(&gen, "gen", "", "terrain `plan`: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height) or ascii (-map); default bsp, or ascii with -map")
+	fs.StringVar(&tilesetPath, "tileset", "", "the tileset `file`: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east (\"hex\": \"pointy\") or north (\"flat\"), that border the terrain")
+	fs.StringVar(&gen, "gen", "", "terrain `plan`: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map")
+	fs.StringVar(&orientation, "orientation", "", "map `grid`: orthogonal (square tiles), isometric or staggered (iso tiles) or hexagonal (hex tiles), in Tiled's terms; default the one the tileset's tiles fit, isometric for iso tiles. A staggered or hexagonal map's plan cell is the map cell of the same column and row")
+	fs.StringVar(&staggerAxis, "stagger-axis", "", "`axis` a staggered or hexagonal map shifts: y shifts every other row sideways, x every other column down (default y, or the axis the hexagons need: y for pointy tops, x for flat)")
+	fs.StringVar(&staggerIndex, "stagger-index", tilemap.Odd, "which rows or columns a staggered or hexagonal map shifts: `odd` or even")
 	fs.StringVar(&mapPath, "map", "", "ASCII map `file` in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer")
 	fs.Var(&mapSize, "size", fmt.Sprintf("map `WxH` in tiles, up to %d a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size", maxTilemapEdge))
 	fs.Int64Var(&seed, "seed", 1, "random `seed` for the plan and for picking among tiles that fit a cell equally well")
 	fs.IntVar(&rooms, "rooms", scenespline.DefaultDungeonRooms, "`N` rooms of a bsp plan, 1-64")
 	fs.StringVar(&caveStyle, "style", scenevertex.DefaultCaveStyle, "cave `style` of a cave plan: "+strings.Join(scenevertex.CaveStyles(), ", "))
 	fs.StringVar(&layersStr, "layers", "ground,decor", "comma-separated `layers`: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers)")
-	fs.BoolVar(&flip, "flip", false, "also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides")
+	fs.BoolVar(&flip, "flip", false, "also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides, and iso and hex tiles only mirror left to right")
 	fs.StringVar(&tmxOut, "tmx", "", "write a Tiled map `file` (.tmx) with CSV tile layers and collision and decor object groups; it names a .tsx tileset, else embeds the sheet")
 	fs.StringVar(&godotOut, "godot", "", "write a Godot 4.3+ scene `file` (.tscn) of TileMapLayer nodes, a StaticBody2D of collision rectangles and Marker2D decor")
-	fs.StringVar(&godotTileset, "godot-tileset", "", "the Godot TileSet `file` (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists)")
+	fs.StringVar(&godotTileset, "godot-tileset", "", "the Godot TileSet `file` (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres")
 	fs.BoolVar(&nav, "nav", false, "add a NavigationRegion2D over the open cells to the Godot scene")
-	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its YAML tileset beside it (.tileset.yaml); default out/tilemap.scene.yaml when no other output is named")
+	fs.BoolVar(&occluders, "occluders", false, "give every walls tile a light occluder, the outline of its opaque pixels as kiln spritephysics traces it: an OccluderPolygon2D on the Godot TileSet's occlusion layer (the ground layer casting none) and an \"occluders\" object group of polygons in the Tiled map; needs the walls layer")
+	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its YAML tileset beside it (.tileset.yaml), orthogonal maps only; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -102,7 +117,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		}
 		if !slices.Contains(tilemap.Generators, gen) {
-			return clicore.Usagef("-gen must be bsp, cave or ascii, got %q", gen)
+			return clicore.Usagef("-gen must be bsp, cave, ascii or wfc, got %q", gen)
 		}
 		if (gen == "ascii") != (mapPath != "") {
 			return clicore.Usagef("-map goes with -gen ascii, and -gen ascii needs -map")
@@ -123,8 +138,20 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if nav && godotOut == "" {
 			return clicore.Usagef("-nav adds to the Godot scene; name it with -godot")
 		}
-		if tmxOut == "" && godotOut == "" && out == "" {
-			out = filepath.Join("out", "tilemap.scene.yaml")
+		if occluders && !slices.Contains(layers, tilemap.Walls) {
+			return clicore.Usagef("-occluders block light at the walls tiles; add walls to -layers")
+		}
+		if occluders && tmxOut == "" && godotOut == "" {
+			return clicore.Usagef("-occluders go into the Tiled map or the Godot TileSet; name -tmx or -godot")
+		}
+		if orientation != "" && !slices.Contains(tilemap.Orientations, tilemap.Orientation(orientation)) {
+			return clicore.Usagef("-orientation must be orthogonal, isometric, staggered or hexagonal, got %q", orientation)
+		}
+		if staggerAxis != "" && staggerAxis != tilemap.AxisX && staggerAxis != tilemap.AxisY {
+			return clicore.Usagef("-stagger-axis must be x or y, got %q", staggerAxis)
+		}
+		if staggerIndex != tilemap.Odd && staggerIndex != tilemap.Even {
+			return clicore.Usagef("-stagger-index must be odd or even, got %q", staggerIndex)
 		}
 		if out != "" && !strings.HasSuffix(strings.ToLower(out), ".scene.yaml") {
 			return clicore.Usagef("-o %q must end with .scene.yaml", out)
@@ -142,8 +169,42 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if err != nil {
 			return fail(err)
 		}
+		grid := tilemap.DefaultGrid(ts.Shape)
+		if orientation != "" {
+			grid.Orientation = tilemap.Orientation(orientation)
+		}
+		if grid.Staggers() {
+			if grid.StaggerAxis == "" {
+				grid.StaggerAxis = tilemap.AxisY
+			}
+			if staggerAxis != "" {
+				grid.StaggerAxis = staggerAxis
+			}
+			grid.StaggerIndex = staggerIndex
+		} else {
+			grid.StaggerAxis, grid.StaggerIndex = "", ""
+		}
+		if err := grid.Check(ts); err != nil {
+			return fail(err)
+		}
+		doc.Orientation, doc.StaggerAxis, doc.StaggerIndex = string(grid.Orientation), grid.StaggerAxis, grid.StaggerIndex
+		ortho := grid.Orientation == tilemap.Orthogonal
+		if tmxOut == "" && godotOut == "" && out == "" {
+			out = filepath.Join("out", "tilemap.scene.yaml")
+			if !ortho {
+				tmxOut = filepath.Join("out", "tilemap.tmx")
+				out = ""
+			}
+		}
+		if out != "" && !ortho {
+			return clicore.Usagef("-o writes an NSGo Game scene, whose inline tile grid is orthogonal; write the %s map with -tmx, which NSGo Game's tilemap loader reads", grid.Orientation)
+		}
+		ownTileset := godotOut != "" && (!ortho || occluders)
+		if ownTileset && godotTileset != "" {
+			return clicore.Usagef("a %s map%s gets a TileSet of its own grid beside the Godot scene; leave out -godot-tileset", grid.Orientation, map[bool]string{true: " with -occluders", false: ""}[occluders])
+		}
 		doc.Layout, doc.TileWidth, doc.TileHeight = string(ts.Layout), ts.TileWidth, ts.TileHeight
-		if godotOut != "" && godotTileset == "" {
+		if godotOut != "" && !ownTileset && godotTileset == "" {
 			cand := strings.TrimSuffix(tilesetPath, filepath.Ext(tilesetPath)) + ".tres"
 			if _, err := os.Stat(cand); err != nil {
 				return clicore.Usagef("-godot paints with the TileSet kiln tileset -godot wrote; name it with -godot-tileset (no %s)", cand)
@@ -167,13 +228,25 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if text, err = os.ReadFile(mapPath); err == nil {
 				plan, err = tilemap.ASCIIPlan(string(text))
 			}
+		case "wfc":
+			plan, err = tilemap.WFCPlan(ts, grid, pw, ph, seed, flip)
 		}
 		if err != nil {
 			return fail(err)
 		}
-		m, err := tilemap.Build(ts, plan, tilemap.Options{Layers: layers, Seed: seed, Flip: flip})
+		m, err := tilemap.Build(ts, plan, tilemap.Options{Layers: layers, Seed: seed, Flip: flip, Grid: grid})
 		if err != nil {
 			return fail(err)
+		}
+		if occluders {
+			img, err := readTilesetSheet(ts.Image)
+			if err != nil {
+				return fail(err)
+			}
+			if err := m.TraceOccluders(img); err != nil {
+				return fail(err)
+			}
+			doc.Occluders = len(m.Occluders)
 		}
 		doc.Width, doc.Height, doc.Collision, doc.Markers = m.Width, m.Height, len(m.Collision), len(m.Markers)
 		for _, o := range plan.Open {
@@ -212,6 +285,17 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			doc.TMX = tmxOut
 		}
 		if godotOut != "" {
+			if ownTileset {
+				godotTileset = strings.TrimSuffix(godotOut, filepath.Ext(godotOut)) + ".tres"
+				img, err := clibakemaps.TilesetImageRef(godotTileset, ts.Image)
+				if err != nil {
+					return err
+				}
+				if err := clibakemaps.WriteTilesetFile(godotTileset, m.GodotTileSet(img)); err != nil {
+					return err
+				}
+				doc.GodotTileset = godotTileset
+			}
 			ref, err := clibakemaps.TilesetImageRef(godotOut, godotTileset)
 			if err != nil {
 				return err
@@ -255,8 +339,8 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 					fmt.Fprintf(a.Stderr, "kiln tilemap: %d %s cell(s) fit no tile of %s and stay empty; -flip may fill them\n", l.Unmatched, l.Name, tilesetPath)
 				}
 			}
-			fmt.Fprintf(a.Stdout, "%dx%d tiles (%s plan, seed %d), %d collision rectangle(s)\n", m.Width, m.Height, gen, seed, len(m.Collision))
-			for _, p := range []string{doc.TMX, doc.Godot, doc.Scene, doc.SceneTileset} {
+			fmt.Fprintf(a.Stdout, "%dx%d %s tiles (%s plan, seed %d), %d collision shape(s)\n", m.Width, m.Height, grid.Orientation, gen, seed, len(m.Collision))
+			for _, p := range []string{doc.TMX, doc.Godot, doc.GodotTileset, doc.Scene, doc.SceneTileset} {
 				if p != "" {
 					fmt.Fprintln(a.Stdout, p)
 				}
@@ -264,6 +348,20 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// readTilesetSheet decodes the tileset's sheet, whose pixels the occluders are traced from.
+func readTilesetSheet(path string) (image.Image, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("the tileset's sheet: %w", err)
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return nil, fmt.Errorf("the tileset's sheet %s: %w", path, err)
+	}
+	return img, nil
 }
 
 // godotNodeName is name with the characters Godot does not allow in node names replaced by '_'.

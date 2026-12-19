@@ -46,20 +46,25 @@ type Rect struct{ X, Y, W, H int }
 // Map is a tile map laid out from a plan with a tileset.
 type Map struct {
 	Tileset *Tileset
+	Grid    Grid
 	// Width and Height are the map's size in tiles.
 	Width, Height int
 	Layers        []TileLayer
 	// Decor reports whether the map has the Decor object layer.
-	Decor   bool
+	Decor bool
+	// Markers are in pixels of the map's frame, where cell 0,0's bounding box has its top-left corner at the origin, as Godot's TileMapLayer places cells.
 	Markers []Marker
 	// Solid marks the cells that block movement, SolidWidth by SolidHeight row by row; a collision cell is Unit tiles wide, 1, or ½ for a wang-corner tileset, whose tiles turn at their middle.
 	Solid                   []bool
 	SolidWidth, SolidHeight int
 	Unit                    float64
-	// Collision covers exactly the solid cells with rectangles that do not overlap.
-	Collision []Rect
+	// Collision covers exactly the solid cells with shapes that do not overlap: rectangles of collision cells on an orthogonal or isometric map, rectangles of the diamond lattice (Grid.Lattice) from LatticeMin on a staggered one, and runs of hexagons one cell wide along a row (pointy tops) or a column (flat tops) on a hexagonal one.
+	Collision  []Rect
+	LatticeMin [2]int
 	// Unmatched counts the cells of each tile layer whose neighbourhood no tile of the tileset fits; they are left empty.
 	Unmatched map[string]int
+	// Occluders maps a tile on the walls layer to its light occluder: the outline of its largest opaque island, in pixels from its cell's middle, set by TraceOccluders.
+	Occluders map[int][][2]float64
 }
 
 // Options configure Build.
@@ -68,11 +73,13 @@ type Options struct {
 	Layers []string
 	// Seed picks among the tiles that fit a cell equally well.
 	Seed int64
-	// Flip lets every tile also stand flipped or turned, for each neighbourhood it then fits: more variety, and a full map from a tileset that draws only some neighbourhoods. Without it a cell takes only the tiles drawn for its neighbourhood.
+	// Flip lets every tile also stand flipped or turned, for each neighbourhood it then fits: more variety, and a full map from a tileset that draws only some neighbourhoods. Without it a cell takes only the tiles drawn for its neighbourhood. Tiles that are not square only flip horizontally, since turning a diamond or hexagon or standing it on its head does not keep its shape or its floor at the bottom.
 	Flip bool
+	// Grid lays the map out; the zero value is DefaultGrid of the tileset's shape.
+	Grid Grid
 }
 
-// Build autotiles plan with ts. A blob or wang-edge tileset paints one tile per plan cell, a wang-corner one a tile between every four plan cells, so its map is one tile narrower and shorter than the plan. A cell past the map's edge counts as the same terrain as the cell beside it, so terrain runs off the edge without a border.
+// Build autotiles plan with ts. A blob, wang-edge or hex tileset paints one tile per plan cell, a wang-corner one a tile between every four plan cells, so its map is one tile narrower and shorter than the plan. A cell past the map's edge counts as the same terrain as the cell beside it, so terrain runs off the edge without a border. On a staggered or hexagonal map a plan cell is the map cell of the same column and row, and a cell's neighbours are those its sides and corners touch.
 func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 	if len(o.Layers) == 0 {
 		return nil, fmt.Errorf("tilemap: no layers")
@@ -85,7 +92,14 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 			return nil, fmt.Errorf("tilemap: layer %q named twice", name)
 		}
 	}
-	m := &Map{Tileset: ts, Width: plan.Width, Height: plan.Height, Unit: 1, Unmatched: map[string]int{}}
+	g := o.Grid
+	if g.Orientation == "" {
+		g = DefaultGrid(ts.Shape)
+	}
+	if err := g.Check(ts); err != nil {
+		return nil, err
+	}
+	m := &Map{Tileset: ts, Grid: g, Width: plan.Width, Height: plan.Height, Unit: 1, Unmatched: map[string]int{}}
 	corner := ts.Layout == tileset.WangCorner
 	if corner {
 		m.Width, m.Height, m.Unit = plan.Width-1, plan.Height-1, 0.5
@@ -103,7 +117,11 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 			continue
 		}
 		open := name == Ground
-		in := func(x, y int) bool {
+		in := func(a, b int) bool {
+			x, y := a, b
+			if !corner {
+				x, y = g.Cell(a, b)
+			}
 			x, y = min(max(x, 0), plan.Width-1), min(max(y, 0), plan.Height-1)
 			return plan.Open[y*plan.Width+x] == open
 		}
@@ -111,7 +129,11 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 		l := TileLayer{Name: name, Cells: make([]Cell, m.Width*m.Height)}
 		for y := range m.Height {
 			for x := range m.Width {
-				mask, ok := cellMask(ts.Layout, in, x, y)
+				a, b := x, y
+				if !corner {
+					a, b = g.Lattice(x, y)
+				}
+				mask, ok := cellMask(ts, in, a, b)
 				c := Cell{Tile: -1}
 				if ok {
 					if cs := cands[mask]; len(cs) > 0 {
@@ -129,7 +151,6 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 		m.Layers = append(m.Layers, l)
 	}
 
-	tw, th := float64(ts.TileWidth), float64(ts.TileHeight)
 	if corner {
 		// A corner plan's cell is a tile's corner, so each tile's quarter takes the terrain of the corner it holds.
 		m.SolidWidth, m.SolidHeight = 2*m.Width, 2*m.Height
@@ -140,7 +161,8 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 			}
 		}
 		for _, mk := range plan.Markers {
-			m.Markers = append(m.Markers, Marker{Kind: mk.Kind, X: float64(mk.X) * tw, Y: float64(mk.Y) * th})
+			p := m.latticePoint(float64(mk.X), float64(mk.Y))
+			m.Markers = append(m.Markers, Marker{Kind: mk.Kind, X: p[0], Y: p[1]})
 		}
 	} else {
 		m.SolidWidth, m.SolidHeight = m.Width, m.Height
@@ -149,10 +171,11 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 			m.Solid[i] = !o
 		}
 		for _, mk := range plan.Markers {
-			m.Markers = append(m.Markers, Marker{Kind: mk.Kind, X: (float64(mk.X) + 0.5) * tw, Y: (float64(mk.Y) + 0.5) * th})
+			p := m.Centre(mk.X, mk.Y)
+			m.Markers = append(m.Markers, Marker{Kind: mk.Kind, X: p[0], Y: p[1]})
 		}
 	}
-	m.Collision = MergeRects(m.Solid, m.SolidWidth, m.SolidHeight)
+	m.Collision = m.mergeSolid()
 	return m, nil
 }
 
@@ -162,36 +185,47 @@ var blobDirs = [8][2]int{{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1,
 // Wang-corner corner offsets from a tile's middle, by tileset corner bit: NE, SE, SW, NW.
 var cornerDirs = [4][2]int{{1, -1}, {1, 1}, {-1, 1}, {-1, -1}}
 
-// cellMask is the tileset mask of map cell (x, y) given which plan cells are the layer's terrain, and false when the cell takes no tile: a blob or wang-edge cell outside the terrain, or a wang-corner cell with no corner in it.
-func cellMask(l tileset.Layout, in func(x, y int) bool, x, y int) (int, bool) {
-	switch l {
+// cellMask is the tileset mask of the cell at lattice point (a, b) given which lattice points are the layer's terrain, and false when the cell takes no tile: a blob, wang-edge or hex cell outside the terrain, or a wang-corner cell with no corner in it.
+func cellMask(ts *Tileset, in func(a, b int) bool, a, b int) (int, bool) {
+	switch ts.Layout {
 	case tileset.WangCorner:
-		// Tile (x, y) has the plan cells (x, y) to (x+1, y+1) at its corners.
+		// Tile (a, b) has the plan cells (a, b) to (a+1, b+1) at its corners.
 		mask := 0
 		for k, d := range cornerDirs {
-			if in(x+(d[0]+1)/2, y+(d[1]+1)/2) {
+			if in(a+(d[0]+1)/2, b+(d[1]+1)/2) {
 				mask |= 1 << k
 			}
 		}
 		return mask, mask != 0
+	case Hex:
+		if !in(a, b) {
+			return 0, false
+		}
+		mask := 0
+		for k, d := range hexDirs[ts.Shape] {
+			if in(a+d[0], b+d[1]) {
+				mask |= 1 << k
+			}
+		}
+		return mask, true
 	case tileset.WangEdge:
-		if !in(x, y) {
+		if !in(a, b) {
 			return 0, false
 		}
 		mask := 0
 		for k := 0; k < 8; k += 2 {
-			if in(x+blobDirs[k][0], y+blobDirs[k][1]) {
+			if in(a+blobDirs[k][0], b+blobDirs[k][1]) {
 				mask |= 1 << k
 			}
 		}
 		return mask, true
 	default:
-		if !in(x, y) {
+		if !in(a, b) {
 			return 0, false
 		}
 		mask := 0
 		for k, d := range blobDirs {
-			if in(x+d[0], y+d[1]) {
+			if in(a+d[0], b+d[1]) {
 				mask |= 1 << k
 			}
 		}
@@ -199,8 +233,25 @@ func cellMask(l tileset.Layout, in func(x, y int) bool, x, y int) (int, bool) {
 	}
 }
 
-// transform applies a cell's flips to an image-space offset: across the diagonal, then horizontally, then vertically.
-func transform(d [2]int, c Cell) [2]int {
+// transform applies a cell's flips to a lattice step d of a tile of shape s. A square tile's image runs along the lattice, so it flips across the diagonal, then horizontally, then vertically. Mirroring an iso tile's image left to right swaps the lattice's axes, and mirroring a hexagon's swaps its sides east and west.
+func transform(s Shape, d [2]int, c Cell) [2]int {
+	switch s {
+	case Iso:
+		if c.FlipH {
+			d = [2]int{d[1], d[0]}
+		}
+		return d
+	case HexPointy:
+		if c.FlipH {
+			d = [2]int{-d[0] - d[1], d[1]}
+		}
+		return d
+	case HexFlat:
+		if c.FlipH {
+			d = [2]int{-d[0], d[1] + d[0]}
+		}
+		return d
+	}
 	if c.FlipD {
 		d = [2]int{d[1], d[0]}
 	}
@@ -213,18 +264,22 @@ func transform(d [2]int, c Cell) [2]int {
 	return d
 }
 
-// TransformMask is the mask a tile of layout l with the given mask fits once drawn with c's flips: the neighbour the tile shows in direction d shows in direction transform(d) instead.
-func TransformMask(l tileset.Layout, mask int, c Cell) int {
+// TransformMask is the mask a tile of shape s and layout l with the given mask fits once drawn with c's flips: the neighbour the tile shows in direction d shows in direction transform(d) instead.
+func TransformMask(s Shape, l tileset.Layout, mask int, c Cell) int {
 	dirs := blobDirs[:]
-	if l == tileset.WangCorner {
+	switch {
+	case l == tileset.WangCorner:
 		dirs = cornerDirs[:]
+	case l == Hex:
+		h := hexDirs[s]
+		dirs = h[:]
 	}
 	out := 0
 	for k, d := range dirs {
 		if mask&(1<<k) == 0 {
 			continue
 		}
-		td := transform(d, c)
+		td := transform(s, d, c)
 		out |= 1 << slices.Index(dirs, td)
 	}
 	return out
@@ -238,3 +293,11 @@ var flips = func() []Cell {
 	}
 	return out
 }()
+
+// flipsOf lists the ways a tile of shape s can stand: all eight of a square's, and a mirror image left to right otherwise.
+func flipsOf(s Shape) []Cell {
+	if s == Square {
+		return flips
+	}
+	return []Cell{{}, {FlipH: true}}
+}

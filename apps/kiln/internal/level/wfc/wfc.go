@@ -208,6 +208,28 @@ func newRules(source string, vs []Variant) *Rules {
 	return r
 }
 
+// NewRules makes rules of variants vs, the one named EmptyPiece being the empty cell, letting b sit across face d of a cell holding a wherever allows says so; allows(a, d, b) must equal allows(b, d^1, a). Variants other than the empty cell are their own pieces, so a pin names one by its Piece and any Rot.
+func NewRules(source string, vs []Variant, allows func(a, d, b int) bool) *Rules {
+	vs = slices.Clone(vs)
+	for i := range vs {
+		vs[i].index = i
+		if vs[i].Piece == EmptyPiece {
+			vs[i].index = -1
+		}
+	}
+	r := newRules(source, vs)
+	for a := range vs {
+		for b := range vs {
+			for d := range 6 {
+				if allows(a, d, b) {
+					r.allow(a, d, b)
+				}
+			}
+		}
+	}
+	return r
+}
+
 func (r *Rules) allow(a, d, b int) {
 	r.compat[a][d].set(b)
 	r.compat[b][d^1].set(a)

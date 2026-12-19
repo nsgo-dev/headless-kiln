@@ -105,7 +105,11 @@ func TestTilemapFromTileset(t *testing.T) {
 func TestTilemapUsage(t *testing.T) {
 	for _, args := range [][]string{
 		{"tilemap"},
-		{"tilemap", "-tileset", "x.json", "-gen", "wfc"},
+		{"tilemap", "-tileset", "x.json", "-gen", "maze"},
+		{"tilemap", "-tileset", "x.json", "-orientation", "hex"},
+		{"tilemap", "-tileset", "x.json", "-stagger-index", "odd-rows"},
+		{"tilemap", "-tileset", "x.json", "-occluders", "-tmx", "m.tmx"},
+		{"tilemap", "-tileset", "x.json", "-occluders", "-layers", "ground,walls"},
 		{"tilemap", "-tileset", "x.json", "-gen", "ascii"},
 		{"tilemap", "-tileset", "x.json", "-map", "m.txt", "-size", "10x10"},
 		{"tilemap", "-tileset", "x.json", "-layers", "ground,props"},
