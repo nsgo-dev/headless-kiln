@@ -519,6 +519,29 @@ func TestReadUSDRefuses(t *testing.T) {
 	}
 }
 
+// TestReadUSDReferenceCycles holds that a prim referencing itself or an ancestor in its own layer is reported and composed once instead of copying itself in without end.
+func TestReadUSDReferenceCycles(t *testing.T) {
+	const tri = "  def Mesh \"m\"\n  {\n   int[] faceVertexCounts = [3]\n   int[] faceVertexIndices = [0, 1, 2]\n   point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\n  }\n"
+	layers := map[string]string{
+		"self":     "#usda 1.0\ndef Xform \"a\" (\n references = </a>\n)\n{\n" + tri + "}\n",
+		"ancestor": "#usda 1.0\ndef Xform \"a\"\n{\n" + tri + " def Xform \"b\" (\n  references = </a>\n )\n {\n }\n}\n",
+		"mutual":   "#usda 1.0\ndef Xform \"a\" (\n references = </b>\n)\n{\n" + tri + "}\ndef Xform \"b\" (\n references = </a>\n)\n{\n}\n",
+	}
+	for name, layer := range layers {
+		_, _, rep, err := ReadUSD(fstest.MapFS{"a.usda": {Data: []byte(layer)}}, "a.usda")
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool { return strings.Contains(d.Detail, "reaches itself") }) {
+			t.Errorf("%s: drops %v, want the cycle reported", name, rep.Dropped)
+		}
+		if rep.Triangles == 0 || rep.Triangles > 4 {
+			t.Errorf("%s: %d triangles, want the mesh composed a bounded number of times", name, rep.Triangles)
+		}
+	}
+}
+
 func usdzOf(t *testing.T, name string, data []byte) []byte {
 	t.Helper()
 	z, err := sceneexportusd.PackUSDZ([]sceneexportmesh.MeshFile{{Name: name, Data: data}})
