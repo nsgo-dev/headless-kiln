@@ -5,7 +5,7 @@ group: Guides
 order: 46
 ---
 
-`kiln billboard -mode octahedral` renders a model from a grid of directions over its upper hemisphere (the default, for things that stand on the ground) or, with `-hemi=false`, the whole sphere, and packs the frames into `albedo.png`, `normal.png` and `depth.png` with `impostor.json`. A game then draws one camera-facing card in place of the model: its shader picks the three frames nearest the view, blends them, and shifts each by its depth so the card keeps parallax as the camera moves. `-shader` writes that shader with the bake's constants filled in:
+`kiln billboard -mode octahedral` renders a model from a grid of directions over its upper hemisphere (the default, for things that stand on the ground) or, with `-hemi=false`, the whole sphere, and packs the frames into `albedo.png`, `normal.png` and `depth.png` with `impostor.json`. A game then draws one camera-facing card in place of the model: its shader picks the three frames nearest the view, ray-marches each one's depth to find where the view ray meets the surface that frame saw, and blends the hits, so the card keeps parallax as the camera moves. `-shader` writes that shader with the bake's constants filled in:
 
 ```sh
 kiln billboard -mode octahedral -grid 8 -mesh out/tree-impostor/card.glb -shader unity-hlsl,godot tree.glb
@@ -26,6 +26,12 @@ The files land in `<-o>/shaders` unless `-shader-out` names another directory, a
 - `albedo.png` is the lit render, so draw it unlit, or bake under flat lighting before an engine lights it again.
 - Import the atlases with mipmaps off and clamped edges, and `normal.png` and `depth.png` as linear data rather than normal maps. The frames abut without gutters, so a mip level would mix neighbouring views.
 - The shaders map Kiln's axes to the engine's the way its glTF importer does: Unity mirrors X, and Unreal swaps Y and Z and scales metres to centimetres. A card brought in another way needs the one-line `FromEngine` swizzle changed.
+
+## Depth parallax
+
+- With `depth.png`, each blended frame marches the pixel's ray from the near side of the bounding sphere to the far in 8 even steps and refines the first step that passes behind the surface with 4 halvings. A ray that enters the silhouette through its side more than 3% of the depth range behind the surface passes behind what that frame saw: the frame then drops out of the blend instead of thinning it. The header's `KILN_MARCH_STEPS`, `KILN_REFINE_STEPS` and `KILN_SHELL` set these.
+- `depth.png` holds straight (not premultiplied) depth with the render's alpha, and gives the empty pixels beside the silhouette their neighbours' depth, so filtering never reads a depth of zero there. Bake the atlases and the shader with the same Kiln version.
+- The shaders also return how far along the ray the surface lies, so the card can meet the ground and other geometry where the surface does. Godot writes `DEPTH` when `#define KILN_WRITE_DEPTH` is uncommented. The Unity and Unreal snippets output `DepthOffset`, for HDRP's Depth Offset and Unreal's Pixel Depth Offset (times the object's scale). Both only push pixels away, so a surface in front of the card keeps the card's depth. URP and Built-in have no such output. NSGo Game cannot write fragment depth yet, so its cards keep their own; the WGSL's `kiln_clip_depth` gives the value for renderers that can.
 
 Kiln's tests compile the WGSL shader with NSGo Game and, where glslang is installed, the HLSL and Godot frame mapping with its HLSL and GLSL front ends; Unity, Unreal and Godot themselves do not compile them in CI.
 
@@ -50,7 +56,7 @@ kiln animimpostor hero.glb -clips idle,walk -views 8 -frames 8 -size 64x128 -dep
 - Every cell shares one framing and the pivot, the root's rest position at the lowest foot, so the card stands on the entity's position. The root's travel is taken out of the cells and written per frame to `impostor.json` as `rootMotion`, for the game to move the entity by; `-root-motion keep` leaves it in.
 - `impostor.json` gives each view's direction and camera axes, each clip's frames, rate and loop, and each frame's page and offset. A shader picks the view nearest the camera (for yaw views, the azimuth `atan2(x, z)` of the camera seen from the character, rounded to a multiple of 360° / `-views`) and the frame from the clip's time, then samples `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale`.
 - `normal.png` holds camera-space normals for relighting the card, and `-depth` writes `depth.png` for parallax or depth-offset blending, through the sphere in `bounds`. `-ktx2` also writes every page as KTX2.
-- `-shader` writes the runtime shader for the same targets as `kiln billboard`, with the bake's views, framing, pages and clips filled in. It picks the yaw view nearest the camera, or blends the two nearest (`-shader-blend`, the default), or blends the three nearest grid views. It then takes the frame `floor(t × fps)` within the clip's range, wrapping a looping clip and holding the last frame of one that does not, samples the cell, relights it from `normal.png` and shifts it by `depth.png`.
+- `-shader` writes the runtime shader for the same targets as `kiln billboard`, with the bake's views, framing, pages and clips filled in. It picks the yaw view nearest the camera, or blends the two nearest (`-shader-blend`, the default), or blends the three nearest grid views. It then takes the frame `floor(t × fps)` within the clip's range, wrapping a looping clip and holding the last frame of one that does not, samples the cell, relights it from `normal.png` and ray-marches `depth.png` as `kiln billboard` does.
 
 ```sh
 kiln animimpostor hero.glb -clips idle,walk -views 8 -depth -shader unity-hlsl,unreal-hlsl,godot,wgsl -o out/hero-crowd

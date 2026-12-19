@@ -5,7 +5,7 @@ group: 指南
 order: 46
 ---
 
-`kiln billboard -mode octahedral` 从覆盖模型上半球（默认，适合立在地面上的物体）或在 `-hemi=false` 时覆盖整个球面的一组方向渲染模型，把各帧打包成 `albedo.png`、`normal.png` 和 `depth.png`，并写出 `impostor.json`。游戏随后用一张朝向相机的卡片代替模型：它的着色器挑出离视线最近的三帧，混合它们，并按深度平移每一帧，使卡片在相机移动时保留视差。`-shader` 会写出这个着色器，并填好本次烘焙的常量：
+`kiln billboard -mode octahedral` 从覆盖模型上半球（默认，适合立在地面上的物体）或在 `-hemi=false` 时覆盖整个球面的一组方向渲染模型，把各帧打包成 `albedo.png`、`normal.png` 和 `depth.png`，并写出 `impostor.json`。游戏随后用一张朝向相机的卡片代替模型：它的着色器挑出离视线最近的三帧，沿视线在每一帧的深度中步进，找到视线与该帧所见表面的交点，再混合这些交点，使卡片在相机移动时保留视差。`-shader` 会写出这个着色器，并填好本次烘焙的常量：
 
 ```sh
 kiln billboard -mode octahedral -grid 8 -mesh out/tree-impostor/card.glb -shader unity-hlsl,godot tree.glb
@@ -26,6 +26,12 @@ kiln billboard -mode octahedral -grid 8 -mesh out/tree-impostor/card.glb -shader
 - `albedo.png` 是带光照的渲染结果，所以请以无光照方式绘制；或者在平光下烘焙，再交给引擎重新打光。
 - 导入贴图集时关闭 mipmap 并钳制边缘，`normal.png` 和 `depth.png` 作为线性数据导入，而不是法线贴图。各帧之间没有留边，mip 层级会混入相邻视角。
 - 着色器按引擎的 glTF 导入器的方式把 Kiln 的坐标轴映射到引擎：Unity 镜像 X 轴，Unreal 交换 Y 和 Z 并把米换算成厘米。以其他方式导入的卡片需要修改那一行 `FromEngine` 坐标重排。
+
+## 深度视差
+
+- 有 `depth.png` 时，每个参与混合的帧都会让像素的视线从包围球近侧向远侧均匀步进 8 步，并把第一次穿到表面后方的那一步再二分细化 4 次。视线若从轮廓侧面进入、且比表面深出深度范围的 3% 以上，就是从该帧所见的东西后方穿过：这一帧随即退出混合，而不是把结果变淡。文件开头的 `KILN_MARCH_STEPS`、`KILN_REFINE_STEPS` 和 `KILN_SHELL` 控制这些数值。
+- `depth.png` 存的是直通（非预乘）深度，alpha 沿用渲染结果的 alpha；轮廓旁的空像素填入相邻像素的深度，所以过滤时不会在那里读到零深度。贴图集和着色器要用同一版本的 Kiln 烘焙。
+- 着色器还会给出表面在视线上的距离，让卡片在表面真正所在的位置与地面和其他几何体相交。Godot 在取消注释 `#define KILN_WRITE_DEPTH` 后写入 `DEPTH`。Unity 和 Unreal 的代码输出 `DepthOffset`，分别接 HDRP 的 Depth Offset 和 Unreal 的 Pixel Depth Offset（乘以物体缩放）。两者都只能把像素往远处推，所以位于卡片前方的表面仍保留卡片的深度。URP 和内置管线没有这样的输出。NSGo Game 目前不能写片元深度，卡片保留自身的深度；WGSL 中的 `kiln_clip_depth` 为能写深度的渲染器给出这个值。
 
 Kiln 的测试用 NSGo Game 编译 WGSL 着色器；在装有 glslang 的环境中，还用它的 HLSL 和 GLSL 前端编译 HLSL 与 Godot 的帧映射代码；CI 中不会用 Unity、Unreal 和 Godot 本身来编译它们。
 
@@ -50,7 +56,7 @@ kiln animimpostor hero.glb -clips idle,walk -views 8 -frames 8 -size 64x128 -dep
 - 所有格子共用同一个取景和同一个支点，即根节点静止位置在最低的脚处，所以卡片立在实体的位置上。根节点的位移会从格子中去掉，并按帧以 `rootMotion` 写进 `impostor.json`，由游戏据此移动实体；`-root-motion keep` 则把位移留在画面里。
 - `impostor.json` 给出每个视角的方向和相机坐标轴、每个片段的帧、帧率和是否循环，以及每帧所在的页和偏移。着色器挑出离相机最近的视角（偏航视角下，即从角色看相机的方位角 `atan2(x, z)`，取整到 360° / `-views` 的倍数），按片段的时间选帧，再采样 `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale`。
 - `normal.png` 存放相机空间法线，用于给卡片重新打光；`-depth` 写出 `depth.png`，经由 `bounds` 中的球体，用于视差或深度偏移混合。`-ktx2` 会把每一页另存为 KTX2。
-- `-shader` 为与 `kiln billboard` 相同的目标写出运行时着色器，并填好本次烘焙的视角、取景、页和片段。它挑出离相机最近的偏航视角，或混合最近的两个（`-shader-blend`，默认开启），网格布局则混合最近的三个视角；再在片段的帧范围内取第 `floor(t × fps)` 帧，循环片段回绕，不循环的停在最后一帧；然后采样格子，用 `normal.png` 重新打光，并按 `depth.png` 平移。
+- `-shader` 为与 `kiln billboard` 相同的目标写出运行时着色器，并填好本次烘焙的视角、取景、页和片段。它挑出离相机最近的偏航视角，或混合最近的两个（`-shader-blend`，默认开启），网格布局则混合最近的三个视角；再在片段的帧范围内取第 `floor(t × fps)` 帧，循环片段回绕，不循环的停在最后一帧；然后采样格子，用 `normal.png` 重新打光，并像 `kiln billboard` 一样在 `depth.png` 中步进。
 
 ```sh
 kiln animimpostor hero.glb -clips idle,walk -views 8 -depth -shader unity-hlsl,unreal-hlsl,godot,wgsl -o out/hero-crowd
