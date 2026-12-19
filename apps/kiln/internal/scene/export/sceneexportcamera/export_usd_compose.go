@@ -133,11 +133,7 @@ func (s *usdStage) variantMaterial(v int, vp *scenemodel.Part) int {
 	if i, ok := c.VarMats[k]; ok {
 		return i
 	}
-	name := vp.Material.Name
-	if name == "" {
-		name = vp.MaterialExportName()
-	}
-	name = scenecore.UniqueName(s.matUsed, sceneexportusd.UsdIdent(name), "material_"+strconv.Itoa(len(s.mats)+1))
+	name := sceneexportusd.UniqueMaterialName(s.matUsed, sceneexportusd.MaterialName(vp, nil), "material_"+strconv.Itoa(len(s.mats)+1))
 	c.VarMats[k] = len(s.mats)
 	s.mats = append(s.mats, sceneexportusd.UsdMaterial{Id: vp.MaterialID, Name: name, Mat: &vp.Material})
 	return len(s.mats) - 1
