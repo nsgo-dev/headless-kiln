@@ -27,7 +27,7 @@ const (
 	DefaultSteps          = 8
 	DefaultMaxAngle       = 60.0
 	DefaultSmooth         = 3
-	DefaultAutoWeight     = 0.3
+	DefaultAutoWeight     = 0.05
 )
 
 // Options steer Wrap.
@@ -45,10 +45,13 @@ type Options struct {
 	MaxAngle float64
 	// MaxDist rejects a correspondence farther than this many metres, 0 for a distance from the fit's own spread.
 	MaxDist float64
-	// Project is how far, from 0 to 1, the final pass moves the fitted surface onto the target; Smooth is how many smoothing passes it spreads that move over.
+	// Project is how far, up to 1, the final pass moves the fitted surface onto the target: 0 means 1, a negative value skips the pass. Smooth is how many smoothing passes it spreads that move over, 0 meaning DefaultSmooth and a negative value none.
 	Project float64
 	Smooth  int
 }
+
+// CheckOptions reports what Wrap would refuse in o.
+func CheckOptions(o Options) error { return o.normalize() }
 
 func (o *Options) normalize() error {
 	if o.Align == "" {
@@ -87,11 +90,21 @@ func (o *Options) normalize() error {
 	if o.MaxDist < 0 || math.IsNaN(o.MaxDist) || math.IsInf(o.MaxDist, 0) {
 		return fmt.Errorf("max dist must be finite and >= 0, got %v", o.MaxDist)
 	}
-	if o.Project < 0 || o.Project > 1 || math.IsNaN(o.Project) {
+	switch {
+	case math.IsNaN(o.Project) || o.Project > 1:
 		return fmt.Errorf("project must be in [0, 1], got %v", o.Project)
+	case o.Project == 0:
+		o.Project = 1
+	case o.Project < 0:
+		o.Project = 0
 	}
-	if o.Smooth < 0 || o.Smooth > 100 {
+	switch {
+	case o.Smooth > 100:
 		return fmt.Errorf("smooth must be 0 to 100, got %d", o.Smooth)
+	case o.Smooth == 0:
+		o.Smooth = DefaultSmooth
+	case o.Smooth < 0:
+		o.Smooth = 0
 	}
 	return nil
 }
@@ -227,16 +240,20 @@ func Wrap(template, target *scenemodel.Built, o Options) (*Result, error) {
 			alpha = o.StiffnessStart * math.Pow(o.StiffnessEnd/o.StiffnessStart, float64(step)/float64(o.Steps-1))
 		}
 		beta2 := 10 * max(alpha*alpha, 1)
+		frac := 0.0
+		if o.Steps > 1 {
+			frac = float64(step) / float64(o.Steps-1)
+		}
 		for i := range lms {
 			lms[i].beta2 = beta2 * pairs[i].weight * pairs[i].weight
+			// A joint guessed from each mesh's shape places the limbs, then lets go over the first half of the schedule so the surface decides the detail.
+			if pairs[i].auto {
+				lms[i].beta2 *= max(0, 1-2*frac)
+			}
 		}
 		st := Step{Stiffness: alpha}
 		for inner := range 4 {
 			// The distance limit loosens the stiff steps, which must reach a limb posed far from the template's, and tightens toward the loose ones, which fit detail.
-			frac := 0.0
-			if o.Steps > 1 {
-				frac = float64(step) / float64(o.Steps-1)
-			}
 			floor := 0.25 * math.Pow(0.03/0.25, frac)
 			matched, mean := correspond(tpl, tgt, cur, cosMax, maxDistN, 3, floor, 0.3, w, u)
 			back := reverseCorrespond(tpl, tgt, cur, cosMax, maxDistN, floor, float64(len(vn)))

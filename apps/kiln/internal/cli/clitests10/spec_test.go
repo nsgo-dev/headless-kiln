@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/sewing"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/templatewrap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
@@ -118,6 +119,10 @@ var kilnFormats = []struct {
 	}},
 	{"lattice", ".lattice.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := scenemesh.ParseLatticeYAML(d)
+		return errDiag(f, err)
+	}},
+	{"landmarks", ".landmarks.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := templatewrap.ParseLandmarks(d)
 		return errDiag(f, err)
 	}},
 	{"hooks", ".hooks.yaml", func(f string, d []byte) []diag.Diagnostic {
@@ -439,7 +444,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "tilemap3d", "pattern":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "tilemap3d", "pattern", "landmarks":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {

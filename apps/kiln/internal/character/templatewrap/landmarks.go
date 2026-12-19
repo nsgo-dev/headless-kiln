@@ -167,6 +167,8 @@ type pair struct {
 	w      []float64
 	target v3
 	weight float64
+	// auto marks a pair guessed from the two meshes' shapes, which steers only the stiff steps.
+	auto bool
 }
 
 func (p *pair) eval(pos []v3) v3 {
@@ -349,7 +351,7 @@ func autoPairs(tpl *surface, tgt *targetSurface, weight float64) ([]pair, []stri
 			continue
 		}
 		idx, w := tpl.anchorAt(la.Pos, allVertices(len(tpl.pos)))
-		out = append(out, pair{name: "auto:" + name, idx: idx, w: w, target: lb.Pos, weight: weight})
+		out = append(out, pair{name: "auto:" + name, idx: idx, w: w, target: lb.Pos, weight: weight, auto: true})
 	}
 	return out, skipped, nil
 }
