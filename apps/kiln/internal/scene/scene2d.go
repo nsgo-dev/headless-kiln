@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/project"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -142,6 +143,18 @@ func projectRoot(scenePath string) (string, string) {
 	return dir, filepath.Base(scenePath)
 }
 
+// imageResolver2D gives sceneformat.Build the images of tilesets and Tiled and LDtk maps as file bytes. Without an Image method Build leaves them bare URIs, which softraster.RenderOps, the rasterizer render.Frame2D draws with, cannot load, so their tiles drew nothing.
+type imageResolver2D struct{ *project.Resolver }
+
+// Image reads the image at the project path p.
+func (r imageResolver2D) Image(p string) (core.ImageSource, error) {
+	data, err := r.ReadFile(p)
+	if err != nil {
+		return core.ImageSource{}, err
+	}
+	return core.ImageSource{URI: p, Data: data}, nil
+}
+
 func (s *Scene) load2D(resolver *project.Resolver) ([]diag.Diagnostic, error) {
 	schemaDs := s.checkSchema()
 	doc, perr := sceneformat.ParseWith(s.Data, sceneformat.ParseOptions{File: s.Path})
@@ -162,7 +175,7 @@ func (s *Scene) load2D(resolver *project.Resolver) ([]diag.Diagnostic, error) {
 
 	built := doc.Clone()
 	for attempt := 1; ; attempt++ {
-		b, err := sceneformat.Build(built, resolver)
+		b, err := sceneformat.Build(built, imageResolver2D{resolver})
 		if err == nil {
 			s.Built2D = b
 			break
