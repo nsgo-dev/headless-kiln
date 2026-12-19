@@ -165,7 +165,7 @@ func UsdWrap(m gpu.AddressMode) string {
 	return "repeat"
 }
 
-// MaterialName is the name of the USD Material prim for p's material before deduplication: named[p.MaterialID] when set, else the name NSGo Game's ExportGLB gives the material (its Material.Name, material file path or source glTF material name), as a prim name. It is empty for an unnamed material, which MaterialExportName reports only as its material_<MaterialID> fallback.
+// MaterialName is the name of the USD Material prim for p's material before deduplication: named[p.MaterialID] when set, else the name NSGo Game's ExportGLB gives the material (its Material.Name, material file path or source glTF material name), as a prim name. It is empty for an unnamed material, which MaterialExportName reports only as its material_<MaterialID> fallback, so a glTF material really named that is taken as unnamed until NSGo Game exposes the source name (https://github.com/nsgo-dev/nsgo-game/issues/4112).
 func MaterialName(p *scenemodel.Part, named map[uint32]string) string {
 	if n := named[p.MaterialID]; n != "" {
 		return UsdIdent(n)
