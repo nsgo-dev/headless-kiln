@@ -251,3 +251,60 @@ func impostorRound6(v float64) float64 {
 	}
 	return r
 }
+
+// ImpostorDepthStraight rewrites a depth cell whose alpha follows the beauty's in place into straight (not premultiplied) depth, keeping its alpha, and gives each empty pixel beside the silhouette the mean depth of its covered neighbours. GPUs filter textures in straight alpha, so a shader reading a filtered depth sample on the silhouette gets the depth of the surface there instead of one pulled toward the empty pixels' zero depth or pushed back by dividing by partial coverage, while its alpha still traces the beauty's silhouette. The cell no longer follows image.RGBA's premultiplied convention: write it through StraightView.
+func ImpostorDepthStraight(depth *image.RGBA) {
+	b := depth.Bounds()
+	w, h := b.Dx(), b.Dy()
+	for y := range h {
+		row := depth.Pix[y*depth.Stride:]
+		for x := range w {
+			px := row[x*4 : x*4+4]
+			if a := uint32(px[3]); a > 0 {
+				for c := range 3 {
+					px[c] = uint8(min(255, (uint32(px[c])*255+a/2)/a))
+				}
+			}
+		}
+	}
+	covered := make([]bool, w*h)
+	for y := range h {
+		for x := range w {
+			covered[y*w+x] = depth.Pix[y*depth.Stride+x*4+3] > 0
+		}
+	}
+	for y := range h {
+		for x := range w {
+			if covered[y*w+x] {
+				continue
+			}
+			var sum [3]uint32
+			var n uint32
+			for dy := -1; dy <= 1; dy++ {
+				for dx := -1; dx <= 1; dx++ {
+					nx, ny := x+dx, y+dy
+					if nx < 0 || ny < 0 || nx >= w || ny >= h || !covered[ny*w+nx] {
+						continue
+					}
+					o := ny*depth.Stride + nx*4
+					for c := range 3 {
+						sum[c] += uint32(depth.Pix[o+c])
+					}
+					n++
+				}
+			}
+			if n == 0 {
+				continue
+			}
+			o := y*depth.Stride + x*4
+			for c := range 3 {
+				depth.Pix[o+c] = uint8((sum[c] + n/2) / n)
+			}
+		}
+	}
+}
+
+// StraightView returns img, whose pixels hold straight colour as ImpostorDepthStraight leaves them, as the *image.NRGBA they are, sharing its pixels.
+func StraightView(img *image.RGBA) *image.NRGBA {
+	return &image.NRGBA{Pix: img.Pix, Stride: img.Stride, Rect: img.Rect}
+}
