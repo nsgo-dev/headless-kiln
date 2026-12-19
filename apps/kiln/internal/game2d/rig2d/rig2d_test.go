@@ -529,3 +529,54 @@ func TestUnityJSON(t *testing.T) {
 		t.Fatal("script lacks the data providers")
 	}
 }
+
+// TestAutoSkeleton guesses the figure's skeleton: one root near its middle, a chain out to the hand and one down toward the hips, which rig and round-trip through the file format.
+func TestAutoSkeleton(t *testing.T) {
+	img := figure(96, 96)
+	sk, err := AutoSkeleton(img, 0.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := sk.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := ParseSkeleton(data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if len(back.Bones) != len(sk.Bones) || back.Bones[0].Name != "root" || back.Bones[0].Parent != "" {
+		t.Fatalf("round trip %+v", back.Bones)
+	}
+	reaches := func(p Vec, within float64) bool {
+		for _, b := range sk.Bones {
+			if math.Hypot(b.Tail[0]-p[0], b.Tail[1]-p[1]) <= within {
+				return true
+			}
+		}
+		return false
+	}
+	if !reaches(Vec{86, 35}, 6) {
+		t.Errorf("no bone reaches the hand: %+v", sk.Bones)
+	}
+	// The medial axis of the torso's ellipse ends a curvature radius short of its tip, at y 78.5, and thinning ends it a little earlier still.
+	if !reaches(Vec{40, 74}, 6) {
+		t.Errorf("no bone reaches the hips: %+v", sk.Bones)
+	}
+	if len(sk.Bones) > 12 {
+		t.Errorf("%d bones for a torso and an arm", len(sk.Bones))
+	}
+	if _, err := Build([]Part{{Name: "body", Image: img}}, sk, DefaultOptions()); err != nil {
+		t.Fatal(err)
+	}
+	again, err := AutoSkeleton(img, 0.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d2, _ := again.Marshal(); !bytes.Equal(d2, data) {
+		t.Fatal("two guesses differ")
+	}
+	if _, err := AutoSkeleton(image.NewNRGBA(image.Rect(0, 0, 8, 8)), 0.5); err == nil {
+		t.Fatal("an empty sprite has no skeleton")
+	}
+}

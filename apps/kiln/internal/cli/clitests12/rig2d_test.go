@@ -96,8 +96,10 @@ func TestRig2dUsage(t *testing.T) {
 	if err := os.WriteFile(bad, []byte("bones:\n  - {name: a, head: [0, 0], tail: [0, 9]}\n  - {name: b, head: [0, 0], tail: [0, 9]}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	layered := clitest4.Rig2dLayered(t, dir)
 	for _, args := range [][]string{
-		{"rig2d", "-in", png},
+		{"rig2d"},
+		{"rig2d", "-in", layered},
 		{"rig2d", "-in", png, "-skeleton", skel, "-engine", "unreal"},
 		{"rig2d", "-in", png, "-skeleton", skel, "-influences", "5"},
 		{"rig2d", "-in", png, "-skeleton", skel, "-frame", "1"},
@@ -106,5 +108,40 @@ func TestRig2dUsage(t *testing.T) {
 		if code, stdout, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d: %s %s", args, code, stdout, stderr)
 		}
+	}
+}
+
+// TestRig2dAutoSkeleton rigs a PNG without a skeleton file and writes the guessed one beside the rig.
+func TestRig2dAutoSkeleton(t *testing.T) {
+	dir := t.TempDir()
+	png, _ := clitest4.Rig2dFigure(t, dir)
+	out := filepath.Join(dir, "rig")
+	code, stdout, stderr := clitest1.RunCapture(t, "rig2d", "-in", png, "-o", out, "-engine", "godot", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	var doc clidraw.Rig2dResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(out, "figure.skeleton.yaml")
+	if doc.Skeleton != want || doc.Bones < 3 || len(doc.Files) != 3 || doc.Files[0] != want {
+		t.Fatalf("result %+v", doc)
+	}
+	// The guessed skeleton rigs the sprite again as a file.
+	again := filepath.Join(dir, "again")
+	if code, stdout, stderr := clitest1.RunCapture(t, "rig2d", "-in", png, "-skeleton", want, "-o", again); code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	a, err := os.ReadFile(filepath.Join(out, "figure.tscn"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(again, "figure.tscn"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(a) != string(b) {
+		t.Fatal("the written skeleton rigs differently from the guess")
 	}
 }
