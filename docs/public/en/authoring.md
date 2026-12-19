@@ -2327,6 +2327,19 @@ kiln physprop gate.glb -joint hinge:Door,to=Frame,axis=auto,limits=0,110 -mass D
 - Each joint adds `<joint>_frame` and `<joint>_attach` nodes at the pivot with their X axis along the joint; colliders use their node's mesh, as a convex hull for bodies, so `KHR_implicit_shapes` is not needed. A model that already has the extension is refused.
 - `-engine unity` writes an editor script adding `Rigidbody`, `HingeJoint`, `ConfigurableJoint` and `FixedJoint` components, `unreal` a script setting mass overrides and placing `PhysicsConstraintActor`s, and `godot` a `.tscn` of `RigidBody3D` and joint nodes that move the imported nodes. Each sidecar's `manual` lists what its engine cannot take.
 
+### Impact events
+
+`kiln rigidbody -contact-events` adds a `contact` event to the baked clip each time an active body strikes another body or the ground, so a baked collapse plays its impact sounds and debris effects on cue.
+
+```sh
+kiln rigidbody shards.glb -ground -ground-surface concrete -contact-events -events-sidecar unity -o out/collapse.glb
+```
+
+- An event's payload is the surface pair (`wood|concrete`) and its float the approach speed in m/s, the two things a sound bank picks by, and Unity receives those two. Its data adds both bodies, the impulse, the contact point and the normal for Unreal, Godot and `kiln clip events`.
+- A body's surface is a bodies rule's `surface`, else the `kiln surfacetype` tag most of its triangles carry, else `default`.
+- Only begins at `-contact-min-speed` or faster count, so bodies resting or settling stay quiet. A pair's begins within `-contact-window` of its last one fold into that event, which keeps the hardest speed, so a rattling or bouncing shard fires once. A frame keeps its fastest `-contact-max-per-frame` new events. The `-json` report lists every event with what each rule left out.
+- A passive `shape: mesh` body makes no events, since NSGo Game reports contacts only between bodies; give it a convex or box shape to hear it.
+
 ### Game import sidecars
 
 Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a game imports, through NSGo Game's `importsettings`, keeping what is already in it.
