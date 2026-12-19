@@ -13,12 +13,13 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbximport"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
-// modelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply or .map converted to a .glb served beside it (scene.FBXModelFS, scene.VoxModelFS, scene.PLYModelFS, scene.MapModelFS), any other model as it is.
+// ModelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply, .map, USD or Collada file converted to a .glb served beside it (scenefbximport.FBXModelFS, sceneboids.VoxModelFS, scenelighting.PLYModelFS, scenepagoda.MapModelFS, sceneimport.ModelFS), any other model as it is.
 func ModelDirFS(absModel string) (fs.FS, string, error) {
 	dir, base := os.DirFS(filepath.Dir(absModel)), filepath.Base(absModel)
 	if IsMap(absModel) {
@@ -31,6 +32,10 @@ func ModelDirFS(absModel string) (fs.FS, string, error) {
 	}
 	if IsPLY(absModel) {
 		fsys, name, _, err := scenelighting.PLYModelFS(dir, base)
+		return fsys, name, err
+	}
+	if IsUSD(absModel) || IsCollada(absModel) {
+		fsys, name, _, err := sceneimport.ModelFS(dir, base)
 		return fsys, name, err
 	}
 	fsys, name, _, err := scenefbximport.FBXModelFS(dir, base)
@@ -107,7 +112,27 @@ func ConvertFBXFile(path string) ([]byte, scenefbx.FBXReport, error) {
 	return glb, rep, nil
 }
 
-// loadGLTFDocument parses the model at path as a glTF document: a .glb as it is, an .fbx, .vox, .ply or .map converted, a .gltf with the files it names.
+// IsUSD reports whether path names a USD file: .usda, .usdz or .usd.
+func IsUSD(path string) bool { return sceneimport.IsUSD(path) }
+
+// ConvertUSDFile converts the USD file at path to GLB bytes, the layers, references and textures it names read from beside it.
+func ConvertUSDFile(path string) ([]byte, sceneimport.Report, error) {
+	return sceneimport.ConvertUSD(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+}
+
+// IsCollada reports whether path names a Collada .dae file.
+func IsCollada(path string) bool { return sceneimport.IsCollada(path) }
+
+// ConvertColladaFile converts the .dae at path to GLB bytes, reading the images it names from beside it.
+func ConvertColladaFile(path string) ([]byte, sceneimport.Report, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, sceneimport.Report{}, err
+	}
+	return sceneimport.ConvertCollada(data, os.DirFS(filepath.Dir(path)), ".")
+}
+
+// loadGLTFDocument parses the model at path as a glTF document: a .glb as it is, an .fbx, .vox, .ply, .map, USD or Collada file converted, a .gltf with the files it names.
 func LoadGLTFDocument(path string) (*gltf.Document, error) {
 	switch {
 	case IsMap(path):
@@ -130,6 +155,18 @@ func LoadGLTFDocument(path string) (*gltf.Document, error) {
 		return gltf.Load(glb, nil)
 	case IsFBX(path):
 		glb, _, err := ConvertFBXFile(path)
+		if err != nil {
+			return nil, err
+		}
+		return gltf.Load(glb, nil)
+	case IsUSD(path):
+		glb, _, err := ConvertUSDFile(path)
+		if err != nil {
+			return nil, err
+		}
+		return gltf.Load(glb, nil)
+	case IsCollada(path):
+		glb, _, err := ConvertColladaFile(path)
 		if err != nil {
 			return nil, err
 		}

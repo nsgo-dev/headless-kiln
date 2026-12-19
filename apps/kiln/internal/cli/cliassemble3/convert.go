@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
@@ -20,8 +21,8 @@ import (
 
 var ConvertCommand = &cliassemble2.Command{
 	Name:    "convert",
-	Args:    "<model.fbx|.vox|.ply|.map|.gltf|.obj|.stl|.glb>",
-	Summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, reporting what each leaves out, or any other model kiln import reads",
+	Args:    "<model.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.gltf|.obj|.stl|.glb>",
+	Summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a USD .usda or .usdz stage with its composed layers, references, meshes and UsdPreviewSurface materials, a Collada .dae with its node hierarchy, common-profile materials, skins and node animations, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, reporting what each leaves out, or any other model kiln import reads",
 	Define:  defineConvert,
 }
 
@@ -38,6 +39,10 @@ type ConvertResult struct {
 	PLY *scenelighting.PLYReport `json:"ply,omitempty"`
 	// Map is what the conversion of a .map read and left out.
 	Map *scenepagoda.MapReport `json:"map,omitempty"`
+	// USD is what the conversion of a USD stage read and left out.
+	USD *sceneimport.Report `json:"usd,omitempty"`
+	// Collada is what the conversion of a .dae read and left out.
+	Collada *sceneimport.Report `json:"collada,omitempty"`
 }
 
 func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -61,7 +66,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		in := args[0]
 		if !clicore.IsMeshModel(in) {
-			return clicore.Usagef("convert reads a .fbx, .vox, .ply, .map, .gltf, .obj, .stl or .glb model, got %q", in)
+			return clicore.Usagef("convert reads a .fbx, .usda, .usdz, .usd, .dae, .vox, .ply, .map, .gltf, .obj, .stl or .glb model, got %q", in)
 		}
 		mapOpts, err := climesh.MapScaleOptions(fs, in, mapScale)
 		if err != nil {
@@ -133,6 +138,20 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return fail(err)
 			}
 			glb = data
+		} else if climesh.IsUSD(in) {
+			data, rep, err := climesh.ConvertUSDFile(in)
+			doc.USD = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
+		} else if climesh.IsCollada(in) {
+			data, rep, err := climesh.ConvertColladaFile(in)
+			doc.Collada = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
 		} else {
 			sc, ds, err := climesh.LoadAssetScene(in)
 			doc.Diagnostics = ds
@@ -156,6 +175,19 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			fmt.Fprintf(a.Stdout, "%s (%d bytes)\n", out, len(glb))
 			if r := doc.FBX; r != nil {
 				fmt.Fprintf(a.Stdout, "  FBX %d, %s up, %g m per unit: %d meshes, %d triangles, %d materials, %d skins, %d morph targets, clips %s\n", r.Version, r.Up, r.UnitScale, r.Meshes, r.Triangles, r.Materials, r.Skins, r.MorphTargets, strings.Join(r.Clips, ", "))
+				for _, d := range r.Dropped {
+					fmt.Fprintf(a.Stdout, "  left out %s on %s: %s\n", d.Kind, d.Target, d.Detail)
+				}
+			}
+			for _, r := range []*sceneimport.Report{doc.USD, doc.Collada} {
+				if r == nil {
+					continue
+				}
+				name := "USD"
+				if r.Format == "collada" {
+					name = strings.TrimSpace("Collada " + r.Version)
+				}
+				fmt.Fprintf(a.Stdout, "  %s, %s up, %g m per unit: %d meshes, %d triangles, %d materials, %d textures, %d skins, clips %s\n", name, r.Up, r.UnitScale, r.Meshes, r.Triangles, r.Materials, r.Textures, r.Skins, strings.Join(r.Clips, ", "))
 				for _, d := range r.Dropped {
 					fmt.Fprintf(a.Stdout, "  left out %s on %s: %s\n", d.Kind, d.Target, d.Detail)
 				}
