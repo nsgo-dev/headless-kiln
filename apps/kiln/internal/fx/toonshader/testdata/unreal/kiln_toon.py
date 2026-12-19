@@ -35,7 +35,8 @@ KILN_SCALARS = {
     "kiln_alpha_cutoff": 0.5,
 }
 KILN_SHADE_INPUTS = ["kiln_base_texture", "kiln_toon_ramp", "kiln_rim_lut", "kiln_uv", "kiln_normal", "kiln_camera_vector", "kiln_base_color", "kiln_specular_color", "kiln_light_direction", "kiln_light_color", "kiln_ambient_color", "kiln_bands", "kiln_threshold", "kiln_softness", "kiln_ramp_v", "kiln_specular_size", "kiln_specular_smoothness", "kiln_rim_strength"]
-KILN_MASK_INPUTS = ["kiln_base_texture", "kiln_uv", "kiln_base_color", "kiln_alpha_cutoff"]
+# The mask reads the base colour texture's alpha alone: a Vector Parameter's first output is its RGB, so kiln_base_color's alpha does not reach a Custom expression.
+KILN_MASK_INPUTS = ["kiln_base_texture", "kiln_uv", "kiln_alpha_cutoff"]
 KILN_OUTLINE_INPUTS = ["kiln_normal", "kiln_distance", "kiln_outline_width"]
 
 

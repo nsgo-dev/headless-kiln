@@ -311,11 +311,12 @@ func TestRampUMatchesBands(t *testing.T) {
 	}
 }
 
-// TestCoresCompileWithGlslc compiles the shared shading functions, Godot's as GLSL and the HLSL struct Unity and Unreal share, with glslang's front ends when glslc is installed. Engine-specific parts (Godot's built-ins and uniform hints, Unity's and Unreal's includes and macros) are not compiled.
+// TestCoresCompileWithGlslc compiles the shared shading functions, Godot's as GLSL and the HLSL struct Unity and Unreal share, with glslang's front ends when glslc or glslangValidator is installed. Engine-specific parts (Godot's built-ins and uniform hints, Unity's and Unreal's includes and macros) are not compiled.
 func TestCoresCompileWithGlslc(t *testing.T) {
 	glslc, err := exec.LookPath("glslc")
-	if err != nil {
-		t.Skip("glslc not installed")
+	validator, verr := exec.LookPath("glslangValidator")
+	if err != nil && verr != nil {
+		t.Skip("neither glslc nor glslangValidator is installed")
 	}
 	dir := t.TempDir()
 	compile := func(name, lang, src string) {
@@ -324,12 +325,18 @@ func TestCoresCompileWithGlslc(t *testing.T) {
 		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		args := []string{"-x", lang, "-fshader-stage=frag", "-o", path + ".spv", path}
+		tool, args := glslc, []string{"-x", lang, "-fshader-stage=frag", "-o", path + ".spv", path}
 		if lang == "hlsl" {
 			args = append([]string{"-fentry-point=main"}, args...)
 		}
-		if out, err := exec.Command(glslc, args...).CombinedOutput(); err != nil {
-			t.Errorf("glslc %s: %v\n%s", name, err, out)
+		if glslc == "" {
+			tool, args = validator, []string{"-V", "-S", "frag", "-o", path + ".spv", path}
+			if lang == "hlsl" {
+				args = append([]string{"-D", "-e", "main"}, args...)
+			}
+		}
+		if out, err := exec.Command(tool, args...).CombinedOutput(); err != nil {
+			t.Errorf("%s %s: %v\n%s", filepath.Base(tool), name, err, out)
 		}
 	}
 	core := func(src string) string {
@@ -350,10 +357,10 @@ func TestCoresCompileWithGlslc(t *testing.T) {
 	compile("unreal.hlsl", "hlsl", shade[:split]+
 		"Texture2D kiln_base_texture; SamplerState kiln_base_textureSampler; Texture2D kiln_toon_ramp; SamplerState kiln_toon_rampSampler; Texture2D kiln_rim_lut; SamplerState kiln_rim_lutSampler;\n"+
 		"float3 KilnShade(float2 kiln_uv, float3 kiln_normal, float3 kiln_camera_vector, float4 kiln_base_color, float4 kiln_specular_color, float4 kiln_light_direction, float4 kiln_light_color, float4 kiln_ambient_color, float kiln_bands, float kiln_threshold, float kiln_softness, float kiln_ramp_v, float kiln_specular_size, float kiln_specular_smoothness, float kiln_rim_strength) {\n"+shade[split:]+"}\n"+
-		"float KilnMask(float2 kiln_uv, float4 kiln_base_color, float kiln_alpha_cutoff) {\n"+fileNamed(t, unrealFiles, UnrealMask)+"\n}\n"+
+		"float KilnMask(float2 kiln_uv, float kiln_alpha_cutoff) {\n"+fileNamed(t, unrealFiles, UnrealMask)+"\n}\n"+
 		"float4 main(float4 pos : SV_Position, float3 n : TEXCOORD0, float2 uv : TEXCOORD1) : SV_Target {\n"+
 		"\tfloat3 c = KilnShade(uv, n, float3(0.0, 0.0, 1.0), float4(1.0, 0.5, 0.25, 1.0), float4(1.0, 1.0, 1.0, 1.0), float4(0.3, 0.8, 0.5, 0.0), float4(1.0, 1.0, 1.0, 1.0), float4(0.1, 0.1, 0.1, 1.0), 3.0, 0.33, 0.08, 0.0, 0.5, 0.05, 1.0);\n"+
-		"\treturn float4(c, KilnMask(uv, float4(1.0, 1.0, 1.0, 1.0), 0.5));\n}\n")
+		"\treturn float4(c, KilnMask(uv, 0.5));\n}\n")
 	unity := fileNamed(t, packFiles(t, TargetUnityURP, p), UnityShader)
 	compile("unity.hlsl", "hlsl", core(unity)+
 		"float4 main(float4 pos : SV_Position, float3 n : TEXCOORD0) : SV_Target {\n\tKilnToonCore k;\n\tfloat3 l = normalize(float3(0.3, 0.8, 0.5));\n"+
