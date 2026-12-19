@@ -280,7 +280,9 @@ func checkBrandAssets(t *testing.T, dir string) {
 			}
 		}
 		for _, set := range sets {
-			var images struct{ Images []struct{ Filename, Scale string } }
+			var images struct {
+				Images []struct{ Filename, Scale string }
+			}
 			readJSON(t, filepath.Join(set, "Contents.json"), &images)
 			for _, img := range images.Images {
 				scale := int(img.Scale[0] - '0')
