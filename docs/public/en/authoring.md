@@ -452,6 +452,21 @@ kiln meshdirtskirt camp.scene.yaml -ground hills -uv world -o out/camp-skirt.glb
 - The fade is the `COLOR_0` alpha, which glTF multiplies into the base colour, on an alpha-blended material, so a dirt texture swapped in keeps it. `-uv strip` runs u along the contact line and v across the skirt, both in metres, each closed ring stretched to a whole number of metres so a texture tiling every metre meets itself at the seam; `-uv world` maps world X and Z instead, for materials that should line up with the terrain's own.
 - A `.glb` input comes back with a `dirt_skirt` node added; `-only`, and any scene, writes the skirt alone in world space, to place as an object at the origin.
 
+### Terrain from elevation data
+
+`kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images.
+
+```sh
+kiln terrain -heightmap N46E007.hgt -res 1024 -o out/alps.glb -json
+kiln terrain -heightmap survey.asc -res 513 -export unity -out-dir out/unity
+kiln terraintile -heightmap valley.tif -tiles 4 -out-dir out/valley
+```
+
+- SRTM `.hgt`, Esri ASCII `.asc`, GeoTIFF `.tif` (one band of integer or float samples in strips or tiles, uncompressed, LZW or Deflate), float `.r32` and single-channel `.exr` hold heights in metres. The lowest sample sits at y = 0 and the relief becomes the terrain's height unless `-height` rescales it, and the cell size times the samples becomes the footprint unless `-size` is given. Nothing is reprojected: degrees become metres on a sphere at the grid's centre latitude, which an SRTM tile takes from its name.
+- `.r16` and `.raw` are 16-bit RAW as `-export unreal` and `-export unity` write them, Unity's with X mirrored, so an exported terrain reads back unchanged. Like a PNG, and like an unsigned TIFF without GeoTIFF tags, they span 0 to `-height`; a RAW that is not square needs `-heightmap-res CxR`.
+- Voids (SRTM's -32768, `NODATA_value`, `GDAL_NODATA`, NaN) are filled from their neighbours, from the edge of the void inward. With `-json`, `heightmapSource` reports the format, size, lowest and highest elevation, cell size and filled voids.
+- `-res` still sets the mesh's vertices, so a larger grid is sampled bilinearly.
+
 ### Streaming budget
 
 `kiln perf out/level-chunks/chunks.json -radius 32 -target mobile` reads the chunks `kiln partition` wrote and reports, at each player position, the memory resident at once: the meshes and textures of every chunk within the load radius, each mesh and image counted once however many chunks carry a copy, against the target's VRAM budget or `-max-vram-mb`. `-strict` fails when any position is over.
