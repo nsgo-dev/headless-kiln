@@ -16,13 +16,17 @@ import (
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape/soundscaperules"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "scene", "material", "animation", "cutscene"}
+var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "scene", "material", "animation", "cutscene"}
 
 // Formats returns the names of the authoring formats described by Spec and Schema in canonical order.
 func Formats() []string {
@@ -143,6 +147,14 @@ func kilnFormat(name string) (*formspec.Format, error) {
 		return gen.CharacterFormat()
 	case "batch":
 		return BatchFormat()
+	case "strokes":
+		return strokes.Format()
+	case "localize":
+		return localize.Format()
+	case "scatter":
+		return scenewaterbody.ScatterRulesFormat()
+	case "soundscape":
+		return soundscaperules.Format()
 	}
 	return nil, fmt.Errorf("no kiln format %q", name)
 }

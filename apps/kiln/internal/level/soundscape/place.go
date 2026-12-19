@@ -391,7 +391,7 @@ func byWeight(a, b *cell) int {
 func beds(in Input, b Beds) []Emitter {
 	var out []Emitter
 	for _, r := range in.Level.Rooms {
-		size := b.bedSize(r.Volume)
+		size := b.SizeFor(r.Volume)
 		if size == nil {
 			continue
 		}

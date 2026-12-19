@@ -735,6 +735,11 @@ func TestSpecsAPI(t *testing.T) {
 	if len(formats) < 9 {
 		t.Fatalf("Formats() = %v, expected at least 9 formats", formats)
 	}
+	for _, want := range []string{"cad", "sculpt", "strokes", "localize", "scatter", "soundscape", "scene"} {
+		if !slices.Contains(formats, want) {
+			t.Errorf("Formats() = %v, lacks %s", formats, want)
+		}
+	}
 	idx, err := kiln.Spec("")
 	if err != nil || !strings.Contains(idx, "sculpt:") || !strings.Contains(idx, "cad:") {
 		t.Fatalf("Spec(\"\"): err=%v text=%q", err, idx)

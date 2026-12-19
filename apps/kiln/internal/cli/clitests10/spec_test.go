@@ -22,8 +22,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape/soundscaperules"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/localize"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"go.yaml.in/yaml/v3"
 )
@@ -48,6 +52,24 @@ var kilnFormats = []struct {
 		}
 		return nil
 	}},
+	{"strokes", ".strokes.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := strokes.Parse(f, d); return ds }},
+	{"localize", ".localize.yaml", func(f string, d []byte) []diag.Diagnostic { _, err := localize.ParseRecipe(d); return errDiag(f, err) }},
+	{"scatter", ".rules.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := scenewaterbody.ParseScatterRules(d)
+		return errDiag(f, err)
+	}},
+	{"soundscape", ".rules.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := soundscaperules.ParseRules(d)
+		return errDiag(f, err)
+	}},
+}
+
+// errDiag reports a parser's error as one diagnostic.
+func errDiag(file string, err error) []diag.Diagnostic {
+	if err == nil {
+		return nil
+	}
+	return []diag.Diagnostic{{Severity: diag.Error, File: file, Message: err.Error()}}
 }
 
 // TestSpecBudgetAndCoverage checks each of kiln's formats: its reference fits the token budget and names every key, alias and variant, and its description is consistent.
@@ -120,6 +142,7 @@ func formatFiles(t *testing.T) map[string][]formatFile {
 			add("authoring.md:"+strings.Fields(b.Marker)[0], []byte(b.Body))
 		}
 	}
+	add("kiln soundscape -print-rules.rules.yaml", soundscaperules.DefaultRulesYAML())
 	for _, kf := range kilnFormats {
 		f, err := clibakemaps.KilnFormat(kf.name)
 		if err != nil {
@@ -180,15 +203,19 @@ func TestSpecExamplesBuild(t *testing.T) {
 			t.Errorf("kiln spec %s example: %v", kf.name, ds)
 			continue
 		}
-		if kf.name == "assembly" || kf.name == "reference" || kf.name == "character" || kf.name == "batch" {
-			continue // its parts, images or scenes are files the example does not include, and a reference builds nothing
+		switch kf.name {
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape":
+			continue // its parts, images, string tables, surfaces or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		out := kf.name + ".glb"
-		if kf.name == "texture" {
+		switch kf.name {
+		case "texture":
 			out = "maps" // a texture writes a directory of maps
+		case "strokes":
+			out = "strokes.png" // strokes write a flipbook sheet
 		}
 		if code, stdout, stderr := clitest1.RunApp(t, nil, kf.name, file, "-o", out, "-json"); code != clicore.ExitOK {
 			t.Errorf("kiln %s of the spec example: exit %d\n%s\n%s", kf.name, code, stdout, stderr)
