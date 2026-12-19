@@ -1934,7 +1934,7 @@ kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json 
 | `-name name` |  | output file and single-path name (default the input's stem, or path) |
 | `-out-dir directory` |  | output directory (required) |
 | `-points x,y,z` |  | semicolon-separated x,y,z control points of a curve, or x,z or x,y,z of a road, instead of a file |
-| `-spline catmull-rom` | `catmull-rom` | with -from scene or camtrack, catmull-rom through the points or polyline between them |
+| `-spline kind` | `catmull-rom` | with -from scene or camtrack, the kind: catmull-rom through the points or polyline between them |
 | `-width metres` |  | path width in metres at points whose source has none (a road's default is kiln road's) |
 
 ## kiln water
