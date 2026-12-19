@@ -119,6 +119,32 @@ func LoadTerrainHeightmap(path string, cols, rows int) (image.Image, *TerrainHei
 		img, err := loadTerrainHeightImage(path)
 		return img, nil, err
 	}
+	g, img, err := loadTerrainGrid(path, ext, cols, rows)
+	if err != nil || img != nil {
+		return img, nil, err
+	}
+	img, src := terrainGridHeightmap(g)
+	return img, src, nil
+}
+
+// LoadTerrainGrid reads the elevation grid at path, as LoadTerrainHeightmap does, keeping its heights, cell size and georeference as the file gives them. A file LoadTerrainHeightmap reads as an image is an error.
+func LoadTerrainGrid(path string) (*dem.Grid, error) {
+	ext := strings.ToLower(filepath.Ext(path))
+	if !IsTerrainHeightmapGrid(path) {
+		return nil, fmt.Errorf("terrain: heightmap %s: want an elevation grid (%s)", path, strings.Join(TerrainHeightmapExtensions, ", "))
+	}
+	g, img, err := loadTerrainGrid(path, ext, 0, 0)
+	if err != nil {
+		return nil, err
+	}
+	if img != nil {
+		return nil, fmt.Errorf("terrain: heightmap %s is a plain image TIFF, not an elevation grid", path)
+	}
+	return g, nil
+}
+
+// loadTerrainGrid decodes the grid file at path, or the image a plain TIFF holds.
+func loadTerrainGrid(path, ext string, cols, rows int) (*dem.Grid, image.Image, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, fmt.Errorf("terrain: open heightmap %s: %w", path, err)
@@ -141,7 +167,7 @@ func LoadTerrainHeightmap(path string, cols, rows int) (image.Image, *TerrainHei
 			if err != nil {
 				return nil, nil, fmt.Errorf("terrain: decode heightmap %s: %w", path, err)
 			}
-			return img, nil, nil
+			return nil, img, nil
 		}
 		g, err = dem.DecodeGeoTIFF(data)
 	case ".exr":
@@ -150,8 +176,7 @@ func LoadTerrainHeightmap(path string, cols, rows int) (image.Image, *TerrainHei
 	if err != nil {
 		return nil, nil, fmt.Errorf("terrain: decode heightmap %s: %w", path, err)
 	}
-	img, src := terrainGridHeightmap(g)
-	return img, src, nil
+	return g, nil, nil
 }
 
 func loadTerrainHeightImage(path string) (image.Image, error) {

@@ -42,11 +42,14 @@ const (
 // GeoKeys read from the GeoKeyDirectory.
 const (
 	keyModelType       = 1024
+	keyRasterType      = 1025
 	keyProjLinearUnits = 3076
 	keyVerticalUnits   = 4099
 
 	modelTypeProjected  = 1
 	modelTypeGeographic = 2
+
+	rasterPixelIsPoint = 2
 )
 
 // EPSG linear unit codes and their length in metres.
@@ -374,7 +377,7 @@ func (f *tiffFile) geoKeys() map[uint64]uint64 {
 	return keys
 }
 
-// georeference sets the cell size and centre latitude from ModelPixelScale, ModelTiepoint and the GeoKeys, and converts heights in feet to metres.
+// georeference sets the cell size, centre latitude and a geographic grid's corner from ModelPixelScale, ModelTiepoint and the GeoKeys, and converts heights in feet to metres.
 func (f *tiffFile) georeference(g *Grid) error {
 	keys := f.geoKeys()
 	if unit, ok := keys[keyVerticalUnits]; ok {
@@ -406,6 +409,13 @@ func (f *tiffFile) georeference(g *Grid) error {
 		if tie := f.doubles(tagModelTiepoint); len(tie) >= 6 {
 			lat := tie[4] - (float64(g.Rows)/2-tie[1])*scale[1]
 			g.CentreLat, g.HasLat = lat, math.Abs(lat) <= 90
+			// The tie point names a raster position, a pixel's corner unless the raster type says pixels are points.
+			off := 0.5
+			if keys[keyRasterType] == rasterPixelIsPoint {
+				off = 0
+			}
+			g.West, g.North = tie[3]+(off-tie[0])*scale[0], tie[4]-(off-tie[1])*scale[1]
+			g.HasCorner = g.HasLat && math.Abs(g.West) <= 360 && math.Abs(g.North) <= 90
 		}
 	}
 	return nil

@@ -34,6 +34,9 @@ type Grid struct {
 	// CentreLat is the latitude of the grid's centre in degrees, when HasLat.
 	CentreLat float64
 	HasLat    bool
+	// West and North are the longitude and latitude in degrees of the sample in row 0, column 0 of a grid in degrees, when HasCorner; with CellX and CellY they place every sample on the globe.
+	West, North float64
+	HasCorner   bool
 	// Filled counts void or NODATA samples filled from their neighbours.
 	Filled int
 }

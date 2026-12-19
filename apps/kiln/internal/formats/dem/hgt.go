@@ -29,6 +29,10 @@ func DecodeHGT(data []byte, name string) (*Grid, error) {
 	g := &Grid{Format: FormatHGT, Cols: n, Rows: n, Heights: make([]float64, n*n), Metric: true, CellX: cell, CellY: cell, CellUnit: UnitDegree}
 	if lat, ok := hgtLatitude(name); ok {
 		g.CentreLat, g.HasLat = lat+0.5, true
+		// Samples lie on the tile's edges, so the first is its north-west corner.
+		if lon, ok := hgtLongitude(name); ok {
+			g.West, g.North, g.HasCorner = lon, lat+1, true
+		}
 	}
 	void := make([]bool, n*n)
 	for i := range g.Heights {
@@ -60,4 +64,20 @@ func hgtLatitude(name string) (float64, bool) {
 		lat = -lat
 	}
 	return float64(lat), true
+}
+
+// hgtLongitude reads the west edge's longitude from a tile name such as N37W122 or s12e130.
+func hgtLongitude(name string) (float64, bool) {
+	base := strings.ToUpper(filepath.Base(name))
+	if len(base) < 7 || (base[3] != 'E' && base[3] != 'W') {
+		return 0, false
+	}
+	lon, err := strconv.Atoi(base[4:7])
+	if err != nil || lon > 180 {
+		return 0, false
+	}
+	if base[3] == 'W' {
+		lon = -lon
+	}
+	return float64(lon), true
 }

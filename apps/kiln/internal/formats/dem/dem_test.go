@@ -88,6 +88,9 @@ func TestDecodeHGTFillsVoids(t *testing.T) {
 	if g.Cols != n || g.Rows != n || g.Filled != 9 || !g.HasLat || g.CentreLat != 45.5 || g.CellUnit != UnitDegree {
 		t.Fatalf("hgt grid = %dx%d filled %d lat %v %v unit %s", g.Cols, g.Rows, g.Filled, g.HasLat, g.CentreLat, g.CellUnit)
 	}
+	if !g.HasCorner || g.West != 7 || g.North != 46 {
+		t.Fatalf("hgt corner %v %v (%v)", g.West, g.North, g.HasCorner)
+	}
 	for y := range n {
 		for x := range n {
 			if x >= 10 && x <= 12 && y >= 20 && y <= 22 {
@@ -157,6 +160,9 @@ func TestDecodeASC(t *testing.T) {
 	}
 	if g.CellUnit != UnitDegree || !g.HasLat || math.Abs(g.CentreLat-(45+0.000833333333*1.5)) > 1e-12 {
 		t.Fatalf("geographic asc: unit %s lat %v", g.CellUnit, g.CentreLat)
+	}
+	if !g.HasCorner || math.Abs(g.West-(7+0.000833333333/2)) > 1e-12 || math.Abs(g.North-(45+0.000833333333*2.5)) > 1e-12 {
+		t.Fatalf("geographic asc corner %v %v (%v)", g.West, g.North, g.HasCorner)
 	}
 	for _, bad := range []string{
 		"",
@@ -457,6 +463,10 @@ func TestDecodeGeoTIFFNoDataAndGeographic(t *testing.T) {
 	}
 	if g.CellUnit != UnitDegree || !g.HasLat || math.Abs(g.CentreLat-(50-2*0.001)) > 1e-12 {
 		t.Fatalf("unit %s lat %v", g.CellUnit, g.CentreLat)
+	}
+	// The tie point is the first pixel's corner, so its centre is half a cell inside.
+	if !g.HasCorner || math.Abs(g.West-10.0005) > 1e-12 || math.Abs(g.North-49.9995) > 1e-12 {
+		t.Fatalf("corner %v %v (%v)", g.West, g.North, g.HasCorner)
 	}
 }
 
