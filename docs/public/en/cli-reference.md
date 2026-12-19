@@ -10672,6 +10672,30 @@ kiln rotsprite [flags] <in.png>
 | `-pivot x,y` |  | centre of rotation as x,y pixels from the top left corner of the image (default its centre, w/2,h/2) |
 | `-tolerance int` |  | how far apart, per channel (0-255), two opaque colours may be and still match when the sprite is enlarged; 0 matches exactly |
 
+## kiln colorcycle
+
+Animate pixel art by cycling ranges of its palette, as GrafX2, Aseprite and Mark Ferrari's water and fire do, into a sprite sheet with its atlas JSON or a GIF, and with -runtime into index and palette textures and WGSL and Godot shaders that cycle on the GPU.
+
+```sh
+kiln colorcycle [flags] <image.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend` |  | move each range smoothly, mixing every colour between the two it lies between, as in Mark Ferrari's demos, instead of a whole index at a time |
+| `-columns int` |  | frames per row of the sheet (default all in one row) |
+| `-format format` | `kiln` | atlas JSON format: kiln, or texturepacker (JSON Hash with a frame tag, which NSGo Game's sprite.LoadAtlas and most engines read) |
+| `-fps rate` | `12` | frame rate in frames per second (1-240) |
+| `-frames frames` |  | write this many frames (default one loop: until every range is back at its start) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-frames frames` | `256` | the most frames a loop may take before it is cut short with a warning (up to 1024) |
+| `-meta file` |  | the sheet's atlas JSON file (default -o with .json) |
+| `-o file` |  | output file: a .png sprite sheet with its atlas JSON, or an animated .gif (default \<image>-colorcycle.png, or none with -runtime) |
+| `-palette file` |  | map the image's colours to this palette file (.hex, .gpl, .pal or .png), as kiln sprite -pixel-art -palette does; needed for an image that is not indexed |
+| `-range indices` |  | cycle the palette indices start:end\[:rate\[:dir\]\] at rate steps per second (default 10), dir fwd, rev or pingpong (default fwd); repeat for more ranges, which must not overlap |
+| `-runtime directory` |  | also write to this directory the palette and index textures, an NSGo Game WGSL material and a Godot shader that cycle on the GPU, and a JSON file listing them |
+| `-seconds seconds` |  | write this many seconds of frames at -fps instead of -frames |
+
 ## kiln pixellint
 
 Lint pixel-art sprites for off-palette colours, orphan pixels, jaggies, doubles, mixels, anti-aliased edges and banding, with an overlay marking each and JUnit or SARIF reports for CI.
