@@ -1972,7 +1972,7 @@ The value is written unclamped: to morph weight `index` for `weights`, to compon
 
 #### RBF pose drivers
 
-A shoulder's correctives depend on where the arm points, not on one angle, so an expression over one rotation channel cannot hold them. An RBF pose driver lists target poses of its source joints and what its outputs add at each, morph weights or a helper bone's channels, and interpolates between them with a Gaussian kernel: at a target it gives exactly that target's values, between targets it blends them, and far from all of them it adds nothing. `-rbf` reads the drivers from a file kept beside the model:
+A shoulder's correctives depend on where the arm points, not on one angle, so an expression over one rotation channel cannot hold them. An RBF pose driver lists target poses of its source joints and what its outputs add at each, morph weights or a helper bone's channels, and interpolates between them with a Gaussian kernel: at a target it gives exactly that target's values, between targets it blends them, and far from all of them it adds nothing. `-rbf` reads the drivers from a file kept beside the model (`kiln spec rbf` lists its keys):
 
 <!-- kiln: arm.rbf.yaml -->
 ```yaml
@@ -2405,7 +2405,7 @@ kiln rigidbody shards.glb -ground -ground-surface concrete -contact-events -even
 ```
 
 - An event's payload is the surface pair (`wood|concrete`) and its float the approach speed in m/s, the two things a sound bank picks by, and Unity receives those two. Its data adds both bodies, the impulse, the contact point and the normal for Unreal, Godot and `kiln clip events`.
-- A body's surface is a bodies rule's `surface`, else the `kiln surfacetype` tag most of its triangles carry, else `default`.
+- A body's surface is a bodies rule's `surface` (`kiln spec rigidbody` lists a bodies file's keys), else the `kiln surfacetype` tag most of its triangles carry, else `default`.
 - Only begins at `-contact-min-speed` or faster count, so bodies resting or settling stay quiet. A pair's begins within `-contact-window` of its last one fold into that event, which keeps the hardest speed, so a rattling or bouncing shard fires once. A frame keeps its fastest `-contact-max-per-frame` new events. The `-json` report lists every event with what each rule left out.
 - A passive `shape: mesh` body makes no events, since NSGo Game reports contacts only between bodies ([nsgo-game#4107](https://github.com/nsgo-dev/nsgo-game/issues/4107)); give it a convex or box shape to hear it.
 
