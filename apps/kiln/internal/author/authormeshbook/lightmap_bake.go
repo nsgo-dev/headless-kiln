@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"runtime"
+	"slices"
 	"sync"
 
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
@@ -99,6 +100,18 @@ type LightmapBakeOptions struct {
 	WantAO bool
 	// WantDirect requests generating the standalone direct lighting/shadow image in LightmapBakeResult.Direct.
 	WantDirect bool
+	// StitchSeams solves the texels along every UV seam of a smooth surface so bilinear lookups on both sides match, then dilates the gutters again.
+	StitchSeams bool
+	// CheckLeaks reports texels sampling inside geometry, texels straddling occluders, overlapping charts and under-sampled charts in LightmapBakeReport.Leaks.
+	CheckLeaks bool
+	// FixLeaks moves the samples of texels inside geometry out to the nearest outside face, or fills them from valid neighbours when none is near; it implies CheckLeaks.
+	FixLeaks bool
+	// LeakDistance is the ray length in world units within which a back face makes a texel's sample count as inside geometry (0 picks 10% of the scene diagonal).
+	LeakDistance float64
+	// TexelsPerUnit is the lightmap texel density charts are held to (0 uses the area-weighted median of the charts).
+	TexelsPerUnit float64
+	// WantOverlay requests LightmapBakeResult.Overlay, the lightmap with the leak findings drawn over it; it implies CheckLeaks.
+	WantOverlay bool
 }
 
 // LightmapBakeReport summarizes statistics from a BakeLightmap run.
@@ -116,6 +129,10 @@ type LightmapBakeReport struct {
 	MaxLuminance     float64 `json:"maxLuminance"`
 	MeanAO           float64 `json:"meanAO"`
 	AORadius         float64 `json:"aoRadius"`
+	// Seams reports seam stitching when StitchSeams is set.
+	Seams *LightmapSeamReport `json:"seams,omitempty"`
+	// Leaks reports the light-leak checks when CheckLeaks, FixLeaks or WantOverlay is set.
+	Leaks *LightmapLeakReport `json:"leaks,omitempty"`
 }
 
 // LightmapBakeResult holds the baked images and summary report returned by BakeLightmap.
@@ -123,7 +140,9 @@ type LightmapBakeResult struct {
 	Lightmap *image.RGBA
 	AO       *image.Gray
 	Direct   *image.RGBA
-	Report   LightmapBakeReport
+	// Overlay is the lightmap dimmed to grey with each texel's leak finding drawn over it, when WantOverlay is set.
+	Overlay *image.RGBA
+	Report  LightmapBakeReport
 }
 
 // SRGBToLinearRGB converts an sRGB [0,1] RGB triple to linear RGB.
@@ -238,6 +257,12 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 	if math.IsNaN(opts.AORadius) || math.IsInf(opts.AORadius, 0) || opts.AORadius < 0 {
 		return LightmapBakeResult{}, fmt.Errorf("lightbake: ao-radius must be non-negative, got %v", opts.AORadius)
 	}
+	if math.IsNaN(opts.LeakDistance) || math.IsInf(opts.LeakDistance, 0) || opts.LeakDistance < 0 {
+		return LightmapBakeResult{}, fmt.Errorf("lightbake: leak-distance must be non-negative, got %v", opts.LeakDistance)
+	}
+	if math.IsNaN(opts.TexelsPerUnit) || math.IsInf(opts.TexelsPerUnit, 0) || opts.TexelsPerUnit < 0 {
+		return LightmapBakeResult{}, fmt.Errorf("lightbake: texels-per-unit must be non-negative, got %v", opts.TexelsPerUnit)
+	}
 
 	dilate := DefaultLightmapDilate
 	if opts.HasDilate {
@@ -260,7 +285,7 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 		}
 	}
 
-	tris, uvChannel, sceneMin, sceneMax, err := extractLightmapTriangles(built)
+	tris, meshes, uvChannel, sceneMin, sceneMax, err := extractLightmapTriangles(built)
 	if err != nil {
 		return LightmapBakeResult{}, err
 	}
@@ -280,8 +305,9 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 	}
 	rayBias := max(1e-4, sceneDiag*1e-4)
 
+	charts := lbLabelCharts(tris, sceneDiag)
 	bvh := BuildLBBVH(tris)
-	texels := rasterizeLightmapTexels(tris, size)
+	texels, conflicts := rasterizeLightmapTexels(tris, size)
 
 	totalPixels := size * size
 	lightBuf := make([][3]float64, totalPixels)
@@ -291,6 +317,43 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 	for i := range texels {
 		if texels[i].valid {
 			valid[i] = true
+		}
+	}
+
+	// Light-leak checks run on the sample points before any is shaded, so FixLeaks can move them first.
+	var leakJob *lbLeakJob
+	var leaks lbLeakResult
+	var holes []bool
+	pushed := 0
+	if opts.CheckLeaks || opts.FixLeaks || opts.WantOverlay {
+		leakDist := opts.LeakDistance
+		if leakDist == 0 {
+			leakDist = 0.1 * sceneDiag
+		}
+		texelWorld := make([]float64, len(charts))
+		for i := range charts {
+			if d := charts[i].texelsPerUnit(size); d > 0 {
+				texelWorld[i] = 1 / d
+			}
+		}
+		leakJob = &lbLeakJob{size: size, texels: texels, tris: tris, charts: charts, bvh: bvh, leakDist: leakDist, rayBias: rayBias, texelWorld: texelWorld, seed: uint64(opts.Seed)}
+		leaks = lbCheckLeaks(leakJob, conflicts, opts.TexelsPerUnit)
+		if opts.FixLeaks {
+			for idx, f := range leaks.flags {
+				if f&lbFlagInside == 0 {
+					continue
+				}
+				if leaks.canPush[idx] {
+					texels[idx].pos = leaks.outside[idx]
+					leaks.flags[idx] |= lbFlagFixed
+					pushed++
+					continue
+				}
+				if holes == nil {
+					holes = make([]bool, totalPixels)
+				}
+				holes[idx] = true
+			}
 		}
 	}
 
@@ -451,8 +514,46 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 		maxLum = 0
 	}
 
+	// Inside texels FixLeaks could not move out take their valid neighbours' lighting.
+	filled := 0
+	if holes != nil {
+		for idx, h := range holes {
+			if h {
+				valid[idx] = false
+			}
+		}
+		filled = dilateLightmapBuffers(size, size, valid, holes, lightBuf, aoBuf, directBuf)
+		for idx, h := range holes {
+			if !h {
+				continue
+			}
+			if valid[idx] {
+				leaks.flags[idx] |= lbFlagFixed
+			}
+			valid[idx] = true
+		}
+	}
+
 	// 3. Multi-pixel UV edge dilation into empty gutter pixels.
-	dilatedPixels := dilateLightmapBuffers(size, dilate, valid, lightBuf, aoBuf, directBuf)
+	covered := slices.Clone(valid)
+	dilatedPixels := dilateLightmapBuffers(size, dilate, valid, nil, lightBuf, aoBuf, directBuf)
+
+	// 4. Seam stitching, then dilation again from the covered and stitched texels.
+	var seamRep *LightmapSeamReport
+	if opts.StitchSeams {
+		var stitched []int
+		seamRep, stitched = lbStitchSeams(tris, size, sceneDiag, opts.Linear, lightBuf, aoBuf, directBuf)
+		if len(stitched) > 0 {
+			copy(valid, covered)
+			for _, idx := range stitched {
+				valid[idx] = true
+				if leaks.flags != nil {
+					leaks.flags[idx] |= lbFlagSeam
+				}
+			}
+			dilatedPixels = dilateLightmapBuffers(size, dilate, valid, nil, lightBuf, aoBuf, directBuf)
+		}
+	}
 
 	// Encode output images.
 	lightImg := image.NewRGBA(image.Rect(0, 0, size, size))
@@ -492,6 +593,15 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 		}
 	}
 
+	var leakRep *LightmapLeakReport
+	var overlay *image.RGBA
+	if leakJob != nil {
+		leakRep = lbLeakReport(leakJob, meshes, &leaks, conflicts, pushed, filled)
+		if opts.WantOverlay {
+			overlay = lbOverlay(size, lightBuf, covered, leaks.flags)
+		}
+	}
+
 	covPct := 0.0
 	if totalPixels > 0 {
 		covPct = 100.0 * float64(coveredTexels) / float64(totalPixels)
@@ -501,6 +611,7 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 		Lightmap: lightImg,
 		AO:       aoImg,
 		Direct:   directImg,
+		Overlay:  overlay,
 		Report: LightmapBakeReport{
 			Size:             size,
 			UVChannel:        uvChannel,
@@ -515,6 +626,8 @@ func BakeLightmap(built *scenemodel.Built, opts LightmapBakeOptions) (LightmapBa
 			MaxLuminance:     maxLum,
 			MeanAO:           meanAO,
 			AORadius:         aoRadius,
+			Seams:            seamRep,
+			Leaks:            leakRep,
 		},
 	}, nil
 }
@@ -529,6 +642,14 @@ type LbTri struct {
 	Bmin, Bmax    [3]float64 `json:"-" yaml:"-" xml:"-"`
 	Centroid      [3]float64
 	Id            int32 `json:"-" yaml:"-" xml:"-"`
+	// mesh indexes the lbMesh the triangle came from, and chart its lightmap chart, both set before the BVH copies the triangles.
+	mesh, chart int32
+}
+
+// lbMesh names one baked part: a drawable's node (or object) and the part's index within it.
+type lbMesh struct {
+	name string
+	part int
 }
 
 type lbTexel struct {
@@ -548,7 +669,7 @@ func LbNodeVisible(n *scene3d.Node) bool {
 	return true
 }
 
-func extractLightmapTriangles(built *scenemodel.Built) ([]LbTri, string, [3]float64, [3]float64, error) {
+func extractLightmapTriangles(built *scenemodel.Built) ([]LbTri, []lbMesh, string, [3]float64, [3]float64, error) {
 	// Determine UV channel: prefer TEXCOORD_1 if all visible parts have it; otherwise fall back to TEXCOORD_0.
 	hasParts := false
 	allHaveUV2 := true
@@ -573,7 +694,7 @@ func extractLightmapTriangles(built *scenemodel.Built) ([]LbTri, string, [3]floa
 		}
 	}
 	if !hasParts {
-		return nil, "", [3]float64{}, [3]float64{}, errors.New("lightbake: no visible mesh geometry to bake")
+		return nil, nil, "", [3]float64{}, [3]float64{}, errors.New("lightbake: no visible mesh geometry to bake")
 	}
 
 	useUV2 := false
@@ -586,12 +707,13 @@ func extractLightmapTriangles(built *scenemodel.Built) ([]LbTri, string, [3]floa
 		useUV2 = false
 		uvChannel = "TEXCOORD_0"
 	default:
-		return nil, "", [3]float64{}, [3]float64{}, errors.New("lightbake: mesh is missing UV coordinates (pass -auto-uv2 to generate non-overlapping TEXCOORD_1 charts)")
+		return nil, nil, "", [3]float64{}, [3]float64{}, errors.New("lightbake: mesh is missing UV coordinates (pass -auto-uv2 to generate non-overlapping TEXCOORD_1 charts)")
 	}
 
 	sceneMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	sceneMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	var tris []LbTri
+	var meshes []lbMesh
 	var nextID int32
 
 	for _, d := range built.Drawables {
@@ -612,6 +734,12 @@ func extractLightmapTriangles(built *scenemodel.Built) ([]LbTri, string, [3]floa
 			if nVerts < 3 {
 				continue
 			}
+			meshIdx := int32(len(meshes))
+			name := d.Object
+			if d.Node.Name != "" {
+				name = d.Node.Name
+			}
+			meshes = append(meshes, lbMesh{name: name, part: pi})
 			uvs := p.Mesh.UVs
 			if useUV2 {
 				uvs = p.Mesh.UV2s
@@ -690,6 +818,7 @@ func extractLightmapTriangles(built *scenemodel.Built) ([]LbTri, string, [3]floa
 					Bmax:     bmax,
 					Centroid: LbScale3(LbAdd3(LbAdd3(p0, p1), p2), 1.0/3.0),
 					Id:       nextID,
+					mesh:     meshIdx,
 				})
 				nextID++
 			}
@@ -707,11 +836,19 @@ func extractLightmapTriangles(built *scenemodel.Built) ([]LbTri, string, [3]floa
 		}
 	}
 
-	return tris, uvChannel, sceneMin, sceneMax, nil
+	return tris, meshes, uvChannel, sceneMin, sceneMax, nil
 }
 
-func rasterizeLightmapTexels(tris []LbTri, size int) []lbTexel {
+// lbConflict records a texel centre that triangles of two different charts both cover.
+type lbConflict struct {
+	idx            int
+	chartA, chartB int32
+}
+
+// rasterizeLightmapTexels samples each texel centre covered by a triangle, the last triangle winning, and reports every texel two charts cover.
+func rasterizeLightmapTexels(tris []LbTri, size int) ([]lbTexel, []lbConflict) {
 	texels := make([]lbTexel, size*size)
+	var conflicts []lbConflict
 	fSize := float64(size)
 
 	for i := range tris {
@@ -766,6 +903,9 @@ func rasterizeLightmapTexels(tris []LbTri, size int) []lbTexel {
 				if LbDot3(geoN, nrm) < 0 {
 					geoN = LbScale3(geoN, -1)
 				}
+				if prev := &texels[rowOff+px]; prev.valid && tris[prev.triID].chart != tri.chart {
+					conflicts = append(conflicts, lbConflict{idx: rowOff + px, chartA: tris[prev.triID].chart, chartB: tri.chart})
+				}
 				texels[rowOff+px] = lbTexel{
 					valid:  true,
 					triID:  tri.Id,
@@ -806,12 +946,13 @@ func rasterizeLightmapTexels(tris []LbTri, size int) []lbTexel {
 		}
 	}
 
-	return texels
+	return texels, conflicts
 }
 
 // dilateLightmapBuffers iteratively expands valid chart texels outward into empty gutter pixels
 // using 8-connected neighbor averaging so bilinear and mipmap sampling never bleed dark seams.
-func dilateLightmapBuffers(size, passes int, valid []bool, lightBuf [][3]float64, aoBuf []float64, directBuf [][3]float64) int {
+// A non-nil fillable limits the texels it fills to those it marks.
+func dilateLightmapBuffers(size, passes int, valid, fillable []bool, lightBuf [][3]float64, aoBuf []float64, directBuf [][3]float64) int {
 	if passes <= 0 {
 		return 0
 	}
@@ -832,7 +973,7 @@ func dilateLightmapBuffers(size, passes int, valid []bool, lightBuf [][3]float64
 			rowOff := py * size
 			for px := range size {
 				idx := rowOff + px
-				if valid[idx] {
+				if valid[idx] || (fillable != nil && !fillable[idx]) {
 					continue
 				}
 				var sumL, sumD [3]float64
@@ -1068,24 +1209,8 @@ func lbRayAABB(orig, invDir, bmin, bmax [3]float64, tMin, tMax float64) bool {
 
 // lbRayTriHit performs a two-sided Möller-Trumbore ray-triangle intersection test.
 func lbRayTriHit(orig, dir [3]float64, tri *LbTri, tMin, tMax float64) bool {
-	pvec := LbCross3(dir, tri.E2)
-	det := LbDot3(tri.E1, pvec)
-	if math.Abs(det) < 1e-12 {
-		return false
-	}
-	invDet := 1.0 / det
-	tvec := LbSub3(orig, tri.P0)
-	u := LbDot3(tvec, pvec) * invDet
-	if u < -1e-6 || u > 1.0+1e-6 {
-		return false
-	}
-	qvec := LbCross3(tvec, tri.E1)
-	v := LbDot3(dir, qvec) * invDet
-	if v < -1e-6 || u+v > 1.0+1e-6 {
-		return false
-	}
-	t := LbDot3(tri.E2, qvec) * invDet
-	return t > tMin && t < tMax
+	_, ok := lbRayTriT(orig, dir, tri, tMin, tMax)
+	return ok
 }
 
 // Deterministic SplitMix64 per-texel PRNG.

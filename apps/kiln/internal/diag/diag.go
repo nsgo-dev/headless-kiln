@@ -154,6 +154,10 @@ const (
 	CodeLightmapUVOverlap    = "lightmap-uv-overlap"
 	CodeLightmapUVOutside    = "lightmap-uv-outside"
 	CodeLightmapUVSmallChart = "lightmap-uv-small-chart"
+	// light-leak checks of a baked lightmap, through kiln lightbake -leaks
+	CodeLightmapLeak         = "lightmap-leak"
+	CodeLightmapStraddle     = "lightmap-straddle"
+	CodeLightmapUndersampled = "lightmap-undersampled"
 	// style lock: a colour the file writes that its palette does not hold
 	CodePaletteColor = "palette-color"
 	// geometric checks on the built model, opt-in through kiln check flags
