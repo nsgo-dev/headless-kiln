@@ -5,10 +5,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // cellSolidTris is the closed surface of the union of the set cells of a grid of unit cells from the origin, scaled by s.

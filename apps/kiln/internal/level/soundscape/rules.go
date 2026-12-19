@@ -5,7 +5,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/soundscape/soundscaperules"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/soundscape/soundscaperules"
 )
 
 // The rules file format lives in soundscaperules, which kiln spec describes without importing placement; these names keep it part of this package's API.

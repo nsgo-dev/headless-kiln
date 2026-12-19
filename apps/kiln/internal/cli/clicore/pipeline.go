@@ -17,8 +17,8 @@ import (
 	"sync"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // pipelineFlags are the flags each pipeline operation takes, besides -json.

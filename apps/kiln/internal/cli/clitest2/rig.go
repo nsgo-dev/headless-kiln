@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 )
 
 // rigHuman is autorig's plain T-pose humanoid: an unskinned 1.77 m OBJ facing +Z, its left forearm running along +X from the elbow at x = 0.45 to the wrist at 0.71, 1.44 m up.

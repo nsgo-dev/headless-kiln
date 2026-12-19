@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // Bands are values for the low (below 800 Hz), mid (800 Hz to 8 kHz) and high (above 8 kHz) bands Steam Audio splits sound into.

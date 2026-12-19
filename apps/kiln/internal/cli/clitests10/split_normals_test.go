@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshsplit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshsplit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 )
 
 // A unit cube bevelled with one segment has faces, chamfer strips at 45 degrees to them and corner triangles about 35.26 degrees from the strips, so each -angle picks a different grouping.

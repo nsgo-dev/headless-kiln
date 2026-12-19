@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
 )
 
 // Limits of one call.

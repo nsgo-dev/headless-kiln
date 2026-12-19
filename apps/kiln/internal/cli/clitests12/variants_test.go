@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 )
 
 // TestSculptSeedVariants checks kiln sculpt -seed: the same seed writes the same bytes, another seed another mesh, and -param moves the params computed from it.

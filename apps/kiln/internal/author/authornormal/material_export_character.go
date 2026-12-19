@@ -13,8 +13,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // ---- Character shading ----

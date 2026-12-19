@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 )
 
 // levelSceneYAML repeats a crate model eleven times, two of them in a turned and scaled group, tints one, gives a twelfth another material, and adds spheres, an arrayed box, lights and colliders.

@@ -10,8 +10,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneoffice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneoffice"
 )
 
 func TestOfficeCLISingleJSONAndScene(t *testing.T) {

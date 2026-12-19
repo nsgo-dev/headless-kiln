@@ -1,7 +1,7 @@
 package hairgen
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"math"
 	"slices"
 )

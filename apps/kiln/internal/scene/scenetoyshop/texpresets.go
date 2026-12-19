@@ -1,8 +1,8 @@
 package scenetoyshop
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 )
 
 // The built-in presets are layer stacks like any *.texture.yaml. The six from before the stack (brushed-metal through stone) keep their exact fields, seeds and period floors, so their maps are unchanged.

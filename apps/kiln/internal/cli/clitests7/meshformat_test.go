@@ -8,12 +8,12 @@ import (
 	"testing"
 
 	"github.com/hpinc/go3mf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 const bracketCAD = `version: 1

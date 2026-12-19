@@ -15,12 +15,12 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/gpu"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/session"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/viewport"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/watcher"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/loader"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/session"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/viewport"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/watcher"
 )
 
 type cliOptions struct {

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportcamera"
 	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"

@@ -3,7 +3,7 @@ package clitest2
 import (
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 func HasCode(ds []diag.Diagnostic, code string) bool {

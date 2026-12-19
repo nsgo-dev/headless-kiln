@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authoruv"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var UvxformCommand = &clikit.Command{

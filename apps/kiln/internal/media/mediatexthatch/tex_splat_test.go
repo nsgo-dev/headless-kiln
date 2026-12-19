@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
 func tsplMakeTestTerrain(w, h int) *image.NRGBA {

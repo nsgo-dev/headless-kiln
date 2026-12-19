@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets/assetstest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets/assetstest"
 )
 
 func server(t *testing.T) *assetstest.Server { return assetstest.New(t, "testdata") }

@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // pathtraceScene writes a scene with a brushed gold ball, a glass ball, a vertex-colored felt floor, an area light and a depth-of-field camera: -renderer pathtrace draws the metal, the glass, the vertex colors, the floor's sheen and subsurface and the area light as the rasterizer does, including anisotropy and depth of field.

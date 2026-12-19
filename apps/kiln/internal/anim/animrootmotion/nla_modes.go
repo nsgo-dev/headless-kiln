@@ -1,7 +1,7 @@
 package animrootmotion
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 )
 
 // sampleNLAInfluence interpolates keys linearly at t, holding the first and last values outside them.

@@ -11,9 +11,9 @@ import (
 	"path/filepath"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 )
 
 // callMCPTool runs one tool call as a kiln process of its own, in the call's working directory, so no state, working directory or failure is shared between calls. Problems with the call itself come back as tool errors for the agent to fix.

@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorbuild"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 )
 
 // sculptOptions are kiln sculpt's build settings, shared with the library (author.BuildSculpt) so both build a sculpt the same way.

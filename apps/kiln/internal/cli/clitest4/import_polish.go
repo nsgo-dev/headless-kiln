@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 )
 
 // writeTexturedBoxScene writes a box whose material maps a 64x48 colour ramp and a 64x48 normal map whose columns tilt 45 degrees left and right in turn, so a resize that averages them shortens the normals to about 0.71.

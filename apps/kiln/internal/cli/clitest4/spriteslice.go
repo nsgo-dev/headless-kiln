@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 )
 
 // spritesliceSheet draws two rows of figures on an opaque magenta backdrop, as an image generator delivers a sheet: idle (two frames) and walk (three, the middle one raised as a jump), and returns their rectangles in reading order.

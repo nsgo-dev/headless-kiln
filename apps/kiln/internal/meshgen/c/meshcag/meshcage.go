@@ -6,9 +6,9 @@ import (
 	"math"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshcatapult"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshcatapult"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var MeshcageCommand = &clikit.Command{

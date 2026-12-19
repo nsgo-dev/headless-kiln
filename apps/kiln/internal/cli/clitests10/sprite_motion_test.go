@@ -9,12 +9,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/motionvec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/motionvec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
 )
 
 // checkCellMotion checks that every pixel of cell i the colour sheet covers moves want pixels right, within half a pixel, and that every other pixel is still.

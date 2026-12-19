@@ -6,10 +6,10 @@ import (
 	"io"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 )
 
 // textureFlags are the -max-texture, -texture-format, -ktx2-mips and -specular-aa flags kiln mesh, kiln export and kiln glbopt share to shrink the images a .glb embeds.

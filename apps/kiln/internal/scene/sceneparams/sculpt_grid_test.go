@@ -5,9 +5,9 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculptgrid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculptgrid"
 )
 
 // randomSculptDoc is a random sculpt for the grid tests: every shape and op, tapered capsules, flat ellipsoids, rotations, per-primitive k and a mirror, at resolution res.

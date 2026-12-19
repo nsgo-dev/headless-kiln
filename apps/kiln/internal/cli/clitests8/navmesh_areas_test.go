@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clipose"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // navAreaTestGLB writes a 12 x 8 m level of 1 m cells in one node, one primitive per material: Stone pads at both ends of the bottom row, a Grass strip between them, and a Road loop round a Water pool that joins the pads the long way.

@@ -1,8 +1,8 @@
 package clirestored
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 )
 
 // restoredCommands were dropped from commands when concurrent generator merges resolved conflicts on its single line. init appends the ones commands still lacks, so they are listed after skill and a later re-listing in commands does not register them twice.

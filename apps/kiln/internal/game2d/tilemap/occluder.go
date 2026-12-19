@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritephysics"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritephysics"
 )
 
 // TraceOccluders sets Occluders from the tileset's sheet img: every tile the walls layer places, traced by spritephysics as kiln spritephysics traces a sprite by default, keeps the outline of its largest opaque island, the shape that blocks light where the wall is drawn. A tile with no opaque pixels has none.

@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 )
 
 // toonTestGLB is a binary glTF of the JSON document js with an empty binary chunk.

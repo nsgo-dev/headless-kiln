@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
 )
 
 // Godot 4's alternative tile flags for a flipped or transposed cell, which TileMapLayer accepts on any tile without the TileSet declaring the alternative (TileSetAtlasSource::TRANSFORM_FLIP_H, FLIP_V and TRANSPOSE in scene/resources/2d/tile_set.h; has_alternative_tile strips them, tile_set.cpp, 4.3-stable).

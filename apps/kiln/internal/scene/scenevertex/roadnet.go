@@ -8,11 +8,11 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenewaterbody"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"go.yaml.in/yaml/v3"
 )
 

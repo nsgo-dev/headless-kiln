@@ -11,13 +11,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitintmask"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // chainStep runs the kiln command args as a local step that reads p.cur and reads, and writes out, which then becomes p.cur.

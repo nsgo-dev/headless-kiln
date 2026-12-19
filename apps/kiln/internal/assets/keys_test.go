@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
 	"github.com/zalando/go-keyring"
 )
 

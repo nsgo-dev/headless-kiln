@@ -3,8 +3,8 @@ package cadcompile
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // evalProfile evaluates and draws a profile declaration. closed profiles (extrude2d outlines, holes and sweep sections) join their last point to their first; an open one (a revolve's [r, h] outline) is closed only when its last point repeats its first or it is a shape, and is then returned with the first point repeated.

@@ -3,7 +3,7 @@ package animcore
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"math"
 	"slices"
 	"strconv"

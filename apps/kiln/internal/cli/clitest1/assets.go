@@ -3,7 +3,7 @@ package clitest1
 import (
 	"errors"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 )
 
 // fakeTerm is a scripted terminal: answers feed the yes/no questions, secrets feed hidden reads, and opened records the browser.

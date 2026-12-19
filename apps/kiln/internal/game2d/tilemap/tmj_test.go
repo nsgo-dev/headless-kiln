@@ -12,7 +12,7 @@ import (
 
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
 )
 
 // tiledContent is a Tiled map as both formats spell it, so a TMX and a TMJ decode to values that compare equal.

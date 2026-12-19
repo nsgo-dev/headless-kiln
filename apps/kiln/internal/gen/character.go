@@ -18,19 +18,19 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/garment/scenegarmentref"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneobject"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/garment"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/garment/scenegarmentref"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenegarments"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // CharacterVersion is the *.character.yaml version kiln reads.

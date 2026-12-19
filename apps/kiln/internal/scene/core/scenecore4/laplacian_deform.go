@@ -3,7 +3,7 @@ package scenecore4
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // quatMat3 converts quaternion (w, x, y, z) to a rotation matrix, normalising it first.

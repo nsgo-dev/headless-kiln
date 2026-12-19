@@ -3,8 +3,8 @@ package sceneclothedit3
 import (
 	"errors"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // ScatterPointsFromScene extracts all visible world-space triangles from sc and runs ScatterPoints.

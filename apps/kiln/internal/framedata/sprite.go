@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
 )
 
 // Phases a sprite frame can be in.

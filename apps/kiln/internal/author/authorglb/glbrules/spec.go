@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // SurfaceTypeFormat describes the kiln surfacetype -types file, reflected from SurfaceTypeFile, for kiln spec surfacetype.

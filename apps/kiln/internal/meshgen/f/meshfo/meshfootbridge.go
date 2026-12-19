@@ -6,9 +6,9 @@ import (
 	"math"
 	"strings"
 
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshglobe"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshglobe"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var MeshfootbridgeCommand = &clikit.Command{

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
 // SplatBiome selects a built-in 4-layer terrain splatting rule set and procedural PBR palette.

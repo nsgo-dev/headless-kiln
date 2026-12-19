@@ -7,7 +7,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 func ormpTestSolidGray(w, h int, v uint8) *image.NRGBA {

@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/ply"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/ply"
 )
 
 // SHC0 is the degree-0 spherical harmonic constant: a splat's base colour is 0.5 + SHC0·DC.

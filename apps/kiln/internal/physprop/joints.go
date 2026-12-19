@@ -3,8 +3,8 @@ package physprop
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/physprop/physjoints"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/physprop/physjoints"
 )
 
 // The joints file format lives in physjoints, which kiln spec describes without importing the analysis; these names keep it part of this package's API.

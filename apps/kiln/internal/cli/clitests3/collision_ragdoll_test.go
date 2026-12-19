@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
 	"go.yaml.in/yaml/v3"
 )

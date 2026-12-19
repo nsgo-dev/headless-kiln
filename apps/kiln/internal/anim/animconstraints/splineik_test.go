@@ -7,9 +7,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // siTestGLB builds Root > B0 > B1 > B2 > End, a skinned tail of bones 0.5, 1 and 1.5 m long along +Y, and the hooks H0, H1, H2 beside it, with the clip "wave": B1 bends about z by 10 then 30 degrees and H1 moves from (0, 1.5, 0) to (1, 1.5, 0) over 1 s.

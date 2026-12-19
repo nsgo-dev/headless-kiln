@@ -8,16 +8,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clipose"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitexpack"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitintmask"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/unitypackage"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // keptGUID is the guid of a .meta planted beside a Unity file before the command writes it, which the package must keep.

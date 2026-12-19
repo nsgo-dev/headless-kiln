@@ -22,7 +22,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
 )
 
 const testKey = "sk-test-secret-0123456789"

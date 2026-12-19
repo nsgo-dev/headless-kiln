@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchest"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clipose"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/playbounds"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/playbounds"
 	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )

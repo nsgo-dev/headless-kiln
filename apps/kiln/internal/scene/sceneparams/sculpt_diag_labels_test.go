@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 )
 
 // TestSculptThinInGroupSuggestsSeparate checks that a part too thin for the sculpt's grid inside a fused blend group is told it can become a separate surface at a resolution of its own, and that the resolution named samples it: with the fix applied, the part is no longer thin.

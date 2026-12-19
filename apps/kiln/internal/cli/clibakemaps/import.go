@@ -1,14 +1,14 @@
 package clibakemaps
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
 type ImportResult struct {

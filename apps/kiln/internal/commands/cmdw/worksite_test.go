@@ -3,7 +3,7 @@ package cmdw
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"os"
 	"path/filepath"
 	"strings"

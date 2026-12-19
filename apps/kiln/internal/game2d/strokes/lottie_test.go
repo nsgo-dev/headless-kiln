@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/lottie"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/lottie"
 )
 
 // groupItems returns the items of every stroke group of the layer.

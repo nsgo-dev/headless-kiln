@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 )
 
 // cutMat4Accessor keeps the first keep matrices of the MAT4 float accessor acc, which alone reads its buffer view from its start, and removes the rest from the binary chunk, moving the buffer views after them.

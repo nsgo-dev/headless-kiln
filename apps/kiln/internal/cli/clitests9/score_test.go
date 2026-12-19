@@ -7,10 +7,10 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/faceart"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitintmask"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/faceart"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 )
 
 func TestScoreEditsGLB(t *testing.T) {

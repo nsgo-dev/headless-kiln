@@ -15,10 +15,10 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
 var update = flag.Bool("update", false, "rewrite the engine goldens in testdata")

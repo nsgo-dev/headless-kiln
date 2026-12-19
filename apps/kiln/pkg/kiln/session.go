@@ -2,9 +2,9 @@ package kiln
 
 import (
 	"errors"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"image"
 	"time"
 )
@@ -138,7 +138,7 @@ type SessionOptions struct {
 	ToneMap string
 	// Gamma overrides output display gamma when > 0.
 	Gamma float32
-	// Device selects the render device: DeviceAuto (when empty), DeviceGPU or DeviceCPU. The hardware GPU needs an NSGo GPU backend linked into the program: NSGo apps link one, other programs import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu".
+	// Device selects the render device: DeviceAuto (when empty), DeviceGPU or DeviceCPU. The hardware GPU needs an NSGo GPU backend linked into the program: NSGo apps link one, other programs import _ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu".
 	Device string
 }
 

@@ -4,12 +4,12 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 func buildFormats() {

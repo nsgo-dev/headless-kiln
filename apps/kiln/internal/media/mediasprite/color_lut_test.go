@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
 
 func TestColorLUTNeutralIdentityRoundTrip(t *testing.T) {

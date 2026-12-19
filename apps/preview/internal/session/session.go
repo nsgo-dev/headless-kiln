@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/viewport"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/watcher"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/viewport"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/watcher"
 )
 
 // target is an asset and its optional cutscene, as absolute paths.

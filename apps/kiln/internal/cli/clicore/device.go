@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 )
 
 // Why a render that could take -device gpu runs on the cpu.

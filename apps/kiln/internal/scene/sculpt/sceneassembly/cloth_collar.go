@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/garment"
 )
 
 // The sailor collar of rebuilt clothing is drawn as vector art: its outline is read off the concept views, smoothed, and each of its vertices given its distance from the outline's outer edge, which a one-dimensional texture of the collar's colour and stripes is mapped along. The stripes stay sharp at any texel density of the model's atlas, and run parallel to the edge on the front lapels and the back flap alike.

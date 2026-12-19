@@ -3,7 +3,7 @@ package playbounds
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 )
 
 // polyCell is the size in metres of the XZ grid cells polyIndex buckets polygons by.

@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 func assertWatertight(t *testing.T, name string, m *cadcore.PolyMesh, wantGenus int) cadcore.TopologyReport {

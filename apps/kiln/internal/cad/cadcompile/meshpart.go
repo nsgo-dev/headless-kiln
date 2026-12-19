@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshrepair"
 )
 
 // buildMesh reads a mesh part's file through the compiler's loader, in the document's units and at the file's own coordinates, repairs it when the part asks, and refuses a surface that is not a closed, outward manifold, which the booleans and the solid exporters need. It returns nil after reporting why.

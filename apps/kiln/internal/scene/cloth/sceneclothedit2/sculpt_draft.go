@@ -3,7 +3,7 @@ package sceneclothedit2
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // prepareDraft coarsens each surface of f (main solid and separate shells) for

@@ -1,6 +1,6 @@
 package collision
 
-import "github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 
 // MeasureResolution is the number of voxels along the longest side of the box around a mesh and its colliders that Measure samples.
 const MeasureResolution = 96

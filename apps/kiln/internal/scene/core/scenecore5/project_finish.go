@@ -3,7 +3,7 @@ package scenecore5
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // nearestLab is the index of the centre of cs nearest s, the first on a tie.

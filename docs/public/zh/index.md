@@ -51,7 +51,7 @@ img, stats, err := sess.Render(cam)
 - 它从不写 `os.Stdout` 或 `os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`。
 - `kiln.Check`、`kiln.Spec`、`kiln.Schema` 和 `kiln.Build` 在进程内运行与 CLI 相同的创作循环，可读磁盘或 `fs.FS`，支持取消、草稿精度、依赖追踪和可选的限额缓存。
 - 反复或乱序调用 `Cutscene.Seek(t)` 时姿态保持确定。
-- 机器有 GPU 且程序用 `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` 链接了 GPU 后端（NSGo 应用已自带）时，会话在 GPU 上渲染，否则在 CPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。
+- 机器有 GPU 且程序用 `import _ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"` 链接了 GPU 后端（NSGo 应用已自带）时，会话在 GPU 上渲染，否则在 CPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。
 - [`pkg/kilncli`](../../../apps/kiln/pkg/kilncli) 让链接了 Kiln 的程序直接充当 `kiln` 命令，无需附带可执行文件，并带有讲解整套流程的智能体技能。
 
 ## NSGo 组件

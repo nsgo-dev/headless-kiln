@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scene2d"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scene2d"
 )
 
 // TestTilemapFromTileset renders the slab kit's blob tileset with its Godot and Tiled files, then paints a dungeon with it through the metadata and through the .tsx: the Tiled map embeds the sheet or names the .tsx, the Godot scene paints with the .tres, and the NSGo Game scene loads with its tilemap.

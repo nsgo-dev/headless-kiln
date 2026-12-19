@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
 // FlipbookEffect names a procedural animated VFX flipbook effect.

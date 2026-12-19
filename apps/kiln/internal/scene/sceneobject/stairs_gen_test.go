@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 func TestStairsGenAllTypesAndCollisionExport(t *testing.T) {

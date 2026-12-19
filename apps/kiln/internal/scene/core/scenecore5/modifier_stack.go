@@ -1,7 +1,7 @@
 package scenecore5
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // MaskSpec defines a Blender-style procedural vertex group / spatial mask producing weights in [0, 1] per vertex.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 )
 
 // writeBlockSTL writes a 20 x 20 x 10 mm block standing on Z = 0 as an ASCII STL, leaving out the faces in skip (0 bottom, 1 top, then the four sides).

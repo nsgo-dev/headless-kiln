@@ -4,7 +4,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 )
 
 // TestHullKeepsEveryCorner hulls a sphere, whose 482 vertices are all corners of its hull: the hull is the sphere itself, which NSGo's float32 hull, capped at 256 corners, refused.

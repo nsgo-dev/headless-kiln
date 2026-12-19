@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 )
 
 // TestMain runs the tests from internal/cli, where they were written, under what kiln's command tests rely on: a mock keychain, a build cache of their own, and the test binary standing in for kiln and kiln-preview.

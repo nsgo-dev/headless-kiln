@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // TextureFormat identifies a GPU texture memory format for VRAM estimation.

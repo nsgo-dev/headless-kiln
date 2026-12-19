@@ -3,21 +3,21 @@ package clitests1
 import (
 	"bytes"
 	"encoding/json"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenedistillery"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/mesh/scenemesh"
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/acoustics"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/acoustics"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 )
 
 // acousticsLevel is the two rooms of TestPortalCLISceneYAMLAndOutputs: 0.5 m walls, floor and ceiling round [0, 10] x [0, 3.5] x [0, 5], split by a 1 m partition at x 4.5 to 5.5 with a doorway 2 m wide (z 1.5 to 3.5) and 2 m tall (y 0.5 to 2.5). Each room's air is 4 x 2.5 x 4 m. The floor is carpeted, and a crate with a dynamic body stays out.

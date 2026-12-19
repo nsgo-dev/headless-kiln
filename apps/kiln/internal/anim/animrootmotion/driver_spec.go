@@ -3,7 +3,7 @@ package animrootmotion
 import (
 	"reflect"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // DriversFormat describes the kiln driver -drivers file, reflected from the Go types ParseDriverYAML decodes, for kiln spec drivers.

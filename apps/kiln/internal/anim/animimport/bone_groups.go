@@ -3,7 +3,7 @@ package animimport
 import (
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 )
 
 // Bone groups a skeleton LOD drops by name (kiln lodgen -bone-lod): small joints a distant character does not need posed.

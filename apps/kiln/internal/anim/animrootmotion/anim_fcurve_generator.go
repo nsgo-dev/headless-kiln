@@ -5,7 +5,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 

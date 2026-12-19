@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
 // TestDenoiseKeepsShadowEdges checks that -denoise keeps a sun shadow on a flat floor, which the G-buffer guiding the filter cannot see: the shadowed/lit luminance ratio of the denoised low-sample render must stay close to a high-sample reference.

@@ -11,7 +11,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 func thstMakeSolid(w, h int, c color.NRGBA) *image.NRGBA {

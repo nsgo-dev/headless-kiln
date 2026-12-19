@@ -3,8 +3,8 @@ package sceneassembly
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetoyshop"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetoyshop"
 )
 
 // presetStack builds preset p's layer stack from spec.

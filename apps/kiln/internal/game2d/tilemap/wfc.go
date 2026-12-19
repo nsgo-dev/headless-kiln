@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/wfc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/wfc"
 )
 
 // window is what a tile says of the terrain around it: for each lattice step from the tile it says something about, whether the plan cell there is the terrain. A wang-corner tile's steps run from its north-west corner to its four corners instead.

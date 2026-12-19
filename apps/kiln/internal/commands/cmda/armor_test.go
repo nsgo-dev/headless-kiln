@@ -3,7 +3,7 @@ package cmda
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 	"os"
 	"path/filepath"
 	"testing"

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 )
 
 // skinChecks reports skin-weights-invalid for every skin whose weights are broken, skin-vertex-unweighted for every skin with vertices of no weight, skin-weight-bleed and skin-joint-outside as skinQuality finds them, skin-influences-dropped for every glTF skin with vertices of more than four influences, whose smallest NSGo Game drops, and skin-joint-unweighted for every skin with joints that carry no weight in the file.

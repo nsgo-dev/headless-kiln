@@ -3,7 +3,7 @@ package physjoints
 import (
 	"reflect"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // Format describes the kiln physprop -joints file, reflected from the Go types ParseJointsFile decodes, for kiln spec joints.

@@ -7,7 +7,7 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 func TestUVCheckerAllStylesAndSizes(t *testing.T) {

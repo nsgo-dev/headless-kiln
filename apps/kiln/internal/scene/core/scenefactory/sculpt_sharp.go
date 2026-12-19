@@ -3,9 +3,9 @@ package scenefactory
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // SculptSharpDiagnostics is the sculpt-sharp-unused info, on its sharp line, about every sharp primitive no copy of which gated a cell that came out as a feature vertex in the extraction ext: sharp then changes nothing, because the surface near it has no crease or corner the grid can resolve, most often because the primitive joins the solid with a k above 0.

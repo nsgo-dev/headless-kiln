@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // MeshoptCompressGLB compresses the accessor data of glb with meshopt as gltfpack does: vertex attributes, animation keys and skin matrices in the attribute codec, triangle list indices in the triangle codec and other 16- and 32-bit indices in the index sequence codec. Integer normals and tangents (KHR_mesh_quantization) take the octahedral filter, int16 rotation keys the quaternion filter and, with khr, unsigned RGBA colours the color filter, which re-quantize them at their own precision; float data is compressed exactly, without a filter.

@@ -7,7 +7,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/importsidecar"
 )
 
 // Credit returns the credit NSGo Game's import sidecar records for the asset: its author (the library when the asset names none), SPDX licence, page and attribution line. It fails when the licence is not an SPDX expression, which game release would refuse.

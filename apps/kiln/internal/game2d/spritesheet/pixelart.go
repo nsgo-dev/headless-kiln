@@ -9,8 +9,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/importsidecar"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 )
 
 // PixelArtOptions are the -pixel-art settings: each cell renders Oversample times larger and shrinks with Filter (area or nearest) to fully opaque or fully transparent pixels, which map to a palette of Colors chosen by median cut over the sheet or to the fixed Palette, optionally Dithered, with an Outline drawn around each sprite.

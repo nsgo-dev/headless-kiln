@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 )
 
 func buildDeformTestSculpt(t *testing.T, yamlSrc string) (*SculptField, [3]float64, [3]float64) {

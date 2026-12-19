@@ -5,7 +5,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 )
 
 // SpecularAALevel is how much ApplySpecularAA raised the roughness of one mip level, in [0, 1] units.

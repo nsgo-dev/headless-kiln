@@ -3,7 +3,7 @@ package clitest2
 import (
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // pointerDiags returns the diagnostics that note KHR_animation_pointer channels Kiln cannot play.

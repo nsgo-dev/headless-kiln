@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // RepackGLBLODs gives the coarser levels of glb, a file written from what UnpackGLBLODs loaded, their names back and, when the chains were MSFT_lod alternates, makes them alternates again with their screen coverage (WriteGLBMSFTLOD). Without chains it returns glb unchanged.

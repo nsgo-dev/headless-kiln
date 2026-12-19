@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/marina/scenemarina"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec/formspectest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 )
 
 // TestSculptSpecEnums holds every enumeration of the sculpt description to the switch statement that reads the value, so a shape, op or mode added to the compiler without the description fails here.

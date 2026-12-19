@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/lottie"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/strokes"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/lottie"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/strokes"
 )
 
 var update = flag.Bool("update", false, "rewrite the JSON goldens")

@@ -1,7 +1,7 @@
 package modelview
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
 )
 
 // Lighting selects how a model is lit in the component and in RenderStill.

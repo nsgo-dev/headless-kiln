@@ -1,7 +1,7 @@
 package cliassemble3
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 )
 
 var SculptCommand = &cliassemble2.Command{

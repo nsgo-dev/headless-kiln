@@ -1,8 +1,8 @@
 package scenescatterrules
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneworldmesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneworldmesh"
 )
 
 func AppendTrianglePrims(out []scenescatter.ScatterZonePrim, wm sceneworldmesh.WorldMesh, margin float64) []scenescatter.ScatterZonePrim {

@@ -9,7 +9,7 @@ import (
 	"io"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // Octahedral impostor grid and atlas limits and defaults.

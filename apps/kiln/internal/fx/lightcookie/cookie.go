@@ -5,7 +5,7 @@ package lightcookie
 
 import (
 	"fmt"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatexdelight"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"image"
 	"math"
 	"strings"

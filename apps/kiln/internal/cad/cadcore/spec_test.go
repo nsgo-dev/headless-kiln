@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec/formspectest"
 )
 
 // TestCADSpecMatchesParser holds the format description to the parser and compiler: every key a parse function switches on is a key of its object and the reverse, and every primitive, op, face name and expression function the code accepts is one the description names. A key, primitive or op added to the code without the description fails here.

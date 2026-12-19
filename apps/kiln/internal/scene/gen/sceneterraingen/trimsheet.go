@@ -6,10 +6,10 @@ import (
 	"image"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 )
 
 // synthesizeTrimSheet synthesizes each strip of opts.Stack as a texture as wide as the sheet and as tall as the strip, and stacks them from the top. A strip tiles across its width, so a part mapped onto it repeats it along U; opts.Seed and opts.Scale apply to every strip on top of its own, and the masks, colour and wear options, which shape one surface, are refused.

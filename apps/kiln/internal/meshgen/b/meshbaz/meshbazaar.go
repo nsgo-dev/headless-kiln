@@ -6,9 +6,9 @@ import (
 	"math"
 	"strings"
 
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorseamrepair"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var MeshbazaarCommand = &clikit.Command{

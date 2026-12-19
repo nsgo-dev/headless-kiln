@@ -3,7 +3,7 @@ package sceneexportcamera
 import (
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 )
 
 func TestVATBakeBonesDefaultsAndRefusals(t *testing.T) {

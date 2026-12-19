@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // TestBuildSculptMeshRandomClosed builds many random sculpts, as a fuzzer would, and requires every surface that comes out to be closed and manifold: BuildSculptMesh rejects one with open or non-manifold edges, which an oscillating checkerboard-face resolver or a grid clipping the surface produced.

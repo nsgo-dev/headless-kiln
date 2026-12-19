@@ -3,8 +3,8 @@ package sceneassembly
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // bakeBevel rounds the hard edges of the surface a bake samples, as Cycles' Bevel shader node does: it averages the face normals found within a radius of each point, so the normal map bends toward the neighbouring face near every edge without a high-poly bevel.

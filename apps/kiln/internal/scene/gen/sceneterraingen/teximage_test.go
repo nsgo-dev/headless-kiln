@@ -7,7 +7,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 )
 
 // lopsidedImage is a w x h image of a lit gradient over periodic-free hash noise, whose opposite edges do not meet.

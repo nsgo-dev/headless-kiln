@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit/clikittest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
 )
 
 func WriteTestNRGBA(t *testing.T, path string, img *image.NRGBA) {

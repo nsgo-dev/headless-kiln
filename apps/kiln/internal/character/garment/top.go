@@ -3,7 +3,7 @@ package garment
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/basebody"
 )
 
 // The blouse's ease over the torso: at the neckline, the chest and the hem, which flares as a cropped jacket's does.

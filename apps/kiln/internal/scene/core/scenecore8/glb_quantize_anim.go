@@ -5,8 +5,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 )
 
 // QuantizeAnimationGLB stores the animation sampler outputs of glb that core glTF 2.0 lets be integers, as gltfpack does and as Blender's exporter has no option for: rotation keys as normalized int16 quaternions, renormalized first, and morph weight keys as normalized uint16, or int16 when a weight is negative. Translation and scale keys and every sampler input must stay float in glTF, so they are left as they are; so are cubic-spline rotations and weights outside [-1, 1]. No extension is needed. When nothing is rewritten glb is returned unchanged.

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 var textureFormat = sync.OnceValues(func() (*formspec.Format, error) {

@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenesubway"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetannery"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetannery"
 )
 
 func TestSkinModifierBranchingTreeWatertightAndRigged(t *testing.T) {

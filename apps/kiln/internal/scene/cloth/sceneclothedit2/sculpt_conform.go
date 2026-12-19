@@ -4,7 +4,7 @@ import (
 	"math"
 	"sync"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // conformPanel samples the solid before cp (through snapper's target, the main solid without detail) over cp's panel's box widened by the margin, then shrinks the box to the cells the sheet can reach.

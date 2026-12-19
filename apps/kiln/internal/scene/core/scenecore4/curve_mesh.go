@@ -3,7 +3,7 @@ package scenecore4
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 )
 
 func EvalCentripetalCatmullRom(p0, p1, p2, p3 [3]float64, u float64) [3]float64 {

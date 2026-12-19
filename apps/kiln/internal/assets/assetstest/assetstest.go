@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
 )
 
 // Bases maps each source's real base URL to the path the server serves it under.

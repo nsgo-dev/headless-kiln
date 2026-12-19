@@ -3,7 +3,7 @@ package authormeshdecimate
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/uv/sceneuvfollow"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvfollow"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 

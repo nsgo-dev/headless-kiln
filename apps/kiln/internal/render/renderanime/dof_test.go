@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 )
 
 // dofScene is the basic scene with depth of field on its camera, focused on the ball; env replaces the environment's tonemapping line.

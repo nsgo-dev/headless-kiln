@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
 )
 
 // TestLive searches every library and downloads one small asset from each that needs no key, against the real services. It runs only with KILN_LIVE_ASSETS=1, and skips a keyed library whose key is not in the environment, naming where to get one.

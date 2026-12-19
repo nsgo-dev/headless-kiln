@@ -7,7 +7,7 @@ import (
 	"math"
 	"sync"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/ktx2"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"

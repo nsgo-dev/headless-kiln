@@ -8,7 +8,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritephysics"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritephysics"
 )
 
 // maxMeshVertices caps a part's mesh: the triangulator's cost grows with the square of its vertices, and engines skin far fewer.

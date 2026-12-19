@@ -1,7 +1,7 @@
 package scenecore4
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // WrappedModelDiagnostics rewrites the diagnostics of a scene kiln wrote around one model file at wrapperPath so they name the user's model instead of a scene file that does not exist: each one placed in the wrapper takes modelPath as its file, with no line, column or field, and the object-skipped note, which only says the wrapper's one object was left out, is dropped.

@@ -3,7 +3,7 @@ package cmdm
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"os"
 	"path/filepath"
 	"strings"

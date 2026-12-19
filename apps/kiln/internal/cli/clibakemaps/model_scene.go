@@ -3,8 +3,8 @@ package clibakemaps
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
 // loadBuiltGLB loads modelPath, the .glb built from the model file at path (or path itself), into a one-object scene, after the build's own diagnostics buildDiags.

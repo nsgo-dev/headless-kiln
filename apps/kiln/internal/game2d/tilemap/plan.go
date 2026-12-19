@@ -3,8 +3,8 @@ package tilemap
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
 // Generators lists the plans -gen names: a BSP dungeon, a cave cut at walking height, an ASCII map and a wave function collapse over the tileset's neighbourhoods (WFCPlan).

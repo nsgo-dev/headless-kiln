@@ -3,7 +3,7 @@ package cmdg
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevfx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 	"os"
 	"path/filepath"
 	"testing"

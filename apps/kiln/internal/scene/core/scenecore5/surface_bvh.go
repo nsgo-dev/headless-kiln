@@ -3,7 +3,7 @@ package scenecore5
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // rayTriSlack is rayTri with the triangle grown by slack in barycentric terms, so a ray through a shared edge or corner meets one of the triangles there despite rounding.

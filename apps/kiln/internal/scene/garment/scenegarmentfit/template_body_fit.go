@@ -3,8 +3,8 @@ package scenegarmentfit
 import (
 	"image"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // conceptView is one concept view prepared for the fit: its frame on the model, its foreground and its skin at full resolution.

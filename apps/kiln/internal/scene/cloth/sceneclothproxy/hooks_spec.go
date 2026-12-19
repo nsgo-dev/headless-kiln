@@ -3,7 +3,7 @@ package sceneclothproxy
 import (
 	"reflect"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // HooksFormat describes the kiln hook -hooks file, reflected from the Go type ParseHooksYAML decodes, for kiln spec hooks.

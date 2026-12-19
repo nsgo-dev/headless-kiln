@@ -4,7 +4,7 @@ import (
 	"image"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 )
 
 // TestRegionMatchesFullFrame verifies that rendering a sub-rectangle with Options.Region matches the corresponding crop of the full frame within 1/255 per channel (both 8-bit and 16-bit).

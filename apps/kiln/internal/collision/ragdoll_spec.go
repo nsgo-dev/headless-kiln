@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"strconv"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // RagdollFormat describes the *.ragdoll.yaml file, reflected from the Go types `kiln ragdoll -rig` decodes, for kiln spec ragdoll.

@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 )
 
 // TestSideBySide holds which far-apart joints skin-weight-bleed lets share a vertex: neighbouring links of a ring of like-named chains under Hips, as kiln rig -chains skirt adds, including the two either side of a chain the ring leaves out, and of a ring of three hair chains under Head; but not the feet, which hang as far below Hips as the chains' tips and nearer each other than Hips, however many chains hang beside them, nor chains with another between them or more than 90 degrees apart.

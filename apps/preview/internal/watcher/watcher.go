@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
-	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/headless-kiln/apps/preview/internal/loader"
 )
 
 const (

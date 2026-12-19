@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/sceneface"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 )
 
 // TestWriteGLBMSFTLOD turns _LOD<n> sibling nodes into MSFT_lod alternates: the coarser nodes leave the scene and their parent, the finest lists them with a threshold per level and keeps its other extras, a node repeating another's name under another parent pairs with its own siblings, and a node missing a level gets an empty one that ends it.

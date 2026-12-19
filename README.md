@@ -110,7 +110,7 @@ For an agent without a shell, add `kiln mcp` to the client's MCP configuration. 
 
 ## Go Library
 
-Embed Kiln's headless renderer directly from Go by importing `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln`:
+Embed Kiln's headless renderer directly from Go by importing `github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln`:
 
 ```go
 sc, ds, err := kiln.LoadModel("model.glb", kiln.ModelOptions{NormalizeSize: 2.0, StudioLighting: true})
@@ -133,9 +133,9 @@ img, stats, err := sess.Render(cam)
 
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`, returns structured `[]kiln.Diagnostic` findings, and keeps poses deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls.
 - `kiln.Check`, `kiln.Spec`, `kiln.Schema` and `kiln.Build` (with `context.Context`, draft quality and an optional bounded `CacheDir`) run the same authoring loop in-process as the CLI.
-- Sessions default to `kiln.DeviceAuto`, which renders on the GPU when the machine has one and the program links `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` (NSGo apps link one already); set `Device: kiln.DeviceCPU` for bit-exact pixels.
-- `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview` embeds any Kiln source in an NSGo interface with transparent compositing, rendering a still at rest and live frames while spinning or dragged (see `apps/kiln/examples/modelview`).
-- `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kilncli` lets a program that links Kiln serve as the `kiln` command, starting with `kilncli.Dispatch()` on the first line of `main`; the program links a GPU backend itself.
+- Sessions default to `kiln.DeviceAuto`, which renders on the GPU when the machine has one and the program links `import _ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"` (NSGo apps link one already); set `Device: kiln.DeviceCPU` for bit-exact pixels.
+- `github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/modelview` embeds any Kiln source in an NSGo interface with transparent compositing, rendering a still at rest and live frames while spinning or dragged (see `apps/kiln/examples/modelview`).
+- `github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kilncli` lets a program that links Kiln serve as the `kiln` command, starting with `kilncli.Dispatch()` on the first line of `main`; the program links a GPU backend itself.
 
 ## Documentation
 

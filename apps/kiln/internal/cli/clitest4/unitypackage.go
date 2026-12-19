@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/unitypackage"
 )
 
 // ReadUnityPackage decodes a package into its assets by path and checks what every package holds: a folder asset for each folder above an asset, and a .meta with a guid on each.

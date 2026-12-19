@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // Hair-card atlas limits and defaults. Tiles are equal-width columns, roots along the top edge and tips toward the bottom, so a card whose V runs root (0) to tip (1) maps straight onto a tile.

@@ -5,9 +5,9 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/previewipc"
 )
 
 // previewCommand hands an asset to the kiln-preview desktop window: kiln itself opens no window, so it asks a running kiln-preview over the per-user endpoint of previewipc, or launches one.

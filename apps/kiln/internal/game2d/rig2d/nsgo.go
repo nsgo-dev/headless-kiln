@@ -3,7 +3,7 @@ package rig2d
 import (
 	"github.com/nsgo-dev/nsgo-game/pkg/skeletal"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 )
 
 // NSGoSkel returns the NSGo Game skeletal rig (.skel.yaml) in its canonical form: the bones in setup pose in NSGo's screen convention (y down, radians clockwise, the root's head at the origin), one slot per part back to front on its slot bone, and each part as one weighted mesh attachment holding every region, its vertices in the slot bone's space and UVs on the part's frame of the TexturePackerJSON atlas. NSGo Game's meshes have no hull, so nothing is lost by keeping the regions together.

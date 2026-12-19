@@ -1,7 +1,7 @@
 package clispatial
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 )
 
 // clipLocomotion are the clip operations that generate locomotion transitions.

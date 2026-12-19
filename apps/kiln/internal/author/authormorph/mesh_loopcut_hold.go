@@ -3,7 +3,7 @@ package authormorph
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshchair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 )
 
 // lcHoldRing is one edge ring with its rungs oriented so the pa ends run along one rail chain and the pb ends along the other.

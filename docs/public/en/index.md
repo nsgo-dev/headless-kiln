@@ -51,7 +51,7 @@ img, stats, err := sess.Render(cam)
 - It never writes to `os.Stdout` or `os.Stderr` or calls `os.Exit`, and returns structured `[]kiln.Diagnostic` findings.
 - `kiln.Check`, `kiln.Spec`, `kiln.Schema` and `kiln.Build` run the CLI's authoring loop in-process, from disk or an `fs.FS`, with cancellation, draft quality, dependency tracking and an optional bounded cache.
 - Poses stay deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls.
-- Sessions render on the GPU when the machine has one and the program links a GPU backend with `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` (NSGo apps link one already), and on the CPU otherwise; set `Device: kiln.DeviceCPU` for bit-exact pixels.
+- Sessions render on the GPU when the machine has one and the program links a GPU backend with `import _ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"` (NSGo apps link one already), and on the CPU otherwise; set `Device: kiln.DeviceCPU` for bit-exact pixels.
 - [`pkg/kilncli`](../../../apps/kiln/pkg/kilncli) lets a program that links Kiln be the `kiln` command itself instead of shipping the executable, and carries the agent skill that teaches the workflow.
 
 ## The NSGo component

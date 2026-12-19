@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
 )
 
 // Tripo's browser sign-in is an RFC 8628 device authorization against the console's backend, not the API. It is undocumented: Tripo's public API docs do not list it, and the console serves it only behind a feature flag, answering 404 while it is off. Kiln follows the protocol its official CLI speaks (npm tripo-cli 0.11.6, dist/core/device-auth.js, MIT, github.com/vast-enterprise/Tripo-API-CLI): POST /cli/device/code with the key's name, then POST /cli/device/token with the device code until it is approved, denied or expired. Neither call carries a key. A pasted key (kiln tripo login -key) works whether or not the flag is on.

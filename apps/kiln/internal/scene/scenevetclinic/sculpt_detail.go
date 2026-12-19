@@ -3,9 +3,9 @@ package scenevetclinic
 import (
 	"fmt"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit2"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // SculptDetailDiagnostics warns, with sculpt-detail-undersampled on the layer's line, about every mesh detail layer whose wavelength is under 4 voxels or whose finest octave is under 2, which the grid aliases into blotches or loses. A repeated primitive's layer is reported once, for the first copy that undersamples it. The fix names the resolution that samples it.

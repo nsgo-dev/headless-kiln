@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 )
 
 // writeSheet writes a 480x200 turnaround sheet of three discs of radius 60 px centred at x 80, 240 and 400, y 100, with a row of label specks under each and a lone speck between the first two, on bg (transparent when bg's alpha is 0), and returns its path.

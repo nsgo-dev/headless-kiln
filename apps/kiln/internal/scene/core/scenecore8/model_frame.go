@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"path"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 )
 
 // WrapModelYAML is a one-object scene named name whose object id draws the model file base, slash-separated relative to the scene, in the default frame of its format.

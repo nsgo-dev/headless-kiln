@@ -3,7 +3,7 @@ package scenescatter
 import (
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 )
 
 // HairGroom is what a hair-card build traced, for a strand groom: each card's centreline from root to tip with the card's width at every point, and, when children grew from guide curves, those guides.

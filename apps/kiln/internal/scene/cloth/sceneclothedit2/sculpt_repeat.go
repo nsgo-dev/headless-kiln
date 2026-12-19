@@ -1,7 +1,7 @@
 package sceneclothedit2
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // label is field path p with its primitive's name, as labelSculptPath prints it.

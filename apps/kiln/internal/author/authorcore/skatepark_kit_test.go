@@ -2,7 +2,7 @@ package authorcore
 
 import (
 	"bytes"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"math"
 	"os"
 	"path/filepath"

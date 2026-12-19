@@ -16,8 +16,8 @@ import (
 
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritephysics"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/tileset"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritephysics"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/tileset"
 )
 
 // isoTileset is fullTileset drawn as iso tiles 32 wide and tall, their floor diamond 16 high along the bottom.

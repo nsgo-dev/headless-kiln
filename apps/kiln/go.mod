@@ -1,4 +1,4 @@
-module github.com/nsgo-dev/kiln-app/apps/kiln
+module github.com/nsgo-dev/headless-kiln/apps/kiln
 
 go 1.27.5
 

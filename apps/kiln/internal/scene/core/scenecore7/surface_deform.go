@@ -1,7 +1,7 @@
 package scenecore7
 
 import (
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 )
 
 // within calls f with every triangle whose bounds lie within r of p.

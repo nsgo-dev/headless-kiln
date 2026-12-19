@@ -3,7 +3,7 @@ package sceneclothedit2
 import (
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
 )
 
 // TestSculptPBRFieldValidation checks invalid AO/ORM YAML field values fail cleanly with field paths.

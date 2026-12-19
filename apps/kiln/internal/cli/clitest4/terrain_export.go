@@ -6,7 +6,7 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 )
 
 func DecodeExportPNG(t *testing.T, path string) image.Image {

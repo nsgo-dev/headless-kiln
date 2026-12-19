@@ -3,7 +3,7 @@ package authormeshcolorbake
 import (
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshbook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
 )
 
 // The triangle has the edge y = 1 of its box's y = 1 face; the ray starts on that face, runs parallel to it and meets the edge at t = 1.

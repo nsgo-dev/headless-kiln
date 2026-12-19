@@ -4,7 +4,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 )
 
 // qzPackQuats writes quaternions, renormalized, as normalized int16 and returns the largest angle in degrees between one and its stored value, or ok false for a zero quaternion.
