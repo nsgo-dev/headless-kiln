@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>frames</key>
+    <dict>
+        <key>hero_01</key>
+        <dict>
+            <key>aliases</key>
+            <array>
+                <string>hero_03</string>
+            </array>
+            <key>spriteOffset</key>
+            <string>{0,1}</string>
+            <key>spriteSize</key>
+            <string>{10,20}</string>
+            <key>spriteSourceSize</key>
+            <string>{16,24}</string>
+            <key>textureRect</key>
+            <string>{{3,3},{10,20}}</string>
+            <key>textureRotated</key>
+            <true/>
+        </dict>
+        <key>hero_02</key>
+        <dict>
+            <key>aliases</key>
+            <array/>
+            <key>spriteOffset</key>
+            <string>{-1,0}</string>
+            <key>spriteSize</key>
+            <string>{10,20}</string>
+            <key>spriteSourceSize</key>
+            <string>{16,24}</string>
+            <key>textureRect</key>
+            <string>{{3,3},{10,20}}</string>
+            <key>textureRotated</key>
+            <true/>
+        </dict>
+        <key>tile &amp; co</key>
+        <dict>
+            <key>aliases</key>
+            <array/>
+            <key>spriteOffset</key>
+            <string>{0,0}</string>
+            <key>spriteSize</key>
+            <string>{16,16}</string>
+            <key>spriteSourceSize</key>
+            <string>{16,16}</string>
+            <key>textureRect</key>
+            <string>{{27,3},{16,16}}</string>
+            <key>textureRotated</key>
+            <false/>
+        </dict>
+    </dict>
+    <key>metadata</key>
+    <dict>
+        <key>format</key>
+        <integer>3</integer>
+        <key>pixelFormat</key>
+        <string>RGBA8888</string>
+        <key>premultiplyAlpha</key>
+        <false/>
+        <key>realTextureFileName</key>
+        <string>hud@0.5x.png</string>
+        <key>size</key>
+        <string>{64,32}</string>
+        <key>textureFileName</key>
+        <string>hud@0.5x.png</string>
+    </dict>
+</dict>
+</plist>

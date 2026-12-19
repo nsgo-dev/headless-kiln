@@ -218,15 +218,23 @@ func PackSpriteAtlas(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) (*Sprit
 	return res, nil
 }
 
-// PackSpriteAtlasPages packs sprites as PackSpriteAtlas does, starting a new page whenever the rest no longer fit within MaxSize: each page holds the sprites, taken largest first, that MaxRects fits on a MaxSize page, and is then shrunk as a single atlas is. Aliases share their sprite's page.
+// PackSpriteAtlasPages packs sprites as PackSpriteAtlas does, starting a new page whenever the rest no longer fit within MaxSize: each page holds the sprites, taken largest first, that MaxRects fits on the largest page allowed (a power of two with Pow2), and is then shrunk as a single atlas is. Aliases share their sprite's page.
 func PackSpriteAtlasPages(inputs []SpriteAtlasInput, opts SpriteAtlasOptions) ([]*SpriteAtlasResult, error) {
 	items, maxSize, err := prepareSpriteAtlas(inputs, opts)
 	if err != nil {
 		return nil, err
 	}
+	// A power-of-two page is at most the largest power of two within MaxSize.
+	pageSize := maxSize
+	if opts.Pow2 {
+		pageSize = 1
+		for pageSize*2 <= maxSize {
+			pageSize *= 2
+		}
+	}
 	var pages []*SpriteAtlasResult
 	for len(items) > 0 {
-		placed, rest := maxRectsFill(items, maxSize+opts.Pad, maxSize+opts.Pad, opts.Rotate != SpriteRotateNone)
+		placed, rest := maxRectsFill(items, pageSize+opts.Pad, pageSize+opts.Pad, opts.Rotate != SpriteRotateNone)
 		if len(placed) == 0 {
 			return nil, fmt.Errorf("sprite %q does not fit within max-size %dx%d", items[0].name, maxSize, maxSize)
 		}

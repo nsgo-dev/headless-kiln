@@ -121,11 +121,20 @@ func encodeStarlingXML(res *SpriteAtlasResult, imageFile string) []byte {
 	return []byte(b.String())
 }
 
-// encodeCocos2dPlist writes a cocos2d plist in format 3: textureRect's size is the sprite's own even when textureRotated stores it turned clockwise, spriteOffset is the trimmed rectangle's centre from the untrimmed one's with y up, and an alias is listed in its sprite's aliases rather than as a frame.
+// encodeCocos2dPlist writes a cocos2d plist in format 3: textureRect's size is the sprite's own even when textureRotated stores it turned clockwise, and spriteOffset is the trimmed rectangle's centre from the untrimmed one's with y up.
 func encodeCocos2dPlist(res *SpriteAtlasResult, imageFile string) []byte {
-	aliases := make(map[string][]string)
+	// cocos2d draws an alias with its sprite's frame, offset included, so only an alias trimmed alike is listed as one; the others get a frame of their own over the shared rectangle.
+	byName := make(map[string]SpriteAtlasEntry, len(res.Entries))
 	for _, e := range res.Entries {
-		if e.AliasOf != "" {
+		byName[e.Name] = e
+	}
+	aliases := make(map[string][]string)
+	listed := func(e SpriteAtlasEntry) bool {
+		p, ok := byName[e.AliasOf]
+		return e.AliasOf != "" && ok && p.SpriteSourceSize == e.SpriteSourceSize && p.SourceSize == e.SourceSize
+	}
+	for _, e := range res.Entries {
+		if listed(e) {
 			aliases[e.AliasOf] = append(aliases[e.AliasOf], e.Name)
 		}
 	}
@@ -138,7 +147,7 @@ func encodeCocos2dPlist(res *SpriteAtlasResult, imageFile string) []byte {
 	b.WriteString("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
 	b.WriteString("<plist version=\"1.0\">\n<dict>\n    <key>frames</key>\n    <dict>\n")
 	for _, e := range res.Entries {
-		if e.AliasOf != "" {
+		if listed(e) {
 			continue
 		}
 		const in = "            "
