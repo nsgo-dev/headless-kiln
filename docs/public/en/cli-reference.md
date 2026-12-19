@@ -1208,6 +1208,8 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl>
 | `-o file` |  | output file (\`\*.ragdoll.yaml\` with \`-ragdoll\`, or \`.glb\` with \`-mode\`) |
 | `-out-dir directory` |  | output directory for -export |
 | `-ragdoll` |  | generate per-bone ragdoll colliders, mass distribution and anatomical joint limits for a rigged character |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<model name>) |
+| `-unitypackage file` |  | -export unity: also pack the Unity sidecar and its editor script, in an Editor folder, into this .unitypackage file |
 
 ## kiln navmesh
 
@@ -1234,6 +1236,8 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-no-merge` |  | keep raw walkable triangles instead of merging coplanar faces into convex polygons |
 | `-o file` |  | output navigation polygon and adjacency graph JSON file |
 | `-out-dir directory` |  | directory for the -engine files (default: the -o file's directory) |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o or input name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity navigation and its editor script into this .unitypackage file |
 
 ## kiln navcollide
 
@@ -1939,6 +1943,8 @@ kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json 
 | `-out-dir directory` |  | output directory (required) |
 | `-points x,y,z` |  | semicolon-separated x,y,z control points of a curve, or x,z or x,y,z of a road, instead of a file |
 | `-spline kind` | `catmull-rom` | with -from scene or camtrack, the kind: catmull-rom through the points or polyline between them |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity paths and their editor script into this .unitypackage file |
 | `-width metres` |  | path width in metres at points whose source has none (a road's default is kiln road's) |
 
 ## kiln water
@@ -2459,6 +2465,8 @@ kiln cardfit [flags]
 | `-per-frame` |  | fit one polygon per frame (the default) |
 | `-threshold fraction` | `0.02` | alpha fraction (0-1) a pixel must exceed to count as opaque |
 | `-union` |  | fit one polygon around the opaque pixels of every frame, for engines that use one shape for a whole sheet |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity cutout and KilnCardfit.cs into this .unitypackage file |
 | `-verts vertices` | `8` | most polygon vertices: 4, 6 or 8 (Unreal's SubUV cutouts take 4 or 8) |
 
 ## kiln noise
@@ -4382,6 +4390,8 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-spawns N` | `4` | initial spawn points per team N |
 | `-teams teams` | `2` | number of teams (1-8) |
 | `-tolerance fraction` | `0.1` | largest accepted spread of the teams' mean spawn path distance to the objectives, as a fraction of the largest |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity markers and their editor script into this .unitypackage file |
 
 ## kiln bush
 
@@ -4547,6 +4557,8 @@ kiln physprop [flags] <model.glb>
 | `-o model.glb` |  | output model.glb (default out/\<name>-physprop.glb), with \<name>.physprop.json beside it |
 | `-out-dir directory` |  | directory for the engine files (default: the output model's directory) |
 | `-pontoons int` |  | buoyancy sample points per body for -buoyancy, at most 64 (default 0: 4 to 8 from the waterplane's length over width) |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<output model name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity sidecar and its editor script, in an Editor folder, into this .unitypackage file |
 
 ## kiln acoustics
 
@@ -4568,6 +4580,8 @@ kiln acoustics [flags] <level.scene.yaml|model.glb>
 | `-max-portal-width metres` | `4` | widest doorway in metres; a wider opening joins two spaces into one room |
 | `-min-portal-width metres` | `0.6` | narrowest doorway in metres |
 | `-out-dir directory` | `out` | output directory for \<level>.acoustics.json, the acoustic mesh \<level>.acoustics.glb, the debug model \<level>.acoustics-debug.glb and the engine files |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<level name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity reverb zones and their editor script into this .unitypackage file |
 
 ## kiln soundscape
 
@@ -10089,6 +10103,8 @@ kiln spritephysics [flags]
 | `-ppu metre` | `100` | pixels per Box2D metre |
 | `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be solid |
 | `-tolerance pixels` | `1` | farthest pixels a simplified outline may stray from the traced one |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity shapes and KilnSpritePhysics.cs into this .unitypackage file |
 
 ## kiln rig2d
 
@@ -10114,6 +10130,8 @@ kiln rig2d [flags]
 | `-spacing pixels` |  | pixels between interior vertices and the longest outline edge (0: a sixteenth of the part's longer side, at least 4) |
 | `-threshold fraction` | `0.5` | alpha fraction (0-1) a pixel must exceed to be inside a mesh |
 | `-tolerance pixels` | `2` | farthest pixels a mesh outline may stray from the traced one |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<name>) |
+| `-unitypackage file` |  | -engine unity: also pack the atlas page, the Unity sidecar and KilnRig2D.cs into this .unitypackage file |
 
 ## kiln aseprite
 

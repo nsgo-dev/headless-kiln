@@ -164,6 +164,8 @@ kiln texsettings [flags] <model.glb|dir|sheet.png>...
 | `-shape shape` | `2d` | texture shape: 2d for the textures of models, or array:COLUMNSxROWS for .png or .jpg sheets of equal slices, cut row by row from the top left, that Unity and Godot import as a 2D texture array |
 | `-specular-aa` |  | turn on the engine's import-time specular anti-aliasing for each metallic-roughness texture with a normal map: Godot's roughness/mode and roughness/src\_normal (needs a project.godot above the textures), Unreal's composite texture (CompositeTexture, CompositeTextureMode); NSGo Game and Unity have none and get a note |
 | `-targets formats` | `desktop=bc7,mobile=astc4x4` | per-platform formats as name=format\[:maxSize\] pairs, names desktop and mobile, formats rgba8, bc1, bc3, bc7, etc2, etc2-rgba, astc4x4 or uastc |
+| `-unity-root folder` |  | -unitypackage: project folder the textures go in (default Assets/Kiln/\<first input name>) |
+| `-unitypackage file` |  | -engine unity: also pack the textures with their .meta into this .unitypackage file, in the folders they share below their common directory |
 
 ## kiln texatlas
 
@@ -209,6 +211,8 @@ kiln texarray [flags] [layer.png...]
 | `-o file` |  | output sheet file: .png (required); .ktx2 is refused because NSGo Game's KTX2 encoder and loader have no array layers |
 | `-out-dir directory` |  | directory to write the sheet and its settings into; -o is then a file name inside it |
 | `-srgb` |  | the layers are sRGB color (the default when the PNGs carry no linear tag) |
+| `-unity-root folder` |  | -unitypackage: project folder the sheet goes in (default Assets/Kiln/\<-o file name>) |
+| `-unitypackage file` |  | -engine unity: also pack the sheet with its .meta into this .unitypackage file |
 
 ## kiln texfilter
 
