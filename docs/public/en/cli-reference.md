@@ -1932,7 +1932,7 @@ kiln road [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift metres` | `0.03` | vertical lift above terrain in metres to prevent Z-fighting |
 | `-mode mode` | `road` | cross-section mode: road, path, river |
-| `-o .glb` |  | output .glb file (required) |
+| `-o .glb` |  | output .glb file (required), with the cross-section mask (R centre to edge, G curb and shoulder, A edge fade) in the \_ROAD\_MASK VEC4 attribute instead of COLOR\_0 |
 | `-points x,z` |  | semicolon-separated 2D x,z or 3D \`x,y,z\` Catmull-Rom control points (required) |
 | `-roughness roughness` |  | optional material roughness override in \[0,1\] (defaults per mode) |
 | `-segments N` |  | uniform arc-length segments N (0 auto-spaces every 0.5 m) |
@@ -1964,7 +1964,7 @@ kiln roadnet [flags] [network.yaml | network.json]
 | `-lane-width metres` | `3.5` | lane width in metres |
 | `-lanes N` | `1` | lanes per direction N, unless the network file or an edge sets them |
 | `-lift metres` | `0.03` | vertical lift above terrain in metres |
-| `-o .glb` |  | output .glb file (required) |
+| `-o .glb` |  | output .glb file (required), with the cross-section mask (R centre to edge, G curb and shoulder, A edge fade) in the \_ROAD\_MASK VEC4 attribute instead of COLOR\_0 |
 | `-points x,z` |  | a spline's semicolon-separated x,z or \`x,y,z\` control points, as kiln road reads them; repeat for each road, and roads are joined where they meet |
 | `-roughness roughness` | `0.85` | road material roughness in \[0,1\] |
 | `-roundabouts` |  | make every junction of three or more roads a roundabout |
