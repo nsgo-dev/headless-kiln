@@ -1877,6 +1877,18 @@ kiln lip face.glb -audio line.wav -text "Welcome to the tavern." -set visemes -e
 - `-set` picks which shapes to drive when a face carries both the Oculus visemes and ARKit's set.
 - A rig with a jaw joint, such as the `Jaw` that [`kiln rig -face-bones jaw`](#rigging-a-mesh) fits or any jaw [`kiln retargetmap`](cli-reference.md#kiln-retargetmap) maps, talks without mouth shapes: `-jaw auto` (the default) turns it in the same clip, from the same co-articulated viseme weights as the shapes, so the two peak together. An open vowel (`aa`) opens it to `-jaw-max` degrees (18), `oh` to 0.7 of that, `ou` and `ee` to 0.45, `ih` and most consonants to 0.15 to 0.4, and silence, m/b/p and f/v shut it. Beside viseme shapes, which already open the lips, the default opening is halved to 9 degrees. It turns about the joint's local axis that lowers the chin, which `-jaw-axis` can name; a clip of the same name that already turns the jaw is refused unless `-jaw on` replaces it, and `-jaw off` leaves the jaw alone.
 
+#### Localized dialogue and subtitles
+
+`-lang` reads `-text` (and `-subtitles`) in Japanese (`ja`), Korean (`ko`) or Mandarin pinyin (`zh`) instead of by English spelling rules, so localized voice-over gets its own mouth shapes. Japanese takes kana or Hepburn romaji, Korean takes Hangul, split into its jamo, and Mandarin takes pinyin with tone numbers, tone marks or neither, its syllables split where they run together. Kanji, hanja and Hanzi have no reading in the rules: a reading in braces after them replaces them, as in `漢字{かんじ}` or `你好{ni3 hao3}`. Without one, Japanese and Korean skip the characters and report `lip-unread-text`, while pinyin lines refuse them, since nothing else in the line is speakable.
+
+```sh
+kiln lip face.glb -lang ja -subtitles line-ja.vtt -set visemes -o out/face-line-ja.glb
+kiln lip face.glb -lang zh -text "你好{ni3 hao3}, huan1ying2!" -srt out/line-zh.srt -o out/face-line-zh.glb
+```
+
+- `-subtitles` takes a `.srt` or `.vtt` file in place of `-text`: each cue's visemes are spread over its time span, the mouth closing on its end and resting between cues. Cues must not overlap, and a cue with nothing speakable, such as `♪`, is skipped.
+- `-srt` and `-vtt` write the dialogue back as subtitles from whatever timed it, `-text`, `-audio` with `-text`, or `-subtitles`: a cue per phrase, from its first viseme to the next pause of at least 0.3 seconds, so sentences split and commas do not. Visemes with no words, from `-cues` without them or `-audio` alone, have nothing to write.
+
 #### Animation from music
 
 `kiln audiobake` keys a speaker cone, a music-reactive prop or a pulsing glow from a track. It analyses the `.wav` once and keys one `-signal`: `envelope`, the RMS loudness; `onset`, a pulse of 1 on the frame of each beat onset that falls to 10% over `-release`; or `low`, `mid` and `high`, the amplitude below `-low-hz` (250), up to `-high-hz` (4000) and above it. Each signal is 1 at its loudest in the track; `-gain` scales it before it is clamped to 0..1 and mapped onto `-min..-max`.
@@ -3244,6 +3256,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `cad-non-manifold` | cad | error | A `*.cad.yaml` part is not a closed manifold over vertices welded by position (boundary edges, non-manifold edges, or inconsistent half-edge orientation). The diagnostic points at the op that broke it, or at the part when its primitive, its `mesh` file (even after `repair`, which cannot split an edge shared by three faces or close a flat sheet) or the exported mesh is open; `watertight` in `-json` is then false. |
 | `cad-no-effect` | cad | warning | A `*.cad.yaml` op changed nothing: a `subtract` or `intersect` tool does not reach the part (tools sit in the part's local space), a `subtract` only touches it, a `bevel` selector matches no edge, or a `draft` selector no face. The fix names the tool or selector to move or widen. |
 | `cad-bevel-clamped` | cad | warning | A `bevel` with `clamp` (the default) applied a narrower width than asked, so two corners of an edge would not meet or a face fold. The message gives both widths; the fix is the applied width or less, or fewer short edges. |
+| `lip-unread-text` | anim | warning | `kiln lip -lang ja` or `ko` met characters it has no reading for, kanji, hanja or another script, and left them out of the visemes. The fix is a reading in braces after them, such as `漢字{かんじ}`. |
 | `localize-overflow` | build | error or warning | A `kiln localize` box's text does not fit at its minimum size: a word wider than the box, more lines than `maxLines`, or lines taller than the box. It is a warning when the box's `overflow` is `warn`. The fix is a larger box, a smaller minimum size, more lines or a shorter translation. |
 | `localize-missing-string` | build | error | A `kiln localize` string table has no text for a box's key in a locale, or only a fuzzy or empty one; the box is left blank. |
 | `localize-missing-glyph` | build | error | No font of the `kiln localize` chain has some runes of a locale's text, named with their scripts; they are left out. The fix is a `-font-fallback` that covers that script. |
