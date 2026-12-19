@@ -1,0 +1,42 @@
+[gd_resource type="SpriteFrames" load_steps=6 format=3]
+
+[ext_resource type="Texture2D" path="res://hud@0.5x.png" id="1_atlas"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1_hero_01"]
+atlas = ExtResource("1_atlas")
+region = Rect2(3, 3, 10, 20)
+margin = Rect2(3, 1, 6, 4)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2_hero_02"]
+atlas = ExtResource("1_atlas")
+region = Rect2(3, 3, 10, 20)
+margin = Rect2(2, 2, 6, 4)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3_hero_03"]
+atlas = ExtResource("1_atlas")
+region = Rect2(3, 3, 10, 20)
+margin = Rect2(3, 1, 6, 4)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4_tile___co"]
+atlas = ExtResource("1_atlas")
+region = Rect2(27, 3, 16, 16)
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1_hero_01")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2_hero_02")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3_hero_03")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4_tile___co")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]

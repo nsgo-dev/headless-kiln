@@ -90,3 +90,11 @@ func TestTwistDegWraps(t *testing.T) {
 		}
 	}
 }
+
+func TestCutoutSpineAtlasText(t *testing.T) {
+	rig := &CutoutRig{Image: "rig.png", Width: 64, Height: 32, Parts: []CutoutPart{{Name: "head", Region: [4]int{1, 2, 3, 4}}, {Name: "arm", Region: [4]int{5, 6, 7, 8}}}}
+	want := "rig.png\nsize:64,32\nfilter:Linear,Linear\nhead\nbounds:1,2,3,4\narm\nbounds:5,6,7,8\n"
+	if got := string(rig.SpineAtlas()); got != want {
+		t.Fatalf("SpineAtlas() = %q, want %q", got, want)
+	}
+}

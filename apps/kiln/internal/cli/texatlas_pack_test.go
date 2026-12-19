@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"image"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,5 +91,157 @@ func TestTexAtlasDefaultOutputsUnchanged(t *testing.T) {
 				t.Errorf("%s outputs = %q, want %q", tc.key, got, w)
 			}
 		})
+	}
+}
+
+func runTexAtlas(t *testing.T, in string, args ...string) (string, texatlasResult) {
+	t.Helper()
+	out := t.TempDir()
+	var stdout, stderr bytes.Buffer
+	full := append([]string{"texatlas", "-out-dir", out, "-name", "hud", "-json"}, args...)
+	if code := Run(append(full, in), strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texatlas %v exited %d: %s %s", args, code, stderr.String(), stdout.String())
+	}
+	var doc texatlasResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	return out, doc
+}
+
+func TestTexAtlasMultipackWritesPagesPerFormat(t *testing.T) {
+	// Two 48x48 sprites cannot share a 64x64 page.
+	in := t.TempDir()
+	writeTestSpritePNG(t, filepath.Join(in, "a.png"), 48, 48, 0, 0, 48, 48, color.NRGBA{R: 255, A: 255})
+	writeTestSpritePNG(t, filepath.Join(in, "b_1.png"), 48, 48, 0, 0, 48, 48, color.NRGBA{G: 255, A: 255})
+	for _, tc := range []struct {
+		format string
+		files  []string
+	}{
+		{"json", []string{"hud-0.json", "hud-0.png", "hud-1.json", "hud-1.png"}},
+		{"starling", []string{"hud-0.png", "hud-0.xml", "hud-1.png", "hud-1.xml"}},
+		{"libgdx", []string{"hud-0.png", "hud-1.png", "hud.atlas"}},
+		{"godot", []string{"hud-0.png", "hud-1.png", "hud.tres"}},
+	} {
+		t.Run(tc.format, func(t *testing.T) {
+			out, doc := runTexAtlas(t, in, "-format", tc.format, "-multipack", "-max-size", "64", "-pad", "0", "-extrude", "0")
+			var names []string
+			entries, err := os.ReadDir(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+			if !slices.Equal(names, tc.files) {
+				t.Fatalf("wrote %v, want %v", names, tc.files)
+			}
+			total := 0
+			for _, p := range doc.Pages {
+				total += p.Count
+			}
+			if len(doc.Pages) != 2 || total != 2 || doc.Count != 2 {
+				t.Fatalf("pages %d holding %d sprites, count %d", len(doc.Pages), total, doc.Count)
+			}
+			if tc.format == "json" {
+				for _, p := range doc.Pages {
+					data, err := os.ReadFile(p.MetaFile)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if _, err := media.SpriteFrameRects(data, p.Width, p.Height); err != nil {
+						t.Fatalf("page %d is not readable: %v", p.Page, err)
+					}
+				}
+			}
+			if tc.format == "libgdx" {
+				data, err := os.ReadFile(filepath.Join(out, "hud.atlas"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.HasPrefix(string(data), "hud-0.png\n") || !strings.Contains(string(data), "\n\nhud-1.png\n") {
+					t.Fatalf("atlas does not list both pages:\n%s", data)
+				}
+			}
+		})
+	}
+}
+
+func TestTexAtlasScalesKeepRectsConsistent(t *testing.T) {
+	in := writeTexAtlasFixture(t)
+	out, doc := runTexAtlas(t, in, "-format", "phaser", "-scales", "1,0.5")
+	for _, f := range []string{"hud@1x.png", "hud@1x.json", "hud@0.5x.png", "hud@0.5x.json"} {
+		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(doc.Pages) != 2 || doc.Pages[0].Scale != 1 || doc.Pages[1].Scale != 0.5 {
+		t.Fatalf("pages %+v", doc.Pages)
+	}
+	full := map[string]media.SpriteAtlasEntry{}
+	for _, e := range doc.Pages[0].Sprites {
+		full[e.Name] = e
+	}
+	near := func(got int, want float64) bool { return math.Abs(float64(got)-want) <= 1 }
+	for _, e := range doc.Pages[1].Sprites {
+		f := full[e.Name]
+		if e.SourceSize.W != int(math.Round(float64(f.SourceSize.W)*0.5)) || e.SourceSize.H != int(math.Round(float64(f.SourceSize.H)*0.5)) {
+			t.Fatalf("%s source %v at 0.5x, want half of %v", e.Name, e.SourceSize, f.SourceSize)
+		}
+		ss, fs := e.SpriteSourceSize, f.SpriteSourceSize
+		if !near(ss.X, float64(fs.X)*0.5) || !near(ss.Y, float64(fs.Y)*0.5) || !near(ss.X+ss.W, float64(fs.X+fs.W)*0.5) || !near(ss.Y+ss.H, float64(fs.Y+fs.H)*0.5) {
+			t.Fatalf("%s trim %v at 0.5x, want about half of %v", e.Name, ss, fs)
+		}
+		if e.Frame.W != ss.W || e.Frame.H != ss.H || ss.X+ss.W > e.SourceSize.W || ss.Y+ss.H > e.SourceSize.H {
+			t.Fatalf("%s frame %v outside its trim %v in %v", e.Name, e.Frame, ss, e.SourceSize)
+		}
+	}
+	meta, err := os.ReadFile(filepath.Join(out, "hud@0.5x.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(meta), `"scale": "0.5"`) {
+		t.Fatalf("phaser meta does not record the scale:\n%s", meta)
+	}
+}
+
+func TestTexAtlasRotateAndAliasThroughReaders(t *testing.T) {
+	in := writeTexAtlasFixture(t)
+	src, err := os.ReadFile(filepath.Join(in, "bar_h.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(in, "bar_h_copy.png"), src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, doc := runTexAtlas(t, in, "-format", "phaser", "-rotate", "-alias", "-pow2=false")
+	if doc.Rotated == 0 || doc.Aliases != 1 || doc.Count != 7 {
+		t.Fatalf("rotated %d aliases %d count %d", doc.Rotated, doc.Aliases, doc.Count)
+	}
+	sheet, meta := filepath.Join(out, "hud.png"), filepath.Join(out, "hud.json")
+
+	data, err := os.ReadFile(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames, err := media.SpriteAtlasFrames(data, doc.Width, doc.Height)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frames) != 6 || !slices.ContainsFunc(frames, func(f media.SpriteAtlasFrame) bool { return f.Rotated }) {
+		t.Fatalf("read %d frames, rotated among them: %+v", len(frames), frames)
+	}
+	if code, stdout, stderr := runCapture(t, "texspritelight", "-in", sheet, "-atlas", meta, "-out-dir", filepath.Join(out, "lit")); code == ExitOK || !strings.Contains(stdout+stderr, "rotated") {
+		t.Fatalf("texspritelight lit a rotated sheet: %d %s %s", code, stdout, stderr)
+	}
+	if code, stdout, stderr := runCapture(t, "spritephysics", "-in", sheet, "-atlas", meta, "-o", filepath.Join(out, "phys.json")); code != ExitUsage || !strings.Contains(stdout+stderr, "rotated") {
+		t.Fatalf("spritephysics traced a rotated sheet: %d %s %s", code, stdout, stderr)
+	}
+
+	for _, format := range []string{"godot", "unity"} {
+		var stdout, stderr bytes.Buffer
+		if code := Run([]string{"texatlas", "-out-dir", t.TempDir(), "-format", format, "-rotate", in}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("-rotate with %s exited %d", format, code)
+		}
 	}
 }

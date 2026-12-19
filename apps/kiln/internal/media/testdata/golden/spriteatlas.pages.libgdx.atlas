@@ -1,0 +1,27 @@
+hud-0.png
+size:64,32
+filter:Linear,Linear
+hero
+bounds:3,3,10,20
+offsets:3,3,16,24
+rotate:90
+index:1
+hero
+bounds:3,3,10,20
+offsets:2,2,16,24
+rotate:90
+index:2
+hero
+bounds:3,3,10,20
+offsets:3,3,16,24
+rotate:90
+index:3
+tile & co
+bounds:27,3,16,16
+
+hud-1.png
+size:64,32
+filter:Linear,Linear
+tile
+bounds:27,3,16,16
+index:7
