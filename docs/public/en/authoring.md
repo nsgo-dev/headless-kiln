@@ -2591,6 +2591,7 @@ Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a
 glTF viewers and engines multiply `COLOR_0` into the base colour, so generators that bake a mask for a game shader write it to an underscore-prefixed four-float vertex attribute instead, which loaders that do not know it ignore; `-json` names it in `stats.maskAttribute`.
 
 - `kiln waterbody` writes `_WATER_MASK` on every part: R foam, G depth from 0 shallow to 1 deep, B flow speed and A edge fade on the water, and R 0, G depth below the surface, B wetness and A 1 on the riverbed or basin. The flow direction stays in `TEXCOORD_1`.
+- `kiln water` writes `_WAVE_MASK`: R the height across the mesh from 0 to 1, G the Jacobian foam and crest mask, B the slope and A 1.
 
 ### Pivot Painter textures
 

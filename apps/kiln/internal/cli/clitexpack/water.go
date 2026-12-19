@@ -17,8 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 )
 
-// waterCommand generates a Gerstner wave water mesh with analytical normals, tangents and
-// Jacobian foam vertex colors, and/or seamless tileable wave normal, caustics and 2D flow maps.
+// WaterCommand generates a Gerstner wave water mesh with analytical normals, tangents and a height, Jacobian foam and slope mask in the sceneterraingen.WaveMaskAttribute vertex attribute (not COLOR_0), and/or seamless tileable wave normal, caustics and 2D flow maps.
 var WaterCommand = &cliassemble2.Command{
 	Name:    "water",
 	Summary: "Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps",
@@ -67,7 +66,7 @@ func defineWater(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultWaterSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 64 or 64x32)")
 	fs.StringVar(&resStr, "res", strconv.Itoa(sceneterraingen.DefaultWaterRes), fmt.Sprintf("mesh grid vertex resolution `N` or `NxN` (%d-%d per axis)", sceneterraingen.MinWaterRes, sceneterraingen.MaxWaterRes))
 	fs.Float64Var(&uvScale, "uv-scale", sceneterraingen.DefaultWaterUVScale, "UV0 repeat `factor` across the water mesh (> 0)")
-	fs.StringVar(&out, "o", "", "optional output `.glb` Gerstner water mesh file")
+	fs.StringVar(&out, "o", "", "optional output `.glb` Gerstner water mesh file, with the wave mask (R height, G foam and crest, B slope) in the "+sceneterraingen.WaveMaskAttribute+" VEC4 attribute instead of COLOR_0")
 	fs.StringVar(&normalOut, "normal-out", "", "optional output seamless tileable tangent-space wave normal `.png`")
 	fs.StringVar(&causticsOut, "caustics-out", "", "optional output seamless tileable Voronoi-ridge caustics `.png`")
 	fs.StringVar(&flowmapOut, "flowmap-out", "", "optional output 2D flow-map `.png` (R=flowX*0.5+0.5, G=flowY*0.5+0.5, B=speed)")
