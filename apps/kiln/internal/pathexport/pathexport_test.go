@@ -15,7 +15,10 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 var update = flag.Bool("update", false, "rewrite the engine goldens in testdata")
@@ -30,7 +33,7 @@ func near3(t *testing.T, what string, got, want [3]float64, tol float64) {
 func f64(v float64) *float64 { return &v }
 
 // curvePoints is an uneven open 3D curve, so the centripetal knot spacing matters.
-var curvePoints = []scene.CurveControlPoint{
+var curvePoints = []scenescatter.CurveControlPoint{
 	{Pos: [3]float64{0, 0, 0}},
 	{Pos: [3]float64{2, 0.5, 0.3}, TiltDeg: 20},
 	{Pos: [3]float64{2.5, 1, 3}},
@@ -39,9 +42,9 @@ var curvePoints = []scene.CurveControlPoint{
 }
 
 // samePath checks that the path's Bezier segments pass through kiln curve's samples at the same parameter: each span of segs samples is one segment.
-func samePath(t *testing.T, p Path, spec scene.CurveMeshSpec, tol float64) {
+func samePath(t *testing.T, p Path, spec scenescatter.CurveMeshSpec, tol float64) {
 	t.Helper()
-	samples, err := scene.SampleCurve(spec)
+	samples, err := scenescatter.SampleCurve(spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +62,7 @@ func samePath(t *testing.T, p Path, spec scene.CurveMeshSpec, tol float64) {
 
 func TestCatmullRomHandlesReproduceKilnCurve(t *testing.T) {
 	for _, closed := range []bool{false, true} {
-		spec := scene.CurveMeshSpec{Name: "rail", Spline: scene.CurveSplineCatmullRom, Segments: 12, Closed: closed, Points: curvePoints}
+		spec := scenescatter.CurveMeshSpec{Name: "rail", Spline: scenescatter.CurveSplineCatmullRom, Segments: 12, Closed: closed, Points: curvePoints}
 		p, err := FromCurve(spec)
 		if err != nil {
 			t.Fatal(err)
@@ -79,9 +82,9 @@ func TestCatmullRomHandlesReproduceKilnCurve(t *testing.T) {
 }
 
 func TestBezierHandlesReproduceKilnCurve(t *testing.T) {
-	pts := append([]scene.CurveControlPoint(nil), curvePoints...)
+	pts := append([]scenescatter.CurveControlPoint(nil), curvePoints...)
 	pts[2].HandleOut = &[3]float64{3.5, 2, 3.2}
-	spec := scene.CurveMeshSpec{Spline: scene.CurveSplineBezier, Segments: 10, Points: pts}
+	spec := scenescatter.CurveMeshSpec{Spline: scenescatter.CurveSplineBezier, Segments: 10, Points: pts}
 	p, err := FromCurve(spec)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +96,7 @@ func TestBezierHandlesReproduceKilnCurve(t *testing.T) {
 }
 
 func TestPolylineIsLinear(t *testing.T) {
-	spec := scene.CurveMeshSpec{Spline: scene.CurveSplinePolyline, Points: curvePoints}
+	spec := scenescatter.CurveMeshSpec{Spline: scenescatter.CurveSplinePolyline, Points: curvePoints}
 	p, err := FromCurve(spec)
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +112,7 @@ func TestPolylineIsLinear(t *testing.T) {
 
 // TestSampledCurveWithinTolerance: a NURBS curve, which no Bezier through its control points follows, becomes a Catmull-Rom spline through its samples that stays within two millimetres of the curve sampled sixteen times as finely.
 func TestSampledCurveWithinTolerance(t *testing.T) {
-	spec := scene.CurveMeshSpec{Spline: scene.CurveSplineNURBS, Segments: 16, Points: curvePoints}
+	spec := scenescatter.CurveMeshSpec{Spline: scenescatter.CurveSplineNURBS, Segments: 16, Points: curvePoints}
 	p, err := FromCurve(spec)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +122,7 @@ func TestSampledCurveWithinTolerance(t *testing.T) {
 	}
 	fine := spec
 	fine.Segments = 256
-	samples, err := scene.SampleCurve(fine)
+	samples, err := scenescatter.SampleCurve(fine)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +146,7 @@ func TestSampledCurveWithinTolerance(t *testing.T) {
 }
 
 func TestCurveCarriesFramesAndScale(t *testing.T) {
-	spec := scene.CurveMeshSpec{Spline: scene.CurveSplineCatmullRom, Profile: scene.CurveProfileRect, Width: 0.5, Points: []scene.CurveControlPoint{
+	spec := scenescatter.CurveMeshSpec{Spline: scenescatter.CurveSplineCatmullRom, Profile: scenescatter.CurveProfileRect, Width: 0.5, Points: []scenescatter.CurveControlPoint{
 		{Pos: [3]float64{0, 0, 0}, TiltDeg: 90, Radius: f64(2)},
 		{Pos: [3]float64{1, 0, 0}, TiltDeg: 90, Radius: f64(2)},
 		{Pos: [3]float64{2, 0, 0}, TiltDeg: 90, Radius: f64(2)},
@@ -203,7 +206,7 @@ func TestClosedLoopTilts(t *testing.T) {
 // TestNSGoTiltsRollTheRuntimeFrame builds NSGo Game's own camera.Path3D from the exported points and checks its frame's up at each point is the path's up.
 func TestNSGoTiltsRollTheRuntimeFrame(t *testing.T) {
 	for _, closed := range []bool{false, true} {
-		spec := scene.CurveMeshSpec{Spline: scene.CurveSplineCatmullRom, Closed: closed, TwistDeg: 40, Points: curvePoints}
+		spec := scenescatter.CurveMeshSpec{Spline: scenescatter.CurveSplineCatmullRom, Closed: closed, TwistDeg: 40, Points: curvePoints}
 		p, err := FromCurve(spec)
 		if err != nil {
 			t.Fatal(err)
@@ -236,7 +239,7 @@ func v32(v [3]float64) math3d.Vec3 {
 
 // TestGodotTiltsAgreeWithItsFrame: the frame godotTilts carries, rolled by the tilt, gives each point's up; on a twisted closed curve the loop correction keeps the first and repeated last tilt the same roll.
 func TestGodotTiltsAgreeWithItsFrame(t *testing.T) {
-	spec := scene.CurveMeshSpec{Spline: scene.CurveSplineCatmullRom, Closed: true, TwistDeg: 0, Points: curvePoints}
+	spec := scenescatter.CurveMeshSpec{Spline: scenescatter.CurveSplineCatmullRom, Closed: true, TwistDeg: 0, Points: curvePoints}
 	p, err := FromCurve(spec)
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +320,7 @@ func TestEngineAxesAndUnits(t *testing.T) {
 
 // TestUnrealTangentsReproduceTheCurve evaluates Unreal's Hermite segment (FMath::CubicInterp) from the exported tangents and checks it lands on the Bezier mapped into Unreal's frame.
 func TestUnrealTangentsReproduceTheCurve(t *testing.T) {
-	spec := scene.CurveMeshSpec{Spline: scene.CurveSplineCatmullRom, Points: curvePoints}
+	spec := scenescatter.CurveMeshSpec{Spline: scenescatter.CurveSplineCatmullRom, Points: curvePoints}
 	p, err := FromCurve(spec)
 	if err != nil {
 		t.Fatal(err)
@@ -363,7 +366,7 @@ func TestUnityKnotsRoundTrip(t *testing.T) {
 }
 
 func TestSourcesRoundTrip(t *testing.T) {
-	track := scene.TrackWaypointsFile{Closed: true, Layout: "oval", Waypoints: []scene.TrackWaypoint{
+	track := scenespline.TrackWaypointsFile{Closed: true, Layout: "oval", Waypoints: []scenespline.TrackWaypoint{
 		{Position: [3]float64{0, 0, 0}, Up: [3]float64{0, 1, 0}, Width: 12, SuggestedSpeedFraction: 1, IsCheckpoint: true},
 		{Position: [3]float64{10, 0, 0}, Up: [3]float64{0, 0.9, 0.1}, Width: 12, SuggestedSpeedFraction: 0.5, BankDeg: 6},
 		{Position: [3]float64{10, 0, 10}, Up: [3]float64{0, 1, 0}, Width: 12, SuggestedSpeedFraction: 0.7},
@@ -373,9 +376,9 @@ func TestSourcesRoundTrip(t *testing.T) {
 		t.Fatalf("track path %+v", tp)
 	}
 
-	patrol := scene.TacticalAIData{
-		Waypoints: []scene.PatrolWaypoint{{ID: 0, Position: [3]float64{0, 0, 0}}, {ID: 1, Position: [3]float64{4, 0, 0}}, {ID: 2, Position: [3]float64{4, 0, 4}}, {ID: 3, Position: [3]float64{0, 0, 4}}},
-		PatrolRoutes: []scene.PatrolRoute{
+	patrol := scenelighting.TacticalAIData{
+		Waypoints: []scenelighting.PatrolWaypoint{{ID: 0, Position: [3]float64{0, 0, 0}}, {ID: 1, Position: [3]float64{4, 0, 0}}, {ID: 2, Position: [3]float64{4, 0, 4}}, {ID: 3, Position: [3]float64{0, 0, 4}}},
+		PatrolRoutes: []scenelighting.PatrolRoute{
 			{ID: 0, RegionID: 2, Waypoints: []int{0, 1, 2, 3, 0}, Closed: true},
 			{ID: 1, RegionID: 2, Waypoints: []int{1, 2}},
 		},
@@ -388,12 +391,12 @@ func TestSourcesRoundTrip(t *testing.T) {
 		t.Fatalf("patrol paths %+v", pp)
 	}
 
-	graph := scene.RoadLaneGraph{
-		Lanes: []scene.RoadLane{
-			{ID: "e0_f0", Edge: "e0", Direction: "forward", From: "n0", To: "n1", Width: 3.5, Waypoints: []scene.RoadLaneWaypoint{{Position: [3]float64{0, 0, 0}}, {Position: [3]float64{5, 0, 0}}, {Position: [3]float64{10, 0, 1}}}},
+	graph := scenevertex.RoadLaneGraph{
+		Lanes: []scenevertex.RoadLane{
+			{ID: "e0_f0", Edge: "e0", Direction: "forward", From: "n0", To: "n1", Width: 3.5, Waypoints: []scenevertex.RoadLaneWaypoint{{Position: [3]float64{0, 0, 0}}, {Position: [3]float64{5, 0, 0}}, {Position: [3]float64{10, 0, 1}}}},
 		},
-		Connections: []scene.RoadLaneConnection{
-			{Index: 0, Node: "n1", From: "e0_f0", To: "e1_f0", Turn: "left", Waypoints: []scene.RoadLaneWaypoint{{Position: [3]float64{10, 0, 1}}, {Position: [3]float64{11, 0, 3}}}},
+		Connections: []scenevertex.RoadLaneConnection{
+			{Index: 0, Node: "n1", From: "e0_f0", To: "e1_f0", Turn: "left", Waypoints: []scenevertex.RoadLaneWaypoint{{Position: [3]float64{10, 0, 1}}, {Position: [3]float64{11, 0, 3}}}},
 		},
 	}
 	gp := FromLaneGraph(graph)

@@ -428,23 +428,23 @@ type CurveFrames struct {
 
 // SampleCurveFrames evaluates spec's spline and its Bishop frames; Spec is spec with its defaults filled in.
 func SampleCurveFrames(spec CurveMeshSpec) (CurveFrames, error) {
-	norm, err := normalizeCurveSpec(spec)
+	norm, err := NormalizeCurveSpec(spec)
 	if err != nil {
 		return CurveFrames{}, err
 	}
-	samples, err := sampleCurveSpline(norm)
+	samples, err := SampleCurveSpline(norm)
 	if err != nil {
 		return CurveFrames{}, err
 	}
-	total := samples[len(samples)-1].arcLen
+	total := samples[len(samples)-1].ArcLen
 	if total <= 1e-9 || math.IsNaN(total) || math.IsInf(total, 0) {
 		return CurveFrames{}, errors.New("scene: curve has zero arc length")
 	}
-	frames := computeBishopFrames(samples, norm.Closed, norm.TwistDeg, total)
-	scaleAt := curveScaleFunc(norm)
+	frames := ComputeBishopFrames(samples, norm.Closed, norm.TwistDeg, total)
+	scaleAt := CurveScaleFunc(norm)
 	out := CurveFrames{Spec: norm, Samples: make([]CurveFrameSample, len(samples))}
 	for i, s := range samples {
-		out.Samples[i] = CurveFrameSample{Pos: s.pos, Tangent: frames[i].tangent, Up: frames[i].up, Scale: s.radius * scaleAt(s.arcLen/total), ArcLen: s.arcLen}
+		out.Samples[i] = CurveFrameSample{Pos: s.Pos, Tangent: frames[i].Tangent, Up: frames[i].Up, Scale: s.Radius * scaleAt(s.ArcLen/total), ArcLen: s.ArcLen}
 	}
 	if norm.Spline != CurveSplineNURBS {
 		out.Controls = make([]int, len(norm.Points))

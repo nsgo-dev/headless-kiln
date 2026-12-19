@@ -9,7 +9,10 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/cutscene"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenespline"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenevertex"
 )
 
 // Sources are the kinds of input FromX reads, in the order -from lists them.
@@ -40,15 +43,15 @@ func dropSeam(pos [][3]float64) ([][3]float64, bool) {
 }
 
 // FromCurve is the path of a kiln curve spec, rolled and scaled as kiln curve sweeps its profile: a Catmull-Rom, Bezier or polyline curve keeps its control points with their exact handles; a NURBS curve, or one with sag, which a cubic Bezier through the control points cannot follow, becomes a Catmull-Rom spline through the curve's samples.
-func FromCurve(spec scene.CurveMeshSpec) (Path, error) {
-	fr, err := scene.SampleCurveFrames(spec)
+func FromCurve(spec scenescatter.CurveMeshSpec) (Path, error) {
+	fr, err := scenescatter.SampleCurveFrames(spec)
 	if err != nil {
 		return Path{}, err
 	}
 	norm := fr.Spec
 	width := curveProfileWidth(norm)
 	p := Path{Name: norm.Name, Closed: norm.Closed, Attrs: map[string]string{"spline": norm.Spline}}
-	frame := func(pt *Point, s scene.CurveFrameSample) {
+	frame := func(pt *Point, s scenescatter.CurveFrameSample) {
 		pt.Up = s.Up
 		pt.Scale = s.Scale
 		pt.Width = width * s.Scale
@@ -62,7 +65,7 @@ func FromCurve(spec scene.CurveMeshSpec) (Path, error) {
 		for i, s := range samples {
 			pos[i] = s.Pos
 		}
-		p.Points = withHandles(pos, norm.Closed, norm.Spline == scene.CurveSplinePolyline)
+		p.Points = withHandles(pos, norm.Closed, norm.Spline == scenescatter.CurveSplinePolyline)
 		for i, s := range samples {
 			frame(&p.Points[i], s)
 		}
@@ -74,14 +77,14 @@ func FromCurve(spec scene.CurveMeshSpec) (Path, error) {
 		pos[i] = cp.Pos
 	}
 	switch norm.Spline {
-	case scene.CurveSplineBezier:
-		in, out := scene.CurveBezierHandles(norm.Points, norm.Closed)
+	case scenescatter.CurveSplineBezier:
+		in, out := scenescatter.CurveBezierHandles(norm.Points, norm.Closed)
 		p.Points = make([]Point, len(pos))
 		for i := range pos {
 			p.Points[i] = Point{Pos: pos[i], In: sub(in[i], pos[i]), Out: sub(out[i], pos[i])}
 		}
 	default:
-		p.Points = withHandles(pos, norm.Closed, norm.Spline == scene.CurveSplinePolyline)
+		p.Points = withHandles(pos, norm.Closed, norm.Spline == scenescatter.CurveSplinePolyline)
 	}
 	for i, si := range fr.Controls {
 		frame(&p.Points[i], fr.Samples[si])
@@ -90,11 +93,11 @@ func FromCurve(spec scene.CurveMeshSpec) (Path, error) {
 }
 
 // curveProfileWidth is the width of a curve's cross-section at scale 1: a circle's diameter, a rect's or ribbon's width, a custom profile's extent across.
-func curveProfileWidth(spec scene.CurveMeshSpec) float64 {
+func curveProfileWidth(spec scenescatter.CurveMeshSpec) float64 {
 	switch spec.Profile {
-	case scene.CurveProfileCircle:
+	case scenescatter.CurveProfileCircle:
 		return 2 * spec.Radius
-	case scene.CurveProfileCustom:
+	case scenescatter.CurveProfileCustom:
 		lo, hi := math.Inf(1), math.Inf(-1)
 		for _, p := range spec.ProfilePoints {
 			lo, hi = min(lo, p[0]), max(hi, p[0])
@@ -114,7 +117,7 @@ func FromRoad(name string, pos [][3]float64, closed bool, width float64) Path {
 }
 
 // FromTrack is a kiln track's racing line through its -waypoints, banked with each waypoint's up, with its width, suggested speed (a fraction of the top speed), bank and checkpoints.
-func FromTrack(name string, f scene.TrackWaypointsFile) Path {
+func FromTrack(name string, f scenespline.TrackWaypointsFile) Path {
 	pos := make([][3]float64, len(f.Waypoints))
 	for i, w := range f.Waypoints {
 		pos[i] = w.Position
@@ -130,8 +133,8 @@ func FromTrack(name string, f scene.TrackWaypointsFile) Path {
 }
 
 // FromPatrol is each kiln patrol route, straight from waypoint to waypoint as the patrol graph's edges run, with each point's waypoint id.
-func FromPatrol(d scene.TacticalAIData) ([]Path, error) {
-	byID := make(map[int]scene.PatrolWaypoint, len(d.Waypoints))
+func FromPatrol(d scenelighting.TacticalAIData) ([]Path, error) {
+	byID := make(map[int]scenelighting.PatrolWaypoint, len(d.Waypoints))
 	for _, w := range d.Waypoints {
 		byID[w.ID] = w
 	}
@@ -163,10 +166,10 @@ func FromPatrol(d scene.TacticalAIData) ([]Path, error) {
 }
 
 // FromLaneGraph is every lane of a kiln roadnet -lane-graph in its driving direction, then every connection through a junction, each a Catmull-Rom spline through its centre-line waypoints, with the lane's width and the graph's ids.
-func FromLaneGraph(g scene.RoadLaneGraph) []Path {
+func FromLaneGraph(g scenevertex.RoadLaneGraph) []Path {
 	widths := make(map[string]float64, len(g.Lanes))
 	var paths []Path
-	line := func(name string, wps []scene.RoadLaneWaypoint, width float64, attrs map[string]string) {
+	line := func(name string, wps []scenevertex.RoadLaneWaypoint, width float64, attrs map[string]string) {
 		pos := make([][3]float64, 0, len(wps))
 		for _, w := range wps {
 			if len(pos) == 0 || length(sub(w.Position, pos[len(pos)-1])) > 1e-9 {
