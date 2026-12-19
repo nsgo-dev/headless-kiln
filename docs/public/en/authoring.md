@@ -2338,7 +2338,7 @@ kiln rigidbody shards.glb -ground -ground-surface concrete -contact-events -even
 - An event's payload is the surface pair (`wood|concrete`) and its float the approach speed in m/s, the two things a sound bank picks by, and Unity receives those two. Its data adds both bodies, the impulse, the contact point and the normal for Unreal, Godot and `kiln clip events`.
 - A body's surface is a bodies rule's `surface`, else the `kiln surfacetype` tag most of its triangles carry, else `default`.
 - Only begins at `-contact-min-speed` or faster count, so bodies resting or settling stay quiet. A pair's begins within `-contact-window` of its last one fold into that event, which keeps the hardest speed, so a rattling or bouncing shard fires once. A frame keeps its fastest `-contact-max-per-frame` new events. The `-json` report lists every event with what each rule left out.
-- A passive `shape: mesh` body makes no events, since NSGo Game reports contacts only between bodies; give it a convex or box shape to hear it.
+- A passive `shape: mesh` body makes no events, since NSGo Game reports contacts only between bodies ([nsgo-game#4107](https://github.com/nsgo-dev/nsgo-game/issues/4107)); give it a convex or box shape to hear it.
 
 ### Game import sidecars
 
