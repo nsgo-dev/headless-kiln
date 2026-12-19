@@ -476,6 +476,30 @@ func TestDecodeTIFFWithoutGeoKeys(t *testing.T) {
 	}
 }
 
+// TestIsImageTIFF: an untagged TIFF of unsigned 8- or 16-bit samples, or of several bands, is a plain image; float, signed or 32-bit samples and any GeoTIFF are elevation grids.
+func TestIsImageTIFF(t *testing.T) {
+	plain := func(sf, bits uint16, geo bool) []byte {
+		return tiffImage{order: binary.LittleEndian, cols: 3, rows: 2, rowsPerStrip: 2, sampleFormat: sf, bits: bits, plain: !geo, sample: func(x, y int) float64 { return float64(x) }}.encode()
+	}
+	for _, c := range []struct {
+		name string
+		data []byte
+		want bool
+	}{
+		{"uint16 untagged", plain(1, 16, false), true},
+		{"uint8 untagged", plain(1, 8, false), true},
+		{"uint16 GeoTIFF", plain(1, 16, true), false},
+		{"uint32 untagged", plain(1, 32, false), false},
+		{"int16 untagged", plain(2, 16, false), false},
+		{"float32 untagged", plain(3, 32, false), false},
+		{"not a TIFF", []byte("PNG not a tiff"), false},
+	} {
+		if got := IsImageTIFF(c.data); got != c.want {
+			t.Errorf("%s: IsImageTIFF = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestDecodeGeoTIFFRejects(t *testing.T) {
 	base := tiffImage{order: binary.LittleEndian, cols: 4, rows: 4, rowsPerStrip: 4, sampleFormat: 3, bits: 32, sample: ramp}
 	good := base.encode()

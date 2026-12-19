@@ -76,7 +76,25 @@ type tiffFile struct {
 	fields map[uint16]tiffField
 }
 
-func decodeGeoTIFF(data []byte, limit int) (*Grid, error) {
+// IsImageTIFF reports whether a TIFF is a plain image rather than an elevation grid: it has no GeoTIFF keys, and either more than one sample per pixel or unsigned 8- or 16-bit samples, which an image decoder such as golang.org/x/image/tiff reads the way it reads a PNG. A file this package cannot parse is not one.
+func IsImageTIFF(data []byte) bool {
+	f, err := openTIFF(data)
+	if err != nil {
+		return false
+	}
+	if _, geo := f.fields[tagGeoKeyDirectory]; geo {
+		return false
+	}
+	if spp, err := f.uint(tagSamplesPerPixel, 1); err != nil || spp != 1 {
+		return err == nil
+	}
+	bps, err1 := f.uint(tagBitsPerSample, 1)
+	sf, err2 := f.uint(tagSampleFormat, 1)
+	return err1 == nil && err2 == nil && sf == 1 && (bps == 8 || bps == 16)
+}
+
+// openTIFF reads a classic TIFF's byte order and first IFD.
+func openTIFF(data []byte) (*tiffFile, error) {
 	if len(data) < 8 {
 		return nil, errors.New("not a TIFF file")
 	}
@@ -92,6 +110,14 @@ func decodeGeoTIFF(data []byte, limit int) (*Grid, error) {
 		return nil, errors.New("not a TIFF file")
 	}
 	if err := f.readIFD(int64(f.order.Uint32(data[4:8]))); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+func decodeGeoTIFF(data []byte, limit int) (*Grid, error) {
+	f, err := openTIFF(data)
+	if err != nil {
 		return nil, err
 	}
 

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/dem"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"golang.org/x/image/tiff"
 )
 
 // TerrainHeightmapExtensions lists the heightmap files read as elevation grids rather than images.
@@ -106,7 +107,7 @@ func ParseTerrainHeightmapRes(path, res string) (cols, rows int, err error) {
 	return cols, rows, nil
 }
 
-// LoadTerrainHeightmap reads a heightmap: an elevation grid when its extension is one of TerrainHeightmapExtensions, otherwise an 8- or 16-bit image such as a PNG, for which the source is nil. cols and rows give a RAW file's size; zero reads it as a square.
+// LoadTerrainHeightmap reads a heightmap: an elevation grid when its extension is one of TerrainHeightmapExtensions, otherwise an 8- or 16-bit image such as a PNG, for which the source is nil. A TIFF that dem.IsImageTIFF calls a plain image, such as an RGB one, is read as an image too. cols and rows give a RAW file's size; zero reads it as a square.
 func LoadTerrainHeightmap(path string, cols, rows int) (image.Image, *TerrainHeightSource, error) {
 	ext := strings.ToLower(filepath.Ext(path))
 	isGrid := IsTerrainHeightmapGrid(path)
@@ -135,6 +136,13 @@ func LoadTerrainHeightmap(path string, cols, rows int) (image.Image, *TerrainHei
 	case ".asc":
 		g, err = dem.DecodeASC(data)
 	case ".tif", ".tiff":
+		if dem.IsImageTIFF(data) {
+			img, err := tiff.Decode(bytes.NewReader(data))
+			if err != nil {
+				return nil, nil, fmt.Errorf("terrain: decode heightmap %s: %w", path, err)
+			}
+			return img, nil, nil
+		}
 		g, err = dem.DecodeGeoTIFF(data)
 	case ".exr":
 		g, err = decodeTerrainEXR(data)
