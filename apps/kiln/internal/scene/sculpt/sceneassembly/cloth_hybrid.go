@@ -3,7 +3,7 @@ package sceneassembly
 import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"

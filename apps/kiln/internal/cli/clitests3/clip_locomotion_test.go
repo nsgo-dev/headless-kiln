@@ -27,7 +27,7 @@ import (
 func locoRig(t *testing.T) (dir, rig string) {
 	t.Helper()
 	dir = t.TempDir()
-	rig, _ = clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"))
+	rig, _ = clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"))
 	for _, op := range []string{"idle", "walk", "run"} {
 		if code, r := clitest3.ClipOn(t, rig, op, "-springs", "off"); code != clicore.ExitOK {
 			t.Fatalf("clip %s: exit %d %s", op, code, r.Error)

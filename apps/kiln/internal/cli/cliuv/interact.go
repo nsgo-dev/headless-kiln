@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/interact"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/interact"
 )
 
 var InteractCommand = &cliassemble2.Command{

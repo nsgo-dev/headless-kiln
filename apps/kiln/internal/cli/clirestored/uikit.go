@@ -13,9 +13,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/uikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/uikit"
 )
 
 var UikitCommand = &cliassemble2.Command{

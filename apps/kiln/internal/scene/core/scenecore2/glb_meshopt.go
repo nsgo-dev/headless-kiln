@@ -3,7 +3,7 @@ package scenecore2
 import (
 	"encoding/binary"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshopt"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/meshopt"
 )
 
 // The two names of the meshopt buffer view compression extension: EXT_meshopt_compression, which most readers support, and its ratified successor KHR_meshopt_compression, which adds version 1 of the attribute codec and the COLOR filter.

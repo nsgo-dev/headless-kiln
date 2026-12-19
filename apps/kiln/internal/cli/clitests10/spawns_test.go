@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/spawns"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/scenebiome"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spawns"
 )
 
 func TestSpawnsCLIArenaGLB(t *testing.T) {

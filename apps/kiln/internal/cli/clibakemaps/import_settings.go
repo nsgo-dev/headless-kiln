@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/importsidecar"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/importsidecar"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 )
 

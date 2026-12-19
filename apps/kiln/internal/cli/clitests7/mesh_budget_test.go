@@ -245,7 +245,7 @@ func TestResolveLODTargets(t *testing.T) {
 
 // TestMeshProtectLandmarkPresets holds the landmark presets to the hands and face of a humanoid, and to refusing a model with no humanoid.
 func TestMeshProtectLandmarkPresets(t *testing.T) {
-	human := filepath.Join("..", "autorig", "testdata", "human.obj")
+	human := filepath.Join("..", "character", "autorig", "testdata", "human.obj")
 	dir := t.TempDir()
 	doc := runMeshJSON(t, human, "-protect", "character:4", "-target-tris", "800", "-o", filepath.Join(dir, "human.glb"))
 	byName := map[string]scenemesh.ProtectRegion{}
@@ -324,7 +324,7 @@ func TestMeshCleanupKeepsTwoSidedSheet(t *testing.T) {
 // TestMeshFreeSeamsCarriesSkin holds -free-seams on a rigged humanoid to giving every vertex of the result the joint influences of the vertex it copies. Free-seam decimation drops the UVs before decimating, so it must reach the very mesh plain decimation reaches on the same rig without UVs, each vertex with the same influences.
 func TestMeshFreeSeamsCarriesSkin(t *testing.T) {
 	dir := t.TempDir()
-	src, err := os.ReadFile(filepath.Join("..", "autorig", "testdata", "human.obj"))
+	src, err := os.ReadFile(filepath.Join("..", "character", "autorig", "testdata", "human.obj"))
 	if err != nil {
 		t.Fatal(err)
 	}

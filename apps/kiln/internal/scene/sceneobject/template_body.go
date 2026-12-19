@@ -7,8 +7,8 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/garment/scenegarmentfit"

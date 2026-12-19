@@ -13,11 +13,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/smokesim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/vectorfield"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneperf"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/vectorfield"
 )
 
 // smokeVolumeFormats are the encodings -volume-format takes, in the order the help lists them.

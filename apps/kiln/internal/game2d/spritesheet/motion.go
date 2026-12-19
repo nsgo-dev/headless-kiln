@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/motionvec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
 )
 

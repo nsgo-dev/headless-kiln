@@ -16,11 +16,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/motionvec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/motionvec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/smokesim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit3"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
 // smokesimCommand bakes a Mantaflow-style smoke and fire simulation into a flipbook sprite sheet.

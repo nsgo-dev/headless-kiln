@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -18,7 +18,7 @@ import (
 // TestAssembleAutoRig assembles autorig's test dog with autoRig, a collar that takes its skin with transferSkinFrom and a tag attached to its Head joint: the output has one skin of the quadruped's 26 joints, kiln check finds nothing wrong with it, and kiln check and kiln render read the assembly file the same way.
 func TestAssembleAutoRig(t *testing.T) {
 	dir := t.TempDir()
-	dog, err := filepath.Abs(filepath.Join("..", "autorig", "testdata", "dog.obj"))
+	dog, err := filepath.Abs(filepath.Join("..", "character", "autorig", "testdata", "dog.obj"))
 	if err != nil {
 		t.Fatal(err)
 	}

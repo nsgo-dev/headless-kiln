@@ -18,7 +18,7 @@ import (
 // traversalRig is autorig's clothed humanoid, whose arms end in hands a traversal plants.
 func traversalRig(t *testing.T) string {
 	t.Helper()
-	rig, _ := clitest4.RigModel(t, t.TempDir(), filepath.Join("..", "autorig", "testdata", "clothed.obj"))
+	rig, _ := clitest4.RigModel(t, t.TempDir(), filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"))
 	return rig
 }
 

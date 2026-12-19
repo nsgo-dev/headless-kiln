@@ -6,7 +6,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenegarments"
 )

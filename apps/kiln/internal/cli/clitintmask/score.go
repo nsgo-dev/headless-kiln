@@ -13,9 +13,9 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/faceart"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/faceart"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 	"golang.org/x/image/draw"

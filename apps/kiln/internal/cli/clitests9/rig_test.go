@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -538,7 +538,7 @@ func TestQuadrupedBonesProfile(t *testing.T) {
 func TestRigQuadruped(t *testing.T) {
 	dir := t.TempDir()
 	png := filepath.Join(dir, "weights.png")
-	out, rr := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "dog.obj"), "-template", "quadruped", "-preview", png, "-size", "64x36", "-view", "right")
+	out, rr := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "dog.obj"), "-template", "quadruped", "-preview", png, "-size", "64x36", "-view", "right")
 	if len(rr.Diagnostics) != 0 {
 		t.Errorf("diagnostics = %+v", rr.Diagnostics)
 	}
@@ -572,7 +572,7 @@ func TestRigQuadruped(t *testing.T) {
 // TestRigChains rigs the clothed humanoid with -chains hair,skirt: the report lists eight skirt chains and five hair chains of three joints each, none beside the face, which an OBJ cannot mark, kiln check finds nothing wrong with the skin, though neighbouring skirt chains share the cloth between them, and still reports two feet made to share vertices; spring tracks swing a skirt chain and a hair chain from their roots to their tips; a model with a node named like a chain joint is refused with -chains but rigs without; and neither a skirt missing chains beside the hands nor hair cut away at the sides makes the chains either side of a gap count as bleeding into each other.
 func TestRigChains(t *testing.T) {
 	dir := t.TempDir()
-	clothed := filepath.Join("..", "autorig", "testdata", "clothed.obj")
+	clothed := filepath.Join("..", "character", "autorig", "testdata", "clothed.obj")
 	out, rr := clitest4.RigModel(t, dir, clothed, "-chains", "hair, skirt")
 	if len(rr.Diagnostics) != 0 {
 		t.Errorf("diagnostics = %+v", rr.Diagnostics)
@@ -684,8 +684,8 @@ func TestRigChains(t *testing.T) {
 			}
 		}
 	}
-	noBleed(filepath.Join("..", "autorig", "testdata", "layered.obj"), "skirt", "skirt", 8)
-	src, err := os.ReadFile(filepath.Join("..", "autorig", "testdata", "clothed.sculpt.yaml"))
+	noBleed(filepath.Join("..", "character", "autorig", "testdata", "layered.obj"), "skirt", "skirt", 8)
+	src, err := os.ReadFile(filepath.Join("..", "character", "autorig", "testdata", "clothed.sculpt.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -845,7 +845,7 @@ tracks:
 
 func TestRigCompactSkirt(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join("..", "autorig", "testdata", "clothed.obj")
+	path := filepath.Join("..", "character", "autorig", "testdata", "clothed.obj")
 	if code, _, _ := clitest1.RunCapture(t, "rig", path, "-compact-hair", "-chains", "skirt"); code != clicore.ExitUsage {
 		t.Fatalf("compact hair without hair chains: %d", code)
 	}

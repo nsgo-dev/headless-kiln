@@ -7,9 +7,9 @@ import (
 	"math"
 	"testing"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/faceart"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitintmask"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/faceart"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/lod/scenelod"
 )
 

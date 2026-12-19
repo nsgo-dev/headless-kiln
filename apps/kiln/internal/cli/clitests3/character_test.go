@@ -204,7 +204,7 @@ func TestMeshLODShapesNeedsLODs(t *testing.T) {
 // TestCharacterDefaultGame runs the default game settings, a toon look, hair and skirt chains, every clip and every export, through the export step on a clothed figure: the deliverables carry the toon materials and the springs, the clips key the chains' swing, the .vrm names the character's author, and the export step's note gives the LOD chain's triangle counts and the files' sizes.
 func TestCharacterDefaultGame(t *testing.T) {
 	r := clitest4.NewGenRig(t)
-	clothed, err := filepath.Abs(filepath.Join("..", "autorig", "testdata", "clothed.obj"))
+	clothed, err := filepath.Abs(filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"))
 	if err != nil {
 		t.Fatal(err)
 	}

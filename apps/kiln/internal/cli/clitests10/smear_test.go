@@ -18,8 +18,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliuv"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/smear"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smear"
 )
 
 func runSmear(t *testing.T, args ...string) cliuv.SmearResult {

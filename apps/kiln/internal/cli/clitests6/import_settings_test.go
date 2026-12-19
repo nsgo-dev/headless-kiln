@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/importsettings"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -23,7 +23,7 @@ import (
 func imstRig(t *testing.T) (dir, rig string) {
 	t.Helper()
 	dir = t.TempDir()
-	rig, _ = clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"))
+	rig, _ = clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"))
 	for _, op := range []string{"walk", "death"} {
 		if code, r := clitest3.ClipOn(t, rig, op, "-springs", "off"); code != clicore.ExitOK {
 			t.Fatalf("clip %s: exit %d %s", op, code, r.Error)

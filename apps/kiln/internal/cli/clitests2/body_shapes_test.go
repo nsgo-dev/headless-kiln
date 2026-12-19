@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
@@ -548,7 +548,7 @@ func TestMeshAddShapesBodyErrors(t *testing.T) {
 // TestMeshAddShapesBodyKeepsFace checks, on the autorigged clothed figure, that adding the body sliders beside the face sets leaves the face sets' targets as they are without them, and that the sliders find the figure's humanoid bones.
 func TestMeshAddShapesBodyKeepsFace(t *testing.T) {
 	dir := t.TempDir()
-	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"))
+	rigged, _ := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"))
 	face, both := filepath.Join(dir, "face.glb"), filepath.Join(dir, "both.glb")
 	if code, st, stderr := clitest1.RunCapture(t, "mesh", rigged, "-add-shapes", "arkit,visemes", "-o", face, "-json"); code != clicore.ExitOK {
 		t.Fatalf("mesh -add-shapes arkit,visemes: exit %d\n%s\n%s", code, st, stderr)

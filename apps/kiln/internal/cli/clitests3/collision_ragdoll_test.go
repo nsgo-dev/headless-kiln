@@ -187,7 +187,7 @@ func TestCollisionRagdollHumanoid(t *testing.T) {
 // TestCollisionRagdollQuadruped rigs the dog quadruped fixture and verifies that kiln collision -ragdoll generates valid quadruped colliders and joint limits.
 func TestCollisionRagdollQuadruped(t *testing.T) {
 	dir := t.TempDir()
-	dogOBJ := filepath.Join("..", "autorig", "testdata", "dog.obj")
+	dogOBJ := filepath.Join("..", "character", "autorig", "testdata", "dog.obj")
 	rigged, _ := clitest4.RigModel(t, dir, dogOBJ, "-template", "quadruped")
 
 	yamlPath := filepath.Join(dir, "dog.ragdoll.yaml")

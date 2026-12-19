@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/character/basebody"
 )
 
 // testEye is an anime eye about c in concept pixels, its inner corner toward the image's centre, mid.

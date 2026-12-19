@@ -9,7 +9,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/lightcookie"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/lightcookie"
 )
 
 var TexiesCommand = &cliassemble2.Command{

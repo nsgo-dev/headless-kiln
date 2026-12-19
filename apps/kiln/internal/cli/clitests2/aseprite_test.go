@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/aseprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/aseprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 )
 
-const asepriteFixture = "../aseprite/testdata/rgba.aseprite"
+const asepriteFixture = "../formats/aseprite/testdata/rgba.aseprite"
 
 // TestAsepriteImport imports the specification-built fixture and reads the atlas back as its consumers do: NSGo Game's sprite.LoadAtlas finds the ping-pong tag with the frames' durations, the 9-slice's insets and the slice pivot as a point; texspritelight -atlas and spritephysics -atlas take its frames; a second run writes the same bytes.
 func TestAsepriteImport(t *testing.T) {

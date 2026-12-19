@@ -15,8 +15,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/parallax"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/parallax"
 )
 
 // parallaxCardsScene puts thin cards facing the camera at z 0, -10 and -30. With -distance 25 the camera sits at z 10 (the bounds' centre is z -15), so the cards are 10, 20 and 40 away. bar crosses the right edge of the frame at the near depth; counter, far left and out of view, keeps the bounds centred.

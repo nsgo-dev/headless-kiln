@@ -32,7 +32,7 @@ var chainJoint = regexp.MustCompile(`^(Hair|Skirt)\d+_\d+$`)
 // clothedRig rigs autorig's clothed humanoid with hair and skirt chains into dir.
 func clothedRig(t *testing.T, dir string) string {
 	t.Helper()
-	out, _ := clitest4.RigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
+	out, _ := clitest4.RigModel(t, dir, filepath.Join("..", "character", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
 	return out
 }
 

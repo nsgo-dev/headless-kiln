@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/fx/smokesim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/smokesim"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
 // smokeSixWayPaths are the positive and negative axes lightmaps and their sidecar written beside the sheet at png.

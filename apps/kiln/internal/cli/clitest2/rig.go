@@ -14,7 +14,7 @@ import (
 )
 
 // rigHuman is autorig's plain T-pose humanoid: an unskinned 1.77 m OBJ facing +Z, its left forearm running along +X from the elbow at x = 0.45 to the wrist at 0.71, 1.44 m up.
-var RigHuman = filepath.Join("..", "autorig", "testdata", "human.obj")
+var RigHuman = filepath.Join("..", "character", "autorig", "testdata", "human.obj")
 
 // loadModelScene loads the model at path as the one object m of a scene, with no animation playing.
 func LoadRestScene(t *testing.T, path string) *sceneclothedit1.Scene {
