@@ -7,6 +7,7 @@ import (
 	"math"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/impostorshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/animimpostor"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
@@ -38,7 +40,9 @@ type AnimimpostorResult struct {
 	clicore.DeviceDoc
 	GOARCH      string `json:"goarch"`
 	PixelSHA256 string `json:"pixelSha256,omitempty"`
-	MS          int64  `json:"ms"`
+	// Shaders lists the runtime shader files -shader wrote.
+	Shaders []string `json:"shaders,omitempty"`
+	MS      int64    `json:"ms"`
 }
 
 func defineAnimimpostor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -64,6 +68,10 @@ func defineAnimimpostor(a *cliassemble2.App, fs *flag.FlagSet) func(args []strin
 		alphaCutoff float64
 		ktx2        bool
 		scene       bool
+		sceneSprite bool
+		shaderList  string
+		shaderOut   string
+		shaderBlend bool
 		ss          int
 		msaa        int
 		device      string
@@ -89,7 +97,11 @@ func defineAnimimpostor(a *cliassemble2.App, fs *flag.FlagSet) func(args []strin
 	fs.StringVar(&mesh, "mesh", animimpostor.MeshQuad, "card `mesh` written as impostor.glb: quad (one card facing +Z), cross (two crossed cards) or none; the pivot is at the origin")
 	fs.Float64Var(&alphaCutoff, "alpha-cutoff", scenevfx.DefaultBillboardAlphaCutoff, "card material's alpha mask `cutoff` (0-1)")
 	fs.BoolVar(&ktx2, "ktx2", false, "also write every atlas page as a UASTC KTX2 texture with mipmaps")
-	fs.BoolVar(&scene, "scene", true, "write impostor.scene.yaml, an NSGo Game scene playing each clip's front view as a sprite3d from strips/")
+	fs.BoolVar(&scene, "scene", true, "write impostor.scene.yaml, an NSGo Game scene with one card per clip drawn by the animated WGSL shader (shaders/kiln_anim_impostor.wgsl through impostor.material.yaml), each card's tint its playhead; needs a -mesh")
+	fs.BoolVar(&sceneSprite, "scene-sprites", false, "write the scene with sprite3d flipbooks of each clip's front view from strips/ instead, which play by themselves without a game setting their playhead")
+	fs.StringVar(&shaderList, "shader", "", "comma-separated runtime animated impostor shader `targets` to write, with the bake's views, framing, pages and clips filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader); each plays a clip and time set per instance")
+	fs.StringVar(&shaderOut, "shader-out", "", "output `directory` for -shader files (default <-o>/shaders)")
+	fs.BoolVar(&shaderBlend, "shader-blend", true, "blend the two nearest yaw views in the shaders instead of picking the nearest (hemi and octa grids always blend three)")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", clicore.MaxSS))
 	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
 	clicore.AddAssetDeviceFlag(fs, &device)
@@ -124,7 +136,19 @@ func defineAnimimpostor(a *cliassemble2.App, fs *flag.FlagSet) func(args []strin
 		if math.IsNaN(alphaCutoff) || alphaCutoff < 0 || alphaCutoff > 1 {
 			return clicore.Usagef("-alpha-cutoff must be between 0 and 1, got %v", alphaCutoff)
 		}
-		var err error
+		shaderTargets, err := climesh.ParseShaderTargets(shaderList)
+		if err != nil {
+			return err
+		}
+		if shaderOut != "" && len(shaderTargets) == 0 {
+			return clicore.Usagef("-shader-out needs -shader")
+		}
+		if sceneSprite && !scene {
+			return clicore.Usagef("-scene-sprites picks how -scene draws the clips; it does nothing with -scene=false")
+		}
+		if scene && !sceneSprite && mesh == animimpostor.MeshNone {
+			return clicore.Usagef("-scene draws the card mesh through the animated shader; give -mesh quad or cross, -scene-sprites, or -scene=false")
+		}
 		if device, err = clicore.ParseDeviceFlag(device); err != nil {
 			return err
 		}
@@ -194,12 +218,36 @@ func defineAnimimpostor(a *cliassemble2.App, fs *flag.FlagSet) func(args []strin
 		if err != nil {
 			return err
 		}
-		files, err := res.Write(out, animimpostor.WriteOptions{Name: clicore.SceneBase(in) + "_impostor", Mesh: mesh, AlphaCutoff: alphaCutoff, KTX2: ktx2, Scene: scene})
+		sp := res.ShaderParams(alphaCutoff, shaderBlend)
+		if n := sp.AnimTextureCount(); n > impostorshader.MaxAnimWGSLTextures {
+			if scene && !sceneSprite {
+				return clicore.Usagef("the scene's WGSL shader binds each atlas page as its own texture, and %d pages take %d, more than %d; raise -max-atlas so the frames fit on fewer pages, or give -scene-sprites", sp.Pages, n, impostorshader.MaxAnimWGSLTextures)
+			}
+			if slices.Contains(shaderTargets, impostorshader.TargetWGSL) {
+				return clicore.Usagef("-shader wgsl binds each atlas page as its own texture, and %d pages take %d, more than %d; raise -max-atlas so the frames fit on fewer pages", sp.Pages, n, impostorshader.MaxAnimWGSLTextures)
+			}
+		}
+		if len(shaderTargets) > 0 {
+			if shaderOut == "" {
+				shaderOut = filepath.Join(out, animimpostor.ShaderDir)
+			}
+			if doc.Shaders, err = climesh.WriteShaderFiles(shaderOut, shaderTargets, func(t string) ([]impostorshader.File, error) { return impostorshader.GenerateAnim(t, sp) }); err != nil {
+				return err
+			}
+		}
+		files, err := res.Write(out, animimpostor.WriteOptions{Name: clicore.SceneBase(in) + "_impostor", Mesh: mesh, AlphaCutoff: alphaCutoff, KTX2: ktx2, Scene: scene, SceneSprites: sceneSprite, BlendViews: shaderBlend})
 		if err != nil {
 			return err
 		}
+		// The scene's shader is the -shader wgsl file when both land in <-o>/shaders.
+		for _, f := range files {
+			if !slices.Contains(doc.Shaders, f) {
+				doc.Files = append(doc.Files, f)
+			}
+		}
+		doc.Files = append(slices.Clone(doc.Shaders), doc.Files...)
 		m := res.Meta
-		doc.OutDir, doc.Files, doc.Impostor = out, files, m
+		doc.OutDir, doc.Impostor = out, m
 		doc.Metadata = filepath.Join(out, animimpostor.MetadataFile)
 		doc.DeviceDoc = clicore.DeviceDocOf(res.Device)
 		doc.PixelSHA256 = m.PixelSHA256
