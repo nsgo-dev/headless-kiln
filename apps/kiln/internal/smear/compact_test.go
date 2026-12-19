@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
 // gridCube is cube with each face split into n by n quads, so a face is a sixth of its vertices.
@@ -76,7 +77,7 @@ func rawStretch(t *testing.T, b *scenemodel.Built, o Options) ([]Frame, []deltas
 	if err := o.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	dur, _ := scene.GLTFClipDuration(b, o.Clip)
+	dur, _ := scenecore5.GLTFClipDuration(b, o.Clip)
 	parts, err := collectParts(b, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -229,13 +230,13 @@ func TestSmearSparseRoundTripAndSize(t *testing.T) {
 	calm := o
 	calm.Threshold = 1000
 	_, plainAnims := apply(t, plainB, calm)
-	plain, _, err := scene.ExportGLB(plainB, plainAnims)
+	plain, _, err := sceneexportglb.ExportGLB(plainB, plainAnims)
 	if err != nil {
 		t.Fatal(err)
 	}
 	b := zigzag(t, grid)
 	rep, anims := apply(t, b, o)
-	data, _, err := scene.ExportGLB(b, anims)
+	data, _, err := sceneexportglb.ExportGLB(b, anims)
 	if err != nil {
 		t.Fatal(err)
 	}
