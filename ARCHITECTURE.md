@@ -28,7 +28,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/internal/media` | Image, video and texture encoding, texture synthesis from samples, overlays, scopes, diffs, silhouettes and `manifest.json`. |
 | `apps/kiln/internal/assets`, `gen` | Free asset library clients and paid generative providers, with their caches and key store. |
 | `apps/kiln/internal/collision`, `features`, `draw`, `meshrepair`, `expr`, `sdfmesh`, `parallel` | Shared engines behind colliders, feature recognition, drawings, repair, expressions, the sculpt mesher seam and parallel replicas. |
-| `apps/kiln/internal/formats/*` | File formats read and written, such as Alembic, Aseprite, Collada, elevation grids, PLY, Quake `.map`, USD and `.unitypackage`. |
+| `apps/kiln/internal/formats/*` | File formats read and written, such as Alembic, Aseprite, Collada, elevation grids, PLY, Quake `.map`, USD and `.unitypackage`, and `gltfvalidate`, the strict glTF 2.0 validator behind `kiln gltfcheck`. |
 | `apps/kiln/internal/game2d/*` | Sprites, tiles, 2D rigs, 2D UI, fonts, strokes and spline terrain. |
 | `apps/kiln/internal/level/*` | Level layout and gameplay data, such as navigation areas, spawns, acoustics and interiors. |
 | `apps/kiln/internal/character/*` | Rigging, base bodies, faces, garments and hair. |
