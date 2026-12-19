@@ -923,17 +923,17 @@ func roundUV(v float64) float64 {
 
 // jsonSpriteAtlasManifest is kiln's own atlas JSON: Scale is the variant's scale, and Rotation is "cw" when some sprites are stored turned 90 degrees clockwise.
 type jsonSpriteAtlasManifest struct {
-	Image        string             `json:"image"`
-	Width        int                `json:"width"`
-	Height       int                `json:"height"`
-	Efficiency   float64            `json:"efficiency"`
-	TrimSavedPct float64            `json:"trimSavedPct"`
-	Trimmed      bool               `json:"trimmed"`
-	Pow2         bool               `json:"pow2"`
-	Pad          int                `json:"pad"`
-	Extrude      int                `json:"extrude"`
-	Scale        float64            `json:"scale,omitempty"`
-	Rotation     string             `json:"rotation,omitempty"`
+	Image        string  `json:"image"`
+	Width        int     `json:"width"`
+	Height       int     `json:"height"`
+	Efficiency   float64 `json:"efficiency"`
+	TrimSavedPct float64 `json:"trimSavedPct"`
+	Trimmed      bool    `json:"trimmed"`
+	Pow2         bool    `json:"pow2"`
+	Pad          int     `json:"pad"`
+	Extrude      int     `json:"extrude"`
+	Scale        float64 `json:"scale,omitempty"`
+	Rotation     string  `json:"rotation,omitempty"`
 	// Packing, PolygonArea and RectArea record which packer a -polygon atlas kept and the sheet area each reached.
 	Packing     string             `json:"packing,omitempty"`
 	PolygonArea int                `json:"polygonArea,omitempty"`
@@ -1106,7 +1106,7 @@ func EncodeSpriteAtlasMetadata(res *SpriteAtlasResult, format, imageFile string)
 			sprites[i] = unitySpriteEntry{
 				Vertices:  verts,
 				Triangles: tris,
-				Name: e.Name,
+				Name:      e.Name,
 				Rect: unityRect{
 					X:      e.Frame.X,
 					Y:      unityY,

@@ -49,10 +49,10 @@ func polygonSpriteSet() []SpriteAtlasInput {
 				x = float64(size) - x
 			}
 			n := float64(size)
-			u := (x + y) / math.Sqrt2           // along the blade
-			v := (x - y) / math.Sqrt2           // across it
-			guard := n * 0.28 * math.Sqrt2      // where the crossguard sits
-			length := n * math.Sqrt2 * 0.94     // tip to pommel
+			u := (x + y) / math.Sqrt2       // along the blade
+			v := (x - y) / math.Sqrt2       // across it
+			guard := n * 0.28 * math.Sqrt2  // where the crossguard sits
+			length := n * math.Sqrt2 * 0.94 // tip to pommel
 			switch {
 			case u < 3 || u > length:
 				return false

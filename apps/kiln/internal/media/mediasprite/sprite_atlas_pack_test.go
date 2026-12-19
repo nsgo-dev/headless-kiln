@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -159,7 +160,7 @@ func TestPackSpriteAtlasPagesSplitsDeterministically(t *testing.T) {
 		t.Fatalf("reordered inputs gave %d pages, want %d", len(again), len(pages))
 	}
 	for i := range pages {
-		if !slices.Equal(again[i].Entries, pages[i].Entries) || !bytes.Equal(again[i].Image.Pix, pages[i].Image.Pix) {
+		if !reflect.DeepEqual(again[i].Entries, pages[i].Entries) || !bytes.Equal(again[i].Image.Pix, pages[i].Image.Pix) {
 			t.Fatalf("page %d differs when the inputs are reordered", i)
 		}
 	}
@@ -173,7 +174,7 @@ func TestPackSpriteAtlasPagesSplitsDeterministically(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(one) != 1 || !slices.Equal(one[0].Entries, single.Entries) || !bytes.Equal(one[0].Image.Pix, single.Image.Pix) {
+	if len(one) != 1 || !reflect.DeepEqual(one[0].Entries, single.Entries) || !bytes.Equal(one[0].Image.Pix, single.Image.Pix) {
 		t.Fatal("one-page multipack differs from PackSpriteAtlas")
 	}
 }
