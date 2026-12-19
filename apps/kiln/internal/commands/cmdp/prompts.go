@@ -82,7 +82,7 @@ func promptsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&fontPath, "font", "", "TrueType or OpenType `file` for the labels (default Go Bold)")
 	fs.BoolVar(&pressed, "pressed", false, "add a pressed variant of every sprite, named <name>"+inputprompts.PressedSuffix)
 	fs.StringVar(&devices, "devices", strings.Join(inputprompts.Devices, ","), "device `groups` to draw: "+strings.Join(inputprompts.Devices, ", "))
-	fs.StringVar(&tokens, "tokens", "", "keep only these input tokens or sprite names, such as space,KeyW,left,south,gamepad_xbox_a")
+	fs.StringVar(&tokens, "tokens", "", "keep only these input `tokens` or sprite names, such as space,KeyW,left,south,gamepad_xbox_a")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

@@ -10627,6 +10627,31 @@ kiln uikit [flags]
 | `-unitypackage file` |  | -engine unity: also pack the atlases with their sprite .meta into this .unitypackage file |
 | `-widgets widgets` |  | comma-separated widgets (default all): button, panel, slider, checkbox, toggle, progress, scrollbar, tab, tooltip, textfield |
 
+## kiln prompts
+
+Draw keyboard, mouse and gamepad input prompt glyphs in one style (flat, outline or 3d) into a packed atlas PNG with a JSON file of each sprite's rectangle and an NSGo Game glyph set naming them by input token.
+
+```sh
+kiln prompts [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg colour` | `2b303b` | key and button colour, #rrggbb or #rrggbbaa |
+| `-devices groups` | `keyboard,mouse,gamepad` | device groups to draw: keyboard, mouse, gamepad |
+| `-fg colour` | `f5f6f8` | glyph and label colour, #rrggbb or #rrggbbaa |
+| `-font file` |  | TrueType or OpenType file for the labels (default Go Bold) |
+| `-glyphs file` |  | NSGo Game glyph-set YAML file (default -o with .glyphs.yaml) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-meta file` |  | JSON file of every sprite's rectangle (default -o with .json) |
+| `-o file` | `prompts.png` | atlas PNG file |
+| `-outline colour` |  | border colour (default the glyph colour for outline, a darker -bg otherwise) |
+| `-pressed` |  | add a pressed variant of every sprite, named \<name>\_pressed |
+| `-size pixels` | `64` | height of a key or button in pixels (12-256); wide keys, bumpers and triggers scale with it |
+| `-split dir` |  | also write every sprite as its own PNG into this dir |
+| `-style style` | `flat` | style: flat, outline, 3d (3d adds a bevel and a shadow) |
+| `-tokens tokens` |  | keep only these input tokens or sprite names, such as space,KeyW,left,south,gamepad\_xbox\_a |
+
 ## kiln tilemap
 
 Lay out a 2D tile map (BSP dungeon, cave, ASCII map or wave function collapse) with a kiln tileset's blob or Wang autotile rules on an orthogonal, isometric, staggered or hexagonal grid, with collision shapes and light occluders, as a Tiled map, an LDtk project, a Godot 4 scene and an NSGo Game scene.

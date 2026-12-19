@@ -3337,6 +3337,25 @@ kiln uikit -style scifi -palette ff8a00,14161c -widgets button,panel,progress -s
 - Godot gets a Theme (`.theme.tres`) whose expand margins keep the control's rectangle on the widget's body; Unity a sprite `.meta` per atlas for Image type Sliced, keeping the guid of an earlier one; Unreal one PNG per sprite with Slate brush margins and a script that creates SlateBrushAssets; NSGo Game one PNG per sprite with nine-slice import sidecars and a theme naming them from the project root (the directory with `game.yaml`). Godot has no hover pictures for check boxes, slider grabbers or line edits, and NSGo Game themes cannot picture slider, toggle, checkbox or scrollbar parts, which take the palette's colours there.
 - There is no Lottie export: the states are separate sprites with no transitions between them, and their shading (gloss, soft shadows, bevels lit along the outline, inner glow) is drawn from distance fields that Lottie's fills cannot reproduce.
 
+### Input prompts
+
+`kiln prompts` draws the button prompts a HUD shows, such as "Press [A] to jump", for the keyboard, the mouse and gamepads, all in one style, and packs them into one atlas.
+
+```sh
+kiln prompts -style 3d -size 64 -pressed -o ui/prompts.png
+kiln prompts -style outline -fg ffd166 -devices keyboard,mouse -split ui/prompts -o ui/prompts-kbm.png
+kiln prompts -tokens space,e,south,west,start -font fonts/Inter-Bold.ttf -o ui/hud-prompts.png
+```
+
+- The keyboard has letters, digits, F1 to F12, the arrows, Space, Enter, Shift, Ctrl, Alt, Tab, Esc and Backspace, the named keys widened to fit their labels. The mouse has its left, right and middle buttons, the wheel turned up and down, and a moving mouse.
+- Gamepads have face buttons as a diamond of dots marking south, east, west or north, as letters (A, B, X and Y) and as shapes (cross, circle, square and triangle), plus the d-pad's directions, both sticks pressed in and pushed each way, bumpers and triggers, start, back and home.
+- Every glyph is a generic shape or letter in the colours `-fg`, `-bg` and `-outline` set: no platform logos, no brand marks and no console's button colours. Check a platform holder's own rules before shipping prompts for its console.
+- `-style flat` fills each cap, `outline` draws only its border, and `3d` adds a bevel, a lip and a shadow. `-pressed` adds `<name>_pressed` sprites: a flat cap darkens, an outline cap fills, and a 3d cap sinks onto its lip. Labels use Go Bold unless `-font` names a TrueType or OpenType file.
+- The JSON file beside the atlas (`-meta`) lists every sprite's rectangle; sprites that draw the same pixels, such as one family's L1 and another's, share one rectangle and name it in `aliasOf`. `-split` also writes each sprite as its own PNG.
+- The glyph-set YAML (`-glyphs`, default the atlas's name with `.glyphs.yaml`) is what NSGo Game's `input.ParseGlyphSet` reads and `PromptTable.SetGlyphSet` installs, so `PromptForBindings` shows the sprite of an action's current binding. Keys are listed both by name (`space`, `w`) and by physical code (`Space`, `KeyW`), mouse buttons as `left`, `right` and `middle`, and gamepad buttons by NSGo Game's names (`south`, `left_shoulder`, `dpad_up`) under the `gamepad`, `xbox`, `playstation` and `nintendo` families. Sprites are named after the icons of `input.DefaultPromptTable`, such as `key_space`, `gamepad_xbox_a` and `gamepad_ps_cross`.
+- The wheel, the moving mouse, a whole d-pad and stick directions get entries such as `wheel_up`, `dpad` and `left_stick_up` that a game looks up with `GlyphSet.Lookup`, since NSGo Game binds no such inputs. Pressed sprites are in the atlas only, as a glyph-set entry holds one icon.
+- `-devices` picks keyboard, mouse and gamepad, and `-tokens` keeps only the entries for some input tokens or sprite names.
+
 ### Tile maps
 
 `kiln tilemap` paints a level with a tileset `kiln tileset` rendered: it lays out a plan of open and solid cells, picks each cell's tile from its neighbours by the tileset's blob or Wang rules, and writes a Tiled map (`-tmx`), an LDtk project (`-ldtk`), a Godot 4.3+ scene (`-godot`) and an NSGo Game scene (`-o`).
