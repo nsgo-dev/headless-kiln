@@ -1,0 +1,347 @@
+package clitests11
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clitintmask"
+)
+
+func TestTexSlateRoofCLIOperations(t *testing.T) {
+	dir := t.TempDir()
+	outDir := filepath.Join(dir, "welsh-slate")
+
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{
+		"texslateroof",
+		"-out", outDir,
+		"-style", "rectangular",
+		"-size", "64",
+		"-repeat", "4",
+		"-wear", "0.35",
+		"-seed", "19",
+		"-json",
+	}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("texslateroof exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc clitintmask.TsltrResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "texslateroof" ||
+		doc.Style != "rectangular" || doc.Size != 64 || doc.Repeat != 4 ||
+		doc.Wear != 0.35 || doc.Seed != 19 || doc.OutDir != outDir {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+
+	wantPaths := map[string]string{
+		"albedo":    filepath.Join(outDir, "albedo.png"),
+		"normal":    filepath.Join(outDir, "normal.png"),
+		"roughness": filepath.Join(outDir, "roughness.png"),
+		"ao":        filepath.Join(outDir, "ao.png"),
+		"height":    filepath.Join(outDir, "height.png"),
+	}
+	if doc.Albedo != wantPaths["albedo"] ||
+		doc.Normal != wantPaths["normal"] ||
+		doc.Roughness != wantPaths["roughness"] ||
+		doc.AO != wantPaths["ao"] ||
+		doc.Height != wantPaths["height"] {
+		t.Fatalf("unexpected output paths: %+v", doc)
+	}
+	if doc.MeanLuminance <= 0 || doc.ContrastStdDev <= 0 || doc.MeanHeight <= 0 ||
+		doc.MeanRoughness <= 0 || doc.MeanAO <= 0 {
+		t.Fatalf("expected positive PBR metrics, got %+v", doc)
+	}
+
+	albedo := clitest3.ReadTestNRGBA(t, doc.Albedo)
+	if albedo.Bounds().Dx() != 64 || albedo.Bounds().Dy() != 64 {
+		t.Fatalf("albedo unexpected size: %v", albedo.Bounds())
+	}
+
+	normal := clitest3.ReadTestNRGBA(t, doc.Normal)
+	if normal.Bounds().Dx() != 64 || normal.Bounds().Dy() != 64 {
+		t.Fatalf("normal unexpected size: %v", normal.Bounds())
+	}
+	for i := 0; i < len(normal.Pix); i += 4 {
+		if normal.Pix[i+2] < 128 {
+			t.Fatalf("expected positive tangent-space normal Z, got B=%d", normal.Pix[i+2])
+		}
+	}
+
+	for _, p := range []string{doc.Roughness, doc.AO, doc.Height} {
+		img := clitest3.ReadTestNRGBA(t, p)
+		if img.Bounds().Dx() != 64 || img.Bounds().Dy() != 64 {
+			t.Fatalf("%s unexpected size: %v", p, img.Bounds())
+		}
+		for i := 0; i < len(img.Pix); i += 4 {
+			if img.Pix[i] != img.Pix[i+1] || img.Pix[i+1] != img.Pix[i+2] {
+				t.Fatalf("%s expected grayscale pixel, got (%d,%d,%d)", p, img.Pix[i], img.Pix[i+1], img.Pix[i+2])
+			}
+		}
+	}
+
+	// Text mode with scalloped style and tint override.
+	scallopedDir := filepath.Join(dir, "scalloped")
+	stdout.Reset()
+	stderr.Reset()
+	if code := cliassetgraph.Run([]string{
+		"texslateroof",
+		"-out", scallopedDir,
+		"-style", "scalloped",
+		"-size", "64",
+		"-repeat", "3",
+		"-tint", "#4A3C58",
+	}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("texslateroof text mode exit %d, stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), scallopedDir) ||
+		!strings.Contains(stdout.String(), "style=scalloped") ||
+		!strings.Contains(stdout.String(), "repeat=3") {
+		t.Fatalf("unexpected text stdout: %q", stdout.String())
+	}
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		if _, err := os.Stat(filepath.Join(scallopedDir, name)); err != nil {
+			t.Fatalf("missing %s: %v", name, err)
+		}
+	}
+}
+
+func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
+	styles := []string{"rectangular", "scalloped", "mossy"}
+	reports := make(map[string]clitintmask.TsltrReport, len(styles))
+	albedos := make(map[string]*image.NRGBA, len(styles))
+
+	for _, style := range styles {
+		maps, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+			Style:  style,
+			Size:   64,
+			Repeat: 4,
+			Wear:   0.5,
+			Seed:   42,
+		})
+		if err != nil {
+			t.Fatalf("tsltrSynthesize(%s): %v", style, err)
+		}
+		reports[style] = maps.Report
+		albedos[style] = maps.Albedo
+		if maps.Report.ContrastStdDev <= 0.01 {
+			t.Fatalf("style %s has unexpectedly flat contrast: %.4f", style, maps.Report.ContrastStdDev)
+		}
+	}
+
+	// Mossy style must exhibit substantial moss coverage and higher roughness than rectangular/scalloped.
+	if reports["mossy"].MossFraction <= 0.10 {
+		t.Fatalf("expected mossy MossFraction > 0.10, got %.4f", reports["mossy"].MossFraction)
+	}
+	if reports["rectangular"].MossFraction != 0 {
+		t.Fatalf("expected rectangular MossFraction == 0, got %.4f", reports["rectangular"].MossFraction)
+	}
+	if reports["mossy"].MeanRoughness <= reports["scalloped"].MeanRoughness+0.04 {
+		t.Fatalf("expected mossy roughness (%.4f) > scalloped (%.4f) + 0.04",
+			reports["mossy"].MeanRoughness, reports["scalloped"].MeanRoughness)
+	}
+	if bytes.Equal(albedos["rectangular"].Pix, albedos["scalloped"].Pix) {
+		t.Fatalf("expected rectangular and scalloped styles to produce distinct albedos")
+	}
+
+	// Verify -wear variation affects mossy moss coverage and roughness.
+	lowWear, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+		Style:  "mossy",
+		Size:   64,
+		Repeat: 4,
+		Wear:   0.05,
+		Seed:   42,
+	})
+	if err != nil {
+		t.Fatalf("low wear synthesize: %v", err)
+	}
+	highWear, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+		Style:  "mossy",
+		Size:   64,
+		Repeat: 4,
+		Wear:   0.95,
+		Seed:   42,
+	})
+	if err != nil {
+		t.Fatalf("high wear synthesize: %v", err)
+	}
+	if highWear.Report.MossFraction <= lowWear.Report.MossFraction+0.05 {
+		t.Fatalf("expected higher wear to increase moss coverage: low=%.4f high=%.4f",
+			lowWear.Report.MossFraction, highWear.Report.MossFraction)
+	}
+
+	// Verify -tint variation shifts mean RGB chromaticity toward the requested hex color.
+	baseSlate, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+		Style:  "rectangular",
+		Size:   64,
+		Repeat: 4,
+		Wear:   0.25,
+		Seed:   42,
+	})
+	if err != nil {
+		t.Fatalf("base slate synthesize: %v", err)
+	}
+	warmTint, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+		Style:  "rectangular",
+		Size:   64,
+		Repeat: 4,
+		Tint:   "#9E4234",
+		Wear:   0.25,
+		Seed:   42,
+	})
+	if err != nil {
+		t.Fatalf("tinted slate synthesize: %v", err)
+	}
+	baseR, _, baseB := tsltrMeanRGB(baseSlate.Albedo)
+	tintR, _, tintB := tsltrMeanRGB(warmTint.Albedo)
+	if (tintR - tintB) <= (baseR-baseB)+0.06 {
+		t.Fatalf("expected warm red tint to increase R-B channel delta: base=(R=%.3f,B=%.3f) tint=(R=%.3f,B=%.3f)",
+			baseR, baseB, tintR, tintB)
+	}
+}
+
+func TestTexSlateRoofDeterministicAndSeamless(t *testing.T) {
+	dir := t.TempDir()
+	dirA := filepath.Join(dir, "a")
+	dirB := filepath.Join(dir, "b")
+	dirC := filepath.Join(dir, "c")
+
+	for _, tc := range []struct {
+		outDir string
+		seed   string
+	}{
+		{dirA, "77"},
+		{dirB, "77"},
+		{dirC, "78"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run([]string{
+			"texslateroof",
+			"-out", tc.outDir,
+			"-style", "mossy",
+			"-size", "64",
+			"-repeat", "4",
+			"-wear", "0.6",
+			"-seed", tc.seed,
+		}, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("run seed=%s failed: %d stderr=%s", tc.seed, code, stderr.String())
+		}
+	}
+
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		bytesA, err := os.ReadFile(filepath.Join(dirA, name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		bytesB, err := os.ReadFile(filepath.Join(dirB, name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		bytesC, err := os.ReadFile(filepath.Join(dirC, name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if !bytes.Equal(bytesA, bytesB) {
+			t.Fatalf("expected deterministic byte-identical %s for same seed", name)
+		}
+		if bytes.Equal(bytesA, bytesC) {
+			t.Fatalf("expected distinct %s for different seeds", name)
+		}
+	}
+
+	// Verify seamless periodicity across horizontal and vertical borders for all styles.
+	for _, style := range []string{"rectangular", "scalloped", "mossy"} {
+		maps, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+			Style:  style,
+			Size:   64,
+			Repeat: 4,
+			Wear:   0.35,
+			Seed:   11,
+		})
+		if err != nil {
+			t.Fatalf("tsltrSynthesize(%s): %v", style, err)
+		}
+		lrDiff := tsltrMeanColDiff(maps.HeightImg, 0, 63)
+		interiorLRDiff := tsltrMeanColDiff(maps.HeightImg, 16, 15)
+		if math.Abs(lrDiff-interiorLRDiff) > 12.0 {
+			t.Fatalf("style %s horizontal wrap discontinuity: edgeDiff=%.2f interiorDiff=%.2f", style, lrDiff, interiorLRDiff)
+		}
+		tbDiff := tsltrMeanRowDiff(maps.HeightImg, 0, 63)
+		interiorTBDiff := tsltrMeanRowDiff(maps.HeightImg, 16, 15)
+		if math.Abs(tbDiff-interiorTBDiff) > 12.0 {
+			t.Fatalf("style %s vertical wrap discontinuity: edgeDiff=%.2f interiorDiff=%.2f", style, tbDiff, interiorTBDiff)
+		}
+	}
+}
+
+func TestTexSlateRoofCLIValidation(t *testing.T) {
+	dir := t.TempDir()
+	outDir := filepath.Join(dir, "out")
+
+	cases := [][]string{
+		{"texslateroof"},
+		{"texslateroof", "extra-arg", "-out", outDir},
+		{"texslateroof", "-style", "unknown", "-out", outDir},
+		{"texslateroof", "-size", "8", "-out", outDir},
+		{"texslateroof", "-size", "8192", "-out", outDir},
+		{"texslateroof", "-repeat", "0", "-out", outDir},
+		{"texslateroof", "-repeat", "64", "-out", outDir},
+		{"texslateroof", "-wear", "-0.1", "-out", outDir},
+		{"texslateroof", "-wear", "1.5", "-out", outDir},
+		{"texslateroof", "-tint", "not-hex", "-out", outDir},
+		{"texslateroof", "-tint", "#12345", "-out", outDir},
+	}
+
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, clicore.ExitUsage, stderr.String())
+		}
+	}
+}
+
+func tsltrMeanRGB(img *image.NRGBA) (r, g, b float64) {
+	bnds := img.Bounds()
+	n := float64(bnds.Dx() * bnds.Dy())
+	for y := bnds.Min.Y; y < bnds.Max.Y; y++ {
+		for x := bnds.Min.X; x < bnds.Max.X; x++ {
+			off := img.PixOffset(x, y)
+			r += float64(img.Pix[off]) / 255.0
+			g += float64(img.Pix[off+1]) / 255.0
+			b += float64(img.Pix[off+2]) / 255.0
+		}
+	}
+	return r / n, g / n, b / n
+}
+
+func tsltrMeanColDiff(img *image.NRGBA, x0, x1 int) float64 {
+	h := img.Bounds().Dy()
+	var sum float64
+	for y := 0; y < h; y++ {
+		a := img.Pix[img.PixOffset(x0, y)]
+		b := img.Pix[img.PixOffset(x1, y)]
+		sum += math.Abs(float64(a) - float64(b))
+	}
+	return sum / float64(h)
+}
+
+func tsltrMeanRowDiff(img *image.NRGBA, y0, y1 int) float64 {
+	w := img.Bounds().Dx()
+	var sum float64
+	for x := 0; x < w; x++ {
+		a := img.Pix[img.PixOffset(x, y0)]
+		b := img.Pix[img.PixOffset(x, y1)]
+		sum += math.Abs(float64(a) - float64(b))
+	}
+	return sum / float64(w)
+}

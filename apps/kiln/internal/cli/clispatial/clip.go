@@ -1,0 +1,164 @@
+package clispatial
+
+import (
+	"errors"
+	"fmt"
+	"os"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animclipedit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animconstraints"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+)
+
+// clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
+var ClipFlags = map[string][]string{
+	animcore.GaitWalk:        {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
+	animcore.GaitRun:         {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
+	animcore.GaitIdle:        {"map", "duration", "sway"},
+	animcore.GaitIdleAlt:     {"map", "duration"},
+	animcore.GaitAttack:      {"map", "duration", "intensity", "side"},
+	animcore.GaitAttack1:     {"map", "duration", "intensity", "side"},
+	animcore.GaitAttack2:     {"map", "duration", "intensity", "side"},
+	animcore.GaitJump:        {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
+	animcore.GaitHit:         {"map", "duration", "intensity"},
+	animcore.GaitCast:        {"map", "duration", "intensity"},
+	animbvh.GaitCrouch:       {"map", "duration", "intensity"},
+	animbvh.GaitDodge:        {"map", "duration", "intensity", "side", "distance", "in-place"},
+	animbvh.GaitBlock:        {"map", "duration", "intensity", "side"},
+	animbvh.GaitStrafeL:      {"map", "duration", "intensity", "in-place"},
+	animbvh.GaitStrafeR:      {"map", "duration", "intensity", "in-place"},
+	animbvh.GaitDeath:        {"map", "duration", "intensity"},
+	animbvh.GaitInteract:     {"map", "duration", "intensity", "side"},
+	animbvh.GaitClimb:        {"map", "duration", "intensity"},
+	animbvh.GaitSit:          {"map", "duration", "intensity"},
+	animbvh.GaitWave:         {"map", "duration", "intensity", "side"},
+	animbvh.GaitCheer:        {"map", "duration", "intensity"},
+	animbvh.GaitTalk:         {"map", "duration", "intensity"},
+	animbvh.GaitSleep:        {"map", "duration", "intensity"},
+	animbvh.GaitPatrolLook:   {"map", "duration", "intensity"},
+	animbvh.GaitGuardSalute:  {"map", "duration", "intensity", "side"},
+	animbvh.GaitPickupGround: {"map", "duration", "intensity", "side"},
+	ClipQuadruped:            {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration", "side"},
+	ClipCreature:             {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration"},
+	animclipedit.EditMirror:  {"clip", "map"},
+	animclipedit.EditReverse: {"clip"},
+	animclipedit.EditRetime:  {"clip", "speed", "trim"},
+	animclipedit.EditLoop:    {"clip", "map", "blend", "anchor"},
+	animclipedit.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
+	animcore.EditLayer:       {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
+	animcore.EditMix:         {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
+	animbvh.EditCurve:        {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
+	ClipSprings:              {"clip", "map"},
+	ClipFace:                 {"livelink", "livelink-fps", "shape-map", "map", "trim", "smooth", "smooth-window"},
+	ClipGraph:                {"graph", "state", "set", "duration"},
+}
+
+// clipGenerated are the clip operations that generate a clip rather than edit one.
+var ClipGenerated = []string{
+	animcore.GaitWalk, animcore.GaitRun, animcore.GaitIdle, animcore.GaitIdleAlt,
+	animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast,
+	animbvh.GaitCrouch, animbvh.GaitDodge, animbvh.GaitBlock, animbvh.GaitStrafeL, animbvh.GaitStrafeR, animbvh.GaitDeath, animbvh.GaitInteract, animbvh.GaitClimb,
+	animbvh.GaitSit, animbvh.GaitWave, animbvh.GaitCheer, animbvh.GaitTalk, animbvh.GaitSleep, animbvh.GaitPatrolLook, animbvh.GaitGuardSalute, animbvh.GaitPickupGround,
+}
+
+// clipGraph is the clip operation that samples an animation graph, clipSprings the one that only bakes a clip's springs, clipQuadruped the one that generates a quadruped's gaits and clipCreature a bird's, serpent's, hexapod's or spider's.
+const (
+	ClipQuadruped = "quadruped"
+	ClipCreature  = "creature"
+	ClipFace      = "face"
+	ClipGraph     = "graph"
+	ClipSprings   = "springs"
+)
+
+// clipCommon are the flags every clip operation takes.
+var ClipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop", "expressions"}
+
+type ClipResult struct {
+	clicore.JSONResult
+	Op     string `json:"op"`
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	Clip   string `json:"clip,omitempty"`
+	// Sidecars are the files clip events -export writes beside -o.
+	Sidecars []string `json:"sidecars,omitempty"`
+	// SyncMarkers is how many foot-plant sync markers clip events -export -sync-markers wrote.
+	SyncMarkers  *int                               `json:"syncMarkers,omitempty"`
+	Replaced     []string                           `json:"replaced,omitempty"`
+	Expressions  int                                `json:"expressions,omitempty"`
+	Gait         *animcore.GaitReport               `json:"gait,omitempty"`
+	Quadruped    *animclipedit.QuadrupedReport      `json:"quadruped,omitempty"`
+	Creature     *animclipedit.CreatureReport       `json:"creature,omitempty"`
+	Edit         *animclipedit.EditReport           `json:"edit,omitempty"`
+	NLA          *animcore.NLAReport                `json:"nla,omitempty"`
+	FCurve       *animbvh.FCurveReport              `json:"fcurve,omitempty"`
+	Tween        *animbvh.TweenReport               `json:"tween,omitempty"`
+	Constrain    *animconstraints.ConstrainReport   `json:"constrain,omitempty"`
+	RootMotion   *animrootmotion.RootMotionReport   `json:"rootMotion,omitempty"`
+	SpeedCurve   *animrootmotion.SpeedCurveReport   `json:"speedCurve,omitempty"`
+	MotionDB     *animclipedit.MotionDatabaseReport `json:"motionDatabase,omitempty"`
+	MotionSearch *animclipedit.MotionSearchReport   `json:"motionSearch,omitempty"`
+	Events       *animimport.ClipEventsReport       `json:"events,omitempty"`
+	Blend2D      *animimport.Blend2DReport          `json:"blend2d,omitempty"`
+	AimOffset    *AimOffsetReport                   `json:"aimOffset,omitempty"`
+	// Transitions are the turn, start, stop or pivot clips generated, in the order -angle gives them.
+	Transitions []TransitionReport `json:"transitions,omitempty"`
+	// Traversals are the vault or mantle clips -from-navlink generated, one per height, with the links each serves.
+	Traversals []TraversalReport `json:"traversals,omitempty"`
+	// Import is what clip import-settings found and wrote.
+	Import *clibakemaps.ImportSettingsReport `json:"import,omitempty"`
+	Graph  *animclipedit.GraphReport         `json:"graph,omitempty"`
+	// Springs is what the spring bake simulated, absent when the rig has no chains or -springs is off.
+	Springs *animbvh.SpringReport `json:"springs,omitempty"`
+	// Depenetrate is what clip depenetrate found and corrected in each clip.
+	Depenetrate *animconstraints.PenetrationReport `json:"depenetrate,omitempty"`
+	// LiveLink is what clip face -livelink matched in the face capture.
+	LiveLink *animbvh.LiveLinkReport `json:"liveLink,omitempty"`
+}
+
+// bakeClipSprings simulates the rig's springs into an, or keys them live, as -springs asks, returning warnings for a rig whose spring setup is missing or from an older kiln rig; required makes a missing setup an error.
+func BakeClipSprings(model *gltf.Document, an scenecore4.GLBNodeAnimation, loop bool, bm *anim3d.BoneMap, springs, in string, required bool) (scenecore4.GLBNodeAnimation, *animbvh.SpringReport, []diag.Diagnostic, error) {
+	var ds []diag.Diagnostic
+	an, rep, err := animbvh.BakeSprings(model, an, animbvh.SpringOptions{Loop: loop, Map: bm, Live: springs == animbvh.SpringsLive})
+	if errors.Is(err, animbvh.ErrNoSpringSetup) && !required {
+		ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: in,
+			Message: "the hair and skirt chains hang still in the clip: " + err.Error(), Fix: "rig the model again with kiln rig -chains hair,skirt, or pass -springs off"})
+		err = nil
+	}
+	if err != nil {
+		return an, rep, ds, err
+	}
+	if rep != nil && rep.Outdated {
+		ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: in,
+			Message: "the rig's spring setup, chains and hair weights are from an older kiln rig, so the hair and skirt swing as they did then", Fix: "rig the model again with kiln rig -chains hair,skirt"})
+	}
+	return an, rep, ds, nil
+}
+
+// loadBoneMap reads a boneMap file, or returns nil for auto, with a load error located in the file as a diagnostic.
+func LoadBoneMap(file string) (*anim3d.BoneMap, *diag.Diagnostic, error) {
+	if file == "" || file == "auto" {
+		return nil, nil, nil
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, nil, err
+	}
+	bm, err := anim3d.DecodeBoneMap(data)
+	if err != nil {
+		if d, ok := diag.FromLoadErr(err, diag.StageParse); ok {
+			d.File = file
+			return nil, &d, nil
+		}
+		return nil, nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return &bm, nil, nil
+}

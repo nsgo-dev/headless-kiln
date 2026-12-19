@@ -13,7 +13,7 @@ func TestHeadlessPackagesDoNotImportModelview(t *testing.T) {
 	const forbidden = "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
 	targets := []string{
 		"github.com/nsgo-dev/kiln-app/apps/kiln/cmd/kiln",
-		"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli",
+		"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/...",
 		"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln",
 		"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc",
 	}

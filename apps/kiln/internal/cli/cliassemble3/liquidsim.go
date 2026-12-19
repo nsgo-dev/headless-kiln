@@ -1,0 +1,201 @@
+package cliassemble3
+
+import (
+	"bytes"
+	"encoding/binary"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clibakemaps"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+)
+
+var LiquidsimCommand = &cliassemble2.Command{
+	Name:    "liquidsim",
+	Args:    "<scene.yaml|model.glb>",
+	Summary: "Simulate a Blender-style Mantaflow liquid domain with FLIP and bake its surface into a flipbook GLB",
+	Define:  defineLiquidsim,
+}
+
+type LiquidsimResult struct {
+	clicore.JSONResult
+	Input string                     `json:"input"`
+	File  string                     `json:"file,omitempty"`
+	Bytes int                        `json:"bytes,omitempty"`
+	Clip  string                     `json:"clip,omitempty"`
+	Stats *sceneboids.LiquidSimStats `json:"stats,omitempty"`
+	// ParticleFiles lists the per-frame point clouds written with -particles.
+	ParticleFiles []string `json:"particleFiles,omitempty"`
+}
+
+func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
+	var (
+		out, particlesDir                      string
+		domain, liquid, inflow, obstacle       string
+		resolution, frames, fps                int
+		gravityStr, velocityStr                string
+		viscosity, radius                      float64
+		meshSmoothing, meshScale, inflowFrames int
+		seed                                   int64
+		asJSON                                 bool
+	)
+	fs.StringVar(&out, "o", "", "output `file` (.glb): one node per frame and a STEP scale clip that shows them in turn (default out/<name>-liquid.glb)")
+	fs.StringVar(&domain, "domain", "domain*", "`glob` naming the one node whose bounds are the closed simulation box (Blender's Domain)")
+	fs.StringVar(&liquid, "liquid", "liquid*", "`glob` naming nodes whose volume is liquid at frame 0 (Blender's Geometry flow)")
+	fs.StringVar(&inflow, "inflow", "inflow*", "`glob` naming nodes that keep emitting liquid (Blender's Inflow flow)")
+	fs.StringVar(&obstacle, "obstacle", "*", "`glob` naming the static collider nodes among the rest (Blender's Effector); other nodes are ignored")
+	fs.IntVar(&resolution, "resolution", sceneboids.DefaultLiquidResolution, fmt.Sprintf("simulation cells `N` along the domain's longest side (%d-%d)", sceneboids.MinLiquidResolution, sceneboids.MaxLiquidResolution))
+	fs.IntVar(&frames, "frames", sceneboids.DefaultLiquidFrames, fmt.Sprintf("baked frames `N`, frame 0 the initial state (1-%d)", sceneboids.MaxLiquidFrames))
+	fs.IntVar(&fps, "fps", sceneboids.DefaultLiquidFPS, fmt.Sprintf("frame `rate` of the simulation and clip (1-%d)", sceneboids.MaxLiquidFPS))
+	fs.StringVar(&gravityStr, "gravity", "0,-9.81,0", "gravity `x,y,z` in m/s^2")
+	fs.Float64Var(&viscosity, "viscosity", 0, "kinematic viscosity in `m^2/s` (water 1e-6, honey about 2e-3)")
+	fs.Float64Var(&radius, "particle-radius", sceneboids.DefaultLiquidParticleRadius, "surface radius of each particle in `cells` (0.25-4)")
+	fs.IntVar(&meshSmoothing, "mesh-smoothing", sceneboids.DefaultLiquidMeshSmoothing, fmt.Sprintf("smoothing `passes` over the surface field (0-%d)", sceneboids.MaxLiquidMeshSmoothing))
+	fs.IntVar(&meshScale, "mesh-scale", sceneboids.DefaultLiquidMeshScale, fmt.Sprintf("surface grid upres `factor` over the simulation grid (1-%d)", sceneboids.MaxLiquidMeshScale))
+	fs.Int64Var(&seed, "seed", 0, "`seed` of the particle sampling jitter")
+	fs.StringVar(&velocityStr, "velocity", "0,0,0", "initial velocity `x,y,z` in m/s of liquid and inflow volumes")
+	fs.IntVar(&inflowFrames, "inflow-frames", 0, "stop the inflows after `N` frames (0 keeps them on)")
+	fs.StringVar(&particlesDir, "particles", "", "also write each frame's particles to `dir` as binary PLY point clouds with velocities")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clicore.Usagef("liquidsim takes one scene or model file, got %d arguments", len(args))
+		}
+		inPath := args[0]
+		finite := func(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+		switch {
+		case resolution < sceneboids.MinLiquidResolution || resolution > sceneboids.MaxLiquidResolution:
+			return clicore.Usagef("-resolution must be in [%d, %d], got %d", sceneboids.MinLiquidResolution, sceneboids.MaxLiquidResolution, resolution)
+		case frames < 1 || frames > sceneboids.MaxLiquidFrames:
+			return clicore.Usagef("-frames must be in [1, %d], got %d", sceneboids.MaxLiquidFrames, frames)
+		case fps < 1 || fps > sceneboids.MaxLiquidFPS:
+			return clicore.Usagef("-fps must be in [1, %d], got %d", sceneboids.MaxLiquidFPS, fps)
+		case !finite(viscosity) || viscosity < 0:
+			return clicore.Usagef("-viscosity must be >= 0, got %v", viscosity)
+		case !finite(radius) || radius < 0.25 || radius > 4:
+			return clicore.Usagef("-particle-radius must be in [0.25, 4], got %v", radius)
+		case meshSmoothing < 0 || meshSmoothing > sceneboids.MaxLiquidMeshSmoothing:
+			return clicore.Usagef("-mesh-smoothing must be in [0, %d], got %d", sceneboids.MaxLiquidMeshSmoothing, meshSmoothing)
+		case meshScale < 1 || meshScale > sceneboids.MaxLiquidMeshScale:
+			return clicore.Usagef("-mesh-scale must be in [1, %d], got %d", sceneboids.MaxLiquidMeshScale, meshScale)
+		case inflowFrames < 0:
+			return clicore.Usagef("-inflow-frames must be >= 0, got %d", inflowFrames)
+		case strings.TrimSpace(domain) == "":
+			return clicore.Usagef("-domain must not be empty")
+		}
+		for _, g := range [][2]string{{"-domain", domain}, {"-liquid", liquid}, {"-inflow", inflow}, {"-obstacle", obstacle}} {
+			if _, err := path.Match(g[1], ""); err != nil {
+				return clicore.Usagef("%s %q is not a valid glob: %v", g[0], g[1], err)
+			}
+		}
+		gravity, err := parseRigidVec("-gravity", gravityStr)
+		if err != nil {
+			return err
+		}
+		velocity, err := parseRigidVec("-velocity", velocityStr)
+		if err != nil {
+			return err
+		}
+		stem := clicore.SanitizeFilePart(strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)), ".scene"))
+		if out == "" {
+			out = filepath.Join("out", stem+"-liquid.glb")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return clicore.Usagef("-o must end in .glb, got %q", out)
+		}
+
+		doc := LiquidsimResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "liquidsim", Diagnostics: []diag.Diagnostic{}},
+			Input:      inPath,
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		sc, ds, _, err := clibakemaps.LoadBakeInput(inPath)
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if err != nil {
+			return fail(err)
+		}
+		if diag.HasErrors(ds) {
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		bake, err := sceneboids.BakeLiquid(sc, sceneboids.LiquidSimOptions{
+			Domain:         domain,
+			Liquid:         liquid,
+			Inflow:         inflow,
+			Obstacle:       obstacle,
+			Resolution:     resolution,
+			Frames:         frames,
+			FPS:            fps,
+			Gravity:        gravity,
+			Viscosity:      viscosity,
+			ParticleRadius: radius,
+			MeshScale:      meshScale,
+			MeshSmoothing:  meshSmoothing,
+			Seed:           seed,
+			Velocity:       velocity,
+			InflowFrames:   inflowFrames,
+			KeepParticles:  particlesDir != "",
+		})
+		if err != nil {
+			return fail(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return fail(err)
+		}
+		if err := mediaexr.WriteFile(out, bake.GLB); err != nil {
+			return fail(err)
+		}
+		doc.File, doc.Bytes, doc.Stats = out, len(bake.GLB), &bake.Stats
+		if frames > 1 {
+			doc.Clip = "liquidsim"
+		}
+		if particlesDir != "" {
+			if err := os.MkdirAll(particlesDir, 0o755); err != nil {
+				return fail(err)
+			}
+			for f, ps := range bake.Particles {
+				p := filepath.Join(particlesDir, fmt.Sprintf("%s_%03d.ply", stem, f))
+				if err := mediaexr.WriteFile(p, liquidPLY(ps)); err != nil {
+					return fail(err)
+				}
+				doc.ParticleFiles = append(doc.ParticleFiles, p)
+			}
+		}
+		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+			st := bake.Stats
+			fmt.Fprintf(w, "baked %d frames at %d fps on a %dx%dx%d grid: %d particles, %d triangles -> %s (%d bytes)\n",
+				st.Frames, st.FPS, st.Grid[0], st.Grid[1], st.Grid[2], st.Particles, st.Triangles, out, doc.Bytes)
+			if len(doc.ParticleFiles) > 0 {
+				fmt.Fprintf(w, "wrote %d particle clouds to %s\n", len(doc.ParticleFiles), particlesDir)
+			}
+		})
+	}
+}
+
+// liquidPLY encodes particles as a binary little-endian PLY point cloud with per-point velocity.
+func liquidPLY(ps []sceneboids.LiquidParticle) []byte {
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "ply\nformat binary_little_endian 1.0\ncomment kiln liquidsim particles\nelement vertex %d\nproperty float x\nproperty float y\nproperty float z\nproperty float vx\nproperty float vy\nproperty float vz\nend_header\n", len(ps))
+	buf := make([]byte, 24)
+	for _, p := range ps {
+		for c := range 3 {
+			binary.LittleEndian.PutUint32(buf[4*c:], math.Float32bits(p.Pos[c]))
+			binary.LittleEndian.PutUint32(buf[12+4*c:], math.Float32bits(p.Vel[c]))
+		}
+		b.Write(buf)
+	}
+	return b.Bytes()
+}

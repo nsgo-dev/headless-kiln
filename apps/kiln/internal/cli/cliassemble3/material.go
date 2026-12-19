@@ -1,0 +1,444 @@
+package cliassemble3
+
+import (
+	"flag"
+	"fmt"
+	"image"
+	"math"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authornormal"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportmtlx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/gen/sceneterraingen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sceneproctex"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenetemple"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneassembly"
+)
+
+var MaterialCommand = &cliassemble2.Command{
+	Name:    "material",
+	Args:    "[file.material.yaml | -export engines model.glb]",
+	Summary: "Render a standalone Blender-style shader ball preview of a *.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting, or export a model's materials as engine-native assets",
+	Define:  defineMaterial,
+}
+
+func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	sz := clicore.Size{W: 480, H: 480}
+	var (
+		out          string
+		shape        string
+		rootDir      string
+		presetStr    string
+		texSize      string
+		seed         int64
+		scale        float64
+		colorHex     string
+		edgeWear     float64
+		creviceGrime float64
+		ss           int
+		msaa         int
+		exposureEV   float64
+		tonemap      string
+		renderer     string
+		spp          int
+		adaptive     float64
+		bounces      int
+		denoise      bool
+		asJSON       bool
+		device       string
+		exportStr    string
+		outDir       string
+		mtlxShader   string
+		shadingMap   string
+	)
+	clicore.AddDeviceFlag(fs, &device)
+	fs.Var(&sz, "size", "output preview size `WxH`")
+	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<material name>-preview.png)")
+	fs.StringVar(&shape, "shape", "sphere", "preview geometry `shape`: sphere, box, torus, cylinder, capsule or plane")
+	fs.StringVar(&rootDir, "root", "", "project root `dir` for resolving textures inside the material file (default auto-detected)")
+	fs.StringVar(&presetStr, "preset", "", "procedural PBR surface `preset` to synthesize and preview instead of a *.material.yaml file ("+strings.Join(sceneproctex.ProcTexPresets(), ", ")+")")
+	fs.StringVar(&texSize, "tex-size", "512", "procedural texture size `N|WxH` in texels, each side a power of two in 64..4096 (needs -preset)")
+	fs.Int64Var(&seed, "seed", 0, "procedural texture random `seed` (needs -preset)")
+	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -preset)")
+	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb` (needs -preset)")
+	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional edge wear intensity in [0, 1] (needs -preset)")
+	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional crevice grime intensity in [0, 1] (needs -preset)")
+	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", clicore.MaxSS))
+	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
+	fs.Float64Var(&exposureEV, "exposure", 0, "color management exposure compensation in stops `EV`")
+	fs.StringVar(&tonemap, "tonemap", "", "color management view transform `curve`: none, reinhard, aces, neutral, agx or falsecolor")
+	fs.StringVar(&renderer, "renderer", climesh.RendererRaster, "renderer `backend`: raster or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware)")
+	fs.Float64Var(&adaptive, "adaptive", 0, climesh.AdaptiveHelp)
+	fs.IntVar(&spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
+	fs.IntVar(&bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
+	fs.BoolVar(&denoise, "denoise", false, "apply edge-stopping denoiser (needs -renderer pathtrace)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&exportStr, "export", "", "export the materials of a .glb as native assets for the `engines` "+strings.Join(authornormal.MaterialExportTargets, ", ")+" (comma-separated) instead of rendering a preview")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -export: textures/, one directory per engine and materials.json (default out/<model>-materials)")
+	fs.StringVar(&shadingMap, "shading-map", "", "-export: character shading roles by material name, `glob=role` pairs such as 'Body*=skin,Eye*=eye,Lash*=hair,Teeth=none' (roles skin, eye, hair or none; ahead of extras.kiln_shading and the roles names imply)")
+	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -export mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
+	return func(args []string) error {
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["export"] || set["out-dir"] || set["mtlx-shader"] || set["shading-map"] {
+			return runMaterialExport(a, set, exportStr, outDir, mtlxShader, shadingMap, asJSON, args)
+		}
+		if presetStr != "" {
+			if len(args) != 0 {
+				return clicore.Usagef("material with -preset takes no positional file argument, got %d", len(args))
+			}
+		} else {
+			if len(args) != 1 {
+				return clicore.Usagef("material takes one *.material.yaml file (or -preset <name>), got %d arguments", len(args))
+			}
+			for _, f := range []string{"tex-size", "seed", "scale", "color", "edge-wear", "crevice-grime"} {
+				if set[f] {
+					return clicore.Usagef("-%s needs -preset", f)
+				}
+			}
+		}
+		shape = strings.ToLower(strings.TrimSpace(shape))
+		switch shape {
+		case "sphere", "box", "torus", "cylinder", "capsule", "plane":
+		default:
+			return clicore.Usagef("-shape must be sphere, box, torus, cylinder, capsule or plane, got %q", shape)
+		}
+		if ss < 1 || ss > clicore.MaxSS {
+			return clicore.Usagef("-ss must be between 1 and %d, got %d", clicore.MaxSS, ss)
+		}
+		device, err := clicore.ParseDeviceFlag(device)
+		if err != nil {
+			return err
+		}
+		if msaa != 1 && msaa != 4 {
+			return clicore.Usagef("-msaa must be 1 or 4, got %d", msaa)
+		}
+		if sz.W*ss > clicore.MaxEdge || sz.H*ss > clicore.MaxEdge {
+			return clicore.Usagef("-size %s with -ss %d exceeds %dx%d", sz.String(), ss, clicore.MaxEdge, clicore.MaxEdge)
+		}
+		tonemap = strings.ToLower(strings.TrimSpace(tonemap))
+		if tonemap != "" {
+			if _, _, err := rendercore.ParseToneMap(tonemap); err != nil {
+				return clicore.Usagef("-%v", err)
+			}
+		}
+		if set["exposure"] && (math.IsNaN(exposureEV) || math.IsInf(exposureEV, 0)) {
+			return clicore.Usagef("-exposure must be finite, got %v", exposureEV)
+		}
+		renderer = strings.ToLower(strings.TrimSpace(renderer))
+		if renderer != climesh.RendererRaster && renderer != climesh.RendererPathtrace {
+			return clicore.Usagef("-renderer must be raster or pathtrace, got %q", renderer)
+		}
+		if err := climesh.ValidateAdaptive(adaptive); err != nil {
+			return err
+		}
+		if renderer == climesh.RendererRaster {
+			for _, f := range []string{"spp", "adaptive", "bounces", "denoise"} {
+				if set[f] {
+					return clicore.Usagef("-%s needs -renderer pathtrace", f)
+				}
+			}
+		}
+
+		var (
+			matLabel string
+			procRes  *sceneproctex.ProcTexResult
+			sc       *sceneclothedit1.Scene
+			ds       []diag.Diagnostic
+		)
+		if presetStr != "" {
+			preset, perr := sceneproctex.ParseProcTexPreset(presetStr)
+			if perr != nil {
+				return clicore.Usagef("%v", perr)
+			}
+			texW, texH, zerr := sceneproctex.ParseTextureSize(texSize)
+			if zerr != nil {
+				return clicore.Usagef("-tex-%v", zerr)
+			}
+			if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+				return clicore.Usagef("-scale must be positive, got %v", scale)
+			}
+			opts := sceneassembly.ProcTexOptions{
+				Preset: preset,
+				Size:   texW,
+				Height: texH,
+				Seed:   seed,
+				Scale:  scale,
+			}
+			if colorHex != "" {
+				c, cerr := sceneproctex.ParseHexColorRGB(colorHex)
+				if cerr != nil {
+					return clicore.Usagef("-color: %v", cerr)
+				}
+				opts.BaseColor = &c
+			}
+			if set["edge-wear"] {
+				if math.IsNaN(edgeWear) || math.IsInf(edgeWear, 0) || edgeWear < 0 || edgeWear > 1 {
+					return clicore.Usagef("-edge-wear must be in [0, 1], got %v", edgeWear)
+				}
+				opts.EdgeWear = &edgeWear
+			}
+			if set["crevice-grime"] {
+				if math.IsNaN(creviceGrime) || math.IsInf(creviceGrime, 0) || creviceGrime < 0 || creviceGrime > 1 {
+					return clicore.Usagef("-crevice-grime must be in [0, 1], got %v", creviceGrime)
+				}
+				opts.CreviceGrime = &creviceGrime
+			}
+			var serr error
+			procRes, serr = sceneterraingen.SynthesizeProcTex(opts)
+			if serr != nil {
+				return serr
+			}
+			matLabel = string(preset)
+			if out == "" {
+				out = filepath.Join("out", string(preset)+"-preview.png")
+			}
+			stageYAML := climesh.BuildMaterialStageYAML(shape, "")
+			var lerr error
+			sc, ds, lerr = sceneclothedit1.LoadBytes("_kiln_material_preview.scene.yaml", []byte(stageYAML), scenecore2.LoadOptions{})
+			if lerr != nil && sc == nil {
+				return lerr
+			}
+			if sc != nil && sc.Built != nil {
+				climesh.ApplyProcTexToSpecimen(sc.Built, procRes, string(preset))
+			}
+		} else {
+			matPath := args[0]
+			matLabel = matPath
+			absMat, err := filepath.Abs(matPath)
+			if err != nil {
+				return err
+			}
+			if _, err := os.Stat(absMat); err != nil {
+				return err
+			}
+			baseDir := rootDir
+			if baseDir == "" {
+				matDir := filepath.Dir(absMat)
+				if strings.EqualFold(filepath.Base(matDir), "materials") {
+					baseDir = filepath.Dir(matDir)
+				} else {
+					baseDir = matDir
+				}
+			} else {
+				baseDir, err = filepath.Abs(baseDir)
+				if err != nil {
+					return err
+				}
+			}
+			relMat, err := filepath.Rel(baseDir, absMat)
+			if err != nil || strings.HasPrefix(relMat, "..") {
+				baseDir = filepath.Dir(absMat)
+				relMat = filepath.Base(absMat)
+			}
+			relMat = filepath.ToSlash(relMat)
+
+			if out == "" {
+				stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(matPath), ".yaml"), ".yml")
+				stem = strings.TrimSuffix(stem, ".material")
+				out = filepath.Join("out", stem+"-preview.png")
+			}
+
+			stageYAML := climesh.BuildMaterialStageYAML(shape, relMat)
+			logicalPath := filepath.Join(baseDir, "_kiln_material_preview.scene.yaml")
+			var lerr error
+			sc, ds, lerr = sceneclothedit1.LoadBytes(logicalPath, []byte(stageYAML), scenecore2.LoadOptions{FS: os.DirFS(baseDir)})
+			if lerr != nil && sc == nil {
+				return lerr
+			}
+		}
+		doc := climesh.MaterialResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "material", Diagnostics: ds},
+			Material:   matLabel,
+			Preset:     presetStr,
+			Shape:      shape,
+			Width:      sz.W,
+			Height:     sz.H,
+			GOARCH:     runtime.GOARCH,
+		}
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		// Apply calibrated 3-point studio lookdev lighting.
+		defer scenecore8.ApplyStudioLighting(sc.Built)()
+		if renderer == climesh.RendererPathtrace {
+			// The stage's only surface is the specimen, so the findings are the material's.
+			for _, d := range scenetemple.PathtraceDiagnostics(sc, false) {
+				d.File, d.Object = "", ""
+				if presetStr == "" {
+					d.File = matLabel
+				}
+				d.Message = strings.Replace(d.Message, `: "specimen"`, "", 1)
+				doc.Diagnostics = append(doc.Diagnostics, d)
+			}
+		}
+
+		aspect := float32(sz.W) / float32(sz.H)
+		cam, ok := sc.Built.ActiveCamera(aspect)
+		if !ok {
+			return fmt.Errorf("material preview stage missing camera")
+		}
+		t0 := time.Now()
+		rOpts := rendercore.Options{
+			W:           sz.W,
+			H:           sz.H,
+			SS:          ss,
+			MSAA:        msaa,
+			ExposureSet: set["exposure"],
+			ExposureEV:  float32(exposureEV),
+			ToneMap:     tonemap,
+			Device:      device,
+		}
+		var info rendercore.DeviceInfo
+		if renderer == climesh.RendererPathtrace {
+			hw, selected, openErr := rendercore.OpenPathDevice(device)
+			if openErr != nil {
+				return openErr
+			}
+			if hw != nil {
+				defer hw.Close()
+			}
+			info = selected
+			restoreColor := rendercore.ApplyColorManagementOverride(sc.Built, rOpts)
+			defer restoreColor()
+			ci, perr := lightbake.RenderCamera(sc.Built, cam, lightbake.CameraRenderOptions{
+				Hardware:        hw,
+				HardwareShadows: device == rendercore.DeviceGPU,
+				HardwareShading: device == rendercore.DeviceGPU,
+				Width:           sz.W,
+				Height:          sz.H,
+				Samples:         spp,
+				AdaptiveError:   adaptive,
+				Bounces:         bounces,
+				DirectOnly:      bounces == 0,
+				Seed:            1,
+			})
+			if perr != nil {
+				return perr
+			}
+			doc.AdaptiveError = adaptive
+			doc.SamplesTraced = climesh.SampleTotal(ci.SamplePlan)
+			doc.GPUReadbacks, doc.GPULightSamples = ci.HardwareReadbacks, ci.HardwareLightSamples
+			if denoise {
+				ci = renderlookdev.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci)
+			}
+			var img = ci.ToneMap(sc.Built.Environment.ToneMap)
+			if tonemap == rendercore.ToneMapFalseColor {
+				img = renderpasses.FalseColorImage(renderpasses.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
+			}
+			if err := climesh.WritePNGFile(out, img); err != nil {
+				return err
+			}
+			doc.File = out
+			doc.PixelSHA256 = renderanime.PixelHash(img)
+		} else {
+			sess, serr := renderanime.NewSession(sc.Built, rOpts)
+			if serr != nil {
+				return serr
+			}
+			defer sess.Close()
+			info = sess.DeviceInfo()
+			img, _, ferr := sess.Frame(cam)
+			if ferr != nil {
+				return ferr
+			}
+			if err := climesh.WritePNGFile(out, img); err != nil {
+				return err
+			}
+			doc.File = out
+			doc.PixelSHA256 = renderanime.PixelHash(img)
+		}
+		doc.DeviceDoc = clicore.DeviceDocOf(info)
+		a.WarnDevice(info)
+		doc.MS = time.Since(t0).Milliseconds()
+		if !asJSON {
+			fmt.Fprintln(a.Stdout, out)
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}
+
+// runMaterialExport is material -export: it writes the materials of one .glb as engine-native assets.
+func runMaterialExport(a *cliassemble2.App, set map[string]bool, exportStr, outDir, mtlxShader, shadingMapStr string, asJSON bool, args []string) error {
+	if exportStr == "" {
+		if set["out-dir"] {
+			return clicore.Usagef("-out-dir needs -export")
+		}
+		if set["shading-map"] {
+			return clicore.Usagef("-shading-map needs -export")
+		}
+		return clicore.Usagef("-mtlx-shader needs -export mtlx")
+	}
+	for name := range set {
+		if name != "export" && name != "out-dir" && name != "mtlx-shader" && name != "shading-map" && name != "json" {
+			return clicore.Usagef("-%s does not apply to -export", name)
+		}
+	}
+	if len(args) != 1 || !strings.EqualFold(filepath.Ext(args[0]), ".glb") {
+		return clicore.Usagef("material -export takes one .glb model, got %d arguments", len(args))
+	}
+	var targets []string
+	for e := range strings.SplitSeq(exportStr, ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e == "" {
+			continue
+		}
+		if !slices.Contains(authornormal.MaterialExportTargets, e) {
+			return clicore.Usagef("-export %q: want one of %s", e, strings.Join(authornormal.MaterialExportTargets, ", "))
+		}
+		targets = append(targets, e)
+	}
+	if len(targets) == 0 {
+		return clicore.Usagef("-export names no engines")
+	}
+	if !slices.Contains(sceneexportmtlx.MtlxShaders, mtlxShader) {
+		return clicore.Usagef("-mtlx-shader must be %s, got %q", strings.Join(sceneexportmtlx.MtlxShaders, " or "), mtlxShader)
+	}
+	if set["mtlx-shader"] && !slices.Contains(targets, authornormal.MatExportMtlx) {
+		return clicore.Usagef("-mtlx-shader needs mtlx among the -export targets")
+	}
+	if outDir == "" {
+		outDir = filepath.Join("out", clicore.SanitizeFilePart(strings.TrimSuffix(filepath.Base(args[0]), filepath.Ext(args[0])))+"-materials")
+	}
+	var shadingMap []authornormal.ShadingMapRule
+	if set["shading-map"] {
+		var err error
+		if shadingMap, err = authornormal.ParseShadingMap(shadingMapStr); err != nil {
+			return clicore.Usagef("-shading-map: %v", err)
+		}
+	}
+	rep, err := authornormal.ExportMaterials(args[0], authornormal.MaterialExportOptions{Targets: targets, OutDir: outDir, MtlxShader: mtlxShader, ShadingMap: shadingMap})
+	if err != nil {
+		return err
+	}
+	doc := climesh.MaterialExportResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "material"}, MaterialExportReport: &rep}
+	if !asJSON {
+		for _, m := range rep.Materials {
+			for _, as := range m.Assets {
+				fmt.Fprintf(a.Stdout, "%s\t%s\t%s\n", m.Name, as.Target, filepath.Join(outDir, filepath.FromSlash(as.File)))
+			}
+		}
+		for _, n := range rep.Notes {
+			fmt.Fprintf(a.Stdout, "note: %s\n", n)
+		}
+		fmt.Fprintf(a.Stdout, "material export: %d material(s) for %s, wrote %d file(s) to %s\n", len(rep.Materials), strings.Join(rep.Targets, ", "), len(rep.Written), outDir)
+	}
+	return a.Finish(asJSON, &doc, &doc.JSONResult)
+}

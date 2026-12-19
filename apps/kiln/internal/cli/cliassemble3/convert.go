@@ -1,0 +1,181 @@
+package cliassemble3
+
+import (
+	"flag"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+)
+
+var ConvertCommand = &cliassemble2.Command{
+	Name:    "convert",
+	Args:    "<model.fbx|.vox|.ply|.map|.gltf|.obj|.stl|.glb>",
+	Summary: "Convert a model to one .glb with its textures embedded: a binary .fbx (Mixamo, asset-store and DCC exports) with its hierarchy, materials, skins, blend shapes and animation stacks turned Y-up in metres, a MagicaVoxel .vox greedy-meshed with its scene graph and materials, a .ply mesh with its vertex colours, normals and UVs, a Quake or Valve 220 .map (TrenchBroom) with a node per brush entity, its lights and an empty node per other point entity, reporting what each leaves out, or any other model kiln import reads",
+	Define:  defineConvert,
+}
+
+type ConvertResult struct {
+	clicore.JSONResult
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	Bytes  int    `json:"bytes,omitempty"`
+	// FBX is what the conversion of an .fbx read and left out.
+	FBX *scenefbx.FBXReport `json:"fbx,omitempty"`
+	// Vox is what the conversion of a .vox read and left out.
+	Vox *sceneboids.VoxReport `json:"vox,omitempty"`
+	// PLY is what the conversion of a .ply read and left out.
+	PLY *scenelighting.PLYReport `json:"ply,omitempty"`
+	// Map is what the conversion of a .map read and left out.
+	Map *scenepagoda.MapReport `json:"map,omitempty"`
+}
+
+func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out       string
+		asJSON    bool
+		voxelSize float64
+		pivot     string
+		colors    string
+		mapScale  float64
+	)
+	fs.StringVar(&out, "o", "", "output .glb `file` (default <input dir>/<input stem>.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.Float64Var(&voxelSize, "voxel-size", sceneboids.DefaultVoxelSize, "edge of one voxel of a .vox in `metres`")
+	fs.StringVar(&pivot, "voxel-pivot", string(sceneboids.VoxPivotBottomCenter), "where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's")
+	fs.StringVar(&colors, "voxel-colors", string(sceneboids.VoxColorsVertex), "how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into")
+	climesh.DefineMapScale(fs, &mapScale)
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clicore.Usagef("convert takes one model file, got %d arguments", len(args))
+		}
+		in := args[0]
+		if !clicore.IsMeshModel(in) {
+			return clicore.Usagef("convert reads a .fbx, .vox, .ply, .map, .gltf, .obj, .stl or .glb model, got %q", in)
+		}
+		mapOpts, err := climesh.MapScaleOptions(fs, in, mapScale)
+		if err != nil {
+			return err
+		}
+		voxOpts := sceneboids.VoxOptions{VoxelSize: voxelSize, Pivot: sceneboids.VoxPivot(pivot), Colors: sceneboids.VoxColors(colors)}
+		if climesh.IsVox(in) {
+			if voxelSize == 0 {
+				return clicore.Usagef("-voxel-size must be positive metres, got 0")
+			}
+			if err := voxOpts.Check(); err != nil {
+				return clicore.Usagef("%s", strings.TrimPrefix(err.Error(), "scene: "))
+			}
+		} else {
+			var voxFlag string
+			fs.Visit(func(f *flag.Flag) {
+				if strings.HasPrefix(f.Name, "voxel-") {
+					voxFlag = f.Name
+				}
+			})
+			if voxFlag != "" {
+				return clicore.Usagef("-%s applies only to a .vox input", voxFlag)
+			}
+		}
+		if out == "" {
+			out = filepath.Join(filepath.Dir(in), strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))+".glb")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return clicore.Usagef("-o %q must end with .glb", out)
+		}
+		absIn, err := filepath.Abs(in)
+		if err != nil {
+			return err
+		}
+		if absOut, err := filepath.Abs(out); err != nil || absOut == absIn {
+			return clicore.Usagef("-o %q would overwrite the input; name another file", out)
+		}
+		doc := ConvertResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "convert"}, Input: in}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		var glb []byte
+		if climesh.IsMap(in) {
+			data, rep, err := climesh.ConvertMapFile(in, mapOpts)
+			doc.Map = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
+		} else if climesh.IsVox(in) {
+			data, rep, err := climesh.ConvertVoxFile(in, voxOpts)
+			doc.Vox = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
+		} else if climesh.IsPLY(in) {
+			data, rep, err := climesh.ConvertPLYFile(in)
+			doc.PLY = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
+		} else if climesh.IsFBX(in) {
+			data, rep, err := climesh.ConvertFBXFile(in)
+			doc.FBX = &rep
+			if err != nil {
+				return fail(err)
+			}
+			glb = data
+		} else {
+			sc, ds, err := climesh.LoadAssetScene(in)
+			doc.Diagnostics = ds
+			if err != nil {
+				return fail(err)
+			}
+			var anims []scenemodel.GLBAnimation
+			clips, _ := scenefbx.ModelClips(sc.Built, 30)
+			for _, mc := range clips {
+				anims = append(anims, mc.Animation)
+			}
+			if glb, _, err = sceneexportglb.ExportGLB(sc.Built, anims); err != nil {
+				return fail(err)
+			}
+		}
+		if err := mediaexr.WriteFile(out, glb); err != nil {
+			return fail(err)
+		}
+		doc.Output, doc.Bytes = out, len(glb)
+		if !asJSON {
+			fmt.Fprintf(a.Stdout, "%s (%d bytes)\n", out, len(glb))
+			if r := doc.FBX; r != nil {
+				fmt.Fprintf(a.Stdout, "  FBX %d, %s up, %g m per unit: %d meshes, %d triangles, %d materials, %d skins, %d morph targets, clips %s\n", r.Version, r.Up, r.UnitScale, r.Meshes, r.Triangles, r.Materials, r.Skins, r.MorphTargets, strings.Join(r.Clips, ", "))
+				for _, d := range r.Dropped {
+					fmt.Fprintf(a.Stdout, "  left out %s on %s: %s\n", d.Kind, d.Target, d.Detail)
+				}
+			}
+			if r := doc.PLY; r != nil {
+				fmt.Fprintf(a.Stdout, "  PLY %s: %d vertices, %d faces, %d triangles, normals %t, colours %t, UVs %t\n", r.Format, r.Vertices, r.Faces, r.Triangles, r.Normals, r.Colors, r.UVs)
+				if len(r.Ignored) > 0 {
+					fmt.Fprintf(a.Stdout, "  left out %s\n", strings.Join(r.Ignored, ", "))
+				}
+			}
+			if r := doc.Map; r != nil {
+				printMapReport(a, r)
+			}
+			if r := doc.Vox; r != nil {
+				fmt.Fprintf(a.Stdout, "  vox %d: %d models, %d placed, %d voxels, %d triangles, %d materials, %.3g x %.3g x %.3g m\n", r.Version, r.Models, r.Instances, r.Voxels, r.Triangles, r.Materials, r.Size[0], r.Size[1], r.Size[2])
+				for _, d := range r.Dropped {
+					fmt.Fprintf(a.Stdout, "  left out %s on %s: %s\n", d.Kind, d.Target, d.Detail)
+				}
+			}
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}

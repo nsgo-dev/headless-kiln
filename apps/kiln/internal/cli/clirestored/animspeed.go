@@ -1,0 +1,109 @@
+package clirestored
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+)
+
+var animspeedCommand = &cliassemble2.Command{
+	Name:    "animspeed",
+	Args:    "<input.glb>",
+	Summary: "Retime, speed-scale, reverse, zero-start, and lock root translation on animation clips in a .glb",
+	Define:  aspdDefine,
+}
+
+type aspdResult struct {
+	clicore.JSONResult
+	*animslice.AnimSpeedReport
+}
+
+func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		clipName   string
+		speed      float64
+		duration   float64
+		reverse    bool
+		zeroStart  bool
+		lockRootXZ bool
+		lockRootY  bool
+		rootNode   string
+		out        string
+		asJSON     bool
+	)
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to process (default all clips)")
+	fs.Float64Var(&speed, "speed", 1.0, "playback speed `multiplier` (> 0; 2.0 halves duration, 0.5 doubles duration; excludes -duration)")
+	fs.Float64Var(&duration, "duration", 0, "exact target clip duration in `seconds` (> 0; excludes non-1.0 -speed)")
+	fs.BoolVar(&reverse, "reverse", false, "reverse keyframe order and mirror timestamps")
+	fs.BoolVar(&zeroStart, "zero-start", true, "shift the earliest timestamp of each processed clip to 0.0")
+	fs.BoolVar(&lockRootXZ, "lock-root-xz", false, "lock root node X and Z translation across all keyframes to its first keyframe")
+	fs.BoolVar(&lockRootY, "lock-root-y", false, "lock root node Y translation across all keyframes to its first keyframe")
+	fs.StringVar(&rootNode, "root", "", "explicit root node `name` for root translation locking (default auto-detect skin root joint or top-most animated translation node)")
+	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clicore.Usagef("animspeed takes one .glb file, got %d argument(s)", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return clicore.Usagef("animspeed input %q must be a .glb file", in)
+		}
+		if out == "" {
+			return clicore.Usagef("animspeed requires -o <output.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return clicore.Usagef("-o %q must end with .glb", out)
+		}
+		if math.IsNaN(speed) || math.IsInf(speed, 0) || speed <= 0 {
+			return clicore.Usagef("-speed must be finite and > 0, got %g", speed)
+		}
+		if math.IsNaN(duration) || math.IsInf(duration, 0) || duration < 0 {
+			return clicore.Usagef("-duration must be finite and >= 0, got %g", duration)
+		}
+		if duration > 0 && math.Abs(speed-1.0) > 1e-12 {
+			return clicore.Usagef("-duration and non-1.0 -speed are mutually exclusive")
+		}
+
+		doc := aspdResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animspeed"},
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		rep, err := animslice.RetimeAnimGLB(in, out, animslice.AnimSpeedOptions{
+			Clip:       clipName,
+			Speed:      speed,
+			Duration:   duration,
+			Reverse:    reverse,
+			ZeroStart:  zeroStart,
+			LockRootXZ: lockRootXZ,
+			LockRootY:  lockRootY,
+			RootNode:   rootNode,
+		})
+		if err != nil {
+			return fail(err)
+		}
+
+		doc.AnimSpeedReport = &rep
+		if !asJSON {
+			fmt.Fprintf(a.Stdout, "animspeed: clips=%d speed=%.3gx reversed=%t lockXZ=%t lockY=%t\n",
+				rep.ClipsProcessed, rep.Speed, rep.Reversed, rep.RootLockedXZ, rep.RootLockedY)
+			for _, c := range rep.ClipReports {
+				fmt.Fprintf(a.Stdout, "  %q %.3fs -> %.3fs channels=%d\n",
+					c.Name, c.DurationBefore, c.DurationAfter, c.Channels)
+			}
+			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}

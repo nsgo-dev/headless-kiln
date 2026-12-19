@@ -1,0 +1,141 @@
+package clirestored
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"path/filepath"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+)
+
+var animauditCommand = &cliassemble2.Command{
+	Name:    "animaudit",
+	Args:    "<input.glb>",
+	Summary: "Inspect animation clips, keyframe budgets, constant tracks, quaternion health, loop seams, and bone coverage in a .glb",
+	Define:  aaudDefine,
+}
+
+type aaudResult struct {
+	clicore.JSONResult
+	*animimport.AnimAuditReport
+}
+
+func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
+	var (
+		clipName    string
+		maxKeys     int
+		constantTol float64
+		checkLoop   bool
+		strict      bool
+		asJSON      bool
+	)
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to audit (default all clips)")
+	fs.IntVar(&maxKeys, "max-keys", animimport.DefaultAnimAuditMaxKeys, "per-channel keyframe budget `threshold` before warning")
+	fs.Float64Var(&constantTol, "constant-tol", animimport.DefaultAnimAuditConstantTol, "value `tolerance` for detecting constant/redundant channels")
+	fs.BoolVar(&checkLoop, "check-loop", false, "warn when start/end loop seam exceeds 0.01 m or 2.0 deg")
+	fs.BoolVar(&strict, "strict", false, "exit non-zero when the audit fails (for CI gating)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return clicore.Usagef("animaudit takes one .glb file, got %d argument(s)", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return clicore.Usagef("animaudit input %q must be a .glb file", in)
+		}
+		if maxKeys < 1 {
+			return clicore.Usagef("-max-keys must be >= 1, got %d", maxKeys)
+		}
+		if math.IsNaN(constantTol) || math.IsInf(constantTol, 0) || constantTol < 0 {
+			return clicore.Usagef("-constant-tol must be finite and >= 0, got %g", constantTol)
+		}
+
+		doc := aaudResult{
+			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animaudit"},
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		rep, err := animimport.AuditAnimGLB(in, animimport.AnimAuditOptions{
+			Clip:              clipName,
+			MaxKeysPerChannel: maxKeys,
+			ConstantTol:       constantTol,
+			CheckLoop:         checkLoop,
+		})
+		if err != nil {
+			return fail(err)
+		}
+
+		doc.AnimAuditReport = &rep
+		if strict && !rep.Pass {
+			errCount := 0
+			for _, iss := range rep.Issues {
+				if iss.Severity == "error" {
+					errCount++
+				}
+			}
+			doc.Error = fmt.Sprintf("animaudit failed with %d error issue(s)", errCount)
+		}
+
+		if !asJSON {
+			aaudPrintReport(a, rep)
+		}
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+}
+
+func aaudPrintReport(a *cliassemble2.App, rep animimport.AnimAuditReport) {
+	if len(rep.Clips) > 0 {
+		tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(tw, "CLIP\tDURATION\tFPS\tCHANNELS\tKEYS\tCONST\tNODES\tLOOP_POS\tLOOP_ROT\tROOT_DELTA")
+		for _, c := range rep.Clips {
+			name := c.Name
+			if strings.TrimSpace(name) == "" {
+				name = "(unnamed)"
+			}
+			fmt.Fprintf(tw, "%s\t%.3fs\t%.1f\t%d\t%d\t%d\t%d\t%.4fm\t%.2fdeg\t[%.3f,%.3f,%.3f]\n",
+				name, c.Duration, c.EstimatedFPS, c.Channels, c.TotalKeyframes, c.ConstantChannels,
+				c.AnimatedNodes, c.LoopMaxPosErr, c.LoopMaxRotErrDeg,
+				c.RootDelta[0], c.RootDelta[1], c.RootDelta[2])
+		}
+		_ = tw.Flush()
+	}
+
+	if len(rep.Issues) > 0 {
+		tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(tw, "SEVERITY\tCODE\tCLIP\tCHANNEL\tNODE\tMESSAGE")
+		for _, iss := range rep.Issues {
+			chStr := "-"
+			if iss.Channel >= 0 {
+				chStr = fmt.Sprintf("%d", iss.Channel)
+			}
+			nodeStr := iss.NodeName
+			if nodeStr == "" {
+				nodeStr = "-"
+			}
+			clipStr := iss.Clip
+			if clipStr == "" {
+				clipStr = "-"
+			}
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n",
+				strings.ToUpper(iss.Severity), iss.Code, clipStr, chStr, nodeStr, iss.Message)
+		}
+		_ = tw.Flush()
+	}
+
+	verdict := "PASS"
+	if !rep.Pass {
+		verdict = "FAIL"
+	}
+	fmt.Fprintf(a.Stdout, "animaudit %s: %s (clips=%d, skins=%d, joints=%d, channels=%d, keys=%d, constant=%d, issues=%d)\n",
+		rep.Input, verdict, rep.ClipCount, rep.SkinCount, rep.JointCount,
+		rep.TotalChannels, rep.TotalKeyframes, rep.ConstantChannels, len(rep.Issues))
+}

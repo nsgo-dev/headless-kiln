@@ -1,0 +1,34 @@
+package clibakemaps
+
+import (
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenelighting"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/scenepagoda"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/sculpt/sceneboids"
+)
+
+type ImportResult struct {
+	clicore.JSONResult
+	Model      string          `json:"model"`
+	Scene      string          `json:"scene,omitempty"`
+	Preview    string          `json:"preview,omitempty"`
+	Triangles  int             `json:"triangles"`
+	Vertices   int             `json:"vertices"`
+	Meshes     int             `json:"meshes"`
+	Materials  int             `json:"materials"`
+	Animations []string        `json:"animations,omitempty"`
+	Bounds     *scenecore4.Box `json:"bounds,omitempty"`
+	Scale      float64         `json:"scale"`
+	Offset     scenecore2.Vec  `json:"offset"`
+	// Converted is the .glb an .fbx, .vox, .ply or .map model was converted to, which the scene draws, and FBX, Vox, PLY or Map what the conversion read and left out.
+	Converted string                   `json:"converted,omitempty"`
+	FBX       *scenefbx.FBXReport      `json:"fbx,omitempty"`
+	Vox       *sceneboids.VoxReport    `json:"vox,omitempty"`
+	PLY       *scenelighting.PLYReport `json:"ply,omitempty"`
+	Map       *scenepagoda.MapReport   `json:"map,omitempty"`
+	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
+	MaterialFiles []string `json:"materialFiles,omitempty"`
+}

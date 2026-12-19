@@ -1,0 +1,34 @@
+package clitest1
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gltf"
+)
+
+// clipEvents loads the rig in dir and returns the events NSGo Game reads from its clip name.
+func ClipEvents(t *testing.T, dir, name string) []anim3d.ClipEvent {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, "rig.glb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, a := range doc.Animations {
+		if a.Name == name {
+			c, err := anim3d.ClipFromGLTF(doc, i)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return c.Events
+		}
+	}
+	t.Fatalf("rig has no clip %q", name)
+	return nil
+}

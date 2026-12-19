@@ -1,0 +1,79 @@
+package clicore
+
+import (
+	"math"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore7"
+)
+
+const (
+	IconDefaultSize = 256
+	IconMinSize     = 16
+	IconMaxSize     = 4096
+	IconMaxOutline  = 32
+)
+
+type IconEntry struct {
+	Input     string  `json:"input"`
+	Output    string  `json:"output"`
+	Size      int     `json:"size"`
+	FillRatio float64 `json:"fillRatio"`
+	PixelHash string  `json:"pixelHash"`
+}
+
+type IconResult struct {
+	JSONResult
+	Input        string      `json:"input"`
+	Output       string      `json:"output,omitempty"`
+	OutDir       string      `json:"outDir,omitempty"`
+	Size         int         `json:"size"`
+	Yaw          float64     `json:"yaw"`
+	Pitch        float64     `json:"pitch"`
+	Roll         float64     `json:"roll,omitempty"`
+	Pad          float64     `json:"pad"`
+	Trim         bool        `json:"trim"`
+	Outline      int         `json:"outline,omitempty"`
+	OutlineColor string      `json:"outlineColor,omitempty"`
+	DropShadow   bool        `json:"dropShadow,omitempty"`
+	Rarity       string      `json:"rarity"`
+	StudioPreset string      `json:"studioPreset"`
+	FillRatio    float64     `json:"fillRatio,omitempty"`
+	PixelHash    string      `json:"pixelHash,omitempty"`
+	Count        int         `json:"count,omitempty"`
+	Icons        []IconEntry `json:"icons,omitempty"`
+	DeviceDoc
+	GOARCH string `json:"goarch"`
+}
+
+// iconCamera builds an auto-framed perspective camera at spherical yaw/pitch with an optional roll around the view axis.
+func IconCamera(bounds math3d.AABB, yawDeg, pitchDeg, rollDeg, fovDeg float64) *scene3d.Camera {
+	cam := scenecore7.OrbitCamera(bounds, float32(yawDeg), float32(pitchDeg), 0, float32(fovDeg), 1.0)
+	if rollDeg == 0 {
+		return cam
+	}
+	azRad := float64(math3d.DegToRad(float32(yawDeg)))
+	elRad := float64(math3d.DegToRad(float32(pitchDeg)))
+	cosE, sinE := math.Cos(elRad), math.Sin(elRad)
+	sinA, cosA := math.Sin(azRad), math.Cos(azRad)
+	dir := math3d.Vec3{X: float32(cosE * sinA), Y: float32(sinE), Z: float32(cosE * cosA)}.Norm()
+
+	baseUp := math3d.Vec3{Y: 1}
+	if math.Abs(float64(dir.Y)) > 0.995 {
+		if dir.Y > 0 {
+			baseUp = math3d.Vec3{Z: -1}
+		} else {
+			baseUp = math3d.Vec3{Z: 1}
+		}
+	}
+	forward := dir.Scale(-1).Norm()
+	right := forward.Cross(baseUp).Norm()
+	camUp := right.Cross(forward).Norm()
+
+	rollRad := float64(math3d.DegToRad(float32(rollDeg)))
+	cosR, sinR := float32(math.Cos(rollRad)), float32(math.Sin(rollRad))
+	rolledUp := camUp.Scale(cosR).Add(right.Scale(sinR)).Norm()
+	cam.LookAt(bounds.Center(), rolledUp)
+	return cam
+}
