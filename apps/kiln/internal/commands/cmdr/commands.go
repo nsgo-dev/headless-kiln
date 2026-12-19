@@ -10,4 +10,5 @@ var Commands = []*clikit.Command{
 	RockCommand,
 	RotspriteCommand,
 	RuinsCommand,
+	RumbleCommand,
 }
