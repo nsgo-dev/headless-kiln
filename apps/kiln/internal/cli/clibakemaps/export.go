@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/bedrock"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene/core/scenecore5"
@@ -51,6 +52,8 @@ type ExportResult struct {
 	Alembic *authorbuild.AlembicExportReport `json:"alembic,omitempty"`
 	// Map is what a .map output wrote.
 	Map *scenepagoda.MapExportReport `json:"map,omitempty"`
+	// Bedrock is what a .geo.json output wrote.
+	Bedrock *bedrock.Report `json:"bedrock,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -113,8 +116,8 @@ func CutsceneClipBase(path string) string {
 	return b
 }
 
-// exportFormatExts lists the extensions export writes, the mesh formats, .abc and .map.
-const ExportFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz, .abc or .map"
+// exportFormatExts lists the extensions export writes, the mesh formats, .abc, .map and .geo.json.
+const ExportFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz, .abc, .map or .geo.json"
 
 // meshDropDiagnostics is an export-attribute-dropped warning for each thing scene.MeshFormatDrops says a format output of b leaves out.
 func MeshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagnostic {
