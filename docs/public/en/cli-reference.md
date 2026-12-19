@@ -3968,7 +3968,7 @@ kiln localize [flags] <file.localize.yaml>
 
 ## kiln emitter
 
-Generate game particle emitter definitions and baked preview VFX meshes.
+Generate game particle emitter definitions, baked preview VFX meshes and Godot, Unity and NSGo Game particle systems.
 
 ```sh
 kiln emitter [flags]
@@ -3977,6 +3977,7 @@ kiln emitter [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-count count` |  | maximum live particle count (> 0; 0 uses preset default) |
+| `-engine engines` |  | comma-separated engines to write the emitter for beside -o: godot (\<stem>.particles.tscn, a GPUParticles3D with its ParticleProcessMaterial), unity (\<stem>.particles.unity.json and the editor script \<stem>.particles.unity.cs, which builds a ParticleSystem prefab) or nsgo (\<stem>.particles3d.yaml, NSGo Game's particles3d file) |
 | `-gravity gravity` |  | vertical gravity acceleration in m/s^2 (negative falls, positive rises; defaults to preset gravity) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lifetime lifetime` |  | mean particle lifetime in seconds (> 0; 0 uses preset default) |
@@ -3991,6 +3992,8 @@ kiln emitter [flags]
 | `-speed speed` |  | mean initial launch speed in metres/sec (>= 0; defaults to preset speed) |
 | `-spread spread` |  | emission cone spread angle in degrees in \[0, 360\] (defaults to preset spread) |
 | `-time seconds` |  | snapshot simulation time in seconds (>= 0; defaults to preset-calibrated peak time) |
+| `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
+| `-unitypackage file` |  | -engine unity: also pack the Unity settings and editor script into this .unitypackage file |
 
 ## kiln retargetmap
 
