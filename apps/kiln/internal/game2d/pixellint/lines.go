@@ -171,7 +171,7 @@ func abs(v int) int {
 	return v
 }
 
-// jaggies flags the runs of the silhouette's outline that break the rhythm of their staircase, as groups of touching pixels.
+// jaggies flags the runs of the silhouette's outline, the art pixels at least half opaque, that break the rhythm of their staircase, as groups of touching pixels.
 func (g *grid) jaggies() []Issue {
 	set := make([]bool, g.w*g.h)
 	steps := map[int][]int{}
@@ -181,7 +181,7 @@ func (g *grid) jaggies() []Issue {
 				return false
 			}
 			ox, oy := v.orig(x, y)
-			return g.alpha(ox, oy) > 0
+			return g.alpha(ox, oy) >= 128 // faint anti-aliasing is the aa-edges rule's, not part of the outline
 		}
 		staircases(v, filled, func(chain []edgeRun) {
 			lens := make([]int, len(chain))

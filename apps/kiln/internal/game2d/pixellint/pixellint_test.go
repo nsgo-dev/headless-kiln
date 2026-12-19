@@ -200,6 +200,12 @@ func TestJaggies(t *testing.T) {
 			t.Errorf("%s %v on its side: jaggy %v, want %v", tc.reason, tc.runs, got, tc.jaggy)
 		}
 	}
+	// A faint anti-aliased pixel on an even line is not part of its outline.
+	faint := staircase([]int{2, 2, 2, 2, 2, 2})
+	faint.SetNRGBA(3, 0, color.NRGBA{20, 20, 30, 100})
+	if res := lint(faint, Options{}, RuleJaggies); len(res.Issues) != 0 {
+		t.Errorf("a faint pixel makes jaggies %+v", res.Issues)
+	}
 	res := lint(staircase([]int{2, 2, 2, 1, 3, 2, 2}), Options{}, RuleJaggies)
 	if len(res.Issues) == 0 || !strings.Contains(res.Issues[0].Message, "2-2-2-1-3-2-2") {
 		t.Errorf("jaggy message lacks the steps: %+v", res.Issues)
