@@ -3463,7 +3463,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3473,7 +3473,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|tilemap3d|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -5430,6 +5430,30 @@ kiln shrinkwrap [flags] <source.glb> <target.glb>
 | `-offset metres` | `0.002` | surface standoff distance in metres along the target normal (positive = outward) |
 | `-recalc-normals` |  | recompute smooth/creased normals and tangents after wrapping |
 | `-transfer-normals` |  | blend/copy target surface normals at hit points onto wrapped vertices |
+
+## kiln wrap
+
+Wrap a rigged template onto a scan, sculpt or generated mesh, as R3DS Wrap does: align it by landmark pairs or principal axes, fit it with non-rigid ICP from stiff to loose and project it onto the target, keeping the template's topology, UVs, skin weights, morph targets and skeleton, whose joints and inverse bind matrices are re-fitted to the new shape.
+
+```sh
+kiln wrap [flags] <template.glb> <target.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align mode` | `auto` | rigid and scale alignment mode: auto (landmarks when three or more pairs fix a rotation, else pca), landmarks, pca (principal axes, then iterated closest points) or none |
+| `-auto-landmarks kind` | `none` | add landmark pairs found on both meshes: kind none or humanoid (the joint landmarks kiln rig's fit detects on a humanoid standing along +Y facing +Z) |
+| `-bake-size N` | `1024` | baked texture size N in texels for -bake-texture (power of two in 64..4096) |
+| `-bake-texture` |  | bake the target's base colour onto the template's UVs, as kiln bakemaps -maps basecolor does |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-landmarks file` |  | \*.landmarks.yaml file of template and target point pairs that must meet (kiln spec landmarks) |
+| `-max-angle degrees` | `60` | reject a correspondence whose normals differ by more than this many degrees |
+| `-max-dist metres` |  | reject a correspondence farther than this many metres (0 sets the limit from the fit's own spread) |
+| `-o file` |  | output .glb file (default out/\<template>-wrap.glb) |
+| `-project factor` | `1` | how far the final pass moves the fitted surface onto the target, a factor from 0 (none) to 1 |
+| `-smooth N` | `3` | smoothing passes N the final projection spreads its move over, so the template's triangles keep their shape (0-100) |
+| `-steps N` | `8` | stiffness steps N between -stiffness's start and end (1-64) |
+| `-stiffness start,end` | `40,0.5` | start,end of the non-rigid fit's stiffness schedule, stiff to loose; lower ends follow finer detail |
 
 ## kiln wire
 
