@@ -3,6 +3,7 @@ package snowcover
 import (
 	"container/heap"
 	"math"
+	"slices"
 )
 
 // vert is a grid sample on an owner's upper surface, in the grid's (u, v) and its height w along the cover direction.
@@ -96,6 +97,7 @@ func (c *cover) shell(owner int32, labels []int32, st *Stats) *Shell {
 	}
 	verts, tris = splitPinches(verts, tris)
 	next, prev := boundary(len(verts), tris)
+	orig := slices.Clone(verts)
 	for range smoothPasses {
 		moved := make([][2]float64, len(verts))
 		for v := range verts {
@@ -111,23 +113,20 @@ func (c *cover) shell(owner int32, labels []int32, st *Stats) *Shell {
 		}
 	}
 	c.reachOver(verts, next, prev)
+	unfold(verts, orig, tris, c.edge)
 	edgeDistances(verts, tris, next)
 	return c.assemble(owner, verts, tris, next, st)
 }
 
-// reachOver moves each rim vertex out across the cover direction to where the surface under it ends, found by bisecting the columns towards the next sample, and Lip beyond, drooping by up to half Lip as it hangs over. Where the surface goes on, as at a bare patch, the rim moves out Lip over it.
+// reachOver moves each rim vertex at the edge of the surface under it out across the cover direction to where that surface ends, found by bisecting the columns towards the next sample, and Lip beyond, drooping by half Lip as it hangs over. A rim where the surface goes on, as at a bare patch or where the sky closes in, stays where it is.
 func (c *cover) reachOver(verts []vert, next, prev []int32) {
 	type move struct{ u, v, h float64 }
 	moves := make([]move, len(verts))
 	down := scale(c.d, -1)
 	wTop := c.bvhTop
-	probe := func(vt vert, du, dv, t float64) (float64, bool) {
+	probe := func(vt vert, du, dv, t float64) bool {
 		ti, hit, ok := c.bvh.ClosestHit(c.world(vt.u+du*t, vt.v+dv*t, wTop), down, 0, c.far, -1)
-		if !ok || !c.facing[ti] || c.tris[ti].Owner != c.tris[vt.tri].Owner {
-			return 0, false
-		}
-		h := wTop - hit
-		return h, math.Abs(h-vt.h) <= c.maxStep*t/c.edge+c.eps
+		return ok && c.facing[ti] && c.tris[ti].Owner == c.tris[vt.tri].Owner && math.Abs(wTop-hit-vt.h) <= c.maxStep*t/c.edge+c.eps
 	}
 	for v, vt := range verts {
 		moves[v] = move{vt.u, vt.v, vt.h}
@@ -142,18 +141,13 @@ func (c *cover) reachOver(verts []vert, next, prev []int32) {
 		}
 		// The surface lies to the left of the rim, so outward is to its right.
 		du, dv := tv/l, -tu/l
-		if _, ok := probe(vt, du, dv, c.edge); ok {
-			if h, ok := probe(vt, du, dv, c.edge*0.5+c.o.Lip); ok {
-				moves[v] = move{vt.u + du*c.o.Lip, vt.v + dv*c.o.Lip, h}
-			} else {
-				moves[v] = move{vt.u + du*c.o.Lip, vt.v + dv*c.o.Lip, vt.h}
-			}
+		if probe(vt, du, dv, c.edge) {
 			continue
 		}
 		lo, hi := 0.0, c.edge
 		for range 6 {
 			mid := (lo + hi) / 2
-			if _, ok := probe(vt, du, dv, mid); ok {
+			if probe(vt, du, dv, mid) {
 				lo = mid
 			} else {
 				hi = mid
@@ -164,6 +158,29 @@ func (c *cover) reachOver(verts []vert, next, prev []int32) {
 	}
 	for v := range verts {
 		verts[v].u, verts[v].v, verts[v].h = moves[v].u, moves[v].v, moves[v].h
+	}
+}
+
+// unfold puts back where they were sampled the moved vertices of every triangle that smoothing or reaching over turned over across the cover direction, until none is.
+func unfold(verts, orig []vert, tris [][3]int32, edge float64) {
+	minArea := 1e-6 * edge * edge
+	for range 8 {
+		changed := false
+		for _, t := range tris {
+			a, b, d := verts[t[0]], verts[t[1]], verts[t[2]]
+			if (b.u-a.u)*(d.v-a.v)-(b.v-a.v)*(d.u-a.u) > minArea {
+				continue
+			}
+			for _, v := range t {
+				if verts[v].u != orig[v].u || verts[v].v != orig[v].v || verts[v].h != orig[v].h {
+					verts[v] = orig[v]
+					changed = true
+				}
+			}
+		}
+		if !changed {
+			return
+		}
 	}
 }
 

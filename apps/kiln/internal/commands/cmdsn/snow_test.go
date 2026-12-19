@@ -1,0 +1,211 @@
+package cmdsn
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/snowcover"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+)
+
+func runSnow(t *testing.T, args ...string) (SnowResult, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := Run(append([]string{"snow", "-json"}, args...), strings.NewReader(""), &stdout, &stderr)
+	var doc SnowResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("snow %v: %v\n%s\n%s", args, err, stdout.String(), stderr.String())
+	}
+	if code != ExitOK || !doc.OK {
+		t.Fatalf("snow %v: exit %d %s\n%s", args, code, doc.Error, stderr.String())
+	}
+	return doc, stdout.String()
+}
+
+func loadModel(t *testing.T, path string) *sceneclothedit1.Scene {
+	t.Helper()
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, _, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), scenecore2.ImportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sc
+}
+
+func TestSnowCLIModel(t *testing.T) {
+	dir := t.TempDir()
+	in := mstkCLITestBoxGLB(t, dir, "crate.glb", 1, 0.5, 1, math3d.Vec4{X: 0.5, Y: 0.3, Z: 0.2, W: 1})
+	out := filepath.Join(dir, "crate-snow.glb")
+	doc, _ := runSnow(t, in, "-o", out)
+	if doc.Output != out || doc.Material != "snow" || doc.Triangles == 0 || doc.Edge <= 0 {
+		t.Fatalf("report %+v", doc)
+	}
+	if math.Abs(doc.ReceivingArea-1) > 0.05 || doc.OccludedFraction > 0.01 || doc.MaxThickness <= 0 || doc.MaxThickness > snowcover.DefaultThickness*(1+snowcover.DefaultNoise) {
+		t.Fatalf("stats %+v", doc.Stats)
+	}
+	sc := loadModel(t, out)
+	if sc.Built.Objects["snow"] == nil || sc.Built.Objects["box"] == nil {
+		t.Fatalf("objects %v", sc.Built.Objects)
+	}
+	for _, m := range sceneclothedit3.WorldMeshes(sc) {
+		if m.Object != "snow" {
+			continue
+		}
+		for _, v := range m.Verts {
+			if v[1] < 0.25-0.1*snowcover.DefaultThickness-snowcover.DefaultLip/2-1e-4 {
+				t.Fatalf("snow vertex %v below the crate's top", v)
+			}
+		}
+	}
+
+	// The same input writes the same bytes.
+	again := filepath.Join(dir, "again.glb")
+	runSnow(t, in, "-o", again)
+	a, _ := os.ReadFile(out)
+	b, _ := os.ReadFile(again)
+	if !bytes.Equal(a, b) {
+		t.Fatal("two runs wrote different bytes")
+	}
+
+	only := filepath.Join(dir, "moss.glb")
+	m, _ := runSnow(t, in, "-material", "moss", "-only", "-o", only)
+	if m.Material != "moss" || m.MaxThickness > 0.015*(1+snowcover.DefaultNoise) {
+		t.Fatalf("moss report %+v", m)
+	}
+	if sc := loadModel(t, only); sc.Built.Objects["moss"] == nil || sc.Built.Objects["box"] != nil {
+		t.Fatalf("-only objects %v", sc.Built.Objects)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"snow", in, "-o", filepath.Join(dir, "text.glb")}, strings.NewReader(""), &stdout, &stderr); code != ExitOK || !strings.Contains(stdout.String(), "text.glb (snow on ") {
+		t.Fatalf("exit %d: %s%s", code, stdout.String(), stderr.String())
+	}
+	for _, args := range [][]string{
+		{in, "-material", "slush"},
+		{in, "-dir", "0,0,0"},
+		{in, "-angle", "95"},
+		{in, "-color", "white"},
+		{in, "-o", filepath.Join(dir, "x.obj")},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := Run(append([]string{"snow"}, args...), strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+			t.Errorf("snow %v: exit %d, want %d", args, code, ExitUsage)
+		}
+	}
+}
+
+func TestSnowCLIScene(t *testing.T) {
+	dir := t.TempDir()
+	mstkCLITestBoxGLB(t, dir, "crate.glb", 0.5, 0.5, 0.5, math3d.Vec4{X: 0.5, Y: 0.3, Z: 0.2, W: 1})
+	mstkCLITestBoxGLB(t, dir, "roof.glb", 3, 0.1, 3, math3d.Vec4{X: 0.4, Y: 0.4, Z: 0.4, W: 1})
+	in := filepath.Join(dir, "yard.scene.yaml")
+	scene := `version: 4
+layers:
+  - name: main
+    objects:
+      - id: crate
+        model: crate.glb
+        "y": 0.25
+      - id: roof
+        model: roof.glb
+        "y": 1.5
+      - id: block
+        model: crate.glb
+        x: 3
+        "y": 0.25
+        scaleX: 2
+`
+	if err := os.WriteFile(in, []byte(scene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := runSnow(t, in)
+	want := filepath.Join(dir, "yard-snow.scene.yaml")
+	if doc.Output != want || len(doc.Objects) != 3 {
+		t.Fatalf("report %+v", doc)
+	}
+	byID := map[string]SnowObject{}
+	for _, o := range doc.Objects {
+		byID[o.Object] = o
+	}
+	if c := byID["crate"]; c.Model != "" || c.Triangles != 0 || c.OccludedFraction < 0.99 {
+		t.Fatalf("the crate under the roof: %+v", c)
+	}
+	for _, id := range []string{"roof", "block"} {
+		if o := byID[id]; o.Model != filepath.Join(dir, "yard-snow."+id+".glb") || o.Triangles == 0 {
+			t.Fatalf("%s: %+v", id, o)
+		}
+	}
+
+	raw, err := os.ReadFile(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sdoc, err := sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: want})
+	if err != nil {
+		t.Fatal(err)
+	}
+	children := map[string]string{}
+	for _, o := range sdoc.Layers[0].Objects {
+		for _, ch := range o.Children {
+			children[o.ID] = ch.ID + " " + ch.Model
+		}
+	}
+	if len(children) != 2 || children["roof"] != "roof_snow yard-snow.roof.glb" || children["block"] != "block_snow yard-snow.block.glb" {
+		t.Fatalf("children %v", children)
+	}
+
+	// The shells land on their objects in the written scene, scaled with them.
+	sc, ds, err := sceneclothedit1.Load(want, scenecore2.LoadOptions{})
+	if err != nil {
+		t.Fatalf("%v %v", err, ds)
+	}
+	m := sceneclothedit3.ObjectWorldMesh(sc, "block_snow")
+	if len(m.Verts) == 0 {
+		t.Fatal("block_snow draws nothing")
+	}
+	reach := snowcover.DefaultLip + 2*doc.Edge
+	for _, v := range m.Verts {
+		if v[1] < 0.5-0.1*snowcover.DefaultThickness-snowcover.DefaultLip/2-1e-4 || v[0] < 2.5-reach || v[0] > 3.5+reach || math.Abs(v[2]) > 0.25+reach {
+			t.Fatalf("block_snow vertex %v is off the block's top", v)
+		}
+	}
+
+	// A second run leaves the shells it finds alone.
+	next := filepath.Join(dir, "yard-snow2.scene.yaml")
+	d2, _ := runSnow(t, want, "-o", next)
+	skipped := 0
+	for _, o := range d2.Objects {
+		if o.Skipped != "" {
+			skipped++
+		}
+	}
+	if skipped != 4 {
+		t.Fatalf("second run %+v", d2.Objects)
+	}
+
+	var stdout, stderr bytes.Buffer
+	for _, args := range [][]string{
+		{in, "-only"},
+		{in, "-o", filepath.Join(dir, "sub", "x.scene.yaml")},
+		{in, "-o", in},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := Run(append([]string{"snow"}, args...), strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+			t.Errorf("snow %v: exit %d, want %d", args, code, ExitUsage)
+		}
+	}
+}
