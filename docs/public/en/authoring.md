@@ -226,6 +226,13 @@ The commands that take a model file, `rig`, `retarget -from`, `skinbind`, `dqs` 
 - Every transform of the scene graph becomes a node with its first frame's rotation and translation, Z up turned to Y up; mirroring rotations are folded into the meshes. Hidden nodes and layers, later animation frames and render settings are left out.
 - Palette colours without a material, or with a diffuse one, share one rough material. Metal, glass and emissive `MATL` entries each get a PBR material: metallic and roughness, transmission and index of refraction, or an emissive colour scaled by emission and power.
 
+`kiln voxelize model.glb -o model.vox` and `kiln meshvoxel model.glb -o model.vox` write their voxels as a `.vox` instead of a mesh, and `kiln spritestack -vox stack.vox` writes the slices beside the layer sheet; `-json` reports the file under `vox`.
+
+- Kiln's Y up becomes MagicaVoxel's Z up and Kiln's +Z its -Y, the inverse of reading, so a written file reads back into the same voxels.
+- Up to 255 colours are kept exactly. More are quantised by a weighted median cut refined by k-means, and `paletteError` gives the mean and largest distance from a voxel's colour to its palette entry, in sRGB units of 0 to 255.
+- A grid longer than 256 voxels along an axis is split into models of at most 256, each placed by its own transform so they line up as one.
+- `meshvoxel` keeps each source material's base colour, and emissive, transmissive and metallic materials become emissive, glass and metal `MATL` entries, quantised apart from the plain colours. `voxelize` samples colours only, as its mesh does, and fills interior voxels with the colour of the nearest surface.
+
 ### PLY meshes and Gaussian splats
 
 The commands that take a model file read a Stanford `.ply` mesh, ASCII or binary, as they read an `.fbx`, and `kiln convert scan.ply -o scan.glb` writes the `.glb`. Faces are fanned into triangles, and normals, vertex colours (as sRGB) and `s`/`t` or `u`/`v` coordinates are kept; a file without normals is smooth-shaded with a 60 degree crease. Coordinates are read as metres with Y up, so `kiln import` takes `-unit` and `-up` for scans in other frames. A `.ply` without faces is a point cloud and is refused.

@@ -5188,7 +5188,7 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln voxelize
 
-Convert a 3D mesh into greedy-meshed voxel art with sampled colors, palette quantization and optional corner AO.
+Convert a 3D mesh into greedy-meshed voxel art or a MagicaVoxel .vox with sampled colors, palette quantization and optional corner AO.
 
 ```sh
 kiln voxelize [flags] <model.glb|.gltf|.obj|.stl>
@@ -5199,7 +5199,7 @@ kiln voxelize [flags] <model.glb|.gltf|.obj|.stl>
 | `-baked-ao` |  | bake 4-neighbor corner ambient occlusion into COLOR\_0 to darken concave voxel creases |
 | `-greedy` | `true` | merge coplanar adjacent visible voxel faces of matching color into maximal rectangular quads |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output voxel art .glb \`file\` (default out/\<name>-voxel.glb) |
+| `-o file` |  | output file: voxel art .glb, or a MagicaVoxel .vox of the voxels and a palette of at most 255 colours (default out/\<name>-voxel.glb) |
 | `-palette N` |  | quantize voxel colors into at most N palette entries via median-cut + k-means (0 preserves exact colors, max 256) |
 | `-res N` | `32` | voxel grid resolution N along the longest bounding axis (2-256) |
 | `-solid` | `true` | flood-fill enclosed interior voxels so solid models have zero hollow backfaces |
@@ -10087,6 +10087,7 @@ kiln spritestack [flags] <model.glb|scene.yaml|model.vox>
 | `-size pixels` | `32` | layer width in pixels along the model's longer horizontal side (1-1024) |
 | `-step pixels` | `1` | pixels each layer is drawn above the one below, recorded in the sidecar and drawn by the Godot script, the GameMaker snippet and -preview |
 | `-target id` |  | optional object id (and descendants) to slice instead of the scene's subject: every visible object except flat ones, such as a floor, ground, wall or backdrop, unless the scene holds nothing else |
+| `-vox file` |  | also write the sliced voxels, one per layer pixel, as a MagicaVoxel .vox file of at most 255 colours |
 | `-vox-scale N` | `1` | scale N of a .vox file: a whole number makes each voxel NxNxN pixels, 1/N (or 0.5, 0.25 ...) samples every NxNxN block's middle voxel |
 
 ## kiln spritephysics
