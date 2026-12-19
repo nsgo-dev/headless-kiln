@@ -149,7 +149,7 @@ func Render(s Sound) (Rendered, error) {
 	return Rendered{Buf: buf, Prep: rep, Frames: raw.Frames()}, nil
 }
 
-// EncodeWAV writes buf as a WAV of bits 16, through audioconv, or 8, as unsigned PCM, which audioconv does not write. Samples of an 8-bit Render are exact multiples of 1/128 and are written as they are.
+// EncodeWAV writes buf as a WAV of bits 16, through audioconv, or 8, as unsigned PCM, which audioconv does not write (https://github.com/nsgo-dev/nsgo-game/issues/4134). Samples of an 8-bit Render are exact multiples of 1/128 and are written as they are.
 func EncodeWAV(w io.Writer, buf *audioconv.Buffer, bits int) error {
 	switch bits {
 	case 16:
