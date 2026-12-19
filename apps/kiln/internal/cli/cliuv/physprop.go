@@ -14,6 +14,8 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/physprop"
 )
 
@@ -27,6 +29,8 @@ var PhyspropCommand = &cliassemble2.Command{
 type PhyspropResult struct {
 	clicore.JSONResult
 	*physprop.Report
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 // physpropJoints collects repeated -joint flags, parsed as they come.
@@ -57,6 +61,7 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		fluid      float64
 		pontoons   int
 		asJSON     bool
+		unity      clikit.UnityPackage
 	)
 	fs.StringVar(&out, "o", "", "output `model.glb` (default out/<name>-physprop.glb), with <name>.physprop.json beside it")
 	fs.Float64Var(&density, "density", physprop.DefaultDensity, "density in `kg/m³` of geometry whose material has no kiln surfacetype tag; tagged materials take their surface's density")
@@ -69,6 +74,7 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.BoolVar(&buoyancy, "buoyancy", false, "float each body upright in still water: its waterline, draft and freeboard, centre of buoyancy, metacentric heights for roll and pitch and buoyancy pontoons, added under it in the .glb and listed in the sidecars")
 	fs.Float64Var(&fluid, "fluid-density", physprop.DefaultFluidDensity, "water density in `kg/m³` for -buoyancy: 1000 fresh, 1025 sea")
 	fs.IntVar(&pontoons, "pontoons", 0, "buoyancy sample points per body for -buoyancy, at most 64 (default 0: 4 to 8 from the waterplane's length over width)")
+	unity.Define(fs, "-engine unity: also pack the Unity sidecar and its editor script, in an Editor folder, into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<output model name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -150,11 +156,27 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if outDir != "" && len(opts.Engines) == 0 {
 			return clicore.Usagef("-out-dir needs -engine")
 		}
+		stem := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		if err := unity.Check(slices.Contains(opts.Engines, "unity"), "-engine unity", "Assets/Kiln/"+stem); err != nil {
+			return err
+		}
 		rep, err := physprop.Write(in, out, opts)
 		if err != nil {
 			return err
 		}
 		doc := PhyspropResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "physprop"}, Report: &rep}
+		if unity.File != "" {
+			// The script uses UnityEditor without an #if UNITY_EDITOR guard, so it goes in an Editor folder, where Unity leaves it out of player builds.
+			dir := outDir
+			if dir == "" {
+				dir = filepath.Dir(out)
+			}
+			sidecar := stem + ".physprop.unity.json"
+			if err := unity.PackFiles([]unitypackage.Source{{File: filepath.Join(dir, sidecar), Path: sidecar}, {File: filepath.Join(dir, physprop.UnityScriptName), Path: "Editor/" + physprop.UnityScriptName}}); err != nil {
+				return fmt.Errorf("physprop: %w", err)
+			}
+			doc.UnityPackage = unity.File
+		}
 		if !asJSON {
 			tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 			fmt.Fprintln(tw, "BODY\tMASS KG\tVOLUME M3\tSOURCE\tCENTRE OF MASS\tINERTIA KG*M2")
@@ -188,6 +210,9 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				fmt.Fprintf(a.Stderr, "warning: %s\n", w)
 			}
 			fmt.Fprintf(a.Stdout, "physprop: %d bodies, %.4g kg, %d joints, wrote %s and %d file(s)\n", len(rep.Bodies), rep.TotalMass, len(rep.Joints), rep.Output, len(rep.Written)-1)
+			if doc.UnityPackage != "" {
+				fmt.Fprintf(a.Stdout, "unitypackage: %s\n", doc.UnityPackage)
+			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}

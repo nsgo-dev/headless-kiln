@@ -165,6 +165,9 @@ func EncodeUnity(s *Sheet, o EngineOptions) ([]byte, error) {
 	return marshalIndented(doc)
 }
 
+// UnityScriptName is the file name of UnityScript.
+const UnityScriptName = "KilnSpritePhysics.cs"
+
 // UnityScript is KilnSpritePhysics.cs, an editor script that sets EncodeUnity's paths as the Custom Physics Shape of the sprites of the same names, through the Sprite Editor's data provider (package com.unity.2d.sprite), so a PolygonCollider2D added to the sprite takes them. That provider keeps outlines in pixels from the centre of the sprite's rectangle.
 const UnityScript = `#if UNITY_EDITOR
 using System;

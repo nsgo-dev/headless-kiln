@@ -12,7 +12,6 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authorglb"
 	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 )
 
 var SurfacetypeCommand = &clikit.Command{
@@ -39,8 +38,7 @@ func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		out       string
 		scenePath string
 		assetRoot string
-		unityPkg  string
-		unityRoot string
+		unity     clikit.UnityPackage
 		asJSON    bool
 	)
 	fs.BoolVar(&auto, "auto", false, "infer each material's surface from its name words and Kiln preset names, then from PBR values (metallic near 1 is metal, transmission glass); unknown materials get default with a warning")
@@ -51,8 +49,7 @@ func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&out, "o", "", "output `model.glb`")
 	fs.StringVar(&scenePath, "scene", "", "with -engine nsgo, a scene `file` whose objects placing the model get the model's dominant surface as their body3d physicsMaterial, rewritten in place")
 	fs.StringVar(&assetRoot, "asset-root", "", "`directory` the -scene's paths are relative to (default: the scene's directory)")
-	fs.StringVar(&unityPkg, "unitypackage", "", "-engine unity: also pack the .physicMaterial assets and the surfaces mapping into this .unitypackage `file`")
-	fs.StringVar(&unityRoot, "unity-root", "", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<output model name>)")
+	unity.Define(fs, "-engine unity: also pack the .physicMaterial assets and the surfaces mapping into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<output model name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -114,26 +111,15 @@ func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		if assetRoot != "" && scenePath == "" {
 			return clikit.Usagef("-asset-root needs -scene")
 		}
-		if unityPkg == "" && unityRoot != "" {
-			return clikit.Usagef("-unity-root needs -unitypackage")
-		}
-		if unityPkg != "" {
-			if !slices.Contains(opts.Engines, authorglb.SurfaceEngineUnity) {
-				return clikit.Usagef("-unitypackage needs -engine unity")
-			}
-			if unityRoot == "" {
-				unityRoot = "Assets/Kiln/" + strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
-			}
-			if err := unitypackage.CheckRoot(unityRoot); err != nil {
-				return clikit.Usagef("-unity-root: %v", err)
-			}
+		if err := unity.Check(slices.Contains(opts.Engines, authorglb.SurfaceEngineUnity), "-engine unity", "Assets/Kiln/"+strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))); err != nil {
+			return err
 		}
 		rep, err := authorglb.SurfaceTypeGLB(args[0], out, opts)
 		if err != nil {
 			return err
 		}
 		doc := surfacetypeResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "surfacetype"}, SurfaceTypeReport: &rep}
-		if unityPkg != "" {
+		if unity.File != "" {
 			// The unity engine directory: the .physicMaterial assets with their .meta and the mapping naming them by guid.
 			dir := outDir
 			if dir == "" {
@@ -146,10 +132,10 @@ func defineSurfacetype(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 					files = append(files, filepath.ToSlash(rel))
 				}
 			}
-			if err := unitypackage.Pack(unityPkg, dir, unityRoot, files); err != nil {
+			if err := unity.Pack(dir, files); err != nil {
 				return fmt.Errorf("surfacetype: %w", err)
 			}
-			doc.UnityPackage = unityPkg
+			doc.UnityPackage = unity.File
 		}
 		if !asJSON {
 			printSurfacetype(a, rep, doc.UnityPackage)

@@ -76,6 +76,9 @@ func (r *Rig) UnityJSON(p Page, image string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// UnityScriptName is the file name of UnityScript.
+const UnityScriptName = "KilnRig2D.cs"
+
 // UnityScript is KilnRig2D.cs, an editor script that applies UnityJSON to the page texture through the Sprite Editor's data providers: one sprite per part (Sprite Mode Multiple) pivoted at the root bone's head, its bones (ISpriteBoneDataProvider) and its weighted mesh (ISpriteMeshDataProvider), which the 2D Animation package (com.unity.2d.animation) provides. A SpriteSkin on a sprite's renderer then creates the bone transforms (Create Bones) and deforms it.
 const UnityScript = `#if UNITY_EDITOR
 using System;
