@@ -171,3 +171,25 @@ func earClip(poly []Vec) [][3]int {
 	}
 	return tris
 }
+
+// Triangulate cuts an island, as a Polygon gives its Outer and Holes, into positively oriented triangles (clockwise on screen, y down) that cover it exactly, using only the loops' own vertices. Ear clipping drops a vertex that lies on the straight line through its neighbours without a triangle, so a caller that needs every loop vertex on a triangle edge, such as a closed mesh built from the outline, splits the triangle whose edge it lies on.
+func Triangulate(outer [][2]float64, holes [][][2]float64) [][3][2]float64 {
+	toVec := func(loop [][2]float64) []Vec {
+		out := make([]Vec, len(loop))
+		for i, p := range loop {
+			out[i] = Vec(p)
+		}
+		return out
+	}
+	hs := make([][]Vec, len(holes))
+	for i, h := range holes {
+		hs[i] = toVec(h)
+	}
+	poly := bridgeHoles(toVec(outer), hs)
+	tris := earClip(poly)
+	out := make([][3][2]float64, len(tris))
+	for i, t := range tris {
+		out[i] = [3][2]float64{poly[t[0]], poly[t[1]], poly[t[2]]}
+	}
+	return out
+}
