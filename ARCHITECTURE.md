@@ -22,7 +22,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/internal/diag` | The `Diagnostic` type, stable codes and deterministic sorting. |
 | `apps/kiln/internal/scene` | Scene and model loading, lints, baking, sculpts, assemblies, modifiers, procedural textures, import and export. |
 | `apps/kiln/internal/cad` | Double-precision polyhedral CAD kernel, selectors, modifiers, booleans and the `*.cad.yaml` compiler. |
-| `apps/kiln/internal/anim` | Cutscene binding, pure-time posing, diagnostic sweeps, retargeting, procedural clips, clip edits and baked simulations. |
+| `apps/kiln/internal/anim` | Cutscene binding, pure-time posing, diagnostic sweeps, retargeting, procedural clips, clip edits, physics correction and baked simulations. |
 | `apps/kiln/internal/render` | Headless `Session` over NSGo's software or hardware GPU, the fast tile rasterizer, AOVs, denoising and hashing. |
 | `apps/kiln/internal/game2d/spritesheet` | Sprite sheet baking shared by `kiln sprite` and `kiln.BakeSprite`, including cutout rigs. |
 | `apps/kiln/internal/media` | Image, video and texture encoding, texture synthesis from samples, overlays, scopes, diffs, silhouettes and `manifest.json`. |
