@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/strokes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/soundscape/soundscaperules"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/tilemap3d/mapspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/localize"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/physprop/physjoints"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
@@ -43,7 +44,7 @@ import (
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "scene", "material", "animation", "cutscene", "pattern"}
+var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "skeleton2d", "spriteshape", "tilemap3d", "scene", "material", "animation", "cutscene", "pattern"}
 
 // Formats returns the names of the authoring formats described by Spec and Schema in canonical order.
 func Formats() []string {
@@ -222,6 +223,8 @@ func kilnFormat(name string) (*formspec.Format, error) {
 		return rig2d.SkeletonFormat()
 	case "spriteshape":
 		return shapespec.Format()
+	case "tilemap3d":
+		return mapspec.Format()
 	}
 	return nil, fmt.Errorf("no kiln format %q", name)
 }
