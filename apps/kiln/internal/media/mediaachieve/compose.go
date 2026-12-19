@@ -35,7 +35,7 @@ const (
 	GrayDarken     = 0.6
 	DimSaturation  = 0.3
 	DimDarken      = 0.42
-	silhouetteDark = 0.55
+	silhouetteDark = 0.75
 )
 
 // Style is an achievement's backdrop: its frame shape and colours, from bg when HasBG, else its rarity's, else a neutral slate.
