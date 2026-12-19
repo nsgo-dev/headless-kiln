@@ -1253,6 +1253,36 @@ kiln navcollide [flags] <level.scene.yaml|model.glb>
 | `-o path` |  | output .glb path (default \<input>.collision.glb beside the input) |
 | `-write-scene` |  | add the collision mesh to the scene as one invisible object with a static body3d and a trimesh collider3d, replacing the one an earlier run added |
 
+## kiln playbounds
+
+Seal a level's playable area with invisible blocking volumes where a player walks or jumps off it, place a kill-Z plane under the lowest floor and report walkable regions a player falls into but cannot leave.
+
+```sh
+kiln playbounds [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent-height metres` | `1.8` | player height in metres for the navigation mesh's headroom |
+| `-agent-radius metres` | `0.4` | player radius in metres: the built navigation mesh is eroded by it, and openings narrower than twice it stay unsealed |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-glb .glb` |  | write a copy of the level to this .glb with the blocking volumes as collision-only box nodes (\<name>-boxcolonly) |
+| `-height metres` | `4` | height in metres of the blocking volumes above the floor edge |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-jump-distance metres` | `3.5` | longest jump in metres across a gap between floors |
+| `-jump-height metres` | `1.2` | how high in metres a player's feet rise in a jump; a barrier lower than it plus a step leaks |
+| `-kill-margin metres` | `5` | distance in metres from the lowest walkable floor down to the kill-Z plane |
+| `-max-drop metres` | `20` | deepest fall in metres a player survives; a drop further down leaks like one into the void |
+| `-max-slope degrees` | `45` | steepest walkable slope in degrees from up (0-89.9) |
+| `-max-step metres` | `0.4` | tallest step in metres a player walks up |
+| `-min-area m2` | `0.5` | smallest walkable region in m2; smaller islands are pruned |
+| `-navmesh file` |  | navigation mesh JSON file from kiln navmesh -o to use instead of building one |
+| `-o file` |  | output report JSON file |
+| `-spacing metres` | `0.25` | distance in metres between the probes along the walkable boundary |
+| `-start x,y,z` |  | player start x,y,z on the floor (default: the largest walkable region) |
+| `-thickness metres` | `0.5` | thickness in metres of the blocking volumes outward from the edge, also how far they reach below it |
+| `-write-scene` |  | add the blocking volumes to the scene as one invisible object with a static body3d and a collider3d of boxes, replacing the one an earlier run added |
+
 ## kiln vehiclerig
 
 Split a vehicle's wheels into hub-pivoted nodes or bones named for Unreal, Unity or NSGo, and write a vehicle3d config.
