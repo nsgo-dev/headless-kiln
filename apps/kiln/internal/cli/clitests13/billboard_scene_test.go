@@ -84,8 +84,123 @@ func strayFraction(got, want []bool, size, grow int) float64 {
 	return float64(stray) / float64(n)
 }
 
-// TestBillboardShaderSceneRaised draws a tree's octahedral impostor in NSGo Game through the -shader wgsl material on the CPU, from four baked views and from cameras raised 15 degrees off them, and holds its silhouette to a direct render of the tree from the same cameras: raised, a ray that first meets an atlas pixel outside the silhouette must stay on the view plane instead of reading that pixel's empty depth as the nearest height and pulling a stray piece of the tree into the gaps.
-func TestBillboardShaderSceneRaised(t *testing.T) {
+// impostorFit is how well an impostor's silhouette matches its model's from one camera: the share of the model's pixels it covers, and the share of its own pixels more than 2 pixels from any of the model's.
+type impostorFit struct{ coverage, stray float64 }
+
+// fitOf measures got, the impostor's opaque mask, against want, the model's, both size pixels wide.
+func fitOf(got, want []bool, size int) impostorFit {
+	covered, total := 0, 0
+	for i, w := range want {
+		if w {
+			total++
+			if got[i] {
+				covered++
+			}
+		}
+	}
+	f := impostorFit{stray: strayFraction(got, want, size, 2)}
+	if total > 0 {
+		f.coverage = float64(covered) / float64(total)
+	}
+	return f
+}
+
+// impostorProbe is a camera an impostor is measured from: a baked view raised by elevation degrees, or the direction halfway between it and a neighbouring baked view raised the same way.
+type impostorProbe struct {
+	view      int
+	halfway   bool
+	elevation float64
+	dir       math3d.Vec3
+}
+
+func (p impostorProbe) kind() string {
+	if p.halfway {
+		return fmt.Sprintf("halfway, raised %2.0f", p.elevation)
+	}
+	return fmt.Sprintf("baked view, raised %2.0f", p.elevation)
+}
+
+// impostorProbes returns, for each of views with its grid neighbour next, the probes at 15 and 30 degrees off the view and halfway to the neighbour.
+func impostorProbes(views, next []math3d.Vec3) []impostorProbe {
+	var out []impostorProbe
+	for _, elevation := range []float64{15, 30} {
+		for _, halfway := range []bool{false, true} {
+			for i, v := range views {
+				d := v
+				if halfway {
+					d = v.Add(next[i]).Norm()
+				}
+				out = append(out, impostorProbe{view: i, halfway: halfway, elevation: elevation, dir: d})
+			}
+		}
+	}
+	return out
+}
+
+// checkImpostorFits measures the impostor against the model from every probe, through camera, and holds each kind's mean coverage and stray to the minimum coverage and maximum stray given for its elevation.
+func checkImpostorFits(t *testing.T, name string, probes []impostorProbe, measure func(impostorProbe) impostorFit, minCoverage, maxStray map[float64]float64) {
+	t.Helper()
+	sums := map[string]impostorFit{}
+	counts := map[string]int{}
+	var kinds []string
+	for _, p := range probes {
+		f := measure(p)
+		k := p.kind()
+		if counts[k] == 0 {
+			kinds = append(kinds, k)
+		}
+		s := sums[k]
+		sums[k] = impostorFit{s.coverage + f.coverage, s.stray + f.stray}
+		counts[k]++
+		t.Logf("%s view %d %s: coverage %.3f, stray %.3f", name, p.view, k, f.coverage, f.stray)
+	}
+	for _, k := range kinds {
+		var e float64
+		for _, p := range probes {
+			if p.kind() == k {
+				e = p.elevation
+				break
+			}
+		}
+		n := float64(counts[k])
+		cov, stray := sums[k].coverage/n, sums[k].stray/n
+		t.Logf("%s %s: mean coverage %.3f, mean stray %.3f", name, k, cov, stray)
+		if cov < minCoverage[e] {
+			t.Errorf("%s %s: the impostor covers %.3f of the true silhouette on average, want at least %.2f", name, k, cov, minCoverage[e])
+		}
+		if stray > maxStray[e] {
+			t.Errorf("%s %s: %.3f of the impostor lies more than 2 pixels outside the true silhouette on average, want at most %.2f", name, k, stray, maxStray[e])
+		}
+	}
+}
+
+// renderCPU renders s through cam at w x h on the CPU with a transparent background.
+func renderCPU(t *testing.T, s *sceneclothedit1.Scene, cam *scene3d.Camera, w, h int) *image.RGBA {
+	t.Helper()
+	sess, err := renderanime.NewSession(s.Built, rendercore.Options{W: w, H: h, SS: 1, MSAA: 4, FXAA: rendercore.FXAAOff, Transparent: true, Device: rendercore.DeviceCPU})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	img, _, err := sess.Frame(cam)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return img
+}
+
+// treeImpostor is a tree baked by kiln billboard -mode octahedral with its -shader wgsl, drawn in NSGo Game, next to the tree itself.
+type treeImpostor struct {
+	impostor, direct *sceneclothedit1.Scene
+	center           math3d.Vec3
+	radius           float32
+	// views are four baked views low enough that a raised camera looks across the canopy, and next each one's neighbour in the grid.
+	views, next []math3d.Vec3
+}
+
+// bakeTreeImpostor bakes kiln tree's default tree into an 8x8 hemisphere impostor on the CPU and loads it and the tree as NSGo Game scenes.
+func bakeTreeImpostor(t *testing.T) treeImpostor {
+	t.Helper()
 	dir := t.TempDir()
 	model := filepath.Join(dir, "tree.glb")
 	if code, _, stderr := clitest1.RunCapture(t, "tree", "-o", model); code != clicore.ExitOK {
@@ -107,55 +222,60 @@ func TestBillboardShaderSceneRaised(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(out, "impostor.material.yaml"), []byte(material), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	impostor := loadBillboardScene(t, filepath.Join(out, "impostor.scene.yaml"), billboardSceneYAML("card.glb", "impostor.material.yaml", 2*m.BoundingSphere.Radius))
-	direct := loadBillboardScene(t, filepath.Join(dir, "tree.scene.yaml"), billboardSceneYAML("tree.glb", "", 0))
-
 	c := m.BoundingSphere.Center
-	center := math3d.Vec3{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2])}
-	radius := float32(m.BoundingSphere.Radius)
-	render := func(s *sceneclothedit1.Scene, cam *scene3d.Camera, w, h int) *image.RGBA {
-		sess, err := renderanime.NewSession(s.Built, rendercore.Options{W: w, H: h, SS: 1, MSAA: 4, FXAA: rendercore.FXAAOff, Transparent: true, Device: rendercore.DeviceCPU})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer sess.Close()
-		img, _, err := sess.Frame(cam)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return img
+	tr := treeImpostor{
+		impostor: loadBillboardScene(t, filepath.Join(out, "impostor.scene.yaml"), billboardSceneYAML("card.glb", "impostor.material.yaml", 2*m.BoundingSphere.Radius)),
+		direct:   loadBillboardScene(t, filepath.Join(dir, "tree.scene.yaml"), billboardSceneYAML("tree.glb", "", 0)),
+		center:   math3d.Vec3{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2])},
+		radius:   float32(m.BoundingSphere.Radius),
 	}
-
-	// Four baked views around the tree, low enough that the raised camera looks across the canopy.
-	var low []math3d.Vec3
+	vec := func(d [3]float64) math3d.Vec3 {
+		return math3d.Vec3{X: float32(d[0]), Y: float32(d[1]), Z: float32(d[2])}
+	}
+	var low []mediatexdelight.ImpostorCell
 	for _, cell := range m.Cells {
 		if d := cell.Direction; d[1] > 0.1 && d[1] < 0.6 {
-			low = append(low, math3d.Vec3{X: float32(d[0]), Y: float32(d[1]), Z: float32(d[2])})
+			low = append(low, cell)
 		}
 	}
 	if len(low) < 4 {
 		t.Fatalf("only %d baked views between the low and middle elevations", len(low))
 	}
-	views := []math3d.Vec3{low[0], low[len(low)/4], low[len(low)/2], low[3*len(low)/4]}
+	for _, cell := range []mediatexdelight.ImpostorCell{low[0], low[len(low)/4], low[len(low)/2], low[3*len(low)/4]} {
+		tr.views = append(tr.views, vec(cell.Direction))
+		col := cell.Col + 1
+		if col >= m.ShaderParams.GridSize {
+			col = cell.Col - 1
+		}
+		for _, n := range m.Cells {
+			if n.Row == cell.Row && n.Col == col {
+				tr.next = append(tr.next, vec(n.Direction))
+			}
+		}
+	}
+	return tr
+}
+
+// TestBillboardShaderSceneRaised draws a tree's octahedral impostor in NSGo Game through the -shader wgsl material on the CPU and holds its silhouette to a direct render of the tree: from four baked views, and from cameras raised 15 and 30 degrees off them and off the directions halfway to their neighbours, where the shader's ray-march through each blended frame's depth must keep the trunk and branches without drawing where the tree is not.
+func TestBillboardShaderSceneRaised(t *testing.T) {
+	tr := bakeTreeImpostor(t)
 	const size = 128
-	for i, v := range views {
+	for i, v := range tr.views {
 		// From the baked view itself the impostor is the tree's own silhouette.
-		level := raisedImpostorCamera(center, radius, v, 0, 1)
-		got, _ := opaqueMask(render(impostor, level, size, size))
-		want, _ := opaqueMask(render(direct, level, size, size))
+		level := raisedImpostorCamera(tr.center, tr.radius, v, 0, 1)
+		got, _ := opaqueMask(renderCPU(t, tr.impostor, level, size, size))
+		want, _ := opaqueMask(renderCPU(t, tr.direct, level, size, size))
 		if iou := maskIoU(got, want); iou < 0.85 {
 			t.Errorf("view %d %v: silhouette IoU %.3f against the tree, want at least 0.85", i, v, iou)
 		}
-
-		// Raised 15 degrees, between baked views, the blend may lose thin parts of the tree but must not draw anything where the tree is not.
-		raised := raisedImpostorCamera(center, radius, v, 15, 1)
-		got, _ = opaqueMask(render(impostor, raised, size, size))
-		want, _ = opaqueMask(render(direct, raised, size, size))
-		if f := strayFraction(got, want, size, 2); f > 0.04 {
-			t.Errorf("view %d %v raised 15 degrees: %.3f of the impostor lies more than 2 pixels outside the tree, want at most 0.04", i, v, f)
-		}
 	}
+	checkImpostorFits(t, "tree", impostorProbes(tr.views, tr.next), func(p impostorProbe) impostorFit {
+		cam := raisedImpostorCamera(tr.center, tr.radius, p.dir, p.elevation, 1)
+		got, _ := opaqueMask(renderCPU(t, tr.impostor, cam, size, size))
+		want, _ := opaqueMask(renderCPU(t, tr.direct, cam, size, size))
+		return fitOf(got, want, size)
+	}, map[float64]float64{15: 0.83, 30: 0.88}, map[float64]float64{15: 0.02, 30: 0.02})
 
-	golden := render(impostor, raisedImpostorCamera(center, radius, views[0], 15, 64.0/36), 64, 36)
+	golden := renderCPU(t, tr.impostor, raisedImpostorCamera(tr.center, tr.radius, tr.views[0], 15, 64.0/36), 64, 36)
 	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "billboard-shader-raised.png"), golden, clitest1.PixelTolerance)
 }
