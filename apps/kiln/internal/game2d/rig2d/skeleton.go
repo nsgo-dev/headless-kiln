@@ -13,21 +13,21 @@ import (
 // Skeleton is a skeleton file: the bones in canvas pixels from the top left, y down, and optionally which bones may move each part.
 type Skeleton struct {
 	Bones []SkeletonBone          `yaml:"bones"`
-	Parts map[string]SkeletonPart `yaml:"parts"`
+	Parts map[string]SkeletonPart `yaml:"parts,omitempty"`
 }
 
 // SkeletonBone is one bone: its name, its parent's (empty for the one root) and its head and tail.
 type SkeletonBone struct {
 	Name   string     `yaml:"name"`
-	Parent string     `yaml:"parent"`
-	Head   [2]float64 `yaml:"head"`
-	Tail   [2]float64 `yaml:"tail"`
+	Parent string     `yaml:"parent,omitempty"`
+	Head   [2]float64 `yaml:"head,flow"`
+	Tail   [2]float64 `yaml:"tail,flow"`
 }
 
 // SkeletonPart limits a part: Bones are the only bones that may move it (all when empty), and Bone is its slot's bone (by default the bone carrying most of its weight).
 type SkeletonPart struct {
-	Bones []string `yaml:"bones"`
-	Bone  string   `yaml:"bone"`
+	Bones []string `yaml:"bones,flow,omitempty"`
+	Bone  string   `yaml:"bone,omitempty"`
 }
 
 // ParseSkeleton parses a skeleton file strictly, rejecting unknown keys; resolve checks it when Build runs.
@@ -137,3 +137,6 @@ func (s *Skeleton) partBones(name string, bones []Bone) ([]bool, int) {
 	}
 	return allowed, slot
 }
+
+// Marshal writes the skeleton file ParseSkeleton reads.
+func (s *Skeleton) Marshal() ([]byte, error) { return yaml.Marshal(s) }

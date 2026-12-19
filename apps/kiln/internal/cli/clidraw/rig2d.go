@@ -20,7 +20,7 @@ import (
 
 var Rig2dCommand = &cliassemble2.Command{
 	Name:    "rig2d",
-	Summary: "Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds and Unity 2D Animation sprites",
+	Summary: "Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file or guessed from the silhouette, and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds and Unity 2D Animation sprites",
 	Define:  defineRig2d,
 }
 
@@ -35,7 +35,8 @@ type Rig2dPart struct {
 
 type Rig2dResult struct {
 	clicore.JSONResult
-	Input    string      `json:"input"`
+	Input string `json:"input"`
+	// Skeleton is -skeleton, or the guessed skeleton's file.
 	Skeleton string      `json:"skeleton"`
 	Bones    int         `json:"bones"`
 	Parts    []Rig2dPart `json:"parts"`
@@ -103,7 +104,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		asJSON                                       bool
 	)
 	fs.StringVar(&in, "in", "", "character sprite `file`: a PNG with alpha (one part), or an Aseprite file whose visible layers are the parts, bottom to top (required)")
-	fs.StringVar(&skelPath, "skeleton", "", "skeleton YAML `file`: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones (required)")
+	fs.StringVar(&skelPath, "skeleton", "", "skeleton YAML `file`: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones; without it a one-part sprite's skeleton is guessed from its silhouette and written as <name>.skeleton.yaml")
 	fs.StringVar(&outDir, "o", "", "output `directory` (default out/<name>-rig2d)")
 	fs.StringVar(&name, "name", "", "`name` of the files and of the Godot scene's root (default: -in's file name without extension)")
 	fs.StringVar(&engines, "engine", "spine,godot", "comma-separated engine `files`, all on the <name>.png atlas page: spine (<name>.spine.json and its <name>.atlas), godot (<name>.tscn) and unity (<name>.unity.json and KilnRig2D.cs, which sets the sprites, bones and weighted meshes through the 2D Animation package)")
@@ -122,8 +123,8 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("rig2d takes its input as -in, got %d arguments", len(args))
 		}
 		in, skelPath = strings.TrimSpace(in), strings.TrimSpace(skelPath)
-		if in == "" || skelPath == "" {
-			return clicore.Usagef("rig2d needs -in <sprite.png|.aseprite> and -skeleton <skeleton.yaml>")
+		if in == "" {
+			return clicore.Usagef("rig2d needs -in <sprite.png|.aseprite>")
 		}
 		if err := opts.Validate(); err != nil {
 			return clicore.Usagef("%v", err)
@@ -150,17 +151,30 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if outDir == "" {
 			outDir = filepath.Join("out", name+"-rig2d")
 		}
-		skelData, err := os.ReadFile(skelPath)
-		if err != nil {
-			return err
-		}
-		sk, err := rig2d.ParseSkeleton(skelData)
-		if err != nil {
-			return clicore.Usagef("-skeleton %s: %v", skelPath, err)
-		}
 		parts, err := rig2dParts(in, frame)
 		if err != nil {
 			return err
+		}
+		var sk *rig2d.Skeleton
+		var guessed []byte
+		if skelPath != "" {
+			skelData, err := os.ReadFile(skelPath)
+			if err != nil {
+				return err
+			}
+			if sk, err = rig2d.ParseSkeleton(skelData); err != nil {
+				return clicore.Usagef("-skeleton %s: %v", skelPath, err)
+			}
+		} else {
+			if len(parts) != 1 {
+				return clicore.Usagef("%s has %d parts; give their bones with -skeleton (a skeleton is guessed only for one part)", in, len(parts))
+			}
+			if sk, err = rig2d.AutoSkeleton(parts[0].Image, opts.Threshold); err != nil {
+				return clicore.Usagef("%v", err)
+			}
+			if guessed, err = sk.Marshal(); err != nil {
+				return err
+			}
 		}
 		rig, err := rig2d.Build(parts, sk, opts)
 		if err != nil {
@@ -173,12 +187,18 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		for _, m := range rig.Meshes {
 			doc.Parts = append(doc.Parts, Rig2dPart{Name: m.Name, Bone: rig.Bones[m.Bone].Name, Vertices: len(m.Vertices), Hull: m.Hull, Triangles: len(m.Triangles)})
 		}
-		page := rig.Pack()
-		pageFile := name + ".png"
 		write := func(path string, data []byte) error {
 			doc.Files = append(doc.Files, path)
 			return mediaexr.WriteFile(path, data)
 		}
+		if guessed != nil {
+			doc.Skeleton = filepath.Join(outDir, name+".skeleton.yaml")
+			if err := write(doc.Skeleton, guessed); err != nil {
+				return err
+			}
+		}
+		page := rig.Pack()
+		pageFile := name + ".png"
 		pagePath := filepath.Join(outDir, pageFile)
 		if err := mediaexr.WritePNG(pagePath, page.Image); err != nil {
 			return err
