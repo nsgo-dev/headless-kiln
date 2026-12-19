@@ -903,7 +903,7 @@ kiln vat [flags] <rig.glb|.gltf|scene.yaml>
 
 ## kiln project
 
-Paint orthographic concept images onto a model's UV atlas: register each view to the model's silhouette, blend the views by facing, fill what none sees, and write a textured .glb with its base colour and coverage maps.
+Paint concept images onto a model's UV atlas, orthographic views or perspective ones through their solved camera: register each view to the model's silhouette, blend the views by facing, fill what none sees, and write a textured .glb with its base colour and coverage maps.
 
 ```sh
 kiln project [flags] <model> [<file.reference.yaml>]
@@ -3079,25 +3079,33 @@ kiln diff [flags] <a.png> <b.png>
 
 ## kiln reference
 
-Turn a concept image or turnaround sheet into reference masks and a \*.reference.yaml for compare and fit: key out the background, split the views, and scale them to a stated real height.
+Turn a concept image or turnaround sheet into reference masks and a \*.reference.yaml for compare and fit: key out the background, split the views, and scale them to a stated real height; or, with -perspective, solve a photo's camera from vanishing lines or point correspondences.
 
 ```sh
-kiln reference [flags] <image.png | image.jpg>
+kiln reference [flags] <image.png | image.jpg | file.reference.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bg auto` | `auto` | how the background is keyed: auto (alpha when any pixel is not opaque, else the top-left pixel's colour), alpha, corner (the top-left pixel's colour), or a '#rrggbb' colour |
-| `-height metres` |  | the subject's real height in metres, measured as the tallest front, back, right or left view's subject (required) |
+| `-height metres` |  | the subject's real height in metres, measured as the tallest front, back, right or left view's subject (required without -perspective) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output reference file (default out/\<image name>.reference.yaml); each view's mask is written beside it as \<name>-\<view>.png |
+| `-lines AXIS=X1,Y1,X2,Y2[,X1,Y1,X2,Y2...]` |  | with -perspective on an image, segments along a world axis as AXIS=X1,Y1,X2,Y2\[,X1,Y1,X2,Y2...\] in pixels, each drawn towards the axis's positive end; repeatable, two or more segments along each of two or three axes |
+| `-o file` |  | output reference file (default out/\<image name>.reference.yaml, or with -perspective the reference file itself); each view's mask is written beside it as \<name>-\<view>.png |
+| `-origin X,Y` |  | with -perspective and -lines, the pixel X,Y the world origin appears at; default the principal point |
+| `-overlay file` |  | with -perspective on an image, also write the image to this PNG file with the solved camera's ground grid and x, y, z axes drawn over it, and the measurements in yellow, to check the solve by eye |
+| `-perspective` |  | solve the perspective camera of a photo or drawing from -lines or -point measurements, or of every perspective view of a \*.reference.yaml from its solve measurements, and write it into the reference and as a scene camera |
+| `-point X,Y=PX,PY,PZ` |  | with -perspective on an image, a correspondence X,Y=PX,PY,PZ: the pixel that shows a model point in metres; repeatable, at least 6 not all on one plane, instead of -lines |
+| `-principal X,Y` |  | with -perspective, the principal point X,Y in pixels; default solved from three axes' lines, else the image's centre |
 | `-rect VIEW=X,Y,W,H` |  | a view's rectangle in the image, as VIEW=X,Y,W,H in pixels from the top-left corner, instead of finding it; repeatable, for every view or none |
+| `-scale AXIS=X1,Y1,X2,Y2,METRES` |  | with -perspective and -lines, a known length AXIS=X1,Y1,X2,Y2,METRES between two pixels on that axis's line through the origin; without it the camera stands 10 m from the origin |
+| `-scene file` |  | with -perspective, the scene file the solved cameras are written to (default \<reference name>.camera.yaml beside the reference) |
 | `-tol int` | `32` | largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour |
 | `-views views` | `front` | the views the image shows, comma-separated, left to right: front, back, right, left, top or bottom |
 
 ## kiln compare
 
-Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts.
+Compare a model's silhouettes with reference images, orthographic at the reference's own scale or through its solved perspective camera: IoU, extents and over/under regions attributed to parts.
 
 ```sh
 kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map> [file.reference.yaml]
