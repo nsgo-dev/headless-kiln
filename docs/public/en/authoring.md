@@ -2791,6 +2791,23 @@ kiln spriteslice -in props.png -o sprites/props.json -min-area 64 -merge-gap 6
 - Every frame stays where it is on the sheet, listed as trimmed from one cell all frames share, with its anchor on the cell's pivot. `bottom-center` anchors each frame under the middle of its lowest pixels, which a weapon held out does not move; `baseline` lowers that anchor to the bottom of the frame's row, so a jump keeps its height above the ground; `centroid` takes the alpha-weighted centre, for effects.
 - `-overlay` writes the sheet with each frame's box in its row's colour and its anchor marked, to check the slicing before importing it.
 
+### Stacked sprites
+
+`kiln spritestack` cuts a model into the layers of a stacked sprite, the pseudo-3D of SpriteStack.io and of GameMaker, Godot and Unity top-down games: the game draws a model's top-down cross-sections from the bottom up, each turned by the object's angle about the same pivot and a pixel above the one below, so turning one angle turns a solid-looking object without a sheet per direction.
+
+```sh
+kiln spritestack tower.cad.yaml -size 48 -preview
+kiln spritestack car.glb -ppm 32 -layer-height 0.05 -columns 16 -res-path res://props
+kiln spritestack crate.vox -step 2
+```
+
+- Each layer is a slice of the model's height seen from above, its front (+Z) at the bottom of the image, coloured from the model's materials, vertex colours and base colour textures at the surface nearest each filled pixel; empty space is transparent. Where faces of two materials touch, a pixel takes the material it lies inside, so a red box on a blue one keeps its colours layer by layer.
+- `-size` is the width in pixels of the model's longer horizontal side, `-ppm` pixels per metre instead. Layers are one pixel thick unless `-layers` cuts the height into that many or `-layer-height` sets their thickness.
+- A closed mesh is solid inside; an open surface fills only the pixels its faces cross, and a vertical sheet thinner than a pixel does not show from above. Every object of a scene is sliced, a ground plane included, so slice a model or a scene of the one object.
+- A `.vox` file is sliced voxel for voxel: one voxel layer is one image layer and one voxel one pixel in its exact palette colour, and the resolution flags are refused.
+- The sheet `<out>.png` lays the layers bottom first, left to right, in one strip or `-columns` to a row. `<out>.json` gives the layer count and size, the order, each layer's rectangle and drawing offset (`-step` pixels up per layer), the pivot (the layer's centre) and the scale, with how to draw it in `manual`: a GameMaker Draw event loop and how to use the Godot files. `<out>.gd` and `<out>.tscn` are a Godot 4 `Node2D` that draws the stack; its `angle` turns it, while the node's own rotation would turn the step off the vertical.
+- `-preview` writes `<out>-preview.png`, the stack drawn as a game draws it at each of `-preview-angles`, through NSGo Game's software canvas, `-preview-scale` screen pixels to a layer pixel. Nothing renders on a GPU, so every file is the same on every run on one architecture.
+
 ### Aseprite files
 
 `kiln aseprite import` reads an `.ase` or `.aseprite` file without Aseprite installed and writes the atlas and sheet Aseprite's own sprite sheet export would, which `sprite.LoadAtlas`, `kiln spritephysics`, `kiln texspritelight -atlas` and engines read; `kiln aseprite export` writes any sprite atlas back as an `.aseprite` file a pixel artist can open, so a sheet goes back and forth between Kiln and Aseprite.
