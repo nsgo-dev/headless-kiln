@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/acoustics"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -37,6 +38,8 @@ type acousticsResult struct {
 	Input  string   `json:"input"`
 	OutDir string   `json:"outDir"`
 	Files  []string `json:"files"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -47,6 +50,7 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		outDir    string
 		assetRoot string
 		jsonOut   bool
+		unity     clikit.UnityPackage
 	)
 	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write files for: steamaudio (the mesh as OBJ and its materials' absorption, scattering and transmission), wwise (AkRoom and AkPortal placements with reverb aux bus suggestions), godot (Area3D reverb zones and their audio bus layout), unity (AudioReverbZone settings and an editor script adding them) or unreal (ReverbEffect and AudioVolume settings and a script placing them)")
 	fs.StringVar(&outDir, "out-dir", "out", "output `directory` for <level>.acoustics.json, the acoustic mesh <level>.acoustics.glb, the debug model <level>.acoustics-debug.glb and the engine files")
@@ -57,6 +61,7 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.Float64Var(&opts.Portal.MinPortalWidth, "min-portal-width", opts.Portal.MinPortalWidth, "narrowest doorway in `metres`")
 	fs.Float64Var(&opts.Portal.MaxPortalWidth, "max-portal-width", opts.Portal.MaxPortalWidth, "widest doorway in `metres`; a wider opening joins two spaces into one room")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
+	unity.Define(fs, "-engine unity: also pack the Unity reverb zones and their editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<level name>)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -100,6 +105,9 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		stem = strings.TrimSuffix(stem, ".scene")
+		if err := unity.Check(slices.Contains(engines, "unity"), "-engine unity", "Assets/Kiln/"+stem); err != nil {
+			return err
+		}
 
 		rep := acousticsResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "acoustics"}, Input: inPath, OutDir: outDir, Files: []string{}}
 		var (
@@ -156,6 +164,7 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if err := write(acoustics.DebugFile(stem), debug); err != nil {
 			return err
 		}
+		var unityFiles []string
 		for _, e := range engines {
 			files, err := acoustics.EngineFiles(lv, stem, e)
 			if err != nil {
@@ -165,7 +174,16 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				if err := write(f.Name, f.Data); err != nil {
 					return err
 				}
+				if e == "unity" {
+					unityFiles = append(unityFiles, f.Name)
+				}
 			}
+		}
+		if unity.File != "" {
+			if err := unity.Pack(outDir, unityFiles); err != nil {
+				return fmt.Errorf("acoustics: %w", err)
+			}
+			rep.UnityPackage = unity.File
 		}
 
 		return a.FinishReport(jsonOut, &rep, &rep.JSONResult, func(w io.Writer) {
@@ -178,6 +196,9 @@ func defineAcoustics(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 			for _, f := range rep.Files {
 				fmt.Fprintf(w, "wrote %s\n", f)
+			}
+			if rep.UnityPackage != "" {
+				fmt.Fprintf(w, "wrote %s\n", rep.UnityPackage)
 			}
 		})
 	}

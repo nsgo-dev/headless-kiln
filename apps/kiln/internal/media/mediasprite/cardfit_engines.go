@@ -108,6 +108,9 @@ func EncodeCardfitUnity(s *CardfitSheet) ([]byte, error) {
 	return marshalIndentedJSON(doc)
 }
 
+// CardfitUnityScriptName is the file name of CardfitUnityScript.
+const CardfitUnityScriptName = "KilnCardfit.cs"
+
 // CardfitUnityScript is KilnCardfit.cs, which applies EncodeCardfitUnity's JSON to the sprites of the same names with Sprite.OverrideGeometry, on Awake or from an editor call to Apply. The override lives in memory, so the component reapplies it each time the scene loads.
 const CardfitUnityScript = `using System;
 using System.Collections.Generic;

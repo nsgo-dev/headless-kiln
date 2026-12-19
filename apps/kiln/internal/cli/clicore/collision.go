@@ -30,6 +30,8 @@ type CollisionCommandResult struct {
 	Collision *CollisionReport   `json:"collision,omitempty"`
 	// ExportFiles are the engine physics assets -export wrote.
 	ExportFiles []string `json:"exportFiles,omitempty"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 const CollisionUsage = "add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: `shape` hull (one convex hull), box (an oriented box), capsule, decompose[:N] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones[:capsule|box] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named <bone>-capsulecolonly or <bone>-boxcolonly); every hull keeps at most 256 corners"

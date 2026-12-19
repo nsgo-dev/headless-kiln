@@ -378,6 +378,9 @@ func AnimBoundsInEngine(engine string, b AnimBox) (AnimBox, error) {
 	return out, nil
 }
 
+// AnimBoundsUnityScriptName is the file name of the Unity editor script AnimBoundsEngineFiles writes beside the Unity sidecar.
+const AnimBoundsUnityScriptName = "KilnAnimBounds.cs"
+
 // AnimBoundsEngineFiles returns the files that carry rep's boxes into each engine for the model file named model: a Godot EditorScenePostImport script setting custom_aabb (<stem>.bounds.gd, which the model's .import must name), an Unreal editor script setting the Skeletal Mesh bounds extensions (<stem>.bounds.unreal.py), and a Unity sidecar (<stem>.bounds.unity.json) with the editor script that applies it (KilnAnimBounds.cs).
 func AnimBoundsEngineFiles(rep AnimBoundsReport, model string, engines []string) ([]authormeshislands.DestructExportFile, error) {
 	stem := strings.TrimSuffix(model, ".glb")
@@ -401,7 +404,7 @@ func AnimBoundsEngineFiles(rep AnimBoundsReport, model string, engines []string)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, authormeshislands.DestructExportFile{Name: stem + ".bounds.unity.json", Data: data}, authormeshislands.DestructExportFile{Name: "KilnAnimBounds.cs", Data: []byte(animBoundsUnityScript)})
+			out = append(out, authormeshislands.DestructExportFile{Name: stem + ".bounds.unity.json", Data: data}, authormeshislands.DestructExportFile{Name: AnimBoundsUnityScriptName, Data: []byte(animBoundsUnityScript)})
 		default:
 			return nil, fmt.Errorf("animbounds: unknown engine %q (want %s)", engine, strings.Join(AnimBoundsEngines, ", "))
 		}

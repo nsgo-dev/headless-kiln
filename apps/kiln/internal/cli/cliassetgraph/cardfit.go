@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediatrimsheet"
@@ -40,6 +41,8 @@ type CardfitResult struct {
 	AreaVsFrame float64 `json:"areaVsFrame,omitempty"`
 	// Cards is the GLB mode's report.
 	Cards *authormeshdecimate.CardfitGLBReport `json:"cards,omitempty"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -48,6 +51,7 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		verts                                        int
 		threshold                                    float64
 		perFrame, union, asJSON                      bool
+		unity                                        clikit.UnityPackage
 	)
 	fs.StringVar(&in, "in", "", "input sprite sheet or flipbook `PNG`, or a model `.glb`/`.gltf` of quad cards (required)")
 	fs.StringVar(&grid, "grid", "", "sheet grid `CxR` of equal frames, named <image>_<index> row by row as Unity's grid slicing names them (default the whole image as one frame)")
@@ -59,6 +63,7 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.BoolVar(&union, "union", false, "fit one polygon around the opaque pixels of every frame, for engines that use one shape for a whole sheet")
 	fs.StringVar(&out, "o", "", "output cutout `file`: JSON for a sheet (default out/<image>-cutout.json), GLB for a model (default out/<model>-cardfit.glb)")
 	fs.StringVar(&engine, "engine", "", "sheet only: also write an engine `sidecar` beside -o: unreal (Python setting up a SubUV Animation asset; needs -grid), unity (JSON and KilnCardfit.cs for Sprite.OverrideGeometry), godot (a .tscn of Polygon2D) or texturepacker (polygon JSON Hash)")
+	unity.Define(fs, "-engine unity: also pack the Unity cutout and KilnCardfit.cs into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -90,6 +95,13 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return clicore.Usagef("-engine must be one of %s, got %q", strings.Join(mediasprite.CardfitEngines(), ", "), engine)
 		}
 		stem := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
+		cutout := filepath.Base(out)
+		if out == "" {
+			cutout = stem + "-cutout.json"
+		}
+		if err := unity.Check(engine == mediasprite.CardfitEngineUnity, "-engine unity", "Assets/Kiln/"+strings.TrimSuffix(cutout, filepath.Ext(cutout))); err != nil {
+			return err
+		}
 		doc := CardfitResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "cardfit"}, Input: in}
 
 		if ext := strings.ToLower(filepath.Ext(in)); ext == ".glb" || ext == ".gltf" {
@@ -179,7 +191,7 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				err = write(base+".unity.json", data)
 			}
 			if err == nil {
-				err = write(filepath.Join(filepath.Dir(out), "KilnCardfit.cs"), []byte(mediasprite.CardfitUnityScript))
+				err = write(filepath.Join(filepath.Dir(out), mediasprite.CardfitUnityScriptName), []byte(mediasprite.CardfitUnityScript))
 			}
 			if err != nil {
 				return err
@@ -197,6 +209,12 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 		}
+		if unity.File != "" {
+			if err := unity.Pack(filepath.Dir(out), []string{filepath.Base(base) + ".unity.json", mediasprite.CardfitUnityScriptName}); err != nil {
+				return fmt.Errorf("cardfit: %w", err)
+			}
+			doc.UnityPackage = unity.File
+		}
 		doc.Output = out
 		doc.Frames = len(sheet.Frames)
 		doc.Mode = sheet.Mode
@@ -206,6 +224,9 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			fmt.Fprintf(a.Stdout, "%s (%d frames, %s, area %.0f px: %.1f%% of trim, %.1f%% of frames)\n", out, doc.Frames, doc.Mode, doc.Area, 100*doc.AreaVsTrim, 100*doc.AreaVsFrame)
 			for _, p := range doc.Engine {
 				fmt.Fprintln(a.Stdout, p)
+			}
+			if doc.UnityPackage != "" {
+				fmt.Fprintln(a.Stdout, doc.UnityPackage)
 			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

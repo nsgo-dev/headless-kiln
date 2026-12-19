@@ -7,13 +7,16 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/unitypackage"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
 	"go.yaml.in/yaml/v3"
 )
@@ -34,6 +37,8 @@ func defineCollision(a *App, fs *flag.FlagSet) func(args []string) error {
 	jsonOut := fs.Bool("json", false, "write a JSON report to stdout")
 	export := fs.String("export", "", "write physics assets of the -ragdoll fit for the `engines` "+strings.Join(authormeshislands.RagdollExportEngines, ", ")+" (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo")
 	outDir := fs.String("out-dir", "", "output `directory` for -export")
+	var unity clikit.UnityPackage
+	unity.Define(fs, "-export unity: also pack the Unity sidecar and its editor script, in an Editor folder, into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<model name>)")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -56,14 +61,22 @@ func defineCollision(a *App, fs *flag.FlagSet) func(args []string) error {
 		if (len(engines) > 0) != (*outDir != "") {
 			return clicore.Usagef("-export and -out-dir go together")
 		}
+		if err := unity.Check(slices.Contains(engines, "unity"), "-export unity", "Assets/Kiln/"+ragdollStem(inPath)); err != nil {
+			return err
+		}
 		if *ragdoll {
-			return runCollisionRagdoll(a, inPath, *out, *glbOut, *mass, *jsonOut, engines, *outDir)
+			return runCollisionRagdoll(a, inPath, *out, *glbOut, *mass, *jsonOut, engines, *outDir, &unity)
 		}
 		return runCollisionMode(a, inPath, *modeStr, *out, *jsonOut)
 	}
 }
 
-func runCollisionRagdoll(a *App, inPath, outPath, glbOutPath string, mass float64, jsonOut bool, engines []string, outDir string) error {
+// ragdollStem names the -export files after the input model.
+func ragdollStem(inPath string) string {
+	return clicore.SanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
+}
+
+func runCollisionRagdoll(a *App, inPath, outPath, glbOutPath string, mass float64, jsonOut bool, engines []string, outDir string, unity *clikit.UnityPackage) error {
 	if mass <= 0 || math.IsNaN(mass) || math.IsInf(mass, 0) {
 		return clicore.Usagef("-mass must be finite and positive")
 	}
@@ -122,7 +135,7 @@ func runCollisionRagdoll(a *App, inPath, outPath, glbOutPath string, mass float6
 	}
 
 	if len(engines) > 0 {
-		stem := clicore.SanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
+		stem := ragdollStem(inPath)
 		pairs, err := animrootmotion.RagdollTouchingPairs(clicore.RagdollAnimRig(rag).Bodies)
 		if err != nil {
 			return err
@@ -138,12 +151,26 @@ func runCollisionRagdoll(a *App, inPath, outPath, glbOutPath string, mass float6
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
 		}
+		var sources []unitypackage.Source
 		for _, f := range files {
 			p := filepath.Join(outDir, f.Name)
 			if err := mediaexr.WriteFile(p, f.Data); err != nil {
 				return err
 			}
 			rep.ExportFiles = append(rep.ExportFiles, p)
+			switch f.Name {
+			case stem + ".ragdoll.unity.json":
+				sources = append(sources, unitypackage.Source{File: p, Path: f.Name})
+			case authormeshislands.RagdollUnityScriptName:
+				// The script uses UnityEditor without an #if UNITY_EDITOR guard, so it goes in an Editor folder, where Unity leaves it out of player builds.
+				sources = append(sources, unitypackage.Source{File: p, Path: "Editor/" + f.Name})
+			}
+		}
+		if unity.File != "" {
+			if err := unity.PackFiles(sources); err != nil {
+				return fmt.Errorf("collision -export: %w", err)
+			}
+			rep.UnityPackage = unity.File
 		}
 	}
 
@@ -160,6 +187,9 @@ func runCollisionRagdoll(a *App, inPath, outPath, glbOutPath string, mass float6
 		}
 		for _, p := range rep.ExportFiles {
 			fmt.Fprintf(w, "wrote %s\n", p)
+		}
+		if rep.UnityPackage != "" {
+			fmt.Fprintf(w, "wrote %s\n", rep.UnityPackage)
 		}
 	})
 }

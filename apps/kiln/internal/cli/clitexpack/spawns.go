@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/level/spawns"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media/mediaexr"
@@ -42,6 +43,8 @@ type SpawnsResult struct {
 	Replaced []string       `json:"replaced,omitempty"`
 	Markers  int            `json:"markers"`
 	Spawns   *spawns.Result `json:"spawns,omitempty"`
+	// UnityPackage is the .unitypackage -unitypackage wrote.
+	UnityPackage string `json:"unityPackage,omitempty"`
 }
 
 func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -50,10 +53,12 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	var (
 		outPath, reportPath, engines, assetRoot string
 		jsonOut                                 bool
+		unity                                   clikit.UnityPackage
 	)
 	fs.StringVar(&outPath, "o", "", "output `.glb` with the markers as socket empty nodes (default out/<name>-spawns.glb)")
 	fs.StringVar(&reportPath, "report", "", "placement report JSON `file` (default <-o stem>.spawns.json)")
 	fs.StringVar(&engines, "engine", "", "comma-separated `engines` to write marker files for beside -o: godot (<stem>.spawns.tscn of Marker3D nodes), unity (<stem>.spawns.unity.json and .cs placing GameObjects) or unreal (<stem>.spawns.unreal.json and .py placing Player Start and Target Point actors)")
+	unity.Define(fs, "-engine unity: also pack the Unity markers and their editor script into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
 	fs.IntVar(&o.Teams, "teams", d.Teams, fmt.Sprintf("number of `teams` (1-%d)", spawns.MaxTeams))
 	fs.IntVar(&o.SpawnsPerTeam, "spawns", d.SpawnsPerTeam, "initial spawn points per team `N`")
 	fs.IntVar(&o.RespawnsPerTeam, "respawns", d.RespawnsPerTeam, "respawn points per team `N`, nearer the objectives than the spawns")
@@ -136,6 +141,9 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if !strings.EqualFold(filepath.Ext(reportPath), ".json") {
 			return clicore.Usagef("-report %q must end with .json", reportPath)
 		}
+		if err := unity.Check(slices.Contains(engineList, "unity"), "-engine unity", "Assets/Kiln/"+filepath.Base(outStem)); err != nil {
+			return err
+		}
 
 		var (
 			sc  *sceneclothedit1.Scene
@@ -209,6 +217,7 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if err := mediaexr.WriteFile(reportPath, reportJSON); err != nil {
 			return err
 		}
+		var unityFiles []string
 		for _, e := range engineList {
 			files, err := spawns.EngineFiles(res, filepath.Base(outStem), e)
 			if err != nil {
@@ -220,7 +229,16 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 					return err
 				}
 				rep.Files = append(rep.Files, p)
+				if e == "unity" {
+					unityFiles = append(unityFiles, f.Name)
+				}
 			}
+		}
+		if unity.File != "" {
+			if err := unity.Pack(filepath.Dir(outPath), unityFiles); err != nil {
+				return fmt.Errorf("spawns: %w", err)
+			}
+			rep.UnityPackage = unity.File
 		}
 
 		rep.Output, rep.Report, rep.Replaced, rep.Markers, rep.Spawns = outPath, reportPath, stale, len(res.Markers), res
@@ -234,6 +252,9 @@ func defineSpawns(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			fmt.Fprintf(w, "wrote %s\nwrote %s\n", outPath, reportPath)
 			for _, f := range rep.Files {
 				fmt.Fprintf(w, "wrote %s\n", f)
+			}
+			if rep.UnityPackage != "" {
+				fmt.Fprintf(w, "wrote %s\n", rep.UnityPackage)
 			}
 		})
 	}
