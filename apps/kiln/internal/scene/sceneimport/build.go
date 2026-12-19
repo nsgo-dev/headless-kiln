@@ -46,7 +46,9 @@ type Report struct {
 	Textures  int      `json:"textures"`
 	Skins     int      `json:"skins"`
 	Joints    int      `json:"joints"`
-	Clips     []string `json:"clips,omitempty"`
+	// MorphTargets counts the morph targets of every mesh.
+	MorphTargets int      `json:"morphTargets,omitempty"`
+	Clips        []string `json:"clips,omitempty"`
 	// Dropped lists what the file holds that the import left out or approximated, in the order found.
 	Dropped []Drop `json:"dropped,omitempty"`
 }
@@ -74,6 +76,20 @@ type ixDraw struct {
 	skin *ixSkin
 	// colorMats lists the materials that multiply the mesh's colours.
 	colorMats map[int]bool
+	// morph names the mesh's targets and their default weights; clips key its weights by it.
+	morph *ixMorph
+}
+
+// ixMorph is the morph targets' names and default weights shared by the drawables a clip's weight channel keys.
+type ixMorph struct {
+	names   []string
+	weights []float64
+}
+
+// ixTarget is one morph target: per vertex of its mesh, the offsets of the position and, or nil, the normal.
+type ixTarget struct {
+	pos [][3]float64
+	nrm [][3]float64
 }
 
 type ixMesh struct {
@@ -84,6 +100,8 @@ type ixMesh struct {
 	col    [][4]float64
 	groups [][]uint32
 	points []int
+	// targets are the mesh's morph targets, which an ixDraw's morph names.
+	targets []ixTarget
 }
 
 type ixSkin struct {
@@ -102,6 +120,13 @@ type ixClip struct {
 	name     string
 	times    []float64
 	channels []ixChannel
+	weights  []ixWeights
+}
+
+// ixWeights is one morph's weights at each of its clip's times.
+type ixWeights struct {
+	morph  *ixMorph
+	values [][]float64
 }
 
 type ixChannel struct {
@@ -132,6 +157,8 @@ type builder struct {
 	// defaults holds the ids of the default materials of meshes without one, with and without vertex colours.
 	defaults map[bool]uint32
 	seen     map[string]bool
+	// morphed holds the drawables of each morph, which its weight channels key.
+	morphed map[*ixMorph][]*scenemodel.Drawable
 }
 
 func (bd *builder) drop(kind, target, detail string) {
@@ -161,7 +188,7 @@ func axisChange(up string) polymesh.Mat4 {
 
 // build turns sc into a built scene and its clips; newBuilder starts one for rep, whose drops so far it keeps.
 func newBuilder(rep *Report) *builder {
-	bd := &builder{rep: rep, seen: map[string]bool{}, defaults: map[bool]uint32{}}
+	bd := &builder{rep: rep, seen: map[string]bool{}, defaults: map[bool]uint32{}, morphed: map[*ixMorph][]*scenemodel.Drawable{}}
 	for _, d := range rep.Dropped {
 		bd.seen[d.Kind+"\x00"+d.Target+"\x00"+d.Detail] = true
 	}
@@ -335,8 +362,8 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 			mesh.LinearColors = colors
 		}
 		if mesh.Normals == nil {
-			if d.skin != nil {
-				// A skinned mesh keeps one vertex per corner the skin weighs, so its normals are smoothed over the vertices as they are rather than split at creases.
+			if d.skin != nil || d.morph != nil {
+				// A skinned or morphed mesh keeps one vertex per corner the skin weighs and the targets move, so its normals are smoothed over the vertices as they are rather than split at creases.
 				mesh.Normals = smoothNormals(mesh)
 			} else if err := mesh.GenerateNormals(true, math.Pi/3); err != nil {
 				// GenerateNormals splits vertices at creases and carries LinearColors and UVs with them.
@@ -363,6 +390,11 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 			p.VertexColors = mesh.LinearColors
 		}
 		dr.Parts = append(dr.Parts, p)
+		if d.morph != nil {
+			if err := bd.morphTargets(dr, len(dr.Parts)-1, m, d.morph, used); err != nil {
+				return err
+			}
+		}
 		bd.rep.Triangles += len(mesh.Indices) / 3
 		if len(mesh.Positions) == len(used) {
 			pts := make([]int, len(used))
@@ -384,7 +416,49 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 	if d.skin != nil {
 		bd.bindSkin(n, dr, d.skin, cps)
 	}
+	if d.morph != nil {
+		w := make([]float32, len(d.morph.weights))
+		for i, x := range d.morph.weights {
+			w[i] = float32(x)
+		}
+		if err := dr.SetMorphWeights(w); err != nil {
+			return fmt.Errorf("scene: mesh %s: %w", m.name, err)
+		}
+		bd.morphed[d.morph] = append(bd.morphed[d.morph], dr)
+		bd.rep.MorphTargets += len(d.morph.names)
+	}
 	bd.b.Drawables = append(bd.b.Drawables, dr)
+	return nil
+}
+
+// morphTargets gives part pi of dr the targets of m that morph names, each vertex's offsets those of the mesh vertex used[i] it was made from, turned into glTF's frame.
+func (bd *builder) morphTargets(dr *scenemodel.Drawable, pi int, m *ixMesh, morph *ixMorph, used []int) error {
+	targets := make([]scenemodel.MorphTarget, len(morph.names))
+	for ti, name := range morph.names {
+		t := scenemodel.MorphTarget{Name: name, Positions: make([]math3d.Vec3, len(used))}
+		var src ixTarget
+		if ti < len(m.targets) {
+			src = m.targets[ti]
+		}
+		for i, v := range used {
+			if v < len(src.pos) {
+				r := bd.k.Vector(src.pos[v])
+				t.Positions[i] = math3d.Vec3{X: float32(r[0]), Y: float32(r[1]), Z: float32(r[2])}
+			}
+		}
+		if src.nrm != nil && dr.Parts[pi].Mesh.Normals != nil && m.nrm != nil {
+			t.Normals = make([]math3d.Vec3, len(used))
+			for i, v := range used {
+				if v < len(src.nrm) {
+					t.Normals[i] = bd.normal(src.nrm[v])
+				}
+			}
+		}
+		targets[ti] = t
+	}
+	if err := dr.SetMorphTargets(pi, targets); err != nil {
+		return fmt.Errorf("scene: mesh %s: %w", m.name, err)
+	}
 	return nil
 }
 
@@ -483,6 +557,24 @@ func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
 			sc.Scales = append(sc.Scales, t.Scale)
 		}
 		a.Channels = append(a.Channels, tr, ro, sc)
+	}
+	for _, w := range c.weights {
+		if len(w.values) != len(c.times) {
+			continue
+		}
+		for _, dr := range bd.morphed[w.morph] {
+			ch := scenemodel.GLBChannel{Node: dr.Node, NodeName: dr.Node.Name, Path: scenemodel.GLBPathWeights}
+			for _, vs := range w.values {
+				key := make([]float32, len(w.morph.names))
+				for i := range key {
+					if i < len(vs) {
+						key[i] = float32(vs[i])
+					}
+				}
+				ch.Weights = append(ch.Weights, key)
+			}
+			a.Channels = append(a.Channels, ch)
+		}
 	}
 	return a, len(a.Channels) > 0 && len(a.Times) > 0
 }

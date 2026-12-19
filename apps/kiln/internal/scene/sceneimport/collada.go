@@ -17,7 +17,7 @@ import (
 // IsCollada reports whether name is a Collada .dae file.
 func IsCollada(name string) bool { return strings.EqualFold(path.Ext(name), ".dae") }
 
-// ReadCollada reads a Collada 1.4 or 1.5 document into a built scene and its clips in glTF's frame: asset/unit and up_axis turned to metres with Y up, the visual scene's nodes with their transforms, each instanced geometry triangulated with one part per bound material, common-profile effects as collada maps them, skin controllers as glTF skins with each vertex's four strongest joints, and node animations as clips sampled at their keys. Image files are read from fsys relative to dir (the document's directory in fsys, "." for its root), else by base name there; fsys may be nil for a document without images.
+// ReadCollada reads a Collada 1.4 or 1.5 document into a built scene and its clips in glTF's frame: asset/unit and up_axis turned to metres with Y up, the visual scene's nodes with their transforms, each instanced geometry triangulated with one part per bound material, common-profile effects as collada maps them, skin controllers as glTF skins with each vertex's four strongest joints, morph controllers as morph targets at their weights, and node and morph weight animations as clips sampled at their keys. Image files are read from fsys relative to dir (the document's directory in fsys, "." for its root), else by base name there; fsys may be nil for a document without images.
 func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, error) {
 	rep := Report{Format: "collada"}
 	if dir == "" || !fs.ValidPath(dir) {
@@ -43,6 +43,18 @@ func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scen
 	}
 	nodes := map[*collada.Node]*ixNode{}
 	meshes := map[*collada.Mesh]*ixMesh{}
+	morphs := map[*collada.Morph]*ixMorph{}
+	morphOf := func(m *collada.Morph) *ixMorph {
+		if m == nil {
+			return nil
+		}
+		if im, ok := morphs[m]; ok {
+			return im
+		}
+		im := &ixMorph{names: m.Targets, weights: m.Weights}
+		morphs[m] = im
+		return im
+	}
 	type pendingSkin struct {
 		node *ixNode
 		draw int
@@ -61,11 +73,14 @@ func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scen
 				for _, g := range m.Groups {
 					im.groups = append(im.groups, g.Indices)
 				}
+				for _, t := range m.Targets {
+					im.targets = append(im.targets, ixTarget{pos: t.Positions, nrm: t.Normals})
+				}
 				if in.Skin == nil {
 					meshes[in.Mesh] = im
 				}
 			}
-			out.draws = append(out.draws, ixDraw{mesh: im, mats: in.Materials, colorMats: allMats})
+			out.draws = append(out.draws, ixDraw{mesh: im, mats: in.Materials, colorMats: allMats, morph: morphOf(in.Morph)})
 			if in.Skin != nil {
 				skins = append(skins, pendingSkin{node: out, draw: len(out.draws) - 1, skin: in.Skin})
 			}
@@ -107,6 +122,11 @@ func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scen
 		for _, ch := range c.Channels {
 			if n := nodes[ch.Node]; n != nil {
 				ic.channels = append(ic.channels, ixChannel{node: n, matrices: ch.Matrices})
+			}
+		}
+		for _, w := range c.Weights {
+			if im := morphs[w.Morph]; im != nil {
+				ic.weights = append(ic.weights, ixWeights{morph: im, values: w.Values})
 			}
 		}
 		sc.clips = append(sc.clips, ic)

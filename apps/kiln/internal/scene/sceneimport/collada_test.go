@@ -405,6 +405,7 @@ func TestConvertColladaDeterministic(t *testing.T) {
 func FuzzReadCollada(f *testing.F) {
 	f.Add([]byte(handDAE))
 	f.Add([]byte(blenderDAE))
+	f.Add([]byte(morphDAE))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _, _, _ = ReadCollada(data, nil, ".")
 	})
