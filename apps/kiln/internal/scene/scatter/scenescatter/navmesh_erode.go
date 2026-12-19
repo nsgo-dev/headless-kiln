@@ -74,6 +74,7 @@ func SummarizeNavAreas(nm *NavMeshData) {
 
 // navWall is a stretch of the walkable boundary no other polygon continues across: a wall's foot, a drop or the edge of an unwalkable area.
 type navWall struct {
+	poly       int
 	p0, p1     [3]float64
 	minX, maxX float64
 	minZ, maxZ float64
@@ -170,7 +171,7 @@ func navWalls(nm *NavMeshData, yTol float64) []navWall {
 			}
 			p0, p1 := at(s0), at(s1)
 			walls = append(walls, navWall{
-				p0: p0, p1: p1,
+				poly: e.poly, p0: p0, p1: p1,
 				minX: math.Min(p0[0], p1[0]), maxX: math.Max(p0[0], p1[0]),
 				minZ: math.Min(p0[2], p1[2]), maxZ: math.Max(p0[2], p1[2]),
 				minY: math.Min(p0[1], p1[1]), maxY: math.Max(p0[1], p1[1]),
@@ -186,6 +187,22 @@ func navWalls(nm *NavMeshData, yTol float64) []navWall {
 		addWall(s, l)
 	}
 	return walls
+}
+
+// NavBoundarySegment is one stretch of a navigation mesh's walkable boundary, running from A to B along an edge of polygon Poly.
+type NavBoundarySegment struct {
+	A, B [3]float64
+	Poly int
+}
+
+// NavBoundary returns the stretches of nm's polygon edges no other polygon continues across within yTol in height, as erosion finds the walls: a wall's foot, a drop or the edge of an unwalkable area.
+func NavBoundary(nm *NavMeshData, yTol float64) []NavBoundarySegment {
+	walls := navWalls(nm, yTol)
+	out := make([]NavBoundarySegment, len(walls))
+	for i, w := range walls {
+		out[i] = NavBoundarySegment{A: w.p0, B: w.p1, Poly: w.poly}
+	}
+	return out
 }
 
 // erodeNavMesh keeps every polygon of nm at least cfg.AgentRadius in XZ from the walls of its floor by subtracting from it each nearby wall swept by a disc of that radius, a capsule whose round ends are circumscribed polygons, so the clearance is exact along a wall and errs on the generous side at its ends. What is left of a polygon is split into convex pieces; slivers are dropped, pieces still touching are neighbours, and regions are regrouped, as a passage narrower than twice the radius splits a region.
