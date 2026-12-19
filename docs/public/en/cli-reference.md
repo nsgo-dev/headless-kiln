@@ -4621,11 +4621,12 @@ kiln lip [flags] <model.glb>
 | `-set set` | `auto` | morph target set to drive: auto (any known naming), visemes (the Oculus viseme\_ shapes) or arkit (ARKit blend shapes) |
 | `-smooth seconds` | `0.05` | with -audio, co-articulation window in seconds: the shortest a viseme holds and how long each change blends |
 | `-srt file` |  | also write the dialogue as SubRip subtitles to file, a cue per phrase timed from the visemes and split at pauses |
-| `-subtitles file` |  | timed dialogue file (.srt or .vtt): each cue's text, read in -lang, is spread over the cue's time span (mutually exclusive with -text, -cues and -audio) |
+| `-subtitle-fill` |  | with -subtitles, stretch each line over its whole cue however slow that makes it, for cues spotted as the slots a dub must fill |
+| `-subtitles file` |  | timed dialogue file (.srt or .vtt): each cue's text, read in -lang, is spoken from the cue's start, compressed to end with a shorter cue and stretched by at most 1.2x for a longer one, the mouth resting for the rest (mutually exclusive with -text, -cues and -audio) |
 | `-text text` |  | dialogue text converted to timed visemes, read in -lang (mutually exclusive with -cues); with -audio it gives the viseme order and the recording times it |
 | `-timeline file` |  | optional output JSON file with viseme cues and per-target weight curves |
 | `-vtt file` |  | also write the dialogue as WebVTT subtitles to file, a cue per phrase timed from the visemes and split at pauses |
-| `-wpm minute` | `150` | speaking rate in words per minute for -text |
+| `-wpm minute` | `150` | speaking rate in words per minute for -text and -subtitles; ja, ko and zh are timed by syllables at 3, 2.4 and 2 per word, 7.5 morae and 6 and 5 syllables a second at 150 |
 
 ## kiln navlink
 
