@@ -77,14 +77,19 @@ func ParseShaderTargets(s string) ([]string, error) {
 	return out, nil
 }
 
-// writeImpostorShaders writes the shader files of each target for an impostor baked with p into dir and returns their paths.
+// WriteImpostorShaders writes the shader files of each target for an impostor baked with p into dir and returns their paths.
 func WriteImpostorShaders(dir string, targets []string, p impostorshader.Params) ([]string, error) {
+	return WriteShaderFiles(dir, targets, func(t string) ([]impostorshader.File, error) { return impostorshader.Generate(t, p) })
+}
+
+// WriteShaderFiles writes the files generate returns for each target into dir and returns their paths.
+func WriteShaderFiles(dir string, targets []string, generate func(target string) ([]impostorshader.File, error)) ([]string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
 	var paths []string
 	for _, t := range targets {
-		files, err := impostorshader.Generate(t, p)
+		files, err := generate(t)
 		if err != nil {
 			return nil, err
 		}
