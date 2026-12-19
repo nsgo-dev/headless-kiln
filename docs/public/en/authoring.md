@@ -314,6 +314,10 @@ kiln export out/keep.scene.yaml -level unity,godot -out-dir out/keep
 - The search takes the cell with the least weighted entropy, draws one of its options and propagates what that rules out, taking back its latest choice when a cell is left with nothing. The same kit, flags and `-seed` always give the same level. When no layout exists, or none turns up within `-budget` choices taken back, nothing is written and the JSON's `contradictions` list the cells left with nothing, their pins and what each neighbour could still hold.
 - A scene names its models by path from its own directory, so `-o` must be in or above the kit's directory.
 
+### Levels from a tile map
+
+`kiln tilemap3d map.tmj -o level.scene.yaml` builds a Tiled or LDtk tile map into a 3D level by a `*.tilemap3d.yaml` mapping: extruded blocks, ramps, sprites and kit pieces merged into chunked models with colliders, and the map's objects as nodes with their custom fields. See [3D levels from tile maps](tilemap3d.md).
+
 ### Navigation meshes
 
 `kiln navmesh level.glb -areas -area-cost road=0.5 -agent-radius 0.3 -engine godot,unity,unreal -o out/level.json` builds the walkable mesh with area types and writes it for each engine.
