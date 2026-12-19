@@ -28,9 +28,6 @@ const (
 	roadNetMaxLanes = 8
 )
 
-// RoadNetMaskAttribute is the custom vertex attribute (glTF `_ROAD_MASK`, four floats) on a network's road surfaces holding the cross-section mask a game's road shader reads: R runs from 1 at the centre to 0 at the edge, G marks the curb and shoulder, A fades the outer edge.
-const RoadNetMaskAttribute = "_ROAD_MASK"
-
 // Road network junction types a node can ask for.
 const (
 	RoadNetJunctionAuto       = "auto"

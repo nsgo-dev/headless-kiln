@@ -79,7 +79,7 @@ func defineRoad(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&blendWidth, "blend-width", scenewaterbody.DefaultRoadBlendWidth, "smoothstep shoulder blend width in `metres` for terrain carving (>= 0)")
 	fs.Float64Var(&carveDepth, "carve-depth", 0, "vertical carve depth in `metres` below road centerline (defaults to 0 for road/path, 0.8 for river)")
 	fs.BoolVar(&includeTerrain, "include-terrain", false, "output both carved terrain and road together in `-o` (requires -terrain)")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the cross-section mask (R centre to edge, G curb and shoulder, A edge fade) in the "+scenevertex.RoadMaskAttribute+" VEC4 attribute instead of COLOR_0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

@@ -1,6 +1,7 @@
 package scenevertex
 
 import (
+	"encoding/json"
 	"math"
 	"testing"
 
@@ -31,8 +32,8 @@ func TestRoadModesAndAttributes(t *testing.T) {
 			if res.Stats.SamplePoints != 21 {
 				t.Fatalf("SamplePoints = %d, want 21", res.Stats.SamplePoints)
 			}
-			if !res.Stats.HasTangents || !res.Stats.HasVertexColors {
-				t.Fatalf("expected tangents and vertex colors, got tangents=%v vcolors=%v", res.Stats.HasTangents, res.Stats.HasVertexColors)
+			if !res.Stats.HasTangents || res.Stats.HasVertexColors || res.Stats.MaskAttribute != RoadMaskAttribute {
+				t.Fatalf("expected tangents, no vertex colors and the %s mask, got tangents=%v vcolors=%v mask=%q", RoadMaskAttribute, res.Stats.HasTangents, res.Stats.HasVertexColors, res.Stats.MaskAttribute)
 			}
 			if res.Stats.Vertices == 0 || res.Stats.Triangles == 0 {
 				t.Fatalf("empty mesh: %+v", res.Stats)
@@ -56,20 +57,28 @@ func TestRoadModesAndAttributes(t *testing.T) {
 				t.Errorf("end V = %.5f, want %.5f (arcLen=%.5f / width=4.0)", gotV, wantV, res.Stats.ArcLength)
 			}
 
-			// Verify COLOR_0: center R=1, A=1; outer edges R=0, A=0, G=1.
+			// The cross-section mask stays out of COLOR_0, which glTF multiplies into the base colour, and sits in _ROAD_MASK: center R=1, A=1; outer edges R=0, A=0, G=1.
+			if len(part.VertexColors) > 0 || len(m.LinearColors) > 0 {
+				t.Fatalf("road surface carries vertex colours: %d part, %d mesh", len(part.VertexColors), len(m.LinearColors))
+			}
+			mask, ok := m.Custom[RoadMaskAttribute]
+			if !ok {
+				t.Fatalf("road surface has no %s attribute", RoadMaskAttribute)
+			}
+			if err := mask.Validate(len(m.Positions)); err != nil || mask.Components != 4 {
+				t.Fatalf("%s: %v, %d components", RoadMaskAttribute, err, mask.Components)
+			}
 			centerIdx := nCols / 2
-			cCenter := part.VertexColors[centerIdx]
-			if cCenter.X < 0.99 || cCenter.W < 0.99 {
-				t.Errorf("center COLOR_0 = %+v, want R~1, A~1", cCenter)
+			at := func(v int) [4]float32 { return [4]float32(mask.Data[4*v : 4*v+4]) }
+			if c := at(centerIdx); c[0] < 0.99 || c[3] < 0.99 {
+				t.Errorf("center mask = %v, want R~1, A~1", c)
 			}
-			cLeft := part.VertexColors[0]
-			cRight := part.VertexColors[nCols-1]
-			if cLeft.X > 0.01 || cLeft.W > 0.01 || cLeft.Y < 0.99 {
-				t.Errorf("left edge COLOR_0 = %+v, want R~0, G~1, A~0", cLeft)
+			for _, v := range []int{0, nCols - 1} {
+				if c := at(v); c[0] > 0.01 || c[3] > 0.01 || c[1] < 0.99 {
+					t.Errorf("edge vertex %d mask = %v, want R~0, G~1, A~0", v, c)
+				}
 			}
-			if cRight.X > 0.01 || cRight.W > 0.01 || cRight.Y < 0.99 {
-				t.Errorf("right edge COLOR_0 = %+v, want R~0, G~1, A~0", cRight)
-			}
+			assertRoadGLBMask(t, res)
 
 			// Verify center vertices have upward-facing normals (+Y).
 			for i := range res.Stats.SamplePoints {
@@ -317,5 +326,39 @@ func TestRoadClosedLoop(t *testing.T) {
 		if d > 1e-4 {
 			t.Errorf("closed seam col %d gap = %v", j, d)
 		}
+	}
+}
+
+// assertRoadGLBMask exports res and checks that no primitive carries COLOR_0 and that the road primitive exports _ROAD_MASK.
+func assertRoadGLBMask(t *testing.T, res *RoadResult) {
+	t.Helper()
+	glb, _, err := sceneexportglb.ExportGLB(res.Scene.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := int(glb[12]) | int(glb[13])<<8 | int(glb[14])<<16 | int(glb[15])<<24
+	var doc struct {
+		Meshes []struct {
+			Primitives []struct {
+				Attributes map[string]int `json:"attributes"`
+			} `json:"primitives"`
+		} `json:"meshes"`
+	}
+	if err := json.Unmarshal(glb[20:20+n], &doc); err != nil {
+		t.Fatal(err)
+	}
+	exported := 0
+	for _, m := range doc.Meshes {
+		for _, p := range m.Primitives {
+			if _, ok := p.Attributes["COLOR_0"]; ok {
+				t.Fatal("the road primitive exports COLOR_0")
+			}
+			if _, ok := p.Attributes[RoadMaskAttribute]; ok {
+				exported++
+			}
+		}
+	}
+	if exported != 1 {
+		t.Fatalf("%d primitives export %s, want 1", exported, RoadMaskAttribute)
 	}
 }

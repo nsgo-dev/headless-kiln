@@ -3,6 +3,7 @@ package scenevertex
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -23,6 +24,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
+
+// RoadMaskAttribute is the custom vertex attribute (glTF `_ROAD_MASK`, four floats) on the surfaces kiln road and kiln roadnet build, holding the cross-section mask a game's road shader reads: R runs from 1 at the centre to 0 at the edge, G marks the curb and shoulder, A fades the outer edge.
+const RoadMaskAttribute = "_ROAD_MASK"
 
 // RoadOptions configures terrain-conforming spline road, path, or river generation
 // and optional terrain corridor carving.
@@ -76,9 +80,7 @@ type normalizedRoadOptions struct {
 	includeTerrain bool
 }
 
-// BuildTerrainRoad builds a terrain-conforming Catmull-Rom spline road, path, or river ribbon
-// with exact world-scale arc-length UV0, glTF tangents, and edge-fade vertex colors (COLOR_0),
-// and optionally carves/flattens a smooth corridor into the input terrain mesh.
+// BuildTerrainRoad builds a terrain-conforming Catmull-Rom spline road, path, or river ribbon with exact world-scale arc-length UV0, glTF tangents, and its cross-section mask in the RoadMaskAttribute custom attribute rather than COLOR_0, and optionally carves/flattens a smooth corridor into the input terrain mesh.
 func BuildTerrainRoad(opts RoadOptions) (*RoadResult, error) {
 	norm, err := normalizeRoadOptions(opts)
 	if err != nil {
@@ -135,7 +137,7 @@ func BuildTerrainRoad(opts RoadOptions) (*RoadResult, error) {
 	// 5. Build cross-section profile and sweep the road/path/river mesh.
 	profile := scenewaterbody.BuildRoadProfile(norm.mode, norm.width, norm.shoulder, norm.curbHeight)
 	doCarve := norm.terrain != nil && (norm.carveTerrain || norm.includeTerrain)
-	roadMesh, vcolors, minElev, maxElev, err := buildRoadRibbonMesh(norm, samples, profile, tq, doCarve)
+	roadMesh, minElev, maxElev, err := buildRoadRibbonMesh(norm, samples, profile, tq, doCarve)
 	if err != nil {
 		return nil, err
 	}
@@ -152,11 +154,10 @@ func BuildTerrainRoad(opts RoadOptions) (*RoadResult, error) {
 	}
 
 	roadPart := scenemodel.Part{
-		Mesh:         roadMesh,
-		MeshID:       1,
-		MaterialID:   1,
-		Material:     roadMat,
-		VertexColors: vcolors,
+		Mesh:       roadMaskMesh(roadMesh),
+		MeshID:     1,
+		MaterialID: 1,
+		Material:   roadMat,
 	}
 
 	// 6. Optionally carve/flatten a smooth corridor into a cloned copy of the terrain mesh.
@@ -203,7 +204,8 @@ func BuildTerrainRoad(opts RoadOptions) (*RoadResult, error) {
 		Vertices:               len(roadMesh.Positions),
 		Triangles:              len(roadMesh.Indices) / 3,
 		HasTangents:            len(roadMesh.Tangents) == len(roadMesh.Positions),
-		HasVertexColors:        len(vcolors) == len(roadMesh.Positions),
+		HasVertexColors:        len(roadPart.Mesh.LinearColors) == len(roadMesh.Positions),
+		MaskAttribute:          maskAttributeName(roadPart.Mesh),
 		CarvedTerrain:          doCarve,
 		CarvedVertices:         carvedVerts,
 		IncludedTerrainInScene: norm.includeTerrain && carvedTerrain != nil,
@@ -434,9 +436,8 @@ func buildRoadRibbonMesh(
 	profile []scenewaterbody.RoadProfilePoint,
 	tq *scenewaterbody.TerrainHeightQuery,
 	carvingTerrain bool,
-) (render3d.Mesh, []math3d.Vec4, float64, float64, error) {
+) (render3d.Mesh, float64, float64, error) {
 	mesh, minElev, maxElev := sweepRoadRibbon(norm, samples, profile, tq, carvingTerrain)
-	vcolors := mesh.LinearColors
 	nSamples := len(samples)
 	nCols := len(profile)
 	nVerts := nSamples * nCols
@@ -463,12 +464,12 @@ func buildRoadRibbonMesh(
 	scenemesh.RecomputeSmoothNormals(&mesh, vertToWeld, nW)
 
 	if err := sceneuvpack.RegeneratePartTangents(&mesh); err != nil {
-		return render3d.Mesh{}, nil, 0, 0, fmt.Errorf("road: tangents: %w", err)
+		return render3d.Mesh{}, 0, 0, fmt.Errorf("road: tangents: %w", err)
 	}
-	return mesh, vcolors, minElev, maxElev, nil
+	return mesh, minElev, maxElev, nil
 }
 
-// sweepRoadRibbon sweeps profile along samples, one ring of len(profile) vertices per sample, with UV0 (U across the profile, V the arc length over the width) and COLOR_0, and returns the mesh without normals or tangents and its elevation range.
+// sweepRoadRibbon sweeps profile along samples, one ring of len(profile) vertices per sample, with UV0 (U across the profile, V the arc length over the width) and the cross-section mask in LinearColors, which roadMaskMesh moves out before export, and returns the mesh without normals or tangents and its elevation range.
 func sweepRoadRibbon(
 	norm normalizedRoadOptions,
 	samples []scenewaterbody.RoadCenterSample,
@@ -890,4 +891,28 @@ func combineTerrainAndRoad(carvedTerrain *sceneclothedit1.Scene, roadName string
 		Built:         built,
 		MaterialNames: matNames,
 	}, nil
+}
+
+// roadMaskMesh moves m's cross-section mask (R centre to edge, G curb and shoulder, B 0, A edge fade) from its colours into the RoadMaskAttribute custom attribute. glTF multiplies COLOR_0 into the base colour, so a mask written there tints the carriageway red and its shoulders green in every viewer.
+func roadMaskMesh(m render3d.Mesh) render3d.Mesh {
+	if len(m.LinearColors) == 0 {
+		return m
+	}
+	data := make([]float32, 0, 4*len(m.LinearColors))
+	for _, c := range m.LinearColors {
+		data = append(data, c.X, c.Y, c.Z, c.W)
+	}
+	custom := make(map[string]render3d.VertexAttribute, len(m.Custom)+1)
+	maps.Copy(custom, m.Custom)
+	custom[RoadMaskAttribute] = render3d.VertexAttribute{Format: render3d.VertexAttributeFloat, Components: 4, Data: data}
+	m.Custom, m.LinearColors = custom, nil
+	return m
+}
+
+// maskAttributeName returns RoadMaskAttribute when m carries the cross-section mask, else "".
+func maskAttributeName(m render3d.Mesh) string {
+	if _, ok := m.Custom[RoadMaskAttribute]; ok {
+		return RoadMaskAttribute
+	}
+	return ""
 }
