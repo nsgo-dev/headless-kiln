@@ -184,6 +184,7 @@ var (
 	RockCommand         = cliassemble2.FromKit(cmdr.RockCommand)
 	RotspriteCommand    = cliassemble2.FromKit(cmdr.RotspriteCommand)
 	RuinsCommand        = cliassemble2.FromKit(cmdr.RuinsCommand)
+	RumbleCommand       = cliassemble2.FromKit(cmdr.RumbleCommand)
 	SanctuaryCommand    = cliassemble2.FromKit(cmdsa.SanctuaryCommand)
 	sawmillCommand      = cliassemble2.FromKit(cmdsa.SawmillCommand)
 	ScaffoldCommand     = cliassemble2.FromKit(cmdsc.ScaffoldCommand)
