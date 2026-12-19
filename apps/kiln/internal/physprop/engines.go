@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad/cadcore"
 	"math"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -46,6 +47,28 @@ type SidecarBody struct {
 	// InertiaRotation turns the principal axes into the model's axes.
 	InertiaRotation [4]float64 `json:"inertiaRotation"`
 	Colliders       []string   `json:"colliders"`
+	// Buoyancy is how the body floats, when physprop ran with -buoyancy.
+	Buoyancy *SidecarBuoyancy `json:"buoyancy,omitempty"`
+}
+
+// SidecarBuoyancy is a body's floating in the engine's axes and units: Waterline is the water surface's height along the engine's up axis, and pontoons are at their positions with their radii and their shares of the buoyant force.
+type SidecarBuoyancy struct {
+	FluidDensity     float64          `json:"fluidDensity"`
+	Floats           bool             `json:"floats"`
+	Waterline        float64          `json:"waterline"`
+	Draft            float64          `json:"draft"`
+	CenterOfBuoyancy [3]float64       `json:"centerOfBuoyancy"`
+	Stable           bool             `json:"stable"`
+	Pontoons         []SidecarPontoon `json:"pontoons"`
+}
+
+// SidecarPontoon is one buoyancy sample point; Force is newtons.
+type SidecarPontoon struct {
+	Name       string     `json:"name"`
+	Position   [3]float64 `json:"position"`
+	Radius     float64    `json:"radius"`
+	ForceShare float64    `json:"forceShare"`
+	Force      float64    `json:"force"`
 }
 
 // SidecarJoint is a joint at Pivot about or along Axis. A hinge's angles are degrees and its motor's velocity degrees per second; a slider's limits and velocity are in engine units. Center and Half restate the limits as a middle and a half range, for engines whose limits are symmetric.
@@ -117,6 +140,19 @@ func sidecar(an *Analysis, model, engine string) Sidecar {
 			InertiaRotation: e.quat(b.WorldInertiaOrientation),
 			Colliders:       names(cols),
 		})
+		if bu := b.Buoyancy; bu != nil {
+			sb := &SidecarBuoyancy{FluidDensity: bu.FluidDensity, Floats: bu.Floats, Waterline: r6(bu.Waterline * e.scale), Draft: r6(bu.Draft * e.scale), CenterOfBuoyancy: e.point(bu.CenterOfBuoyancy), Stable: bu.Stable, Pontoons: []SidecarPontoon{}}
+			for _, p := range bu.Pontoons {
+				sb.Pontoons = append(sb.Pontoons, SidecarPontoon{Name: p.Name, Position: e.point(p.Position), Radius: r6(p.Radius * e.scale), ForceShare: p.ForceShare, Force: p.Force})
+			}
+			sc.Bodies[len(sc.Bodies)-1].Buoyancy = sb
+		}
+	}
+	for _, b := range an.Bodies {
+		if b.Buoyancy != nil && buoyancyManuals[engine] != "" {
+			sc.Manual = append(slices.Clone(sc.Manual), buoyancyManuals[engine])
+			break
+		}
 	}
 	for _, j := range an.Joints {
 		sj := SidecarJoint{Name: j.Name, Type: j.Type, Node: j.Node, To: j.To, Pivot: e.point(j.Pivot), Motor: j.Motor, Spring: j.Spring}

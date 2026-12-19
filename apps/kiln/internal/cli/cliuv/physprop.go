@@ -20,7 +20,7 @@ import (
 var PhyspropCommand = &cliassemble2.Command{
 	Name:    "physprop",
 	Args:    "<model.glb>",
-	Summary: "Compute each body's mass, centre of mass and inertia, author hinge, slider and fixed joints and write them as KHR_physics_rigid_bodies with Unity, Unreal and Godot files",
+	Summary: "Compute each body's mass, centre of mass and inertia, author hinge, slider and fixed joints, float bodies on buoyancy pontoons and write them as KHR_physics_rigid_bodies with Unity, Unreal and Godot files",
 	Define:  definePhysprop,
 }
 
@@ -53,6 +53,9 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		jointsPath string
 		engineStr  string
 		outDir     string
+		buoyancy   bool
+		fluid      float64
+		pontoons   int
 		asJSON     bool
 	)
 	fs.StringVar(&out, "o", "", "output `model.glb` (default out/<name>-physprop.glb), with <name>.physprop.json beside it")
@@ -63,6 +66,9 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&jointsPath, "joints", "", "YAML or JSON `file` with a joints list of mappings with the -joint keys plus type and node")
 	fs.StringVar(&engineStr, "engine", "", "`engines`, separated by commas, to write <model>.physprop.<engine>.json for in their axes and units: unity (with an editor script adding Rigidbody and joint components), unreal (with a script adding mass overrides and PhysicsConstraint actors) or godot (with a .tscn of RigidBody3D and joint nodes)")
 	fs.StringVar(&outDir, "out-dir", "", "`directory` for the engine files (default: the output model's directory)")
+	fs.BoolVar(&buoyancy, "buoyancy", false, "float each body upright in still water: its waterline, draft and freeboard, centre of buoyancy, metacentric heights for roll and pitch and buoyancy pontoons, added under it in the .glb and listed in the sidecars")
+	fs.Float64Var(&fluid, "fluid-density", physprop.DefaultFluidDensity, "water density in `kg/m³` for -buoyancy: 1000 fresh, 1025 sea")
+	fs.IntVar(&pontoons, "pontoons", 0, "buoyancy sample points per body for -buoyancy, at most 64 (default 0: 4 to 8 from the waterplane's length over width)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -76,6 +82,17 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if math.IsNaN(density) || math.IsInf(density, 0) || density <= 0 {
 			return clicore.Usagef("-density must be > 0, got %v", density)
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if (set["fluid-density"] || set["pontoons"]) && !buoyancy {
+			return clicore.Usagef("-fluid-density and -pontoons need -buoyancy")
+		}
+		if math.IsNaN(fluid) || math.IsInf(fluid, 0) || fluid <= 0 {
+			return clicore.Usagef("-fluid-density must be > 0, got %v", fluid)
+		}
+		if pontoons < 0 || pontoons > physprop.MaxPontoons {
+			return clicore.Usagef("-pontoons must be within 0 to %d, got %d", physprop.MaxPontoons, pontoons)
+		}
 		if out == "" {
 			out = filepath.Join("out", strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))+"-physprop.glb")
 		}
@@ -83,6 +100,9 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("-o %q must end with .glb", out)
 		}
 		opts := physprop.Options{Density: density, OutDir: outDir, Joints: joints}
+		if buoyancy {
+			opts.Buoyancy = &physprop.BuoyancyOptions{FluidDensity: fluid, Pontoons: pontoons}
+		}
 		for part := range strings.SplitSeq(massStr, ",") {
 			part = strings.TrimSpace(part)
 			if part == "" {
@@ -151,6 +171,16 @@ func definePhysprop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 						to = "(world)"
 					}
 					fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", j.Name, j.Type, j.Node, to, fmtVec3(j.Pivot), fmtVec3(j.Axis), j.AxisFrom)
+				}
+				_ = tw.Flush()
+			}
+			if buoyancy {
+				tw = tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+				fmt.Fprintln(tw, "BODY\tFLOATS\tWATERLINE\tDRAFT\tFREEBOARD\tGM ROLL\tGM PITCH\tSTABLE\tPONTOONS")
+				for _, b := range rep.Bodies {
+					if bu := b.Buoyancy; bu != nil {
+						fmt.Fprintf(tw, "%s\t%t\t%.4g\t%.4g\t%.4g\t%.4g\t%.4g\t%t\t%d\n", b.Node, bu.Floats, bu.Waterline, bu.Draft, bu.Freeboard, bu.GMRoll, bu.GMPitch, bu.Stable, len(bu.Pontoons))
+					}
 				}
 				_ = tw.Flush()
 			}

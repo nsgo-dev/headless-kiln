@@ -1,5 +1,12 @@
 package physprop
 
+// buoyancyManuals are the steps that carry a body's buoyancy into each engine, whose files add none.
+var buoyancyManuals = map[string]string{
+	"unity":  "Each floating body's buoyancy.pontoons are float points: apply at each, every FixedUpdate, its forceShare of the displaced water's weight (force, newtons, at the waterline) scaled by how deep it sits against its radius, as a water system's float-point script does.",
+	"unreal": "Add a BuoyancyComponent (Water plugin) to each floating body with one pontoon per buoyancy.pontoons entry, at its position relative to the body and with its radius; Unreal derives the force from each pontoon's immersion.",
+	"godot":  "Each floating body's buoyancy.pontoons are probe points: apply at each, in _physics_process, its forceShare of the displaced water's weight scaled by how deep it sits against its radius.",
+}
+
 // manuals are the steps each engine's files cannot take themselves, written into its sidecar.
 var manuals = map[string][]string{
 	"unity": {
