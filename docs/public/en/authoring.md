@@ -205,15 +205,17 @@ A scene's `model:` loads glTF, OBJ and STL, so kiln reads an `.fbx`, such as a M
 
 ### USD and Collada models
 
-The commands that take a model file read a USD stage (`.usda`, or a `.usdz` package whose first layer is `.usda`) and a Collada 1.4 or 1.5 `.dae` as they read an `.fbx`, and `kiln convert set.usdz -o set.glb` writes the `.glb`; `import` writes `set.usdz.glb` beside it. `-json` reports what the file holds under `usd` or `collada` and lists what it left out under `dropped`.
+The commands that take a model file, `rig`, `retarget -from`, `skinbind`, `dqs` and `corrective` among them, read a USD stage (`.usda`, or a `.usdz` package whose first layer is `.usda`) and a Collada 1.4 or 1.5 `.dae` as they read an `.fbx`, and `kiln convert set.usdz -o set.glb` writes the `.glb`; `import` writes `set.usdz.glb` beside it. `-json` reports what the file holds under `usd` or `collada` and lists what it left out under `dropped`.
 
 - Binary `.usdc` crate layers are refused as not supported yet; save the stage as `.usda`.
 - `metersPerUnit` and `upAxis`, or Collada's `asset/unit` and `up_axis`, are turned to metres with +Y up, so `-unit` and `-up` do not apply.
-- USD sublayers, references and payloads to `.usda` files by relative path and the selected variants are composed; inherits and specializes arcs, `!resetXformStack!`, instancers, non-mesh gprims, skeletons and animated transforms are reported and left out or kept at their first sample.
+- USD sublayers, references and payloads to `.usda` files by relative path and the selected variants are composed; inherits and specializes arcs, `!resetXformStack!`, instancers and non-mesh gprims are reported and left out.
 - Polygons of any size are triangulated by ear clipping. USD normals, `primvars:st` and `displayColor` are read in every interpolation, indexed or not; `GeomSubset` material bindings split a mesh into parts, and a `leftHanded` mesh is rewound.
 - USD materials read `UsdPreviewSurface`: diffuse colour, metallic, roughness, emissive colour, opacity and its threshold, and normal and occlusion maps through `UsdUVTexture`, its scale, bias and wrap modes and a `UsdTransform2d` offset and scale. The specular workflow, clearcoat and displacement are reported.
 - Collada's `lambert`, `phong` and `blinn` become PBR with metallic 0, base colour from `diffuse` and its texture, alpha from `transparent` and `transparency`, and roughness (2 / (shininess + 2))^¼ (1 for Lambert or a black specular); `constant` becomes unlit and a bump map in an FCOLLADA, OpenCOLLADA or MAX3D extra a normal map. Images are read relative to the `.dae`, then by base name beside it.
-- Collada skins keep each vertex's four strongest joints with the bind shape baked into the mesh, and node animations of `matrix`, `translate`, `rotate` and `scale` become clips, one per `animation_clip` or one for the whole file, sampled at their keys; morph controllers are reported and their base mesh kept.
+- Collada skins keep each vertex's four strongest joints with the bind shape baked into the mesh, morph controllers, `NORMALIZED` or `RELATIVE` and alone or under a skin, become morph targets at their `MORPH_WEIGHT` values, and node animations of `matrix`, `translate`, `rotate` and `scale` and of morph weights become clips, one per `animation_clip` or one for the whole file, sampled at their keys.
+- UsdSkel skeletons become glTF skins: joints under the `Skeleton` prim at their rest transforms, each mesh's `skel:joints` order and four strongest influences of any `elementSize`, and `skel:geomBindTransform` baked into the mesh. Blend shapes, sparse or dense, become morph targets at the animation's weights; in-between shapes are reported. A mesh bound rigidly to one joint no animation moves, as Kiln writes a mesh with blend shapes and no skin, stays a rigid mesh.
+- `SkelAnimation`s and time-sampled transform ops become one clip, `animation`, keyed at the union of their time codes and timed by the stage's `timeCodesPerSecond`.
 
 ### MagicaVoxel models
 

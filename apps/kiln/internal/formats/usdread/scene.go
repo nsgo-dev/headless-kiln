@@ -20,6 +20,11 @@ type Scene struct {
 	Warnings  []Warning
 	// Polygons counts the faces of every mesh read.
 	Polygons int
+	// Skeletons are the stage's Skeleton prims, which meshes' skin bindings name by path.
+	Skeletons []*Skeleton
+	// Times are the stage's animation keys in seconds, the union of every time-sampled transform op's and SkelAnimation's, nil when nothing is animated; TimeCodesPerSecond converted them.
+	Times              []float64
+	TimeCodesPerSecond float64
 }
 
 // Node is an imageable prim: a transform, and the mesh it draws when it is a Mesh prim.
@@ -28,9 +33,12 @@ type Node struct {
 	// Path is the prim's path in the composed stage.
 	Path string
 	Type string
-	// Matrix is the prim's local transform, the product of its xformOpOrder.
-	Matrix   polymesh.Mat4
-	Mesh     *Mesh
+	// Matrix is the prim's local transform, the product of its xformOpOrder; Anim holds it at each of Scene.Times when its ops are time-sampled.
+	Matrix polymesh.Mat4
+	Anim   []polymesh.Mat4
+	Mesh   *Mesh
+	// Skeleton is set on a Skeleton prim.
+	Skeleton *Skeleton
 	Children []*Node
 }
 
@@ -44,6 +52,11 @@ type Mesh struct {
 	// Groups are the triangles of each material binding, the mesh's own and its GeomSubsets', in the order first used.
 	Groups      []Group
 	DoubleSided bool
+	// Points is, per vertex, the index of the point it is welded from, which skin influences and blend shape offsets index.
+	Points []int
+	// Skin binds the mesh to a skeleton, nil for a mesh without joint influences; BlendShapes are its skel:blendShapes.
+	Skin        *SkinBinding
+	BlendShapes []BlendShape
 }
 
 // Group is the triangles drawn with one material: Material indexes Scene.Materials, -1 for none.
@@ -90,7 +103,7 @@ type Texture struct {
 	UVTranslation [2]float64
 }
 
-// Read flattens a composed stage. Meshes are triangulated with their faces wound counter-clockwise, a leftHanded mesh's faces rewound; normals, texture coordinates and colours are read at any interpolation, indexed or not, and a primvar that does not fit its mesh is left out with a warning.
+// Read flattens a composed stage. Meshes are triangulated with their faces wound counter-clockwise, a leftHanded mesh's faces rewound; normals, texture coordinates and colours are read at any interpolation, indexed or not, and a primvar that does not fit its mesh is left out with a warning. Skeletons, skin bindings, blend shapes, SkelAnimations and time-sampled transform ops are read as UsdSkel and UsdGeom define them, sampled at the union of their time codes.
 func Read(st *Stage) *Scene {
 	f := &flattener{st: st, prims: map[string]*Prim{}, mats: map[string]int{}, warned: map[string]bool{}}
 	f.sc = &Scene{Layers: st.Layers, UpAxis: "Y", MetersPerUnit: 0.01}
@@ -123,10 +136,11 @@ func Read(st *Stage) *Scene {
 		index(c, "/"+c.Name)
 	}
 	for _, c := range st.Root.Children {
-		if n := f.node(c, "/"+c.Name, ""); n != nil {
+		if n := f.node(c, "/"+c.Name, "", skelInherit{}); n != nil {
 			f.sc.Roots = append(f.sc.Roots, n)
 		}
 	}
+	f.sampleTimes()
 	return f.sc
 }
 
@@ -136,6 +150,9 @@ type flattener struct {
 	prims  map[string]*Prim
 	mats   map[string]int
 	warned map[string]bool
+	// skelAnims and xforms are what sampleTimes reads once every prim is flattened.
+	skelAnims []pendingAnim
+	xforms    []pendingXform
 }
 
 func (f *flattener) warn(kind, target, detail string) {
@@ -171,8 +188,8 @@ func binding(p *Prim) string {
 	return ""
 }
 
-// node flattens prim p at path, bound to material inherited unless it binds its own; nil for prims that draw nothing and hold nothing that does.
-func (f *flattener) node(p *Prim, path, inherited string) *Node {
+// node flattens prim p at path, bound to material inherited unless it binds its own and to the skeleton and animation skel inherits unless it binds its own; nil for prims that draw nothing and hold nothing that does.
+func (f *flattener) node(p *Prim, path, inherited string, skel skelInherit) *Node {
 	if p.Specifier != "def" {
 		return nil
 	}
@@ -184,10 +201,7 @@ func (f *flattener) node(p *Prim, path, inherited string) *Node {
 		return nil
 	}
 	switch p.Type {
-	case "Material", "Shader", "NodeGraph", "GeomSubset":
-		return nil
-	case "Skeleton", "SkelAnimation", "BlendShape":
-		f.warn("skeleton", path, p.Type+" prims are not imported yet; meshes are read at their rest points")
+	case "Material", "Shader", "NodeGraph", "GeomSubset", "SkelAnimation", "BlendShape":
 		return nil
 	case "PointInstancer":
 		f.warn("instancer", path, "point instancers are not imported")
@@ -200,12 +214,19 @@ func (f *flattener) node(p *Prim, path, inherited string) *Node {
 	if b := binding(p); b != "" {
 		inherited = b
 	}
-	n := &Node{Name: p.Name, Path: path, Type: p.Type, Matrix: f.xform(p, path)}
-	if p.Type == "Mesh" {
-		n.Mesh = f.mesh(p, path, inherited)
+	n := &Node{Name: p.Name, Path: path, Type: p.Type, Matrix: f.xformAt(p, path, 0, false)}
+	if f.animatedXform(p) {
+		f.xforms = append(f.xforms, pendingXform{node: n, prim: p})
 	}
+	switch p.Type {
+	case "Mesh":
+		n.Mesh = f.mesh(p, path, inherited, skel)
+	case "Skeleton":
+		n.Skeleton = f.skeleton(p, path, skel)
+	}
+	skel = inheritSkel(p, skel)
 	for _, c := range p.Children {
-		if cn := f.node(c, path+"/"+c.Name, inherited); cn != nil {
+		if cn := f.node(c, path+"/"+c.Name, inherited, skel); cn != nil {
 			n.Children = append(n.Children, cn)
 		}
 	}
@@ -215,8 +236,18 @@ func (f *flattener) node(p *Prim, path, inherited string) *Node {
 	return n
 }
 
-// xform returns the product of p's xformOpOrder, outermost first.
-func (f *flattener) xform(p *Prim, path string) polymesh.Mat4 {
+// animatedXform reports whether an op of p's xformOpOrder holds two or more time samples.
+func (f *flattener) animatedXform(p *Prim) bool {
+	for _, op := range tokens(p.Attr("xformOpOrder").Value()) {
+		if a := p.Attr(strings.TrimPrefix(op, "!invert!")); a != nil && a.Samples != nil && len(a.Samples.Times) > 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// xformAt returns the product of p's xformOpOrder, outermost first, its ops at time code t when timed, else at their defaults or first samples.
+func (f *flattener) xformAt(p *Prim, path string, t float64, timed bool) polymesh.Mat4 {
 	m := polymesh.Identity()
 	order := p.Attr("xformOpOrder").Value()
 	if order == nil {
@@ -236,10 +267,11 @@ func (f *flattener) xform(p *Prim, path string) polymesh.Mat4 {
 			f.warn("xform_op", path, fmt.Sprintf("xformOpOrder names %s, which the prim does not author; left out", op))
 			continue
 		}
-		if a.Samples != nil && len(a.Samples.Times) > 1 {
-			f.warn("animation", path, fmt.Sprintf("%s is animated; its default or first sample is kept", op))
+		v := a.Value().Floats()
+		if timed {
+			v = at(a, t, strings.HasPrefix(op, "xformOp:orient"))
 		}
-		om, ok := opMatrix(op, a.Value().Floats())
+		om, ok := opMatrix(op, v)
 		if !ok {
 			f.warn("xform_op", path, fmt.Sprintf("%s is not a transform op the reader knows, or its value does not fit it; left out", op))
 			continue
@@ -447,8 +479,8 @@ func (f *flattener) uvPrimvar(p *Prim, mats []int) string {
 	return ""
 }
 
-// mesh reads Mesh prim p, bound to material bound unless its subsets bind their own.
-func (f *flattener) mesh(p *Prim, path, bound string) *Mesh {
+// mesh reads Mesh prim p, bound to material bound unless its subsets bind their own, and skinned to the skeleton skel inherits unless it binds its own.
+func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 	counts, ok1 := ints(p.Attr("faceVertexCounts").Value())
 	indices, ok2 := ints(p.Attr("faceVertexIndices").Value())
 	pts := p.Attr("points").Value().Floats()
@@ -458,9 +490,6 @@ func (f *flattener) mesh(p *Prim, path, bound string) *Mesh {
 	}
 	if a := p.Attr("points"); a != nil && a.Samples != nil && len(a.Samples.Times) > 1 {
 		f.warn("animation", path, "the points are animated; their default or first sample is kept")
-	}
-	if a := p.Attr("primvars:skel:jointIndices"); a != nil {
-		f.warn("skin", path, "skinning is not imported yet; the mesh is read at its rest points")
 	}
 	if v := p.Attr("subdivisionScheme").Value(); v != nil && v.Text() != "none" && v.Text() != "" {
 		f.warn("subdivision", path, fmt.Sprintf("subdivisionScheme %s is not applied; the control cage is drawn", v.Text()))
@@ -592,6 +621,9 @@ func (f *flattener) mesh(p *Prim, path, bound string) *Mesh {
 		return nil
 	}
 	m.Positions = make([][3]float64, len(w.Keys))
+	m.Points = make([]int, len(w.Keys))
+	m.Skin = f.skinBinding(p, path, skel, nPts)
+	m.BlendShapes = f.blendShapes(p, path, nPts)
 	if nrm != nil {
 		m.Normals = make([][3]float64, len(w.Keys))
 	}
@@ -603,6 +635,7 @@ func (f *flattener) mesh(p *Prim, path, bound string) *Mesh {
 	}
 	for i, k := range w.Keys {
 		m.Positions[i] = [3]float64{pts[k.pt*3], pts[k.pt*3+1], pts[k.pt*3+2]}
+		m.Points[i] = k.pt
 		if nrm != nil && k.n >= 0 {
 			v := nrm.get(k.n)
 			m.Normals[i] = [3]float64{v[0], v[1], v[2]}

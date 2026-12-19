@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formats/usdread"
 )
 
@@ -22,7 +23,7 @@ func IsUSD(name string) bool {
 	return false
 }
 
-// ReadUSD composes the stage of the USD file name in fsys (a .usda or .usd text layer with the layers it reaches in fsys, or a .usdz package with what it holds) and reads it into a built scene in glTF's frame: metersPerUnit and upAxis turned to metres with Y up, every imageable prim a node with its transform, meshes triangulated with one part per bound material, and UsdPreviewSurface materials as glTF's (see usdMaterial). Skeletons, blend shapes, animation and the other features usdread leaves out are listed in the report.
+// ReadUSD composes the stage of the USD file name in fsys (a .usda or .usd text layer with the layers it reaches in fsys, or a .usdz package with what it holds) and reads it into a built scene in glTF's frame: metersPerUnit and upAxis turned to metres with Y up, every imageable prim a node with its transform, meshes triangulated with one part per bound material, UsdPreviewSurface materials as glTF's (see usdMaterial), UsdSkel skeletons as glTF skins (see usdSkins) with blend shapes as morph targets, and SkelAnimations and time-sampled transform ops as one clip at the stage's time codes per second. What usdread leaves out is listed in the report.
 func ReadUSD(fsys fs.FS, name string) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, error) {
 	rep := Report{Format: "usd"}
 	var st *usdread.Stage
@@ -61,25 +62,47 @@ func ReadUSD(fsys fs.FS, name string) (*scenemodel.Built, []scenemodel.GLBAnimat
 			colorMats[i] = true
 		}
 	}
-	var node func(n *usdread.Node) *ixNode
-	node = func(n *usdread.Node) *ixNode {
+	sk := newUSDSkins(us, bd.drop)
+	var node func(n *usdread.Node, parentWorld polymesh.Mat4) *ixNode
+	node = func(n *usdread.Node, parentWorld polymesh.Mat4) *ixNode {
 		out := &ixNode{name: n.Name, m: n.Matrix}
+		world := parentWorld.Mul(n.Matrix)
+		sk.worlds[n.Path] = world
+		if n.Type == "Skeleton" && len(n.Children) == 0 && (n.Skeleton == nil || !sk.skins[n.Skeleton]) {
+			// A skeleton no mesh is skinned to draws nothing.
+			return nil
+		}
+		if n.Anim != nil {
+			sk.animated = append(sk.animated, ixChannel{node: out, matrices: n.Anim})
+		}
 		if m := n.Mesh; m != nil {
-			im := &ixMesh{name: n.Name, pos: m.Positions, nrm: m.Normals, uv: m.UVs, col: m.Colors}
+			im := &ixMesh{name: n.Name, pos: m.Positions, nrm: m.Normals, uv: m.UVs, col: m.Colors, points: m.Points}
 			d := ixDraw{mesh: im, colorMats: colorMats}
 			for _, g := range m.Groups {
 				im.groups = append(im.groups, g.Indices)
 				d.mats = append(d.mats, g.Material)
 			}
 			out.draws = append(out.draws, d)
+			sk.meshes = append(sk.meshes, usdMeshUse{node: out, mesh: m, parentWorld: parentWorld, path: n.Path})
+		}
+		if n.Skeleton != nil && sk.skins[n.Skeleton] {
+			sk.addJoints(n.Skeleton, out)
 		}
 		for _, c := range n.Children {
-			out.kids = append(out.kids, node(c))
+			if k := node(c, world); k != nil {
+				out.kids = append(out.kids, k)
+			}
 		}
 		return out
 	}
 	for _, n := range us.Roots {
-		sc.roots = append(sc.roots, node(n))
+		if k := node(n, polymesh.Identity()); k != nil {
+			sc.roots = append(sc.roots, k)
+		}
+	}
+	sk.bind()
+	if us.Times != nil {
+		sc.clips = append(sc.clips, sk.clip(us.Times))
 	}
 	b, anims, err := bd.build(sc)
 	return b, anims, rep, err

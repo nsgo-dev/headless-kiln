@@ -558,6 +558,12 @@ func FuzzReadUSDA(f *testing.F) {
 	}
 	f.Add(layer)
 	f.Add([]byte(zUpStage))
+	f.Add([]byte(skelStage))
+	skinned, clip := skinnedScene()
+	if layer, _, _, err = sceneexportcamera.EncodeUSDA(skinned, sceneexportsolid.SolidOptions{Animation: clip, FPS: 30}); err != nil {
+		f.Fatal(err)
+	}
+	f.Add(layer)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _, _, _ = ReadUSD(fstest.MapFS{"a.usda": {Data: data}, "props/crate.usda": {Data: []byte(crateLayer)}}, "a.usda")
 	})
