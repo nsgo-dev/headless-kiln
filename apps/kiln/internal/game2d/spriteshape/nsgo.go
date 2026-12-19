@@ -23,7 +23,7 @@ func round4(v float64) float64 {
 	return v
 }
 
-// NSGo writes the shape as an NSGo Game 2D scene: a "shape" layer of polygon2d objects (each fill tiled by its derived UVs, each edge tile and corner with explicit UVs, as polygon2d takes one outline per object) and a "collision" layer of static segment colliders along each collider outline, as collider2d has no polygon or chain shape. Both layers sit at the offset that brings the shape's bounds to the scene's top left. texture names each texture's path from the project root.
+// NSGo writes the shape as an NSGo Game 2D scene: a "shape" layer of polygon2d objects (each fill tiled by its derived UVs, each edge tile and corner with explicit UVs, as polygon2d takes one outline per object) and a "collision" layer of static segment colliders along each collider outline, as collider2d has no polygon or chain shape (https://github.com/nsgo-dev/nsgo-game/issues/4116). Both layers sit at the offset that brings the shape's bounds to the scene's top left. texture names each texture's path from the project root.
 func (r *Result) NSGo(name string, texture func(int) string) ([]byte, error) {
 	ox, oy := float32(round4(-r.Min[0]*r.PixelsPerUnit)), float32(round4(r.Max[1]*r.PixelsPerUnit))
 	shape := sceneformat.LayerDoc{Name: "shape", Space: sceneformat.SpaceWorld}
