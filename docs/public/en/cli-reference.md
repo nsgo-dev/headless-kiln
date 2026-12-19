@@ -4814,26 +4814,6 @@ kiln fontatlas [flags] <font.ttf|.otf>
 | `-px-range pixels` | `4` | distance field range in pixels, across both sides of the outline; the shader needs it |
 | `-type type` | `msdf` | atlas type: alpha (coverage bitmap), sdf, msdf or mtsdf (msdf with the true SDF in alpha) |
 
-## kiln uikit
-
-Draw a game UI skin (buttons, panels, sliders, checkboxes, toggles, progress bars, scrollbars, tabs, tooltips and text fields in their states) as 9-slice sprites in one atlas, with Godot, Unity, Unreal and NSGo Game theme files.
-
-```sh
-kiln uikit [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-engine files` | `godot,unity,unreal,nsgo` | comma-separated engine files to write: godot (Theme .tres), unity (sprite .meta), unreal (Slate brushes and import script), nsgo (theme and nine-slice images); empty for none |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-name name` |  | file name of the atlas and theme files (default: the style) |
-| `-out-dir directory` | `out/uikit` | output directory |
-| `-palette colours` |  | colours for the roles accent, surface, text, trim, in that order: comma-separated #RRGGBB, or a .hex or .png palette file; roles left out take the style's |
-| `-scale scales` | `1` | comma-separated pixel scales from 1 to 8, an atlas each, such as 1,2 |
-| `-states states` |  | comma-separated states (default all): normal, hover, pressed, disabled, focused; a part with no states, such as a panel, is always drawn |
-| `-style style` | `flat` | visual style: flat, bevel, fantasy, scifi |
-| `-widgets widgets` |  | comma-separated widgets (default all): button, panel, slider, checkbox, toggle, progress, scrollbar, tab, tooltip, textfield |
-
 ## kiln cloud
 
 Generate procedural stylized and volumetric game sky cloud meshes.
@@ -9998,6 +9978,26 @@ kiln aseprite [flags] import <file.aseprite> | export <atlas.json>
 | `-sheet file` |  | import: sheet PNG file to write (default \<atlas>.png); export: sheet to read (default the image the atlas names) |
 | `-split-layers` |  | import: pack each drawn layer's frames on their own, named \<file>\_\<layer>\_\<NNNN>, instead of one composite per frame |
 | `-trim` | `true` | import: crop each frame to its opaque pixels and pack the frames, keeping their place in the canvas |
+
+## kiln uikit
+
+Draw a game UI skin (buttons, panels, sliders, checkboxes, toggles, progress bars, scrollbars, tabs, tooltips and text fields in their states) as 9-slice sprites in one atlas, with Godot, Unity, Unreal and NSGo Game theme files.
+
+```sh
+kiln uikit [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-engine files` | `godot,unity,unreal,nsgo` | comma-separated engine files to write: godot (Theme .tres), unity (sprite .meta), unreal (Slate brushes and import script), nsgo (theme and nine-slice images); empty for none |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` |  | file name of the atlas and theme files (default: the style) |
+| `-out-dir directory` | `out/uikit` | output directory |
+| `-palette colours` |  | colours for the roles accent, surface, text, trim, in that order: comma-separated #RRGGBB, or a .hex or .png palette file; roles left out take the style's |
+| `-scale scales` | `1` | comma-separated pixel scales from 1 to 8, an atlas each, such as 1,2 |
+| `-states states` |  | comma-separated states (default all): normal, hover, pressed, disabled, focused; a part with no states, such as a panel, is always drawn |
+| `-style style` | `flat` | visual style: flat, bevel, fantasy, scifi |
+| `-widgets widgets` |  | comma-separated widgets (default all): button, panel, slider, checkbox, toggle, progress, scrollbar, tab, tooltip, textfield |
 
 ## kiln skill
 
