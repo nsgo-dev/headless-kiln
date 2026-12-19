@@ -1380,6 +1380,27 @@ kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-transferred.glb) |
 | `-smooth passes` |  | skin weight smoothing passes over the target's topology |
 
+## kiln garment
+
+Sew a garment from a \*.pattern.yaml's 2D panels round a skinned body, drape it with position-based dynamics, and write it skinned to the body's skeleton with the pattern as its UVs.
+
+```sh
+kiln garment [flags] <file.pattern.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body file` |  | skinned body file (.glb, .gltf or \*.scene.yaml) to sew round, facing +Z, Y up; its skeleton's humanoid joint names place the panels (required) |
+| `-edge length` | `2.5` | target triangle edge length in centimetres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-steps steps` | `600` | at most this many simulation steps in all; the drape stops sooner once the cloth is still |
+| `-merge` |  | write the body into the output with the garment |
+| `-o .glb` |  | output .glb (default out/\<pattern>.glb) |
+| `-sew-steps steps` | `120` | simulation steps (60 a second) the seams take to close before they weld |
+| `-texel-density pixels` | `10` | texture pixels per centimetre of cloth, which scales the pattern into UVs |
+| `-texture-size pixels` | `2048` | width in pixels of the square texture -texel-density is measured on |
+| `-thickness metres` | `0.004` | clearance in metres the cloth keeps from the body |
+
 ## kiln vcolor
 
 Bake geometric fields (AO, curvature, height, slope, position, normal, solid), the material's base colour or a random value per loose part into COLOR\_0 vertex colours with RGBA channel packing.
@@ -3342,7 +3363,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|scene|material|animation|cutscene]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|scene|material|animation|cutscene|pattern]
 ```
 
 No flags.
@@ -3352,7 +3373,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|scene|material|animation|cutscene]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|skeleton2d|spriteshape|scene|material|animation|cutscene|pattern]
 ```
 
 No flags.

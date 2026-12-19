@@ -2191,6 +2191,30 @@ The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutsce
 
 The topology `kiln sculpt` reports, like `kiln inspect -topology`, counts the mesh's `shells`, its pieces connected through vertices welded by position, and lists them in `shellList`, largest first, each with its `triangles`, `bounds` and `centroid`: a mesh can be watertight and still be several pieces. On the final mesh `kiln sculpt` then finds the primitive owning each vertex, the one with the largest share of the shape weights (the weights bones follow), and reports them under `owners`, each primitive (each copy of a repeated one) with its `field`, `name`, `line`, `vertices` and `vertexShare`. Every piece of the main solid but the largest is a `sculpt-fragment` warning on the line of the primitive owning its centroid, giving its size and its gap to the largest piece, with a fix naming the resolution or thickness that keeps it joined, or how far to move the primitive; the two pieces a mirrored primitive leaves, mirror images of each other, are one warning that says so, and a piece of a mirrored primitive without its image names the side it is on; the shells of `surface: separate` groups are meant to stand apart and are not counted. A `sculpt-thin-feature` warning stays a warning only for a primitive that owns a fragment or no vertex, and becomes an info for one that came out whole, and a union primitive owning no vertex is a `sculpt-primitive-buried` info.
 
+### Garments from sewing patterns
+
+`kiln garment shirt.pattern.yaml -body body.glb -o out/shirt.glb` sews a garment the way a tailor does: a `*.pattern.yaml` (keys in `kiln spec pattern`, schema in `kiln schema pattern`) lists flat panels as 2D outlines in centimetres, straight, arced (`through`) or Bézier (`controls`) between points, and the seams that join runs of their edges. Each panel starts on an arrangement surface round the body (`front`, `back`, `left`, `right`, `left-arm`, `right-arm`, `left-leg`, `right-leg`), fitted to the body's skin from its humanoid joint names, at `offset` and `distance` from it. `examples/garments/` holds a T-shirt and an A-line skirt.
+
+<!-- kiln: tube-top.pattern.yaml -->
+```yaml
+version: 1
+name: tube-top
+panels:
+  - name: front
+    placement: {surface: front, offset: [0, -4]}
+    outline: [{at: [-15, -25]}, {at: [15, -25]}, {at: [15, 0]}, {at: [-15, 0]}]
+  - name: back
+    placement: {surface: back, offset: [0, -4]}
+    outline: [{at: [-15, -25]}, {at: [15, -25]}, {at: [15, 0]}, {at: [-15, 0]}]
+seams:
+  - {a: {panel: front, edges: [1]}, b: {panel: back, edges: [3], reverse: true}}
+  - {a: {panel: front, edges: [3]}, b: {panel: back, edges: [1], reverse: true}}
+```
+
+- Each panel is meshed at about `-edge` centimetres, with the two sides of every seam resampled to the same count, and simulated with position-based dynamics: stretch, shear and bend resist as the panel's `fabric` (`cotton`, `denim`, `silk`, `leather`) and `grain` say, the seams pull shut without gravity for `-sew-steps` steps and weld, and then the cloth falls onto the body, keeping `-thickness` from its skin, until it is still or `-max-steps` runs out. `folds` rest the cloth creased along a line and `pins` hold points where they are once the seams weld.
+- The output is skinned to the body's skeleton, its weights carried from the nearest body face, so it animates with the body; `-merge` writes the body into the same file. A panel's UVs are its pattern coordinates, packed as one island per panel and scaled by `-texel-density` pixels per centimetre on a `-texture-size` texture, so a print drawn on the pattern lands on the cloth.
+- The run is deterministic, and `-json` reports the panels, seams, vertices, `sewGap` (the widest gap the welds closed), `maxSeamGap` after welding, `maxPenetration` into the body, `maxStretch` (the longest edge over its pattern length) and the steps it took.
+
 ### Params, seeds and variants
 
 A sculpt or assembly file can name its numbers under `params:` and write any number as an expression of them, so one file yields a family of models. A param is a number or an expression of `seed` and the params before it; any number in the file can then be an expression too, in a string where it holds a comma inside a `[...]` list. Expressions take CAD's operators and functions plus `rand(lo, hi)`, a number in `[lo, hi)`, `randint(lo, hi)`, a whole number in `[lo, hi]`, and `jitter(x, amount)`, `x` moved by up to `amount` either way. Their values follow from `seed` (0 unless set) and the field they are written in, with list items named by their `name` or `id`, so inserting or editing other lines never moves them, and they are the same on every architecture.
