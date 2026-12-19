@@ -48,6 +48,7 @@ var (
 	ArmorCommand        = cliassemble2.FromKit(cmda.ArmorCommand)
 	ArmoryCommand       = cliassemble2.FromKit(cmda.ArmoryCommand)
 	AuctionCommand      = cliassemble2.FromKit(cmda.AuctionCommand)
+	AudiopackCommand    = cliassemble2.FromKit(cmda.AudiopackCommand)
 	bakeryCommand       = cliassemble2.FromKit(cmdb.BakeryCommand)
 	BankCommand         = cliassemble2.FromKit(cmdb.BankCommand)
 	BarbershopCommand   = cliassemble2.FromKit(cmdb.BarbershopCommand)
